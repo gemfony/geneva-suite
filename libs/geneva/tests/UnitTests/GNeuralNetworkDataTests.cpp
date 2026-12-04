@@ -30,7 +30,6 @@
  * preserve.
  */
 
-#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -61,7 +60,7 @@ networkData makeSampleData() {
     n_d.push_back(2);   // network geometry: 2 input nodes ...
     n_d.push_back(1);   // ... and 1 output node
     for(std::size_t pos = 0; pos < 3; pos++) {
-        auto t_s = std::make_shared<trainingSet>(2, 1);
+        auto const t_s = std::make_shared<trainingSet>(2, 1);
         t_s->Input[0] = 0.25 + static_cast<double>(pos);
         t_s->Input[1] = 0.50 + static_cast<double>(pos);
         t_s->Output[0] = (pos % 2 == 0) ? 0.99 : 0.01;
@@ -97,6 +96,7 @@ TEST_CASE("networkData: copy and assignment are deep and complete", "[individual
     const networkData n_d = makeSampleData();
 
     // Copy construction: deep training sets, geometry and init range all travel
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     networkData const copy(n_d);
     CHECK(copy.getNInputNodes() == 2);
     CHECK(copy.getNOutputNodes() == 1);
@@ -128,7 +128,7 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
         (Gem::Common::Testing::processScratchPath("geneva-nn-data-roundtrip.json")).string();
     n_d.saveToDisk(file);
     networkData const loaded(file);
-    std::remove(file.c_str());
+    std::filesystem::remove(file);
 
     CHECK(loaded.getNInputNodes() == 2);
     CHECK(loaded.getNOutputNodes() == 1);
@@ -157,7 +157,7 @@ TEST_CASE(
 ) {
     const networkData n_d = makeSampleData();
 
-    auto verify = [&](const networkData &loaded) {
+    auto const verify = [&](const networkData &loaded) {
         CHECK(loaded.getNInputNodes() == 2);
         CHECK(loaded.getNOutputNodes() == 1);
         REQUIRE(loaded.initRangeSet());
@@ -199,6 +199,7 @@ TEST_CASE(
 TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]") {
     using Gem::Common::expectation;
     const networkData n_d = makeSampleData();
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     const networkData copy(n_d);
     CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
     CHECK_THROWS_AS(
@@ -230,7 +231,7 @@ TEST_CASE("networkData: compare checks the contents of the training sets", "[ind
     const networkData n_d = makeSampleData();
 
     networkData other_sets(n_d);
-    auto t_s = std::make_shared<trainingSet>(2, 1);
+    auto const t_s = std::make_shared<trainingSet>(2, 1);
     t_s->Input[0] = 7.;
     t_s->Input[1] = 8.;
     t_s->Output[0] = 0.5;
@@ -242,6 +243,7 @@ TEST_CASE("networkData: compare checks the contents of the training sets", "[ind
     CHECK_NOTHROW(n_d.compare(other_sets, expectation::INEQUALITY, 0.));
 
     // A deep copy holds other trainingSet objects with the same contents: equal
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     const networkData copy(n_d);
     CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
 }
@@ -270,7 +272,7 @@ TEST_CASE("networkData: the archive keeps its tags and order", "[individuals][nn
     networkData n_d(1);
     n_d.push_back(1);
     n_d.push_back(1);
-    auto t_s = std::make_shared<trainingSet>(1, 1);
+    auto const t_s = std::make_shared<trainingSet>(1, 1);
     t_s->Input[0] = 0.5;
     t_s->Output[0] = 1.;
     n_d.addTrainingSet(t_s, 0);
@@ -348,7 +350,7 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
     networkData one_sided(1);
     one_sided.push_back(2);
     one_sided.push_back(1);
-    auto t_s = std::make_shared<trainingSet>(2, 1);
+    auto const t_s = std::make_shared<trainingSet>(2, 1);
     t_s->Output[0] = 0.99;
     one_sided.addTrainingSet(t_s, 0);
     CHECK(Gem::Geneva::Individuals::Testing::seriesOf(one_sided.trainingDataPlot()).size() == 1);

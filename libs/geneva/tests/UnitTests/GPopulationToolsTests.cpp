@@ -118,7 +118,6 @@ public:
             }
         }
     }
-    FitnessPoint(const FitnessPoint &) = default;
 
     /** @return The tag */
     [[nodiscard]] double tag() const {
@@ -398,6 +397,7 @@ namespace {
 /** Fitness values with many ties (0 to 3), so that an unstable sort would reorder tied ones */
 std::vector<double> manyTies(std::size_t n) {
     std::vector<double> fitness;
+    fitness.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         fitness.push_back(static_cast<double>((i * 7) % 4));
     }
@@ -407,11 +407,13 @@ std::vector<double> manyTies(std::size_t n) {
 /** The tags of a population sorted best first, tied ones in the order of their tags */
 std::vector<double> stableOrder(std::vector<double> const &fitness) {
     std::vector<std::pair<double, double>> sorted; // (fitness, tag)
+    sorted.reserve(fitness.size());
     for(std::size_t i = 0; i < fitness.size(); ++i) {
         sorted.emplace_back(fitness[i], static_cast<double>(i));
     }
     std::ranges::sort(sorted);
     std::vector<double> tags;
+    tags.reserve(sorted.size());
     for(auto const &p : sorted) {
         tags.push_back(p.second);
     }
@@ -490,6 +492,28 @@ TEST_CASE(
     CHECK(tagsOf(retaining, 1, 3) == std::vector<double>(expected.begin(), expected.begin() + 2));
 }
 
+namespace {
+/**
+ * @brief How often each of three parents was chosen, by the serial path [0] and the parallel path [1]
+ * @param ea The algorithm
+ * @param n_rounds How many rounds of choices are counted
+ */
+std::array<std::vector<std::size_t>, 2>
+parentCountsOver(OA::GEvolutionaryAlgorithm &ea, std::size_t n_rounds) {
+    std::array<std::vector<std::size_t>, 2> counts;
+    counts.fill(std::vector<std::size_t>(3, 0));
+    for(std::size_t round = 0; round < n_rounds; ++round) {
+        auto const add = OA::GParChildTestAccess::parentCounts(ea);
+        for(std::size_t path = 0; path < 2; ++path) {
+            for(std::size_t p = 0; p < 3; ++p) {
+                counts[path][p] += add[path][p];
+            }
+        }
+    }
+    return counts;
+}
+} // namespace
+
 TEST_CASE(
     "both paths of an algorithm with parents choose a parent by the recombination scheme",
     "[oa][population]"
@@ -514,16 +538,7 @@ TEST_CASE(
             }
             OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, iteration);
 
-            std::array<std::vector<std::size_t>, 2> counts;
-            counts.fill(std::vector<std::size_t>(3, 0));
-            for(std::size_t round = 0; round < n_rounds; ++round) {
-                auto const add = OA::GParChildTestAccess::parentCounts(ea);
-                for(std::size_t path = 0; path < 2; ++path) {
-                    for(std::size_t p = 0; p < 3; ++p) {
-                        counts[path][p] += add[path][p];
-                    }
-                }
-            }
+            auto const counts = parentCountsOver(ea, n_rounds);
 
             // The value scheme favours the best parents, except in the first iteration
             auto const &want = scheme == duplicationScheme::VALUEDUPLICATIONSCHEME && iteration > 0
@@ -610,7 +625,7 @@ TEST_CASE(
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
     std::vector<std::size_t> const parent_of{0, 1, 1, 0};
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
-        auto traits = std::make_shared<OA::GBaseParChildPersonalityTraits>();
+        auto const traits = std::make_shared<OA::GBaseParChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
         ea.at(2 + c)->setPersonality(traits);
     }
@@ -703,6 +718,7 @@ TEST_CASE(
     // best and which one is cut first. Many ties, so that an unstable sort would reorder them.
     OA::GSwarmAlgorithm swarm;
     std::vector<double> fitness;
+    fitness.reserve(64);
     for(std::size_t i = 0; i < 64; ++i) {
         fitness.push_back(static_cast<double>((i * 7) % 4));
     }
@@ -840,7 +856,6 @@ public:
         b.addDoubles(3, Genome::Bounds{-5., 5.}).init(value);
         this->setGenome(b.build());
     }
-    HandOverSphere(const HandOverSphere &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -961,9 +976,9 @@ TEST_CASE(
 ) {
     // Guards against a position stamped before a selection reordered the population, and against
     // algorithms whose personality carried no position at all
-    auto const check = [](auto alg) {
+    auto const check = [](const auto &alg) {
         INFO(alg->getAlgorithmMnemonic());
-        auto monitor = std::make_shared<PositionMonitor>();
+        auto const monitor = std::make_shared<PositionMonitor>();
         alg->settings().report_interval = 1;
         alg->push_back(std::make_unique<HandOverSphere>());
         alg->registerMonitor(monitor);
@@ -988,9 +1003,9 @@ TEST_CASE(
     // Pins the traits type each algorithm installs on its individuals during the run (the
     // parent/child traits for the EA, the position alone for sep-CMA-ES), and that none survives
     // the run
-    auto const check = [](auto alg, std::string const &expected) {
+    auto const check = [](const auto &alg, std::string const &expected) {
         INFO(alg->getAlgorithmMnemonic());
-        auto monitor = std::make_shared<PositionMonitor>();
+        auto const monitor = std::make_shared<PositionMonitor>();
         alg->settings().report_interval = 1;
         alg->push_back(std::make_unique<HandOverSphere>());
         alg->registerMonitor(monitor);
@@ -1013,7 +1028,7 @@ TEST_CASE(
 ) {
     // Guards against a population that leaves a run in the layout of its algorithm (parents before
     // children) or with a role the algorithm gave its individuals (parents not substitutable)
-    auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
     HandOverSphere const src;
@@ -1046,8 +1061,8 @@ TEST_CASE(
 ) {
     // A user's evaluated individuals may stand in any order; Nelder-Mead builds its simplex around
     // the first one, which is the best
-    auto monitor = std::make_shared<HandOverMonitor>();
-    auto nm = shortRun<OA::GNelderMead>(1);
+    auto const monitor = std::make_shared<HandOverMonitor>();
+    auto const nm = shortRun<OA::GNelderMead>(1);
     nm->settings().n_simplices = 1;
     for(double const v : {3., 1., 2.}) {
         auto ind = std::make_unique<HandOverSphere>(v);
@@ -1069,14 +1084,14 @@ TEST_CASE(
     // With copy_best_individuals_only = false the whole population goes on. Guards against a
     // receiver starting from the layout of the algorithm before it (a vertex or a trial point of a
     // simplex at slot 0) instead of from the best individual.
-    auto monitor = std::make_shared<HandOverMonitor>();
+    auto const monitor = std::make_shared<HandOverMonitor>();
     Gem::Geneva::GOptimizer go;
     go.setCopyBestIndividualsOnly(false);
     go.registerMonitor(monitor);
     go.push_back(HandOverSphere().clone());
 
     SECTION("ea, nm") {
-        auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+        auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
         ea->settings().population_size = 6;
         ea->settings().n_parents = 2;
         go.addAlgorithm(ea);
@@ -1089,10 +1104,10 @@ TEST_CASE(
 
     SECTION("nm, nm, cgd") {
         go.addAlgorithm(shortRun<OA::GNelderMead>(3));
-        auto nm = shortRun<OA::GNelderMead>(3);
+        auto const nm = shortRun<OA::GNelderMead>(3);
         nm->settings().n_simplices = 2;
         go.addAlgorithm(nm);
-        auto cgd = shortRun<OA::GConjugateGradientDescent>(2);
+        auto const cgd = shortRun<OA::GConjugateGradientDescent>(2);
         cgd->settings().n_starting_points = 1;
         go.addAlgorithm(cgd);
         go.optimize();
@@ -1112,7 +1127,7 @@ TEST_CASE(
     "a receiver that takes fewer than a Pareto run hands over gets the first of its order",
     "[oa][population][handover][goptimizer][pareto]"
 ) {
-    auto monitor = std::make_shared<HandOverMonitor>();
+    auto const monitor = std::make_shared<HandOverMonitor>();
     Gem::Geneva::GOptimizer go;
     go.setCopyBestIndividualsOnly(false);
     go.registerMonitor(monitor);
@@ -1122,12 +1137,12 @@ TEST_CASE(
             3
         )
     );
-    auto ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
+    auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 12;
     ea->settings().n_parents = 4;
     ea->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_PARETO;
     go.addAlgorithm(ea);
-    auto cgd = shortRun<OA::GConjugateGradientDescent>(1);
+    auto const cgd = shortRun<OA::GConjugateGradientDescent>(1);
     cgd->settings().n_starting_points = 3;
     go.addAlgorithm(cgd);
     go.optimize();
@@ -1147,8 +1162,8 @@ TEST_CASE(
     "every algorithm refuses a run without an individual with one message that names it",
     "[oa][population][handover]"
 ) {
-    auto const refuses = []<typename algorithm_type>() {
-        auto alg = shortRun<algorithm_type>(1);
+    auto const refuses = []<typename algorithm_type> {
+        auto const alg = shortRun<algorithm_type>(1);
         CAPTURE(alg->getAlgorithmName());
         CHECK_THROWS_WITH(
             alg->optimize(),
@@ -1177,8 +1192,8 @@ TEST_CASE(
     // Guards against a setup that depends on how many individuals were given, or that loses the
     // best of them: each starts from a population of its own size with the best given one at slot 0
     auto const starts = []<typename algorithm_type>(std::vector<double> const &values) {
-        auto monitor = std::make_shared<HandOverMonitor>();
-        auto alg = shortRun<algorithm_type>(1);
+        auto const monitor = std::make_shared<HandOverMonitor>();
+        auto const alg = shortRun<algorithm_type>(1);
         for(double const v : values) {
             auto ind = std::make_unique<HandOverSphere>(v);
             ind->process();
@@ -1189,7 +1204,7 @@ TEST_CASE(
         REQUIRE(monitor->starts.size() == 1);
         return monitor->starts[0];
     };
-    auto const check = [&starts]<typename algorithm_type>() {
+    auto const check = [&starts]<typename algorithm_type> {
         auto const from_one = starts.template operator()<algorithm_type>({1.});
         auto const from_several =
             starts.template operator()<algorithm_type>({3., 2., 1., 2.5, 1.5});
@@ -1213,7 +1228,7 @@ TEST_CASE(
 TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][population][handover]") {
     // Neither keeps its best at slot 0 during the run; the base orders the population at its end
     SECTION("SPSO-2011") {
-        auto pso = shortRun<OA::GStandardPSO2011>(3);
+        auto const pso = shortRun<OA::GStandardPSO2011>(3);
         pso->push_back(HandOverSphere().clone());
         pso->optimize();
         REQUIRE(pso->size() > 1);
@@ -1224,7 +1239,7 @@ TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][populat
         );
     }
     SECTION("sep-CMA-ES") {
-        auto cma = shortRun<OA::GSepCmaEvolutionStrategy>(3);
+        auto const cma = shortRun<OA::GSepCmaEvolutionStrategy>(3);
         cma->push_back(HandOverSphere().clone());
         cma->optimize();
         REQUIRE(cma->size() > 1);
@@ -1240,7 +1255,7 @@ TEST_CASE(
 ) {
     // Guards against a run that builds its structure on another algorithm's roles: the check holds
     // in every build, not only with debug checks
-    auto nm = shortRun<OA::GNelderMead>(1);
+    auto const nm = shortRun<OA::GNelderMead>(1);
     nm->push_back(HandOverSphere(1.).clone());
     auto marked = HandOverSphere(2.).clone();
     marked->setPersonality(std::make_shared<OA::GBaseParChildPersonalityTraits>());
@@ -1256,7 +1271,7 @@ TEST_CASE(
 namespace {
 /** A front of points on the unit sphere's positive part (minimized), drawn by a standard engine */
 Population sphereFront(std::size_t n_members, std::size_t n_criteria) {
-    std::mt19937 engine(4711);
+    std::mt19937 engine(std::random_device{}());
     std::normal_distribution<double> normal;
     Population pop;
     for(std::size_t i = 0; i < n_members; ++i) {
@@ -1284,7 +1299,7 @@ TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handove
             OA::orderForHandOver(pop);
             std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
             std::cout << "orderForHandOver: one front of " << n_members << " members, "
-                      << n_criteria << " criteria: " << took.count() << " s" << std::endl;
+                      << n_criteria << " criteria: " << took.count() << " s" << '\n';
             CHECK(pop.size() == n_members);
         }
     }
@@ -1297,6 +1312,6 @@ TEST_CASE("the cost of the hand-over order and of the scratch check", "[.handove
     auto const with_scratch =
         std::ranges::find_if(pop, [](auto const &ind) { return not ind->scratch().empty(); });
     std::chrono::duration<double> const took = std::chrono::steady_clock::now() - start;
-    std::cout << "scratch check over 10000 individuals: " << took.count() << " s" << std::endl;
+    std::cout << "scratch check over 10000 individuals: " << took.count() << " s" << '\n';
     CHECK(with_scratch == pop.end());
 }

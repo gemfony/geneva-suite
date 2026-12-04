@@ -66,10 +66,10 @@
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 using Catch::Matchers::ContainsSubstring;
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::makeBatch;
-namespace c2 = Gem::Courtier;
+namespace Courtier = Gem::Courtier;
 using namespace std::chrono_literals;
 
 namespace {
@@ -80,18 +80,18 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
  * @brief A GNetworkedConsumerT with no real transport: it exposes the checkout/checkin/requeue
  * endpoints so a test driver thread can play "clients" against the dispatch_ machinery.
  */
-class SimNetConsumer : public c2::GNetworkedConsumerT<GFaultyContainer> {
+class SimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
 public:
     using item_type = GFaultyContainer;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::checkout;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::checkin;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::requeue;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkout;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkin;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requeue;
 };
 
 /** @brief How the driver mistreats a chosen item the first time it sees it. */
-enum class misbehave {
-    abandon,
-    requeue_it
+enum class Misbehave {
+    ABANDON,
+    REQUEUE_IT
 };
 
 /**
@@ -101,9 +101,9 @@ enum class misbehave {
  * resolved.
  */
 template <typename victim_pred_type>
-void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_pred_type victim) {
+void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pred_type victim) {
     SimNetConsumer consumer;
-    c2::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedTimeoutConfig limits;
     limits.reclaim_lease = 30ms; // reclaim an abandoned item quickly
     consumer.applyTimeoutConfig(limits);
 
@@ -111,7 +111,7 @@ void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
         finished.store(true);
     });
@@ -125,12 +125,12 @@ void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_
         }
         const std::size_t id = p->get_stored_number();
         if(victim(id) && mistreated_once.insert(id).second) {
-            if(mode == misbehave::requeue_it) {
+            if(mode == Misbehave::REQUEUE_IT) {
                 consumer.requeue(
                     p->getCorrelationId()
                 ); // immediate put-back (as a websocket session-death would do)
             }
-            // mode == abandon: simply drop it -- never check it in; the reclaim lease must recover it
+            // mode == ABANDON: simply drop it -- never check it in; the reclaim lease must recover it
             continue;
         }
         p->process();
@@ -145,9 +145,9 @@ void run_with_misbehaviour(std::vector<item_ptr> &batch, misbehave mode, victim_
  */
 class LateNetConsumer : public SimNetConsumer {
 public:
-    using c2::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnDroppedCount;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnDroppedCount;
 };
 
 /**
@@ -155,13 +155,13 @@ public:
  * checked in), which advances the consumer's dispatch-round epoch by one. Used to age late-buffer
  * entries past their TTL.
  */
-void run_full_batch(LateNetConsumer &consumer, std::size_t n) {
+void runFullBatch(LateNetConsumer &consumer, std::size_t n) {
     auto batch = makeBatch(n);
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
         finished.store(true);
     });
@@ -181,10 +181,14 @@ void run_full_batch(LateNetConsumer &consumer, std::size_t n) {
  * @brief Delivers a single LATE return (a result whose batch is not currently active) to @p consumer.
  * With no batch active, any correlation id is "inactive", so this exercises the late-return path.
  */
-void deliver_late(LateNetConsumer &consumer, std::size_t stored, c2::CORRELATION_ID_TYPE corr) {
+void deliverLate(
+    LateNetConsumer &consumer,
+    std::size_t stored,
+    Courtier::CORRELATION_ID_TYPE corr
+) {
     // The late-return path (checkin -> inactive batch_id -> buffer) does not inspect processing state,
     // so a bare item with the chosen correlation id is enough to exercise it.
-    auto p = std::make_unique<GFaultyContainer>(stored, fault_mode::NONE);
+    auto p = std::make_unique<GFaultyContainer>(stored, FaultMode::NONE);
     p->setCorrelationId(corr);
     consumer.checkin(std::move(p));
 }
@@ -194,13 +198,15 @@ void deliver_late(LateNetConsumer &consumer, std::size_t stored, c2::CORRELATION
  * correlation id but carries no work item, so the consumer must apply it to the retained original.
  */
 template <typename consumer_type>
-void deliver_late_payloadonly(consumer_type &consumer, c2::CORRELATION_ID_TYPE corr) {
-    c2::GCommandContainerT<typename consumer_type::item_type> frame{c2::GFrameKind::RESULT};
-    c2::GProcessingOutcome outcome;
-    outcome.status = c2::processingStatus::PROCESSED;
+void deliverLatePayloadOnly(consumer_type &consumer, Courtier::CORRELATION_ID_TYPE corr) {
+    Courtier::GCommandContainerT<typename consumer_type::item_type> frame{
+        Courtier::GFrameKind::RESULT
+    };
+    Courtier::GProcessingOutcome outcome;
+    outcome.status = Courtier::processingStatus::PROCESSED;
     outcome.correlation_id = corr;
     // No item exists here; the id names this process, as a checkout clone's would
-    outcome.submission_uuid = {c2::Detail::lineageSalt(), 0};
+    outcome.submission_uuid = {Courtier::Detail::lineageSalt(), 0};
     frame.setOutcome(outcome);
     frame.setLibraryPayload({}); // the library's own return payload (empty for the demo containers)
     consumer.checkin(std::move(frame));
@@ -218,13 +224,13 @@ void deliver_late_payloadonly(consumer_type &consumer, c2::CORRELATION_ID_TYPE c
  * is simply its slot index.
  */
 template <typename consumer_type>
-std::vector<std::unique_ptr<typename consumer_type::item_type>> run_abandoning_forever(
+std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningForever(
     consumer_type &consumer,
     std::vector<std::unique_ptr<typename consumer_type::item_type>> &batch,
     const std::vector<std::size_t> &victims
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
-    c2::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedTimeoutConfig limits;
     limits.give_up_window = 300ms;
     consumer.applyTimeoutConfig(limits);
     std::vector<batch_item_ptr> slow(victims.size());
@@ -232,7 +238,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> run_abandoning_f
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<batch_item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::clone_on_partial_return()
+            Courtier::GSubmissionPolicy::clone_on_partial_return()
         );
         finished.store(true);
     });
@@ -265,12 +271,12 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> run_abandoning_f
 
 /// As many applications of a returned result to a GLateFaultItem throw as this says
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<int> applicationsToFail{0};
+std::atomic<int> applications_to_fail{0};
 
 /** @brief Uses up one armed application fault. @return Whether one was left */
 bool consumeApplicationFault() {
-    int left = applicationsToFail.load();
-    while(left > 0 && not applicationsToFail.compare_exchange_weak(left, left - 1)) {
+    int left = applications_to_fail.load();
+    while(left > 0 && not applications_to_fail.compare_exchange_weak(left, left - 1)) {
     }
     return left > 0;
 }
@@ -280,12 +286,12 @@ bool consumeApplicationFault() {
  * applicationsToFail): the grafting of its retained state throws, and so does its wire seam's
  * applyReturn() (below).
  */
-class GLateFaultItem final : public c2::GProcessingContainerT<GLateFaultItem, bool> {
+class GLateFaultItem final : public Courtier::GProcessingContainerT<GLateFaultItem, bool> {
     friend struct Gem::Weft::access;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<c2::GProcessingContainerT<GLateFaultItem, bool>>(
+        Gem::Common::archive_named_base<Courtier::GProcessingContainerT<GLateFaultItem, bool>>(
             ar,
             "GProcessingContainerT_GLateFaultItem",
             *this
@@ -296,7 +302,7 @@ class GLateFaultItem final : public c2::GProcessingContainerT<GLateFaultItem, bo
 public:
     /** @brief An item with an id. @param stored_number Tells the items apart */
     explicit GLateFaultItem(std::size_t stored_number)
-      : c2::GProcessingContainerT<GLateFaultItem, bool>(1)
+      : Courtier::GProcessingContainerT<GLateFaultItem, bool>(1)
       , stored_number_(stored_number) { /* nothing */
     }
 
@@ -308,13 +314,13 @@ public:
 private:
     /** @brief For loading only */
     GLateFaultItem()
-      : c2::GProcessingContainerT<GLateFaultItem, bool>(1) { /* nothing */
+      : Courtier::GProcessingContainerT<GLateFaultItem, bool>(1) { /* nothing */
     }
     /** @brief Nothing to compute */
     void process_([[maybe_unused]] const std::vector<bool> &res_vec) override { /* nothing */
     }
     /** @brief Throws while an application fault is armed */
-    void graftRetainedStateFrom_([[maybe_unused]] const c2::GProcessable &original) override {
+    void graftRetainedStateFrom_([[maybe_unused]] const Courtier::GProcessable &original) override {
         if(consumeApplicationFault()) {
             throw std::runtime_error("this test makes the grafting of the retained state fail");
         }
@@ -363,14 +369,14 @@ struct GWireProtocolT<GLateFaultItem> {
 namespace {
 
 /** @brief A networked consumer of GLateFaultItem with no real transport (as SimNetConsumer). */
-class LateFaultConsumer : public c2::GNetworkedConsumerT<GLateFaultItem> {
+class LateFaultConsumer : public Courtier::GNetworkedConsumerT<GLateFaultItem> {
 public:
     using item_type = GLateFaultItem;
-    using c2::GNetworkedConsumerT<GLateFaultItem>::checkout;
-    using c2::GNetworkedConsumerT<GLateFaultItem>::checkin;
-    using c2::GNetworkedConsumerT<GLateFaultItem>::setLateReturnBuffer;
-    using c2::GNetworkedConsumerT<GLateFaultItem>::lateReturnBufferSize;
-    using c2::GNetworkedConsumerT<GLateFaultItem>::lateReturnDroppedCount;
+    using Courtier::GNetworkedConsumerT<GLateFaultItem>::checkout;
+    using Courtier::GNetworkedConsumerT<GLateFaultItem>::checkin;
+    using Courtier::GNetworkedConsumerT<GLateFaultItem>::setLateReturnBuffer;
+    using Courtier::GNetworkedConsumerT<GLateFaultItem>::lateReturnBufferSize;
+    using Courtier::GNetworkedConsumerT<GLateFaultItem>::lateReturnDroppedCount;
 };
 
 /**
@@ -378,7 +384,7 @@ public:
  * @param n The number of items
  * @return The items
  */
-std::vector<std::unique_ptr<GLateFaultItem>> make_late_fault_batch(std::size_t n) {
+std::vector<std::unique_ptr<GLateFaultItem>> makeLateFaultBatch(std::size_t n) {
     std::vector<std::unique_ptr<GLateFaultItem>> v;
     v.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
@@ -396,7 +402,7 @@ TEST_CASE(
     "[courtier][timeout]"
 ) {
     auto batch = makeBatch(40);
-    run_with_misbehaviour(batch, misbehave::abandon, [](std::size_t id) { return id % 4 == 0; });
+    runWithMisbehaviour(batch, Misbehave::ABANDON, [](std::size_t id) { return id % 4 == 0; });
     CHECK(countProcessed(batch) == 40); // every item came back despite the "deaths"
 }
 
@@ -405,7 +411,7 @@ TEST_CASE(
     "[courtier][timeout]"
 ) {
     auto batch = makeBatch(40);
-    run_with_misbehaviour(batch, misbehave::requeue_it, [](std::size_t id) { return id % 3 == 0; });
+    runWithMisbehaviour(batch, Misbehave::REQUEUE_IT, [](std::size_t id) { return id % 3 == 0; });
     CHECK(countProcessed(batch) == 40);
 }
 
@@ -414,7 +420,7 @@ TEST_CASE(
     "[courtier][timeout]"
 ) {
     auto batch = makeBatch(24);
-    run_with_misbehaviour(batch, misbehave::abandon, [](std::size_t) { return true; });
+    runWithMisbehaviour(batch, Misbehave::ABANDON, [](std::size_t) { return true; });
     CHECK(countProcessed(batch) == 24);
 }
 
@@ -426,20 +432,20 @@ TEST_CASE(
 ) {
     // A representative, already-evaluated template the algorithm hands down.
     constexpr std::size_t TEMPLATE_ID = 9999;
-    auto tmpl = std::make_unique<GFaultyContainer>(TEMPLATE_ID, fault_mode::NONE);
+    auto tmpl = std::make_unique<GFaultyContainer>(TEMPLATE_ID, FaultMode::NONE);
     tmpl->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
     tmpl->process(); // a valid, evaluated template
 
-    auto consumer = std::make_shared<c2::GStdThreadConsumerT<GFaultyContainer>>(
-        c2::GStdThreadConsumerConfig{.nThreads = 4}
+    const auto consumer = std::make_shared<Courtier::GStdThreadConsumerT<GFaultyContainer>>(
+        Courtier::GStdThreadConsumerConfig{.nThreads = 4}
     );
 
     const std::vector<std::size_t> faulty{2, 5, 9};
-    auto batch = makeBatch(12, 0, faulty, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(12, 0, faulty, FaultMode::THROW_PROCESSING);
 
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
-        c2::GSubmissionPolicy::clone_on_partial_return(),
+        Courtier::GSubmissionPolicy::clone_on_partial_return(),
         std::move(tmpl)
     );
 
@@ -468,7 +474,7 @@ TEST_CASE(
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
     auto batch = makeBatch(3);
-    auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2});
+    auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2});
     REQUIRE(slow[0]);
     slow[0]->process();
     consumer.checkin(std::move(slow[0])); // its batch has retired -> a late arrival
@@ -485,7 +491,7 @@ TEST_CASE(
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
     auto batch = makeBatch(4);
-    auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2, 1});
+    auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2, 1});
     REQUIRE(slow[0]);
     REQUIRE(slow[1]);
     for(auto &late : slow) {
@@ -508,8 +514,8 @@ TEST_CASE(
 ) {
     LateNetConsumer consumer; // default cap == 0 -> buffering disabled
 
-    deliver_late(consumer, 1, 0);
-    deliver_late(consumer, 2, 1);
+    deliverLate(consumer, 1, 0);
+    deliverLate(consumer, 2, 1);
 
     CHECK(consumer.lateReturnBufferSize() == 0);   // nothing retained
     CHECK(consumer.lateReturnDroppedCount() == 2); // but the drops are observable, not silent
@@ -527,7 +533,7 @@ TEST_CASE(
 
     // Two rounds, because the retained originals are bounded by the same cap of 2.
     auto first_batch = makeBatch(4);
-    auto first_slow = run_abandoning_forever(consumer, first_batch, /*victims*/ {1, 2});
+    auto first_slow = runAbandoningForever(consumer, first_batch, /*victims*/ {1, 2});
     for(auto &late : first_slow) {
         REQUIRE(late);
         late->process();
@@ -535,7 +541,7 @@ TEST_CASE(
     }
     REQUIRE(consumer.lateReturnBufferSize() == 2);
     auto second_batch = makeBatch(3);
-    auto second_slow = run_abandoning_forever(consumer, second_batch, /*victims*/ {1});
+    auto second_slow = runAbandoningForever(consumer, second_batch, /*victims*/ {1});
     REQUIRE(second_slow[0]);
     second_slow[0]->process();
     consumer.checkin(std::move(second_slow[0])); // exceeds the cap of 2 -> oldest evicted
@@ -556,16 +562,16 @@ TEST_CASE(
     consumer.setLateReturnBuffer(/*cap*/ 100, /*ttl_rounds*/ 2); // TTL of 2 dispatch rounds
 
     auto batch = makeBatch(3);
-    auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2}); // epoch -> 1
+    auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2}); // epoch -> 1
     REQUIRE(slow[0]);
     slow[0]->process();
     consumer.checkin(std::move(slow[0])); // buffered at epoch 1
     REQUIRE(consumer.lateReturnBufferSize() == 1);
 
-    run_full_batch(consumer, 1); // epoch -> 2: age 1 < 2, still held
+    runFullBatch(consumer, 1); // epoch -> 2: age 1 < 2, still held
     CHECK(consumer.lateReturnBufferSize() == 1);
 
-    run_full_batch(consumer, 1); // epoch -> 3: age 2 >= 2, evicted on retiring
+    runFullBatch(consumer, 1); // epoch -> 3: age 2 >= 2, evicted on retiring
     CHECK(consumer.lateReturnBufferSize() == 0);
     CHECK(consumer.lateReturnDroppedCount() == 1);
 }
@@ -591,12 +597,12 @@ TEST_CASE(
     // Abandon slot 2 forever: the batch retires with it MISSING, so its original (stored id 2) is retained
     // under its correlation id (slot index, batch_id 0).
     auto batch = makeBatch(3);
-    run_abandoning_forever(consumer, batch, /*victims*/ {2});
+    runAbandoningForever(consumer, batch, /*victims*/ {2});
     REQUIRE(consumer.retainedOriginalCount() == 1); // the un-returned original was retained
 
     // The slow worker's result finally arrives carrying only a payload, no work item. It must be applied
     // to the retained original (which supplies the item, stored id 2) and parked -- not dropped.
-    deliver_late_payloadonly(consumer, /*corr*/ 2);
+    deliverLatePayloadOnly(consumer, /*corr*/ 2);
     CHECK(consumer.lateReturnBufferSize() == 1);
     CHECK(consumer.lateReturnDroppedCount() == 0);
     CHECK(consumer.retainedOriginalCount() == 0); // the retained original became the parked return
@@ -616,7 +622,7 @@ TEST_CASE(
 
     // No batch ever ran, so nothing is retained: a payload-only late return has nothing to be applied
     // to and must be dropped (counted), never parked (there would be no item for the algorithm to reap).
-    deliver_late_payloadonly(consumer, /*corr*/ 12345);
+    deliverLatePayloadOnly(consumer, /*corr*/ 12345);
     CHECK(consumer.lateReturnBufferSize() == 0);
     CHECK(consumer.lateReturnDroppedCount() == 1);
 }
@@ -640,13 +646,13 @@ TEST_CASE(
     // Abandon slot 2 forever so the batch retires with it MISSING -> its original is retained (as in the
     // applied case above), but here the slow worker NEVER returns a result to apply.
     auto batch = makeBatch(3);
-    run_abandoning_forever(consumer, batch, /*victims*/ {2});
+    runAbandoningForever(consumer, batch, /*victims*/ {2});
     REQUIRE(consumer.retainedOriginalCount() == 1);
 
     // Advance the dispatch-round epoch well past the TTL. With no payload-only return ever arriving, the
     // retained clone must be swept rather than held indefinitely.
     for(int round = 0; round < 4; ++round) {
-        run_full_batch(consumer, 1);
+        runFullBatch(consumer, 1);
     }
     CHECK(consumer.retainedOriginalCount() == 0); // aged out, not retained forever
     CHECK(consumer.lateReturnBufferSize() == 0);  // no result ever arrived, so nothing was buffered
@@ -669,12 +675,12 @@ TEST_CASE(
     SECTION("a second copy of a completed slot's result is dropped and counted") {
         auto batch = makeBatch(2);
         item_ptr kept_item;
-        c2::GProcessingOutcome kept_outcome;
+        Courtier::GProcessingOutcome kept_outcome;
         std::atomic<bool> finished{false};
         std::jthread worker([&] {
             consumer.processBatch(
                 std::span<item_ptr>(batch.data(), batch.size()),
-                c2::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
             finished.store(true);
         });
@@ -699,7 +705,7 @@ TEST_CASE(
         const auto dropped_before = consumer.lateReturnDroppedCount();
 
         // The same result arrives again, carrying its item, after its batch has ended.
-        c2::GCommandContainerT<GFaultyContainer> frame{c2::GFrameKind::RESULT};
+        Courtier::GCommandContainerT<GFaultyContainer> frame{Courtier::GFrameKind::RESULT};
         frame.setOutcome(kept_outcome);
         frame.setItem(std::move(kept_item));
         consumer.checkin(std::move(frame));
@@ -710,7 +716,7 @@ TEST_CASE(
 
     SECTION("control: the late return of a slot that had not returned is parked") {
         auto batch = makeBatch(3);
-        auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2});
+        auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2});
         REQUIRE(slow.size() == 1);
         REQUIRE(slow[0]);
         REQUIRE(consumer.retainedOriginalCount() == 1);
@@ -744,27 +750,27 @@ TEST_CASE(
         /*ttl_rounds*/ 100
     ); // buffering on -> originals are retained
 
-    auto batch = make_late_fault_batch(3);
-    auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2});
+    auto batch = makeLateFaultBatch(3);
+    auto slow = runAbandoningForever(consumer, batch, /*victims*/ {2});
     REQUIRE(slow[0]);
     REQUIRE(consumer.retainedOriginalCount() == 1);
 
-    applicationsToFail.store(1); // the late result's application throws
+    applications_to_fail.store(1); // the late result's application throws
     if(carries_item) {
         slow[0]->process();
         CHECK_NOTHROW(consumer.checkin(std::move(slow[0])));
     }
     else {
-        CHECK_NOTHROW(deliver_late_payloadonly(consumer, /*corr*/ 2));
+        CHECK_NOTHROW(deliverLatePayloadOnly(consumer, /*corr*/ 2));
     }
-    CHECK(applicationsToFail.load() == 0);         // the application did throw
+    CHECK(applications_to_fail.load() == 0);       // the application did throw
     CHECK(consumer.lateReturnDroppedCount() == 1); // the result is dropped and counted
     CHECK(consumer.lateReturnBufferSize() == 0);   // nothing is parked
     CHECK(consumer.retainedOriginalCount() == 0);  // and its retained original is gone with it
 
     // The consumer goes on: a following batch runs as usual
-    auto next = make_late_fault_batch(3);
-    static_cast<void>(run_abandoning_forever(consumer, next, /*victims*/ {}));
+    auto next = makeLateFaultBatch(3);
+    static_cast<void>(runAbandoningForever(consumer, next, /*victims*/ {}));
     for(const auto &item : next) {
         CHECK(item->is_processed());
     }
@@ -783,7 +789,7 @@ TEST_CASE(
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_defaults.json");
         std::filesystem::remove(path);
         // absent -> written with defaults, then read back
-        const auto cfg = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        const auto cfg = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
         CHECK(cfg.reclaim_lease == 0ms);
         CHECK(cfg.give_up_window == 0ms);
         std::filesystem::remove(path);
@@ -795,10 +801,10 @@ TEST_CASE(
         // absent -> writes THESE values, reads them back
         (void)Gem::Common::readSettings(
             path,
-            c2::GNetworkedTimeoutConfig{.reclaim_lease = 1234ms, .give_up_window = 54'321ms}
+            Courtier::GNetworkedTimeoutConfig{.reclaim_lease = 1234ms, .give_up_window = 54'321ms}
         );
         // file now present -> reads the written values into a fresh struct
-        const auto r = Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        const auto r = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
         CHECK(r.reclaim_lease == 1234ms);
         CHECK(r.give_up_window == 54'321ms);
         std::filesystem::remove(path);
@@ -809,7 +815,7 @@ TEST_CASE(
         // docs/config-reference/config/GNetworkedConsumer.json, key for key, default for default
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
         std::filesystem::remove(path);
-        (void)Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path);
+        (void)Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
         const auto doc = Gem::Common::parseJsonFile(path).as_object();
         std::vector<std::string> keys;
         for(const auto &entry : doc) {
@@ -826,7 +832,7 @@ TEST_CASE(
         std::filesystem::remove(path);
         std::ofstream(path) << R"({ "give_up_window_ms": { "value": -5 } })";
         CHECK_THROWS_WITH(
-            Gem::Common::readSettings<c2::GNetworkedTimeoutConfig>(path),
+            Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path),
             ContainsSubstring("give_up_window_ms")
         );
         std::filesystem::remove(path);
@@ -834,13 +840,13 @@ TEST_CASE(
 
     SECTION("a negative value is refused, naming its key") {
         SimNetConsumer consumer;
-        c2::GNetworkedTimeoutConfig lease;
+        Courtier::GNetworkedTimeoutConfig lease;
         lease.reclaim_lease = -1ms;
         CHECK_THROWS_WITH(
             consumer.applyTimeoutConfig(lease),
             ContainsSubstring("reclaim_lease_ms")
         );
-        c2::GNetworkedTimeoutConfig window;
+        Courtier::GNetworkedTimeoutConfig window;
         window.give_up_window = -5ms;
         CHECK_THROWS_WITH(
             consumer.applyTimeoutConfig(window),
@@ -863,7 +869,7 @@ namespace {
  */
 class RawDispatchConsumer : public SimNetConsumer {
 public:
-    using c2::GNetworkedConsumerT<GFaultyContainer>::dispatch_;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::dispatch_;
 };
 
 /** @brief Blocks until @p consumer hands out an item (a batch must be, or become, active). */
@@ -889,14 +895,14 @@ TEST_CASE(
     constexpr std::size_t LOW = 4464;
     constexpr std::size_t HIGH = LOW + 65536;
     std::vector<item_ptr> batch(HIGH + 1);
-    batch[LOW] = std::make_unique<GFaultyContainer>(LOW, fault_mode::NONE);
-    batch[HIGH] = std::make_unique<GFaultyContainer>(HIGH, fault_mode::NONE);
+    batch[LOW] = std::make_unique<GFaultyContainer>(LOW, FaultMode::NONE);
+    batch[HIGH] = std::make_unique<GFaultyContainer>(HIGH, FaultMode::NONE);
 
     SimNetConsumer consumer;
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
 
@@ -929,7 +935,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
 
@@ -961,7 +967,7 @@ TEST_CASE(
     // Slot 1 does not take part (it is not DO_PROCESS) but carries the state an earlier, timed-out
     // round left on it.
     batch[1]->mark_as_ignorable();
-    batch[1]->setDispatchState(c2::dispatchState::IN_FLIGHT);
+    batch[1]->setDispatchState(Courtier::dispatchState::IN_FLIGHT);
 
     RawDispatchConsumer consumer;
     std::jthread worker([&] {
@@ -970,7 +976,7 @@ TEST_CASE(
 
     auto p = checkoutBlocking(consumer); // the batch is registered once this returns
     CHECK(p->get_stored_number() == 0);
-    CHECK(batch[1]->getDispatchState() == c2::dispatchState::NONE);
+    CHECK(batch[1]->getDispatchState() == Courtier::dispatchState::NONE);
 
     p->process();
     consumer.checkin(std::move(p));
@@ -987,7 +993,7 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
 
@@ -1019,7 +1025,7 @@ namespace {
  */
 class StoppableRawDispatchConsumer : public RawDispatchConsumer {
 public:
-    using c2::GNetworkedConsumerT<GFaultyContainer>::requestStop;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requestStop;
 };
 
 /**
@@ -1055,7 +1061,7 @@ TEST_CASE(
     INFO((standard ? "the clone throws a std::exception" : "the clone throws an int"));
     auto batch = makeBatch(N);
     for(auto &p : batch) {
-        p->set_processing_status(c2::processingStatus::DO_PROCESS);
+        p->set_processing_status(Courtier::processingStatus::DO_PROCESS);
     }
 
     StoppableRawDispatchConsumer consumer; // no give-up window can hide a stuck slot (the default)
@@ -1100,13 +1106,13 @@ TEST_CASE(
 
     CHECK(completed);
     CHECK(n_thrown == 0);
-    CHECK(batch[BAD]->getProcessingStatus() == c2::processingStatus::ERROR_FLAGGED);
+    CHECK(batch[BAD]->getProcessingStatus() == Courtier::processingStatus::ERROR_FLAGGED);
     CHECK(
-        batch[BAD]->getStoredErrorDescriptions().find(
+        batch[BAD]->getStoredErrorDescriptions().contains(
             standard ? "clone refused by the test" : "not a std::exception"
-        ) != std::string::npos
+        )
     );
-    CHECK(batch[BAD]->getDispatchState() == c2::dispatchState::DONE);
+    CHECK(batch[BAD]->getDispatchState() == Courtier::dispatchState::DONE);
     for(std::size_t k = 0; k < N; ++k) {
         if(k != BAD) {
             CHECK(batch[k]->is_processed());
@@ -1126,7 +1132,7 @@ TEST_CASE(
     "[courtier][routing]"
 ) {
     constexpr double FOREIGN_TIME = 4242.0; // the processing time the foreign result reports
-    const c2::SUBMISSION_UUID_TYPE foreign_uuid{c2::Detail::lineageSalt() ^ 1U, 42};
+    const Courtier::SUBMISSION_UUID_TYPE foreign_uuid{Courtier::Detail::lineageSalt() ^ 1U, 42};
 
     auto batch = makeBatch(1);
     StoppableRawDispatchConsumer consumer; // no give-up window ends the batch behind our back
@@ -1135,7 +1141,7 @@ TEST_CASE(
     auto submitter = std::async(std::launch::async, [&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
     // Declared after the submitter, so it is destroyed first: a test that fails half-way releases
@@ -1145,27 +1151,27 @@ TEST_CASE(
     auto p = checkoutBlocking(consumer);
     p->process();
 
-    auto processing_time = [](const item_ptr &item) {
+    const auto processing_time = [](const item_ptr &item) {
         return std::get<1>(item->getProcessingTimes());
     };
 
     SECTION("a foreign result that carries its item") {
         auto foreign_item = std::make_unique<GFaultyContainer>(*p);
-        c2::GProcessingOutcome foreign = p->processingOutcome();
+        Courtier::GProcessingOutcome foreign = p->processingOutcome();
         foreign.processing_time = FOREIGN_TIME;
         foreign_item->applyProcessingOutcome(foreign); // the item reports the foreign value, too
         foreign.submission_uuid = foreign_uuid;
-        c2::GCommandContainerT<GFaultyContainer> frame{c2::GFrameKind::RESULT};
+        Courtier::GCommandContainerT<GFaultyContainer> frame{Courtier::GFrameKind::RESULT};
         frame.setOutcome(foreign);
         frame.setItem(std::move(foreign_item));
         consumer.checkin(std::move(frame));
     }
 
     SECTION("a foreign payload-only result") {
-        c2::GProcessingOutcome foreign = p->processingOutcome();
+        Courtier::GProcessingOutcome foreign = p->processingOutcome();
         foreign.processing_time = FOREIGN_TIME;
         foreign.submission_uuid = foreign_uuid;
-        c2::GCommandContainerT<GFaultyContainer> frame{c2::GFrameKind::RESULT};
+        Courtier::GCommandContainerT<GFaultyContainer> frame{Courtier::GFrameKind::RESULT};
         frame.setOutcome(foreign);
         frame.setLibraryPayload({});
         consumer.checkin(std::move(frame));

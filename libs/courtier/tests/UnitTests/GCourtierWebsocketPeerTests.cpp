@@ -73,8 +73,8 @@ namespace {
 /** @brief What one end of the connection has seen. */
 struct GSeen {
     std::vector<std::string> messages;
-    int nOpen = 0;
-    int nClosed = 0;
+    int n_open = 0;
+    int n_closed = 0;
     GPeerEnd end = GPeerEnd::FAILED;
     GPeerClose how = GPeerClose::NORMAL;
 };
@@ -123,8 +123,8 @@ void startRecording(
     peer->start(
         GPeerHandlers{
             .onOpen =
-                [&seen, on_open = std::move(on_open)]() mutable {
-                    ++seen.nOpen;
+                [&seen, on_open = std::move(on_open)] mutable {
+                    ++seen.n_open;
                     if(on_open) {
                         on_open();
                     }
@@ -138,7 +138,7 @@ void startRecording(
                 },
             .onClosed =
                 [&seen](GPeerEnd end, GPeerClose how, std::string_view) {
-                    ++seen.nClosed;
+                    ++seen.n_closed;
                     seen.end = end;
                     seen.how = how;
                 }
@@ -176,7 +176,7 @@ TEST_CASE("GWebsocketPeer delivers a burst of messages in order", "[courtier][we
     client_weak = client;
     startRecording(server, server_seen, {}, [&](const std::string &) {
         if(server_seen.messages.size() == N_BURST) {
-            if(auto peer = client_weak.lock()) {
+            if(const auto peer = client_weak.lock()) {
                 peer->close(GPeerClose::NORMAL);
             }
         }
@@ -241,13 +241,13 @@ TEST_CASE(
 
     REQUIRE(runsDry(ctx));
 
-    CHECK(server_seen.nOpen == 1);
-    CHECK(client_seen.nOpen == 1);
+    CHECK(server_seen.n_open == 1);
+    CHECK(client_seen.n_open == 1);
     REQUIRE(server_seen.messages.size() == 1);
     CHECK(server_seen.messages.front() == "last words");
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
     CHECK(server_seen.how == GPeerClose::RUN_ENDED);
 }
@@ -280,7 +280,7 @@ TEST_CASE(
     auto client = clientEnd(std::move(connecting));
     client_weak = client;
     startRecording(client, client_seen, [&] {
-        if(auto peer = client_weak.lock()) {
+        if(const auto peer = client_weak.lock()) {
             peer->close(GPeerClose::NORMAL);
         }
     });
@@ -288,7 +288,7 @@ TEST_CASE(
 
     REQUIRE(runsDry(ctx));
 
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
     CHECK(client_weak.expired());
 }
@@ -319,7 +319,7 @@ TEST_CASE(
     );
     client_weak = client;
     startRecording(client, client_seen, [&] {
-        if(auto peer = client_weak.lock()) {
+        if(const auto peer = client_weak.lock()) {
             for(std::size_t i = 0; i < N_LARGE; ++i) {
                 peer->send(makeMessage(std::string(LARGE_MESSAGE_BYTES, 'x')));
             }
@@ -330,7 +330,7 @@ TEST_CASE(
 
     REQUIRE(runsDry(ctx));
 
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::SILENT);
     CHECK(client_weak.expired());
 }
@@ -363,7 +363,7 @@ TEST_CASE(
     client_weak = client;
     std::chrono::steady_clock::time_point closed_at;
     startRecording(client, client_seen, [&] {
-        if(auto peer = client_weak.lock()) {
+        if(const auto peer = client_weak.lock()) {
             for(std::size_t i = 0; i < N_LARGE; ++i) {
                 peer->send(makeMessage(std::string(LARGE_MESSAGE_BYTES, 'x')));
             }
@@ -376,7 +376,7 @@ TEST_CASE(
     REQUIRE(runsDry(ctx, GWEBSOCKETHANDSHAKETIMEOUT + std::chrono::seconds(10)));
     const auto took = std::chrono::steady_clock::now() - closed_at;
 
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::FAILED);
     CHECK(took >= GWEBSOCKETHANDSHAKETIMEOUT - 1s);
     CHECK(took < GWEBSOCKETHANDSHAKETIMEOUT + 5s);
@@ -417,9 +417,9 @@ TEST_CASE(
     REQUIRE(server_seen.messages.size() == 2);
     CHECK(server_seen.messages[0].size() == LARGE_MESSAGE_BYTES);
     CHECK(server_seen.messages[1] == "waits behind the large one");
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
 }
 
@@ -463,7 +463,7 @@ TEST_CASE(
     boost::asio::io_context own;
     boost::beast::websocket::stream<tcp::socket> ws(own);
     const std::jthread other_end(
-        [&, port = acceptor.local_endpoint().port(), open = opened, ours_called = closed_here]() {
+        [&, port = acceptor.local_endpoint().port(), open = opened, ours_called = closed_here] {
             try {
                 ws.next_layer().connect({boost::asio::ip::address_v4::loopback(), port});
                 ws.handshake("localhost", "/");
@@ -471,7 +471,7 @@ TEST_CASE(
                 // together with the answer to the handshake (Beast would read it with the answer)
                 open->wait_for(10s);
                 boost::asio::post(ctx, [&server_weak, closed_here] {
-                    if(auto peer = server_weak.lock()) {
+                    if(const auto peer = server_weak.lock()) {
                         peer->close(GPeerClose::NORMAL);
                     }
                     closed_here->count_down();
@@ -508,7 +508,7 @@ TEST_CASE(
     auto server = serverEnd(acceptor.accept());
     server_weak = server;
     startRecording(server, server_seen, [&] {
-        if(auto peer = server_weak.lock()) {
+        if(const auto peer = server_weak.lock()) {
             if(which == Order::THEIRS_FIRST) {
                 for(std::size_t i = 0; i < N_LARGE; ++i) {
                     peer->send(makeMessage(std::string(LARGE_MESSAGE_BYTES, 'x')));
@@ -524,7 +524,7 @@ TEST_CASE(
     // ends and the test fails instead of hanging.
     auto view = their_view.get_future();
     const auto deadline = std::chrono::steady_clock::now() + 30s;
-    while(not(ctx.stopped() && view.wait_for(0s) == std::future_status::ready) &&
+    while((!ctx.stopped() || view.wait_for(0s) != std::future_status::ready) &&
           std::chrono::steady_clock::now() < deadline) {
         if(ctx.stopped()) {
             std::ignore = view.wait_for(20ms);
@@ -542,7 +542,7 @@ TEST_CASE(
     REQUIRE(done);
     const std::uint16_t their_code = view.get();
 
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     switch(which) {
     case Order::THEIRS_FIRST:
         CHECK(server_seen.messages == std::vector<std::string>{late});
@@ -605,7 +605,7 @@ TEST_CASE(
     std::promise<std::uint16_t> their_view;
     boost::asio::io_context own;
     boost::beast::websocket::stream<tcp::socket> ws(own);
-    const std::jthread other_end([&, port = acceptor.local_endpoint().port(), sent = go]() {
+    const std::jthread other_end([&, port = acceptor.local_endpoint().port(), sent = go] {
         try {
             ws.next_layer().connect({boost::asio::ip::address_v4::loopback(), port});
             ws.handshake("localhost", "/");
@@ -684,7 +684,7 @@ TEST_CASE(
         server->close(GPeerClose::NORMAL); // the connection has ended: this close changes nothing
     }
     server.reset();
-    while((server_seen.nClosed != 1 || view.wait_for(0s) != std::future_status::ready) &&
+    while((server_seen.n_closed != 1 || view.wait_for(0s) != std::future_status::ready) &&
           std::chrono::steady_clock::now() < deadline) {
         run(ctx);
         run(handler);
@@ -695,16 +695,16 @@ TEST_CASE(
         std::ignore = ws.next_layer().shutdown(tcp::socket::shutdown_both, ignored);
     }
     REQUIRE(done);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     if(moment == Moment::DURING_HANDSHAKE) {
         // The role heard nothing of D, only its own end
-        CHECK(server_seen.nOpen == 0);
+        CHECK(server_seen.n_open == 0);
         CHECK(server_seen.messages.empty());
         CHECK(server_seen.end == GPeerEnd::CLOSED_HERE);
     }
     else if(moment == Moment::LIVE) {
         // The role was handed D, and the end is its own close
-        CHECK(server_seen.nOpen == 1);
+        CHECK(server_seen.n_open == 1);
         CHECK(server_seen.messages == std::vector<std::string>{"D"});
         CHECK(server_seen.end == GPeerEnd::CLOSED_HERE);
     }
@@ -714,7 +714,7 @@ TEST_CASE(
             view.get() ==
             static_cast<std::uint16_t>(boost::beast::websocket::close_code::internal_error)
         );
-        CHECK(server_seen.nOpen == 1);
+        CHECK(server_seen.n_open == 1);
         CHECK(server_seen.messages == std::vector<std::string>{"D"});
         CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
         CHECK(server_seen.how == GPeerClose::ERROR);
@@ -736,8 +736,8 @@ TEST_CASE("GWebsocketPeer reports a handshake that fails", "[courtier][websocket
 
     REQUIRE(runsDry(ctx));
 
-    CHECK(server_seen.nOpen == 0);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_open == 0);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::FAILED);
 }
 
@@ -765,8 +765,8 @@ TEST_CASE(
         connecting.connect(acceptor.local_endpoint());
         tcp::socket accepted = acceptor.accept(boost::asio::make_strand(ctx));
 
-        auto server_closed = std::make_shared<std::atomic<int>>(0);
-        auto client_closed = std::make_shared<std::atomic<int>>(0);
+        const auto server_closed = std::make_shared<std::atomic<int>>(0);
+        const auto client_closed = std::make_shared<std::atomic<int>>(0);
         const auto counting = [](const std::shared_ptr<std::atomic<int>> &n) {
             return GPeerHandlers{
                 .onOpen = {},
@@ -813,7 +813,7 @@ TEST_CASE(
     {
         boost::asio::io_context ctx;
         auto [accepted, connecting] = connectedPair(ctx);
-        auto peer = serverEnd(std::move(accepted));
+        const auto peer = serverEnd(std::move(accepted));
         peer->start(
             GPeerHandlers{
                 .onOpen = [held = std::move(token)] {},
@@ -874,18 +874,18 @@ TEST_CASE(
     client_weak = client;
     server->start(
         GPeerHandlers{
-            .onOpen = [&server_seen] { ++server_seen.nOpen; },
+            .onOpen = [&server_seen] { ++server_seen.n_open; },
             .onMessage =
                 [&server_seen, &server_weak](std::string &&message) {
                     server_seen.messages.push_back(std::move(message));
                     std::this_thread::sleep_for(3s); // longer than the idle limit of 2 s
-                    if(auto peer = server_weak.lock()) {
+                    if(const auto peer = server_weak.lock()) {
                         peer->send(makeMessage("answer"));
                     }
                 },
             .onClosed =
                 [&server_seen](GPeerEnd end, GPeerClose how, std::string_view) {
-                    ++server_seen.nClosed;
+                    ++server_seen.n_closed;
                     server_seen.end = end;
                     server_seen.how = how;
                 }
@@ -895,21 +895,21 @@ TEST_CASE(
         GPeerHandlers{
             .onOpen =
                 [&client_seen, &client_weak] {
-                    ++client_seen.nOpen;
-                    if(auto peer = client_weak.lock()) {
+                    ++client_seen.n_open;
+                    if(const auto peer = client_weak.lock()) {
                         peer->send(makeMessage("question"));
                     }
                 },
             .onMessage =
                 [&client_seen, &client_weak](std::string &&message) {
                     client_seen.messages.push_back(std::move(message));
-                    if(auto peer = client_weak.lock()) {
+                    if(const auto peer = client_weak.lock()) {
                         peer->close(GPeerClose::NORMAL);
                     }
                 },
             .onClosed =
                 [&client_seen](GPeerEnd end, GPeerClose how, std::string_view) {
-                    ++client_seen.nClosed;
+                    ++client_seen.n_closed;
                     client_seen.end = end;
                     client_seen.how = how;
                 }
@@ -928,9 +928,9 @@ TEST_CASE(
     CHECK(server_seen.messages.front() == "question");
     REQUIRE(client_seen.messages.size() == 1);
     CHECK(client_seen.messages.front() == "answer");
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::CLOSED_HERE); // it did not give up on a silent server
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
 }
 
@@ -967,10 +967,10 @@ TEST_CASE(
     auto client = clientEnd(std::move(connecting), {.name = "client end", .pingInterval = PING});
     const std::weak_ptr<GWebsocketPeer> client_weak = client;
     startRecording(server, server_seen, {}, [&server_seen, &open_came_first](const std::string &) {
-        open_came_first = server_seen.nOpen == 1;
+        open_came_first = server_seen.n_open == 1;
     });
     startRecording(client, client_seen, [&client_weak] {
-        if(auto peer = client_weak.lock()) {
+        if(const auto peer = client_weak.lock()) {
             peer->send(makeMessage("question"));
         }
     });
@@ -988,31 +988,31 @@ TEST_CASE(
     while(std::chrono::steady_clock::now() < hold_until) {
         run(ctx); // the handshake, the question, and the keep-alive of both ends
     }
-    CHECK(client_seen.nOpen == 1);
-    CHECK(client_seen.nClosed == 0); // the client did not give up on a server that reads
-    CHECK(server_seen.nOpen == 0);   // the server's role has not been told yet
+    CHECK(client_seen.n_open == 1);
+    CHECK(client_seen.n_closed == 0); // the client did not give up on a server that reads
+    CHECK(server_seen.n_open == 0);   // the server's role has not been told yet
 
     const auto deadline = std::chrono::steady_clock::now() + 10s;
     while(server_seen.messages.empty() && std::chrono::steady_clock::now() < deadline) {
         run(role_ctx);
         run(ctx);
     }
-    CHECK(server_seen.nOpen == 1);
+    CHECK(server_seen.n_open == 1);
     REQUIRE(server_seen.messages.size() == 1);
     CHECK(server_seen.messages.front() == "question");
     CHECK(open_came_first);
 
-    if(auto peer = client_weak.lock()) {
+    if(const auto peer = client_weak.lock()) {
         peer->close(GPeerClose::NORMAL);
     }
-    while((server_seen.nClosed == 0 || client_seen.nClosed == 0) &&
+    while((server_seen.n_closed == 0 || client_seen.n_closed == 0) &&
           std::chrono::steady_clock::now() < deadline) {
         run(ctx);
         run(role_ctx);
     }
-    CHECK(client_seen.nClosed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::CLOSED_HERE);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
 }
 
@@ -1032,7 +1032,7 @@ TEST_CASE(
     tcp::acceptor acceptor(ctx, tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
 
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    const std::jthread other_end([port = acceptor.local_endpoint().port(), held = release]() {
+    const std::jthread other_end([port = acceptor.local_endpoint().port(), held = release] {
         boost::asio::io_context own;
         boost::beast::websocket::stream<tcp::socket> ws(own);
         ws.next_layer().connect({boost::asio::ip::address_v4::loopback(), port});
@@ -1054,7 +1054,7 @@ TEST_CASE(
     const bool dry = runsDry(ctx);
     release->count_down();
     REQUIRE(dry);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::CLOSED_THERE);
 }
 
@@ -1078,8 +1078,8 @@ TEST_CASE(
 
     REQUIRE(runsDry(ctx));
 
-    CHECK(server_seen.nOpen == 0);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_open == 0);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::FAILED);
 }
 
@@ -1103,9 +1103,9 @@ TEST_CASE("GWebsocketPeer does not report onOpen after close()", "[courtier][web
     client.reset();
 
     REQUIRE(runsDry(ctx));
-    CHECK(server_seen.nOpen == 0);
-    CHECK(server_seen.nClosed == 1);
-    CHECK(client_seen.nClosed == 1);
+    CHECK(server_seen.n_open == 0);
+    CHECK(server_seen.n_closed == 1);
+    CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.how == GPeerClose::RUN_ENDED);
 }
 
@@ -1135,8 +1135,8 @@ TEST_CASE(
     server.reset();
 
     REQUIRE(runsDry(ctx)); // the other end is open all the while, and says nothing
-    CHECK(server_seen.nOpen == 0);
-    CHECK(server_seen.nClosed == 1);
+    CHECK(server_seen.n_open == 0);
+    CHECK(server_seen.n_closed == 1);
     CHECK(server_seen.end == GPeerEnd::FAILED);
 }
 
@@ -1155,7 +1155,7 @@ TEST_CASE(
     auto [accepted, connecting] = connectedPair(ctx);
     // The other end: the server's side of the handshake, then nothing until the test ends
     const auto test_over = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    std::jthread other([socket = std::move(accepted), test_over]() mutable {
+    const std::jthread other([socket = std::move(accepted), test_over] mutable {
         boost::beast::websocket::stream<tcp::socket> ws(std::move(socket));
         boost::system::error_code ec;
         ws.accept(ec);
@@ -1168,7 +1168,7 @@ TEST_CASE(
     std::chrono::steady_clock::time_point opened_at;
     startRecording(client, seen, [&opened_at, client_weak] {
         opened_at = std::chrono::steady_clock::now();
-        if(auto peer = client_weak.lock()) {
+        if(const auto peer = client_weak.lock()) {
             peer->setKeepAlive(100ms); // on the executor, as the client's role calls it
         }
     });
@@ -1177,8 +1177,8 @@ TEST_CASE(
     const auto took = std::chrono::steady_clock::now() - opened_at;
     test_over->count_down();
 
-    CHECK(seen.nOpen == 1);
-    CHECK(seen.nClosed == 1);
+    CHECK(seen.n_open == 1);
+    CHECK(seen.n_closed == 1);
     CHECK(seen.end == GPeerEnd::SILENT);
     CHECK(took < 3s);
 }

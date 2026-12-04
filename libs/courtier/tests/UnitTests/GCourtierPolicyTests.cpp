@@ -59,7 +59,7 @@
 #include "courtier/GProcessingContainerT.hpp"
 
 using namespace Gem::Courtier;
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 
 namespace {
@@ -114,7 +114,7 @@ TEST_CASE("courtier: a clean batch is fully evaluated", "[courtier][policy]") {
 
 TEST_CASE("courtier: size is preserved across all policies", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = makeBatch(10, 0, {2, 5, 9}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(10, 0, {2, 5, 9}, FaultMode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -124,7 +124,7 @@ TEST_CASE("courtier: size is preserved across all policies", "[courtier][policy]
 
 TEST_CASE("courtier: clone-on-partial-return refills throwing slots", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = makeBatch(12, 0, {1, 4, 7, 11}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(12, 0, {1, 4, 7, 11}, FaultMode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -134,7 +134,7 @@ TEST_CASE("courtier: clone-on-partial-return refills throwing slots", "[courtier
 
 TEST_CASE("courtier: clone-on-partial-return handles a clean-error flag", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = makeBatch(8, 0, {3, 6}, fault_mode::FLAG_ERROR);
+    auto batch = makeBatch(8, 0, {3, 6}, FaultMode::FLAG_ERROR);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -162,7 +162,7 @@ TEST_CASE("courtier: an empty batch is a no-op", "[courtier][policy]") {
 TEST_CASE("courtier: a mostly-faulty batch still recovers via cloning", "[courtier][policy]") {
     LocalFixture f;
     // 9 of 10 throw; the lone survivor seeds the clones.
-    auto batch = makeBatch(10, 0, {0, 1, 2, 3, 4, 5, 6, 8, 9}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(10, 0, {0, 1, 2, 3, 4, 5, 6, 8, 9}, FaultMode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -187,14 +187,14 @@ TEST_CASE(
     }
 
     SECTION("clone-on-partial-return refills throwing slots") {
-        auto batch = makeBatch(8, 0, {2, 5}, fault_mode::THROW_PROCESSING);
+        auto batch = makeBatch(8, 0, {2, 5}, FaultMode::THROW_PROCESSING);
         f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
         CHECK(batch.size() == 8);
         CHECK(countProcessed(batch) == 8);
     }
 
     SECTION("clone-on-partial-return handles a clean-error flag") {
-        auto batch = makeBatch(8, 0, {1, 6}, fault_mode::FLAG_ERROR);
+        auto batch = makeBatch(8, 0, {1, 6}, FaultMode::FLAG_ERROR);
         f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
         CHECK(countProcessed(batch) == 8);
     }
@@ -297,7 +297,7 @@ TEST_CASE(
     "courtier: a work item with clone() is cloned through it and not copy-constructed",
     "[courtier][policy][clone]"
 ) {
-    auto consumer = std::make_shared<GStdThreadConsumerT<ShapeItem>>();
+    const auto consumer = std::make_shared<GStdThreadConsumerT<ShapeItem>>();
     auto batch = roundBatch();
 
     SECTION("the refill has the dynamic type of its source") {
@@ -334,7 +334,7 @@ TEST_CASE(
     "[courtier][policy][substitute]"
 ) {
     LocalFixture f;
-    auto batch = makeBatch(6, 0, {2, 4}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(6, 0, {2, 4}, FaultMode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -416,7 +416,7 @@ TEST_CASE(
     "courtier: an item that may not be substituted is evaluated again and not substituted",
     "[courtier][policy][substitute]"
 ) {
-    auto consumer = std::make_shared<GStdThreadConsumerT<FlakyItem>>();
+    const auto consumer = std::make_shared<GStdThreadConsumerT<FlakyItem>>();
     std::vector<flaky_ptr> batch;
     batch.push_back(std::make_unique<FlakyItem>(0, 0));
     batch.push_back(std::make_unique<FlakyItem>(1, 1));   // fails once, may not be substituted
@@ -483,7 +483,7 @@ private:
 
 using counting_ptr = std::unique_ptr<CountingItem>;
 
-std::vector<counting_ptr> make_counting_batch(std::size_t n) {
+std::vector<counting_ptr> makeCountingBatch(std::size_t n) {
     std::vector<counting_ptr> v;
     v.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
@@ -492,7 +492,7 @@ std::vector<counting_ptr> make_counting_batch(std::size_t n) {
     return v;
 }
 
-void submit_counting(GBaseConsumerT<CountingItem> &consumer, std::vector<counting_ptr> &batch) {
+void submitCounting(GBaseConsumerT<CountingItem> &consumer, std::vector<counting_ptr> &batch) {
     consumer.processBatch(
         std::span<counting_ptr>(batch.data(), batch.size()),
         GSubmissionPolicy::full_success_or_fatal()
@@ -509,12 +509,12 @@ TEST_CASE(
 ) {
     // Guards against every slot of a submitted range being evaluated, changed or not.
     GStdThreadConsumerT<CountingItem> consumer;
-    auto batch = make_counting_batch(6);
+    auto batch = makeCountingBatch(6);
     CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) {
         return p->is_due_for_processing(); // a new item is due
     }));
 
-    submit_counting(consumer, batch);
+    submitCounting(consumer, batch);
     for(const auto &item : batch) {
         CHECK(item->is_processed());
         CHECK(item->evaluations() == 1);
@@ -524,7 +524,7 @@ TEST_CASE(
     batch[1]->mark_as_due_for_processing();
     batch[4]->mark_as_due_for_processing();
     const std::vector<const CountingItem *> addresses = {batch[0].get(), batch[2].get()};
-    submit_counting(consumer, batch);
+    submitCounting(consumer, batch);
     for(std::size_t i = 0; i < batch.size(); ++i) {
         CHECK(batch[i]->is_processed());
         CHECK(batch[i]->evaluations() == ((i == 1 || i == 4) ? 2U : 1U));
@@ -534,7 +534,7 @@ TEST_CASE(
     CHECK(batch[2].get() == addresses[1]);
 
     // A batch with nothing due evaluates nothing, and is no failure of the policy's floor.
-    submit_counting(consumer, batch);
+    submitCounting(consumer, batch);
     CHECK(batch[0]->evaluations() == 1);
     CHECK(batch[1]->evaluations() == 2);
 }
@@ -545,10 +545,10 @@ TEST_CASE(
     "[courtier][policy][due]"
 ) {
     GStdThreadConsumerT<CountingItem> consumer;
-    auto batch = make_counting_batch(3);
+    auto batch = makeCountingBatch(3);
     batch[1]->mark_as_ignorable(); // taken out of processing: no result, not due
 
-    CHECK_THROWS_AS(submit_counting(consumer, batch), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(submitCounting(consumer, batch), Gem::Common::gem_exception);
     CHECK(batch[0]->is_due_for_processing());
     CHECK(batch[1]->is_unprocessed());
     CHECK(batch[2]->is_due_for_processing());
@@ -556,6 +556,6 @@ TEST_CASE(
 
     // Marked due, the item is accepted again
     batch[1]->mark_as_due_for_processing();
-    submit_counting(consumer, batch);
+    submitCounting(consumer, batch);
     CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) { return p->evaluations() == 1; }));
 }

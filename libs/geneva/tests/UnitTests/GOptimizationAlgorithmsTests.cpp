@@ -51,6 +51,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -81,7 +82,9 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -122,6 +125,7 @@
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Geneva::activityMode;
 
 namespace {
@@ -141,14 +145,12 @@ public:
     /** @brief Its own name: GOptimizer runs it, so it is registered for checkpoints and the network */
     static constexpr std::string_view class_name = "SphereOA";
 
-public:
     SphereOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
-    SphereOA(const SphereOA &) = default;
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -203,13 +205,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "SphereWideOA";
 
-public:
     SphereWideOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-25., 25.}).init(3.0);
         this->setGenome(b.build());
     }
-    SphereWideOA(const SphereWideOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -233,7 +233,6 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "BiGaussSphereOA";
 
-public:
     BiGaussSphereOA() {
         Genome::GGenomeBuilder b;
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
@@ -242,7 +241,6 @@ public:
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
-    BiGaussSphereOA(const BiGaussSphereOA &) = default;
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -277,14 +275,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "IntSphereOA";
 
-public:
     IntSphereOA() {
         Genome::GGenomeBuilder b;
         b.addInt32s(N_INT, Genome::Bounds{-10, 10})
             .init(7); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
-    IntSphereOA(const IntSphereOA &) = default;
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -317,13 +313,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "OneMaxOA";
 
-public:
     OneMaxOA() {
         Genome::GGenomeBuilder b;
         b.addBools(N_BOOL).init(false); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
-    OneMaxOA(const OneMaxOA &) = default;
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -357,14 +351,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "FrozenOA";
 
-public:
     FrozenOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-5., 5.}).init(3.0);
         b.addDouble(Genome::Bounds{4., 4.}).init(4.); // a parameter frozen at 4 (lower == upper)
         this->setGenome(b.build());
     }
-    FrozenOA(const FrozenOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -382,6 +374,8 @@ protected:
 // the parameter values it is handed (evaluation runs on the local thread-pool consumer), so a test can
 // inspect -- after optimize() has joined all work -- exactly which values the scan actually evaluated.
 
+// The records are global: the algorithm evaluates clones of the probes, which no test can reach.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
 std::mutex g_scan_probe_mutex;
 std::vector<std::int32_t> g_scan_int_samples; ///< every int value the int probe was evaluated at
 std::vector<std::pair<double, double>>
@@ -389,6 +383,7 @@ std::vector<std::pair<double, double>>
 std::vector<bool> g_scan_bool_samples; ///< every value the bool probe saw
 std::vector<std::pair<bool, double>>
     g_scan_bool_double_samples; ///< every (b, x) the bool-and-double probe was evaluated at
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** @brief A single-int32 probe (genome bound [-10, 10]) recording each evaluated int value. */
 class ScanIntProbe : public Genome::GGenomeT<ScanIntProbe> {
@@ -397,19 +392,17 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "ScanIntProbe";
 
-public:
     ScanIntProbe() {
         Genome::GGenomeBuilder b;
         b.addInt32s(1, Genome::Bounds{-10, 10}).init(0);
         this->setGenome(b.build());
     }
-    ScanIntProbe(const ScanIntProbe &) = default;
 
 protected:
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<std::int32_t>();
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_int_samples.push_back(v[0]);
         }
         return {static_cast<double>(v[0]) * static_cast<double>(v[0])};
@@ -422,19 +415,17 @@ public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "ScanBoolProbe";
 
-public:
     ScanBoolProbe() {
         Genome::GGenomeBuilder b;
         b.addBools(1).init(false);
         this->setGenome(b.build());
     }
-    ScanBoolProbe(const ScanBoolProbe &) = default;
 
 protected:
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<bool>();
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_bool_samples.push_back(v[0]);
         }
         return {v[0] ? 1. : 0.};
@@ -447,21 +438,19 @@ public:
     using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "ScanBoolDoubleProbe";
 
-public:
     ScanBoolDoubleProbe() {
         Genome::GGenomeBuilder b;
         b.addBools(1).init(false);
         b.addDoubles(1, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
-    ScanBoolDoubleProbe(const ScanBoolDoubleProbe &) = default;
 
 protected:
     std::vector<double> evaluate() override {
         auto const b = this->parameterValues<bool>();
         auto const x = this->parameterValues<double>();
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_bool_double_samples.emplace_back(b[0], x[0]);
         }
         return {x[0] * x[0] + (b[0] ? 1. : 0.)};
@@ -475,19 +464,17 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "ScanPairProbe";
 
-public:
     ScanPairProbe() {
         Genome::GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
-    ScanPairProbe(const ScanPairProbe &) = default;
 
 protected:
     std::vector<double> evaluate() override {
         auto const v = this->parameterValues<double>();
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_pair_samples.emplace_back(v[0], v[1]);
         }
         double s = 0.;
@@ -508,13 +495,11 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "Sphere1D";
 
-public:
     Sphere1D() {
         Genome::GGenomeBuilder b;
         b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
-    Sphere1D(const Sphere1D &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -534,17 +519,15 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "InvertedBoundsOA";
 
-public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.});
         Genome::GenomeData g = b.build();
-        auto inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout);
+        auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout);
         std::swap(inverted->d.lower, inverted->d.upper); // lower = 5 > upper = -5
         g.layout = inverted;
         this->setGenome(g);
     }
-    InvertedBoundsOA(const InvertedBoundsOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -568,14 +551,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "MixedOA";
 
-public:
     MixedOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
         b.addInt32s(2, Genome::Bounds{-10, 10}).init(7);
         this->setGenome(b.build());
     }
-    MixedOA(const MixedOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -612,7 +593,6 @@ public:
             .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
         this->setGenome(b.build());
     }
-    AllChannelsOA(const AllChannelsOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -629,7 +609,6 @@ public:
     NoParametersOA() {
         this->setGenome(Genome::GGenomeBuilder().build());
     }
-    NoParametersOA(const NoParametersOA &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -644,7 +623,7 @@ using Gem::Geneva::Tests::bestSphere;
 /******************************************************************************/
 
 TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
@@ -664,7 +643,7 @@ TEST_CASE("Evolutionary algorithm optimizes a flat individual", "[flat][oa]") {
 TEST_CASE("the progress line of a run leaves the precision of std::cout as it was", "[flat][oa]") {
     // The progress line printed every report_interval iterations does not leave its precision on
     // std::cout, where everything the program prints afterwards would take it.
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 3;
@@ -684,7 +663,7 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
     // Selecting a PARETO sorting mode with a single-criterion individual makes Pareto selection
     // degenerate. The EA must fall back to the corresponding single-eval sort (it warns once) and still
     // optimize correctly rather than mis-selecting or crashing.
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
@@ -717,14 +696,14 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
 
     auto &ind0 = pop->at(0);
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
-    auto cfg = dynamic_cast<Individuals::GLineFitIndividual &>((*ind0)).getAdaptionConfig();
+    auto const cfg = dynamic_cast<Individuals::GLineFitIndividual &>((*ind0)).getAdaptionConfig();
     cfg->installInto(ind0->scratch());
-    auto states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+    auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not states.empty());
     states[0].sigma = 0.123456;
     states[0].counter = 17;
@@ -734,13 +713,13 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
         Gem::Common::Testing::processScratchPath("checkpoint-ea-scratchtest.cp");
     pop->saveCheckpoint(cp);
 
-    auto resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
     resumed->loadCheckpoint(cp);
 
     REQUIRE(resumed->size() == pop->size());
     auto &rind0 = resumed->at(0);
     REQUIRE(rind0->scratch().hasAux(AUXKEY_GAUSS_DOUBLE)); // the POD scratch block rode along
-    auto rstates = rind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+    auto const rstates = rind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not rstates.empty());
     CHECK(rstates[0].sigma == 0.123456); // the evolved sigma survived the checkpoint intact
     CHECK(rstates[0].counter == 17u);
@@ -780,7 +759,7 @@ TEST_CASE(
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     Individuals::GLineFitIndividual const proto(data_points);
     for(int i = 0; i < 4; ++i) {
         pop->push_back(proto.clone());
@@ -796,7 +775,7 @@ TEST_CASE(
         Gem::Common::Testing::processScratchPath("checkpoint-ea-policytest.cp");
     pop->saveCheckpoint(cp);
 
-    auto resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const resumed = std::make_shared<OA::GEvolutionaryAlgorithm>();
     resumed->loadCheckpoint(cp);
     std::filesystem::remove(cp);
 
@@ -824,15 +803,15 @@ TEST_CASE(
     "checkpoint directory is created lazily and a final checkpoint is actually written",
     "[flat][oa]"
 ) {
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
 
-    const fs::path cp_dir =
+    const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-lazy-checkpoint-dir-test");
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 
-    auto makeRun = [&](std::int32_t cp_interval) {
+    auto const make_run = [&](std::int32_t cp_interval) {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
         pop->settings().population_size = 18;
@@ -851,31 +830,31 @@ TEST_CASE(
     // Setting the checkpoint location creates no directory (nor a GLogger warning) for a configured
     // algorithm, checkpointing enabled or not -- e.g. once per default-constructed algorithm during
     // build-time config materialization. Configuring has no filesystem side effects.
-    auto idle = makeRun(0);
-    CHECK(not fs::exists(cp_dir)); // configuring created nothing
+    auto const idle = make_run(0);
+    CHECK(not Fs::exists(cp_dir)); // configuring created nothing
 
     // With checkpointing disabled (cp_interval == 0) a full run must still create nothing --
     // including no "final" checkpoint (checkpoint()'s halted() branch is gated on cp_interval != 0).
     idle->optimize();
-    CHECK(not fs::exists(cp_dir));
+    CHECK(not Fs::exists(cp_dir));
 
     // With checkpointing enabled the directory appears lazily at the first write, and the run ends
     // with a "final" checkpoint. halted_ is only set in the optimize loop's while-condition AFTER
     // the in-loop checkpoint() call, so the post-loop checkpoint() call writes the "final"-tagged
     // file.
-    auto active = makeRun(2);
-    CHECK(not fs::exists(cp_dir)); // still lazy
+    auto const active = make_run(2);
+    CHECK(not Fs::exists(cp_dir)); // still lazy
     active->optimize();
-    REQUIRE(fs::is_directory(cp_dir)); // created at the first actual write
+    REQUIRE(Fs::is_directory(cp_dir)); // created at the first actual write
     bool have_final = false;
-    for(const auto &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    for(const auto &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             have_final = true;
         }
     }
     CHECK(have_final); // the run's final state was checkpointed
 
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
@@ -887,10 +866,10 @@ TEST_CASE(
     "a run that writes checkpoints refuses an unregistered problem class at its start",
     "[oa]"
 ) {
-    namespace fs = std::filesystem;
-    const fs::path cp_dir =
+    namespace Fs = std::filesystem;
+    const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-unregistered-class-test");
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 
     OA::GEvolutionaryAlgorithm ea;
     ea.push_back(UnregisteredSphereOA().clone()); // not registered for archives
@@ -907,9 +886,9 @@ TEST_CASE(
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
             Catch::Matchers::ContainsSubstring("UnregisteredSphereOA")
     );
-    CHECK(not fs::exists(cp_dir)); // refused before the first checkpoint
+    CHECK(not Fs::exists(cp_dir)); // refused before the first checkpoint
     CHECK(ea.getIteration() == 0);
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
@@ -917,14 +896,14 @@ TEST_CASE(
 TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     // A resume starts at the iteration after the one its checkpoint holds (GOptimizer): the final
     // checkpoint is written before the loop counts on, so a run resumed from it skips no iteration.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
-    const fs::path cp_dir =
+    const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-final-checkpoint-iteration-test");
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->push_back(Individuals::GLineFitIndividual(data_points).clone());
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
@@ -939,9 +918,9 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     ea->settings().cp_base_name = "iteration.cp";
     ea->optimize();
 
-    fs::path numbered;
-    fs::path final_checkpoint;
-    for(const auto &entry : fs::directory_iterator(cp_dir)) {
+    Fs::path numbered;
+    Fs::path final_checkpoint;
+    for(const auto &entry : Fs::directory_iterator(cp_dir)) {
         const auto tokens = Gem::Common::splitString(entry.path().filename().string(), "-");
         REQUIRE(tokens.size() > 2);
         if(tokens[2] == "2") {
@@ -962,7 +941,7 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     CHECK(from_final.getIteration() == 2);
     CHECK(ea->getIteration() == 3); // the run itself still ends having counted on
 
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
@@ -974,17 +953,17 @@ TEST_CASE(
     // The checkpoint supplies the state of the run; the halt criteria and the checkpoint settings
     // are those of the job that resumes it, so that a run ended by its iteration limit can be
     // continued -- job 2 runs to the limit it is given, not one iteration past job 1's limit.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base =
+    const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-job-settings-resume-test");
-    fs::remove_all(base);
+    Fs::remove_all(base);
 
     // Job 1: iterations 0 to 2, a checkpoint every iteration; the final one holds iteration 2
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -995,30 +974,26 @@ TEST_CASE(
     job1->settings().cp_directory = (base / "checkpoints").string();
     job1->settings().cp_base_name = "settings.cp";
     job1->optimize();
-    fs::path final_checkpoint;
-    for(const auto &entry : fs::directory_iterator(base / "checkpoints")) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path final_checkpoint;
+    for(const auto &entry : Fs::directory_iterator(base / "checkpoints")) {
+        if(entry.path().filename().string().contains("-final-")) {
             final_checkpoint = base / entry.path().filename();
-            fs::rename(entry.path(), final_checkpoint);
+            Fs::rename(entry.path(), final_checkpoint);
         }
     }
     REQUIRE(not final_checkpoint.empty());
-    fs::remove_all(base / "checkpoints");
+    Fs::remove_all(base / "checkpoints");
 
     // Job 2: a higher limit, and no checkpoints of its own
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code = launcher.run(geneva, {.produce = [&] {
@@ -1039,15 +1014,16 @@ TEST_CASE(
     CHECK(job2->getIteration() == 6);      // ran on to job 2's own limit
     CHECK(job2->settings().max_iterations == 6);
     CHECK(job2->settings().cp_interval == 0);
-    CHECK(not fs::exists(base / "checkpoints")); // job 2 wrote no checkpoint
+    CHECK(not Fs::exists(base / "checkpoints")); // job 2 wrote no checkpoint
 
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
 
 namespace {
 /** Calls of every GResumeCountingMonitor in the per-iteration phase, over all its objects. */
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
 std::size_t resume_monitor_calls = 0;
 
 /** A pluggable monitor that counts the iterations it is called for. */
@@ -1085,18 +1061,18 @@ TEST_CASE(
     // Pluggable monitors belong to the job, not to the state of the run: the checkpoint does not
     // bring job 1's monitors back beside job 2's, which would run a monitor twice in every
     // iteration.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-resume-test");
-    fs::remove_all(base);
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-resume-test");
+    Fs::remove_all(base);
     // The stream of a recording monitor goes on in the resumed run: its file is appended to
     auto &recorder = Gem::Common::Record::recorder();
-    const fs::path previous_directory = recorder.directory();
+    const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
-    const fs::path stream_file = base / "records" / "best_fitness.csv";
+    const Fs::path stream_file = base / "records" / "best_fitness.csv";
     const auto data_rows = [&stream_file] {
         std::ifstream in(stream_file);
         std::vector<std::string> rows;
@@ -1107,7 +1083,7 @@ TEST_CASE(
     };
 
     // Job 1: iterations 0 to 2 under a monitor; the final checkpoint holds iteration 2
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -1122,9 +1098,9 @@ TEST_CASE(
     job1->optimize();
     recorder.closeAll();                  // the end of job 1, as its launcher would end it
     REQUIRE(data_rows().size() == 1 + 3); // the header and iterations 0, 1 and 2
-    fs::path final_checkpoint;
-    for(const auto &entry : fs::directory_iterator(base)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path final_checkpoint;
+    for(const auto &entry : Fs::directory_iterator(base)) {
+        if(entry.path().filename().string().contains("-final-")) {
             final_checkpoint = entry.path();
         }
     }
@@ -1138,19 +1114,15 @@ TEST_CASE(
     // Job 2 through GOptimizer with a monitor of its own, reporting every iteration: one call
     // per iteration
     resume_monitor_calls = 0;
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code =
@@ -1186,13 +1158,13 @@ TEST_CASE(
         );
     }
     std::size_t backups = 0;
-    for(const auto &entry : fs::directory_iterator(base / "records")) {
+    for(const auto &entry : Fs::directory_iterator(base / "records")) {
         backups += entry.path().filename().string().starts_with("best_fitness.csv.bak_") ? 1 : 0;
     }
     CHECK(backups == 0);
 
     recorder.setDirectory(previous_directory);
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -1205,20 +1177,20 @@ TEST_CASE(
     // (GStreamOptions::resumeColumn, GMonitorStream::declare()), so the iterations between the
     // checkpoint and the end of the earlier run -- after a crash, those since the last checkpoint
     // -- do not appear twice.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base =
+    const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-monitors-older-checkpoint-test");
-    fs::remove_all(base);
+    Fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
-    const fs::path previous_directory = recorder.directory();
+    const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
 
     // Job 1: iterations 0 to 4, a checkpoint after each, all kept
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -1232,8 +1204,8 @@ TEST_CASE(
     job1->settings().cp_overwrite = false; // keep the older checkpoints
     job1->optimize();
     recorder.closeAll();
-    fs::path older_checkpoint; // the one of iteration 2
-    for(const auto &entry : fs::directory_iterator(base)) {
+    Fs::path older_checkpoint; // the one of iteration 2
+    for(const auto &entry : Fs::directory_iterator(base)) {
         if(entry.path().filename().string().starts_with("checkpoint-ea-2-")) {
             older_checkpoint = entry.path();
         }
@@ -1241,18 +1213,14 @@ TEST_CASE(
     REQUIRE(not older_checkpoint.empty());
 
     // Job 2 resumes from it and runs iterations 3 and 4 again; job 1's rows of 3 and 4 are dropped
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = older_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", older_checkpoint.string()}
+    );
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         REQUIRE(
@@ -1260,7 +1228,7 @@ TEST_CASE(
                              Gem::Geneva::GOptimizer go(geneva);
                              go.registerAdaptionConfig("ea", adaption_config);
                              go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
-                             auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                             auto const job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().population_size = 4;
                              job2->settings().n_parents = 2;
                              job2->settings().max_iterations = 5;
@@ -1290,7 +1258,7 @@ TEST_CASE(
     );
 
     recorder.setDirectory(previous_directory);
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -1299,51 +1267,48 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     // GOptimizer registers the same monitor with every algorithm of a chain. Its stream is declared
     // at the first INFOINIT and ends with the run, so it holds the rows of both algorithms and the
     // plot shows them all, not only the last algorithm's data.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-chain-test");
-    fs::remove_all(base);
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-monitors-chain-test");
+    Fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
-    const fs::path previous_directory = recorder.directory();
+    const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
 
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::vector<char *> argv{arg0.data(), arg1.data(), arg2.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line({"--consumer", "stc"});
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
-        const int code = launcher.run(geneva, {.produce = [&] {
-                                          Gem::Geneva::GOptimizer go(geneva);
-                                          go.push_back(proto.clone());
-                                          go.registerAdaptionConfig(adaption_config);
-                                          auto plotter =
-                                              std::make_shared<Gem::Geneva::GProgressPlotter>();
-                                          plotter->setProfileSpec("d(0, -10, 10)");
-                                          go.registerMonitor(plotter);
-                                          auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-                                          ea->settings().population_size = 4;
-                                          ea->settings().n_parents = 2;
-                                          ea->settings().max_iterations = 2;
-                                          ea->settings().report_interval = 1;
-                                          auto sa = std::make_shared<OA::GSimulatedAnnealing>();
-                                          sa->settings().population_size = 4;
-                                          sa->settings().n_parents = 2;
-                                          sa->settings().max_iterations = 2;
-                                          sa->settings().report_interval = 1;
-                                          go.addAlgorithm(ea);
-                                          go.addAlgorithm(sa);
-                                          REQUIRE_NOTHROW(go.optimize());
-                                          return 0;
-                                      }});
+        const int code =
+            launcher.run(geneva, {.produce = [&] {
+                             Gem::Geneva::GOptimizer go(geneva);
+                             go.push_back(proto.clone());
+                             go.registerAdaptionConfig(adaption_config);
+                             auto const plotter = std::make_shared<Gem::Geneva::GProgressPlotter>();
+                             plotter->setProfileSpec("d(0, -10, 10)");
+                             go.registerMonitor(plotter);
+                             auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                             ea->settings().population_size = 4;
+                             ea->settings().n_parents = 2;
+                             ea->settings().max_iterations = 2;
+                             ea->settings().report_interval = 1;
+                             auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
+                             sa->settings().population_size = 4;
+                             sa->settings().n_parents = 2;
+                             sa->settings().max_iterations = 2;
+                             sa->settings().report_interval = 1;
+                             go.addAlgorithm(ea);
+                             go.addAlgorithm(sa);
+                             REQUIRE_NOTHROW(go.optimize());
+                             return 0;
+                         }});
         REQUIRE(code == 0);
     }
 
@@ -1383,10 +1348,10 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     CHECK(sa_rows > 0);
     CHECK(sa_first_iteration == 0);
     CHECK(sa_first_chain == ea_last_chain + 1);
-    CHECK(fs::exists(base / "records" / "progress.C"));
+    CHECK(Fs::exists(base / "records" / "progress.C"));
 
     recorder.setDirectory(previous_directory);
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -1400,15 +1365,15 @@ TEST_CASE(
     // runs). The monitor stream of a run resumed from a checkpoint of the second algorithm of a
     // chain is cut back at the chain's iteration, not at that algorithm's own, which would drop
     // rows of the first algorithm, and the resumed rows count the chain on.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
-    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-chain-resume-test");
-    fs::remove_all(base);
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-chain-resume-test");
+    Fs::remove_all(base);
     auto &recorder = Gem::Common::Record::recorder();
-    const fs::path previous_directory = recorder.directory();
+    const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
 
     // One job of GOptimizer: the algorithms of the chain, a monitor, and (if given) a checkpoint
@@ -1416,19 +1381,15 @@ TEST_CASE(
     const auto run_job =
         [&](std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &chain,
             std::string const &cp_file) {
-            std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+            std::vector<std::string> args{"--consumer", "stc"};
             if(not cp_file.empty()) {
                 args.insert(args.end(), {"--cp_file", cp_file});
             }
-            std::vector<char *> argv;
-            for(auto &arg : args) {
-                argv.push_back(arg.data());
-            }
-            argv.push_back(nullptr);
+            Gem::Common::Testing::CommandLine command_line(std::move(args));
             Gem::Geneva::GOptimizationDescription geneva;
             Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-                static_cast<int>(argv.size() - 1),
-                argv.data(),
+                command_line.argc(),
+                command_line.argv(),
                 base / "GOptimizer.json"
             );
             return launcher.run(geneva, {.produce = [&] {
@@ -1456,14 +1417,14 @@ TEST_CASE(
     };
 
     // Job 1: EA (iterations 0-2 = chain 0-2), then SA (0-3 = chain 3-6) with a checkpoint each
-    auto sa1 = algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 4);
+    auto const sa1 = algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 4);
     sa1->settings().cp_interval = 1;
     sa1->settings().cp_directory = base.string();
     sa1->settings().cp_base_name = "chain.cp";
     sa1->settings().cp_overwrite = false;
     REQUIRE(run_job({algorithm(std::make_shared<OA::GEvolutionaryAlgorithm>(), 3), sa1}, "") == 0);
-    fs::path sa_checkpoint; // the one of SA's iteration 1 = chain iteration 4
-    for(const auto &entry : fs::directory_iterator(base)) {
+    Fs::path sa_checkpoint; // the one of SA's iteration 1 = chain iteration 4
+    for(const auto &entry : Fs::directory_iterator(base)) {
         if(entry.path().filename().string().starts_with("checkpoint-sa-1-")) {
             sa_checkpoint = entry.path();
         }
@@ -1503,7 +1464,7 @@ TEST_CASE(
     );
 
     recorder.setDirectory(previous_directory);
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -1522,12 +1483,12 @@ TEST_CASE(
     Gem::Geneva::GOptimizer go;
     go.push_back(proto.clone());
     go.registerAdaptionConfig(proto.getAdaptionConfig());
-    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().population_size = 4;
     sa->settings().n_parents = 2;
     sa->settings().max_iterations = 3;
     sa->settings().report_interval = 0;
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
@@ -1556,13 +1517,13 @@ TEST_CASE(
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
     go.registerAdaptionConfig(registered);
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
     ea->settings().step_control = OA::stepControl::CSA;
-    auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().population_size = 4;
     sa->settings().n_parents = 2;
     sa->settings().max_iterations = 2;
@@ -1603,7 +1564,7 @@ TEST_CASE(
     const SphereOA src;
     Gem::Geneva::GOptimizer go;
     CHECK(go.empty());
-    CHECK(go.size() == 0);
+    CHECK(go.empty());
     go.push_back(src.clone());
     go.push_back(std::make_shared<SphereOA>());
     CHECK_FALSE(go.empty());
@@ -1614,7 +1575,7 @@ TEST_CASE(
     CHECK(go.empty());
 
     go.push_back(src.clone());
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
@@ -1663,7 +1624,7 @@ TEST_CASE(
     const SphereOA src;
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 1;
@@ -1692,7 +1653,7 @@ TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]")
     using Catch::Matchers::ContainsSubstring;
     Gem::Geneva::GOptimizer go;
     go.push_back(NoParametersOA().clone());
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 4;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 1;
@@ -1752,7 +1713,7 @@ TEST_CASE(
             go.setCopyBestIndividualsOnly(copy_best_only);
             go.push_back(src.clone());
             go.registerAdaptionConfig("ea", largeFixedStep(src));
-            auto ea = makeCommaEA();
+            auto const ea = makeCommaEA();
             go.addAlgorithm(ea);
             // optimize() returns the optimizer itself, so a result is read in the same expression
             auto const go_bests = go.optimize().getBestGlobalIndividuals<SphereOA>();
@@ -1789,12 +1750,12 @@ TEST_CASE(
     SphereOA const src;
 
     SECTION("an algorithm") {
-        auto ea = makeCommaEA();
+        auto const ea = makeCommaEA();
         ea->push_back(src.clone());
         ea->setAdaptionConfig(largeFixedStep(src));
         CHECK(&ea->optimize() == ea.get());
 
-        auto chained = makeCommaEA();
+        auto const chained = makeCommaEA();
         chained->push_back(src.clone());
         chained->setAdaptionConfig(largeFixedStep(src));
         auto const best = chained->optimize().getBestGlobalIndividual<SphereOA>();
@@ -1806,14 +1767,14 @@ TEST_CASE(
         Gem::Geneva::GOptimizer go;
         go.push_back(src.clone());
         go.registerAdaptionConfig("ea", largeFixedStep(src));
-        auto ea = makeCommaEA();
+        auto const ea = makeCommaEA();
         go.addAlgorithm(ea);
         CHECK(&go.optimize() == &go);
 
         Gem::Geneva::GOptimizer chained;
         chained.push_back(src.clone());
         chained.registerAdaptionConfig("ea", largeFixedStep(src));
-        auto chained_ea = makeCommaEA();
+        auto const chained_ea = makeCommaEA();
         chained.addAlgorithm(chained_ea);
         auto const best = chained.optimize().getBestGlobalIndividual<SphereOA>();
         REQUIRE(best);
@@ -1839,8 +1800,8 @@ TEST_CASE(
             go.setCopyBestIndividualsOnly(copy_best_only);
             go.push_back(src.clone());
             go.registerAdaptionConfig("ea", largeFixedStep(src));
-            auto first = makeCommaEA();
-            auto second = makeCommaEA();
+            auto const first = makeCommaEA();
+            auto const second = makeCommaEA();
             go.addAlgorithm(first);
             go.addAlgorithm(second);
             go.optimize();
@@ -1878,8 +1839,8 @@ TEST_CASE(
     Gem::Geneva::GOptimizer go;
     go.push_back(src.clone());
     go.registerAdaptionConfig("ea", largeFixedStep(src));
-    auto first = makeCommaEA();
-    auto second = makeCommaEA();
+    auto const first = makeCommaEA();
+    auto const second = makeCommaEA();
     second->settings().population_size = 6;
     second->settings().n_parents = 2; // two parents: an iteration archive of two
     go.addAlgorithm(first);
@@ -1908,27 +1869,27 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     // resumed from a checkpoint. An EA with 15 parents offers 15 individuals per iteration.
     // Setting the number of best individuals resizes the global archive and the iteration archive,
     // and a checkpoint holds it, so a resume has it as well.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
-    constexpr std::size_t n_record = Gem::Geneva::DEFNRECORDBESTINDIVIDUALS + 2;
+    constexpr std::size_t N_RECORD = Gem::Geneva::DEFNRECORDBESTINDIVIDUALS + 2;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual src(data_points);
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->push_back(src.clone());
     ea->settings().population_size = 30;
     ea->settings().n_parents = 15;
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
-    ea->settings().n_record_best_individuals = n_record;
+    ea->settings().n_record_best_individuals = N_RECORD;
     ea->setAdaptionConfig(src.getAdaptionConfig());
-    const fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-capacity-test");
-    fs::remove_all(cp_dir);
+    const Fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-capacity-test");
+    Fs::remove_all(cp_dir);
     ea->settings().cp_interval = 1;
     ea->settings().cp_directory = cp_dir.string();
     ea->settings().cp_base_name = "capacity.cp";
     ea->optimize();
-    CHECK(ea->getBestIterationIndividuals<Genome::GGenome>().size() == n_record);
-    CHECK(ea->getBestGlobalIndividuals<Genome::GGenome>().size() == n_record);
+    CHECK(ea->getBestIterationIndividuals<Genome::GGenome>().size() == N_RECORD);
+    CHECK(ea->getBestGlobalIndividuals<Genome::GGenome>().size() == N_RECORD);
 
     // One more iteration of an algorithm that continues the run
     auto const one_more_iteration = [&src](OA::GEvolutionaryAlgorithm &alg) {
@@ -1940,19 +1901,19 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     };
 
     OA::GEvolutionaryAlgorithm copy(*ea);
-    CHECK(one_more_iteration(copy) == n_record);
+    CHECK(one_more_iteration(copy) == N_RECORD);
 
-    fs::path cp;
-    for(const auto &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path cp;
+    for(const auto &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             cp = entry.path();
         }
     }
     REQUIRE(not cp.empty());
     OA::GEvolutionaryAlgorithm resumed;
     resumed.loadCheckpoint(cp);
-    fs::remove_all(cp_dir);
-    CHECK(one_more_iteration(resumed) == n_record);
+    Fs::remove_all(cp_dir);
+    CHECK(one_more_iteration(resumed) == N_RECORD);
 }
 
 /******************************************************************************/
@@ -1964,28 +1925,28 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     // checkpoint's, where the population keeps no parents) and count stalls anew.
     // The checkpoint is edited to hold a record no fitness can reach (a squared error is >= 0) and a
     // stall counter of 7, so that the outcome is certain.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
 
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
     job1->settings().max_iterations = 2;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    const fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-resume-test");
-    fs::remove_all(cp_dir);
+    const Fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-resume-test");
+    Fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
     job1->settings().cp_base_name = "record.cp";
     job1->optimize();
-    fs::path cp;
-    for(const auto &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path cp;
+    for(const auto &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             cp = entry.path();
         }
     }
@@ -2007,7 +1968,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
 
     OA::GEvolutionaryAlgorithm job2;
     job2.loadCheckpoint(cp);
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     job2.settings().cp_interval = 0;
     job2.settings().max_iterations = job2.getIteration() + 2; // one iteration
     job2.settings().max_stall_iterations = 0;
@@ -2025,7 +1986,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     // population and the records. Kept, the next optimize() would take the reset record (0, 0) as
     // the best fitness known: no fitness of a minimized, positive function is better, so the record
     // would never follow the run and every iteration would count as a stall.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 1.}, {1., 3.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(
@@ -2033,23 +1994,23 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     ); // no line fits: the squared error is > 0
     const auto adaption_config = proto.getAdaptionConfig();
 
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
     job1->settings().max_iterations = 2;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    const fs::path cp_dir =
+    const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-reset-after-resume-test");
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
     job1->settings().cp_base_name = "reset.cp";
     job1->optimize();
-    fs::path cp;
-    for(const auto &entry : fs::directory_iterator(cp_dir)) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path cp;
+    for(const auto &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
             cp = entry.path();
         }
     }
@@ -2057,7 +2018,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
 
     OA::GEvolutionaryAlgorithm job2;
     job2.loadCheckpoint(cp);
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     REQUIRE(job2.resumedFromCheckpoint());
     job2.resetToOptimizationStart();
     CHECK_FALSE(job2.resumedFromCheckpoint());
@@ -2155,7 +2116,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
         ea.saveCheckpoint(cp);
 
         std::string text = fileText(cp);
-        CHECK(text.find(GEM_VERSION_STRING) != std::string::npos);
+        CHECK(text.contains(GEM_VERSION_STRING));
         replaceOnce(text, commit, foreign_commit);
         writeFileText(cp, text);
 
@@ -2188,9 +2149,13 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
 
     OA::GEvolutionaryAlgorithm resumed;
     resumed.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
-    const std::string both = std::string("written by Geneva ") + GEM_VERSION_STRING + " (" +
-                             foreign_commit + "), this is " + GEM_VERSION_STRING + " (" + commit +
-                             ")";
+    const std::string both = std::format(
+        "written by Geneva {} ({}), this is {} ({})",
+        GEM_VERSION_STRING,
+        foreign_commit,
+        GEM_VERSION_STRING,
+        commit
+    );
     std::string message;
     try {
         resumed.loadCheckpoint(cp);
@@ -2202,7 +2167,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     const auto at_both = message.find(both);
     REQUIRE(at_both != std::string::npos);
     CHECK(at_both < message.find("Failed to read the checkpoint file"));
-    CHECK(message.find("Underlying error: ") != std::string::npos);
+    CHECK(message.contains("Underlying error: "));
     std::filesystem::remove(cp);
 }
 
@@ -2242,7 +2207,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     OA::GNelderMead nm;
     for(std::size_t i = 0; i < 3; ++i) {
         nm.push_back(Individuals::GLineFitIndividual(data_points).clone());
-        auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+        auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
         personality->setPopulationPosition(i + 7);
         nm.at(i)->setPersonality(personality);
     }
@@ -2328,17 +2293,17 @@ TEST_CASE(
     // creator) and is started again with --cp_file: the checkpoint brings the whole population.
     // GOptimizer does not add its own individuals to the restored population as well, where the
     // algorithm would stop with "Size of data vector (5) should be 4".
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual proto(data_points);
     const auto adaption_config = proto.getAdaptionConfig();
 
-    const fs::path base = Gem::Common::Testing::processScratchPath("geneva-goptimizer-resume-test");
-    fs::remove_all(base);
+    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva-goptimizer-resume-test");
+    Fs::remove_all(base);
 
     // Job 1: a short run whose last checkpoint is the final one
-    auto job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const job1 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     job1->push_back(proto.clone());
     job1->settings().population_size = 4;
     job1->settings().n_parents = 2;
@@ -2349,27 +2314,23 @@ TEST_CASE(
     job1->settings().cp_directory = (base / "checkpoints").string();
     job1->settings().cp_base_name = "resume.cp";
     job1->optimize();
-    fs::path final_checkpoint;
-    for(const auto &entry : fs::directory_iterator(base / "checkpoints")) {
-        if(entry.path().filename().string().find("-final-") != std::string::npos) {
+    Fs::path final_checkpoint;
+    for(const auto &entry : Fs::directory_iterator(base / "checkpoints")) {
+        if(entry.path().filename().string().contains("-final-")) {
             final_checkpoint = entry.path();
         }
     }
     REQUIRE(not final_checkpoint.empty());
 
     // Job 2: GOptimizer with --cp_file and an individual of its own
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code =
@@ -2377,7 +2338,7 @@ TEST_CASE(
                              Gem::Geneva::GOptimizer go(geneva);
                              go.push_back(proto.clone());
                              go.registerAdaptionConfig("ea", adaption_config);
-                             auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                             auto const job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
                              job2->settings().population_size = 4;
                              job2->settings().n_parents = 2;
                              job2->settings().max_iterations =
@@ -2391,7 +2352,7 @@ TEST_CASE(
         REQUIRE(code == 0);
     }
 
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -2403,15 +2364,15 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
     // the provided config -- not just any default -- is actually consumed is proven by the companion
     // "rejects an adaption config built for a different genome" test, where a mismatched provided config
     // is validated against the genome and rejected.)
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
     pop->settings().report_interval = 100000;
 
     auto ind = SphereOA().clone();
-    auto &flat = dynamic_cast<Genome::GGenome &>(*ind);
-    auto cfg = std::make_shared<OA::GAdaptionConfig>(flat);
+    auto const &flat = dynamic_cast<Genome::GGenome &>(*ind);
+    auto const cfg = std::make_shared<OA::GAdaptionConfig>(flat);
     cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.); // author the Gauss settings explicitly
 
     pop->push_back(std::move(ind));
@@ -2430,7 +2391,7 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
 TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][oa]") {
     namespace Individuals = Gem::Geneva::Individuals;
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2442,8 +2403,8 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
     Individuals::GLineFitIndividual other(
         std::vector<std::tuple<double, double>>{{0., 0.}, {1., 1.}}
     );
-    auto &oflat = dynamic_cast<Genome::GGenome &>(other);
-    auto cfg = std::make_shared<OA::GAdaptionConfig>(oflat);
+    auto const &oflat = dynamic_cast<Genome::GGenome &>(other);
+    auto const cfg = std::make_shared<OA::GAdaptionConfig>(oflat);
 
     pop->setAdaptionConfig(cfg);
     CHECK_THROWS(pop->optimize()); // checkConsistency rejects the mismatched config at init()
@@ -2454,7 +2415,7 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
 TEST_CASE("An adapting algorithm without an adaption config derives the default", "[flat][oa]") {
     // Given no OA-owned config, an adapting algorithm derives one from the genome
     // (defaultAdaptionConfig(): a Gauss adaptor on every floating-point group) and runs with it.
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2489,7 +2450,7 @@ TEST_CASE(
     "[flat][oa]"
 ) {
     // Before: the group was skipped silently, the run ended with exit code 0 and nothing changed.
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 6;
     pop->settings().n_parents = 2;
     pop->settings().max_iterations = 2;
@@ -2504,14 +2465,14 @@ TEST_CASE(
     }
     catch(Gem::Common::gem_exception const &e) {
         std::string const what = e.what();
-        CHECK(what.find("\"ea\"") != std::string::npos);
-        CHECK(what.find("double group 0") != std::string::npos);
-        CHECK(what.find("groupDouble(0).gauss") != std::string::npos);
-        CHECK(what.find("adaptionMode::NEVER") != std::string::npos);
+        CHECK(what.contains("\"ea\""));
+        CHECK(what.contains("double group 0"));
+        CHECK(what.contains("groupDouble(0).gauss"));
+        CHECK(what.contains("adaptionMode::NEVER"));
     }
 
     // The second way out: the group is marked as fixed on the configuration
-    auto fixed = OA::makeAdaptionConfig(src);
+    auto const fixed = OA::makeAdaptionConfig(src);
     fixed->groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
     CHECK_NOTHROW(fixed->checkActiveGroupsHaveAdaptors("ea"));
 }
@@ -2519,7 +2480,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Simulated annealing optimizes a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
@@ -2543,7 +2504,7 @@ TEST_CASE(
     // The selection pairs every parent with one of the n_parents best children, so the size check
     // asks for n_parents children, not one: with 6 parents and 4 children the partial sort of the
     // children would run past the end of the population.
-    auto pop = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
     pop->settings().population_size = 10;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 3;
@@ -2557,7 +2518,7 @@ TEST_CASE(
     );
 
     // As many children as parents is the smallest population that works
-    auto smallest = std::make_shared<OA::GSimulatedAnnealing>();
+    auto const smallest = std::make_shared<OA::GSimulatedAnnealing>();
     smallest->settings().population_size = 12;
     smallest->settings().n_parents = 6;
     smallest->settings().max_iterations = 3;
@@ -2605,7 +2566,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
     // strictly decreasing and still positive. A strictly-positive floor matters because saProb()
     // divides by the temperature -- a temperature of exactly 0 would yield a 0/0 NaN.
     {
-        auto pop = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().t0 = 10.0;
@@ -2629,7 +2590,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
     // Drive the temperature hard into the subnormal range: it must clamp to a positive floor and
     // never become 0 or non-finite.
     {
-        auto pop = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const pop = std::make_shared<OA::GSimulatedAnnealing>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().t0 = 1.0e-305;
@@ -2651,7 +2612,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
 /******************************************************************************/
 
 TEST_CASE("Swarm optimization optimizes a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 6; // 3 neighborhoods x 6 members
     pop->settings().max_iterations = 120;
@@ -2674,7 +2635,7 @@ TEST_CASE(
     // a co-owning handle to the algorithm's own stored best, mutable behind its back. Pin both
     // halves: the caller owns a fresh copy, and mutating it leaves the algorithm's
     // stored best untouched (a second retrieval still shows the original values).
-    auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().max_iterations = 10;
@@ -2711,7 +2672,7 @@ TEST_CASE(
     // iterations so those bests are populated (afterFirstIteration, non-null), then pin that load()
     // into a fresh swarm reproduces the whole state and compares EQUAL. A fresh swarm (null bests)
     // is already covered by the [serialization] safety-net; this covers the populated path.
-    auto original = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const original = std::make_shared<OA::GSwarmAlgorithm>();
     original->settings().n_neighborhoods = 3;
     original->settings().n_neighborhood_members = 6;
     original->settings().max_iterations = 20;
@@ -2739,7 +2700,7 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
     SphereOA particle;
     particle.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>());
     particle.process();
-    auto traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
+    auto const traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
 
     for(std::size_t k = 0; k < 5; k++) {
         traits->registerPersonalBest(particle); // what each improvement does
@@ -2753,7 +2714,7 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
 TEST_CASE("Swarm: the stored neighborhood bests carry no personality", "[flat][oa]") {
     // The neighborhood bests (and the global best cloned from them) are copies of particles; they too
     // must not carry a particle's personality with its personal best into every copy and checkpoint.
-    auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
     pop->settings().max_iterations = 20;
@@ -2774,7 +2735,7 @@ TEST_CASE("Swarm tolerates a frozen (equal-bound) parameter", "[flat][oa]") {
     // A fixed parameter: a dimension with upper == lower has a velocity
     // range of l*(upper-lower) == 0; pruneVelocity() must clamp it to zero instead of throwing, and the
     // constrained fold must map the frozen value to its single point instead of dividing by a zero range.
-    auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 3;
     pop->settings().n_neighborhood_members = 6;
     pop->settings().max_iterations = 60;
@@ -2796,30 +2757,30 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
     // the setup normalizes to exactly default_pop_size, every neighborhood at its default member
     // count, without throwing -- it neither discards the user's extra start individuals nor dumps
     // the surplus into the last neighborhood (which would corrupt the topology).
-    constexpr std::size_t n_neighborhoods = 3;
-    constexpr std::size_t n_members = 6;
-    constexpr std::size_t default_pop_size = n_neighborhoods * n_members; // 18
+    constexpr std::size_t N_NEIGHBORHOODS = 3;
+    constexpr std::size_t N_MEMBERS = 6;
+    constexpr std::size_t DEFAULT_POP_SIZE = N_NEIGHBORHOODS * N_MEMBERS; // 18
 
     SECTION("between n_neighborhoods and default_pop_size -> clone-fill up") {
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
-        pop->settings().n_neighborhoods = n_neighborhoods;
-        pop->settings().n_neighborhood_members = n_members;
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        pop->settings().n_neighborhoods = N_NEIGHBORHOODS;
+        pop->settings().n_neighborhood_members = N_MEMBERS;
         pop->settings().max_iterations = 40;
         pop->settings().report_interval = 100000;
         for(std::size_t i = 0; i < 10; i++) { // 3 < 10 < 18
             pop->push_back(SphereOA().clone());
         }
         CHECK_NOTHROW(pop->optimize());
-        CHECK(pop->size() == default_pop_size); // filled to capacity, nothing discarded mid-setup
+        CHECK(pop->size() == DEFAULT_POP_SIZE); // filled to capacity, nothing discarded mid-setup
         auto best = pop->getBestGlobalIndividual<SphereOA>();
         REQUIRE(best);
         CHECK(bestSphere(*best) < 20.0);
     }
 
     SECTION("above default_pop_size -> trim surplus to capacity") {
-        auto pop = std::make_shared<OA::GSwarmAlgorithm>();
-        pop->settings().n_neighborhoods = n_neighborhoods;
-        pop->settings().n_neighborhood_members = n_members;
+        auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
+        pop->settings().n_neighborhoods = N_NEIGHBORHOODS;
+        pop->settings().n_neighborhood_members = N_MEMBERS;
         pop->settings().max_iterations = 40;
         pop->settings().report_interval = 100000;
         for(std::size_t i = 0; i < 25; i++) { // 25 > 18
@@ -2827,7 +2788,7 @@ TEST_CASE("Swarm normalizes a non-canonical user population at setup", "[flat][o
         }
         CHECK_NOTHROW(pop->optimize());
         CHECK(
-            pop->size() == default_pop_size
+            pop->size() == DEFAULT_POP_SIZE
         ); // surplus trimmed, topology intact (no last-neighborhood dump)
         auto best = pop->getBestGlobalIndividual<SphereOA>();
         REQUIRE(best);
@@ -2853,7 +2814,7 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
     // the per-neighborhood vectors to the settings first, so fillUpNeighborhood1() does not write
     // past their end. More neighborhoods than the default (5) exercise that (an overflow would be
     // caught under AddressSanitizer; here it must simply run and converge).
-    auto pop = std::make_shared<OA::GSwarmAlgorithm>();
+    auto const pop = std::make_shared<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 8;
     pop->settings().n_neighborhood_members = 8; // 8 neighborhoods (> the default), 64 particles
     pop->settings().max_iterations = 40;
@@ -2869,7 +2830,7 @@ TEST_CASE("Swarm with many neighborhoods does not overflow its bookkeeping", "[f
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().max_iterations = 500;
     pop->settings().report_interval = 100000;
@@ -2894,7 +2855,7 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
     using gm = OA::gradientMethod;
     for(gm const method :
         {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
-        auto pop = std::make_shared<OA::GConjugateGradientDescent>();
+        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = method;
         pop->settings().max_iterations = 500;
@@ -2916,7 +2877,7 @@ TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
     pop->settings().n_starting_points = 1;
     pop->settings().central_differences = true; // O(h^2) gradient: two probe children per direction
     pop->settings().max_iterations = 500;
@@ -2939,8 +2900,9 @@ TEST_CASE("Conjugate gradient descent: central-difference gradient converges", "
 
 TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
     for(std::size_t const m :
-        {std::size_t(3), std::size_t(10)}) { // small and default history sizes
-        auto pop = std::make_shared<OA::GConjugateGradientDescent>();
+        {static_cast<std::size_t>(3),
+         static_cast<std::size_t>(10)}) { // small and default history sizes
+        auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
         pop->settings().gradient_method = OA::gradientMethod::LBFGS;
         pop->settings().lbfgs_memory = m;
@@ -2964,7 +2926,7 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_shared<OA::GNelderMead>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
@@ -2980,7 +2942,7 @@ TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
 TEST_CASE("Nelder-Mead with oriented restart still converges", "[flat][oa]") {
     // Enabling the oriented restart must not break convergence: on a unimodal sphere a
     // restart re-explores around the best vertex and re-converges to the same optimum.
-    auto pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_shared<OA::GNelderMead>();
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
     pop->settings().restart_threshold = 5; // restart every 5 stalled iterations
@@ -3000,7 +2962,7 @@ TEST_CASE("Nelder-Mead optimizes a 1-D individual", "[flat][oa][nm]") {
     // the best vertex (f_second == f_best) and the "accept reflection between best and second-worst"
     // branch correctly collapses. This exercises that degenerate path end-to-end and confirms it still
     // converges (rather than stalling).
-    auto pop = std::make_shared<OA::GNelderMead>();
+    auto const pop = std::make_shared<OA::GNelderMead>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(Sphere1D().clone());
@@ -3031,7 +2993,6 @@ public:
         b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
         this->setGenome(b.build());
     }
-    ElongatedBowl2D(const ElongatedBowl2D &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -3058,7 +3019,7 @@ public:
         this->optimize();
         // The end of a run takes the personalities away; an accepted trial records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
-            auto personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
             this->at(i)->setPersonality(personality);
         }
@@ -3135,7 +3096,6 @@ public:
         }
         this->setGenome(b.build());
     }
-    InfiniteEnergy(const InfiniteEnergy &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -3152,7 +3112,7 @@ TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity"
     // A child as good as its parent is accepted (Metropolis: Delta E <= 0). Guards against the
     // difference of two equal infinities, NaN, rejecting every child, so that the parent never moved.
     for(double const sign : {1., -1.}) {
-        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
         sa->settings().population_size = 4;
         sa->settings().n_parents = 1;
         sa->settings().max_iterations = 3;
@@ -3167,7 +3127,7 @@ TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity"
 /******************************************************************************/
 
 TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     // A 5-step grid per dimension over [-5, 5] includes 0, so the sphere optimum is on the grid.
     pop->settings().parameter_options =
         "d(0, -5., 5., 5), d(1, -5., 5., 5), d(2, -5., 5., 5), d(3, -5., 5., 5), d(4, -5., 5., 5)";
@@ -3195,7 +3155,7 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
     // must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).
     // clang-format off
     //! [ps-direct-construction]
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     pop->settings().scan_randomly = false; // GRID scan: pre-computed grid points must survive a clone
     pop->settings().parameter_options = "d(0, -5., 5., 3), d(1, -5., 5., 3), d(2, -5., 5., 3), "
         "d(3, -5., 5., 3), d(4, -5., 5., 3)";
@@ -3207,7 +3167,7 @@ TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa]
     // clang-format on
 
     // Deep-copy through the copy constructor (exactly what clone() / load_() use).
-    auto clone = std::make_shared<OA::GParameterScan>(*pop);
+    auto const clone = std::make_shared<OA::GParameterScan>(*pop);
     CHECK_NOTHROW(clone->optimize()); // an empty grid would throw here (at(step_) out of range)
 
     auto best = clone->getBestGlobalIndividual<SphereOA>();
@@ -3222,11 +3182,11 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
     // the configured upper bound. A random scan over the inclusive range [3, 5] must therefore
     // never produce a 6.
     {
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         g_scan_int_samples.clear();
     }
 
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     pop->settings().scan_randomly = true; // random scan -> getRandomItem (inclusive bounds)
     pop->settings().parameter_options =
         "i(0, 3, 5, 60)"; // 60 random draws in the inclusive range [3, 5]
@@ -3236,7 +3196,7 @@ TEST_CASE("Parameter scan random int stays within the inclusive bounds", "[flat]
     pop->push_back(ScanIntProbe().clone());
     pop->optimize();
 
-    std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+    std::scoped_lock const lock(g_scan_probe_mutex);
     REQUIRE(g_scan_int_samples.size() >= 3);
     std::set<std::int32_t> seen;
     for(std::int32_t const s : g_scan_int_samples) {
@@ -3256,11 +3216,11 @@ TEST_CASE(
     // A 3x3 grid over two doubles must evaluate exactly 9 distinct combinations and cover the four
     // corners -- no missing points, no duplicates.
     {
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         g_scan_pair_samples.clear();
     }
 
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     pop->settings().scan_randomly = false; // grid scan
     pop->settings().parameter_options =
         "d(0, -1., 1., 3), d(1, -1., 1., 3)"; // 3 steps each -> {-1, 0, 1}
@@ -3270,7 +3230,7 @@ TEST_CASE(
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
-    std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+    std::scoped_lock const lock(g_scan_probe_mutex);
     std::set<std::pair<double, double>> const combos(
         g_scan_pair_samples.begin(),
         g_scan_pair_samples.end()
@@ -3296,11 +3256,11 @@ TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[
     for(const char *spec : {"b(0)", "b(0, false, true, 5)", "b(0, 1)"}) {
         CAPTURE(spec);
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_bool_samples.clear();
         }
 
-        auto pop = std::make_shared<OA::GParameterScan>();
+        auto const pop = std::make_shared<OA::GParameterScan>();
         pop->settings().scan_randomly = false; // grid scan
         pop->settings().parameter_options = spec;
         pop->settings().max_iterations = 100000;
@@ -3309,7 +3269,7 @@ TEST_CASE("Parameter scan over a boolean visits each of its two values once", "[
         pop->push_back(ScanBoolProbe().clone());
         CHECK_NOTHROW(pop->optimize());
 
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         CHECK(g_scan_bool_samples.size() == 2);
         CHECK(std::ranges::count(g_scan_bool_samples, false) == 1);
         CHECK(std::ranges::count(g_scan_bool_samples, true) == 1);
@@ -3325,11 +3285,11 @@ TEST_CASE(
     // The boolean is the fastest digit of the scan's odometer; with a second scanned variable its
     // traversal must still wrap after its two values, or the scan reads past its grid.
     {
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         g_scan_bool_double_samples.clear();
     }
 
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     pop->settings().scan_randomly = false; // grid scan
     pop->settings().parameter_options = "b(0), d(0, -1., 1., 3)";
     pop->settings().max_iterations = 100000;
@@ -3338,7 +3298,7 @@ TEST_CASE(
     pop->push_back(ScanBoolDoubleProbe().clone());
     CHECK_NOTHROW(pop->optimize());
 
-    std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+    std::scoped_lock const lock(g_scan_probe_mutex);
     std::set<std::pair<bool, double>> const combos(
         g_scan_bool_double_samples.begin(),
         g_scan_bool_double_samples.end()
@@ -3364,7 +3324,7 @@ TEST_CASE(
     // random values (as on the API when the scan mode is set after the specification).
     const auto run_and_count = [](const std::shared_ptr<OA::GParameterScan> &pop) {
         {
-            std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+            std::scoped_lock const lock(g_scan_probe_mutex);
             g_scan_bool_samples.clear();
         }
         pop->settings().max_iterations = 100000;
@@ -3372,7 +3332,7 @@ TEST_CASE(
         pop->settings().report_interval = 100000;
         pop->push_back(ScanBoolProbe().clone());
         CHECK_NOTHROW(pop->optimize());
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         CHECK(g_scan_bool_samples.size() == 2); // a grid: both values once (a random scan: 100)
         CHECK(std::ranges::count(g_scan_bool_samples, false) == 1);
         CHECK(std::ranges::count(g_scan_bool_samples, true) == 1);
@@ -3390,7 +3350,7 @@ TEST_CASE(
             })json"
                 << '\n';
         }
-        auto pop = std::make_shared<OA::GParameterScan>();
+        auto const pop = std::make_shared<OA::GParameterScan>();
         Gem::Common::GParserBuilder gpb;
         pop->addConfigurationOptions(gpb);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
@@ -3400,7 +3360,7 @@ TEST_CASE(
     }
 
     SECTION("on the API, the mode set after the specification") {
-        auto pop = std::make_shared<OA::GParameterScan>();
+        auto const pop = std::make_shared<OA::GParameterScan>();
         pop->settings().parameter_options = "b(0)";
         pop->settings().scan_randomly = false;
         run_and_count(pop);
@@ -3478,25 +3438,25 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
     // The counter is incremented before the population-full break, and the population is trimmed to
     // its size (no un-initialized clone kept). A simple scan "s(k)" must evaluate exactly k random
     // items.
-    constexpr std::size_t k = 7;
+    constexpr std::size_t K = 7;
     {
-        std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
+        std::scoped_lock const lock(g_scan_probe_mutex);
         g_scan_pair_samples.clear();
     }
 
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     // simple-scan mode: randomly (re-)initialize whole individuals
-    pop->settings().parameter_options = "s(" + std::to_string(k) + ")";
+    pop->settings().parameter_options = "s(" + std::to_string(K) + ")";
     pop->settings().max_iterations = 100000;
     pop->settings().max_stall_iterations = 0;
     pop->settings().report_interval = 100000;
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
-    CHECK(pop->getNScansPerformed() == k); // exact count, not k-1
+    CHECK(pop->getNScansPerformed() == K); // exact count, not k-1
 
-    std::lock_guard<std::mutex> const lock(g_scan_probe_mutex);
-    CHECK(g_scan_pair_samples.size() == k); // exactly k items evaluated, no stale extra
+    std::scoped_lock const lock(g_scan_probe_mutex);
+    CHECK(g_scan_pair_samples.size() == K); // exactly k items evaluated, no stale extra
 }
 
 /******************************************************************************/
@@ -3506,11 +3466,11 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
 
     // Two grid scans that differ ONLY in their parameter specs (same everything else) must compare
     // unequal -- which is only detectable if compare_ actually compares the scan-parameter vectors.
-    auto a = std::make_shared<OA::GParameterScan>();
+    auto const a = std::make_shared<OA::GParameterScan>();
     a->settings().scan_randomly = false;
     a->settings().parameter_options = "d(0, -5., 5., 3)";
 
-    auto b = std::make_shared<OA::GParameterScan>();
+    auto const b = std::make_shared<OA::GParameterScan>();
     b->settings().scan_randomly = false;
     b->settings().parameter_options =
         "d(0, -3., 3., 3)"; // same arity / steps, different bounds -> different grid
@@ -3518,7 +3478,7 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     CHECK_THROWS(a->compare(*b, expectation::EQUALITY, 0.)); // grids differ -> not equal
 
     // A clone compares equal (the grid and all scan state round-trip through the copy ctor).
-    auto a_clone = std::make_shared<OA::GParameterScan>(*a);
+    auto const a_clone = std::make_shared<OA::GParameterScan>(*a);
     CHECK_NOTHROW(a->compare(*a_clone, expectation::EQUALITY, 0.));
 }
 
@@ -3531,14 +3491,14 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
     // The scan-parameter vectors are part of the single-source localMembers() route (they carry
     // the Gemfony common interface). This pins that serialize_members() (de)serializes them: a grid scan
     // written to a string and read back must compare EQUAL -- including its pre-computed grid points.
-    auto a = std::make_shared<OA::GParameterScan>();
+    auto const a = std::make_shared<OA::GParameterScan>();
     a->settings().scan_randomly = false;
     a->settings().parameter_options =
         "d(0, -5., 5., 3), i(1, 0, 4, 5), b(2)"; // mixed double / int32 / bool grids
 
-    for(auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
         const std::string archived = a->toString(mode);
-        auto restored = std::make_shared<OA::GParameterScan>();
+        auto const restored = std::make_shared<OA::GParameterScan>();
         restored->fromString(archived, mode);
         // Equal on every scan parameter (the grids included) only if the vectors round-tripped.
         CHECK_NOTHROW(a->compare(*restored, expectation::EQUALITY, 0.));
@@ -3551,7 +3511,7 @@ TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa
     // With no scanned parameters (and not in simple-scan mode) the central parameter vector is
     // empty; advancing it must halt cleanly instead of dereferencing all_par_cnt_.begin() on an
     // empty container.
-    auto pop = std::make_shared<OA::GParameterScan>();
+    auto const pop = std::make_shared<OA::GParameterScan>();
     pop->settings().max_iterations = 10;
     pop->settings().max_stall_iterations = 0;
     pop->settings().report_interval = 100000;
@@ -3565,7 +3525,7 @@ TEST_CASE("Parameter scan with no scanned parameters does not crash", "[flat][oa
 /******************************************************************************/
 
 TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][oa][bigauss]") {
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 150;
@@ -3590,7 +3550,7 @@ TEST_CASE("EA optimizes a flat individual with a BI-GAUSSIAN adaptor", "[flat][o
 /******************************************************************************/
 
 TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][oa][flip]") {
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 200;
@@ -3616,8 +3576,8 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
 
 TEST_CASE("EA optimizes a flat BOOLEAN OneMax with a FLIP adaptor", "[flat][oa][flip]") {
     // The number of bits still false after one run
-    auto run = [] {
-        auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const run = [] {
+        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 18;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 400;
@@ -3657,7 +3617,7 @@ TEST_CASE("EA fits a line with the migrated (flat) GLineFitIndividual", "[flat][
     const std::vector<std::tuple<double, double>>
         data_points{{0., 0.}, {1., 1.}, {2., 2.}, {3., 3.}, {4., 4.}};
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = 18;
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 400;
@@ -3692,13 +3652,11 @@ public:
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"HighDimSphereOA", N>();
 
-public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
-    HighDimSphere(const HighDimSphere &) = default;
 
     /** @brief Gauss adaption config for the stock EA (sepcma needs none -- it owns its own distribution). */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -3739,14 +3697,12 @@ public:
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "BiObjective";
 
-public:
     BiObjective() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
         this->setNumberOfResults(2); // two evaluation criteria
     }
-    BiObjective(const BiObjective &) = default;
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
@@ -3783,7 +3739,6 @@ public:
         this->setGenome(b.build());
         this->setNumberOfResults(2);
     }
-    OpposedCriteria(const OpposedCriteria &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -3806,7 +3761,7 @@ TEST_CASE(
     // first criterion half of the time, which the stall counter and the quality halt then read. Each
     // run's chance to pass by luck is one half; twenty runs must all report the best.
     for(int run = 0; run < 20; ++run) {
-        auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
         pop->settings().pareto_mode = true;
         pop->settings().max_iterations = 1;
         pop->settings().report_interval = 0;
@@ -3824,7 +3779,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Separable CMA-ES optimizes a flat individual", "[flat][oa][sepcma]") {
-    auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().max_iterations = 200;
     pop->settings().report_interval = 100000;
     pop->push_back(SphereOA().clone());
@@ -3841,7 +3796,7 @@ TEST_CASE(
     "Pure CSA-ES (no diagonal covariance) optimizes a flat individual",
     "[flat][oa][sepcma]"
 ) {
-    auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().use_diagonal_cma = false; // step-size control only
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
@@ -3866,7 +3821,7 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
     // (generation 0 evaluates the full population; later generations only the 24 children).
     double ea_best = 0.;
     {
-        auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 30;
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 120;
@@ -3884,7 +3839,7 @@ TEST_CASE("Separable CMA-ES out-converges the stock EA at high dimension", "[fla
     // sepcma: auto lambda (4 + floor(3 ln 200) = 19) over the same kind of budget (~150 gens), no config.
     double eab_best = 0.;
     {
-        auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
         pop->settings().max_iterations = 150;
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 100000;
@@ -3909,7 +3864,7 @@ TEST_CASE("Separable CMA-ES tolerates (and warns about) non-FP parameters", "[fl
     // sep-CMA-ES optimizes only the floating-point parameters. On a mixed individual (doubles + int32) it
     // must not crash: it warns at setup, optimizes the doubles, and leaves the integers at their start
     // value (7). This exercises the non-FP guard path end-to-end.
-    auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().max_iterations = 150;
     pop->settings().report_interval = 100000;
     pop->push_back(MixedOA().clone());
@@ -3935,7 +3890,7 @@ TEST_CASE(
     "Separable CMA-ES Pareto mode runs on a two-objective individual",
     "[flat][oa][sepcma][pareto]"
 ) {
-    auto pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    auto const pop = std::make_shared<OA::GSepCmaEvolutionStrategy>();
     pop->settings().pareto_mode =
         true; // NSGA-II non-dominated sort + crowding distance as the ranking key
     pop->settings().max_iterations = 120;
@@ -3975,8 +3930,8 @@ TEST_CASE(
     constexpr std::size_t MU = 20;
 
     // One full optimization run; returns (spread, hypervolume) of the mu surviving parents.
-    auto run = []() {
-        auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const run = [] {
+        auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->settings().population_size = 3 * MU;
         pop->settings().n_parents = MU;
         pop->settings().max_iterations = 200;
@@ -4006,8 +3961,9 @@ TEST_CASE(
         // corner can stand behind them. A seeded corner is never made again as a child, so it is in
         // the final population only if every selection kept it.
         std::vector<const Gem::Geneva::Genome::GGenome *> members;
-        for(std::size_t i = 0; i < pop->size(); ++i) {
-            members.push_back(&(*pop->at(i)));
+        members.reserve(pop->size());
+        for(const auto &i : *pop) {
+            members.push_back(&(*i));
         }
         std::vector<std::pair<double, double>> pts; // (f1, f2)
         for(const auto *ind : members) {
@@ -4027,6 +3983,7 @@ TEST_CASE(
             max_f1 = (std::max)(max_f1, p.first);
         }
         std::vector<std::vector<double>> points;
+        points.reserve(pts.size());
         for(const auto &[f1, f2] : pts) {
             points.push_back({f1, f2});
         }
@@ -4064,10 +4021,10 @@ TEST_CASE("OA settings().n_adaption_threads 0 means the assigned hardware thread
     // An n_threads of 0 means automatic, as the option says: init() builds the pool with as many
     // threads as the process has hardware threads assigned (GThreadPool's rule for 0), not 2
     // (DEFAULTNSTDTHREADS).
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().n_adaption_threads = 0;
     CHECK(ea->settings().n_adaption_threads == 0);
-    auto copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*ea);
+    auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*ea);
     CHECK(copy->settings().n_adaption_threads == 0);
 }
 
@@ -4081,13 +4038,13 @@ TEST_CASE(
     // keep n_threads, late_return_ttl and late_return_cap_factor (a GOptimizer-configured algorithm
     // cloned into a run keeps those knobs), and any future member joins the copy automatically. Pin
     // non-default values across a copy.
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().n_adaption_threads = 7;
     pop->settings().late_return_ttl = 1234;
     pop->settings().late_return_cap_factor = 2.5;
     pop->settings().max_iterations = 999;
 
-    auto copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
+    auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
 
     // The formerly-dropped knobs travel with the copy ...
     CHECK(copy->settings().n_adaption_threads == 7);
@@ -4132,21 +4089,21 @@ TEST_CASE(
     // n_orchestration_threads_ is full config state routed through localMembers_() on all four
     // paths (only the orchestration pool itself is transient): a configured meta-EA keeps the knob
     // across a serialization round-trip, and two metas differing only in it do not compare EQUAL.
-    auto meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->setNOrchestrationThreads(5);
 
     // Copy path
-    auto copy = std::make_shared<OA::GMetaEvolutionaryAlgorithm>(*meta);
+    auto const copy = std::make_shared<OA::GMetaEvolutionaryAlgorithm>(*meta);
     CHECK(copy->getNOrchestrationThreads() == 5);
     CHECK_NOTHROW(meta->compare(*copy, expectation::EQUALITY, 0.));
 
     // Serialization round-trip
-    auto restored = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const restored = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     restored->fromString(meta->toString(serializationMode::GEM_JSON), serializationMode::GEM_JSON);
     CHECK(restored->getNOrchestrationThreads() == 5);
 
     // compare_ detects a difference in the knob
-    auto other = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const other = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     other->setNOrchestrationThreads(9);
     CHECK_THROWS(meta->compare(*other, expectation::EQUALITY, 0.));
 }
@@ -4284,6 +4241,28 @@ std::unique_ptr<SphereOA> sphereWithFitness(double f, Gem::Geneva::maxMode m) {
     ind->setResult(0, f);
     return ind;
 }
+
+/**
+ * @brief Checks that GBestFirst is a strict weak order on every triple of a population: irreflexive,
+ * asymmetric, transitive, and incomparability (a tie) transitive as well
+ */
+void checkStrictWeakOrder(std::vector<std::unique_ptr<SphereOA>> const &population) {
+    Gem::Geneva::GBestFirst const before;
+    for(auto const &a : population) {
+        CHECK_FALSE(before(a, a));
+        for(auto const &b : population) {
+            CHECK_FALSE((before(a, b) && before(b, a)));
+            for(auto const &c : population) {
+                if(before(a, b) && before(b, c)) {
+                    CHECK(before(a, c));
+                }
+                if(not before(a, b) && not before(b, a) && not before(b, c) && not before(c, b)) {
+                    CHECK((not before(a, c) && not before(c, a)));
+                }
+            }
+        }
+    }
+}
 } // namespace
 
 TEST_CASE(
@@ -4346,24 +4325,7 @@ TEST_CASE(
             offered.push_back(population.back().get());
         }
 
-        // The strict weak order on every triple: irreflexive, asymmetric, transitive, and
-        // incomparability (a tie) transitive as well.
-        GBestFirst const before;
-        for(auto const &a : population) {
-            CHECK_FALSE(before(a, a));
-            for(auto const &b : population) {
-                CHECK_FALSE((before(a, b) && before(b, a)));
-                for(auto const &c : population) {
-                    if(before(a, b) && before(b, c)) {
-                        CHECK(before(a, c));
-                    }
-                    if(not before(a, b) && not before(b, a) && not before(b, c) &&
-                       not before(c, b)) {
-                        CHECK((not before(a, c) && not before(c, a)));
-                    }
-                }
-            }
-        }
+        checkStrictWeakOrder(population);
 
         // A stable sort puts the best first, NaN last, and keeps tied individuals in their order.
         std::ranges::stable_sort(population, GBestFirst{});
@@ -4482,10 +4444,10 @@ TEST_CASE("GOptimizer hands each algorithm the most specific adaption config", "
     go.push_back(SphereOA().clone());
     go.registerAdaptionConfig("ea", sphereConfigWithSigma(0.11));
     go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
-    auto own = shortEA();
+    auto const own = shortEA();
     own->setAdaptionConfig(sphereConfigWithSigma(0.33));
-    auto by_mnemonic = shortEA();
-    auto for_all = shortSA();
+    auto const by_mnemonic = shortEA();
+    auto const for_all = shortSA();
     go.addAlgorithm(own);
     go.addAlgorithm(by_mnemonic);
     go.addAlgorithm(for_all);
@@ -4499,15 +4461,15 @@ TEST_CASE(
     "GOptimizer takes the problem's adaption config before the derived default",
     "[oa][goptimizer]"
 ) {
-    namespace fs = std::filesystem;
-    const fs::path config_file =
+    namespace Fs = std::filesystem;
+    const Fs::path config_file =
         Gem::Common::Testing::processScratchPath("geneva-u208-sphere-factory.json");
 
     for(double const problem_sigma : {0.44, 0.}) {
         CAPTURE(problem_sigma);
         Gem::Geneva::GOptimizer go;
         go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, problem_sigma));
-        auto ea = shortEA();
+        auto const ea = shortEA();
         go.addAlgorithm(ea);
         REQUIRE_NOTHROW(go.optimize());
         // The problem's own, or (without one) the default derived from the genome
@@ -4520,11 +4482,11 @@ TEST_CASE(
     Gem::Geneva::GOptimizer go;
     go.registerContentCreator(std::make_shared<SphereFactoryOA>(config_file, 0.44));
     go.registerAdaptionConfig(sphereConfigWithSigma(0.22));
-    auto ea = shortEA();
+    auto const ea = shortEA();
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     CHECK(startSigmaOf(*ea) == 0.22);
-    fs::remove(config_file);
+    Fs::remove(config_file);
 }
 
 /******************************************************************************/
@@ -4572,25 +4534,21 @@ private:
 } /* anonymous namespace */
 
 TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer][resume]") {
-    namespace fs = std::filesystem;
-    const fs::path base =
+    namespace Fs = std::filesystem;
+    const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-resume-problem-config-test");
-    fs::remove_all(base);
-    fs::create_directories(base);
+    Fs::remove_all(base);
+    Fs::create_directories(base);
     constexpr double PROBLEM_SIGMA = 0.44;
 
     // One job of GOptimizer: the problem from the content creator, one EA, and (if given) a
     // checkpoint to resume. Returns the EA's start sigma after the run.
     const auto run_job = [&](std::string const &cp_file) {
-        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        std::vector<std::string> args{"--consumer", "stc"};
         if(not cp_file.empty()) {
             args.insert(args.end(), {"--cp_file", cp_file});
         }
-        std::vector<char *> argv;
-        for(auto &arg : args) {
-            argv.push_back(arg.data());
-        }
-        argv.push_back(nullptr);
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 4;
         ea->settings().n_parents = 1;
@@ -4602,8 +4560,8 @@ TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer]
         ea->settings().cp_overwrite = false;
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         REQUIRE(launcher.run(geneva, {.produce = [&] {
@@ -4622,15 +4580,15 @@ TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer]
     };
 
     CHECK(run_job("") == PROBLEM_SIGMA);
-    fs::path checkpoint; // the one of iteration 1
-    for(const auto &entry : fs::directory_iterator(base)) {
+    Fs::path checkpoint; // the one of iteration 1
+    for(const auto &entry : Fs::directory_iterator(base)) {
         if(entry.path().filename().string().starts_with("checkpoint-ea-1-")) {
             checkpoint = entry.path();
         }
     }
     REQUIRE(not checkpoint.empty());
     CHECK(run_job(checkpoint.string()) == PROBLEM_SIGMA);
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }
 
 /******************************************************************************/
@@ -4638,6 +4596,7 @@ TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer]
 // population
 namespace {
 /** The double parameters of every individual of the first algorithm's start population */
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
 std::vector<std::vector<double>> seed_test_start_population;
 
 /** A pluggable monitor that records the start population at the first INFOINIT */
@@ -4710,8 +4669,8 @@ TEST_CASE(
 ) {
     // With a pushed individual GOptimizer asks the content creator for the rest of the population,
     // not filling it with random copies of the pushed one
-    namespace fs = std::filesystem;
-    const fs::path config_file =
+    namespace Fs = std::filesystem;
+    const Fs::path config_file =
         Gem::Common::Testing::processScratchPath("geneva-seed-sphere-factory.json");
     seed_test_start_population.clear();
 
@@ -4722,7 +4681,7 @@ TEST_CASE(
     go.push_back(seed.clone());
     go.registerContentCreator(creator);
     go.registerMonitor(std::make_shared<GStartPopulationMonitor>());
-    auto ea = shortEA();
+    auto const ea = shortEA();
     ea->settings().report_interval = 1;
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
@@ -4735,7 +4694,7 @@ TEST_CASE(
         CHECK(seed_test_start_population[i] == std::vector<double>(N_DIM, 3.));
     }
     CHECK(creator->made() == 3);
-    fs::remove(config_file);
+    Fs::remove(config_file);
 }
 
 TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[oa][goptimizer]") {
@@ -4743,7 +4702,7 @@ TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[o
     // taken over silently, a third way to give the problem
     using Catch::Matchers::ContainsSubstring;
     Gem::Geneva::GOptimizer go;
-    auto ea = shortEA();
+    auto const ea = shortEA();
     ea->push_back(SphereOA().clone());
     CHECK_THROWS_WITH(go.addAlgorithm(ea), ContainsSubstring("push_back"));
     CHECK_THROWS_WITH(go.registerDefaultAlgorithm(ea), ContainsSubstring("push_back"));
@@ -4754,17 +4713,17 @@ TEST_CASE(
     "addAlgorithm() by mnemonic takes a settings file and an adaption config",
     "[oa][goptimizer]"
 ) {
-    namespace fs = std::filesystem;
-    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-u208-settings-file");
-    fs::remove_all(dir);
-    fs::create_directories(dir);
-    const fs::path settings = dir / "my-ea.json";
+    namespace Fs = std::filesystem;
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-u208-settings-file");
+    Fs::remove_all(dir);
+    Fs::create_directories(dir);
+    const Fs::path settings = dir / "my-ea.json";
 
     // Absent: written with the defaults; the configuration is the algorithm's own
     {
         Gem::Geneva::GOptimizer go;
         go.addAlgorithm("ea", settings, sphereConfigWithSigma(0.33));
-        REQUIRE(fs::exists(settings));
+        REQUIRE(Fs::exists(settings));
         auto const alg = go.getRegisteredAlgorithms().at(0);
         CHECK(alg->hasAdaptionConfig());
         CHECK(alg->settings().max_iterations == 1000);
@@ -4800,7 +4759,7 @@ TEST_CASE(
     CHECK(factory->getConfigFilePath() != settings);
 
     CHECK_THROWS_AS(go.addAlgorithm("no-such-algorithm", settings), Gem::Common::gem_exception);
-    fs::remove_all(dir);
+    Fs::remove_all(dir);
 }
 
 /******************************************************************************/
@@ -4815,11 +4774,12 @@ struct GParsedDescription {
     Gem::Common::GParserBuilder gpb;
 
     /**
-     * @brief Parses @p args (the program's name first) and, if one is named, the configuration
-     * file @p config_file @param args The command line @param config_file The configuration file
+     * @brief Parses @p args (the words after the program's name) and, if one is named, the
+     * configuration file @p config_file @param args The command line @param config_file The
+     * configuration file
      */
     explicit GParsedDescription(
-        std::vector<std::string> args,
+        std::vector<std::string> args = {},
         std::filesystem::path const &config_file = {}
     ) {
         if(not config_file.empty()) {
@@ -4828,12 +4788,8 @@ struct GParsedDescription {
         }
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
-        std::vector<char *> argv;
-        for(auto &a : args) {
-            argv.push_back(a.data());
-        }
-        argv.push_back(nullptr);
-        (void)gpb.parseCommandLine(static_cast<int>(args.size()), argv.data());
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
+        (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
     }
 };
 
@@ -4869,34 +4825,6 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
     std::ofstream(file) << boost::json::serialize(doc);
 }
 
-/** @brief A log target that keeps the messages that contain a text */
-class GLogLines final : public Gem::Common::GBaseLogTarget {
-public:
-    explicit GLogLines(std::string text)
-      : text_(std::move(text)) { /* nothing */
-    }
-    void log(std::string const &message) const override {
-        if(message.contains(text_)) {
-            std::scoped_lock const lock(mutex_);
-            lines_.push_back(message);
-        }
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message);
-    }
-    /** @brief The messages kept so far @return Them */
-    std::vector<std::string> lines() const {
-        std::scoped_lock const lock(mutex_);
-        return lines_;
-    }
-
-private:
-    std::string text_;
-    mutable std::mutex mutex_;
-    mutable std::vector<std::string> lines_;
-};
-
 /** @brief The mnemonics of the chain of @p go, in their order */
 std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
     std::vector<std::string> mnemonics;
@@ -4909,16 +4837,14 @@ std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
 } // namespace
 
 TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][goptimizer][config]") {
-    namespace fs = std::filesystem;
-    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-two-eas");
-    fs::create_directories(dir);
+    namespace Fs = std::filesystem;
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-two-eas");
+    Fs::create_directories(dir);
     writeShortEASettings(dir / "ea1.json", 2);
     writeShortEASettings(dir / "ea2.json", 3);
 
     const GParsedDescription parsed(
-        {"unit-test",
-         "-a",
-         "ea(" + (dir / "ea1.json").string() + "), ea(" + (dir / "ea2.json").string() + ")"}
+        {"-a", "ea(" + (dir / "ea1.json").string() + "), ea(" + (dir / "ea2.json").string() + ")"}
     );
     CHECK(
         parsed.geneva.algorithms() == std::vector<Gem::Geneva::GAlgorithmEntry>{
@@ -4934,14 +4860,14 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     CHECK(algs[0]->settings().max_iterations == 2);
     CHECK(algs[1]->settings().max_iterations == 3);
     CHECK(algs[0]->getDefaultPopulationSize() == 4);
-    fs::remove(dir / "ea1.json");
-    fs::remove(dir / "ea2.json");
+    Fs::remove(dir / "ea1.json");
+    Fs::remove(dir / "ea2.json");
 }
 
 TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer][config]") {
-    namespace fs = std::filesystem;
-    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-replace");
-    fs::create_directories(dir);
+    namespace Fs = std::filesystem;
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-replace");
+    Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string chain = "ea(" + (dir / "ea.json").string() + ")";
 
@@ -4971,31 +4897,36 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     for(auto const &[i, set_chain_and_log] : in_code | std::views::enumerate) {
         auto const &[set_chain, replaced] = set_chain_and_log;
         CAPTURE(i);
-        const GParsedDescription parsed({"unit-test", "-a", chain});
+        const GParsedDescription parsed({"-a", chain});
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(SphereOA().clone());
         set_chain(go);
-        auto const log = std::make_shared<GLogLines>("-a names the chain of this run");
+        auto const log = std::make_shared<GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
+        auto const lines = log->messagesWith({"-a names the chain of this run"});
         CHECK(chainOf(go) == std::vector<std::string>{"ea"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
         if(replaced.empty()) {
-            CHECK(log->lines().empty());
+            CHECK(lines.empty());
         }
         else {
-            REQUIRE(log->lines().size() == 1);
+            REQUIRE(lines.size() == 1);
             CHECK(
-                log->lines().front() ==
-                "-a names the chain of this run (" + chain +
-                    "); it replaces the algorithms set in code: " + replaced + "\n"
+                lines.front() ==
+                std::format(
+                    "-a names the chain of this run ({}); it replaces the algorithms set in code: "
+                    "{}\n",
+                    chain,
+                    replaced
+                )
             );
         }
     }
 
     // Without -a, the chain set in code runs, in the order of the calls
-    const GParsedDescription parsed({"unit-test"});
+    const GParsedDescription parsed;
     CHECK(parsed.geneva.algorithms().empty());
     CHECK_FALSE(parsed.geneva.checkpointFile().has_value());
     Gem::Geneva::GOptimizer go(parsed.geneva);
@@ -5006,10 +4937,10 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     CHECK_THROWS(go.optimize()); // no individual
     CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
     CHECK(
-        GParsedDescription({"unit-test", "--cp_file", "some/checkpoint.json"})
-            .geneva.checkpointFile() == "some/checkpoint.json"
+        GParsedDescription({"--cp_file", "some/checkpoint.json"}).geneva.checkpointFile() ==
+        "some/checkpoint.json"
     );
-    fs::remove(dir / "ea.json");
+    Fs::remove(dir / "ea.json");
 }
 
 TEST_CASE(
@@ -5017,14 +4948,14 @@ TEST_CASE(
     "[oa][goptimizer][config]"
 ) {
     // The chain can be kept in GOptimizer.json; precedence -a > file > code > default algorithm
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     using Catch::Matchers::ContainsSubstring;
-    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-r238-algorithms-key");
-    fs::create_directories(dir);
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-r238-algorithms-key");
+    Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
     const std::string file_chain = "ea(" + (dir / "ea.json").string() + "),sa";
     const auto write_config = [&dir](std::string const &chain) {
-        const fs::path config = dir / "GOptimizer.json";
+        const Fs::path config = dir / "GOptimizer.json";
         std::ofstream(config)
             << boost::json::serialize(
                    boost::json::object{{"algorithms", boost::json::object{{"value", chain}}}}
@@ -5034,21 +4965,22 @@ TEST_CASE(
     };
 
     SECTION("the file's chain replaces the one set in code") {
-        const GParsedDescription parsed({"unit-test"}, write_config(file_chain));
+        const GParsedDescription parsed({}, write_config(file_chain));
         REQUIRE(parsed.geneva.algorithms().size() == 2);
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(SphereOA().clone());
         go.addAlgorithm(shortSA());
         go.registerDefaultAlgorithm("nm");
-        auto const log = std::make_shared<GLogLines>("names the chain of this run");
+        auto const log = std::make_shared<GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
+        auto const lines = log->messagesWith({"names the chain of this run"});
         CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
-        REQUIRE(log->lines().size() == 1);
+        REQUIRE(lines.size() == 1);
         CHECK_THAT(
-            log->lines().front(),
+            lines.front(),
             ContainsSubstring(
                 "the key algorithms names the chain of this run (ea(" + (dir / "ea.json").string() +
                 "), sa); it replaces the algorithms set in code: sa, "
@@ -5058,7 +4990,7 @@ TEST_CASE(
     }
 
     SECTION("-a wins over the file") {
-        const GParsedDescription parsed({"unit-test", "-a", "nm"}, write_config(file_chain));
+        const GParsedDescription parsed({"-a", "nm"}, write_config(file_chain));
         const auto entries = parsed.geneva.algorithms();
         REQUIRE(entries.size() == 1);
         CHECK(entries.front().mnemonic == "nm");
@@ -5067,28 +4999,28 @@ TEST_CASE(
     SECTION("null names no chain: the one in code runs; an empty string is refused") {
         const std::filesystem::path config = dir / "GOptimizer.json";
         std::ofstream(config) << R"({ "algorithms": { "value": null } })" << '\n';
-        const GParsedDescription parsed({"unit-test"}, config);
+        const GParsedDescription parsed({}, config);
         CHECK(parsed.geneva.algorithms().empty());
         CHECK(parsed.geneva.algorithmsSource().empty());
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test"}, write_config("")),
+            GParsedDescription({}, write_config("")),
             ContainsSubstring("\"algorithms\" is the empty string")
         );
     }
 
     SECTION("--cp_file and -a refuse an empty value") {
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test", "--cp_file", ""}),
+            GParsedDescription({"--cp_file", ""}),
             ContainsSubstring("--cp_file was given an empty value")
         );
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test", "-a", ""}),
+            GParsedDescription({"-a", ""}),
             ContainsSubstring("--optimization_algorithms was given an empty value")
         );
     }
 
     SECTION("the same checks and messages as -a, naming the key") {
-        const GParsedDescription parsed({"unit-test"}, write_config("ea,foo"));
+        const GParsedDescription parsed({}, write_config("ea,foo"));
         CHECK_THROWS_WITH(
             parsed.geneva.algorithms(),
             ContainsSubstring(
@@ -5097,17 +5029,17 @@ TEST_CASE(
             )
         );
     }
-    fs::remove_all(dir);
+    Fs::remove_all(dir);
 }
 
 TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimizer][config]") {
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     using Catch::Matchers::ContainsSubstring;
     using Gem::Geneva::GAlgorithmEntry;
     using Gem::Geneva::parseAlgorithmList;
-    const fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-refusals");
-    fs::create_directories(dir);
-    const fs::path file = dir / "my ea.json"; // a blank inside a path is allowed
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-refusals");
+    Fs::create_directories(dir);
+    const Fs::path file = dir / "my ea.json"; // a blank inside a path is allowed
     std::ofstream(file) << "{}\n";
 
     SECTION("well-formed lists") {
@@ -5144,7 +5076,9 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
             CAPTURE(list);
             CHECK_THROWS_WITH(
                 parseAlgorithmList(list),
-                ContainsSubstring("-a \"" + list + "\": the entry \"" + entry + "\" " + form) and
+                ContainsSubstring(
+                    std::format("-a \"{}\": the entry \"{}\" {}", list, entry, form)
+                ) and
                     ContainsSubstring(no_path)
             );
         }
@@ -5161,7 +5095,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
     }
 
     SECTION("a settings file that does not exist is named") {
-        const fs::path missing = dir / "missing.json";
+        const Fs::path missing = dir / "missing.json";
         CHECK_THROWS_WITH(
             parseAlgorithmList("ea(" + missing.string() + ")"),
             ContainsSubstring(
@@ -5175,7 +5109,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
     }
 
     SECTION("the description refuses it when the submitter starts") {
-        GParsedDescription parsed({"unit-test", "-a", "ea(x.json"});
+        GParsedDescription parsed({"-a", "ea(x.json"});
         CHECK_THROWS_WITH(parsed.geneva.algorithms(), ContainsSubstring("the entry \"ea(x.json\""));
         // Before the configuration of the random numbers: the refusal leaves the process as it was
         CHECK_THROWS_WITH(
@@ -5183,7 +5117,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
             ContainsSubstring("the entry \"ea(x.json\"")
         );
     }
-    fs::remove_all(dir);
+    Fs::remove_all(dir);
 }
 
 /******************************************************************************/
@@ -5303,7 +5237,7 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
     return {
         {"ea",
          [=] {
-             auto a = sphere(std::make_shared<OA::GEvolutionaryAlgorithm>());
+             auto const a = sphere(std::make_shared<OA::GEvolutionaryAlgorithm>());
              a->settings().population_size = 8;
              a->settings().n_parents = 2;
              a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
@@ -5311,7 +5245,7 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
          }},
         {"sa",
          [=] {
-             auto a = sphere(std::make_shared<OA::GSimulatedAnnealing>());
+             auto const a = sphere(std::make_shared<OA::GSimulatedAnnealing>());
              a->settings().population_size = 8;
              a->settings().n_parents = 2;
              a->setAdaptionConfig(SphereOA().buildAdaptionConfig());
@@ -5319,27 +5253,27 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
          }},
         {"swarm",
          [=] {
-             auto a = sphere(std::make_shared<OA::GSwarmAlgorithm>());
+             auto const a = sphere(std::make_shared<OA::GSwarmAlgorithm>());
              a->settings().n_neighborhoods = 2;
              a->settings().n_neighborhood_members = 3;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"spso2011",
          [=] {
-             auto a = sphere(std::make_shared<OA::GStandardPSO2011>());
+             auto const a = sphere(std::make_shared<OA::GStandardPSO2011>());
              a->settings().swarm_size = 6;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"sepcma",
          [=] {
-             auto a = sphere(std::make_shared<OA::GSepCmaEvolutionStrategy>());
+             auto const a = sphere(std::make_shared<OA::GSepCmaEvolutionStrategy>());
              a->settings().lambda = 6;
              a->settings().mu = 3;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"gsa",
          [=] {
-             auto a = sphere(std::make_shared<OA::GGeneralizedSimulatedAnnealing>());
+             auto const a = sphere(std::make_shared<OA::GGeneralizedSimulatedAnnealing>());
              a->settings().n_chains = 3;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
@@ -5352,20 +5286,20 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
          false}, // states every vertex and trial; only the changed ones are evaluated
         {"acor",
          [=] {
-             auto a = sphere(std::make_shared<OA::GAntColonyOptimization>());
+             auto const a = sphere(std::make_shared<OA::GAntColonyOptimization>());
              a->settings().archive_size = 5;
              a->settings().n_ants = 2;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"ps",
          [=] {
-             auto a = sphere(std::make_shared<OA::GParameterScan>());
+             auto const a = sphere(std::make_shared<OA::GParameterScan>());
              a->settings().parameter_options = "s(1000)";
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"cgd",
          [] {
-             auto a = std::make_shared<OA::GConjugateGradientDescent>();
+             auto const a = std::make_shared<OA::GConjugateGradientDescent>();
              a->push_back(SphereWideOA().clone());
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          },
@@ -5447,26 +5381,26 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     // runs 2 iterations (22 + 20 evaluations); job 2 resumes it with the limit 123 and goes on to
     // 122, as one run with that limit would. A third job with the same limit finds no room left:
     // its halt criteria end it before its first iteration, as they ended job 2.
-    namespace fs = std::filesystem;
+    namespace Fs = std::filesystem;
     auto const job1 = evaluationLimitedEA(0, 2);
-    const fs::path cp_dir =
+    const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-evaluations-resume-test");
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     job1->settings().cp_interval = 1;
     job1->settings().cp_directory = cp_dir.string();
     job1->settings().cp_base_name = "evaluations.cp";
     job1->optimize();
     REQUIRE(job1->getNEvaluations() == 42);
     const auto final_checkpoint = [&cp_dir] {
-        fs::path cp;
-        for(const auto &entry : fs::directory_iterator(cp_dir)) {
-            if(entry.path().filename().string().find("-final-") != std::string::npos) {
+        Fs::path cp;
+        for(const auto &entry : Fs::directory_iterator(cp_dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
                 cp = entry.path();
             }
         }
         return cp;
     };
-    fs::path const cp1 = final_checkpoint();
+    Fs::path const cp1 = final_checkpoint();
     REQUIRE(not cp1.empty());
 
     auto const job2 = evaluationLimitedEA(123);
@@ -5475,7 +5409,7 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     CHECK(job2->getNEvaluations() == 42);
     job2->settings().max_evaluations = 123; // the job's own setting, not the checkpoint's 0
     CHECK(job2->settings().max_evaluations == 123);
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     job2->settings().cp_interval = -1;
     job2->settings().cp_directory = cp_dir.string();
     job2->settings().cp_base_name = "evaluations.cp";
@@ -5483,12 +5417,12 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     CHECK(job2->getNEvaluations() == 122);
     CHECK(job2->getIteration() == 6);
 
-    fs::path const cp2 = final_checkpoint();
+    Fs::path const cp2 = final_checkpoint();
     REQUIRE(not cp2.empty());
     auto const job3 = evaluationLimitedEA(123);
     job3->clear();
     job3->loadCheckpoint(cp2);
-    fs::remove_all(cp_dir);
+    Fs::remove_all(cp_dir);
     CHECK(job3->getNEvaluations() == 122);
     job3->settings().cp_interval = 0;
     REQUIRE_NOTHROW(job3->optimize(job3->getIteration() + 1));
@@ -5507,7 +5441,7 @@ TEST_CASE(
 ) {
     // These three were read as plain integers and cast to their enumerations unchecked, so that
     // "gradient_method": 7 selected a search direction that does not exist
-    auto load = [](auto &algorithm, std::string const &text) {
+    auto const load = [](auto &algorithm, std::string const &text) {
         Gem::Common::GParserBuilder gpb;
         algorithm.addConfigurationOptions(gpb);
         gpb.loadFromDocument(boost::json::parse(text));
@@ -5545,8 +5479,11 @@ TEST_CASE(
 
 namespace {
 
+// The counters are global: the algorithm evaluates clones of the probe, which no test can reach.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
 std::atomic<std::uint64_t> repeat_probe_evaluations{0}; ///< every evaluation of a RepeatProbe
 std::atomic<std::uint64_t> repeat_probe_repeats{0}; ///< evaluations at the values of the last one
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
  * SphereWideOA that counts its evaluations and those at exactly the parameter values it was last
@@ -5624,7 +5561,7 @@ std::uint64_t runRepeatProbe(
 }
 
 /// Registers RepeatProbe for checkpoints under its own class_name; the tag it inherits names SphereWideOA
-bool const repeat_probe_registration =
+bool const g_repeat_probe_registrant =
     Gem::Weft::register_archivable<RepeatProbe>(RepeatProbe::class_name);
 
 } // namespace
@@ -5633,7 +5570,7 @@ TEST_CASE("GSA evaluates the proposals and not the unchanged current points", "[
     // Guards against a chain's current point being evaluated again in every iteration
     constexpr std::size_t CHAINS = 4;
     constexpr std::uint32_t ITERATIONS = 5;
-    auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto const gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
     gsa->settings().n_chains = CHAINS;
     std::uint64_t const evaluations = runRepeatProbe(gsa, ITERATIONS);
     // Both slots of every chain in the first iteration, the proposals afterwards
@@ -5643,7 +5580,7 @@ TEST_CASE("GSA evaluates the proposals and not the unchanged current points", "[
 TEST_CASE("Nelder-Mead evaluates the trials and moved vertices only", "[oa][nm][due]") {
     // Guards against the n+1 unchanged vertices of a simplex being evaluated in every iteration
     constexpr std::uint32_t ITERATIONS = 6;
-    auto nm = std::make_shared<OA::GNelderMead>();
+    auto const nm = std::make_shared<OA::GNelderMead>();
     nm->settings().n_simplices = 1;
     std::uint64_t const evaluations = runRepeatProbe(nm, ITERATIONS);
     // All n+5 slots in the first iteration; afterwards the four trials, or the n vertices a shrink
@@ -5655,7 +5592,7 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     // On a function without descent the line search fails in every iteration and the starting
     // point stays where it is: it keeps its result. Guards against evaluating it again each time.
     constexpr std::size_t STARTING_POINTS = 2;
-    auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
     cgd->settings().n_starting_points = STARTING_POINTS;
     // Only the first iteration evaluates: its starting points and their children. Guards against
     // rebuilding the children of an unmoved starting point at the same values and evaluating them
@@ -5680,7 +5617,7 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     std::filesystem::path const cp =
         Gem::Common::Testing::processScratchPath("checkpoint-cgd-unmovedtest.cp");
     cgd->saveCheckpoint(cp);
-    auto resumed = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const resumed = std::make_shared<OA::GConjugateGradientDescent>();
     resumed->loadCheckpoint(cp);
     std::filesystem::remove(cp);
     resumed->settings().n_starting_points = STARTING_POINTS;
@@ -5697,42 +5634,42 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
         CHECK(ind->raw_fitness(0) == 1.);
     }
     // On the sphere it moves, and is evaluated where it moved to
-    auto moving = std::make_shared<OA::GConjugateGradientDescent>();
+    auto const moving = std::make_shared<OA::GConjugateGradientDescent>();
     moving->settings().n_starting_points = 2;
     runRepeatProbe(moving, 4);
 }
 
 TEST_CASE("the population-based algorithms evaluate every changed individual once", "[oa][due]") {
     SECTION("EA") {
-        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
         runRepeatProbe(ea, 4);
     }
     SECTION("SA") {
-        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
         sa->settings().population_size = 8;
         sa->settings().n_parents = 2;
         runRepeatProbe(sa, 4);
     }
     SECTION("swarm") {
-        auto swarm = std::make_shared<OA::GSwarmAlgorithm>();
+        auto const swarm = std::make_shared<OA::GSwarmAlgorithm>();
         swarm->settings().n_neighborhoods = 2;
         swarm->settings().n_neighborhood_members = 3;
         runRepeatProbe(swarm, 4);
     }
     SECTION("SPSO-2011") {
-        auto pso = std::make_shared<OA::GStandardPSO2011>();
+        auto const pso = std::make_shared<OA::GStandardPSO2011>();
         pso->settings().swarm_size = 6;
         // Every particle moves in every iteration
-        CHECK(runRepeatProbe(pso, 4) == 4 * 6);
+        CHECK(runRepeatProbe(pso, 4) == static_cast<std::uint64_t>(4 * 6));
     }
     SECTION("sep-CMA-ES") {
-        auto cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+        auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
         cma->settings().lambda = 6;
         cma->settings().mu = 3;
         // Every offspring is sampled anew in every iteration
-        CHECK(runRepeatProbe(cma, 4) == 4 * 6);
+        CHECK(runRepeatProbe(cma, 4) == static_cast<std::uint64_t>(4 * 6));
     }
 }
 
@@ -5743,7 +5680,7 @@ TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa]
     seed.process();
     REQUIRE(seed.is_processed());
 
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 6;
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
@@ -5786,7 +5723,7 @@ TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
     RepeatProbe seed;
     seed.setResult(0, -1.);
     REQUIRE(seed.is_due_for_processing());
-    auto ea = oneIterationOn(seed);
+    auto const ea = oneIterationOn(seed);
     ea->optimize();
     CHECK(repeat_probe_evaluations == 6); // the seed and the five individuals made from it
     for(auto const &ind : *ea) {
@@ -5802,7 +5739,7 @@ TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due]
     RepeatProbe seed;
     seed.markAsProcessedWith({Genome::individual_processing_result(-1.)});
     REQUIRE(seed.is_processed());
-    auto ea = oneIterationOn(seed);
+    auto const ea = oneIterationOn(seed);
     CHECK_THROWS_WITH(
         ea->optimize(),
         Catch::Matchers::ContainsSubstring("position 0 is marked as processed") &&
@@ -5815,7 +5752,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
     SECTION("evaluated with process()") {
         RepeatProbe seed;
         seed.process();
-        auto ea = oneIterationOn(seed);
+        auto const ea = oneIterationOn(seed);
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
         CHECK(repeat_probe_repeats == 0);
@@ -5826,7 +5763,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         // policy as an evaluation does, and the run keeps the value
         RepeatProbe seed;
         seed.process({Genome::individual_processing_result(0.5)});
-        auto ea = oneIterationOn(seed);
+        auto const ea = oneIterationOn(seed);
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5);
         CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= 0.5);
@@ -5850,12 +5787,14 @@ struct GChainEnd {
     std::uint32_t iteration = 0;          ///< The iteration the EA ended at
 };
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
 GChainEnd chain_end; ///< Written by GChainEndMonitor
 
 /** @brief @param individuals Individuals @return Their parameters and raw fitness, sorted */
 template <typename range_type>
 std::vector<chain_member> chainMembers(range_type const &individuals) {
     std::vector<chain_member> members;
+    members.reserve(individuals.size());
     for(auto const &ind : individuals) {
         members.emplace_back(ind->template parameterValues<double>(), ind->raw_fitness(0));
     }
@@ -5900,27 +5839,23 @@ TEST_CASE(
     "a chain resumed from the final checkpoint of its first algorithm goes on with the second",
     "[oa][goptimizer][resume]"
 ) {
-    namespace fs = std::filesystem;
-    const fs::path base =
+    namespace Fs = std::filesystem;
+    const Fs::path base =
         Gem::Common::Testing::processScratchPath("geneva-chain-final-checkpoint-test");
-    fs::remove_all(base);
+    Fs::remove_all(base);
 
     // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the
     // checkpoint to resume
     const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
-        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        std::vector<std::string> args{"--consumer", "stc"};
         if(not cp_file.empty()) {
             args.insert(args.end(), {"--cp_file", cp_file});
         }
-        std::vector<char *> argv;
-        for(auto &arg : args) {
-            argv.push_back(arg.data());
-        }
-        argv.push_back(nullptr);
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         return launcher.run(geneva, {.produce = [&] {
@@ -5930,7 +5865,7 @@ TEST_CASE(
                                 }
                                 go.registerMonitor(std::make_shared<GChainEndMonitor>());
                                 if(with_ea) {
-                                    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                                    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
                                     ea->settings().population_size = 6;
                                     ea->settings().n_parents = 2;
                                     ea->settings().max_iterations = 3;
@@ -5942,7 +5877,7 @@ TEST_CASE(
                                     ea->settings().cp_base_name = "chain.cp";
                                     go.addAlgorithm(ea);
                                 }
-                                auto nm = std::make_shared<OA::GNelderMead>();
+                                auto const nm = std::make_shared<OA::GNelderMead>();
                                 nm->settings().n_simplices = 1;
                                 nm->settings().max_iterations = 2;
                                 nm->settings().max_stall_iterations = 0;
@@ -5961,8 +5896,8 @@ TEST_CASE(
     GChainEnd const uninterrupted = chain_end;
     REQUIRE(uninterrupted.iteration == 3);
     REQUIRE(uninterrupted.evaluations > 0);
-    fs::path final_checkpoint;
-    for(const auto &entry : fs::directory_iterator(base)) {
+    Fs::path final_checkpoint;
+    for(const auto &entry : Fs::directory_iterator(base)) {
         if(entry.path().filename().string().starts_with("checkpoint-ea-final-")) {
             final_checkpoint = entry.path();
         }
@@ -5989,5 +5924,5 @@ TEST_CASE(
                 );
             }) == 0);
 
-    fs::remove_all(base);
+    Fs::remove_all(base);
 }

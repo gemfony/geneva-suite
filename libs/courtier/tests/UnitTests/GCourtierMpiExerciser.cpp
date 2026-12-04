@@ -82,16 +82,19 @@
 #include "common/GGlobalDefines.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <print>
 #include <random>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <type_traits>
@@ -104,21 +107,23 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp" // processRole
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Common::Testing::eventually;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::Consumers::GMPIEnvironment;
-namespace c2 = Gem::Courtier;
-using client_type = c2::Consumers::GMPIConsumerWorkerNodeT<GFaultyContainer>;
-using consumer_type = c2::GMPIConsumerT<GFaultyContainer>;
+namespace Courtier = Gem::Courtier;
+using client_type = Courtier::Consumers::GMPIConsumerWorkerNodeT<GFaultyContainer>;
+using consumer_type = Courtier::GMPIConsumerT<GFaultyContainer>;
 using clock_type = std::chrono::steady_clock;
 
 // The configuration of the MPI family is an aggregate: it takes designated initializers.
-static_assert(std::is_aggregate_v<c2::Consumers::MPIConsumerConfig>);
+static_assert(std::is_aggregate_v<Courtier::Consumers::MPIConsumerConfig>);
 
 namespace {
 
@@ -131,19 +136,6 @@ int verdict(bool ok, const std::string &what) {
 /** Seconds since @p since */
 double secondsSince(clock_type::time_point since) {
     return std::chrono::duration<double>(clock_type::now() - since).count();
-}
-
-/** Polls @p condition every 5 ms until it holds or @p limit has passed; whether it held. */
-template <typename condition_type>
-bool waitFor(const condition_type &condition, std::chrono::milliseconds limit) {
-    const auto deadline = clock_type::now() + limit;
-    while(not condition()) {
-        if(clock_type::now() >= deadline) {
-            return false;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
-    return true;
 }
 
 /**
@@ -175,10 +167,12 @@ int lowThreadLevel(int argc, char **argv) {
 int refusal(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     bool refused = false;
-    if(environment->role() == c2::processRole::SUBMITTER) {
+    if(environment->role() == Courtier::processRole::SUBMITTER) {
         try {
-            std::ignore =
-                std::make_shared<client_type>(environment, c2::Consumers::MPIConsumerConfig{});
+            std::ignore = std::make_shared<client_type>(
+                environment,
+                Courtier::Consumers::MPIConsumerConfig{}
+            );
         }
         catch(const Gem::Common::gem_exception &) {
             refused = true;
@@ -202,12 +196,12 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
     std::size_t n,
     unsigned int ms = 0,
     std::size_t every = 0,
-    fault_mode mode = fault_mode::NONE
+    FaultMode mode = FaultMode::NONE
 ) {
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        fault_mode this_mode = ms > 0 ? fault_mode::SLEEP : fault_mode::NONE;
+        FaultMode this_mode = ms > 0 ? FaultMode::SLEEP : FaultMode::NONE;
         if(every != 0 && i % every == 0) {
             this_mode = mode;
         }
@@ -220,7 +214,7 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
 std::size_t runBatch(
     consumer_type &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items,
-    const c2::GSubmissionPolicy &policy = c2::GSubmissionPolicy::full_success_or_fatal()
+    const Courtier::GSubmissionPolicy &policy = Courtier::GSubmissionPolicy::full_success_or_fatal()
 ) {
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -241,7 +235,7 @@ int soak(consumer_type &consumer, std::size_t workers) {
     consumer.startServer();
     std::atomic<std::size_t> total{0};
     std::atomic<std::size_t> bad{0};
-    auto submit = [&](unsigned int seed) {
+    const auto submit = [&](unsigned int seed) {
         std::mt19937 rng(seed);
         for(int round = 0; round < ROUNDS; ++round) {
             const std::size_t n = 1 + (rng() % ((3 * workers) + 1));
@@ -263,8 +257,10 @@ int soak(consumer_type &consumer, std::size_t workers) {
     const double dt = secondsSince(t0);
     // When all batches are done every client is idle, and an idle client has exactly one request
     // with the master. A client whose wake-up or whose request was lost is missing here.
-    const bool all_parked =
-        waitFor([&] { return consumer.parkedCount() == workers; }, std::chrono::milliseconds(5000));
+    const bool all_parked = eventually(
+        [&] { return consumer.parkedCount() == workers; },
+        std::chrono::milliseconds(5000)
+    );
     const auto t1 = clock_type::now();
     consumer.stopServer();
     const double stop = secondsSince(t1);
@@ -302,7 +298,8 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
 
     if(scenario == "stop-parked") {
         // Every client has exactly one request with the master, and there is no work.
-        ok = waitFor([&] { return consumer.parkedCount() == workers; }, std::chrono::seconds(30));
+        ok =
+            eventually([&] { return consumer.parkedCount() == workers; }, std::chrono::seconds(30));
         std::println("stop-parked: {} of {} requests parked", consumer.parkedCount(), workers);
     }
     else if(scenario == "stop-evaluating") {
@@ -315,16 +312,16 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
                 items.push_back(
                     std::make_unique<GFaultyContainer>(
                         i,
-                        slow ? fault_mode::SLEEP : fault_mode::NONE,
+                        slow ? FaultMode::SLEEP : FaultMode::NONE,
                         slow ? 3000U : 0U
                     )
                 );
             }
             const auto processed =
-                runBatch(consumer, items, c2::GSubmissionPolicy::clone_on_partial_return());
+                runBatch(consumer, items, Courtier::GSubmissionPolicy::clone_on_partial_return());
             std::println("stop-evaluating: the batch came back with {} items processed", processed);
         });
-        ok = waitFor(
+        ok = eventually(
             [&] { return consumer.connectedClients().value_or(0) == workers; },
             std::chrono::seconds(10)
         );
@@ -342,7 +339,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
     else if(scenario == "stop-client-left") {
         auto first_items = makeItems(60, 5);
         const auto first = runBatch(consumer, first_items);
-        const bool left = waitFor(
+        const bool left = eventually(
             [&] { return consumer.getNActiveSessions() == workers - 1; },
             std::chrono::seconds(20)
         );
@@ -381,7 +378,7 @@ int runClient(
     std::uint32_t leave_after
 ) {
     const int rank = environment->rank();
-    c2::Consumers::MPIConsumerConfig config{};
+    Courtier::Consumers::MPIConsumerConfig config{};
 
     if(scenario == "client-limits" && rank == 1) {
         config.clientPrefetchDepth = 1;
@@ -390,7 +387,7 @@ int runClient(
         client->run();
         return verdict(
             client->getNProcessed() == 5 &&
-                client->connectionEnd() == c2::Consumers::GPeerEnd::CLOSED_HERE,
+                client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
             std::format(
                 "rank 1 processed {} items with an item limit of 5",
                 client->getNProcessed()
@@ -404,12 +401,12 @@ int runClient(
         // It closed the connection itself (CLOSED_HERE), and was not told
         // the end of the run (CLOSED_THERE): an event, not a duration
         return verdict(
-            client->connectionEnd() == c2::Consumers::GPeerEnd::CLOSED_HERE &&
+            client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE &&
                 client->getNProcessed() > 0,
             std::format(
                 "rank 1 ended by its time limit (its own close: {}), having processed {} "
                 "items",
-                client->connectionEnd() == c2::Consumers::GPeerEnd::CLOSED_HERE,
+                client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
                 client->getNProcessed()
             )
         );
@@ -448,26 +445,208 @@ int runClient(
     client->run();
     if(scenario == "submitter-stops") {
         return verdict(
-            client->connectionEnd() == c2::Consumers::GPeerEnd::SILENT,
+            client->connectionEnd() == Courtier::Consumers::GPeerEnd::SILENT,
             std::format("rank {} found its submitter silent", rank)
         );
     }
     if(scenario.starts_with("stop-") || scenario == "soak" || scenario == "never-started") {
         // Every client of these is told the end of the run
         return verdict(
-            client->connectionEnd() == c2::Consumers::GPeerEnd::CLOSED_THERE,
+            client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_THERE,
             std::format("rank {} was told the end of the run", rank)
         );
     }
     return 0;
 }
 
+/** @brief The scenarios main() runs besides low-thread-level and refusal */
+constexpr std::array<std::string_view, 14> SCENARIOS{
+    "clean",
+    "throwing",
+    "never-started",
+    "undecodable",
+    "client-limits",
+    "client-time-limit",
+    "item-processor",
+    "soak",
+    "stop-parked",
+    "stop-evaluating",
+    "stop-late-rank",
+    "stop-client-left",
+    "client-stops",
+    "submitter-stops"
+};
+
+/** @brief What a batch scenario measured */
+struct BatchOutcome {
+    std::size_t n_items = 0;          ///< The items of the batch
+    std::size_t processed = 0;        ///< The items that came back processed
+    std::uint64_t requeued = 0;       ///< The items the master put back
+    std::size_t fewest_connected = 0; ///< The fewest clients connected during the batch
+    int ranks = 0;                    ///< The ranks of the job
+};
+
+/**
+ * @brief Judges a batch scenario @param scenario Its name @param items The batch
+ * @param outcome What it measured @return 0 if it went as the scenario expects
+ */
+int judgeBatch(
+    const std::string &scenario,
+    const std::vector<std::unique_ptr<GFaultyContainer>> &items,
+    const BatchOutcome &outcome
+) {
+    const auto requeued = outcome.requeued;
+    if(scenario == "undecodable" && requeued != 0) {
+        return verdict(false, std::format("{} item(s) were put back, not failed", requeued));
+    }
+    if(scenario == "client-limits" && requeued != 0) {
+        return verdict(false, std::format("{} item(s) were put back: a result was lost", requeued));
+    }
+    if(scenario == "submitter-stops") {
+        return verdict(false, "the submitter ran on after it had stopped itself");
+    }
+    if(scenario == "client-stops" && requeued == 0) {
+        return verdict(false, "nothing of the stopped rank was put back");
+    }
+    if(scenario == "client-time-limit" && (outcome.fewest_connected != 1 || requeued == 0)) {
+        return verdict(
+            false,
+            std::format(
+                "the master saw at least {} clients during the batch and put {} item(s) back",
+                outcome.fewest_connected,
+                requeued
+            )
+        );
+    }
+    if(scenario == "item-processor") {
+        const auto own = std::ranges::count_if(items, [](const auto &it) {
+            return not it || not it->is_processed() || it->getStoredResult();
+        });
+        if(own != 0) {
+            return verdict(
+                false,
+                std::format(
+                    "{}/{} items carry the result of their own process()",
+                    own,
+                    outcome.n_items
+                )
+            );
+        }
+    }
+    return verdict(
+        outcome.processed == outcome.n_items,
+        std::format(
+            "{}/{} items processed over MPI ({} ranks)",
+            outcome.processed,
+            outcome.n_items,
+            outcome.ranks
+        )
+    );
+}
+
+/**
+ * @brief Runs one batch over the master's clients and judges it @param consumer The master
+ * @param scenario The scenario @param workers The clients @param ranks The ranks of the job
+ * @return 0 if it went as the scenario expects
+ */
+int batchScenario(
+    consumer_type &consumer,
+    const std::string &scenario,
+    std::size_t workers,
+    int ranks
+) {
+    consumer.startServer();
+    // Every client has asked for work before the batch starts
+    if(not eventually(
+           [&] { return consumer.connectedClients().value_or(0) == workers; },
+           std::chrono::seconds(30)
+       )) {
+        return verdict(
+            false,
+            std::format(
+                "only {} of {} clients asked for work",
+                consumer.connectedClients().value_or(0),
+                workers
+            )
+        );
+    }
+
+    std::size_t fewest_connected = workers;
+    std::atomic<bool> batch_done{false};
+    std::jthread sampler;
+    std::size_t n_items = 120;
+    unsigned int ms = 0;
+    if(scenario == "client-limits") {
+        n_items = 60;
+        ms = 5;
+    }
+    else if(scenario == "client-stops" || scenario == "submitter-stops") {
+        // A batch of about three seconds; a rank stops itself after one
+        n_items = 120;
+        ms = 50;
+        if(scenario == "submitter-stops") {
+            sampler = std::jthread([] {
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                std::ignore = std::raise(SIGSTOP);
+            });
+        }
+    }
+    else if(scenario == "client-time-limit") {
+        // Rank 1 leaves after one to two seconds of a batch of about five.
+        n_items = 120;
+        ms = 50;
+        sampler = std::jthread([&] {
+            while(not batch_done.load()) {
+                fewest_connected =
+                    std::min(fewest_connected, consumer.connectedClients().value_or(workers));
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+        });
+    }
+    std::vector<std::unique_ptr<GFaultyContainer>> items;
+    if(scenario == "throwing") {
+        items = makeItems(n_items, ms, 5, FaultMode::THROW_PROCESSING);
+    }
+    else if(scenario == "undecodable") {
+        items = makeItems(n_items, ms, 10, FaultMode::THROW_LOADING);
+    }
+    else {
+        items = makeItems(n_items, ms);
+    }
+
+    // A throwing item is flagged by the worker and returned; the tolerant policy then refills
+    // its slot with a clone of a processed sibling. The others need every evaluation.
+    const std::size_t processed = runBatch(
+        consumer,
+        items,
+        scenario == "throwing" || scenario == "undecodable"
+            ? Courtier::GSubmissionPolicy::clone_on_partial_return()
+            : Courtier::GSubmissionPolicy::full_success_or_fatal()
+    );
+    batch_done.store(true);
+    if(sampler.joinable()) {
+        sampler.join();
+    }
+    const auto requeued = consumer.requeuedCount();
+    consumer.stopServer();
+
+    return judgeBatch(
+        scenario,
+        items,
+        BatchOutcome{
+            .n_items = n_items,
+            .processed = processed,
+            .requeued = requeued,
+            .fewest_connected = fewest_connected,
+            .ranks = ranks
+        }
+    );
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    constexpr std::size_t N = 120;
-
     std::string scenario;
     unsigned int late_ms = 3000;
     std::uint32_t leave_after = 20;
@@ -501,22 +680,6 @@ int main(int argc, char **argv) {
     if(scenario == "refusal") {
         return refusal(argc, argv);
     }
-    static const std::vector<std::string> SCENARIOS{
-        "clean",
-        "throwing",
-        "never-started",
-        "undecodable",
-        "client-limits",
-        "client-time-limit",
-        "item-processor",
-        "soak",
-        "stop-parked",
-        "stop-evaluating",
-        "stop-late-rank",
-        "stop-client-left",
-        "client-stops",
-        "submitter-stops"
-    };
     if(std::ranges::find(SCENARIOS, scenario) == SCENARIOS.end()) {
         std::println(stderr, "Unknown scenario: {}", scenario);
         return 2;
@@ -527,12 +690,12 @@ int main(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     const auto workers = static_cast<std::size_t>(environment->size() - 1);
 
-    if(environment->role() == c2::processRole::CLIENT) {
+    if(environment->role() == Courtier::processRole::CLIENT) {
         return runClient(environment, scenario, late_ms, leave_after);
     }
 
     // The keep-alive of the scenarios of a lost rank is short, so that the loss is found at once
-    c2::Consumers::MPIConsumerConfig consumer_config{};
+    Courtier::Consumers::MPIConsumerConfig consumer_config{};
     if(scenario == "client-stops" || scenario == "submitter-stops") {
         consumer_config.pingInterval = std::chrono::seconds(1);
     }
@@ -556,121 +719,5 @@ int main(int argc, char **argv) {
         return stopCase(*consumer, scenario, workers);
     }
 
-    consumer->startServer();
-    // Every client has asked for work before the batch starts
-    if(not waitFor(
-           [&] { return consumer->connectedClients().value_or(0) == workers; },
-           std::chrono::seconds(30)
-       )) {
-        return verdict(
-            false,
-            std::format(
-                "only {} of {} clients asked for work",
-                consumer->connectedClients().value_or(0),
-                workers
-            )
-        );
-    }
-
-    std::size_t fewest_connected = workers;
-    std::atomic<bool> batch_done{false};
-    std::jthread sampler;
-    std::size_t n_items = N;
-    unsigned int ms = 0;
-    if(scenario == "client-limits") {
-        n_items = 60;
-        ms = 5;
-    }
-    else if(scenario == "client-stops" || scenario == "submitter-stops") {
-        // A batch of about three seconds; a rank stops itself after one
-        n_items = 120;
-        ms = 50;
-        if(scenario == "submitter-stops") {
-            sampler = std::jthread([] {
-                std::this_thread::sleep_for(std::chrono::seconds(1));
-                std::ignore = std::raise(SIGSTOP);
-            });
-        }
-    }
-    else if(scenario == "client-time-limit") {
-        // Rank 1 leaves after one to two seconds of a batch of about five.
-        n_items = 120;
-        ms = 50;
-        sampler = std::jthread([&] {
-            while(not batch_done.load()) {
-                fewest_connected =
-                    std::min(fewest_connected, consumer->connectedClients().value_or(workers));
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            }
-        });
-    }
-    std::vector<std::unique_ptr<GFaultyContainer>> items;
-    if(scenario == "throwing") {
-        items = makeItems(n_items, ms, 5, fault_mode::THROW_PROCESSING);
-    }
-    else if(scenario == "undecodable") {
-        items = makeItems(n_items, ms, 10, fault_mode::THROW_LOADING);
-    }
-    else {
-        items = makeItems(n_items, ms);
-    }
-
-    // A throwing item is flagged by the worker and returned; the tolerant policy then refills
-    // its slot with a clone of a processed sibling. The others need every evaluation.
-    const std::size_t processed = runBatch(
-        *consumer,
-        items,
-        scenario == "throwing" || scenario == "undecodable"
-            ? c2::GSubmissionPolicy::clone_on_partial_return()
-            : c2::GSubmissionPolicy::full_success_or_fatal()
-    );
-    batch_done.store(true);
-    if(sampler.joinable()) {
-        sampler.join();
-    }
-    const auto requeued = consumer->requeuedCount();
-    consumer->stopServer();
-
-    if(scenario == "undecodable" && requeued != 0) {
-        return verdict(false, std::format("{} item(s) were put back, not failed", requeued));
-    }
-    if(scenario == "client-limits" && requeued != 0) {
-        return verdict(false, std::format("{} item(s) were put back: a result was lost", requeued));
-    }
-    if(scenario == "submitter-stops") {
-        return verdict(false, "the submitter ran on after it had stopped itself");
-    }
-    if(scenario == "client-stops" && requeued == 0) {
-        return verdict(false, "nothing of the stopped rank was put back");
-    }
-    if(scenario == "client-time-limit" && (fewest_connected != 1 || requeued == 0)) {
-        return verdict(
-            false,
-            std::format(
-                "the master saw at least {} clients during the batch and put {} item(s) back",
-                fewest_connected,
-                requeued
-            )
-        );
-    }
-    if(scenario == "item-processor") {
-        const auto own = std::ranges::count_if(items, [](const auto &it) {
-            return not it || not it->is_processed() || it->getStoredResult();
-        });
-        if(own != 0) {
-            return verdict(
-                false,
-                std::format("{}/{} items carry the result of their own process()", own, n_items)
-            );
-        }
-    }
-    return verdict(
-        processed == n_items,
-        std::format(
-            "{}/{} items processed over MPI ({} ranks)",
-            processed,
-            n_items,
-            environment->size()
-        )
-    );
+    return batchScenario(*consumer, scenario, workers, environment->size());
 }

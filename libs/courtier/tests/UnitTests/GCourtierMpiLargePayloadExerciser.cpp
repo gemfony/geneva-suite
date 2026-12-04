@@ -56,14 +56,14 @@
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
 
-namespace c2 = Gem::Courtier;
+namespace Courtier = Gem::Courtier;
 using Gem::Courtier::GRandomNumberContainer;
 
 namespace {
 
 // 20 KB: a payload above it needs the dynamically-sized receive path; a fixed-size receive buffer
 // of this size would refuse it.
-constexpr std::size_t OLD_MPI_CAP_BYTES = 1024 * 20;
+constexpr std::size_t OLD_MPI_CAP_BYTES = 1024UZ * 20UZ;
 
 // Each item holds this many doubles. At ~8 bytes per double in a binary archive this is ~40 KB --
 // comfortably above OLD_MPI_CAP_BYTES even before the command-container / archive overhead.
@@ -73,7 +73,7 @@ constexpr std::size_t DOUBLES_PER_ITEM = 5000;
 constexpr std::size_t N_ITEMS = 8;
 
 /** @brief Serialized size (binary) of one work item, used to prove the payload exceeds 20 KB. */
-std::size_t serialized_size_of_one_item() {
+std::size_t serializedSizeOfOneItem() {
     GRandomNumberContainer probe(DOUBLES_PER_ITEM);
     Gem::Weft::GBinaryOArchive oa;
     oa &Gem::Weft::make_nvp("item", probe);
@@ -85,24 +85,25 @@ std::size_t serialized_size_of_one_item() {
 int main(int argc, char **argv) {
     // Declared before the consumer and the client, so that it outlives them; it finalizes MPI at
     // the end of main.
-    const auto environment = std::make_shared<c2::Consumers::GMPIEnvironment>(&argc, &argv);
+    const auto environment = std::make_shared<Courtier::Consumers::GMPIEnvironment>(&argc, &argv);
 
     // A client serves the master until the master announces the end of the run.
-    if(environment->role() == c2::processRole::CLIENT) {
+    if(environment->role() == Courtier::processRole::CLIENT) {
         const auto client =
-            std::make_shared<c2::Consumers::GMPIConsumerWorkerNodeT<GRandomNumberContainer>>(
+            std::make_shared<Courtier::Consumers::GMPIConsumerWorkerNodeT<GRandomNumberContainer>>(
                 environment,
-                c2::Consumers::MPIConsumerConfig{}
+                Courtier::Consumers::MPIConsumerConfig{}
             );
         client->run();
         return 0;
     }
 
-    auto consumer = std::make_shared<c2::GMPIConsumerT<GRandomNumberContainer>>(environment);
+    const auto consumer =
+        std::make_shared<Courtier::GMPIConsumerT<GRandomNumberContainer>>(environment);
 
     // Confirm the payload really is larger than 20 KB, so a pass genuinely exercises the
     // large-message path (rather than silently using tiny items).
-    const std::size_t item_bytes = serialized_size_of_one_item();
+    const std::size_t item_bytes = serializedSizeOfOneItem();
     if(item_bytes <= OLD_MPI_CAP_BYTES) {
         std::println(
             "FAIL: per-item payload is only {} bytes, not above the old cap of {}; "
@@ -125,7 +126,7 @@ int main(int argc, char **argv) {
 
     consumer->processBatch(
         std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-        c2::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::GSubmissionPolicy::full_success_or_fatal()
     );
 
     consumer->stopServer();

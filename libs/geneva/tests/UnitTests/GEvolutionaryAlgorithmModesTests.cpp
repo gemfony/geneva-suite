@@ -49,7 +49,6 @@
 #include <iostream>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -67,6 +66,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
 #include "common/GTemplateClassName.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -108,13 +108,11 @@ public:
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"HighDimSphereModes", N>();
 
-public:
     HighDimSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
-    HighDimSphere(const HighDimSphere &) = default;
 
     /**
      * @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
@@ -149,7 +147,7 @@ protected:
  */
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -176,7 +174,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
  */
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, stepControl sc) {
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -213,7 +211,7 @@ double runEAmode(
     stepControl sc,
     Gem::Geneva::sortingMode sm
 ) {
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -279,7 +277,6 @@ public:
         b.addDoubles(4, Genome::Bounds{-1., 1.}).label("main");
         this->setGenome(b.build());
     }
-    TwoBandGenome(const TwoBandGenome &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -336,7 +333,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // mean of the parents' sigmas in group i, inside group i's band -- not one representative sigma
     // (the first group's) written into every group, which would give "main" the "loc" value 0.02,
     // below its band [0.05, 0.5].
-    auto p = std::make_shared<SigmaRecombinationProbe>();
+    auto const p = std::make_shared<SigmaRecombinationProbe>();
     p->settings().population_size = 8;
     p->settings().n_parents = 3;
     p->settings().max_iterations = 1;
@@ -345,7 +342,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     p->settings().emit_termination_reason = false;
     TwoBandGenome const src;
     p->push_back(src.clone());
-    auto cfg = OA::makeAdaptionConfig(src);
+    auto const cfg = OA::makeAdaptionConfig(src);
     cfg->forLabel("loc").gauss(0.02, 0.8, 0.001, 0.1, 1.);
     cfg->forLabel("main").gauss(0.2, 0.8, 0.05, 0.5, 1.);
     p->setAdaptionConfig(cfg);
@@ -375,7 +372,7 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
     for(auto const *mnemonic : {"ea", "sa"}) {
         INFO("algorithm " << mnemonic);
         HighDimSphere<2> const src;
-        auto cfg = OA::makeAdaptionConfig(src);
+        auto const cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 0.); // an adaption probability of 0
         cfg->setMaxUnsuccessfulAdaptions(3);
         std::shared_ptr<OA::GParChild> p;
@@ -410,7 +407,7 @@ TEST_CASE("ea default step control is SELF_ADAPT_SCALED", "[ea][oa]") {
     // The default is the dimension-scaled per-parameter self-adaption: it converges cleanly in every
     // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH are selectable but not the
     // default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     CHECK(p->settings().step_control == stepControl::SELF_ADAPT_SCALED);
 }
 
@@ -432,18 +429,18 @@ TEST_CASE("ea SELF_ADAPT mode reproduces the classic algorithm and SCALED beats 
     // is the lever. f start = 20*4 = 80. Single runs are stochastic (Invariant 18): each mode is
     // judged by its best of a few runs. (Measured over 20 runs per mode: SELF_ADAPT 0.03-47,
     // SELF_ADAPT_SCALED 2e-5-8e-4.)
-    constexpr int reps = 3;
-    auto bestOf = [](stepControl sc) {
+    constexpr int REPS = 3;
+    auto const best_of = [](stepControl sc) {
         double best = std::numeric_limits<double>::max();
-        for(int r = 0; r < reps; ++r) {
+        for(int r = 0; r < REPS; ++r) {
             best = (std::min)(best, runAdaptiveEA<20>(40, 10, 200, sc));
         }
         return best;
     };
-    const double f_self = bestOf(stepControl::SELF_ADAPT);
-    const double f_scaled = bestOf(stepControl::SELF_ADAPT_SCALED);
+    const double f_self = best_of(stepControl::SELF_ADAPT);
+    const double f_scaled = best_of(stepControl::SELF_ADAPT_SCALED);
     INFO(
-        "n=20 best-of-" << reps << ": SELF_ADAPT f=" << f_self
+        "n=20 best-of-" << REPS << ": SELF_ADAPT f=" << f_self
                         << "  SELF_ADAPT_SCALED f=" << f_scaled
     );
     CHECK(f_self < 80.0);      // classic self-adaption makes progress from the f=80 start
@@ -455,9 +452,9 @@ TEST_CASE("ea SELF_ADAPT mode reproduces the classic algorithm and SCALED beats 
 TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][pareto]") {
     // Pareto comes from the EA base; verify both Pareto sorting modes compile + run (they degenerate to
     // single-eval on a single-criterion individual, which must still converge, not crash).
-    for(auto mode :
+    for(auto const mode :
         {Gem::Geneva::sortingMode::MUPLUSNU_PARETO, Gem::Geneva::sortingMode::MUCOMMANU_PARETO}) {
-        auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 18;
         p->settings().n_parents = 6;
         p->settings().max_iterations = 120;
@@ -534,39 +531,40 @@ TEST_CASE("ea out-converges the stock EA on a HIGH-DIM sphere", "[ea][oa][highdi
     // random-walks sigma near the optimum and stalls. The dimension-scaled EA keeps converging. Same
     // genome, same starting config, same budget -> the scaled EA must reach a markedly LOWER fitness.
     constexpr std::size_t N = 1000;
-    constexpr std::size_t pop = 30;
-    constexpr std::size_t parents = 6;
-    constexpr std::size_t iters = 500;
+    constexpr std::size_t POP = 30;
+    constexpr std::size_t PARENTS = 6;
+    constexpr std::size_t ITERS = 500;
 
     // A single-run comparison at this dimension is seed-marginal and occasionally flakes on the
     // aggressive "< 0.5x" bar (the per-step variance is comparable to the achievable gain). As with the
     // [highdim10k] sibling below, make it a stochastic CAPABILITY comparison: the stock EA's TYPICAL
     // (median) stall vs. each adaptive controller's BEST reachable fitness over a few seeds -- this keeps
     // the claim and the thresholds intact without weakening them or reproducing any fixed seed sequence.
-    constexpr int reps = 3;
-    auto sortedRuns = [&](auto &&run) {
+    constexpr int REPS = 3;
+    auto const sorted_runs = [&](auto &&run) {
         std::vector<double> v;
-        v.reserve(reps);
-        for(int r = 0; r < reps; ++r) {
+        v.reserve(REPS);
+        for(int r = 0; r < REPS; ++r) {
             v.push_back(run());
         }
-        std::sort(v.begin(), v.end()); // ascending: front() = best (min), [reps/2] = median
+        std::ranges::sort(v); // ascending: front() = best (min), [reps/2] = median
         return v;
     };
-    const double f_ea = sortedRuns([&] { return runStockEA<N>(pop, parents, iters); })[reps / 2];
+    const double f_ea = sorted_runs([&] { return runStockEA<N>(POP, PARENTS, ITERS); })[REPS / 2];
     const double f_scaled =
-        sortedRuns([&] {
-            return runAdaptiveEA<N>(pop, parents, iters, stepControl::SELF_ADAPT_SCALED);
+        sorted_runs([&] {
+            return runAdaptiveEA<N>(POP, PARENTS, ITERS, stepControl::SELF_ADAPT_SCALED);
         }).front();
-    const double f_csa =
-        sortedRuns([&] { return runAdaptiveEA<N>(pop, parents, iters, stepControl::CSA); }).front();
+    const double f_csa = sorted_runs([&] {
+                             return runAdaptiveEA<N>(POP, PARENTS, ITERS, stepControl::CSA);
+                         }).front();
     const double f_one_fifth =
-        sortedRuns([&] {
-            return runAdaptiveEA<N>(pop, parents, iters, stepControl::ONE_FIFTH);
+        sorted_runs([&] {
+            return runAdaptiveEA<N>(POP, PARENTS, ITERS, stepControl::ONE_FIFTH);
         }).front();
 
     INFO(
-        "n=" << N << " budget=" << iters << " iters (median stock vs best-of-" << reps
+        "n=" << N << " budget=" << ITERS << " iters (median stock vs best-of-" << REPS
              << " adaptive) : stock ea f=" << f_ea << "  ea(SELF_ADAPT_SCALED) f=" << f_scaled
              << "  ea(CSA) f=" << f_csa << "  ea(ONE_FIFTH) f=" << f_one_fifth
     );
@@ -603,18 +601,18 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
     //      budget their ~zero success rate collapses the one shared sigma and they freeze too; the
     //      per-parameter dimension scaling (SELF_ADAPT_SCALED) is what makes progress at high n.
     constexpr std::size_t N = 10000;
-    constexpr double start =
+    constexpr double START =
         4.0 * static_cast<double>(N); // each of N parameters starts at 2.0 -> 4N = 40000
     const double f_ea = runStockEA<N>(20, 4, 300);
-    CHECK(f_ea >= 0.999 * start); // (1) stock EA frozen at the start
+    CHECK(f_ea >= 0.999 * START); // (1) stock EA frozen at the start
 
-    double best_scaled = start;
+    double best_scaled = START;
     for(int seed_run = 0; seed_run < 3; ++seed_run) {
         best_scaled =
             (std::min)(best_scaled, runAdaptiveEA<N>(20, 4, 300, stepControl::SELF_ADAPT_SCALED));
     }
     INFO(
-        "n=10000 start=" << start << " : stock ea f=" << f_ea
+        "n=10000 start=" << START << " : stock ea f=" << f_ea
                          << "  best-of-3 ea(SCALED) f=" << best_scaled
     );
     CHECK(best_scaled < f_ea); // (2) the dimension-scaled EA descends below the frozen stock EA
@@ -625,7 +623,7 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
 TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[ea][oa]") {
     // An exception of a worker thread reaches the caller with its type and its state, not rewrapped
     // into a plain gem_exception string.
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
@@ -690,7 +688,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // reorders the parents (15 among 40 individuals), and the selection then takes whichever parent
     // stands at position 0 for the best one and drops the real best with the rest.
     best_of_iteration.clear();
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 40;
     p->settings().n_parents = 15;
     p->settings().max_iterations = 80;
@@ -724,7 +722,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // accumulate like the global archive and hand out the best of all iterations.
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
-        auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 6;
@@ -733,7 +731,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig(src);
+        auto const cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step that does not adapt
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -763,7 +761,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
     // one per object, so getBestGlobalIndividuals() does not return a surviving parent several
     // times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
-        auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 30;
@@ -772,7 +770,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto cfg = OA::makeAdaptionConfig(src);
+        auto const cfg = OA::makeAdaptionConfig(src);
         cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step: few children win
         p->setAdaptionConfig(cfg);
         p->optimize();
@@ -804,7 +802,6 @@ public:
         this->setGenome(b.build());
         this->setNumberOfResults(2);
     }
-    ParetoPoint(const ParetoPoint &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -1000,6 +997,7 @@ TEST_CASE("an infinite criterion value leaves the crowding distances defined", "
         owned.push_back(std::move(ind));
     }
     std::vector<Genome::GGenome const *> front;
+    front.reserve(owned.size());
     for(auto const &ind : owned) {
         front.push_back(ind.get());
     }
@@ -1021,6 +1019,7 @@ TEST_CASE("an individual dominated through a tie falls behind its dominator", "[
         owned.push_back(evaluatedPoint(1., 2., maxMode::MINIMIZE));
         owned.push_back(evaluatedPoint(3., 1., maxMode::MINIMIZE));
         std::vector<Genome::GGenome const *> pop;
+        pop.reserve(owned.size());
         for(auto const &ind : owned) {
             pop.push_back(ind.get());
         }
@@ -1066,7 +1065,7 @@ TEST_CASE(
     // The best handed over, (0, 0), dominates every other point, so no individual of the run can
     // replace it; comma selection loses it from the population after the first iteration. Guards
     // against an archive that holds the last front only. The archive holds no dominated member.
-    auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 3;
@@ -1076,7 +1075,7 @@ TEST_CASE(
     auto handed_over = std::make_unique<ParetoPoint>(0., 0.);
     handed_over->process();
     p->push_back(std::move(handed_over));
-    auto cfg = OA::makeAdaptionConfig(ParetoPoint{});
+    auto const cfg = OA::makeAdaptionConfig(ParetoPoint{});
     cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // every child moves away from its parent
     cfg->groupDouble(1).gauss(0.3, 0., 1e-3, 1., 1.);
     p->setAdaptionConfig(cfg);
@@ -1151,7 +1150,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     std::streambuf *const previous = std::cout.rdbuf(&recorder);
     {
         const Gem::Common::GScopeExit restore([previous] { std::cout.rdbuf(previous); });
-        auto p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 6;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
@@ -1178,7 +1177,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::create_directories(dir);
     const auto cfg = dir / "GEvolutionaryAlgorithm.json";
     {
-        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         Gem::Common::GParserBuilder gpb;
         ea->addConfigurationOptions(gpb);
         gpb.writeConfigFile(cfg);
@@ -1187,7 +1186,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::remove(cfg);
     CHECK(written.at("sorting_mode").at("value") == boost::json::value("MUCOMMANU_SINGLEEVAL"));
 
-    auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     Gem::Common::GParserBuilder gpb;
     ea->addConfigurationOptions(gpb);
     gpb.loadFromDocument(
@@ -1226,7 +1225,6 @@ public:
         b.addInt32s(1, Genome::Bounds{0, 9}).init(4);
         this->setGenome(b.build());
     }
-    RateGroups(const RateGroups &) = default;
 
 protected:
     std::vector<double> evaluate() override {
@@ -1297,16 +1295,16 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
     std::array<double, 5> const given{0.2, 0.5, 0.9, 0.3, 0.7};
 
     SECTION("ea, SELF_ADAPT_SCALED (the default)") {
-        auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         REQUIRE(ea->settings().step_control == stepControl::SELF_ADAPT_SCALED);
         CHECK(usedRates(*ea, cfg) == given);
     }
     SECTION("ea, SELF_ADAPT") {
-        auto ea = eaWith(stepControl::SELF_ADAPT);
+        auto const ea = eaWith(stepControl::SELF_ADAPT);
         CHECK(usedRates(*ea, cfg) == given);
     }
     SECTION("sa") {
-        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
         CHECK(usedRates(*sa, cfg) == given);
     }
     // The user's object is not changed by a run
@@ -1346,7 +1344,7 @@ TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea]
         CHECK(usedRates(*eaWith(stepControl::SELF_ADAPT), cfg) == std::array{d, d, d, d, d});
     }
     SECTION("sa") {
-        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
         CHECK(usedRates(*sa, cfg) == std::array{d, d, d, d, d});
     }
     SECTION("ea, CSA and ONE_FIFTH: the global controller owns sigma") {
@@ -1372,45 +1370,17 @@ TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
 
 namespace {
 
-/** A log target that keeps the messages containing a text */
-class KeptLines final : public Gem::Common::GBaseLogTarget {
-public:
-    explicit KeptLines(std::string text)
-      : text_(std::move(text)) { /* nothing */
-    }
-    void log(std::string const &message) const override {
-        if(message.contains(text_)) {
-            std::scoped_lock const lock(mutex_);
-            lines_.push_back(message);
-        }
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message);
-    }
-    /** @brief The messages kept so far @return Them */
-    std::vector<std::string> lines() const {
-        std::scoped_lock const lock(mutex_);
-        return lines_;
-    }
-
-private:
-    std::string text_;
-    mutable std::mutex mutex_;
-    mutable std::vector<std::string> lines_;
-};
-
 /** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
 std::vector<std::string> loggedLines(
     OA::GParChild &p,
     const std::shared_ptr<OA::GAdaptionConfig> &cfg,
     std::string const &text
 ) {
-    auto const log = std::make_shared<KeptLines>(text);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExit reset([] { GEM_LOGGER.resetLogTargets(); });
     (void)usedRates(p, cfg);
-    return log->lines();
+    return log->messagesWith({text});
 }
 
 } // namespace
@@ -1435,7 +1405,7 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
         );
     }
     SECTION("sa: the unscaled rate") {
-        auto sa = std::make_shared<OA::GSimulatedAnnealing>();
+        auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
         auto const lines = loggedLines(*sa, mixed, "automatic sigma_sigma");
         REQUIRE(lines.size() == 1);
         CHECK(lines.front().starts_with(
@@ -1476,7 +1446,7 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
     cfg->groupDouble(3).biGauss(0.1, 0.3, 1e-3, 1., 0.1, 0.3, 1e-3, 1., 0.5, 0.3, 1e-3, 1., 1.);
     for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
-        auto ea = eaWith(sc);
+        auto const ea = eaWith(sc);
         CHECK_THROWS_WITH(
             usedRates(*ea, cfg),
             ContainsSubstring("1 bi-Gauss group(s)") &&
@@ -1484,7 +1454,7 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
         );
     }
     for(stepControl const sc : {stepControl::SELF_ADAPT, stepControl::SELF_ADAPT_SCALED}) {
-        auto ea = eaWith(sc);
+        auto const ea = eaWith(sc);
         auto const rates = usedRates(*ea, cfg);
         CHECK(ea->getAdaptionConfig()->doubleGroups()[3].bigauss.sigma_sigma1 == 0.3);
         CHECK(rates[0] == 0.5);

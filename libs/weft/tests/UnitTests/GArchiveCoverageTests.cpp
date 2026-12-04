@@ -66,7 +66,7 @@ namespace {
 // Round-trip a value through both codecs and assert equality each way. A helper
 // (not a macro) so brace-init arguments with commas pass through cleanly.
 template <typename T>
-void both_codecs(const T &in) {
+void bothCodecs(const T &in) {
     CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(in)) == in);
     CHECK((roundTrip<GJsonOArchive, GJsonIArchive>(in)) == in);
 }
@@ -76,34 +76,34 @@ void both_codecs(const T &in) {
 // ---------------------------------------------------------------------------
 
 TEST_CASE("GArchive coverage: std::optional (empty and engaged)", "[common][archive][coverage]") {
-    both_codecs(std::optional<int>{});
-    both_codecs(std::optional<int>{42});
-    both_codecs(std::optional<std::string>{"engaged"});
-    both_codecs(std::optional<std::vector<int>>{{1, 2, 3}});
+    bothCodecs(std::optional<int>{});
+    bothCodecs(std::optional<int>{42});
+    bothCodecs(std::optional<std::string>{"engaged"});
+    bothCodecs(std::optional<std::vector<int>>{{1, 2, 3}});
 }
 
 TEST_CASE("GArchive coverage: std::chrono::duration (raw count)", "[common][archive][coverage]") {
-    both_codecs(std::chrono::duration<double>(123.5)); // the OA max/min run-time members
-    both_codecs(std::chrono::duration<double>(0.0));
-    both_codecs(std::chrono::milliseconds(2500)); // an integer-rep duration
-    both_codecs(std::chrono::seconds(-7));
+    bothCodecs(std::chrono::duration<double>(123.5)); // the OA max/min run-time members
+    bothCodecs(std::chrono::duration<double>(0.0));
+    bothCodecs(std::chrono::milliseconds(2500)); // an integer-rep duration
+    bothCodecs(std::chrono::seconds(-7));
 }
 
 TEST_CASE("GArchive coverage: std::complex", "[common][archive][coverage]") {
-    both_codecs(std::complex<double>(1.5, -2.25));
-    both_codecs(std::complex<float>(0.0f, 3.0f));
+    bothCodecs(std::complex<double>(1.5, -2.25));
+    bothCodecs(std::complex<float>(0.0f, 3.0f));
 }
 
 TEST_CASE("GArchive coverage: std::bitset", "[common][archive][coverage]") {
-    both_codecs(std::bitset<8>(0b10110011));
-    both_codecs(std::bitset<64>(0xDEADBEEFCAFEBABEULL));
+    bothCodecs(std::bitset<8>(0b10110011));
+    bothCodecs(std::bitset<64>(0xDEADBEEFCAFEBABEULL));
 }
 
 TEST_CASE("GArchive coverage: std::variant (each alternative)", "[common][archive][coverage]") {
     using V = std::variant<int, std::string, double>;
-    both_codecs(V{7});
-    both_codecs(V{std::string{"middle"}});
-    both_codecs(V{3.5});
+    bothCodecs(V{7});
+    bothCodecs(V{std::string{"middle"}});
+    bothCodecs(V{3.5});
 }
 
 TEST_CASE(
@@ -130,9 +130,9 @@ TEST_CASE(
 }
 
 TEST_CASE("GArchive coverage: std::forward_list", "[common][archive][coverage]") {
-    both_codecs(std::forward_list<int>{});
-    both_codecs(std::forward_list<int>{1, 2, 3, 4});
-    both_codecs(std::forward_list<std::string>{"a", "b", "c"});
+    bothCodecs(std::forward_list<int>{});
+    bothCodecs(std::forward_list<int>{1, 2, 3, 4});
+    bothCodecs(std::forward_list<std::string>{"a", "b", "c"});
 }
 
 TEST_CASE(
@@ -161,7 +161,7 @@ TEST_CASE(
 namespace {
 
 template <typename oarchive_type, typename iarchive_type>
-void check_make_array() {
+void checkMakeArray() {
     std::vector<double> src{1.5, -2.5, 3.75, 4.0};
     oarchive_type oa;
     oa &make_array(src.data(), src.size());
@@ -173,7 +173,7 @@ void check_make_array() {
 }
 
 template <typename oarchive_type, typename iarchive_type>
-void check_make_binary() {
+void checkMakeBinary() {
     std::array<unsigned char, 5> src{0xDE, 0xAD, 0xBE, 0xEF, 0x01};
     oarchive_type oa;
     oa &make_binary(src.data(), src.size());
@@ -190,16 +190,16 @@ TEST_CASE(
     "GArchive coverage: make_array round-trips a caller-sized element range",
     "[common][archive][coverage]"
 ) {
-    check_make_array<GBinaryOArchive, GBinaryIArchive>();
-    check_make_array<GJsonOArchive, GJsonIArchive>();
+    checkMakeArray<GBinaryOArchive, GBinaryIArchive>();
+    checkMakeArray<GJsonOArchive, GJsonIArchive>();
 }
 
 TEST_CASE(
     "GArchive coverage: make_binary round-trips a caller-sized byte block",
     "[common][archive][coverage]"
 ) {
-    check_make_binary<GBinaryOArchive, GBinaryIArchive>();
-    check_make_binary<GJsonOArchive, GJsonIArchive>();
+    checkMakeBinary<GBinaryOArchive, GBinaryIArchive>();
+    checkMakeBinary<GJsonOArchive, GJsonIArchive>();
 }
 
 TEST_CASE(
@@ -243,7 +243,7 @@ TEST_CASE(
     "GArchive coverage: non-intrusive free gem_archive_serialize round-trips",
     "[common][archive][coverage]"
 ) {
-    both_codecs(PodPoint{-7, 3.5, "hello"});
+    bothCodecs(PodPoint{-7, 3.5, "hello"});
 
     // Also exercise it nested inside a container (vector of non-intrusive structs).
     std::vector<PodPoint> v{{1, 1.5, "a"}, {2, -2.5, "b"}, {3, 0.0, ""}};
@@ -268,24 +268,24 @@ class PrivateCtorPod {
     friend struct Gem::Weft::access;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        ar &make_nvp("v", v_);
+        ar &make_nvp("v", v);
     }
 
 public:
-    explicit PrivateCtorPod(int v)
-      : v_(v) {
+    explicit PrivateCtorPod(int value)
+      : v(value) {
     }
     bool operator==(const PrivateCtorPod &) const = default;
-    int v_ = 0;
+    int v = 0;
 
 private:
     PrivateCtorPod() = default; ///< Reachable only through the befriended access shim.
 };
 
 template <typename oarchive_type, typename iarchive_type, typename ptr_type>
-void check_concrete_ptr(const ptr_type &in) {
+void checkConcretePtr(ptr_type in) {
     oarchive_type oa;
-    oa &make_nvp("p", const_cast<ptr_type &>(in));
+    oa &make_nvp("p", in);
     ptr_type out;
     iarchive_type ia(oa.str());
     ia &make_nvp("p", out);
@@ -305,24 +305,24 @@ TEST_CASE(
     "[common][archive][coverage]"
 ) {
     // unique_ptr, engaged and null.
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(
         std::make_unique<PodPoint>(PodPoint{9, -1.25, "u"})
     );
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(
         std::make_unique<PodPoint>(PodPoint{9, -1.25, "u"})
     );
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(std::unique_ptr<PodPoint>{});
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(std::unique_ptr<PodPoint>{});
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::unique_ptr<PodPoint>{});
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::unique_ptr<PodPoint>{});
 
     // shared_ptr, engaged and null.
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(
         std::make_shared<PodPoint>(PodPoint{-3, 4.5, "s"})
     );
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(
         std::make_shared<PodPoint>(PodPoint{-3, 4.5, "s"})
     );
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(std::shared_ptr<PodPoint>{});
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(std::shared_ptr<PodPoint>{});
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::shared_ptr<PodPoint>{});
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::shared_ptr<PodPoint>{});
 }
 
 TEST_CASE(
@@ -331,8 +331,8 @@ TEST_CASE(
 ) {
     // The load path reconstructs the pointee through access::construct_raw (the concrete-pointer
     // analogue of the polymorphic factory seam) -- the shape of the meta-optimizer's ind_factory_.
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(std::make_shared<PrivateCtorPod>(77));
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(std::make_shared<PrivateCtorPod>(77));
-    check_concrete_ptr<GBinaryOArchive, GBinaryIArchive>(std::make_unique<PrivateCtorPod>(-5));
-    check_concrete_ptr<GJsonOArchive, GJsonIArchive>(std::make_unique<PrivateCtorPod>(-5));
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_shared<PrivateCtorPod>(77));
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_shared<PrivateCtorPod>(77));
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_unique<PrivateCtorPod>(-5));
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_unique<PrivateCtorPod>(-5));
 }

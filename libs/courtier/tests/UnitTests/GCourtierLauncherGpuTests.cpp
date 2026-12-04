@@ -49,6 +49,7 @@
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/gpu/GGPUEvaluableI.hpp"
 #include "courtier/gpu/GGPUMarshallerHandle.hpp"
@@ -63,7 +64,7 @@ template <typename item_type>
 class GIdleMarshaller final
   : public GGPUEvaluableI<item_type, double>
   , public GGPUMarshallerHandle {
-    using item_ptr = typename GGPUEvaluableI<item_type, double>::item_ptr;
+    using item_ptr = GGPUEvaluableI<item_type, double>::item_ptr;
 
 public:
     [[nodiscard]] GPUScalarKind scalarKind() const override {
@@ -103,13 +104,8 @@ private:
 
 /** @brief Runs --consumer gpu up to prepare() @return What it throws; empty if nothing */
 std::string runGpu(bool &prepared) {
-    std::vector<std::string> words{"GCourtierLauncherGpuTests", "--consumer", "gpu"};
-    std::vector<char *> argv;
-    for(auto &w : words) {
-        argv.push_back(w.data());
-    }
-    argv.push_back(nullptr);
-    GLauncherT<GSimpleContainer> launcher(static_cast<int>(words.size()), argv.data());
+    Gem::Common::Testing::CommandLine cl({"--consumer", "gpu"});
+    GLauncherT<GSimpleContainer> launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(
         GConsumerModules{
             .directory = GEM_LAUNCHER_TEST_MODULE_DIR,
@@ -131,25 +127,19 @@ std::string runGpu(bool &prepared) {
 } // namespace
 
 TEST_CASE("Launcher: the GPU consumer needs a marshaller for the item type", "[launcher][gpu]") {
-    auto store = marshallerProviderStore();
+    const auto store = marshallerProviderStore();
     store->remove("cuda");
     bool prepared = false;
 
     // None registered
     std::string msg = runGpu(prepared);
-    CHECK(
-        msg.find("no GPU marshaller is registered for the device target \"cuda\"") !=
-        std::string::npos
-    );
+    CHECK(msg.contains("no GPU marshaller is registered for the device target \"cuda\""));
     CHECK_FALSE(prepared);
 
     // One for another item type
     REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProvider<GFaultyContainer>>()));
     msg = runGpu(prepared);
-    CHECK(
-        msg.find("is not one for the item type Gem::Courtier::GSimpleContainer") !=
-        std::string::npos
-    );
+    CHECK(msg.contains("is not one for the item type Gem::Courtier::GSimpleContainer"));
     CHECK_FALSE(prepared);
 
     // One for the item type: the program starts

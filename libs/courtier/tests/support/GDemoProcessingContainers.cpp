@@ -101,7 +101,7 @@ GRandomNumberContainer::GRandomNumberContainer(const std::size_t &nrnr)
  * The input vector is ignored.
  */
 void GRandomNumberContainer::process_([[maybe_unused]] const std::vector<bool> &res_vec) {
-    std::sort(random_numbers_.begin(), random_numbers_.end());
+    std::ranges::sort(random_numbers_);
 }
 
 /********************************************************************************************/
@@ -120,9 +120,9 @@ void GRandomNumberContainer::print() const {
  *
  * @param stored_number An id, used by tests to check item conservation
  * @param fm The fault to exhibit during process_()
- * @param sleep_ms The sleep length (ms) used by fault_mode::SLEEP
+ * @param sleep_ms The sleep length (ms) used by FaultMode::SLEEP
  */
-GFaultyContainer::GFaultyContainer(std::size_t stored_number, fault_mode fm, unsigned int sleep_ms)
+GFaultyContainer::GFaultyContainer(std::size_t stored_number, FaultMode fm, unsigned int sleep_ms)
   : Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool>(1)
   , stored_number_(stored_number)
   , fault_mode_(fm)
@@ -141,29 +141,29 @@ GFaultyContainer::GFaultyContainer(std::size_t stored_number, fault_mode fm, uns
  */
 void GFaultyContainer::process_([[maybe_unused]] const std::vector<bool> &res_vec) {
     switch(fault_mode_) {
-    case fault_mode::NONE:
-    case fault_mode::THROW_LOADING: // the fault is in the loading; an item that got through is fine
-    case fault_mode::THROW_SAVING:  // likewise for the saving
-    case fault_mode::THROW_SAVING_RESULT:
+    case FaultMode::NONE:
+    case FaultMode::THROW_LOADING: // the fault is in the loading; an item that got through is fine
+    case FaultMode::THROW_SAVING:  // likewise for the saving
+    case FaultMode::THROW_SAVING_RESULT:
         registerResult(0, true);
         break;
 
-    case fault_mode::SLEEP:
+    case FaultMode::SLEEP:
         std::this_thread::sleep_for(std::chrono::milliseconds(sleep_ms_));
         registerResult(0, true);
         break;
 
-    case fault_mode::FLAG_ERROR:
+    case FaultMode::FLAG_ERROR:
         force_set_error("GFaultyContainer: injected FLAG_ERROR");
         break;
 
-    case fault_mode::THROW_PROCESSING:
+    case FaultMode::THROW_PROCESSING:
         throw g_processing_exception(
             Gem::Common::g_error_streamer()
             << "GFaultyContainer: injected g_processing_exception" << '\n'
         );
 
-    case fault_mode::THROW_FATAL:
+    case FaultMode::THROW_FATAL:
         // Deliberately throw something that is NOT a std::exception, so it exercises
         // process()'s catch(...) fallback rather than its catch(std::exception&) branch.
         throw "GFaultyContainer: injected non-std::exception"; // NOLINT(bugprone-std-exception-baseclass)
@@ -194,7 +194,7 @@ bool consumeFault(std::atomic<std::size_t> &left) noexcept {
 /**
  * @brief Arms load faults in this process.
  *
- * @param n How many loads of an item with fault_mode::THROW_LOADING are to fail from now on
+ * @param n How many loads of an item with FaultMode::THROW_LOADING are to fail from now on
  */
 void GFaultyContainer::armLoadFaults(std::size_t n) noexcept {
     g_load_faults_left.store(n);
@@ -212,7 +212,7 @@ bool GFaultyContainer::consumeLoadFault() noexcept {
 /**
  * @brief Arms save faults in this process.
  *
- * @param n How many saves of an item with fault_mode::THROW_SAVING (or of a processed item with
+ * @param n How many saves of an item with FaultMode::THROW_SAVING (or of a processed item with
  *        THROW_SAVING_RESULT) are to fail from now on
  */
 void GFaultyContainer::armSaveFaults(std::size_t n) noexcept {
@@ -234,7 +234,7 @@ bool GFaultyContainer::consumeSaveFault() noexcept {
  *
  * @return The fault this container exhibits during process_()
  */
-fault_mode GFaultyContainer::get_fault_mode() const {
+FaultMode GFaultyContainer::get_fault_mode() const {
     return fault_mode_;
 }
 
@@ -259,14 +259,14 @@ std::size_t GFaultyContainer::get_stored_number() const {
  * @return The items
  */
 std::vector<std::unique_ptr<GFaultyContainer>>
-makeBatch(std::size_t n, std::size_t first, const std::vector<std::size_t> &faulty, fault_mode fm) {
+makeBatch(std::size_t n, std::size_t first, const std::vector<std::size_t> &faulty, FaultMode fm) {
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         items.push_back(
             std::make_unique<GFaultyContainer>(
                 first + i,
-                std::ranges::contains(faulty, i) ? fm : fault_mode::NONE
+                std::ranges::contains(faulty, i) ? fm : FaultMode::NONE
             )
         );
     }

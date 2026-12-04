@@ -64,21 +64,22 @@ std::uintptr_t keyOf(const T &handle) {
 
 /** @brief The counters and sets of the watch; several threads call MPI on a lead */
 struct Watch {
-    std::atomic<std::size_t> initThreads{0};
+    std::atomic<std::size_t> init_threads{0};
     std::atomic<std::size_t> ibcasts{0};
-    std::atomic<std::size_t> collectivesStarted{0};
+    std::atomic<std::size_t> collectives_started{0};
     std::atomic<std::size_t> splits{0};
-    std::atomic<std::size_t> communicatorsMade{0};
-    std::atomic<bool> failIbcastStart{false}; ///< The next MPI_Ibcast fails at its start
-    std::atomic<bool> failTestall{false};     ///< The next MPI_Testall fails
+    std::atomic<std::size_t> communicators_made{0};
+    std::atomic<bool> fail_ibcast_start{false}; ///< The next MPI_Ibcast fails at its start
+    std::atomic<bool> fail_testall{false};      ///< The next MPI_Testall fails
     /**
      * Guards the two sets, and is held from an MPI call to the bookkeeping of its handles: MPI may
      * give a handle that another thread's call has just freed to a new request, and its insertion
      * must not come between that call and the erasure of the old one (a data guard of the watch)
      */
     std::mutex mutex;
-    std::set<std::uintptr_t> pendingCollectives; ///< Started non-blocking collectives not completed
-    std::set<std::uintptr_t> aliveCommunicators; ///< Communicators made and not freed
+    std::set<std::uintptr_t>
+        pending_collectives; ///< Started non-blocking collectives not completed
+    std::set<std::uintptr_t> alive_communicators; ///< Communicators made and not freed
 };
 
 /** @brief The one watch of the process @return It */
@@ -93,8 +94,8 @@ Watch &watch() {
  */
 int started(int result, const MPI_Request *request) {
     if(result == MPI_SUCCESS && *request != MPI_REQUEST_NULL) {
-        ++watch().collectivesStarted;
-        watch().pendingCollectives.insert(keyOf(*request));
+        ++watch().collectives_started;
+        watch().pending_collectives.insert(keyOf(*request));
     }
     return result;
 }
@@ -105,8 +106,8 @@ int started(int result, const MPI_Request *request) {
  */
 int made(int result, const MPI_Comm *communicator) {
     if(result == MPI_SUCCESS && *communicator != MPI_COMM_NULL) {
-        ++watch().communicatorsMade;
-        watch().aliveCommunicators.insert(keyOf(*communicator));
+        ++watch().communicators_made;
+        watch().alive_communicators.insert(keyOf(*communicator));
     }
     return result;
 }
@@ -116,31 +117,31 @@ int made(int result, const MPI_Comm *communicator) {
 namespace Gem::Tests::CallWatch {
 
 std::size_t watchedInitThreads() {
-    return watch().initThreads.load();
+    return watch().init_threads.load();
 }
 std::size_t watchedIbcasts() {
     return watch().ibcasts.load();
 }
 std::size_t watchedCollectivesStarted() {
-    return watch().collectivesStarted.load();
+    return watch().collectives_started.load();
 }
 std::size_t watchedCollectivesPending() {
     const std::scoped_lock lock(watch().mutex);
-    return watch().pendingCollectives.size();
+    return watch().pending_collectives.size();
 }
 std::size_t watchedSplits() {
     return watch().splits.load();
 }
 std::size_t watchedCommunicatorsAlive() {
     const std::scoped_lock lock(watch().mutex);
-    return watch().aliveCommunicators.size();
+    return watch().alive_communicators.size();
 }
 
 void failNextIbcastStart() {
-    watch().failIbcastStart = true;
+    watch().fail_ibcast_start = true;
 }
 void failNextTestall() {
-    watch().failTestall = true;
+    watch().fail_testall = true;
 }
 
 } /* namespace Gem::Tests::CallWatch */
@@ -150,7 +151,7 @@ void failNextTestall() {
 extern "C" {
 
 int MPI_Init_thread(int *argc, char ***argv, int required, int *provided) {
-    ++watch().initThreads;
+    ++watch().init_threads;
     return PMPI_Init_thread(argc, argv, required, provided);
 }
 
@@ -163,7 +164,7 @@ int MPI_Ibcast(
     MPI_Request *request
 ) {
     ++watch().ibcasts;
-    if(watch().failIbcastStart.exchange(false)) {
+    if(watch().fail_ibcast_start.exchange(false)) {
         return MPI_ERR_OTHER;
     }
     const std::scoped_lock lock(watch().mutex); // from the start to the bookkeeping
@@ -250,7 +251,7 @@ int MPI_Testall(
     int *flag,
     MPI_Status array_of_statuses[]
 ) {
-    if(watch().failTestall.exchange(false)) {
+    if(watch().fail_testall.exchange(false)) {
         return MPI_ERR_OTHER;
     }
     // MPI sets a completed request to MPI_REQUEST_NULL: note the handles before the call
@@ -265,7 +266,7 @@ int MPI_Testall(
     const int result = PMPI_Testall(count, array_of_requests, flag, array_of_statuses);
     if(result == MPI_SUCCESS && *flag != 0) {
         for(const auto key : before) {
-            watch().pendingCollectives.erase(key);
+            watch().pending_collectives.erase(key);
         }
     }
     return result;
@@ -293,7 +294,7 @@ int MPI_Comm_free(MPI_Comm *comm) {
     const auto key = keyOf(*comm);
     const int result = PMPI_Comm_free(comm);
     if(result == MPI_SUCCESS) {
-        watch().aliveCommunicators.erase(key);
+        watch().alive_communicators.erase(key);
     }
     return result;
 }
@@ -305,8 +306,8 @@ int MPI_Finalize() {
     std::size_t alive = 0;
     {
         const std::scoped_lock lock(watch().mutex);
-        pending = watch().pendingCollectives.size();
-        alive = watch().aliveCommunicators.size();
+        pending = watch().pending_collectives.size();
+        alive = watch().alive_communicators.size();
     }
     const bool ok = pending == 0 && alive == 0;
     if(ok) {
@@ -314,8 +315,8 @@ int MPI_Finalize() {
             "OK: rank {}: {} non-blocking collectives started and completed, {} communicators made "
             "and freed",
             rank,
-            watch().collectivesStarted.load(),
-            watch().communicatorsMade.load()
+            watch().collectives_started.load(),
+            watch().communicators_made.load()
         );
     }
     else {

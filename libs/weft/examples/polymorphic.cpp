@@ -58,7 +58,7 @@
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
 
-namespace shapes {
+namespace Shapes {
 
 // The hierarchy root: carries the gemfony_common_root_t marker and a virtual, so
 // the dynamic type of a Shape* is recoverable. It has no serializable state of its
@@ -110,34 +110,33 @@ private:
     double w_ = 0.0, h_ = 0.0;
 };
 
-} // namespace shapes
+} // namespace Shapes
 
 // One line per concrete type, at namespace scope. The wire tag is the stringized
 // fully-qualified type name, exactly as BOOST_CLASS_EXPORT_IMPLEMENT's GUID.
-GEM_REGISTER_ARCHIVABLE(shapes::Circle)
-GEM_REGISTER_ARCHIVABLE(shapes::Rectangle)
+GEM_REGISTER_ARCHIVABLE(Shapes::Circle)
+GEM_REGISTER_ARCHIVABLE(Shapes::Rectangle)
 
 namespace {
 
 // Whether a loaded shape exists and has the area of the shape that was written
 bool sameArea(
-    const std::shared_ptr<shapes::Shape> &loaded,
-    const std::shared_ptr<shapes::Shape> &written
+    const std::shared_ptr<Shapes::Shape> &loaded,
+    const std::shared_ptr<Shapes::Shape> &written
 ) {
     return loaded && std::abs(loaded->area() - written->area()) < 1e-9;
 }
 
 // Serialize a base pointer through oarchive_type and read it back through iarchive_type.
 template <typename oarchive_type, typename iarchive_type>
-std::shared_ptr<shapes::Shape> roundtrip(const std::shared_ptr<shapes::Shape> &p) {
+std::shared_ptr<Shapes::Shape> roundtrip(const std::shared_ptr<Shapes::Shape> &p) {
     std::string blob;
     {
         oarchive_type oa;
-        auto q = p; // operator& takes a non-const lvalue
-        oa & q;
+        oa & p;
         blob = oa.str();
     }
-    std::shared_ptr<shapes::Shape> loaded;
+    std::shared_ptr<Shapes::Shape> loaded;
     {
         iarchive_type ia(blob);
         ia & loaded;
@@ -150,12 +149,12 @@ std::shared_ptr<shapes::Shape> roundtrip(const std::shared_ptr<shapes::Shape> &p
 int main() {
     using namespace Gem::Weft;
 
-    std::shared_ptr<shapes::Shape> circle = std::make_shared<shapes::Circle>(2.0);
-    std::shared_ptr<shapes::Shape> rect = std::make_shared<shapes::Rectangle>(3.0, 4.0);
+    const std::shared_ptr<Shapes::Shape> circle = std::make_shared<Shapes::Circle>(2.0);
+    const std::shared_ptr<Shapes::Shape> rect = std::make_shared<Shapes::Rectangle>(3.0, 4.0);
 
     // Binary: the dynamic type is reconstructed and its area matches.
-    auto c_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(circle);
-    auto r_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(rect);
+    const auto c_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(circle);
+    const auto r_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(rect);
     if(!sameArea(c_bin, circle) || !sameArea(r_bin, rect)) {
         std::cerr << "polymorphic: the binary round trip changed a shape\n";
         return EXIT_FAILURE;
@@ -165,11 +164,10 @@ int main() {
     std::string json;
     {
         GJsonOArchive oa;
-        auto q = circle;
-        oa & q;
+        oa & circle;
         json = oa.str();
     }
-    auto c_json = roundtrip<GJsonOArchive, GJsonIArchive>(circle);
+    const auto c_json = roundtrip<GJsonOArchive, GJsonIArchive>(circle);
     if(!sameArea(c_json, circle)) {
         std::cerr << "polymorphic: the JSON round trip changed a shape\n";
         return EXIT_FAILURE;

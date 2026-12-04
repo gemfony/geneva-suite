@@ -32,8 +32,6 @@
  ********************************************************************************/
 
 // Standard header files go here
-#include <math.h>
-
 #include <chrono>
 #include <cmath>
 #include <iostream>
@@ -94,91 +92,91 @@ const double DEFAULTGDAADPROB = 1.0;
 bool parseCommandLine(
     int argc,
     char **argv,
-    std::uint16_t &parallelizationMode,
-    std::uint16_t &nProducerThreads,
-    std::uint16_t &nEvaluationThreads,
-    std::size_t &populationSize,
-    std::size_t &nParents,
-    std::uint32_t &maxIterations,
-    long &maxMinutes,
-    std::uint32_t &reportIteration,
-    duplicationScheme &rScheme,
+    std::uint16_t &parallelization_mode,
+    std::uint16_t &n_producer_threads,
+    std::uint16_t &n_evaluation_threads,
+    std::size_t &population_size,
+    std::size_t &n_parents,
+    std::uint32_t &max_iterations,
+    long &max_minutes,
+    std::uint32_t &report_iteration,
+    duplicationScheme &r_scheme,
     sortingMode &smode,
-    double &adProb,
-    std::uint32_t &adaptionThreshold,
+    double &ad_prob,
+    std::uint32_t &adaption_threshold,
     double &sigma,
-    Gem::Common::GNumberOrAuto &sigmaSigma,
-    double &minSigma,
-    double &maxSigma,
-    std::size_t &parDim,
-    double &minVar,
-    double &maxVar,
+    Gem::Common::GNumberOrAuto &sigma_sigma,
+    double &min_sigma,
+    double &max_sigma,
+    std::size_t &par_dim,
+    double &min_var,
+    double &max_var,
     Individuals::solverFunction &df
 ) {
-    std::uint16_t evalFunction = 0;
+    std::uint16_t eval_function = 0;
 
     // Create the parser builder
     Gem::Common::GParserBuilder gpb;
 
     gpb.registerCLParameter<std::uint16_t>(
         "parallelization_mode,p",
-        parallelizationMode,
+        parallelization_mode,
         DEFAULTPARALLELIZATIONMODE,
         "Whether to run this optimization in serial mode (0) or multi-threaded (1)"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_producer_threads",
-        nProducerThreads,
+        n_producer_threads,
         DEFAULTNPRODUCERTHREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_evaluation_threads",
-        nEvaluationThreads,
+        n_evaluation_threads,
         DEFAULTNEVALUATIONTHREADS,
         "The amount of threads processing individuals simultaneously"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "population_size",
-        populationSize,
+        population_size,
         DEFAULTPOPULATIONSIZE,
         "The size of the super-population"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "n_parents",
-        nParents,
+        n_parents,
         DEFAULTNPARENTS,
         "The number of parents in the population"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "max_iterations",
-        maxIterations,
+        max_iterations,
         DEFAULTMAXITERATIONS,
         "Maximum number of iterations in the population"
     );
 
     gpb.registerCLParameter<long>(
         "max_minutes",
-        maxMinutes,
+        max_minutes,
         DEFAULTMAXMINUTES,
         "The maximum number of minutes the optimization of the population should run"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "report_interval",
-        reportIteration,
+        report_iteration,
         DEFAULTREPORTITERATION,
         "The number of iterations after which information should be emitted in the super-population"
     );
 
     gpb.registerCLParameter<duplicationScheme>(
         "r_scheme",
-        rScheme,
+        r_scheme,
         DEFAULTRSCHEME,
         "The recombination scheme for the super-population"
     );
@@ -192,14 +190,14 @@ bool parseCommandLine(
 
     gpb.registerCLParameter<double>(
         "ad_prob",
-        adProb,
+        ad_prob,
         DEFAULTGDAADPROB,
         "Specifies the likelihood for adaptions to be actually carried out"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "adaption_threshold",
-        adaptionThreshold,
+        adaption_threshold,
         DEFAULTADAPTIONTHRESHOLD,
         "Number of calls to adapt() after which adaption parameters should be modified"
     );
@@ -213,49 +211,49 @@ bool parseCommandLine(
 
     gpb.registerCLParameter<Gem::Common::GNumberOrAuto>(
         "sigma_sigma",
-        sigmaSigma,
+        sigma_sigma,
         Gem::Common::automatic,
         "The adaption rate of sigma: a number, or \"auto\" (chosen by the algorithm)"
     );
 
     gpb.registerCLParameter<double>(
         "min_sigma",
-        minSigma,
+        min_sigma,
         DEFAULTMINSIGMA,
         "The minimum allowed value for sigma"
     );
 
     gpb.registerCLParameter<double>(
         "max_sigma",
-        maxSigma,
+        max_sigma,
         DEFAULTMAXSIGMA,
         "The maximum allowed value for sigma"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "par_dim",
-        parDim,
+        par_dim,
         DEFAULTPARDIM,
         "The amount of variables in the parabola"
     );
 
     gpb.registerCLParameter<double>(
         "min_var",
-        minVar,
+        min_var,
         DEFAULTMINVAR,
         "The lower boundary for all variables"
     );
 
     gpb.registerCLParameter<double>(
         "max_var",
-        maxVar,
+        max_var,
         DEFAULTMAXVAR,
         "The upper boundary for all variables"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "eval_function",
-        evalFunction,
+        eval_function,
         DEFAULTEVALFUNCTION,
         "The id of the evaluation function"
     );
@@ -267,27 +265,27 @@ bool parseCommandLine(
     }
 
     // Check the parsed values
-    if(parallelizationMode > PM_MULTITHREADED) {
-        std::cout << "Error: Invalid parallelization mode: " << parallelizationMode << std::endl;
+    if(parallelization_mode > PM_MULTITHREADED) {
+        std::cout << "Error: Invalid parallelization mode: " << parallelization_mode << '\n';
         return false;
     }
 
     // Check the number of parents in the super-population
-    if(2 * nParents > populationSize) {
-        GEM_LOGGER << "Error: Invalid number of parents inpopulation" << std::endl
-                   << "nParents       = " << nParents << std::endl
-                   << "populationSize = " << populationSize << std::endl
+    if(2 * n_parents > population_size) {
+        GEM_LOGGER << "Error: Invalid number of parents inpopulation" << '\n'
+                   << "nParents       = " << n_parents << '\n'
+                   << "populationSize = " << population_size << '\n'
                    << GEM_WARNING;
 
         return false;
     }
 
     // Assign the demo function
-    if(evalFunction > static_cast<std::uint16_t>(Individuals::MAXDEMOFUNCTION)) {
-        std::cout << "Error: Invalid evaluation function: " << evalFunction << std::endl;
+    if(eval_function > static_cast<std::uint16_t>(Individuals::MAXDEMOFUNCTION)) {
+        std::cout << "Error: Invalid evaluation function: " << eval_function << '\n';
         return false;
     }
-    df = (Individuals::solverFunction)evalFunction;
+    df = static_cast<Individuals::solverFunction>(eval_function);
 
     return true;
 }
@@ -308,57 +306,57 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    std::uint16_t parallelizationMode{};
-    std::uint16_t nProducerThreads = 0;
-    std::uint16_t nEvaluationThreads = 0;
-    std::size_t populationSize = 0;
-    std::size_t nParents = 0;
-    std::uint32_t maxIterations = 0;
-    long maxMinutes = 0;
-    std::uint32_t reportIteration = 0;
-    duplicationScheme rScheme;
-    std::size_t parDim = 0;
-    double minVar = NAN;
-    double maxVar = NAN;
-    sortingMode smode;
-    Individuals::solverFunction df;
-    std::uint32_t adaptionThreshold = 0;
+    std::uint16_t parallelization_mode{};
+    std::uint16_t n_producer_threads = 0;
+    std::uint16_t n_evaluation_threads = 0;
+    std::size_t population_size = 0;
+    std::size_t n_parents = 0;
+    std::uint32_t max_iterations = 0;
+    long max_minutes = 0;
+    std::uint32_t report_iteration = 0;
+    duplicationScheme r_scheme = DEFAULTRSCHEME;
+    std::size_t par_dim = 0;
+    double min_var = NAN;
+    double max_var = NAN;
+    sortingMode smode = DEFAULTSORTINGSCHEME;
+    Individuals::solverFunction df = Individuals::solverFunction::PARABOLA;
+    std::uint32_t adaption_threshold = 0;
     double sigma = NAN;
-    Gem::Common::GNumberOrAuto sigmaSigma;
-    double minSigma = NAN;
-    double maxSigma = NAN;
-    double adProb = NAN;
+    Gem::Common::GNumberOrAuto sigma_sigma;
+    double min_sigma = NAN;
+    double max_sigma = NAN;
+    double ad_prob = NAN;
 
     // Parse the command line
     if(!parseCommandLine(
            argc,
            argv,
-           parallelizationMode,
-           nProducerThreads,
-           nEvaluationThreads,
-           populationSize,
-           nParents,
-           maxIterations,
-           maxMinutes,
-           reportIteration,
-           rScheme,
+           parallelization_mode,
+           n_producer_threads,
+           n_evaluation_threads,
+           population_size,
+           n_parents,
+           max_iterations,
+           max_minutes,
+           report_iteration,
+           r_scheme,
            smode,
-           adProb,
-           adaptionThreshold,
+           ad_prob,
+           adaption_threshold,
            sigma,
-           sigmaSigma,
-           minSigma,
-           maxSigma,
-           parDim,
-           minVar,
-           maxVar,
+           sigma_sigma,
+           min_sigma,
+           max_sigma,
+           par_dim,
+           min_var,
+           max_var,
            df
        )) {
-        exit(0);
+        return 0;
     }
 
     // Random numbers are our most valuable good. Set the number of threads
-    Gem::Hap::randomFactory()->setNProducerThreads(nProducerThreads);
+    Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads);
 
     //***************************************************************************
     // Create a factory for GFunctionIndividual objects and perform
@@ -366,21 +364,21 @@ int main(int argc, char **argv) {
     Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
-    std::vector<std::shared_ptr<Genome::GGenome>> parentIndividuals;
-    for(std::size_t p = 0; p < nParents; p++) {
-        std::shared_ptr<Genome::GGenome> const functionIndividual_ptr = gfi();
+    std::vector<std::shared_ptr<Genome::GGenome>> parent_individuals;
+    for(std::size_t p = 0; p < n_parents; p++) {
+        std::shared_ptr<Genome::GGenome> const function_individual_ptr = gfi();
 
         // Give the individual a genome of `parDim` unbounded doubles in [minVar, maxVar[, sharing one
         // Gauss adaptor. This replaces the factory-produced genome with the benchmark's
         // command-line geometry.
         Genome::GGenomeBuilder b;
         b.addDoubles(
-            parDim,
-            Genome::Unbounded{.init_range = {minVar, maxVar}}
+            par_dim,
+            Genome::Unbounded{.init_range = {min_var, max_var}}
         ); // structure only; the adaptor lives on the OA config
-        dynamic_cast<Genome::GGenome &>(*functionIndividual_ptr).setGenome(b.build());
+        dynamic_cast<Genome::GGenome &>(*function_individual_ptr).setGenome(b.build());
 
-        parentIndividuals.push_back(functionIndividual_ptr);
+        parent_individuals.push_back(function_individual_ptr);
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -392,42 +390,46 @@ int main(int argc, char **argv) {
     // (serial) or with nEvaluationThreads (multi-threaded).
     {
         GStdThreadConsumerConfig config;
-        switch(parallelizationMode) {
+        switch(parallelization_mode) {
         case PM_SERIAL: // Serial (single-threaded) execution
-            std::cout << "Using serial execution." << std::endl;
+            std::cout << "Using serial execution." << '\n';
             config.nThreads = 1;
             break;
 
         case PM_MULTITHREADED: // Multi-threaded local execution
-            std::cout << "Using plain multi-threaded execution." << std::endl;
-            config.nThreads = static_cast<unsigned int>(nEvaluationThreads);
+            std::cout << "Using plain multi-threaded execution." << '\n';
+            config.nThreads = static_cast<unsigned int>(n_evaluation_threads);
             break;
+
+        default: // parseCommandLine() accepts no other mode
+            std::cout << "Error: Invalid parallelization mode: " << parallelization_mode << '\n';
+            return 1;
         }
         Gem::Courtier::buildConsumer<Genome::GGenome>(config, Gem::Geneva::consumerModules());
     }
 
     // Add individuals to the population
-    for(std::size_t p = 0; p < nParents; p++) {
-        pop_ptr->push_back(parentIndividuals[p]->clone());
+    for(std::size_t p = 0; p < n_parents; p++) {
+        pop_ptr->push_back(parent_individuals[p]->clone());
     }
 
     // The EA's Gauss adaptor is part of the algorithm's adaption config (authored here from the
     // shared genome geometry), not of the genome layout. Hand it to the population.
     {
-        const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parentIndividuals[0]);
-        auto cfg = OA::makeAdaptionConfig(flat0);
+        const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parent_individuals[0]);
+        auto const cfg = OA::makeAdaptionConfig(flat0);
         cfg->groupDouble(0)
-            .gauss(sigma, sigmaSigma, minSigma, maxSigma, adProb, 0., adaptionThreshold);
+            .gauss(sigma, sigma_sigma, min_sigma, max_sigma, ad_prob, 0., adaption_threshold);
         pop_ptr->setAdaptionConfig(cfg);
     }
 
     // Specify some general population settings
-    pop_ptr->settings().population_size = populationSize;
-    pop_ptr->settings().n_parents = nParents;
-    pop_ptr->settings().max_iterations = maxIterations;
-    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(maxMinutes)};
-    pop_ptr->settings().report_interval = reportIteration;
-    pop_ptr->settings().recombination_method = rScheme;
+    pop_ptr->settings().population_size = population_size;
+    pop_ptr->settings().n_parents = n_parents;
+    pop_ptr->settings().max_iterations = max_iterations;
+    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(max_minutes)};
+    pop_ptr->settings().report_interval = report_iteration;
+    pop_ptr->settings().recombination_method = r_scheme;
     pop_ptr->settings().sorting_mode = smode;
 
     // Do the actual optimization

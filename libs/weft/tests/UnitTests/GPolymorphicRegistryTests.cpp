@@ -129,9 +129,9 @@ TEST_CASE(
 
     GPolymorphicRegistry<Root>::template reg<A>("A");
 
-    A concrete;
-    Root &asBase = concrete; // static type Root, dynamic type A
-    CHECK(GPolymorphicRegistry<Root>::tagOf(asBase) == "A");
+    const A concrete;
+    const Root &as_base = concrete; // static type Root, dynamic type A
+    CHECK(GPolymorphicRegistry<Root>::tagOf(as_base) == "A");
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ TEST_CASE(
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
-    A concrete; // never registered
+    const A concrete; // never registered
     CHECK_THROWS_AS(GPolymorphicRegistry<Root>::tagOf(concrete), weft_exception);
 }
 
@@ -203,7 +203,7 @@ TEST_CASE(
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
-    DerA<Tag> concrete; // never registered
+    const DerA<Tag> concrete; // never registered
     CHECK_THROWS_WITH(
         GPolymorphicRegistry<Root>::tagOf(concrete),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
@@ -299,7 +299,7 @@ TEST_CASE(
     GPolymorphicRegistry<PrivRoot>::reg(
         "PrivDer",
         std::type_index(typeid(PrivDer)),
-        +[]() -> std::unique_ptr<PrivRoot> { return PrivDer::make(); }
+        +[] -> std::unique_ptr<PrivRoot> { return PrivDer::make(); }
     );
 
     std::unique_ptr<PrivRoot> p = GPolymorphicRegistry<PrivRoot>::create("PrivDer");

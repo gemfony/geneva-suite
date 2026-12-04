@@ -83,6 +83,7 @@
 #include "courtier/consumers/GWebsocketConsumerProviderT.hpp"
 #include "launcher/GLauncherTestSupport.hpp"
 
+using Gem::Common::Testing::CommandLine;
 using Gem::Courtier::GConsumerModules;
 using Gem::Courtier::GLauncherT;
 using Gem::Courtier::GSimpleContainer;
@@ -104,26 +105,6 @@ GConsumerModules testModules() {
     };
 }
 
-/** @brief A command line, kept alive for the launcher */
-struct CommandLine {
-    std::vector<std::string> words;
-    std::vector<char *> argv;
-    explicit CommandLine(std::vector<std::string> args)
-      : words(std::move(args)) {
-        words.insert(words.begin(), "GCourtierLauncherTests");
-        for(auto &w : words) {
-            argv.push_back(w.data());
-        }
-        argv.push_back(nullptr);
-    }
-    [[nodiscard]] int argc() const {
-        return static_cast<int>(words.size());
-    }
-    char **data() {
-        return argv.data();
-    }
-};
-
 /** @brief Collects what is written to std::cout while it lives */
 struct CoutCapture {
     std::ostringstream text;
@@ -140,11 +121,13 @@ struct CoutCapture {
 
 /** @brief Submits eight items through the process consumer @return How many came back processed */
 std::size_t submitEight() {
-    auto consumer = Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer();
+    const auto consumer =
+        Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer();
     if(not consumer) {
         return 0;
     }
     std::vector<std::unique_ptr<GSimpleContainer>> batch;
+    batch.reserve(8);
     for(std::size_t i = 0; i < 8; ++i) {
         batch.push_back(std::make_unique<GSimpleContainer>(i));
     }
@@ -163,7 +146,7 @@ std::size_t submitEight() {
 template <typename function_type>
 std::string refusalOf(function_type &&f) {
     try {
-        f();
+        std::forward<function_type>(f)();
     }
     catch(const std::exception &e) {
         return e.what();
@@ -177,7 +160,7 @@ std::string refusalOf(function_type &&f) {
 
 TEST_CASE("Launcher: the default consumer comes from its module", "[launcher]") {
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     std::size_t processed = 0;
     int produced = 0;
@@ -197,7 +180,7 @@ TEST_CASE("Launcher: the default consumer comes from its module", "[launcher]") 
 TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[launcher]") {
     for(const std::string flag : {"--help", "--show_all"}) {
         CommandLine cl({flag});
-        launcher_type launcher(cl.argc(), cl.data());
+        launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
         CHECK(launcher.helpRequested()); // told before run(), without side effects
         int produced = 0;
@@ -239,8 +222,8 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
 
 TEST_CASE("Launcher: a malformed command line returns 1 and produces nothing", "[launcher]") {
     CommandLine cl({"--nonsense"});
-    CHECK_FALSE(launcher_type(cl.argc(), cl.data()).helpRequested());
-    launcher_type launcher(cl.argc(), cl.data());
+    CHECK_FALSE(launcher_type(cl.argc(), cl.argv()).helpRequested());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     int produced = 0;
     const int code = launcher.run({.produce = [&] {
@@ -253,10 +236,10 @@ TEST_CASE("Launcher: a malformed command line returns 1 and produces nothing", "
 
 TEST_CASE("Launcher: refusals", "[launcher]") {
     int produced = 0;
-    launcher_type::Program program;
-    auto run = [&](std::vector<std::string> args) {
+    const launcher_type::Program program;
+    const auto run = [&](std::vector<std::string> args) {
         CommandLine cl(std::move(args));
-        launcher_type launcher(cl.argc(), cl.data());
+        launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
         return refusalOf([&] {
             (void)launcher.run({.produce = [&] {
@@ -300,13 +283,13 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
 
 TEST_CASE("Launcher: a choice in main() against options given explicitly", "[launcher]") {
     needySupplied() = true;
-    auto run = [](std::vector<std::string> args, bool choose) {
+    const auto run = [](std::vector<std::string> args, bool choose) {
         lastNeedyConfig().reset();
         CommandLine cl(std::move(args));
-        launcher_type launcher(cl.argc(), cl.data());
+        launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
         if(choose) {
-            launcher.setConsumer(GNeedyConsumerConfig{.nThreads = 3, .label = "main"});
+            launcher.setConsumer(GNeedyConsumerConfig{.n_threads = 3, .label = "main"});
         }
         REQUIRE(launcher.run({.produce = [] { return submitEight() == 8 ? 0 : 1; }}) == 0);
         REQUIRE(lastNeedyConfig().has_value());
@@ -315,17 +298,17 @@ TEST_CASE("Launcher: a choice in main() against options given explicitly", "[lau
 
     // main() wins over the defaults of the command line ...
     auto config = run({}, true);
-    CHECK(config.nThreads == 3);
+    CHECK(config.n_threads == 3);
     CHECK(config.label == "main");
     // ... and loses against an option given explicitly, option by option
     config = run({"--needy_threads", "2"}, true);
-    CHECK(config.nThreads == 2);
+    CHECK(config.n_threads == 2);
     CHECK(config.label == "main");
     // --consumer wins over the consumer chosen in main(): stc, so needy is not built
     lastNeedyConfig().reset();
     {
         CommandLine cl({"--consumer", "stc"});
-        launcher_type launcher(cl.argc(), cl.data());
+        launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
         launcher.setConsumer(GNeedyConsumerConfig{});
         CHECK(launcher.run({.produce = [] { return submitEight() == 8 ? 0 : 1; }}) == 0);
@@ -333,13 +316,13 @@ TEST_CASE("Launcher: a choice in main() against options given explicitly", "[lau
     }
     // Without a choice in main() the command line's values hold, its defaults included
     config = run({"--consumer", "needy", "--needy_label", "cl"}, false);
-    CHECK(config.nThreads == 1);
+    CHECK(config.n_threads == 1);
     CHECK(config.label == "cl");
 }
 
 TEST_CASE("Launcher: prepare() may end the program before anything runs", "[launcher]") {
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     int produced = 0;
     std::optional<processRole> seen;
@@ -361,12 +344,10 @@ TEST_CASE("Launcher: prepare() may end the program before anything runs", "[laun
 
 TEST_CASE("Launcher: the consumer is released when produce() throws", "[launcher]") {
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     const std::string msg = refusalOf([&] {
-        (void)launcher.run({.produce = []() -> int {
-            throw std::runtime_error("produce failed");
-        }});
+        (void)launcher.run({.produce = [] -> int { throw std::runtime_error("produce failed"); }});
     });
     CHECK(msg == "produce failed");
     CHECK(Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer() == nullptr);
@@ -378,7 +359,7 @@ TEST_CASE("Launcher: a consumer the program put in its place is not released", "
         Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1}
     );
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     CHECK(launcher.run({.produce = [&] {
         registry.setConsumer(replacement);
@@ -390,10 +371,10 @@ TEST_CASE("Launcher: a consumer the program put in its place is not released", "
 
 TEST_CASE("Launcher: the program's own consumer is built on the submitter", "[launcher]") {
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     int made = 0;
-    launcher.setConsumer([&]() -> launcher_type::consumer_ptr {
+    launcher.setConsumer([&] -> launcher_type::consumer_ptr {
         ++made;
         return std::make_shared<Gem::Courtier::GStdThreadConsumerT<GSimpleContainer>>(
             Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 2}
@@ -452,12 +433,12 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
     std::optional<std::size_t> asked_before_produce;
     std::string out; // what the run wrote to std::cout
     // Runs the launcher on "needy" with a GGatedConsumer; returns the refusal, empty if none
-    auto run = [&](std::vector<std::string> args, GGatedConsumer::answer_type answer) {
+    const auto run = [&](std::vector<std::string> args, GGatedConsumer::answer_type answer) {
         args.insert(args.begin(), {"--consumer", "needy"});
         CommandLine cl(std::move(args));
-        launcher_type launcher(cl.argc(), cl.data());
+        launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
-        launcher.setConsumer([&answer]() -> launcher_type::consumer_ptr {
+        launcher.setConsumer([&answer] -> launcher_type::consumer_ptr {
             return std::make_shared<GGatedConsumer>(std::move(answer));
         });
         const CoutCapture capture;
@@ -560,7 +541,7 @@ TEST_CASE("Without a launcher: consumer and client from the modules", "[launcher
 
 TEST_CASE("Launcher: run() runs once", "[launcher]") {
     CommandLine cl({});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     CHECK(launcher.run({}) == 0);
     CHECK(refusalOf([&] { (void)launcher.run({}); }).contains("a launcher runs once"));
@@ -568,9 +549,9 @@ TEST_CASE("Launcher: run() runs once", "[launcher]") {
 
 TEST_CASE("Launcher: a second item type in the process is refused", "[launcher]") {
     CommandLine cl({});
-    const launcher_type first(cl.argc(), cl.data());
+    const launcher_type first(cl.argc(), cl.argv());
     const std::string msg = refusalOf([&] {
-        const GLauncherT<Gem::Courtier::GRandomNumberContainer> second(cl.argc(), cl.data());
+        const GLauncherT<Gem::Courtier::GRandomNumberContainer> second(cl.argc(), cl.argv());
     });
     CHECK(msg.contains("A process distributes one kind of item"));
     CHECK(msg.contains("Gem::Courtier::GRandomNumberContainer"));
@@ -621,7 +602,7 @@ public:
 
 TEST_CASE("Launcher: the steps of a producer description in their order", "[launcher]") {
     CommandLine cl({"--producer_option", "given"});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     GRecordingDescription description; // names the consumer modules itself
     std::vector<std::string> seen_at_produce;
     CHECK(launcher.run(description, {.produce = [&] {
@@ -645,7 +626,7 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
     needySupplied() = true;
     lastNeedyConfig().reset();
     CommandLine cl({"--update_configs", "--consumer", "needy"});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     int produced = 0;
     std::size_t processed = 0;
@@ -679,7 +660,7 @@ parsedConfig(provider_type &provider, std::vector<std::string> args, std::string
     CommandLine cl(std::move(args));
     {
         const CoutCapture capture;
-        (void)gpb.parseCommandLine(cl.argc(), cl.data());
+        (void)gpb.parseCommandLine(cl.argc(), cl.argv());
         if(help != nullptr) {
             *help = capture.text.str();
         }
@@ -722,7 +703,7 @@ TEST_CASE(
     std::string help;
     (void)parsedConfig<GWebsocketConfig>(provider, {"--show_all"}, &help);
     // The help text wraps its lines: compare with every run of white space as one blank
-    const auto squeeze = [](std::string text) {
+    const auto squeeze = [](const std::string &text) {
         std::string out;
         for(const char c : text) {
             const bool blank = c == ' ' || c == '\n' || c == '\t';
@@ -900,7 +881,7 @@ TEST_CASE(
 ) {
     const RecordDirectory dir("normal");
     CommandLine cl({"--record_dir", dir.path().string()});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     Gem::Common::Record::GStreamT<int> stream;
     CHECK(launcher.run({.produce = [&] {
@@ -920,7 +901,7 @@ TEST_CASE(
 TEST_CASE("Launcher: a consumer that counts records its end-of-run report", "[launcher][record]") {
     const RecordDirectory dir("report");
     CommandLine cl({"--record_dir", dir.path().string()});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     launcher.setConsumer([] { return std::make_shared<GCountingConsumer>(); });
     CHECK(launcher.run({.produce = [] { return submitEight() == 8 ? 0 : 1; }}) == 0);
@@ -939,12 +920,12 @@ TEST_CASE(
 ) {
     const RecordDirectory dir("throws");
     CommandLine cl({"--record_dir", dir.path().string()});
-    launcher_type launcher(cl.argc(), cl.data());
+    launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     launcher.setConsumer([] { return std::make_shared<GCountingConsumer>(); });
     Gem::Common::Record::GStreamT<int> stream;
     const std::string msg = refusalOf([&] {
-        (void)launcher.run({.produce = [&]() -> int {
+        (void)launcher.run({.produce = [&] -> int {
             stream = Gem::Common::Record::recorder().stream<int>("launcher_records", {"n"});
             stream.append(2);
             throw std::runtime_error("produce failed");
@@ -1022,7 +1003,7 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         .index = 0
     };
     const char *subject = typeid(GSimpleContainer).name();
-    auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+    const auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
 
     SECTION("a module that does not share the program's catalogue") {
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
@@ -1030,8 +1011,8 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
             "x190-unshared",
             [] {
-                static const int other_catalogue = 0;
-                return std::make_shared<GProbeConsumerProvider>("x190-unshared", &other_catalogue);
+                static const int OTHER_CATALOGUE = 0;
+                return std::make_shared<GProbeConsumerProvider>("x190-unshared", &OTHER_CATALOGUE);
             },
             subject
         );
@@ -1087,9 +1068,9 @@ TEST_CASE(
         out << R"({ "consumr": { "value": "stc" } })" << '\n';
     }
     int produced = 0;
-    auto run = [&](std::vector<std::string> args) {
+    const auto run = [&](std::vector<std::string> args) {
         CommandLine cl(std::move(args));
-        launcher_type launcher(cl.argc(), cl.data(), config);
+        launcher_type launcher(cl.argc(), cl.argv(), config);
         launcher.setConsumerModules(testModules());
         return refusalOf([&] {
             (void)launcher.run({.produce = [&] {

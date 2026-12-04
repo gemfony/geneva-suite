@@ -148,8 +148,8 @@ TEMPLATE_TEST_CASE(
     OA::GStandardPSO2011,
     OA::GSwarmAlgorithm
 ) {
-    using settings_type = typename TestType::settings_type;
-    const settings_type values = changed<settings_type>();
+    using settings_type = TestType::settings_type;
+    const auto values = changed<settings_type>();
     REQUIRE(not(values == settings_type{}));
 
     SECTION("through the configuration file") {

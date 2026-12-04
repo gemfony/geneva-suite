@@ -75,12 +75,12 @@ int main(int argc, char **argv) {
             }
 
             // Retrieve the registered algorithms
-            auto algorithms_cnt = go.getRegisteredAlgorithms();
+            auto const algorithms_cnt = go.getRegisteredAlgorithms();
 
             std::cout << "Got algorithms_cnt of size " << algorithms_cnt.size() << '\n';
 
             for(auto const &alg_ptr : algorithms_cnt) {
-                for(std::size_t resetCounter = 0; resetCounter < NRESETS; resetCounter++) {
+                for(std::size_t reset_counter = 0; reset_counter < NRESETS; reset_counter++) {
                     auto ind = gfif_ptr->get_as<Individuals::GFunctionIndividual>();
                     alg_ptr->push_back(ind->clone());
                     // The genome carries only structure; the adaptor lives on an OA-owned config the factory
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
                     alg_ptr->setAdaptionConfig(gfif_ptr->getAdaptionConfig(*ind));
                     alg_ptr->optimize();
 
-                    if(resetCounter < NRESETS) {
+                    if(reset_counter < NRESETS) {
                         alg_ptr->resetToOptimizationStart();
                         std::cout << "Algorithm was reset" << '\n';
                     }
@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
             }
 
             std::cout << "Done ..." << '\n';
-            return (0);
+            return 0;
         }}
     );
 }

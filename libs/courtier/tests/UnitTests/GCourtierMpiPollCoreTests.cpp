@@ -250,7 +250,7 @@ TEST_CASE("The defaults of the poll's timing are the constants and an unusable t
     CHECK(Gem::Courtier::GMPIPEERPOLLROUNDS == 16);
     CHECK(Gem::Courtier::GMPIPEERDRAINGRACE == 2s);
 
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads threads(1);
     CHECK_THROWS(std::make_shared<GMPIPollCore>(nullptr, threads.executor()));
     CHECK_THROWS(
@@ -278,7 +278,7 @@ TEST_CASE("The defaults of the poll's timing are the constants and an unusable t
 
 /******************************************************************************/
 TEST_CASE("Receivers are added before the start and one per rank of the communicator") {
-    auto world = std::make_shared<GMPIFakeWorld>(3);
+    const auto world = std::make_shared<GMPIFakeWorld>(3);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(world->calls(0), threads.executor());
 
@@ -300,7 +300,7 @@ TEST_CASE(
     "The messages of one rank reach its receiver in the order they were sent whatever their tags"
 ) {
     constexpr int N_MESSAGES = 400;
-    auto world = std::make_shared<GMPIFakeWorld>(3);
+    const auto world = std::make_shared<GMPIFakeWorld>(3);
     Threads poll_threads(4);
     Threads receiver_threads(4);
     auto core = std::make_shared<GMPIPollCore>(world->calls(0), poll_threads.executor());
@@ -391,10 +391,10 @@ TEST_CASE(
     "given up"
 ) {
     constexpr auto GRACE = 300ms;
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     world->swallow(0); // rank 0 receives nothing
     GIoContext io;
-    auto core = std::make_shared<GMPIPollCore>(
+    const auto core = std::make_shared<GMPIPollCore>(
         world->calls(1),
         io.get_executor(),
         GMPIPollTiming{.drainGrace = GRACE}
@@ -425,7 +425,7 @@ TEST_CASE(
     const std::size_t given_up = core->shutdown();
     io.shutdown();
     CHECK(given_up == 1);
-    CHECK(world->counts(1).givenUp == 1);
+    CHECK(world->counts(1).given_up == 1);
     CHECK(world->sendsUnderWay() == 0);
     CHECK(world->violations().empty());
 }
@@ -433,12 +433,14 @@ TEST_CASE(
 /******************************************************************************/
 TEST_CASE("Two ends that answer each other drain and their runs return without the grace") {
     // The grace is long, so a run that returns quickly has not waited for it.
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     const GMPIPollTiming timing{.drainGrace = 30s};
     GIoContext master_io;
     GIoContext client_io;
-    auto master = std::make_shared<GMPIPollCore>(world->calls(0), master_io.get_executor(), timing);
-    auto client = std::make_shared<GMPIPollCore>(world->calls(1), client_io.get_executor(), timing);
+    const auto master =
+        std::make_shared<GMPIPollCore>(world->calls(0), master_io.get_executor(), timing);
+    const auto client =
+        std::make_shared<GMPIPollCore>(world->calls(1), client_io.get_executor(), timing);
     const std::weak_ptr<GMPIPollCore> master_weak = master;
     const std::weak_ptr<GMPIPollCore> client_weak = client;
 
@@ -448,7 +450,7 @@ TEST_CASE("Two ends that answer each other drain and their runs return without t
         std::make_shared<Receiver>(
             master_io.get_executor(),
             [master_weak](int, const std::string &) {
-                if(auto core = master_weak.lock()) {
+                if(const auto core = master_weak.lock()) {
                     core->startSend(1, 50, makeMessage("an answer"));
                     core->receiverEnded(1);
                 }
@@ -460,7 +462,7 @@ TEST_CASE("Two ends that answer each other drain and their runs return without t
         std::make_shared<Receiver>(
             client_io.get_executor(),
             [client_weak](int, const std::string &) {
-                if(auto core = client_weak.lock()) {
+                if(const auto core = client_weak.lock()) {
                     core->receiverEnded(0);
                 }
             }
@@ -541,7 +543,7 @@ TEST_CASE("A receiver that takes long does not hold up the poll") {
 
 /******************************************************************************/
 TEST_CASE("The fake MPI notices a second receiver") {
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     world->inject(1, 0, 50, "one");
     auto calls = world->calls(0);
     GThreadGroup other;
@@ -555,7 +557,7 @@ TEST_CASE("The fake MPI notices a second receiver") {
 /******************************************************************************/
 TEST_CASE("Only one chain receives also on an executor with several threads and with many sends") {
     constexpr int N_PER_RANK = 600;
-    auto world = std::make_shared<GMPIFakeWorld>(4);
+    const auto world = std::make_shared<GMPIFakeWorld>(4);
     Threads poll_threads(4);
     Threads receiver_threads(4);
     auto core = std::make_shared<GMPIPollCore>(world->calls(0), poll_threads.executor());
@@ -567,7 +569,7 @@ TEST_CASE("Only one chain receives also on an executor with several threads and 
             std::make_shared<Receiver>(
                 receiver_threads.executor(),
                 [weak, rank](int, const std::string &) {
-                    if(auto c = weak.lock()) {
+                    if(const auto c = weak.lock()) {
                         c->startSend(rank, 50, makeMessage("an answer"));
                     }
                 }
@@ -601,8 +603,8 @@ TEST_CASE("shutdown() gives up what has not completed and lets go of every recei
     world->swallow(2);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(world->calls(0), threads.executor());
-    auto one = std::make_shared<Receiver>(threads.executor());
-    auto two = std::make_shared<Receiver>(threads.executor());
+    const auto one = std::make_shared<Receiver>(threads.executor());
+    const auto two = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(1, one);
     core->addReceiver(2, two);
     core->start();
@@ -614,7 +616,7 @@ TEST_CASE("shutdown() gives up what has not completed and lets go of every recei
     CHECK(core->shutdown() == 2);
     CHECK(one->discards() == 1);
     CHECK(two->discards() == 1);
-    CHECK(world->counts(0).givenUp == 2);
+    CHECK(world->counts(0).given_up == 2);
     CHECK(world->sendsUnderWay() == 0);
     CHECK(world->waiting(1) == 0); // the cancel took the message back
 
@@ -634,7 +636,7 @@ TEST_CASE("Messages sent back to back are kept and not copied until their sends 
     // of it until the send is over: a sender may let go of its own share right after startSend().
     // The stand-in for MPI reads the bytes only when the other rank receives them, so a message that
     // went too early would arrive changed (or be read after it was freed: ASan, TSan).
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads threads(2);
     auto sender = std::make_shared<GMPIPollCore>(world->calls(1), threads.executor());
     auto receiver_core = std::make_shared<GMPIPollCore>(world->calls(0), threads.executor());
@@ -645,6 +647,7 @@ TEST_CASE("Messages sent back to back are kept and not copied until their sends 
 
     // Empty ones, short ones (whose bytes a std::string keeps inside itself) and long ones
     std::vector<std::string> texts;
+    texts.reserve(12);
     for(std::size_t i = 0; i < 12; ++i) {
         texts.push_back(
             i % 3 == 0 ? std::string{}
@@ -767,7 +770,7 @@ TEST_CASE("A send from another thread during shutdown() is taken over or dropped
     constexpr int N_ROUNDS = 50;
     int n_lost = 0;
     for(int round = 0; round < N_ROUNDS; ++round) {
-        auto world = std::make_shared<GMPIFakeWorld>(2);
+        const auto world = std::make_shared<GMPIFakeWorld>(2);
         world->swallow(1);
         world->delaySends(200us);
         Threads threads(1);
@@ -801,7 +804,7 @@ TEST_CASE("A poll whose owner did not call shutdown() gives up its sends when it
     world->swallow(1);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(world->calls(0), threads.executor());
-    auto one = std::make_shared<Receiver>(threads.executor());
+    const auto one = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(1, one);
     core->start();
     core->startSend(1, 50, makeMessage("swallowed"));
@@ -811,7 +814,7 @@ TEST_CASE("A poll whose owner did not call shutdown() gives up its sends when it
     threads.shutdown();
     core.reset(); // without shutdown()
     CHECK(world->sendsUnderWay() == 0);
-    CHECK(world->counts(0).givenUp == 1);
+    CHECK(world->counts(0).given_up == 1);
     CHECK(one->discards() == 1);
 }
 
@@ -819,7 +822,7 @@ TEST_CASE("A poll whose owner did not call shutdown() gives up its sends when it
 TEST_CASE("The sends under way are looked at once per link and not once per message received") {
     // A send that never completes stays under way; then many messages arrive at once.
     constexpr int N_MESSAGES = 160;
-    auto world = std::make_shared<GMPIFakeWorld>(3);
+    const auto world = std::make_shared<GMPIFakeWorld>(3);
     world->swallow(2);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(world->calls(1), threads.executor());
@@ -835,9 +838,9 @@ TEST_CASE("The sends under way are looked at once per link and not once per mess
 
     // Every look at the sends tests the one under way (the fake counts those looks)
     const auto counts = world->counts(1);
-    INFO("messages received " << counts.receives << ", looks at the sends " << counts.testSomes);
+    INFO("messages received " << counts.receives << ", looks at the sends " << counts.test_somes);
     CHECK(counts.receives == static_cast<std::uint64_t>(N_MESSAGES));
-    CHECK(counts.testSomes < counts.receives); // more than one message per look
+    CHECK(counts.test_somes < counts.receives); // more than one message per look
 
     std::ignore = finish(core, {&threads});
     CHECK(world->violations().empty());
@@ -879,14 +882,14 @@ std::size_t countOf(const std::vector<int> &tags, int tag) {
 /******************************************************************************/
 TEST_CASE("Signs of life: two ends that send nothing stay open over several intervals by pings") {
     constexpr auto INTERVAL = 50ms;
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads zero_threads(1);
     Threads one_threads(1);
     const GMPIPollTiming timing{.keepAlive = INTERVAL};
     auto zero = std::make_shared<GMPIPollCore>(world->calls(0), zero_threads.executor(), timing);
     auto one = std::make_shared<GMPIPollCore>(world->calls(1), one_threads.executor(), timing);
-    auto from_one = std::make_shared<Receiver>(zero_threads.executor());
-    auto from_zero = std::make_shared<Receiver>(one_threads.executor());
+    const auto from_one = std::make_shared<Receiver>(zero_threads.executor());
+    const auto from_zero = std::make_shared<Receiver>(one_threads.executor());
     zero->addReceiver(1, from_one);
     one->addReceiver(0, from_zero);
     zero->start();
@@ -909,14 +912,14 @@ TEST_CASE("Signs of life: two ends that send nothing stay open over several inte
 /******************************************************************************/
 TEST_CASE("Signs of life: a rank that was never heard from is not judged") {
     constexpr auto INTERVAL = 30ms;
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(
         world->calls(0),
         threads.executor(),
         GMPIPollTiming{.keepAlive = INTERVAL}
     );
-    auto from_one = std::make_shared<Receiver>(threads.executor());
+    const auto from_one = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(1, from_one); // rank 1 has no poll: it never sends
     core->start();
 
@@ -977,14 +980,14 @@ TEST_CASE("Signs of life: a late tick judges nobody and starts every rank's time
 /******************************************************************************/
 TEST_CASE("Signs of life: a message other than a ping counts as a sign of life") {
     constexpr auto INTERVAL = 100ms;
-    auto world = std::make_shared<GMPIFakeWorld>(2);
+    const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads threads(1);
     auto core = std::make_shared<GMPIPollCore>(
         world->calls(0),
         threads.executor(),
         GMPIPollTiming{.keepAlive = INTERVAL}
     );
-    auto from_one = std::make_shared<Receiver>(threads.executor());
+    const auto from_one = std::make_shared<Receiver>(threads.executor());
     core->addReceiver(1, from_one);
     core->start();
 

@@ -60,13 +60,13 @@ int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
     // We want to add additional command line options
 
-    std::optional<std::string> monitorTimings;
+    std::optional<std::string> monitor_timings;
 
     // The program's own options, in the launcher's command line and help text
-    auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
+    auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter(
             "monitor_timings",
-            monitorTimings,
+            monitor_timings,
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
             std::string("processing_times")
@@ -81,40 +81,41 @@ int main(int argc, char **argv) {
              //---------------------------------------------------------------------------
              // Read the delay-individual configuration (the individual owns its own config
              // parsing and construction).
-             auto delay_config = Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
-                 Individuals::GDELAYINDIVIDUALCONFIGFILE
-             );
+             auto const delay_config =
+                 Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
+                     Individuals::GDELAYINDIVIDUALCONFIGFILE
+                 );
              auto sleep_times = Individuals::GDelayIndividual::parseSleepTimes(delay_config);
 
              //---------------------------------------------------------------------------
              // Register pluggable optimization monitors, if requested by the user
              // See example monitors for more monitors
 
-             if(monitorTimings) {
+             if(monitor_timings) {
                  // The times go into the stream named by the option (a CSV file and a plot in the record
                  // directory, --record_dir)
-                 auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
+                 auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesLogger>(
                      100, // nBins in x-direction
                      100  // nBins in y-direction
                  );
-                 processingTimesLogger_ptr->setStreamName(*monitorTimings);
-                 go.registerMonitor(processingTimesLogger_ptr);
+                 processing_times_logger_ptr->setStreamName(*monitor_timings);
+                 go.registerMonitor(processing_times_logger_ptr);
              }
 
              //---------------------------------------------------------------------------
 
              // Add a content creator so GOptimizer can generate its own individuals, if necessary
-             auto firstInd = Individuals::GDelayIndividual::create(
+             auto const first_ind = Individuals::GDelayIndividual::create(
                  delay_config,
                  Individuals::GDelayIndividual::tupleToTime(sleep_times.at(0))
              );
-             go.push_back(firstInd);
+             go.push_back(first_ind);
 
              // GDelay's genome is transport ballast (its VALUES are irrelevant to the timing benchmark), but the EA
              // still mutates + re-evaluates it every generation -- that mutate/evaluate cycle IS the workload being
              // measured. So author a real Gauss adaptor on its OA-owned config and register it for the EA.
              {
-                 auto cfg = OA::makeAdaptionConfig(*firstInd);
+                 auto const cfg = OA::makeAdaptionConfig(*first_ind);
                  for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
                      cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
                  }

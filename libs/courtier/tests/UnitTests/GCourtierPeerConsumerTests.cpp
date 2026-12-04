@@ -82,7 +82,6 @@ using Gem::Courtier::Tests::GInProcessConnector;
 using Gem::Courtier::Tests::GInProcessFaults;
 using Gem::Courtier::Tests::GInProcessListener;
 using Gem::Courtier::Tests::GInProcessListenerRef;
-using Gem::Courtier::Tests::GInProcessPeer;
 using Gem::Courtier::Tests::GInProcessRoute;
 using Gem::Courtier::Tests::IoThreads;
 using namespace std::chrono_literals;
@@ -158,8 +157,8 @@ public:
      * (open()), or the test is wrong and is told so @param bytes The message
      */
     void sendBytes(std::string bytes) {
-        auto peer = this->knownPeer_("sendBytes");
-        boost::asio::post(peer->executor(), [peer, bytes = std::move(bytes)]() mutable {
+        const auto peer = this->knownPeer_("sendBytes");
+        boost::asio::post(peer->executor(), [peer, bytes = std::move(bytes)] mutable {
             peer->send(Gem::Courtier::Consumers::makeMessage(std::move(bytes)));
         });
     }
@@ -169,7 +168,7 @@ public:
      * the client must know its end
      */
     void abort() {
-        auto peer = this->knownPeer_("abort");
+        const auto peer = this->knownPeer_("abort");
         boost::asio::post(peer->executor(), [peer] { peer->abort(); });
     }
 
@@ -210,7 +209,7 @@ private:
         auto peer = this->peer_();
         if(not peer) {
             std::cerr << "ScriptedClient::" << what
-                      << ": the client does not know its end (yet); the test is wrong" << std::endl;
+                      << ": the client does not know its end (yet); the test is wrong" << '\n';
             std::abort();
         }
         return peer;
@@ -222,7 +221,7 @@ private:
             const std::scoped_lock lock(mutex_);
             peer_weak_ = peer;
         }
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
                 .onOpen =
@@ -272,7 +271,7 @@ private:
 
     /** @brief Encodes and sends a frame, on the peer's executor @param frame The frame */
     void send_(const GCommandContainerT<GFaultyContainer> &frame) {
-        if(auto peer = this->peer_()) {
+        if(const auto peer = this->peer_()) {
             peer->send(
                 Gem::Courtier::Consumers::makeMessage(
                     Gem::Courtier::wireEncode(frame, nullptr, BIN)
@@ -313,8 +312,8 @@ TEST_CASE(
 ) {
     constexpr std::size_t N_PARKED = 20;
     constexpr std::size_t N_IDLE = 20;
-    auto listener =
-        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stopGrace = 3s});
+    const auto listener =
+        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = 3s});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
@@ -360,12 +359,12 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     SECTION("a client that has said nothing is not counted; one that has ended is no longer") {
-        auto listener =
-            std::make_shared<GInProcessListener>(GInProcessListener::Options{.stopGrace = 300ms});
+        const auto listener =
+            std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = 300ms});
         GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
         IoThreads clients;
         auto silent = std::make_shared<ScriptedClient>(0, true);
-        auto speaking = std::make_shared<ScriptedClient>(1, true);
+        const auto speaking = std::make_shared<ScriptedClient>(1, true);
         {
             Shell shell{listener, 2};
             shell.startServer();
@@ -389,14 +388,14 @@ TEST_CASE(
     SECTION("a client that dies unnoticed is counted until the transport notices") {
         // The server's ends ignore a close (the client's close never arrives, as from a host
         // that is gone), and the listener has no keep-alive
-        auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{
-            .serverFaults = GInProcessFaults{.ignoreClose = true},
-            .stopGrace = 300ms
+        const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{
+            .server_faults = GInProcessFaults{.ignore_close = true},
+            .stop_grace = 300ms
         });
         GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
         IoThreads clients;
         auto dying = std::make_shared<ScriptedClient>(1, true);
-        auto living = std::make_shared<ScriptedClient>(1, true);
+        const auto living = std::make_shared<ScriptedClient>(1, true);
         {
             Shell shell{listener, 2};
             shell.startServer();
@@ -423,7 +422,7 @@ TEST_CASE(
     "GPeerConsumerT: the items of a lost client are served to another one",
     "[courtier][peer][shell]"
 ) {
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
@@ -446,7 +445,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return shell.getNActiveSessions() == 0; }));
 
     // The second client evaluates everything there is, the two put back among it.
-    auto worker = std::make_shared<ScriptedClient>(1, true);
+    const auto worker = std::make_shared<ScriptedClient>(1, true);
     worker->connect(connector, clients.executor());
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -467,7 +466,7 @@ TEST_CASE(
     "GPeerConsumerT: a shell that was never started has nothing to stop",
     "[courtier][peer][shell]"
 ) {
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     {
         Shell shell{listener, 1};
         shell.stopServer();
@@ -488,9 +487,9 @@ TEST_CASE(
     "GPeerConsumerT: a listener whose start throws leaves the shell never started",
     "[courtier][peer][shell]"
 ) {
-    auto listener =
-        std::make_shared<GInProcessListener>(GInProcessListener::Options{.startThrows = true});
-    auto &budget = Gem::Common::Concurrency::threadBudget();
+    const auto listener =
+        std::make_shared<GInProcessListener>(GInProcessListener::Options{.start_throws = true});
+    const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
         Shell shell{listener, 3};
@@ -520,10 +519,10 @@ namespace {
 struct StartHold {
     std::mutex mutex;
     std::condition_variable changed;
-    bool entered = false;   ///< A start() is held (under mutex)
-    bool closeSeen = false; ///< A close() has arrived (under mutex)
-    std::optional<std::chrono::steady_clock::time_point> stopAt; ///< stop() of the listener
-    std::atomic<std::size_t> closesBeforeStart{0}; ///< close() calls before start() had returned
+    bool entered = false;    ///< A start() is held (under mutex)
+    bool close_seen = false; ///< A close() has arrived (under mutex)
+    std::optional<std::chrono::steady_clock::time_point> stop_at; ///< stop() of the listener
+    std::atomic<std::size_t> closes_before_start{0}; ///< close() calls before start() had returned
 
     /** @brief Holds start() until a close arrives or HOLD after the listener's stop() */
     void hold() {
@@ -531,24 +530,24 @@ struct StartHold {
         entered = true;
         changed.notify_all();
         const auto give_up_at = std::chrono::steady_clock::now() + PATIENCE;
-        while(not closeSeen && std::chrono::steady_clock::now() < give_up_at &&
-              not(stopAt && std::chrono::steady_clock::now() >= *stopAt + HOLD)) {
+        while(not close_seen && std::chrono::steady_clock::now() < give_up_at &&
+              not(stop_at && std::chrono::steady_clock::now() >= *stop_at + HOLD)) {
             changed.wait_for(lock, 5ms);
         }
     }
     /** @brief Notes the listener's stop() */
     void stopped() {
         const std::scoped_lock lock(mutex);
-        stopAt = std::chrono::steady_clock::now();
+        stop_at = std::chrono::steady_clock::now();
         changed.notify_all();
     }
     /** @brief Notes a close() @param before_start Whether start() had not returned */
     void closed(bool before_start) {
         if(before_start) {
-            closesBeforeStart.fetch_add(1);
+            closes_before_start.fetch_add(1);
         }
         const std::scoped_lock lock(mutex);
-        closeSeen = true;
+        close_seen = true;
         changed.notify_all();
     }
     /** @brief @return Whether a start() is held or was */
@@ -576,9 +575,9 @@ public:
     /** @brief Waits for the hold, then starts the wrapped end @param handlers See GPeerI */
     void start(GPeerHandlers handlers) override {
         hold_->hold();
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         if(inner) {
-            auto self = this->shared_from_this();
+            const auto self = this->shared_from_this();
             inner->start(
                 GPeerHandlers{
                     .onOpen = std::move(handlers.onOpen),
@@ -593,26 +592,26 @@ public:
     }
     /** @brief Forwards @param message See GPeerI */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
     /** @brief Records whether start() has returned, and forwards @param how See GPeerI */
     void close(GPeerClose how) override {
         hold_->closed(not started_.load());
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->close(how);
         }
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->abort();
         }
     }
     /** @brief Forwards @return The wrapped end's executor */
     [[nodiscard]] boost::asio::any_io_executor executor() override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         return inner ? inner->executor() : boost::asio::any_io_executor{};
     }
 
@@ -678,14 +677,14 @@ TEST_CASE(
     constexpr auto STOP_GRACE = 1500ms;
     // The listener's own wait for the calls of on_peer gives up before the start() is let go: the
     // order of start and sign-on alone keeps rule 2 then.
-    auto listener = std::make_shared<GInProcessListener>(
-        GInProcessListener::Options{.stopGrace = STOP_GRACE, .stopBound = 100ms}
+    const auto listener = std::make_shared<GInProcessListener>(
+        GInProcessListener::Options{.stop_grace = STOP_GRACE, .stop_bound = 100ms}
     );
     auto hold = std::make_shared<StartHold>();
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
-    auto role = std::make_shared<ScriptedClient>(0, true);
+    const auto role = std::make_shared<ScriptedClient>(0, true);
     {
         Gem::Courtier::GPeerConsumerT<GFaultyContainer>
             shell{"Shell", std::make_unique<HeldStartListener>(listener, hold), 2, BIN};
@@ -698,7 +697,7 @@ TEST_CASE(
         const auto stop_ms = msSince(stop_began);
         INFO("stopServer() took " << stop_ms << " ms");
         CHECK(listener->nStopBoundsHit() == 1);
-        CHECK(hold->closesBeforeStart.load() == 0);
+        CHECK(hold->closes_before_start.load() == 0);
         CHECK(stop_ms < STOP_GRACE.count());
     }
 }
@@ -715,7 +714,7 @@ TEST_CASE(
 ) {
     constexpr auto STOP_GRACE = 3000ms;
     auto listener =
-        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stopGrace = STOP_GRACE});
+        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = STOP_GRACE});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
@@ -764,7 +763,7 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     constexpr std::int64_t LEASE_MS = 2000;
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
     Shell shell{listener, 2};
@@ -795,7 +794,7 @@ TEST_CASE(
     const bool b_has_it = eventually([&] { return b->nWork() == 1; });
     a->abort();
     const bool a_gone = eventually([&] { return shell.getNActiveSessions() == 1; });
-    auto c = std::make_shared<ScriptedClient>(1, false);
+    const auto c = std::make_shared<ScriptedClient>(1, false);
     c->connect(connector, clients.executor());
     const bool c_there = eventually([&] { return shell.getNActiveSessions() == 2; });
     std::this_thread::sleep_for(200ms); // C would have its item by now
@@ -823,7 +822,7 @@ TEST_CASE(
     "GPeerConsumerT: a foreign result does not free the item it names from the lease",
     "[courtier][peer][shell]"
 ) {
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     IoThreads clients;
     Shell shell{listener, 2};
@@ -839,12 +838,12 @@ TEST_CASE(
         shell
             .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
     });
-    auto stranger = std::make_shared<ScriptedClient>(1, true, true);
+    const auto stranger = std::make_shared<ScriptedClient>(1, true, true);
     stranger->connect(connector, clients.executor());
     const bool dropped = eventually([&] { return shell.foreignReturnCount() == 1; });
     stranger->abort();
     const bool gone = eventually([&] { return shell.getNActiveSessions() == 0; });
-    auto worker = std::make_shared<ScriptedClient>(1, true);
+    const auto worker = std::make_shared<ScriptedClient>(1, true);
     worker->connect(connector, clients.executor());
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -866,9 +865,9 @@ TEST_CASE(
     "GPeerConsumerT: a stop whose listener throws still joins the session threads",
     "[courtier][peer][shell]"
 ) {
-    auto listener =
-        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stopThrows = true});
-    auto &budget = Gem::Common::Concurrency::threadBudget();
+    const auto listener =
+        std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_throws = true});
+    const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
         Shell shell{listener, 3};
@@ -890,8 +889,8 @@ TEST_CASE(
     "GPeerConsumerT: a shell that has been stopped cannot be started",
     "[courtier][peer][shell]"
 ) {
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    auto &budget = Gem::Common::Concurrency::threadBudget();
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
         Shell shell{listener, 3};
@@ -913,8 +912,8 @@ TEST_CASE(
     "GPeerConsumerT: a shell that has been started cannot be started again",
     "[courtier][peer][shell]"
 ) {
-    auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    auto &budget = Gem::Common::Concurrency::threadBudget();
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
         Shell shell{listener, 3};
@@ -927,7 +926,7 @@ TEST_CASE(
         catch(const std::exception &e) {
             what = e.what();
         }
-        CHECK(what.find("started already") != std::string::npos);
+        CHECK(what.contains("started already"));
         CHECK(budget.reserved() == reserved_started);
         shell.stopServer();
         CHECK(listener->nStops() == 1);

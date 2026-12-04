@@ -142,7 +142,7 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
             if(session_fails && id == 1) {
                 throw std::runtime_error("the exerciser cannot make this session");
             }
-            auto role = makeRole();
+            const auto role = makeRole();
             {
                 const std::scoped_lock lock(mutex);
                 roles.push_back(role);
@@ -172,8 +172,8 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
 /** @brief A client rank: its end opens on the greeting, says hello, and waits to be told */
 int client(const std::shared_ptr<GMPIEnvironment> &environment, bool session_fails) {
     const int rank = environment->rank();
-    auto role = makeRole();
-    role->whenOpen = [](Role &self) { self.send("hello"); };
+    const auto role = makeRole();
+    role->when_open = [](Role &self) { self.send("hello"); };
     {
         Pool pool(1);
         auto connector = std::make_unique<GMPIConnector>(

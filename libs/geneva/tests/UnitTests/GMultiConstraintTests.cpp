@@ -68,7 +68,7 @@ TEST_CASE(
     original.addCheck(std::make_shared<GSphereConstraint>(2.5));
     original.addCheck(std::make_shared<GDoubleSumConstraint>(1.25));
 
-    for(auto mode :
+    for(auto const mode :
         {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
         const std::string archived = original.toString(mode);
 

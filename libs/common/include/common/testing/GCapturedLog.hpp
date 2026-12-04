@@ -36,8 +36,12 @@
 #pragma once
 
 // Standard header files go here
+#include <algorithm>
+#include <initializer_list>
+#include <iterator>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Geneva header files go here
@@ -72,6 +76,27 @@ public:
     [[nodiscard]] std::vector<std::string> messages() const {
         std::scoped_lock const lock(mutex_);
         return messages_;
+    }
+    /**
+     * @brief The messages kept so far that contain every one of @p parts
+     *
+     * @param parts The texts a message must contain, anywhere and in any order
+     * @return Those messages, in order
+     */
+    [[nodiscard]] std::vector<std::string>
+    messagesWith(std::initializer_list<std::string_view> parts) const {
+        std::vector<std::string> found;
+        std::scoped_lock const lock(mutex_);
+        std::ranges::copy_if(
+            messages_,
+            std::back_inserter(found),
+            [parts](std::string const &message) {
+                return std::ranges::all_of(parts, [&message](std::string_view part) {
+                    return message.contains(part);
+                });
+            }
+        );
+        return found;
     }
 
 private:

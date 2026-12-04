@@ -40,6 +40,7 @@
 
 #include <cstdio>
 #include <exception>
+#include <print>
 #include <type_traits>
 
 #include "courtier/GLauncherT.hpp"
@@ -53,7 +54,7 @@
 // is polymorphic can only be told from its complete definition, so this instantiates it.)
 static_assert(std::is_polymorphic_v<Gem::Courtier::GMPIConsumerT<Gem::Geneva::Genome::GGenome>>);
 
-int main(int argc, char **argv) {
+int main(int argc, char *const *argv) {
     // Linked: the environment's functions from libgemfony-courtier-mpi. Not called here -- that
     // would initialize MPI -- but the reference makes the link real.
     if(argc > 1000 && argv != nullptr) {
@@ -68,8 +69,7 @@ int main(int argc, char **argv) {
         );
     }
     catch(const std::exception &e) {
-        std::fputs(e.what(), stderr);
-        std::fputs("GenevaMpiModuleProbe: the mpi consumer is not available\n", stderr);
+        std::print(stderr, "{}GenevaMpiModuleProbe: the mpi consumer is not available\n", e.what());
         return 1;
     }
     std::puts("GenevaMpiModuleProbe: the mpi consumer is available");

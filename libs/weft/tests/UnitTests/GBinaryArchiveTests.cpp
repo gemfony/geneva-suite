@@ -35,6 +35,7 @@
 #include <filesystem>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <set>
 #include <string>
 #include <tuple>
@@ -111,9 +112,9 @@ struct Derived : Base {
 };
 
 enum class Color : std::uint8_t {
-    red = 1,
-    green = 2,
-    blue = 250
+    RED = 0,
+    GREEN = 2,
+    BLUE = 250
 };
 
 } // namespace
@@ -153,8 +154,8 @@ TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][arc
 TEST_CASE("GBinaryArchive: bool and enum round-trip", "[common][archive][binary]") {
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(true) == true);
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(false) == false);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::blue) == Color::blue);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::red) == Color::red);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::BLUE) == Color::BLUE);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::RED) == Color::RED);
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +176,7 @@ TEST_CASE("GBinaryArchive: float and double round-trip bit-exactly", "[common][a
         ) == std::numeric_limits<double>::denorm_min()
     );
     // Negative zero must survive as negative zero (bit pattern, not just == value).
-    double back = roundTrip<GBinaryOArchive, GBinaryIArchive, double>(-0.0);
+    const double back = roundTrip<GBinaryOArchive, GBinaryIArchive, double>(-0.0);
     CHECK(std::bit_cast<std::uint64_t>(back) == std::bit_cast<std::uint64_t>(-0.0));
 }
 
@@ -185,10 +186,10 @@ TEST_CASE(
 ) {
     // The normalized-coordinate model composes external values in long double;
     // the codec must reproduce them exactly within one binary.
-    long double a = 3.14159265358979323846264338327950288L;
-    long double b = std::numeric_limits<long double>::min();
-    long double c = std::numeric_limits<long double>::max();
-    long double d = -1.0L / 3.0L;
+    const long double a = std::numbers::pi_v<long double>;
+    const long double b = std::numeric_limits<long double>::min();
+    const long double c = std::numeric_limits<long double>::max();
+    const long double d = -1.0L / 3.0L;
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(a) == a);
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(b) == b);
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(c) == c);
@@ -202,7 +203,7 @@ TEST_CASE(
     "GBinaryArchive: long double is a canonical 16-byte binary128",
     "[common][archive][binary]"
 ) {
-    const long double v = 3.14159265358979323846264338327950288L;
+    const long double v = std::numbers::pi_v<long double>;
     GBinaryOArchive oa;
     oa & v;
     CHECK(
@@ -227,10 +228,10 @@ TEST_CASE(
     "GBinaryArchive: string round-trips (including empty and embedded NUL)",
     "[common][archive][binary]"
 ) {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("") == "");
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("").empty());
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("hello world") == "hello world");
-    std::string withNul("a\0b", 3);
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>(withNul) == withNul);
+    std::string with_nul("a\0b", 3);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>(with_nul) == with_nul);
 }
 
 TEST_CASE("GBinaryArchive: filesystem::path round-trips", "[common][archive][binary]") {
@@ -242,7 +243,7 @@ TEST_CASE("GBinaryArchive: filesystem::path round-trips", "[common][archive][bin
 // Containers.
 
 TEST_CASE("GBinaryArchive: sequence containers round-trip", "[common][archive][binary]") {
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({}) == std::vector<int>{});
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({}).empty());
     CHECK(
         roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({1, 2, 3, 4, 5}) ==
         std::vector<int>{1, 2, 3, 4, 5}
@@ -287,7 +288,7 @@ TEST_CASE(
     // cursor in the middle of the data and read everything after it from the wrong place.
     {
         GBinaryOArchive oa;
-        std::array<int, 3> three{1, 2, 3};
+        const std::array<int, 3> three{1, 2, 3};
         oa & three;
         const std::string encoded = oa.str();
         GBinaryIArchive ia(encoded);
@@ -296,7 +297,7 @@ TEST_CASE(
     }
     {
         GBinaryOArchive oa;
-        std::tuple<int, int, int> three{1, 2, 3};
+        const std::tuple<int, int, int> three{1, 2, 3};
         oa & three;
         const std::string encoded = oa.str();
         GBinaryIArchive ia(encoded);
@@ -310,7 +311,7 @@ TEST_CASE(
 
 TEST_CASE("GBinaryArchive: std::atomic round-trips its held value", "[common][archive][binary]") {
     GBinaryOArchive oa;
-    std::atomic<int> in{12345};
+    const std::atomic<int> in{12345};
     oa & in;
     GBinaryIArchive ia(oa.str());
     std::atomic<int> out{0};
@@ -354,8 +355,8 @@ TEST_CASE(
 ) {
     std::vector<Point> pts{{1, 1.0, "a"}, {2, 2.0, "b"}, {3, 3.0, "c"}};
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pts) == pts);
-    std::map<int, Point> byId{{1, {1, 1.0, "a"}}, {2, {2, 2.0, "b"}}};
-    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(byId) == byId);
+    std::map<int, Point> by_id{{1, {1, 1.0, "a"}}, {2, {2, 2.0, "b"}}};
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(by_id) == by_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -365,7 +366,7 @@ TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][arch
     GBinaryOArchive oa;
     std::uint64_t v = 0xDEADBEEFCAFEBABEULL;
     oa & v;
-    std::string truncated = oa.str().substr(0, 3); // fewer than 8 bytes
+    const std::string truncated = oa.str().substr(0, 3); // fewer than 8 bytes
     GBinaryIArchive ia(truncated);
     std::uint64_t out = 0;
     CHECK_THROWS_AS(ia & out, Gem::Weft::weft_exception);
@@ -380,7 +381,7 @@ TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][arch
 namespace {
 
 // A stream that starts with the 64-bit length/count prefix n, followed by four payload bytes.
-std::string forged_prefix(std::uint64_t n) {
+std::string forgedPrefix(std::uint64_t n) {
     GBinaryOArchive oa;
     oa & n;
     std::uint32_t payload = 0x01010101U;
@@ -389,8 +390,8 @@ std::string forged_prefix(std::uint64_t n) {
 }
 
 template <typename T>
-void check_forged_prefix_throws(std::uint64_t n) {
-    std::string bytes = forged_prefix(n);
+void checkForgedPrefixThrows(std::uint64_t n) {
+    const std::string bytes = forgedPrefix(n);
     GBinaryIArchive ia(bytes);
     T out{};
     CHECK_THROWS_AS(ia & out, Gem::Weft::weft_exception);
@@ -402,19 +403,19 @@ TEST_CASE(
     "GBinaryArchive: a forged string length throws and does not wrap the bounds check",
     "[common][archive][binary]"
 ) {
-    constexpr std::uint64_t max = std::numeric_limits<std::uint64_t>::max();
-    check_forged_prefix_throws<std::string>(max);
+    constexpr std::uint64_t MAX = std::numeric_limits<std::uint64_t>::max();
+    checkForgedPrefixThrows<std::string>(MAX);
     // After the prefix the cursor stands at 8; this length makes cursor + length exactly 2^64.
-    check_forged_prefix_throws<std::string>(max - sizeof(std::uint64_t) + 1);
+    checkForgedPrefixThrows<std::string>(MAX - sizeof(std::uint64_t) + 1);
 }
 
 TEST_CASE(
     "GBinaryArchive: a forged sequence count throws and is not allocated",
     "[common][archive][binary]"
 ) {
-    constexpr std::uint64_t count = std::uint64_t{1} << 62;
-    check_forged_prefix_throws<std::vector<std::int32_t>>(count);
-    check_forged_prefix_throws<std::vector<bool>>(count);
-    check_forged_prefix_throws<std::map<std::int32_t, std::int32_t>>(count);
-    check_forged_prefix_throws<std::string>(count);
+    constexpr std::uint64_t COUNT = std::uint64_t{1} << 62;
+    checkForgedPrefixThrows<std::vector<std::int32_t>>(COUNT);
+    checkForgedPrefixThrows<std::vector<bool>>(COUNT);
+    checkForgedPrefixThrows<std::map<std::int32_t, std::int32_t>>(COUNT);
+    checkForgedPrefixThrows<std::string>(COUNT);
 }

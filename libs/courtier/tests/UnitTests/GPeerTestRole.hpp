@@ -83,28 +83,28 @@ struct InPeerCall {
  */
 class Role : public std::enable_shared_from_this<Role> {
 public:
-    std::function<void(Role &)> whenOpen;                         ///< Done on onOpen
-    std::function<void(Role &, const std::string &)> whenMessage; ///< Done on onMessage
+    std::function<void(Role &)> when_open;                         ///< Done on onOpen
+    std::function<void(Role &, const std::string &)> when_message; ///< Done on onMessage
 
     /** @brief @return Handlers that report to this role (and own it) */
     Gem::Courtier::Consumers::GPeerHandlers handlers() {
         using Gem::Courtier::Consumers::GPeerClose;
         using Gem::Courtier::Consumers::GPeerEnd;
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         return Gem::Courtier::Consumers::GPeerHandlers{
             .onOpen =
                 [self] {
                     self->note_("open");
-                    if(self->whenOpen) {
-                        self->whenOpen(*self);
+                    if(self->when_open) {
+                        self->when_open(*self);
                     }
                 },
             .onMessage =
                 [self](std::string &&message) {
                     const std::string text{std::move(message)};
                     self->note_("msg:" + text);
-                    if(self->whenMessage) {
-                        self->whenMessage(*self, text);
+                    if(self->when_message) {
+                        self->when_message(*self, text);
                     }
                 },
             .onClosed =
@@ -126,7 +126,7 @@ public:
 
     /** @brief Sends through the peer (on its executor) @param message What is sent */
     void send(std::string message) {
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             const InPeerCall call;
             peer->send(Gem::Courtier::Consumers::makeMessage(std::move(message)));
         }
@@ -134,7 +134,7 @@ public:
 
     /** @brief Closes the peer (any thread) @param how What the other end is told */
     void close(Gem::Courtier::Consumers::GPeerClose how) {
-        if(auto peer = peer_.lock()) {
+        if(const auto peer = peer_.lock()) {
             const InPeerCall call;
             peer->close(how);
         }

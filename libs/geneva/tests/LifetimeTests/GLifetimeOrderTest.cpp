@@ -81,18 +81,15 @@ std::weak_ptr<Gem::Hap::GRandomFactory> &factoryWatch() {
 /** @brief The end check; it runs after the static destructors of every library (file comment) */
 void checkTheEnd(void * /* unused */) {
     if(not factoryWatch().expired()) {
-        std::fputs("FAIL: the random-number factory was not destroyed at the end\n", stderr);
+        std::print(stderr, "FAIL: the random-number factory was not destroyed at the end\n");
         std::_Exit(1);
     }
     if(const unsigned int reserved = Gem::Common::Concurrency::threadBudget().reserved();
        reserved != 0) {
-        std::fprintf(stderr, "FAIL: %u reserved threads were not returned at the end\n", reserved);
+        std::println(stderr, "FAIL: {} reserved threads were not returned at the end", reserved);
         std::_Exit(1);
     }
-    std::fputs(
-        "OK: the factory was finalized and destroyed, every reserved thread joined\n",
-        stdout
-    );
+    std::print("OK: the factory was finalized and destroyed, every reserved thread joined\n");
 }
 
 // The hook runs before the initializers of the shared libraries, and so before a sanitizer runtime
@@ -111,14 +108,14 @@ void checkTheEnd(void * /* unused */) {
 GEM_LIFETIME_PREINIT_HOOK void
 registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
     if(abi::__cxa_atexit(&checkTheEnd, nullptr, nullptr) != 0) {
-        std::fputs("FAIL: the end check could not be registered\n", stderr);
+        std::print(stderr, "FAIL: the end check could not be registered\n");
         std::_Exit(1);
     }
 }
 
 // The dynamic loader calls the functions of .preinit_array before any shared library is initialized
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) -- read by the loader only
-[[gnu::used, gnu::section(".preinit_array")]] void (*preinitEndCheck)(int, char **, char **) =
+[[gnu::used, gnu::section(".preinit_array")]] void (*preinit_end_check)(int, char **, char **) =
     &registerTheEndCheck;
 
 /**

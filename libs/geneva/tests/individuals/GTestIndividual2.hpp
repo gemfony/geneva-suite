@@ -123,7 +123,7 @@ public:
     /**
      * @brief The copy constructor
      */
-    GTestIndividual2(const GTestIndividual2 &cp);
+    GTestIndividual2(const GTestIndividual2 &);
 
     /** @brief The standard destructor */
     ~GTestIndividual2() override;

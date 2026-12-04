@@ -42,7 +42,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <set>
 #include <string>
 #include <thread>
@@ -54,11 +53,14 @@
 #include "common/GLogger.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "hap/GCUDARng.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Hap;
+using Gem::Common::Testing::eventually;
 
 namespace {
 
@@ -244,71 +246,6 @@ void requireGpuChoice() {
     if(nGpuRandomSourceStartsForTests(GpuSourceStartStage::GPU_CHOSEN) == 0) {
         SKIP("No random-number source starts on the GPU (no CUDA backend or no device)");
     }
-}
-
-/**
- * A log target that keeps the messages it is given, readable from another thread.
- */
-class GCapturingTarget : public Gem::Common::GBaseLogTarget {
-public:
-    using Gem::Common::GBaseLogTarget::log;
-    using Gem::Common::GBaseLogTarget::logWithSource;
-    /** @brief Keeps a message @param message The message */
-    void log(std::string const &message) const override {
-        std::scoped_lock const lk(m_);
-        messages_.push_back(message);
-    }
-
-    /** @brief Keeps a message @param message The message */
-    void logWithSource(std::string const &message, std::string const &) const override {
-        log(message);
-    }
-
-    /**
-     * @brief Counts the kept messages that contain a text.
-     *
-     * @param text The text to look for
-     * @return The number of messages containing it
-     */
-    std::size_t count(std::string const &text) const {
-        std::scoped_lock const lk(m_);
-        std::size_t n = 0;
-        for(auto const &m : messages_) {
-            if(m.contains(text)) {
-                ++n;
-            }
-        }
-        return n;
-    }
-
-    /** @brief @return A copy of the kept messages */
-    std::vector<std::string> messages() const {
-        std::scoped_lock const lk(m_);
-        return messages_;
-    }
-
-private:
-    mutable std::mutex m_;
-    mutable std::vector<std::string> messages_;
-};
-
-/**
- * Waits until the predicate holds or the time limit is reached.
- *
- * @param done The condition to wait for
- * @param limit The time limit
- * @return Whether the condition held before the time limit
- */
-template <typename pred_type>
-bool waitUntil(pred_type done, std::chrono::milliseconds limit) {
-    auto const deadline = std::chrono::steady_clock::now() + limit;
-    while(not done()) {
-        if(std::chrono::steady_clock::now() > deadline) {
-            return false;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-    return true;
 }
 
 } // namespace
@@ -502,22 +439,22 @@ TEST_CASE(
         std::chrono::milliseconds(300),
         std::chrono::milliseconds(300)
     );
-    auto capture = std::make_shared<GCapturingTarget>();
+    auto capture = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
 
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     {
         GHeldStart const start(hold, GpuSourceStartStage::CONTEXT_CREATION);
         // The call waits for the held source: it says so, names the stage and repeats it
-        const bool warned_twice = waitUntil(
-            [&capture] { return capture->count("has not finished") >= 2; },
+        const bool warned_twice = eventually(
+            [&capture] { return capture->messagesWith({"has not finished"}).size() >= 2; },
             std::chrono::seconds(5)
         );
         for(auto const &m : capture->messages()) {
             UNSCOPED_INFO(m);
         }
         CHECK(warned_twice);
-        CHECK(capture->count("building its random-number engine") >= 2);
+        CHECK(capture->messagesWith({"building its random-number engine"}).size() >= 2);
     }
     GEM_LOGGER.resetLogTargets();
 }
@@ -535,7 +472,7 @@ TEST_CASE(
         got_container.store(static_cast<bool>(randomFactory()->getNewRandomContainer()));
         returned.store(true);
     });
-    const bool held = waitUntil(
+    const bool held = eventually(
         [] { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION) > 0; },
         std::chrono::seconds(10)
     );
@@ -566,7 +503,7 @@ TEST_CASE(
         first_returned.store(true);
     });
     // The source that was let through has finished its start, the other one is held
-    const bool one_finished = waitUntil(
+    const bool one_finished = eventually(
         [] { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) >= 1; },
         std::chrono::seconds(10)
     );
@@ -587,7 +524,7 @@ TEST_CASE(
         second_returned.store(true);
     });
     const bool served =
-        waitUntil([&second_returned] { return second_returned.load(); }, std::chrono::seconds(3));
+        eventually([&second_returned] { return second_returned.load(); }, std::chrono::seconds(3));
     const bool first_waited = not first_returned.load();
     hold.release();
     second_draw.join();

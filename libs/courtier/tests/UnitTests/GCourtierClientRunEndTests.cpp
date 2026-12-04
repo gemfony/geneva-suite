@@ -126,8 +126,8 @@ TEST_CASE(
     config.port = consumer->getPort();
     auto client = std::make_shared<HaltingClient>(config);
     // Shared with the processor, which may run after this test has left (see GCompletionLatch)
-    auto arrived = std::make_shared<GCompletionLatch>(1); // the evaluation has begun
-    auto gate = std::make_shared<GCompletionLatch>(1);    // the test lets it end
+    const auto arrived = std::make_shared<GCompletionLatch>(1); // the evaluation has begun
+    const auto gate = std::make_shared<GCompletionLatch>(1);    // the test lets it end
     client->setItemProcessor([arrived, gate](GFaultyContainer &item) {
         arrived->count_down();
         gate->wait_for(PATIENCE);

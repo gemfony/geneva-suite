@@ -81,7 +81,7 @@ public:
     /**
      * @brief The copy constructor
      */
-    GTestIndividual3(const GTestIndividual3 &cp);
+    GTestIndividual3(const GTestIndividual3 &);
 
     /** @brief The destructor */
     ~GTestIndividual3() override;

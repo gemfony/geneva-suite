@@ -81,9 +81,9 @@ int main(int argc, char **argv) {
 
     //-----------------------------------------------------------------------------
     // Declare some local parameters
-    std::uint32_t nTests = DEFEXAMPLENTESTS;
-    Gem::Common::serializationMode serMod = DEFEXAMPLESERMOD;
-    bool printLastWorkItem = false;
+    std::uint32_t n_tests = DEFEXAMPLENTESTS;
+    Gem::Common::serializationMode ser_mod = DEFEXAMPLESERMOD;
+    bool print_last_work_item = false;
 
     //-----------------------------------------------------------------------------
     // Read in command line parameters
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     // Add an option for the number of tests
     gpb.registerCLParameter<std::uint32_t>(
         "n_tests,n",
-        nTests,
+        n_tests,
         DEFEXAMPLENTESTS,
         "The number of tests to run"
     );
@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
     // Add an option for the desired serialization mode
     gpb.registerCLParameter<Gem::Common::serializationMode>(
         "serialization_mode,s",
-        serMod,
+        ser_mod,
         DEFEXAMPLESERMOD,
         "The serialization mode"
     );
@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
     // Add an option to print the last (raw and de-de-serialized) work item as JSON
     gpb.registerCLParameter<bool>(
         "print_last_work_item,p",
-        printLastWorkItem,
+        print_last_work_item,
         false,
         "Whether the last work item should be printed (as JSON, before and after submission / "
         "return)"
@@ -128,7 +128,7 @@ int main(int argc, char **argv) {
     Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
 
     // Loop the specified number of times
-    for(std::size_t i = 0; i < nTests; i++) {
+    for(std::size_t i = 0; i < n_tests; i++) {
         if(i % 100 == 0) {
             std::cout << "In iteration " << i << '\n';
         }
@@ -150,9 +150,9 @@ int main(int argc, char **argv) {
 
         // Serialize and de-serialize the object
         Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc1, serMod),
+            Gem::Courtier::container_to_string(gcc1, ser_mod),
             gcc2,
-            serMod
+            ser_mod
         );
 
         // Check that payloads 1+2 point to different objects
@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
         }
 
         // Check that the payloads of gcc1 and gcc2 are identical
-        if(*(gcc1.item()) != *(gcc2.item())) {
+        if(*gcc1.item() != *gcc2.item()) {
             std::cout << "Error: Content of payload 1+2 differs" << '\n';
             return 1; // Indicate an error to the calling process
         }
@@ -180,9 +180,9 @@ int main(int argc, char **argv) {
 
         // Serialize and de-serialize the object
         Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc2, serMod),
+            Gem::Courtier::container_to_string(gcc2, ser_mod),
             gcc3,
-            serMod
+            ser_mod
         );
 
         // Check that payloads 2+3 point to different objects
@@ -192,18 +192,18 @@ int main(int argc, char **argv) {
         }
 
         // Check that the payloads of gcc2 and gcc3 are identical
-        if(*(gcc2.item()) != *(gcc3.item())) {
+        if(*gcc2.item() != *gcc3.item()) {
             std::cout << "Error: Content of payload 2+3 differs" << '\n';
             return 1; // Indicate an error to the calling process
         }
 
         // Check that the payloads of gcc1 and gcc3 are identical
-        if(*(gcc1.item()) != *(gcc3.item())) {
+        if(*gcc1.item() != *gcc3.item()) {
             std::cout << "Error: Content of payload 1+3 differs" << '\n';
             return 1; // Indicate an error to the calling process
         }
 
-        if(printLastWorkItem && i == (nTests - 1)) {
+        if(print_last_work_item && i == (n_tests - 1)) {
             std::cout << "==========================================================" << '\n'
                       << Gem::Courtier::container_to_string(gcc1, PRINTOUTSERMOD) << '\n'
                       << "==========================================================" << '\n'

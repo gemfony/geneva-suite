@@ -51,7 +51,7 @@ constexpr const char *UNKNOWN_KIND = "nowhere.something";
 const GemContribution CONTRIBUTION{
     .kind = UNKNOWN_KIND,
     .name_or_mnemonic = "SomethingElse",
-    .make_factory = []() -> void * { return nullptr; }
+    .make_factory = [] -> void * { return nullptr; }
 };
 
 // GEM_MODULE_ABI_STAMP is a positional initializer prefix, so the members cannot be designated.

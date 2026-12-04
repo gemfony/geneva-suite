@@ -268,7 +268,7 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     std::ostringstream status;
     status << processingStatus::EXCEPTION_CAUGHT;
     CHECK(status.str() == "processingStatus::EXCEPTION_CAUGHT");
-    StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
+    const StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
     CHECK(c.getProcessingStatusAsStr() == "DO_PROCESS");
 }
 
@@ -277,7 +277,7 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
 TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]") {
     using Gem::Courtier::GPU::BackendKind;
     const auto file = Gem::Common::Testing::processScratchPath("GGPUConsumerBackend.json");
-    auto read = [&file](std::string const &backend) {
+    const auto read = [&file](const std::string &backend) {
         {
             std::ofstream out(file);
             out << R"({ "backend": { "value": ")" << backend << R"(" } })" << '\n';
