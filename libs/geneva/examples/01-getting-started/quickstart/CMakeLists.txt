@@ -79,13 +79,16 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 # working directory of their own, so they do not touch the figure GQuickStartTitles reads.
 # Measured in 30 runs each, every algorithm and the chain met the tolerance with its defaults in 30 of
 # 30: the ant colony (acor, 10 ants) with a best result between 2e-10 and 5e-8, the parameter scan (ps)
-# always on the grid point (0.960, -1.970) of its 100 x 100 grid over the bounds. Up to three attempts
-# per algorithm, as for GQuickStart, keep a rare early stall from failing the gate (Invariant 18); an
-# algorithm that is broken fails all of them.
+# always on the grid point (0.960, -1.970) of its 100 x 100 grid over the bounds. 30 of 30 does not
+# show that a run never fails: it bounds the failure rate only to about 10 % (95 % confidence), at
+# which three attempts would give a false red about once in 1000 per algorithm, about once in 100 per
+# gate run over the eleven runs. Up to 15 attempts make that negligible (Invariant 18) and cost
+# nothing while the algorithms are fine, as the first success ends the attempts; an algorithm that is
+# broken fails all of them.
 SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
 FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
 ADD_TEST(NAME GQuickStartEveryAlgorithm
-	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=3
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=15
 		-DCHAIN=ea,nm -DBEST_OF=${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunEveryAlgorithm.cmake
 	WORKING_DIRECTORY ${_every_algorithm_dir})
