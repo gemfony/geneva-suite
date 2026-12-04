@@ -81,14 +81,14 @@ void *make_individual() {
 
 /**
  * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
- * GPU-consumer config (backend + kernel selection) from MonaLisa::GPU_CONSUMER_CONFIG.
+ * GPU-consumer config (backend + kernel selection) from Gem::Courtier::GGPUCONSUMERCONFIGFILE.
  */
 void *make_marshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
         std::make_shared<
             Gem::Geneva::GGPUMarshallerProviderT<Gem::Geneva::MonaLisa::GMonaLisaGPUMarshaller>>(
             "cuda",
-            Gem::Geneva::MonaLisa::GPU_CONSUMER_CONFIG
+            std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE)
         )
     );
 }

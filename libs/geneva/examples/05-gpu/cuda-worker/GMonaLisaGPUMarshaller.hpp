@@ -46,13 +46,6 @@ namespace Genome = Gem::Geneva::Genome;
 
 namespace Gem::Geneva::MonaLisa {
 
-/**
- * @brief The GPU consumer's configuration of the example (backend, kernel, launch sizes): read by
- * the marshaller the module registers and named by the program's default gpu_config, so that both
- * read the same file
- */
-inline constexpr const char *GPU_CONSUMER_CONFIG = "./config/GGPUConsumer.json";
-
 /******************************************************************************/
 /**
  * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
