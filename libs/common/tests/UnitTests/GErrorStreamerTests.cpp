@@ -147,6 +147,6 @@ TEST_CASE(
     "[common][error-streamer]"
 ) {
     Gem::Common::g_error_streamer s;
-    s << "line" << std::endl << upperCase << std::hex << 255;
+    s << "line" << '\n' << upperCase << std::hex << 255;
     CHECK(s.content() == "line\nFF");
 }

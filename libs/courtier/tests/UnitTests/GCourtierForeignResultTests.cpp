@@ -181,7 +181,8 @@ TEST_CASE(
     std::mutex mutex;
     std::map<std::size_t, int> evaluated;
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    auto client = std::make_shared<Gem::Courtier::Consumers::GWebsocketClientT<GFaultyContainer>>(
+    const auto client = std::make_shared<
+        Gem::Courtier::Consumers::GWebsocketClientT<GFaultyContainer>>(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = relay.port(),
@@ -219,7 +220,7 @@ TEST_CASE(
         );
     });
     relay.setUpstream(second->getPort());
-    relay.cutAfter(Gem::Courtier::Tests::relayDirection::TO_SERVER, 0);
+    relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 0);
     release->count_down();
 
     const bool done = batch.wait_for(15s) == std::future_status::ready;

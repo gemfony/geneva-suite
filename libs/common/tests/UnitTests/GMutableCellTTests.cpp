@@ -85,7 +85,7 @@ TEST_CASE("GMutableCellT: the four operations get set getOrSet and clear", "[com
     CHECK(calls == 0);
 
     // clear() empties; the released value lives on in the hands of its other owners
-    std::weak_ptr<int> watch = second;
+    std::weak_ptr<int> const watch = second;
     cell.clear();
     CHECK(cell.get() == nullptr);
     CHECK(not watch.expired()); // `second` still owns it
@@ -148,7 +148,7 @@ TEST_CASE("GMutableCellT: concurrent getOrSet calls the factory once", "[common]
     threads.reserve(N_THREADS);
 
     for(std::size_t t = 0; t < N_THREADS; ++t) {
-        threads.emplace_back([&, t]() {
+        threads.emplace_back([&, t] {
             go.wait();
             results[t] = cell.getOrSet([&factory_calls] {
                 factory_calls.fetch_add(1, std::memory_order_relaxed);
@@ -188,10 +188,9 @@ TEST_CASE("GMutableCellT: concurrent set get and clear keep every read whole", "
     for(std::size_t r = 0; r < 4; ++r) {
         readers.emplace_back([&] {
             for(std::size_t i = 0; i < N_ROUNDS; ++i) {
-                if(auto v = cell.get(); v != nullptr) {
-                    if(v->size() != N_ELEMENTS or v->front() != v->back()) {
-                        torn.fetch_add(1, std::memory_order_relaxed);
-                    }
+                if(auto const v = cell.get();
+                   (v != nullptr) && (v->size() != N_ELEMENTS or v->front() != v->back())) {
+                    torn.fetch_add(1, std::memory_order_relaxed);
                 }
             }
         });

@@ -55,18 +55,18 @@
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
-namespace c2 = Gem::Courtier;
-namespace ccons = Gem::Courtier::Consumers;
+namespace Courtier = Gem::Courtier;
+namespace Consumers = Gem::Courtier::Consumers;
 
 namespace {
 
 constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
 
 int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
-    auto consumer = std::make_shared<c2::GWebsocketConsumerT<GFaultyContainer>>(
-        c2::GWebsocketConsumerConfig{.port = port, .serializationMode = BIN}
+    const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(
+        Courtier::GWebsocketConsumerConfig{.port = port, .serializationMode = BIN}
     );
     consumer->startServer();
     port = consumer->getPort();
@@ -81,13 +81,13 @@ int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
         items.push_back(
             std::make_unique<GFaultyContainer>(
                 i,
-                faulty ? fault_mode::THROW_PROCESSING : fault_mode::NONE
+                faulty ? FaultMode::THROW_PROCESSING : FaultMode::NONE
             )
         );
     }
 
-    const auto policy = fault_every > 0 ? c2::GSubmissionPolicy::clone_on_partial_return()
-                                        : c2::GSubmissionPolicy::full_success_or_fatal();
+    const auto policy = fault_every > 0 ? Courtier::GSubmissionPolicy::clone_on_partial_return()
+                                        : Courtier::GSubmissionPolicy::full_success_or_fatal();
 
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -113,8 +113,8 @@ int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
 
 int runClient(const std::string &ip, unsigned short port) {
     std::cout << "[client] connecting to " << ip << ":" << port << " (beast)\n" << std::flush;
-    auto client = std::make_shared<ccons::GWebsocketClientT<GFaultyContainer>>(
-        c2::GWebsocketConsumerConfig{.ip = ip, .port = port, .serializationMode = BIN}
+    const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(
+        Courtier::GWebsocketConsumerConfig{.ip = ip, .port = port, .serializationMode = BIN}
     );
     client->run();
     return 0;

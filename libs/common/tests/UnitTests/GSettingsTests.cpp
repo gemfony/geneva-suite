@@ -60,30 +60,8 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
+using Gem::Common::Testing::CommandLine;
 using Gem::Common::Testing::scratchPath;
-
-/** An argv for parseCommandLine(): "prog" followed by @p args; the strings live as long as it does */
-class Argv {
-public:
-    explicit Argv(std::vector<std::string> args)
-      : args_(std::move(args)) {
-        args_.insert(args_.begin(), "prog");
-        for(auto &arg : args_) {
-            pointers_.push_back(arg.data());
-        }
-        pointers_.push_back(nullptr);
-    }
-    [[nodiscard]] int argc() const {
-        return static_cast<int>(args_.size());
-    }
-    [[nodiscard]] char **argv() {
-        return pointers_.data();
-    }
-
-private:
-    std::vector<std::string> args_;
-    std::vector<char *> pointers_;
-};
 
 /** A described struct with one member of every kind a description holds */
 struct Sample {
@@ -276,7 +254,7 @@ Sample parsedSample(std::vector<std::string> args, std::optional<Sample> chosen 
     GParserBuilder gpb;
     Sample bound;
     registerCLSettings(gpb, bound);
-    Argv argv(std::move(args));
+    CommandLine argv(std::move(args));
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     if(not chosen) {
         return bound;
@@ -353,7 +331,7 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
         GParserBuilder gpb;
         WithOptional bound;
         registerCLSettings(gpb, bound);
-        Argv argv(std::move(args));
+        CommandLine argv(std::move(args));
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         return bound;
     };
@@ -446,7 +424,7 @@ Lists parsedLists(std::vector<std::string> args, const std::string &prefix = "")
     GParserBuilder gpb;
     Lists bound;
     registerCLSettings(gpb, bound, prefix);
-    Argv argv(std::move(args));
+    CommandLine argv(std::move(args));
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     return bound;
 }
@@ -599,7 +577,7 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
         Lists second;
         registerCLSettings(gpb, first, "a_");
         registerCLSettings(gpb, second, "b_");
-        Argv argv({"--a_level", "1", "--b_level", "2"});
+        CommandLine argv({"--a_level", "1", "--b_level", "2"});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         Lists chosen{.level = 9};
         mergeGivenSettings(gpb, second, chosen, "b_");
@@ -612,9 +590,9 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
 TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
     const auto read = [](const std::string &text) { return parseWhole<GHmsDuration>(text); };
     CHECK(read("00:00:00") == GHmsDuration{});
-    CHECK(read("90")->value == std::chrono::seconds(90));
-    CHECK(read("1:30")->value == std::chrono::seconds(90));
-    CHECK(read("01:00:05")->value == std::chrono::seconds(3605));
+    CHECK(read("90").value().value == std::chrono::seconds(90));
+    CHECK(read("1:30").value().value == std::chrono::seconds(90));
+    CHECK(read("01:00:05").value().value == std::chrono::seconds(3605));
     CHECK_FALSE(read("1:2:3:4").has_value());
     CHECK_FALSE(read("ten").has_value());
     CHECK_FALSE(read("-1").has_value());
@@ -643,7 +621,7 @@ TEST_CASE("A derived struct joins its base's description", "[common][settings]")
         GParserBuilder gpb;
         DerivedSettings bound;
         registerCLSettings(gpb, bound);
-        Argv argv({"--max_duration", "0:10", "--population", "7"});
+        CommandLine argv({"--max_duration", "0:10", "--population", "7"});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(bound.max_duration.value == std::chrono::seconds(10));
         CHECK(bound.population == 7);
@@ -671,7 +649,7 @@ TEST_CASE("A description built at run time", "[common][settings]") {
         GParserBuilder gpb;
         Knobs bound;
         registerCLSettings(gpb, bound, list, "meta_");
-        Argv argv({"--meta_init_count", "11"});
+        CommandLine argv({"--meta_init_count", "11"});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(bound.values == std::vector{0.5, 11.});
         Knobs chosen{.values = {9., 9.}, .name = "chosen"};
@@ -691,13 +669,13 @@ TEST_CASE(
     gpb.registerCLParameter<double>("rate", 0.5, [&seen](double v) { seen = v; }, "A rate");
     gpb.registerCLRepeatableParameter<std::string>("module", modules, "A module", {"a", "b"});
     SECTION("not given: the defaults") {
-        Argv argv({});
+        CommandLine argv({});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(seen == 0.5);
         CHECK(modules == std::vector<std::string>{"a", "b"});
     }
     SECTION("given") {
-        Argv argv({"--rate", "2", "--module", "c"});
+        CommandLine argv({"--rate", "2", "--module", "c"});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(seen == 2.);
         CHECK(modules == std::vector<std::string>{"c"});
@@ -770,7 +748,7 @@ TEST_CASE("A run-time description with a value that may be not set", "[common][s
     GParserBuilder gpb;
     WithOptional bound;
     registerCLSettings(gpb, bound, list, "ea");
-    Argv argv({"--eamax_iterations", "4"});
+    CommandLine argv({"--eamax_iterations", "4"});
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(bound.max_iterations == 4U);
     GParserBuilder file;
@@ -867,7 +845,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
         GParserBuilder gpb;
         Rated bound;
         registerCLSettings(gpb, bound);
-        Argv argv({"--rate", "0.125", "--given", "auto"});
+        CommandLine argv({"--rate", "0.125", "--given", "auto"});
         (void)gpb.parseCommandLine(argv.argc(), argv.argv());
         CHECK(bound.rate == GNumberOrAuto(0.125));
         CHECK(bound.given.isAutomatic());
@@ -875,7 +853,7 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
         GParserBuilder wrong;
         Rated other;
         registerCLSettings(wrong, other);
-        Argv bad({"--rate", "fast"});
+        CommandLine bad({"--rate", "fast"});
         CHECK_THROWS_AS(wrong.parseCommandLine(bad.argc(), bad.argv()), GCommandLineError);
     }
 }

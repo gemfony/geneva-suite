@@ -37,39 +37,28 @@
 #include <tuple>
 
 // ---------------------------------------------------------------------------
-// Round-trip helper. Each archive family needs a slightly different ctor
-// argument set, so we keep helpers per family rather than a generic one.
+// Round trip of a tuple through a pair of archives, as the NVP "t"
 
 namespace {
 
-template <class tuple_type>
-tuple_type round_trip_text(tuple_type const &in) {
-    Gem::Weft::GBinaryOArchive oa;
-    oa &Gem::Weft::make_nvp("t", const_cast<tuple_type &>(in));
+template <class oarchive_type, class iarchive_type, class tuple_type>
+tuple_type roundTrip(tuple_type const &in) {
+    oarchive_type oa;
+    oa &Gem::Weft::make_nvp("t", in);
     tuple_type out{};
-    Gem::Weft::GBinaryIArchive ia(oa.str());
+    iarchive_type ia(oa.str());
     ia &Gem::Weft::make_nvp("t", out);
     return out;
 }
 
 template <class tuple_type>
-tuple_type round_trip_xml(tuple_type const &in) {
-    Gem::Weft::GJsonOArchive oa;
-    oa &Gem::Weft::make_nvp("t", const_cast<tuple_type &>(in));
-    tuple_type out{};
-    Gem::Weft::GJsonIArchive ia(oa.str());
-    ia &Gem::Weft::make_nvp("t", out);
-    return out;
+tuple_type roundTripJson(tuple_type const &in) {
+    return roundTrip<Gem::Weft::GJsonOArchive, Gem::Weft::GJsonIArchive>(in);
 }
 
 template <class tuple_type>
-tuple_type round_trip_binary(tuple_type const &in) {
-    Gem::Weft::GBinaryOArchive oa;
-    oa &Gem::Weft::make_nvp("t", const_cast<tuple_type &>(in));
-    tuple_type out{};
-    Gem::Weft::GBinaryIArchive ia(oa.str());
-    ia &Gem::Weft::make_nvp("t", out);
-    return out;
+tuple_type roundTripBinary(tuple_type const &in) {
+    return roundTrip<Gem::Weft::GBinaryOArchive, Gem::Weft::GBinaryIArchive>(in);
 }
 
 } // namespace
@@ -83,9 +72,8 @@ TEST_CASE(
 ) {
     auto in = std::make_tuple(42);
 
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------
@@ -96,9 +84,8 @@ TEST_CASE(
     "[common][serialize-tuple]"
 ) {
     auto in = std::make_tuple(3, 4.5);
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------
@@ -110,9 +97,8 @@ TEST_CASE(
     "[common][serialize-tuple]"
 ) {
     auto in = std::make_tuple(1, 2.5, std::string{"hello"});
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------
@@ -120,9 +106,8 @@ TEST_CASE(
 
 TEST_CASE("GSerializeTupleT: 4-element tuple round-trips", "[common][serialize-tuple]") {
     auto in = std::make_tuple(1, 2, 3.5, std::string{"abc"});
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------
@@ -130,9 +115,8 @@ TEST_CASE("GSerializeTupleT: 4-element tuple round-trips", "[common][serialize-t
 
 TEST_CASE("GSerializeTupleT: 5-element tuple round-trips", "[common][serialize-tuple]") {
     auto in = std::make_tuple(1, 2.5, std::string{"x"}, std::int64_t{99}, false);
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------
@@ -141,9 +125,8 @@ TEST_CASE("GSerializeTupleT: 5-element tuple round-trips", "[common][serialize-t
 
 TEST_CASE("GSerializeTupleT: 6-element tuple round-trips", "[common][serialize-tuple]") {
     auto in = std::make_tuple(1, 2.5, std::string{"x"}, std::int64_t{99}, true, std::string{"y"});
-    CHECK(round_trip_text(in) == in);
-    CHECK(round_trip_xml(in) == in);
-    CHECK(round_trip_binary(in) == in);
+    CHECK(roundTripJson(in) == in);
+    CHECK(roundTripBinary(in) == in);
 }
 
 // ---------------------------------------------------------------------------

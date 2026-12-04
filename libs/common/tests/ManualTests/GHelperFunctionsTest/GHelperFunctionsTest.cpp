@@ -44,7 +44,7 @@
 
 using namespace Gem::Common;
 
-int main(int argc, char **argv) {
+int main(int /*argc*/, char *const * /*argv*/) {
     { // Test of the parsing of an integer string
         std::string const in_single = "1, 2, 3, 4";
         std::vector<unsigned int> result_single;

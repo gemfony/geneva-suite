@@ -52,7 +52,7 @@
 
 using boost::asio::ip::tcp;
 using Gem::Courtier::Tests::GTcpRelay;
-using Gem::Courtier::Tests::relayDirection;
+using Gem::Courtier::Tests::RelayDirection;
 using namespace std::chrono_literals;
 
 namespace {
@@ -104,7 +104,7 @@ private:
                 return;
             }
             n_accepted_.fetch_add(1);
-            auto shared = std::make_shared<tcp::socket>(std::move(socket));
+            const auto shared = std::make_shared<tcp::socket>(std::move(socket));
             sockets_.push_back(shared);
             echo_(shared, std::make_shared<std::array<char, 4096>>());
             this->accept_();
@@ -218,8 +218,8 @@ TEST_CASE("GTcpRelay forwards a burst both ways", "[courtier][relay]") {
     const std::string burst = pattern(200000);
     client.send(burst);
     CHECK(client.read(burst.size(), 5000ms) == burst);
-    CHECK(relay.bytes(relayDirection::TO_SERVER) == burst.size());
-    CHECK(eventually([&] { return relay.bytes(relayDirection::TO_CLIENT) == burst.size(); }));
+    CHECK(relay.bytes(RelayDirection::TO_SERVER) == burst.size());
+    CHECK(eventually([&] { return relay.bytes(RelayDirection::TO_CLIENT) == burst.size(); }));
     CHECK(relay.nConnections() == 1);
     CHECK(relay.nOpen() == 1);
 }
@@ -235,12 +235,12 @@ TEST_CASE("GTcpRelay cuts after exactly n more bytes and resets both ends", "[co
     client.send(first);
     REQUIRE(client.read(first.size(), 5000ms) == first);
 
-    relay.cutAfter(relayDirection::TO_SERVER, 1000); // counted from here
+    relay.cutAfter(RelayDirection::TO_SERVER, 1000); // counted from here
     client.send(pattern(5000));
     // The relay cuts as soon as the 1000 bytes are written: their echo does not come back.
     CHECK(client.read(5000, 5000ms).size() < 5000);
     CHECK(client.error()); // the connection was reset
-    CHECK(relay.bytes(relayDirection::TO_SERVER) == 1500);
+    CHECK(relay.bytes(RelayDirection::TO_SERVER) == 1500);
     CHECK(eventually([&] { return relay.nOpen() == 0; }));
 }
 
@@ -259,7 +259,7 @@ TEST_CASE(
     client.send("frozen");
     CHECK(client.read(6, 300ms).empty());
     CHECK(relay.nOpen() == 1);
-    CHECK(relay.bytes(relayDirection::TO_SERVER) == 0);
+    CHECK(relay.bytes(RelayDirection::TO_SERVER) == 0);
 
     relay.thaw();
     CHECK(client.read(6, 5000ms) == "frozen");

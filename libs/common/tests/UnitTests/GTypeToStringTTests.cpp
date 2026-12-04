@@ -60,7 +60,7 @@ struct GSpecialised {};
 template <>
 struct Gem::Common::GTypeToStringT<Gem::Tests::GSpecialised> {
     /** @brief The name the user gave @return "specialised" */
-    static std::string value() {
+    static std::string_view value() {
         return {"specialised"};
     }
 };

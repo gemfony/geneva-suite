@@ -73,7 +73,7 @@ TEST_CASE(
 
     auto v = s.takeRetained(7);
     REQUIRE(v.has_value());
-    CHECK(**v == 42);
+    CHECK(*v.value() == 42);
     CHECK(s.retainedSize() == 0);               // take removed it
     CHECK_FALSE(s.takeRetained(7).has_value()); // gone now
 }
@@ -89,7 +89,7 @@ TEST_CASE(
     CHECK(s.retainedSize() == 1);
     auto v = s.takeRetained(1);
     REQUIRE(v.has_value());
-    CHECK(**v == 20);
+    CHECK(*v.value() == 20);
 
     s.retain(2, std::make_unique<int>(99));
     s.dropRetained(2);
@@ -255,9 +255,9 @@ TEST_CASE(
         /*ttl*/ 1'000'000
     ); // huge ttl: only the cap evicts, deterministically counted
 
-    constexpr int kProducers = 6;
-    constexpr int kPerProducer = 20000;
-    const int produced = kProducers * kPerProducer;
+    constexpr int K_PRODUCERS = 6;
+    constexpr int K_PER_PRODUCER = 20000;
+    const int produced = K_PRODUCERS * K_PER_PRODUCER;
 
     std::atomic<long> evicted{0};
     std::atomic<long> drained{0};
@@ -267,10 +267,11 @@ TEST_CASE(
     std::vector<std::thread> threads;
 
     // Producers park unique-ish payloads; each park() reports how many it evicted.
-    for(int p = 0; p < kProducers; ++p) {
+    threads.reserve(K_PRODUCERS);
+    for(int p = 0; p < K_PRODUCERS; ++p) {
         threads.emplace_back([&s, &evicted, &go] {
             go.wait();
-            for(int i = 0; i < kPerProducer; ++i) {
+            for(int i = 0; i < K_PER_PRODUCER; ++i) {
                 evicted.fetch_add(static_cast<long>(s.park(i)), std::memory_order_relaxed);
             }
         });
@@ -297,12 +298,12 @@ TEST_CASE(
 
     go.count_down();
     // Join the producers first.
-    for(int p = 0; p < kProducers; ++p) {
+    for(int p = 0; p < K_PRODUCERS; ++p) {
         threads[static_cast<std::size_t>(p)].join();
     }
     producing.store(false, std::memory_order_release);
-    threads[kProducers].join();     // advancer
-    threads[kProducers + 1].join(); // drainer
+    threads[K_PRODUCERS].join();     // advancer
+    threads[K_PRODUCERS + 1].join(); // drainer
 
     // Final drain mops up anything the drainer missed after producing stopped.
     drained.fetch_add(static_cast<long>(s.drainParked().size()), std::memory_order_relaxed);

@@ -81,7 +81,7 @@ public:
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }
-    operator std::filesystem::path const &() const {
+    [[nodiscard]] std::filesystem::path const &path() const {
         return dir_;
     }
     std::filesystem::path operator/(std::string const &name) const {
@@ -316,7 +316,7 @@ TEST_CASE(
     ScratchDirectory const dir("duplicate");
     auto first = recorder().stream<int>("twice", {"n"});
     try {
-        auto second = recorder().stream<int>("twice", {"n"});
+        auto const second = recorder().stream<int>("twice", {"n"});
         FAIL("the second declaration was taken");
     }
     catch(Gem::Common::gem_exception const &e) {
@@ -330,7 +330,7 @@ TEST_CASE(
     }
     // Free again once closed
     first.close();
-    auto again = recorder().stream<int>("twice", {"n"});
+    auto const again = recorder().stream<int>("twice", {"n"});
     CHECK(again.isOpen());
     CHECK_THROWS_AS(recorder().stream<int>("a/b", {"n"}), Gem::Common::gem_exception);
     CHECK_THROWS_AS((recorder().stream<int, int>("dup", {"n", "n"})), Gem::Common::gem_exception);
@@ -356,7 +356,7 @@ TEST_CASE(
 ) {
     ScratchDirectory const dir("resume");
     for(bool const json : {false, true}) {
-        auto const sinks = [json]() {
+        auto const sinks = [json] {
             return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
                         : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
         };
@@ -398,7 +398,7 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
     // line, before it appends -- in a CSV and in a JSON Lines file.
     ScratchDirectory const dir("cut");
     for(bool const json : {false, true}) {
-        auto const sinks = [json]() {
+        auto const sinks = [json] {
             return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
                         : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
         };
@@ -492,7 +492,7 @@ TEST_CASE(
         {Case{"torn_csv", false, "2,earl"},
          Case{"torn_text", false, "2,\"one line\n"},
          Case{"torn_json", true, R"({"n":2,"no)"}}) {
-        auto const sinks = [&c]() {
+        auto const sinks = [&c] {
             return c.json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
                           : std::vector<std::shared_ptr<GSink>>{std::make_shared<GCsvSink>()};
         };
@@ -579,12 +579,12 @@ TEST_CASE(
     auto const rows = GCsvSink::readRows(dir / "multiline.csv", columns);
     REQUIRE(rows);
     CHECK(
-        *rows == std::vector<std::vector<std::string>>{
-                     {"0", "a\nb"},
-                     {"1", tricky},
-                     {"2", "plain"},
-                     {"3", "resumed"}
-                 }
+        rows.value() == std::vector<std::vector<std::string>>{
+                            {"0", "a\nb"},
+                            {"1", tricky},
+                            {"2", "plain"},
+                            {"3", "resumed"}
+                        }
     );
 
     // A column name with a line break makes a header of several lines: still the stream's own
@@ -618,7 +618,9 @@ TEST_CASE(
     }
     auto const rows = GCsvSink::readRows(dir / "rows.csv", columns);
     REQUIRE(rows);
-    CHECK(*rows == std::vector<std::vector<std::string>>{{"1", "one"}, {"3", "a, b\"c\"\nd"}});
+    CHECK(
+        rows.value() == std::vector<std::vector<std::string>>{{"1", "one"}, {"3", "a, b\"c\"\nd"}}
+    );
 
     // No such file, or one written for other columns: none
     CHECK_FALSE(GCsvSink::readRows(dir / "missing.csv", columns));
@@ -632,7 +634,7 @@ TEST_CASE(
     }
     auto const none = GCsvSink::readRows(dir / "empty.csv", columns);
     REQUIRE(none);
-    CHECK(none->empty());
+    CHECK(none.value().empty());
 }
 
 TEST_CASE(
@@ -686,10 +688,10 @@ TEST_CASE(
         }
         auto const rows = GCsvSink::readValues(dir / (name + ".csv"), columns);
         REQUIRE(rows);
-        REQUIRE(rows->size() == values.size());
+        REQUIRE(rows.value().size() == values.size());
         for(std::size_t i = 0; i < values.size(); ++i) {
             CAPTURE(name, i);
-            CHECK((*rows)[i] == GRow{values[i]});
+            CHECK(rows.value()[i] == GRow{values[i]});
         }
     }
 
@@ -716,10 +718,10 @@ TEST_CASE(
     }
     auto const rows = GCsvSink::readValues(dir / "all.csv", all);
     REQUIRE(rows);
-    REQUIRE(rows->size() == 1);
-    CHECK(std::isnan(std::get<double>((*rows)[0][2])));
-    CHECK((*rows)[0][4] == row[4]);
-    CHECK((*rows)[0][5] == row[5]);
+    REQUIRE(rows.value().size() == 1);
+    CHECK(std::isnan(std::get<double>(rows.value()[0][2])));
+    CHECK(rows.value()[0][4] == row[4]);
+    CHECK(rows.value()[0][5] == row[5]);
 
     // A field that is no value of its column's type leaves its row out: a word that is no bool, a
     // negative number in an unsigned column, a number with a remainder
@@ -794,7 +796,7 @@ TEST_CASE(
         s.append(GRow{std::int64_t{1}});
         return s;
     };
-    auto by_close_all = declare("by_close_all");
+    auto const by_close_all = declare("by_close_all");
     CHECK_NOTHROW(recorder().closeAll());
     CHECK_FALSE(by_close_all.isOpen());
     auto by_close = declare("by_close");
@@ -803,7 +805,7 @@ TEST_CASE(
     moved_onto = GStream();
     CHECK_FALSE(moved_onto.isOpen());
     {
-        auto s = declare("by_destructor");
+        auto const s = declare("by_destructor");
     }
 }
 
@@ -858,7 +860,7 @@ TEST_CASE(
     CHECK_FALSE(source.isOpen()); // NOLINT(bugprone-use-after-move): a moved-from handle is empty
     CHECK(source.name().empty()); // NOLINT(bugprone-use-after-move)
     CHECK(linesOf(dir / "target.csv") == std::vector<std::string>{"n", "1"});
-    auto again = recorder().stream<int>("target", {"n"}); // its name is free again
+    auto const again = recorder().stream<int>("target", {"n"}); // its name is free again
     CHECK(again.isOpen());
     target.append(3);
     target.close();
@@ -883,7 +885,7 @@ TEST_CASE("a sink added by name joins the next declaration of that stream", "[co
     CHECK(linesOf(dir / "foreign.jsonl") == std::vector<std::string>{R"({"n":1})"}); // not again
 
     // A stream that is open already is refused: the sink would miss its earlier rows
-    auto open = recorder().stream<int>("open_already", {"n"});
+    auto const open = recorder().stream<int>("open_already", {"n"});
     try {
         recorder().addSink("open_already", std::make_shared<GJsonLinesSink>());
         FAIL("a sink was added to an open stream");
@@ -921,6 +923,7 @@ TEST_CASE(
             GStreamOptions{.flushEvery = 7}
         );
         std::vector<std::jthread> threads;
+        threads.reserve(N_THREADS);
         for(int t = 0; t < N_THREADS; ++t) {
             threads.emplace_back([&s, t] {
                 for(int r = 0; r < N_ROWS; ++r) {
@@ -943,7 +946,7 @@ TEST_CASE(
 
 TEST_CASE("the directory is ./records until it is set", "[common][record]") {
     // Other test cases have set it; this checks the documented default of a fresh recorder
-    GRecorder fresh;
+    GRecorder const fresh;
     CHECK(fresh.directory() == std::filesystem::path(".") / "records");
 }
 
@@ -968,7 +971,7 @@ TEST_CASE("GTextSink: one row per line with the values separated by a space", "[
 }
 TEST_CASE("a handle tells its name and columns and an empty one has none", "[common][record]") {
     ScratchDirectory const dir("handle");
-    auto s = recorder().stream(
+    auto const s = recorder().stream(
         "described",
         {GColumn{.name = "x", .type = columnType::FLOATING}},
         withTime::wall
@@ -980,7 +983,7 @@ TEST_CASE("a handle tells its name and columns and an empty one has none", "[com
                            GColumn{.name = "x", .type = columnType::FLOATING}
                        }
     );
-    auto typed = recorder().stream<int>("typed", {"n"});
+    auto const typed = recorder().stream<int>("typed", {"n"});
     CHECK(typed.name() == "typed");
 
     GStream empty;
@@ -1001,7 +1004,7 @@ TEST_CASE(
 ) {
     ScratchDirectory const dir("paths");
     auto const csv = std::make_shared<GCsvSink>();
-    GStreamInfo const info{.name = "where", .directory = dir};
+    GStreamInfo const info{.name = "where", .directory = dir.path()};
     CHECK(csv->fileFor(info) == dir / "where.csv");
     CHECK(GJsonLinesSink().fileFor(info) == dir / "where.jsonl");
     CHECK(GTextSink().fileFor(info) == dir / "where.log");

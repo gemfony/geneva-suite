@@ -73,13 +73,13 @@ int main(int argc, char **argv) {
     // The program's own options, in the same command line and help text
     std::size_t n_slices = 40;
     std::size_t n_points = 2'500;
-    auto own_options = [&](Gem::Common::GParserBuilder &gpb) {
+    const auto own_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<std::size_t>("slices", n_slices, 40, "Slices");
         gpb.registerCLParameter<std::size_t>("points", n_points, 2'500, "Points");
     };
 
     // The submitter only: a client, or an MPI rank other than 0, never runs it
-    auto produce = [&] {
+    const auto produce = [&] {
         std::vector<std::unique_ptr<GGridSlice>> batch;
         const double width = 10. / static_cast<double>(n_slices); // [-5, 5]
         for(std::size_t s = 0; s < n_slices; ++s) {

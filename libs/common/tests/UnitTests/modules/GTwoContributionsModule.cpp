@@ -53,12 +53,12 @@ namespace {
 const GemContribution CONTRIBUTIONS[] = {
     {.kind = Gem::Tests::TEST_KIND_FIRST,
      .name_or_mnemonic = "first",
-     .make_factory = []() -> void * {
+     .make_factory = [] -> void * {
          return new Gem::Tests::GTestPayloadPtr(std::make_shared<int>(1));
      }},
     {.kind = Gem::Tests::TEST_KIND_SECOND,
      .name_or_mnemonic = "second",
-     .make_factory = []() -> void * {
+     .make_factory = [] -> void * {
          return new Gem::Tests::GTestPayloadPtr(std::make_shared<int>(2));
      }},
 };

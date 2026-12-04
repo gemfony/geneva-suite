@@ -68,7 +68,7 @@
 
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::makeBatch;
-namespace c2 = Gem::Courtier;
+namespace Courtier = Gem::Courtier;
 using namespace std::chrono_literals;
 
 namespace {
@@ -77,25 +77,25 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 
 // A unique, decodable stored number per (batch, slot), so we can verify each result came home to its
 // own batch's slot and was not mis-routed to another concurrent batch.
-constexpr std::size_t kBatchStride = 100'000;
+constexpr std::size_t BATCH_STRIDE = 100'000;
 std::size_t tag(std::size_t batch, std::size_t slot) {
-    return batch * kBatchStride + slot;
+    return batch * BATCH_STRIDE + slot;
 }
 
 /**
  * @brief A GNetworkedConsumerT with no real transport: exposes checkout/checkin so a pool of test
  * driver threads can play "the shared client pool" against many concurrent dispatch_ submitters.
  */
-class SimNetConsumer : public c2::GNetworkedConsumerT<GFaultyContainer> {
+class SimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
 public:
-    using c2::GNetworkedConsumerT<GFaultyContainer>::checkout;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::checkin;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkout;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkin;
     // For the tests of parked pulls
-    using c2::GNetworkedConsumerT<GFaultyContainer>::checkoutOrPark;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::requeue;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::requestStop;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
-    using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkoutOrPark;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requeue;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requestStop;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
+    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
 };
 
 using Gem::Common::Testing::eventually;
@@ -129,7 +129,7 @@ submit(SimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool>
     return std::jthread([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::full_success_or_fatal()
+            Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
         done.store(true);
     });
@@ -173,7 +173,7 @@ TEST_CASE(
                 try {
                     p->process();
                 }
-                catch(...) {
+                catch(...) { // NOLINT(bugprone-empty-catch) -- the status on the item is the record
                     // process() sets the item's status (here always PROCESSED) before any re-throw;
                     // a real client swallows the re-throw and ships the item back. Mirror that.
                 }
@@ -189,7 +189,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                c2::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
             --active;
         });
@@ -234,6 +234,7 @@ TEST_CASE(
 
     std::atomic<std::size_t> active{M};
     std::vector<std::jthread> clients;
+    clients.reserve(4);
     for(std::size_t c = 0; c < 4; ++c) {
         clients.emplace_back([&] {
             while(active.load() > 0) {
@@ -245,7 +246,7 @@ TEST_CASE(
                 try {
                     p->process(); // a faulty item sets itself EXCEPTION_CAUGHT, then re-throws
                 }
-                catch(...) {
+                catch(...) { // NOLINT(bugprone-empty-catch) -- the status on the item is the record
                     // Swallow the re-throw (as a real client does); the EXCEPTION_CAUGHT status
                     // is already on the item, so checkin reports it as FAILED for the policy loop.
                 }
@@ -255,11 +256,12 @@ TEST_CASE(
     }
 
     std::vector<std::jthread> submitters;
+    submitters.reserve(M);
     for(std::size_t b = 0; b < M; ++b) {
         submitters.emplace_back([&, b] {
             consumer.processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                c2::GSubmissionPolicy::clone_on_partial_return()
+                Courtier::GSubmissionPolicy::clone_on_partial_return()
             );
             --active;
         });
@@ -290,8 +292,8 @@ TEST_CASE(
     constexpr std::size_t M = 8;
     constexpr std::size_t N = 30;
 
-    auto consumer = std::make_shared<c2::GStdThreadConsumerT<GFaultyContainer>>(
-        c2::GStdThreadConsumerConfig{.nThreads = 4}
+    auto consumer = std::make_shared<Courtier::GStdThreadConsumerT<GFaultyContainer>>(
+        Courtier::GStdThreadConsumerConfig{.nThreads = 4}
     );
 
     std::vector<std::vector<item_ptr>> batches;
@@ -306,7 +308,7 @@ TEST_CASE(
         submitters.emplace_back([&, b] {
             consumer->processBatch(
                 std::span<item_ptr>(batches[b].data(), batches[b].size()),
-                c2::GSubmissionPolicy::full_success_or_fatal()
+                Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
         });
     }
@@ -521,7 +523,7 @@ TEST_CASE(
 ) {
     SimNetConsumer consumer;
     // Long enough for the caller to park and to complete Y before the item of X is due
-    c2::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedTimeoutConfig limits;
     limits.reclaim_lease = 500ms;
     consumer.applyTimeoutConfig(limits);
 
@@ -575,7 +577,7 @@ TEST_CASE(
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
     SimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
-    c2::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedTimeoutConfig limits;
     limits.reclaim_lease = 20ms;
     limits.give_up_window = 200ms;
     consumer.applyTimeoutConfig(limits);
@@ -588,7 +590,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     std::jthread submitter([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
-            c2::GSubmissionPolicy::clone_on_partial_return()
+            Courtier::GSubmissionPolicy::clone_on_partial_return()
         );
         done.store(true);
     });
@@ -641,7 +643,7 @@ TEST_CASE(
     for(std::size_t s = 0; s < SESSIONS; ++s) {
         sessions.emplace_back([&] {
             // Shared with the wake function, which may outlive a session that gave up waiting.
-            auto news = std::make_shared<std::binary_semaphore>(0);
+            const auto news = std::make_shared<std::binary_semaphore>(0);
             while(true) {
                 auto result = consumer.checkoutOrPark([news] {
                     news->release();
@@ -676,7 +678,7 @@ TEST_CASE(
                     auto batch = makeBatch(ITEMS, tag(m, 0));
                     consumer.processBatch(
                         std::span<item_ptr>(batch.data(), batch.size()),
-                        c2::GSubmissionPolicy::full_success_or_fatal()
+                        Courtier::GSubmissionPolicy::full_success_or_fatal()
                     );
                     if(countProcessed(batch) == ITEMS) {
                         ++n_complete;

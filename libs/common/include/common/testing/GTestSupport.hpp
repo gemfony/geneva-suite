@@ -31,7 +31,8 @@
  * @file GTestSupport.hpp
  *
  * @brief Small helpers that test programs of every library share: paths to write to of their own,
- * a bounded wait for a condition and the lines of a file. They need neither Catch2 nor anything of the collection, so a test
+ * a bounded wait for a condition, the lines of a file, a command line to parse and an environment
+ * variable set for a scope. They need neither Catch2 nor anything of the collection, so a test
  * program and a helper program that a test starts may both include this header.
  */
 
@@ -39,10 +40,13 @@
 
 // Standard header files go here
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // POSIX headers go here
@@ -130,6 +134,94 @@ inline std::vector<std::string> linesOf(std::filesystem::path const &file) {
     }
     return lines;
 }
+
+/******************************************************************************/
+/**
+ * @brief A command line as main() receives it, built from words, for a test that parses one
+ *
+ * The program name "prog" comes first; argv() ends with a null pointer. The pointers point into
+ * the object's own strings, so it is neither copied nor moved.
+ */
+class CommandLine {
+public:
+    /**
+     * @brief Builds the command line from its arguments
+     *
+     * @param args The words after the program name
+     */
+    explicit CommandLine(std::vector<std::string> args)
+      : args_(std::move(args)) {
+        args_.insert(args_.begin(), "prog");
+        pointers_.reserve(args_.size() + 1);
+        for(auto &arg : args_) {
+            pointers_.push_back(arg.data());
+        }
+        pointers_.push_back(nullptr);
+    }
+    CommandLine(CommandLine const &) = delete;
+    CommandLine(CommandLine &&) = delete;
+    CommandLine &operator=(CommandLine const &) = delete;
+    CommandLine &operator=(CommandLine &&) = delete;
+    ~CommandLine() = default;
+
+    /** @brief The number of words, the program name included */
+    [[nodiscard]] int argc() const {
+        return static_cast<int>(args_.size());
+    }
+    /** @brief The words as main()'s argv */
+    [[nodiscard]] char **argv() {
+        return pointers_.data();
+    }
+
+private:
+    std::vector<std::string> args_;
+    std::vector<char *> pointers_;
+};
+
+/******************************************************************************/
+/**
+ * @brief Sets an environment variable for its lifetime and restores the earlier state afterwards
+ *
+ * The environment of a process is not thread safe: a test sets a variable only while no other
+ * thread of its own reads or writes the environment.
+ */
+class GScopedEnvironmentVariable {
+public:
+    /**
+     * @brief Sets the variable
+     *
+     * @param name The name of the variable
+     * @param value Its value for the lifetime of this object
+     */
+    GScopedEnvironmentVariable(std::string name, std::string const &value)
+      : name_(std::move(name)) {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): see the class comment
+        if(char const *earlier = std::getenv(name_.c_str())) {
+            earlier_ = std::string(earlier);
+        }
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): see the class comment
+        ::setenv(name_.c_str(), value.c_str(), 1);
+    }
+    /** @brief Restores the value the variable had before, or removes it */
+    ~GScopedEnvironmentVariable() {
+        if(earlier_) {
+            // NOLINTNEXTLINE(concurrency-mt-unsafe): see the class comment
+            ::setenv(name_.c_str(), earlier_->c_str(), 1);
+        }
+        else {
+            // NOLINTNEXTLINE(concurrency-mt-unsafe): see the class comment
+            ::unsetenv(name_.c_str());
+        }
+    }
+    GScopedEnvironmentVariable(GScopedEnvironmentVariable const &) = delete;
+    GScopedEnvironmentVariable(GScopedEnvironmentVariable &&) = delete;
+    GScopedEnvironmentVariable &operator=(GScopedEnvironmentVariable const &) = delete;
+    GScopedEnvironmentVariable &operator=(GScopedEnvironmentVariable &&) = delete;
+
+private:
+    std::string name_;
+    std::optional<std::string> earlier_;
+};
 
 /******************************************************************************/
 

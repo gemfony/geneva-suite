@@ -113,7 +113,7 @@ TEST_CASE(
     "GScopeExit: an exception of the callable is logged and not thrown",
     "[common][scope-exit]"
 ) {
-    auto capture = std::make_shared<CapturingTarget>();
+    auto const capture = std::make_shared<CapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
 
     bool ran = false;
@@ -127,7 +127,7 @@ TEST_CASE(
 
     bool logged = false;
     for(const auto &m : capture->messages) {
-        if(m.find("the clean-up failed") != std::string::npos) {
+        if(m.contains("the clean-up failed")) {
             logged = true;
         }
     }

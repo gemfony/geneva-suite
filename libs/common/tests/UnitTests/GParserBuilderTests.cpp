@@ -51,7 +51,7 @@
 #include <fcntl.h>    // O_WRONLY, O_CREAT, O_TRUNC
 #include <spawn.h>    // posix_spawn
 #include <sys/wait.h> // waitpid
-#include <unistd.h>   // STDOUT_FILENO
+#include <unistd.h>   // STDOUT_FILENO, environ
 
 #include <boost/json.hpp>
 
@@ -64,37 +64,14 @@
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
-extern char **environ; // posix_spawn wants it
-
 using namespace Gem::Common;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
+using Gem::Common::Testing::CommandLine;
+using Gem::Common::Testing::GScopedEnvironmentVariable;
 using Gem::Common::Testing::scratchPath;
-
-/** An argv for parseCommandLine(): "prog" followed by @p args; the strings live as long as it does */
-class Argv {
-public:
-    explicit Argv(std::vector<std::string> args)
-      : args_(std::move(args)) {
-        args_.insert(args_.begin(), "prog");
-        for(auto &arg : args_) {
-            pointers_.push_back(arg.data());
-        }
-        pointers_.push_back(nullptr);
-    }
-    [[nodiscard]] int argc() const {
-        return static_cast<int>(args_.size());
-    }
-    [[nodiscard]] char **argv() {
-        return pointers_.data();
-    }
-
-private:
-    std::vector<std::string> args_;
-    std::vector<char *> pointers_;
-};
 
 /** Collects what std::cout receives while it lives */
 class CoutCapture {
@@ -183,7 +160,7 @@ TEST_CASE(
     "(missing file → default values written)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("rt_default.json");
+    auto const cfg = scratchPath("rt_default.json");
     std::filesystem::remove(cfg);
 
     {
@@ -226,7 +203,7 @@ TEST_CASE(
     "GParserBuilder: config numbers do not follow the global locale",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("rt_locale.json");
+    auto const cfg = scratchPath("rt_locale.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;
@@ -264,7 +241,7 @@ TEST_CASE(
     "GParserBuilder: vector file-parameter with an empty default round-trips",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("rt_empty_vector.json");
+    auto const cfg = scratchPath("rt_empty_vector.json");
     std::filesystem::remove(cfg);
 
     {
@@ -309,7 +286,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (callback form) fires after parse",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("callback.json");
+    auto const cfg = scratchPath("callback.json");
     std::filesystem::remove(cfg);
 
     int sink = 0;
@@ -367,7 +344,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (reference + non-empty comment)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("ref_with_comment.json");
+    auto const cfg = scratchPath("ref_with_comment.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -382,7 +359,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (callback + non-empty comment)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("cb_with_comment.json");
+    auto const cfg = scratchPath("cb_with_comment.json");
     std::filesystem::remove(cfg);
 
     int sink = 0;
@@ -406,7 +383,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (two-parameter combined form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("combined.json");
+    auto const cfg = scratchPath("combined.json");
     std::filesystem::remove(cfg);
 
     int captured_int = 0;
@@ -437,7 +414,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (vector callback form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("vec_cb.json");
+    auto const cfg = scratchPath("vec_cb.json");
     std::filesystem::remove(cfg);
 
     std::vector<int> received;
@@ -459,7 +436,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (vector reference form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("vec_ref.json");
+    auto const cfg = scratchPath("vec_ref.json");
     std::filesystem::remove(cfg);
 
     std::vector<double> sink;
@@ -478,7 +455,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (std::array callback form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("arr_cb.json");
+    auto const cfg = scratchPath("arr_cb.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 4;
@@ -502,7 +479,7 @@ TEST_CASE(
     "GParserBuilder::registerFileParameter (std::array reference form)",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("arr_ref.json");
+    auto const cfg = scratchPath("arr_ref.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 3;
@@ -571,7 +548,7 @@ TEST_CASE(
 // resetFileParameterDefaults (single + vector + array shapes).
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (single value)", "[common][parser-builder]") {
-    auto cfg = scratchPath("reset_single.json");
+    auto const cfg = scratchPath("reset_single.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -585,7 +562,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (single value)", "[common]
 }
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (vector value)", "[common][parser-builder]") {
-    auto cfg = scratchPath("reset_vec.json");
+    auto const cfg = scratchPath("reset_vec.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -599,7 +576,7 @@ TEST_CASE("GParserBuilder::resetFileParameterDefaults (vector value)", "[common]
 }
 
 TEST_CASE("GParserBuilder::resetFileParameterDefaults (array value)", "[common][parser-builder]") {
-    auto cfg = scratchPath("reset_arr.json");
+    auto const cfg = scratchPath("reset_arr.json");
     std::filesystem::remove(cfg);
 
     constexpr std::size_t N = 2;
@@ -643,7 +620,7 @@ TEST_CASE(
 // writeConfigFile
 
 TEST_CASE("GParserBuilder::writeConfigFile produces a parseable JSON", "[common][parser-builder]") {
-    auto cfg = scratchPath("write_only.json");
+    auto const cfg = scratchPath("write_only.json");
     std::filesystem::remove(cfg);
 
     {
@@ -676,7 +653,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     // The scratch helper guarantees this directory exists.
-    auto dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(dir);
 
     GParserBuilder gpb;
@@ -689,7 +666,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile throws when target file already exists",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("already_exists.json");
+    auto const cfg = scratchPath("already_exists.json");
     {
         std::ofstream ofs(cfg);
         ofs << "{}";
@@ -712,9 +689,9 @@ TEST_CASE(
 ) {
     // A missing parent directory is created for the user (with a logged note) rather than treated
     // as an error -- this is what lets a fresh ./config directory come into being on first run.
-    auto missing_dir = Gem::Common::Testing::processScratchPath("gpb_no_such_parent_dir_xyz");
+    auto const missing_dir = Gem::Common::Testing::processScratchPath("gpb_no_such_parent_dir_xyz");
     std::filesystem::remove_all(missing_dir);
-    auto cfg = missing_dir / "file.json";
+    auto const cfg = missing_dir / "file.json";
 
     GParserBuilder gpb;
     int v = 0;
@@ -732,14 +709,14 @@ TEST_CASE(
 ) {
     // If the intended parent path already exists but is a regular file, it cannot be turned into a
     // configuration directory -- that is a genuine error.
-    auto not_a_dir = Gem::Common::Testing::processScratchPath("gpb_parent_is_a_file_xyz");
+    auto const not_a_dir = Gem::Common::Testing::processScratchPath("gpb_parent_is_a_file_xyz");
     std::filesystem::remove_all(not_a_dir);
     {
         std::ofstream ofs(not_a_dir);
         ofs << "x";
     }
     REQUIRE(std::filesystem::is_regular_file(not_a_dir));
-    auto cfg = not_a_dir / "file.json";
+    auto const cfg = not_a_dir / "file.json";
 
     GParserBuilder gpb;
     int v = 0;
@@ -753,9 +730,9 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile throws for a non-.json extension",
     "[common][parser-builder]"
 ) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
+    auto const base = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(base);
-    auto cfg = base / "config_bad_ext.txt";
+    auto const cfg = base / "config_bad_ext.txt";
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -770,7 +747,7 @@ TEST_CASE(
 ) {
     // The document is built before the file is opened, so the refusal of an empty option set leaves
     // no empty file that the next parseConfigFile() would fail to parse.
-    auto cfg = scratchPath("write_no_options.json");
+    auto const cfg = scratchPath("write_no_options.json");
     std::filesystem::remove(cfg);
 
     GParserBuilder gpb;
@@ -787,7 +764,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile with writeAll=false omits secondary parameters",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("write_not_all.json");
+    auto const cfg = scratchPath("write_not_all.json");
     std::filesystem::remove(cfg);
 
     {
@@ -820,7 +797,7 @@ TEST_CASE(
 ) {
     // Any existing directory makes is_regular_file() return false -> parseConfigFile throws
     // (a return value of false could be ignored by a caller, which would run on its defaults).
-    auto dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
+    auto const dir = Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests");
     std::filesystem::create_directories(dir);
 
     GParserBuilder gpb;
@@ -878,18 +855,18 @@ TEST_CASE(
     "GParserBuilder::updateConfigFile drops stale keys and keeps values while defaulting new keys",
     "[common][parser-builder]"
 ) {
-    namespace json = boost::json;
-    auto cfg = scratchPath("update_inplace.json");
+    namespace Json = boost::json;
+    auto const cfg = scratchPath("update_inplace.json");
     std::filesystem::remove(cfg);
 
     // Write a v1 config by hand: a CUSTOMIZED "answer" value (13, not the default 42), a normal
     // "scale", and a "stale_key" that the v2 schema below no longer registers.
     {
-        json::object t;
-        t["answer"] = json::object{{"default", 42}, {"value", 13}}; // customized on disk
-        t["scale"] = json::object{{"default", 3.14}, {"value", 3.14}};
-        t["stale_key"] = json::object{{"default", 999}, {"value", 999}};
-        Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
+        Json::object t;
+        t["answer"] = Json::object{{"default", 42}, {"value", 13}}; // customized on disk
+        t["scale"] = Json::object{{"default", 3.14}, {"value", 3.14}};
+        t["stale_key"] = Json::object{{"default", 999}, {"value", 999}};
+        Gem::Common::writeJsonFile(cfg, Json::value(std::move(t)));
     }
 
     // v2 schema: {answer, scale, fresh} -- "stale_key" gone, "fresh" new.
@@ -909,9 +886,9 @@ TEST_CASE(
     CHECK(fresh == 7); // absent from v1 -> registered default
 
     // On-disk shape after the rewrite. Arithmetic scalars are stored as native JSON numbers.
-    const json::value after = Gem::Common::parseJsonFile(cfg);
+    const Json::value after = Gem::Common::parseJsonFile(cfg);
     REQUIRE(after.is_object());
-    const json::object &ao = after.get_object();
+    const Json::object &ao = after.get_object();
     CHECK(ao.at("answer").at("value").to_number<int>() == 13); // value preserved on disk
     CHECK(ao.at("scale").at("value").to_number<double>() == 3.14);
     CHECK(ao.at("fresh").at("value").to_number<int>() == 7); // new key present, defaulted
@@ -929,15 +906,15 @@ TEST_CASE(
     "GParserBuilder: a config missing a registered vector parameter keeps its defaults",
     "[common][parser-builder]"
 ) {
-    namespace json = boost::json;
-    auto cfg = scratchPath("vec_newkey.json");
+    namespace Json = boost::json;
+    auto const cfg = scratchPath("vec_newkey.json");
     std::filesystem::remove(cfg);
 
     // A config with a scalar but WITHOUT the vector key "vints".
     {
-        json::object t;
-        t["other"] = json::object{{"default", 5}, {"value", 5}};
-        Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
+        Json::object t;
+        t["other"] = Json::object{{"default", 5}, {"value", 5}};
+        Gem::Common::writeJsonFile(cfg, Json::value(std::move(t)));
     }
 
     GParserBuilder gpb;
@@ -969,16 +946,16 @@ TEST_CASE(
     "GParserBuilder: a multi-element vector round-trips as a JSON array (no dup-key collapse)",
     "[common][parser-builder][regression]"
 ) {
-    namespace json = boost::json;
-    auto cfg = scratchPath("vec_roundtrip.json");
+    namespace Json = boost::json;
+    auto const cfg = scratchPath("vec_roundtrip.json");
     std::filesystem::remove(cfg);
 
     // Hand-write a config whose vector "value" is a 4-element JSON array of non-default values.
     {
-        json::object t;
+        Json::object t;
         t["vec"] =
-            json::object{{"default", json::array{1, 1, 1, 1}}, {"value", json::array{7, 8, 9, 10}}};
-        Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
+            Json::object{{"default", Json::array{1, 1, 1, 1}}, {"value", Json::array{7, 8, 9, 10}}};
+        Gem::Common::writeJsonFile(cfg, Json::value(std::move(t)));
     }
 
     // Reading it back restores every element.
@@ -1006,7 +983,7 @@ TEST_CASE(
     "is refused",
     "[common][parser-builder][regression]"
 ) {
-    namespace json = boost::json;
+    namespace Json = boost::json;
     auto cfg = scratchPath("native_scalars.json");
     std::filesystem::remove(cfg);
 
@@ -1032,29 +1009,29 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
 
-    const json::value doc = Gem::Common::parseJsonFile(cfg);
+    const Json::value doc = Gem::Common::parseJsonFile(cfg);
     REQUIRE(doc.is_object());
-    const json::object &o = doc.get_object();
+    const Json::object &o = doc.get_object();
     CHECK(o.at("i").at("value").is_int64()); // native number, not "20"
     CHECK(o.at("i").at("value").to_number<int>() == 20);
     CHECK(o.at("d").at("value").is_double()); // native number
     CHECK(o.at("b").at("value").is_bool());   // native bool, not "true"
     CHECK(o.at("b").at("value").as_bool());
     CHECK(o.at("s").at("value").is_string());                      // strings stay strings
-    CHECK(o.at("o").at("value") == json::value("HIGHERISBETTER")); // an enumeration: its name
+    CHECK(o.at("o").at("value") == Json::value("HIGHERISBETTER")); // an enumeration: its name
     CHECK(o.at("o").as_object().contains("names"));                // and the names it takes
     CHECK_FALSE(o.at("i").as_object().contains("names"));          // a number has no names
 
     // The native form reads back; a number or a boolean in quotes is refused, naming the key and
     // what the value must be.
-    auto write = [&cfg](json::value const &i, json::value const &d, json::value const &b) {
-        json::object t;
-        t["i"] = json::object{{"value", i}};
-        t["d"] = json::object{{"value", d}};
-        t["b"] = json::object{{"value", b}};
-        t["s"] = json::object{{"value", "world"}};
+    auto const write = [&cfg](Json::value const &i, Json::value const &d, Json::value const &b) {
+        Json::object t;
+        t["i"] = Json::object{{"value", i}};
+        t["d"] = Json::object{{"value", d}};
+        t["b"] = Json::object{{"value", b}};
+        t["s"] = Json::object{{"value", "world"}};
         std::filesystem::remove(cfg);
-        Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
+        Gem::Common::writeJsonFile(cfg, Json::value(std::move(t)));
     };
     GParserBuilder reader;
     int i2 = 0;
@@ -1071,24 +1048,24 @@ TEST_CASE(
         VAR_IS_ESSENTIAL,
         "a string"
     );
-    write(json::value("33"), json::value(9.5), json::value(false));
+    write(Json::value("33"), Json::value(9.5), Json::value(false));
     CHECK_THROWS_WITH(
         reader.parseConfigFile(cfg),
         ContainsSubstring(R"("i" has the string "33", which is not an integer: a number is)")
     );
-    write(json::value(33), json::value("9.5"), json::value(false));
+    write(Json::value(33), Json::value("9.5"), Json::value(false));
     CHECK_THROWS_WITH(
         reader.parseConfigFile(cfg),
         ContainsSubstring(R"("d" has the string "9.5")")
     );
-    write(json::value(33), json::value(9.5), json::value("false"));
+    write(Json::value(33), Json::value(9.5), Json::value("false"));
     CHECK_THROWS_WITH(
         reader.parseConfigFile(cfg),
         ContainsSubstring(R"("b" has the string "false", which is not a boolean)") &&
             ContainsSubstring("a boolean is written without quotes")
     );
 
-    write(json::value(33), json::value(9.5), json::value(false));
+    write(Json::value(33), Json::value(9.5), Json::value(false));
     REQUIRE_NOTHROW(reader.parseConfigFile(cfg));
     CHECK(i2 == 33);
     CHECK(d2 == 9.5);
@@ -1108,8 +1085,8 @@ TEST_CASE(
     "GParserBuilder: a uint8_t scalar round-trips by value and not as a character",
     "[common][parser-builder][regression]"
 ) {
-    namespace json = boost::json;
-    auto cfg = scratchPath("uint8_roundtrip.json");
+    namespace Json = boost::json;
+    auto const cfg = scratchPath("uint8_roundtrip.json");
     std::filesystem::remove(cfg);
 
     // A freshly created config stores the uint8_t value 1 as the NUMBER 1 (not 49).
@@ -1119,15 +1096,15 @@ TEST_CASE(
         gpb.registerFileParameter<std::uint8_t>(
             "code",
             code,
-            std::uint8_t(1),
+            static_cast<std::uint8_t>(1),
             VAR_IS_ESSENTIAL,
             "8-bit code"
         );
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        const json::value doc = Gem::Common::parseJsonFile(cfg);
-        const json::object &o = doc.get_object();
+        const Json::value doc = Gem::Common::parseJsonFile(cfg);
+        const Json::object &o = doc.get_object();
         CHECK(o.at("code").at("value").to_number<int>() == 1); // the number 1, not 49
         CHECK(o.at("code").at("default").to_number<int>() == 1);
     }
@@ -1137,7 +1114,7 @@ TEST_CASE(
         reader.registerFileParameter<std::uint8_t>(
             "code",
             code,
-            std::uint8_t(0),
+            static_cast<std::uint8_t>(0),
             VAR_IS_ESSENTIAL,
             "8-bit code"
         );
@@ -1147,16 +1124,16 @@ TEST_CASE(
 
     // A number in quotes ("1") is refused, as for every number.
     {
-        json::object t;
-        t["code"] = json::object{{"default", "1"}, {"value", "1"}};
+        Json::object t;
+        t["code"] = Json::object{{"default", "1"}, {"value", "1"}};
         std::filesystem::remove(cfg);
-        Gem::Common::writeJsonFile(cfg, json::value(std::move(t)));
+        Gem::Common::writeJsonFile(cfg, Json::value(std::move(t)));
         GParserBuilder reader;
         std::uint8_t code = 0;
         reader.registerFileParameter<std::uint8_t>(
             "code",
             code,
-            std::uint8_t(0),
+            static_cast<std::uint8_t>(0),
             VAR_IS_ESSENTIAL,
             "8-bit code"
         );
@@ -1178,12 +1155,12 @@ TEST_CASE(
     "GParserBuilder::setEmitTimestamp toggles the header creation timestamp",
     "[common][parser-builder]"
 ) {
-    auto with_ts = scratchPath("ts_on.json");
-    auto without_ts = scratchPath("ts_off.json");
+    auto const with_ts = scratchPath("ts_on.json");
+    auto const without_ts = scratchPath("ts_off.json");
     std::filesystem::remove(with_ts);
     std::filesystem::remove(without_ts);
 
-    auto header_lines = [](std::filesystem::path const &p) {
+    auto const header_lines = [](std::filesystem::path const &p) {
         return Gem::Common::parseJsonFile(p)
             .as_object()
             .at("header")
@@ -1228,7 +1205,7 @@ TEST_CASE(
     "GParserBuilder::writeConfigFile keeps the semicolons of a description and of the header",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("comment_semicolons.json");
+    auto const cfg = scratchPath("comment_semicolons.json");
     std::filesystem::remove(cfg);
 
     std::string const description =
@@ -1251,7 +1228,7 @@ TEST_CASE(
     }
 
     auto const root = Gem::Common::parseJsonFile(cfg).as_object();
-    auto joined = [&root](std::string const &key) {
+    auto const joined = [&root](std::string const &key) {
         std::string text;
         for(auto const &line : root.at(key).as_object().at("comment").as_array()) {
             text += (text.empty() ? "" : " ") + std::string(line.as_string());
@@ -1326,8 +1303,8 @@ TEST_CASE(
 
     std::ifstream in(path);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    CHECK(text.find("essential_option") != std::string::npos);
-    CHECK(text.find("secondary_option") == std::string::npos);
+    CHECK(text.contains("essential_option"));
+    CHECK(not text.contains("secondary_option"));
 
     std::filesystem::remove(path);
 }
@@ -1450,7 +1427,9 @@ TEST_CASE(
     GParserBuilder gpb;
     std::array<int, 3> triple{};
     gpb.registerFileParameter<int, 3>("triple", triple, std::array<int, 3>{1, 2, 3});
-    auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(boost::json::parse(text)); };
+    auto const load = [&gpb](std::string const &text) {
+        gpb.loadFromDocument(boost::json::parse(text));
+    };
 
     CHECK_THROWS_WITH(
         load(R"({ "triple": { "value": [4, 5, 6, 7] } })"),
@@ -1478,7 +1457,7 @@ TEST_CASE(
     "[common][parser-builder][regression]"
 ) {
     GParserBuilder gpb;
-    auto ignore = [](int, int) { /* nothing */ };
+    auto const ignore = [](int, int) { /* nothing */ };
     gpb.registerFileParameter<int, int>("a", "b", 1, 2, ignore, "group");
 
     CHECK_THROWS_WITH(
@@ -1507,7 +1486,7 @@ TEST_CASE(
     CHECK(gpb.numberOfFileOptions() == 2);
 
     // What was registered is written once each, under its own key
-    auto cfg = scratchPath("taken_keys.json");
+    auto const cfg = scratchPath("taken_keys.json");
     std::filesystem::remove(cfg);
     gpb.writeConfigFile(cfg);
     boost::json::value const doc = Gem::Common::parseJsonFile(cfg);
@@ -1526,7 +1505,7 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    auto cfg = scratchPath("flat_entry.json");
+    auto const cfg = scratchPath("flat_entry.json");
     {
         std::ofstream out(cfg);
         out << R"({ "scan_randomly": false })" << '\n';
@@ -1601,7 +1580,7 @@ TEST_CASE(
 
 namespace {
 /** @brief A numeric enumeration whose values do not start at 0 */
-enum class oneToFour : Gem::Common::ENUMBASETYPE {
+enum class OneToFour : Gem::Common::ENUMBASETYPE {
     ONE = 1,
     TWO = 2,
     THREE = 3,
@@ -1611,15 +1590,15 @@ enum class oneToFour : Gem::Common::ENUMBASETYPE {
 
 namespace Gem::Common {
 template <>
-inline constexpr auto numeric_enum_values_v<oneToFour> =
-    numeric_enum_range<oneToFour::ONE, oneToFour::FOUR>();
+inline constexpr auto numeric_enum_values_v<OneToFour> =
+    numeric_enum_range<OneToFour::ONE, OneToFour::FOUR>();
 template <>
-inline constexpr auto enum_names_v<oneToFour> =
-    std::to_array<std::pair<oneToFour, std::string_view>>(
-        {{oneToFour::ONE, "ONE"},
-         {oneToFour::TWO, "TWO"},
-         {oneToFour::THREE, "THREE"},
-         {oneToFour::FOUR, "FOUR"}}
+inline constexpr auto enum_names_v<OneToFour> =
+    std::to_array<std::pair<OneToFour, std::string_view>>(
+        {{OneToFour::ONE, "ONE"},
+         {OneToFour::TWO, "TWO"},
+         {OneToFour::THREE, "THREE"},
+         {OneToFour::FOUR, "FOUR"}}
     );
 } /* namespace Gem::Common */
 
@@ -1629,7 +1608,7 @@ TEST_CASE(
 ) {
     using Catch::Matchers::ContainsSubstring;
     Gem::Common::sortOrder order = Gem::Common::sortOrder::LOWERISBETTER;
-    oneToFour dims = oneToFour::ONE;
+    OneToFour dims = OneToFour::ONE;
     std::uint32_t count = 0;
     std::vector<std::size_t> sizes;
     std::uint8_t small = 0;
@@ -1639,11 +1618,13 @@ TEST_CASE(
         order,
         Gem::Common::sortOrder::LOWERISBETTER
     );
-    gpb.registerFileParameter<oneToFour>("dims", dims, oneToFour::ONE);
+    gpb.registerFileParameter<OneToFour>("dims", dims, OneToFour::ONE);
     gpb.registerFileParameter<std::uint32_t>("count", count, 1);
     gpb.registerFileParameter<std::size_t>("sizes", sizes, std::vector<std::size_t>{1});
     gpb.registerFileParameter<std::uint8_t>("small", small, 1);
-    auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(boost::json::parse(text)); };
+    auto const load = [&gpb](std::string const &text) {
+        gpb.loadFromDocument(boost::json::parse(text));
+    };
 
     CHECK_THROWS_WITH(
         load(R"({ "order": { "value": "HIGHER" } })"),
@@ -1677,7 +1658,7 @@ TEST_CASE(
     load(R"({ "order": { "value": 1 }, "dims": { "value": 4 }, "count": { "value": 4294967295 },
               "sizes": { "value": [0, 3] }, "small": { "value": 255 } })");
     CHECK(order == Gem::Common::sortOrder::HIGHERISBETTER);
-    CHECK(dims == oneToFour::FOUR);
+    CHECK(dims == OneToFour::FOUR);
     CHECK(count == 4294967295U);
     CHECK(sizes == std::vector<std::size_t>{0, 3});
     CHECK(small == 255);
@@ -1710,7 +1691,7 @@ TEST_CASE(
     int count = 0;
     gpb.registerCLParameter<int>("count", count, 3, "how many");
 
-    Argv unknown({"--count=4", "--nonsense"});
+    CommandLine unknown({"--count=4", "--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1722,9 +1703,9 @@ TEST_CASE(
         CHECK_THAT(e.usage(), ContainsSubstring("how many"));
     }
 
-    Argv bad_value({"--count=many"});
+    CommandLine bad_value({"--count=many"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
-    Argv no_value({"--count"});
+    CommandLine no_value({"--count"});
     CHECK_THROWS_AS(gpb.parseCommandLine(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -1742,15 +1723,15 @@ TEST_CASE(
     gpb.registerCLParameter<std::int8_t>("small", small, 7, "a signed byte");
     gpb.registerCLParameter<std::uint8_t>("tiny", tiny, 9, "an unsigned byte");
 
-    Argv given({"--small=-7", "--tiny=200"});
+    CommandLine given({"--small=-7", "--tiny=200"});
     CHECK_FALSE(gpb.parseCommandLine(given.argc(), given.argv()));
     CHECK(small == -7);
     CHECK(tiny == 200);
-    Argv digit({"--small=7"});
+    CommandLine digit({"--small=7"});
     CHECK_FALSE(gpb.parseCommandLine(digit.argc(), digit.argv()));
     CHECK(small == 7);
 
-    Argv out_of_range({"--small=200"});
+    CommandLine out_of_range({"--small=200"});
     try {
         gpb.parseCommandLine(out_of_range.argc(), out_of_range.argv());
         FAIL("an std::int8_t option took 200");
@@ -1769,7 +1750,7 @@ TEST_CASE(
     "GParserBuilder: --help and --show_all print what GOptimizer prints for the same options",
     "[common][parser-builder]"
 ) {
-    namespace po = boost::program_options;
+    namespace Po = boost::program_options;
 
     GParserBuilder gpb;
     bool client = false;
@@ -1789,20 +1770,20 @@ TEST_CASE(
 
     // GOptimizer's construction (GOptimizer::parseCommandLine(),
     // GOptimizer::emitHelpIfRequested()), by hand
-    po::options_description general("Usage: prog [options]");
-    po::options_description basic("Basic options");
+    Po::options_description general("Usage: prog [options]");
+    Po::options_description basic("Basic options");
     basic.add_options()("help,h", "Emit help message")("show_all", "Show all available options")(
         "client",
         "run as a client"
     );
-    po::options_description user("User options");
-    user.add_options()("n_items,n", po::value<int>()->default_value(5), "the number of items");
-    po::options_description visible("Global algorithm- and consumer-options");
-    visible.add_options()("port", po::value<int>()->default_value(10000), "the port");
-    po::options_description hidden("Hidden algorithm- and consumer-options");
-    hidden.add_options()("hidden_limit", po::value<int>()->default_value(0), "the iterations");
+    Po::options_description user("User options");
+    user.add_options()("n_items,n", Po::value<int>()->default_value(5), "the number of items");
+    Po::options_description visible("Global algorithm- and consumer-options");
+    visible.add_options()("port", Po::value<int>()->default_value(10000), "the port");
+    Po::options_description hidden("Hidden algorithm- and consumer-options");
+    hidden.add_options()("hidden_limit", Po::value<int>()->default_value(0), "the iterations");
     general.add(basic).add(user).add(visible).add(hidden);
-    po::options_description selected("Usage: prog [options]");
+    Po::options_description selected("Usage: prog [options]");
     selected.add(basic).add(user).add(visible);
     std::ostringstream goptimizer_all;
     goptimizer_all << general << '\n';
@@ -1810,21 +1791,21 @@ TEST_CASE(
     goptimizer_help << selected << '\n';
 
     {
-        CoutCapture capture;
-        Argv help({"--help"});
+        CoutCapture const capture;
+        CommandLine help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
         CHECK_THAT(capture.text(), !ContainsSubstring("hidden_limit"));
     }
     {
-        CoutCapture capture;
-        Argv show_all({"--show_all"});
+        CoutCapture const capture;
+        CommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_all.str());
     }
 
     // A hidden option is read like any other
-    Argv given({"--hidden_limit=7", "-n", "3"});
+    CommandLine given({"--hidden_limit=7", "-n", "3"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(max_iterations == 7);
     CHECK(items == 3);
@@ -1843,8 +1824,8 @@ TEST_CASE(
 
     std::string help_text;
     {
-        CoutCapture capture;
-        Argv help({"-h"});
+        CoutCapture const capture;
+        CommandLine help({"-h"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         help_text = capture.text();
     }
@@ -1855,8 +1836,8 @@ TEST_CASE(
 
     std::string all_text;
     {
-        CoutCapture capture;
-        Argv show_all({"--show_all"});
+        CoutCapture const capture;
+        CommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         all_text = capture.text();
     }
@@ -1864,7 +1845,7 @@ TEST_CASE(
     CHECK_THAT(all_text, ContainsSubstring("not for everybody"));
 
     // The help text of an error leaves the hidden option out, as --help does
-    Argv unknown({"--nonsense"});
+    CommandLine unknown({"--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1882,20 +1863,20 @@ TEST_CASE(
     bool client = true; // not the default: a parse without the flag sets it to false
     gpb.registerCLFlag("client,c", client, "run as a client");
 
-    Argv absent({});
+    CommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(client);
 
-    Argv given({"--client"});
+    CommandLine given({"--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    Argv short_form({"-c"});
+    CommandLine short_form({"-c"});
     client = false;
     CHECK(gpb.parseCommandLine(short_form.argc(), short_form.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    Argv with_value({"--client=true"});
+    CommandLine with_value({"--client=true"});
     CHECK_THROWS_AS(gpb.parseCommandLine(with_value.argc(), with_value.argv()), GCommandLineError);
 }
 
@@ -1909,17 +1890,19 @@ TEST_CASE(
     gpb.registerCLRepeatableParameter("module,m", modules, "a module to load (repeatable)");
     gpb.registerCLRepeatableParameter("rank", ranks, "a rank (repeatable)");
 
-    Argv given({"--module", "a.so", "-m", "b.so", "--rank=2", "--module=c.so", "--rank", "0"});
+    CommandLine given(
+        {"--module", "a.so", "-m", "b.so", "--rank=2", "--module=c.so", "--rank", "0"}
+    );
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules == std::vector<std::string>{"a.so", "b.so", "c.so"});
     CHECK(ranks == std::vector<int>{2, 0});
 
-    Argv absent({});
+    CommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules.empty());
     CHECK(ranks.empty());
 
-    Argv bad_value({"--rank=first"});
+    CommandLine bad_value({"--rank=first"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
 }
 
@@ -1944,7 +1927,7 @@ TEST_CASE(
     "GParserBuilder::parseConfigFile hands the parsed document to the caller",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("captured.json");
+    auto const cfg = scratchPath("captured.json");
     std::filesystem::remove(cfg);
     {
         std::ofstream out(cfg);
@@ -2015,7 +1998,7 @@ TEST_CASE(
 ) {
     GProcessSettingsGuard const guard;
     auto cfg = scratchPath("update_in_place.json");
-    auto write = [&cfg] {
+    auto const write = [&cfg] {
         std::filesystem::remove(cfg);
         std::ofstream out(cfg);
         out << R"({ "answer": { "value": 13 }, "stale": { "value": 2 } })" << '\n';
@@ -2045,7 +2028,7 @@ TEST_CASE(
     "GParserBuilder::resetFileParameterDefaults (combined form) resets both defaults",
     "[common][parser-builder]"
 ) {
-    auto cfg = scratchPath("reset_combined.json");
+    auto const cfg = scratchPath("reset_combined.json");
     std::filesystem::remove(cfg);
     GParserBuilder gpb;
     int first = 0;
@@ -2086,36 +2069,6 @@ TEST_CASE(
 // GEM_CONFIG_BASENAME: the environment variable places the configuration files of a
 // process below one directory, for writeConfigFile() as for parseConfigFile(): a file a program
 // writes is the file parseConfigFile() then reads below that directory.
-
-namespace {
-/** Sets an environment variable for its lifetime and restores the earlier state afterwards */
-class GScopedEnvironmentVariable {
-public:
-    GScopedEnvironmentVariable(std::string name, std::string const &value)
-      : name_(std::move(name)) {
-        if(char const *earlier = std::getenv(name_.c_str())) {
-            earlier_ = std::string(earlier);
-        }
-        ::setenv(name_.c_str(), value.c_str(), 1);
-    }
-    ~GScopedEnvironmentVariable() {
-        if(earlier_) {
-            ::setenv(name_.c_str(), earlier_->c_str(), 1);
-        }
-        else {
-            ::unsetenv(name_.c_str());
-        }
-    }
-    GScopedEnvironmentVariable(GScopedEnvironmentVariable const &) = delete;
-    GScopedEnvironmentVariable(GScopedEnvironmentVariable &&) = delete;
-    GScopedEnvironmentVariable &operator=(GScopedEnvironmentVariable const &) = delete;
-    GScopedEnvironmentVariable &operator=(GScopedEnvironmentVariable &&) = delete;
-
-private:
-    std::string name_;
-    std::optional<std::string> earlier_;
-};
-} // namespace
 
 TEST_CASE(
     "GParserBuilder: GEM_CONFIG_BASENAME places the configuration files below its directory",
@@ -2185,7 +2138,7 @@ TEST_CASE(
     CHECK_FALSE(gpb.givenExplicitly("count")); // before any parse
 
     // Given with the value of its default: given all the same
-    Argv given({"-n", "3", "--client"});
+    CommandLine given({"-n", "3", "--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(gpb.givenExplicitly("count"));
     CHECK(gpb.givenExplicitly("count,n"));
@@ -2195,7 +2148,7 @@ TEST_CASE(
     CHECK(port == 10000);
 
     // Each parse replaces what the last one found
-    Argv other({"--port=1", "--module", "a.so"});
+    CommandLine other({"--port=1", "--module", "a.so"});
     CHECK(gpb.parseCommandLine(other.argc(), other.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(gpb.givenExplicitly("count"));
     CHECK_FALSE(gpb.givenExplicitly("client"));
@@ -2216,7 +2169,7 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("individual,i", individual, "", "an individual module");
 
     // Options registered later (--consumer with its value, --port), --help: ignored, no output
-    Argv args(
+    CommandLine args(
         {"--consumer",
          "mpi",
          "-m",
@@ -2228,7 +2181,7 @@ TEST_CASE(
          "--module=b.so"}
     );
     {
-        CoutCapture capture;
+        CoutCapture const capture;
         REQUIRE_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
         CHECK(capture.text().empty());
     }
@@ -2243,23 +2196,25 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("consumer", consumer, "stc", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
-        CoutCapture capture;
+        CoutCapture const capture;
         CHECK(gpb.parseCommandLine(args.argc(), args.argv()) == GCL_HELP_REQUESTED);
     }
-    Argv without_help({"--consumer", "mpi", "-m", "a.so", "--port=3", "--individual", "x.so"});
+    CommandLine without_help(
+        {"--consumer", "mpi", "-m", "a.so", "--port=3", "--individual", "x.so"}
+    );
     CHECK(gpb.parseCommandLine(without_help.argc(), without_help.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(consumer == "mpi");
     CHECK(port == 3);
     CHECK(modules == std::vector<std::string>{"a.so"});
 
     // An option nobody registered is an error only for the full parse
-    Argv stray({"--module=c.so", "--stray"});
+    CommandLine stray({"--module=c.so", "--stray"});
     REQUIRE_NOTHROW(gpb.parseKnownOptions(stray.argc(), stray.argv()));
     CHECK(modules == std::vector<std::string>{"c.so"});
     CHECK_THROWS_AS(gpb.parseCommandLine(stray.argc(), stray.argv()), GCommandLineError);
 
     // A known option without its value is malformed for the early parse too
-    Argv no_value({"--consumer", "mpi", "--individual"});
+    CommandLine no_value({"--consumer", "mpi", "--individual"});
     CHECK_THROWS_AS(gpb.parseKnownOptions(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -2314,7 +2269,7 @@ TEST_CASE(
     registerRaceOptions(gpb, values);
     REQUIRE_NOTHROW(gpb.parseConfigFile(dir / "race.json"));
     for(std::size_t i = 0; i < RACE_OPTIONS; ++i) {
-        REQUIRE(values[i] == static_cast<int>(i));
+        REQUIRE(std::cmp_equal(values[i], i));
     }
 }
 
@@ -2333,12 +2288,12 @@ TEST_CASE(
         std::filesystem::create_directories(dir);
 
         // The environment of the children: ours, and the directory of the race
-        std::string const dir_entry = std::string(RACE_DIR_VARIABLE) + "=" + dir.string();
+        std::string dir_entry = std::string(RACE_DIR_VARIABLE) + "=" + dir.string();
         std::vector<char *> env;
-        for(char **e = environ; *e != nullptr; ++e) {
+        for(char *const *e = environ; *e != nullptr; ++e) {
             env.push_back(*e);
         }
-        env.push_back(const_cast<char *>(dir_entry.c_str()));
+        env.push_back(dir_entry.data());
         env.push_back(nullptr);
 
         std::vector<pid_t> children;
@@ -2387,8 +2342,8 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     using Gem::Common::serializationMode;
-    namespace json = boost::json;
-    auto cfg = scratchPath("enum_names.json");
+    namespace Json = boost::json;
+    auto const cfg = scratchPath("enum_names.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;
@@ -2396,17 +2351,17 @@ TEST_CASE(
         gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
-    const json::value doc = Gem::Common::parseJsonFile(cfg);
-    CHECK(doc.at("mode").at("default") == json::value("GEM_JSON"));
-    CHECK(doc.at("mode").at("value") == json::value("GEM_JSON"));
+    const Json::value doc = Gem::Common::parseJsonFile(cfg);
+    CHECK(doc.at("mode").at("default") == Json::value("GEM_JSON"));
+    CHECK(doc.at("mode").at("value") == Json::value("GEM_JSON"));
     // Every name the entry takes is written beside it, for a reader of the file
-    CHECK(doc.at("mode").at("names") == json::array{"GEM_BINARY", "GEM_JSON"});
+    CHECK(doc.at("mode").at("names") == Json::array{"GEM_BINARY", "GEM_JSON"});
     std::filesystem::remove(cfg);
 
     serializationMode mode = serializationMode::GEM_JSON;
     GParserBuilder gpb;
     gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
-    auto load = [&gpb](std::string const &text) { gpb.loadFromDocument(json::parse(text)); };
+    auto const load = [&gpb](std::string const &text) { gpb.loadFromDocument(Json::parse(text)); };
 
     load(R"({ "mode": { "value": "GEM_BINARY" } })");
     CHECK(mode == serializationMode::GEM_BINARY);
@@ -2529,19 +2484,19 @@ TEST_CASE(
         "the mode"
     );
 
-    Argv by_name({"--mode=GEM_BINARY"});
+    CommandLine by_name({"--mode=GEM_BINARY"});
     gpb.parseCommandLine(by_name.argc(), by_name.argv());
     CHECK(mode == serializationMode::GEM_BINARY);
-    Argv by_number({"--mode", "4"});
+    CommandLine by_number({"--mode", "4"});
     gpb.parseCommandLine(by_number.argc(), by_number.argv());
     CHECK(mode == serializationMode::GEM_JSON);
-    Argv defaulted({});
+    CommandLine defaulted({});
     gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
     CHECK(mode == serializationMode::GEM_JSON);
 
     for(std::string const bad : {"GEM_JSN", "2", "PICKLE"}) {
         CAPTURE(bad);
-        Argv wrong({"--mode=" + bad});
+        CommandLine wrong({"--mode=" + bad});
         try {
             gpb.parseCommandLine(wrong.argc(), wrong.argv());
             FAIL("a value that is no name was accepted");
@@ -2556,8 +2511,7 @@ TEST_CASE(
                 )
             );
             CHECK(
-                (std::string(e.what()).find("did you mean GEM_JSON?") != std::string::npos) ==
-                (bad == "GEM_JSN")
+                std::string_view(e.what()).contains("did you mean GEM_JSON?") == (bad == "GEM_JSN")
             );
             // The help names the default by its name and lists the names
             CHECK_THAT(e.usage(), ContainsSubstring("(=GEM_JSON)"));

@@ -236,7 +236,7 @@ inline std::pair<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>, std::string>
     const boost::asio::any_io_executor &executor
 ) {
     using result_type = std::pair<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>, std::string>;
-    auto promise = std::make_shared<std::promise<result_type>>();
+    const auto promise = std::make_shared<std::promise<result_type>>();
     auto future = promise->get_future();
     connector.connect(
         executor,
@@ -343,6 +343,8 @@ private:
         if(port != 0) {
             command += " " + std::to_string(port);
         }
+        // The broker is driven by its shell script; the tests start and stop it from one thread.
+        // NOLINTNEXTLINE(bugprone-command-processor,concurrency-mt-unsafe)
         return std::system((command + " > /dev/null 2>&1").c_str());
     }
 

@@ -144,31 +144,32 @@ TEST_CASE(
 
     std::atomic<int> inside{0};          // handlers running at this moment
     std::atomic<bool> overlapped{false}; // two handlers ran at the same time
-    std::vector<std::size_t> last(
-        N_POSTERS,
-        0
-    );                         // per poster: the number of its last handler; strand only
+    // Per poster: the number of its last handler (strand only)
+    std::vector<std::size_t> last(N_POSTERS, 0);
     bool out_of_order = false; // strand only
     GCompletionLatch done(N_POSTERS * N_PER_POSTER);
+
+    // Handler i of poster p
+    auto const handle = [&](std::size_t p, std::size_t i) {
+        if(inside.fetch_add(1) != 0) {
+            overlapped = true;
+        }
+        // Unsynchronised on purpose: the strand is what makes this safe (TSan sees it)
+        if(last[p] + 1 != i) {
+            out_of_order = true;
+        }
+        last[p] = i;
+        std::this_thread::yield(); // widen the window in which an overlap would show
+        inside.fetch_sub(1);
+        done.count_down();
+    };
 
     std::vector<std::jthread> posters;
     posters.reserve(N_POSTERS);
     for(std::size_t p = 0; p < N_POSTERS; ++p) {
         posters.emplace_back([&, p] {
             for(std::size_t i = 1; i <= N_PER_POSTER; ++i) {
-                boost::asio::post(strand, [&, p, i] {
-                    if(inside.fetch_add(1) != 0) {
-                        overlapped = true;
-                    }
-                    // Unsynchronised on purpose: the strand is what makes this safe (TSan sees it)
-                    if(last[p] + 1 != i) {
-                        out_of_order = true;
-                    }
-                    last[p] = i;
-                    std::this_thread::yield(); // widen the window in which an overlap would show
-                    inside.fetch_sub(1);
-                    done.count_down();
-                });
+                boost::asio::post(strand, [&handle, p, i] { handle(p, i); });
             }
         });
     }
@@ -187,7 +188,7 @@ TEST_CASE(
     std::mutex m;
     std::vector<int> order;
     std::promise<void> finished;
-    auto finished_f = finished.get_future();
+    auto const finished_f = finished.get_future();
     boost::asio::post(strand, [&] {
         boost::asio::post(strand, [&] {
             {
@@ -214,7 +215,7 @@ TEST_CASE(
     auto pool = std::make_unique<GThreadPoolAsio>("test:asio", 1, ThreadElasticity::Fixed);
     std::promise<void> release;
     std::promise<void> blocking;
-    auto release_f = release.get_future().share();
+    auto const release_f = release.get_future().share();
     std::atomic<int> ran{0};
     // The only worker is held, so the handlers below stay queued
     boost::asio::post(*pool, [release_f, &blocking] {

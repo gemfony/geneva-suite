@@ -56,8 +56,8 @@ class PRoot : public GReflectiveInterfaceT<PRoot, GCommonInterfaceT<PRoot>> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("root_i_", self.root_i_),
-            make_member("root_s_", self.root_s_)
+            make_member("root_i_", self.root_i),
+            make_member("root_s_", self.root_s)
         );
     }
 
@@ -65,8 +65,8 @@ public:
     static constexpr std::string_view class_name = "PRoot";
     PRoot() = default;
 
-    int root_i_ = 0;
-    std::string root_s_;
+    int root_i = 0;
+    std::string root_s;
 
 protected:
 };
@@ -79,9 +79,9 @@ class PDerived : public GReflectiveInterfaceT<PDerived, PRoot> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("d_d_", self.d_d_),
-            make_member("d_v_", self.d_v_),
-            make_load_only_member("d_loadonly_", self.d_loadonly_)
+            make_member("d_d_", self.d_d),
+            make_member("d_v_", self.d_v),
+            make_load_only_member("d_loadonly_", self.d_loadonly)
         );
     }
 
@@ -89,9 +89,9 @@ public:
     static constexpr std::string_view class_name = "PDerived";
     PDerived() = default;
 
-    double d_d_ = 0.0;
-    std::vector<int> d_v_;
-    int d_loadonly_ = 0; ///< loaded/compared but NOT serialized (make_load_only_member)
+    double d_d = 0.0;
+    std::vector<int> d_v;
+    int d_loadonly = 0; ///< loaded/compared but NOT serialized (make_load_only_member)
 
 protected:
 };
@@ -100,7 +100,7 @@ template <typename oarchive_type, typename iarchive_type, typename T>
 T gem_roundtrip(const T &in) {
     oarchive_type oa;
     oa & in;
-    std::string encoded = oa.str();
+    std::string const encoded = oa.str();
 
     iarchive_type ia(encoded);
     T out;
@@ -117,20 +117,20 @@ TEST_CASE(
     "[common][archive][integration]"
 ) {
     PRoot a;
-    a.root_i_ = 7;
-    a.root_s_ = "root";
+    a.root_i = 7;
+    a.root_s = "root";
 
     SECTION("binary") {
         using namespace Gem::Weft;
         PRoot b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
-        CHECK(b.root_i_ == 7);
-        CHECK(b.root_s_ == "root");
+        CHECK(b.root_i == 7);
+        CHECK(b.root_s == "root");
     }
     SECTION("json") {
         using namespace Gem::Weft;
         PRoot b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
-        CHECK(b.root_i_ == 7);
-        CHECK(b.root_s_ == "root");
+        CHECK(b.root_i == 7);
+        CHECK(b.root_s == "root");
     }
 }
 
@@ -139,29 +139,29 @@ TEST_CASE(
     "[common][archive][integration]"
 ) {
     PDerived a;
-    a.root_i_ = 5; // inherited from PRoot -> travels via the gemfonyParent slice
-    a.root_s_ = "inherited";
-    a.d_d_ = 2.5;
-    a.d_v_ = {1, 2, 3};
-    a.d_loadonly_ = 99; // load-only -> must NOT be serialized
+    a.root_i = 5; // inherited from PRoot -> travels via the gemfonyParent slice
+    a.root_s = "inherited";
+    a.d_d = 2.5;
+    a.d_v = {1, 2, 3};
+    a.d_loadonly = 99; // load-only -> must NOT be serialized
 
     SECTION("binary") {
         using namespace Gem::Weft;
         PDerived b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
-        CHECK(b.root_i_ == 5); // parent slice survived
-        CHECK(b.root_s_ == "inherited");
-        CHECK(b.d_d_ == 2.5);
-        CHECK(b.d_v_ == std::vector<int>{1, 2, 3});
-        CHECK(b.d_loadonly_ == 0); // load-only skipped by serialize -> stays default
+        CHECK(b.root_i == 5); // parent slice survived
+        CHECK(b.root_s == "inherited");
+        CHECK(b.d_d == 2.5);
+        CHECK(b.d_v == std::vector<int>{1, 2, 3});
+        CHECK(b.d_loadonly == 0); // load-only skipped by serialize -> stays default
     }
     SECTION("json") {
         using namespace Gem::Weft;
         PDerived b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
-        CHECK(b.root_i_ == 5);
-        CHECK(b.root_s_ == "inherited");
-        CHECK(b.d_d_ == 2.5);
-        CHECK(b.d_v_ == std::vector<int>{1, 2, 3});
-        CHECK(b.d_loadonly_ == 0);
+        CHECK(b.root_i == 5);
+        CHECK(b.root_s == "inherited");
+        CHECK(b.d_d == 2.5);
+        CHECK(b.d_v == std::vector<int>{1, 2, 3});
+        CHECK(b.d_loadonly == 0);
     }
 }
 
@@ -171,8 +171,8 @@ TEST_CASE(
 ) {
     using namespace Gem::Weft;
     PDerived a;
-    a.root_i_ = 5;
-    a.d_d_ = 2.5;
+    a.root_i = 5;
+    a.d_d = 2.5;
 
     GJsonOArchive oa;
     oa & a;

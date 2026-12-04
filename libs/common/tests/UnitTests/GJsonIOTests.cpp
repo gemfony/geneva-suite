@@ -44,7 +44,7 @@
 #include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
-namespace json = boost::json;
+namespace Json = boost::json;
 
 namespace {
 using Gem::Common::Testing::scratchPath;
@@ -57,15 +57,15 @@ TEST_CASE(
     "prettyPrintJson: objects and arrays print one entry per line",
     "[common][json-io][pretty]"
 ) {
-    json::object obj;
-    obj["comment"] = json::array{"line one", "line two", "line three"};
+    Json::object obj;
+    obj["comment"] = Json::array{"line one", "line two", "line three"};
     obj["value"] = "42";
 
-    const std::string out = prettyPrintJson(json::value(std::move(obj)));
+    const std::string out = prettyPrintJson(Json::value(std::move(obj)));
 
     // Each comment element must be on its own line (hand-editing readability requirement).
-    CHECK(out.find("\"line one\"") != std::string::npos);
-    CHECK(out.find("\"line two\"") != std::string::npos);
+    CHECK(out.contains("\"line one\""));
+    CHECK(out.contains("\"line two\""));
     // The three comment strings appear on three distinct lines, in order.
     const auto p1 = out.find("line one");
     const auto p2 = out.find("line two");
@@ -78,12 +78,12 @@ TEST_CASE(
     // A newline separates consecutive comment elements.
     CHECK(out.find('\n', p1) < p2);
     // Four-space indentation is used for top-level members.
-    CHECK(out.find("\n    \"comment\"") != std::string::npos);
+    CHECK(out.contains("\n    \"comment\""));
 }
 
 TEST_CASE("prettyPrintJson: empty containers are compact", "[common][json-io][pretty]") {
-    CHECK(prettyPrintJson(json::value(json::object{})) == "{}");
-    CHECK(prettyPrintJson(json::value(json::array{})) == "[]");
+    CHECK(prettyPrintJson(Json::value(Json::object{})) == "{}");
+    CHECK(prettyPrintJson(Json::value(Json::array{})) == "[]");
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +93,7 @@ TEST_CASE(
     "parse/prettyPrint round-trip preserves structure and values",
     "[common][json-io][roundtrip]"
 ) {
-    json::value original = json::parse(R"({
+    Json::value original = Json::parse(R"({
         "name": "geneva",
         "nested": { "a": "1", "b": "2" },
         "vec": ["10", "20", "30"],
@@ -104,7 +104,7 @@ TEST_CASE(
     })");
 
     const std::string pretty = prettyPrintJson(original);
-    json::value reparsed = parseJsonString(pretty, "round-trip");
+    Json::value reparsed = parseJsonString(pretty, "round-trip");
 
     CHECK(reparsed == original);
 }
@@ -118,8 +118,8 @@ TEST_CASE(
     "multi-element array survives round-trip (no dup-key collapse)",
     "[common][json-io][roundtrip][regression]"
 ) {
-    json::value v = json::array{"1", "1", "1"};
-    json::value back = parseJsonString(prettyPrintJson(v), "vector");
+    Json::value v = Json::array{"1", "1", "1"};
+    Json::value back = parseJsonString(prettyPrintJson(v), "vector");
     REQUIRE(back.is_array());
     CHECK(back.get_array().size() == 3);
     CHECK(back == v);
@@ -129,7 +129,7 @@ TEST_CASE(
 // Parser leniency: comments and trailing commas are tolerated.
 
 TEST_CASE("parseJsonString: tolerates comments and trailing commas", "[common][json-io][lenient]") {
-    json::value v = parseJsonString(
+    Json::value v = parseJsonString(
         R"({
         // a line comment
         "a": "1",
@@ -154,7 +154,7 @@ TEST_CASE(
 
 TEST_CASE("writeJsonFile / parseJsonFile round-trip", "[common][json-io][file]") {
     const auto path = scratchPath("roundtrip.json");
-    json::value v = json::object{{"k", "v"}, {"list", json::array{"a", "b"}}};
+    Json::value v = Json::object{{"k", "v"}, {"list", Json::array{"a", "b"}}};
 
     writeJsonFile(path, v);
     CHECK(parseJsonFile(path) == v);
@@ -177,8 +177,8 @@ TEST_CASE(
     std::filesystem::create_directories(dir);
     auto const path = dir / "data.json";
 
-    writeJsonFile(path, json::object{{"long", std::string(1000, 'x')}});
-    json::value const v = json::object{{"k", 1}};
+    writeJsonFile(path, Json::object{{"long", std::string(1000, 'x')}});
+    Json::value const v = Json::object{{"k", 1}};
     writeJsonFile(path, v);
     CHECK(parseJsonFile(path) == v);
     CHECK(std::distance(std::filesystem::directory_iterator(dir), {}) == 1);
@@ -195,7 +195,7 @@ TEST_CASE("writeJsonFile: a failed write is a gem_exception", "[common][json-io]
     if(::geteuid() == 0) {
         SKIP("run as root: /dev is writable, and the file beside /dev/full would be created there");
     }
-    CHECK_THROWS_AS(writeJsonFile("/dev/full", json::object{{"k", "v"}}), gem_exception);
+    CHECK_THROWS_AS(writeJsonFile("/dev/full", Json::object{{"k", "v"}}), gem_exception);
 }
 
 TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][json-io][error]") {
@@ -210,8 +210,8 @@ TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][
 namespace {
 // A representative generated configuration: a scalar parameter, an array-valued parameter,
 // a parameter left at its default, and a nested group (mirroring touched_termination).
-json::value sampleConfig() {
-    return json::parse(R"({
+Json::value sampleConfig() {
+    return Json::parse(R"({
         "consumer": {
             "comment": ["The consumer to use"],
             "default": "stc",
@@ -247,21 +247,21 @@ TEST_CASE(
     "applyConfigOverrides: an override replaces only the value and keeps default and comment",
     "[common][json-io][override]"
 ) {
-    json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, json::parse(R"({ "consumer": "gpu" })"));
+    Json::value cfg = sampleConfig();
+    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "gpu" })"));
 
     auto const &node = cfg.get_object().at("consumer").get_object();
     CHECK(node.at("value").as_string() == "gpu");   // the override wins
     CHECK(node.at("default").as_string() == "stc"); // the code-owned default is untouched
-    CHECK(node.at("comment") == json::array{"The consumer to use"});
+    CHECK(node.at("comment") == Json::array{"The consumer to use"});
 }
 
 TEST_CASE(
     "applyConfigOverrides: a value's native type is preserved through the override",
     "[common][json-io][override]"
 ) {
-    json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, json::parse(R"({ "max_iterations": 10 })"));
+    Json::value cfg = sampleConfig();
+    applyConfigOverrides(cfg, Json::parse(R"({ "max_iterations": 10 })"));
 
     auto const &value = cfg.get_object().at("max_iterations").get_object().at("value");
     REQUIRE(value.is_int64()); // stays a number, not a string
@@ -272,8 +272,8 @@ TEST_CASE(
     "applyConfigOverrides: an array value is replaced wholesale",
     "[common][json-io][override]"
 ) {
-    json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, json::parse(R"({ "algo_config_files": ["x.json"] })"));
+    Json::value cfg = sampleConfig();
+    applyConfigOverrides(cfg, Json::parse(R"({ "algo_config_files": ["x.json"] })"));
 
     auto const &value = cfg.get_object().at("algo_config_files").get_object().at("value");
     REQUIRE(value.is_array());
@@ -282,8 +282,8 @@ TEST_CASE(
 }
 
 TEST_CASE("applyConfigOverrides: recurses into a group node", "[common][json-io][override]") {
-    json::value cfg = sampleConfig();
-    applyConfigOverrides(cfg, json::parse(R"({
+    Json::value cfg = sampleConfig();
+    applyConfigOverrides(cfg, Json::parse(R"({
         "touched_termination": { "terminate_on_file_modification": true }
     })"));
 
@@ -297,9 +297,9 @@ TEST_CASE(
     "applyConfigOverrides: parameters not named in the override are left untouched",
     "[common][json-io][override]"
 ) {
-    json::value cfg = sampleConfig();
-    json::value const before = cfg;
-    applyConfigOverrides(cfg, json::parse(R"({ "consumer": "gpu" })"));
+    Json::value cfg = sampleConfig();
+    Json::value const before = cfg;
+    applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "gpu" })"));
 
     CHECK(cfg.get_object().at("max_iterations") == before.get_object().at("max_iterations"));
     CHECK(cfg.get_object().at("algo_config_files") == before.get_object().at("algo_config_files"));
@@ -309,9 +309,9 @@ TEST_CASE(
     "applyConfigOverrides: an unknown parameter name throws (stale/mistyped override)",
     "[common][json-io][override][error]"
 ) {
-    json::value cfg = sampleConfig();
+    Json::value cfg = sampleConfig();
     CHECK_THROWS_AS(
-        applyConfigOverrides(cfg, json::parse(R"({ "no_such_param": 1 })")),
+        applyConfigOverrides(cfg, Json::parse(R"({ "no_such_param": 1 })")),
         gem_exception
     );
 }
@@ -320,10 +320,10 @@ TEST_CASE(
     "applyConfigOverrides: a shape mismatch against a group throws",
     "[common][json-io][override][error]"
 ) {
-    json::value cfg = sampleConfig();
+    Json::value cfg = sampleConfig();
     // touched_termination is a group; a scalar override cannot target it.
     CHECK_THROWS_AS(
-        applyConfigOverrides(cfg, json::parse(R"({ "touched_termination": 3 })")),
+        applyConfigOverrides(cfg, Json::parse(R"({ "touched_termination": 3 })")),
         gem_exception
     );
 }
@@ -332,6 +332,6 @@ TEST_CASE(
     "applyConfigOverrides: a non-object override document throws",
     "[common][json-io][override][error]"
 ) {
-    json::value cfg = sampleConfig();
-    CHECK_THROWS_AS(applyConfigOverrides(cfg, json::value(42)), gem_exception);
+    Json::value cfg = sampleConfig();
+    CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::value(42)), gem_exception);
 }

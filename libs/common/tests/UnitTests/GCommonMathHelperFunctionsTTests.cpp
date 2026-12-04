@@ -560,17 +560,17 @@ TEST_CASE(
     "Range checks: a check that passes allocates nothing even with a long caller name",
     "[common][math][rangeCaller]"
 ) {
-    constexpr const char *caller = "a caller name longer than the small-string buffer";
+    constexpr const char *CALLER = "a caller name longer than the small-string buffer";
     double d = 0.5;
     float f = 0.5F;
     bool complies = false;
 
     const std::size_t before = allocationControl().counted;
     allocationControl().counting = true;
-    Gem::Common::enforceRangeConstraint(d, 0., 1., caller);
-    Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, caller, true);
-    complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., caller);
-    Gem::Common::checkValueRange(5, 0, 10, false, false, false, caller);
+    Gem::Common::enforceRangeConstraint(d, 0., 1., CALLER);
+    Gem::Common::enforceRangeConstraint(f, 0.F, 1.F, CALLER, true);
+    complies = Gem::Common::checkRangeCompliance(0.5, 0., 1., CALLER);
+    Gem::Common::checkValueRange(5, 0, 10, false, false, false, CALLER);
     allocationControl().counting = false;
 
     CHECK(allocationControl().counted - before == 0);
@@ -596,16 +596,16 @@ TEST_CASE(
     double v = 0.5;
     const std::string named =
         message([&] { Gem::Common::enforceRangeConstraint(v, 1., 0., "the caller"); });
-    CHECK(named.find("[the caller] Lower boundary > upper boundary") != std::string::npos);
+    CHECK(named.contains("[the caller] Lower boundary > upper boundary"));
 
     const std::string unnamed = message([&] { Gem::Common::enforceRangeConstraint(v, 1., 0.); });
-    CHECK(unnamed.find("Lower boundary > upper boundary") != std::string::npos);
-    CHECK(unnamed.find("] Lower boundary") == std::string::npos);
+    CHECK(unnamed.contains("Lower boundary > upper boundary"));
+    CHECK(not unnamed.contains("] Lower boundary"));
 
     double nan = std::numeric_limits<double>::quiet_NaN();
     const std::string nan_named =
         message([&] { Gem::Common::enforceRangeConstraint(nan, 0., 1., "the caller"); });
-    CHECK(nan_named.find("[the caller] value NaN lies in no range") != std::string::npos);
+    CHECK(nan_named.contains("[the caller] value NaN lies in no range"));
 
     const std::string variable = message([&] {
         Gem::Common::checkValueRange(
@@ -618,7 +618,7 @@ TEST_CASE(
             "a long variable name, beyond SSO"
         );
     });
-    CHECK(variable.find("of variable a long variable name, beyond SSO") != std::string::npos);
+    CHECK(variable.contains("of variable a long variable name, beyond SSO"));
 }
 
 // --- getMinMax -----------------------------------------------------------
@@ -653,20 +653,20 @@ TEST_CASE(
 ) {
     using T = std::tuple<double, double>;
     std::vector<T> const v{{1., 10.}, {3., 2.}, {2., 8.}};
-    auto [minX, maxX, minY, maxY] = Gem::Common::getMinMax(v);
-    REQUIRE(minX == Approx(1.));
-    REQUIRE(maxX == Approx(3.));
-    REQUIRE(minY == Approx(2.));
-    REQUIRE(maxY == Approx(10.));
+    auto [min_x, max_x, min_y, max_y] = Gem::Common::getMinMax(v);
+    REQUIRE(min_x == Approx(1.));
+    REQUIRE(max_x == Approx(3.));
+    REQUIRE(min_y == Approx(2.));
+    REQUIRE(max_y == Approx(10.));
 }
 
 TEST_CASE("getMinMax 2D: one entry is both minimum and maximum", "[common][math][getMinMax]") {
     using T = std::tuple<double, double>;
-    auto [minX, maxX, minY, maxY] = Gem::Common::getMinMax(std::vector<T>{{1., 2.}});
-    REQUIRE(minX == 1.);
-    REQUIRE(maxX == 1.);
-    REQUIRE(minY == 2.);
-    REQUIRE(maxY == 2.);
+    auto [min_x, max_x, min_y, max_y] = Gem::Common::getMinMax(std::vector<T>{{1., 2.}});
+    REQUIRE(min_x == 1.);
+    REQUIRE(max_x == 1.);
+    REQUIRE(min_y == 2.);
+    REQUIRE(max_y == 2.);
 }
 
 TEST_CASE("getMinMax 2D: an empty vector throws", "[common][math][getMinMax]") {
@@ -680,13 +680,13 @@ TEST_CASE(
 ) {
     using T = std::tuple<double, double, double>;
     std::vector<T> const v{{1., 10., 100.}, {3., 2., 50.}, {2., 8., 200.}};
-    auto [minX, maxX, minY, maxY, minZ, maxZ] = Gem::Common::getMinMax(v);
-    REQUIRE(minX == Approx(1.));
-    REQUIRE(maxX == Approx(3.));
-    REQUIRE(minY == Approx(2.));
-    REQUIRE(maxY == Approx(10.));
-    REQUIRE(minZ == Approx(50.));
-    REQUIRE(maxZ == Approx(200.));
+    auto [min_x, max_x, min_y, max_y, min_z, max_z] = Gem::Common::getMinMax(v);
+    REQUIRE(min_x == Approx(1.));
+    REQUIRE(max_x == Approx(3.));
+    REQUIRE(min_y == Approx(2.));
+    REQUIRE(max_y == Approx(10.));
+    REQUIRE(min_z == Approx(50.));
+    REQUIRE(max_z == Approx(200.));
 }
 
 TEST_CASE(
@@ -695,15 +695,15 @@ TEST_CASE(
 ) {
     using T = std::tuple<double, double, double, double>;
     std::vector<T> const v{{1., 10., 100., 1000.}, {3., 2., 50., 500.}, {2., 8., 200., 2000.}};
-    auto [minX, maxX, minY, maxY, minZ, maxZ, minW, maxW] = Gem::Common::getMinMax(v);
-    REQUIRE(minX == Approx(1.));
-    REQUIRE(maxX == Approx(3.));
-    REQUIRE(minY == Approx(2.));
-    REQUIRE(maxY == Approx(10.));
-    REQUIRE(minZ == Approx(50.));
-    REQUIRE(maxZ == Approx(200.));
-    REQUIRE(minW == Approx(500.));
-    REQUIRE(maxW == Approx(2000.));
+    auto [min_x, max_x, min_y, max_y, min_z, max_z, min_w, max_w] = Gem::Common::getMinMax(v);
+    REQUIRE(min_x == Approx(1.));
+    REQUIRE(max_x == Approx(3.));
+    REQUIRE(min_y == Approx(2.));
+    REQUIRE(max_y == Approx(10.));
+    REQUIRE(min_z == Approx(50.));
+    REQUIRE(max_z == Approx(200.));
+    REQUIRE(min_w == Approx(500.));
+    REQUIRE(max_w == Approx(2000.));
 }
 
 // --- GMean ---------------------------------------------------------------
@@ -807,13 +807,13 @@ TEST_CASE(
 
 TEST_CASE("subtractVec: size mismatch throws", "[common][math][subtractVec]") {
     std::vector<double> a{1., 2.};
-    std::vector<double> b{3., 4., 5.};
+    std::vector<double> const b{3., 4., 5.};
     REQUIRE_THROWS_AS(Gem::Common::subtractVec(a, b), Gem::Common::gem_exception);
 }
 
 TEST_CASE("addVec: size mismatch throws", "[common][math][addVec]") {
     std::vector<double> a{1., 2.};
-    std::vector<double> b{3.};
+    std::vector<double> const b{3.};
     REQUIRE_THROWS_AS(Gem::Common::addVec(a, b), Gem::Common::gem_exception);
 }
 
@@ -833,7 +833,7 @@ TEST_CASE(
 TEST_CASE("multVecConst: multiply by 0 gives zero vector", "[common][math][multVecConst]") {
     std::vector<double> a{1., 2., 3.};
     Gem::Common::multVecConst(a, 0.);
-    for(auto v : a) {
+    for(auto const v : a) {
         REQUIRE(v == Approx(0.));
     }
 }
@@ -960,8 +960,8 @@ TEST_CASE(
     "getRatioError: carries the position and takes the ratio of ratioWithError()",
     "[common][math][getRatioError]"
 ) {
-    auto s = std::tuple<double, double, double, double>{2., 0.5, 6., 0.3};
-    auto p = std::tuple<double, double, double, double>{2., 0.5, 2., 0.1};
+    auto const s = std::tuple<double, double, double, double>{2., 0.5, 6., 0.3};
+    auto const p = std::tuple<double, double, double, double>{2., 0.5, 2., 0.1};
     auto [x, xe, ratio, err] = Gem::Common::getRatioError(s, p);
     auto [expected_ratio, expected_err] = Gem::Common::ratioWithError(6., 0.3, 2., 0.1);
     REQUIRE(x == Approx(2.));
@@ -971,14 +971,14 @@ TEST_CASE(
 }
 
 TEST_CASE("getRatioError: division by zero throws", "[common][math][getRatioError]") {
-    auto s = std::tuple<double, double, double, double>{1., 0., 4., 0.1};
-    auto p = std::tuple<double, double, double, double>{1., 0., 0., 0.1};
+    auto const s = std::tuple<double, double, double, double>{1., 0., 4., 0.1};
+    auto const p = std::tuple<double, double, double, double>{1., 0., 0., 0.1};
     REQUIRE_THROWS_AS(Gem::Common::getRatioError(s, p), Gem::Common::gem_exception);
 }
 
 TEST_CASE("getRatioError: different positions throw", "[common][math][getRatioError]") {
-    auto s = std::tuple<double, double, double, double>{1., 0., 4., 0.1};
-    auto p = std::tuple<double, double, double, double>{2., 0., 2., 0.1};
+    auto const s = std::tuple<double, double, double, double>{1., 0., 4., 0.1};
+    auto const p = std::tuple<double, double, double, double>{2., 0., 2., 0.1};
     REQUIRE_THROWS_AS(Gem::Common::getRatioError(s, p), Gem::Common::gem_exception);
 }
 
@@ -993,7 +993,7 @@ TEST_CASE("getRatioErrors: applies getRatioError element-wise", "[common][math][
     using T4 = std::tuple<double, double, double, double>;
     std::vector<T4> const sn{{1., 0., 4., 0.}, {1., 0., 4., 0.}};
     std::vector<T4> const pn{{1., 0., 2., 0.}, {1., 0., 2., 0.}};
-    auto result = Gem::Common::getRatioErrors(sn, pn);
+    auto const result = Gem::Common::getRatioErrors(sn, pn);
     REQUIRE(result.size() == 2);
     for(const auto &r : result) {
         REQUIRE(std::get<2>(r) == Approx(2.));

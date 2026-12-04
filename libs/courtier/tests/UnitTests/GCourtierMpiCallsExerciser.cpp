@@ -142,7 +142,7 @@ void neverReceived(GMPICalls &calls, MPI_Comm communicator) {
     MPI_Barrier(communicator);
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char *const *argv) {
     const bool never_received = argc > 1 && std::string(argv[1]) == "--never-received";
     // The environment initializes MPI; it is let go of before main returns.
     auto environment = Gem::Courtier::mpiEnvironment();

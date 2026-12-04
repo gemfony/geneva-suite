@@ -179,17 +179,17 @@ private:
  * connection and at most, the RESULTs that arrived, and the frames of other kinds a client sent.
  */
 struct ServerCounts {
-    std::atomic<std::size_t> maxUnanswered{0}; ///< The most PULLs without an answer, anywhere
-    std::atomic<std::size_t> nPulls{0};        ///< PULL frames received
-    std::atomic<std::size_t> nResults{0};      ///< RESULT frames received
-    std::atomic<std::size_t> nOther{0};        ///< Frames of any other kind received
-    std::atomic<std::size_t> nWork{0};         ///< WORK frames sent
-    std::atomic<std::size_t> overAnswered{0};  ///< WORKs sent beyond the PULLs received
+    std::atomic<std::size_t> max_unanswered{0}; ///< The most PULLs without an answer, anywhere
+    std::atomic<std::size_t> n_pulls{0};        ///< PULL frames received
+    std::atomic<std::size_t> n_results{0};      ///< RESULT frames received
+    std::atomic<std::size_t> n_other{0};        ///< Frames of any other kind received
+    std::atomic<std::size_t> n_work{0};         ///< WORK frames sent
+    std::atomic<std::size_t> over_answered{0};  ///< WORKs sent beyond the PULLs received
 
     /** @brief Notes the unanswered requests of one connection @param n Their number */
     void unanswered(std::size_t n) {
-        std::size_t seen = maxUnanswered.load();
-        while(n > seen && not maxUnanswered.compare_exchange_weak(seen, n)) {
+        std::size_t seen = max_unanswered.load();
+        while(n > seen && not max_unanswered.compare_exchange_weak(seen, n)) {
         }
     }
 };
@@ -220,11 +220,11 @@ public:
 
     /** @brief Installs counting handlers around @p handlers on the wrapped end */
     void start(GPeerHandlers handlers) override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         if(not inner) {
             return;
         }
-        auto self = this->shared_from_this();
+        const auto self = this->shared_from_this();
         inner->start(
             GPeerHandlers{
                 .onOpen = std::move(handlers.onOpen),
@@ -234,14 +234,14 @@ public:
                         const GFrameKind kind = kindOf(message);
                         if(kind == GFrameKind::PULL) {
                             ++self->requests_;
-                            self->counts_->nPulls.fetch_add(1);
+                            self->counts_->n_pulls.fetch_add(1);
                             self->counts_->unanswered(self->requests_ - self->answers_);
                         }
                         else if(kind == GFrameKind::RESULT) {
-                            self->counts_->nResults.fetch_add(1);
+                            self->counts_->n_results.fetch_add(1);
                         }
                         else {
-                            self->counts_->nOther.fetch_add(1);
+                            self->counts_->n_other.fetch_add(1);
                         }
                         on_message(std::move(message));
                     },
@@ -255,23 +255,23 @@ public:
         if(kind == GFrameKind::WORK) {
             ++answers_;
             if(answers_ > requests_) {
-                counts_->overAnswered.fetch_add(1);
+                counts_->over_answered.fetch_add(1);
             }
-            counts_->nWork.fetch_add(1);
+            counts_->n_work.fetch_add(1);
         }
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
     /** @brief Forwards @param how See GPeerI */
     void close(GPeerClose how) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->close(how);
         }
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->abort();
         }
     }
@@ -339,16 +339,16 @@ private:
 /** @brief Evaluations as a client's item processor sees them: per item, at the same time, in all */
 struct Evaluations {
     std::mutex mutex;
-    std::map<std::size_t, std::size_t> perItem; ///< Item number -> how often it was evaluated
-    std::size_t now = 0;                        ///< Evaluated at this moment
-    std::size_t most = 0;                       ///< The most at the same time
-    std::atomic<std::size_t> total{0};          ///< All evaluations
+    std::map<std::size_t, std::size_t> per_item; ///< Item number -> how often it was evaluated
+    std::size_t now = 0;                         ///< Evaluated at this moment
+    std::size_t most = 0;                        ///< The most at the same time
+    std::atomic<std::size_t> total{0};           ///< All evaluations
 
     /** @brief @param item The item's number @return How often it was evaluated */
     std::size_t of(std::size_t item) {
         const std::scoped_lock lock(mutex);
-        auto it = perItem.find(item);
-        return it == perItem.end() ? 0 : it->second;
+        const auto it = per_item.find(item);
+        return it == per_item.end() ? 0 : it->second;
     }
     /** @brief @return The most evaluations at the same time */
     std::size_t mostAtOnce() {
@@ -368,7 +368,7 @@ Gem::Courtier::GItemProcessorT<GFaultyContainer> countingProcessor(
     return [evaluations, duration](GFaultyContainer &item) {
         {
             const std::scoped_lock lock(evaluations->mutex);
-            ++evaluations->perItem[item.get_stored_number()];
+            ++evaluations->per_item[item.get_stored_number()];
             ++evaluations->now;
             evaluations->most = std::max(evaluations->most, evaluations->now);
         }
@@ -420,14 +420,14 @@ public:
         const std::shared_ptr<Evaluations> &evaluations,
         std::chrono::milliseconds duration,
         const std::shared_ptr<GInProcessPeerWatch> &watch,
-        setup_type setup
+        const setup_type &setup
     ) {
         return this->client(
             std::make_unique<GInProcessConnector>(route_, true, watch),
             std::move(options),
             evaluations,
             duration,
-            std::move(setup)
+            setup
         );
     }
 
@@ -446,12 +446,12 @@ public:
         GPeerClientOptions options,
         const std::shared_ptr<Evaluations> &evaluations,
         std::chrono::milliseconds duration,
-        setup_type setup
+        const setup_type &setup
     ) {
         auto client = std::make_shared<client_type>(std::move(connector), std::move(options));
         client->setItemProcessor(countingProcessor(evaluations, duration));
         setup(*client);
-        auto &done = done_.emplace_back(std::make_shared<std::atomic<bool>>(false));
+        const auto &done = done_.emplace_back(std::make_shared<std::atomic<bool>>(false));
         threads_.emplace_back([client, done] {
             client->run();
             done->store(true);
@@ -533,9 +533,9 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     constexpr std::uint32_t LIMIT = 3;
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "limited client", .mode = BIN, .prefetchDepth = 1},
         evaluations,
         20ms,
@@ -546,8 +546,8 @@ TEST_CASE(
     REQUIRE(world.runBatch(items));
     REQUIRE(eventually([&] { return world.clientsDone(); }));
     CHECK(evaluations->total.load() == LIMIT);
-    CHECK(world.counts().nResults.load() == LIMIT);
-    CHECK(world.counts().nOther.load() == 0);
+    CHECK(world.counts().n_results.load() == LIMIT);
+    CHECK(world.counts().n_other.load() == 0);
     CHECK(client->connectionEnd() == GPeerEnd::CLOSED_HERE);
 }
 
@@ -564,7 +564,7 @@ TEST_CASE(
     auto items = makeBatch(2);
     {
         World world;
-        auto client = world.client(
+        const auto client = world.client(
             GPeerClientOptions{
                 .name = "holding client",
                 .mode = BIN,
@@ -591,7 +591,7 @@ TEST_CASE(
         });
         // One item is evaluated, the other held (or still being decoded): the run ends now.
         REQUIRE(eventually([&] { return evaluations->total.load() == 1; }));
-        REQUIRE(eventually([&] { return world.counts().nWork.load() == 2; }));
+        REQUIRE(eventually([&] { return world.counts().n_work.load() == 2; }));
         std::this_thread::sleep_for(50ms);
         world.shell().stopServer();
         batch.get();
@@ -610,7 +610,7 @@ TEST_CASE(
     "GPeerClientT: the parallel evaluations bound the evaluations and the item processor does them",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
     world.client(
         GPeerClientOptions{
@@ -638,16 +638,18 @@ TEST_CASE(
 namespace {
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<std::size_t> decodesStarted{0};   ///< Work items whose decoding has begun
-std::atomic<std::size_t> decodesDone{0};      ///< Work items decoded
-std::atomic<int> decodeMs{0};                 ///< How long decoding a work item takes
-std::atomic<bool> firstWaitsForSecond{false}; ///< The first evaluation waits for the second decode
-std::atomic<bool> decodedMeanwhile{
+std::atomic<std::size_t> decodes_started{0}; ///< Work items whose decoding has begun
+std::atomic<std::size_t> decodes_done{0};    ///< Work items decoded
+std::atomic<int> decode_delay_ms{0};         ///< How long decoding a work item takes
+std::atomic<bool> first_waits_for_second{
+    false
+}; ///< The first evaluation waits for the second decode
+std::atomic<bool> decoded_meanwhile{
     false
 }; ///< The second item was decoded during the first evaluation
-std::atomic<std::size_t> evaluatingNow{0};  ///< Evaluations in progress
-std::atomic<std::size_t> evaluatingMost{0}; ///< The most evaluations at the same time
-std::atomic<std::size_t> nEvaluated{0};     ///< Evaluations begun
+std::atomic<std::size_t> evaluating_now{0};  ///< Evaluations in progress
+std::atomic<std::size_t> evaluating_most{0}; ///< The most evaluations at the same time
+std::atomic<std::size_t> n_evaluated{0};     ///< Evaluations begun
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
@@ -655,14 +657,14 @@ std::atomic<std::size_t> nEvaluated{0};     ///< Evaluations begun
  * @param first_waits Whether the first evaluation waits for the second decode
  */
 void resetWatch(int decode_ms, bool first_waits) {
-    decodesStarted.store(0);
-    decodesDone.store(0);
-    decodeMs.store(decode_ms);
-    firstWaitsForSecond.store(first_waits);
-    decodedMeanwhile.store(false);
-    evaluatingNow.store(0);
-    evaluatingMost.store(0);
-    nEvaluated.store(0);
+    decodes_started.store(0);
+    decodes_done.store(0);
+    decode_delay_ms.store(decode_ms);
+    first_waits_for_second.store(first_waits);
+    decoded_meanwhile.store(false);
+    evaluating_now.store(0);
+    evaluating_most.store(0);
+    n_evaluated.store(0);
 }
 
 /** @brief A work item that records its decoding on the client and its evaluations */
@@ -678,9 +680,9 @@ class GWatchedItem final : public Gem::Courtier::GProcessingContainerT<GWatchedI
         );
         if constexpr(not Gem::Common::archive_is_saving_v<archive_type>) {
             if(this->is_due_for_processing()) { // a work item, on the client
-                decodesStarted.fetch_add(1);
-                std::this_thread::sleep_for(std::chrono::milliseconds(decodeMs.load()));
-                decodesDone.fetch_add(1);
+                decodes_started.fetch_add(1);
+                std::this_thread::sleep_for(std::chrono::milliseconds(decode_delay_ms.load()));
+                decodes_done.fetch_add(1);
             }
         }
     }
@@ -694,19 +696,19 @@ public:
 private:
     /** @brief Counts; the first evaluation may wait for the second item to be decoded */
     void process_([[maybe_unused]] const std::vector<bool> &res_vec) override {
-        const std::size_t now = evaluatingNow.fetch_add(1) + 1;
-        std::size_t most = evaluatingMost.load();
-        while(now > most && not evaluatingMost.compare_exchange_weak(most, now)) {
+        const std::size_t now = evaluating_now.fetch_add(1) + 1;
+        std::size_t most = evaluating_most.load();
+        while(now > most && not evaluating_most.compare_exchange_weak(most, now)) {
         }
-        if(nEvaluated.fetch_add(1) == 0 && firstWaitsForSecond.load()) {
-            decodedMeanwhile.store(
-                eventually([] { return decodesDone.load() >= 2; }, std::chrono::milliseconds(1000))
+        if(n_evaluated.fetch_add(1) == 0 && first_waits_for_second.load()) {
+            decoded_meanwhile.store(
+                eventually([] { return decodes_done.load() >= 2; }, std::chrono::milliseconds(1000))
             );
         }
         else {
             std::this_thread::sleep_for(50ms);
         }
-        evaluatingNow.fetch_sub(1);
+        evaluating_now.fetch_sub(1);
     }
 };
 
@@ -801,20 +803,20 @@ TEST_CASE(
         WatchWorld<GWatchedItem> world;
         auto batch = world.submit(2);
         // The first item is decoded and evaluated; the second is being decoded: the run ends now.
-        REQUIRE(eventually([] { return decodesStarted.load() == 2; }));
-        REQUIRE(decodesDone.load() == 1);
+        REQUIRE(eventually([] { return decodes_started.load() == 2; }));
+        REQUIRE(decodes_done.load() == 1);
         world.shell().stopServer();
         batch.get();
     }
-    CHECK(decodesDone.load() == 2);
-    CHECK(nEvaluated.load() == 1);
+    CHECK(decodes_done.load() == 2);
+    CHECK(n_evaluated.load() == 1);
 }
 
 namespace {
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<int> poisonedLoadsLeft{0}; ///< How many loads of a poisoned item still fail
-std::atomic<int> failedLoads{0};       ///< Loads of a work item that failed, for whatever reason
+std::atomic<int> poisoned_loads_left{0}; ///< How many loads of a poisoned item still fail
+std::atomic<int> failed_loads{0};        ///< Loads of a work item that failed, for whatever reason
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
@@ -835,8 +837,8 @@ class GLayoutItem final : public Gem::Courtier::GProcessingContainerT<GLayoutIte
         );
         archive_named(ar, "poisoned_", poisoned_);
         if constexpr(not Gem::Common::archive_is_saving_v<archive_type>) {
-            if(poisoned_ && poisonedLoadsLeft.fetch_sub(1) > 0) {
-                failedLoads.fetch_add(1);
+            if(poisoned_ && poisoned_loads_left.fetch_sub(1) > 0) {
+                failed_loads.fetch_add(1);
                 throw std::runtime_error("this test makes the first load of the item fail");
             }
         }
@@ -871,7 +873,7 @@ class GLayoutItem final : public Gem::Courtier::GProcessingContainerT<GLayoutIte
         }
         if constexpr(not Gem::Common::archive_is_saving_v<archive_type>) {
             if(ctx == nullptr || ctx->registry == nullptr || not ctx->registry->get(id, layout_)) {
-                failedLoads.fetch_add(1);
+                failed_loads.fetch_add(1);
                 throw std::runtime_error(
                     "the layout is referenced by an id the client does not know"
                 );
@@ -907,8 +909,8 @@ TEST_CASE(
     "GPeerClientT: an item the client cannot load comes back and the next brings its blob",
     "[courtier][peer][client]"
 ) {
-    poisonedLoadsLeft.store(1);
-    failedLoads.store(0);
+    poisoned_loads_left.store(1);
+    failed_loads.store(0);
     bool done = false;
     {
         WatchWorld<GLayoutItem> world(
@@ -922,7 +924,7 @@ TEST_CASE(
         batch.get();
     }
     CHECK(done);
-    CHECK(failedLoads.load() == 1);
+    CHECK(failed_loads.load() == 1);
 }
 
 namespace {
@@ -942,7 +944,7 @@ struct ArmedSaveFaults {
 };
 
 /** @brief @param mode How item 0 fails @return Item 0, which fails so, and item 1, which does not */
-std::vector<std::unique_ptr<GFaultyContainer>> oneBadOneGood(Gem::Courtier::fault_mode mode) {
+std::vector<std::unique_ptr<GFaultyContainer>> oneBadOneGood(Gem::Courtier::FaultMode mode) {
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.push_back(std::make_unique<GFaultyContainer>(0, mode));
     items.push_back(std::make_unique<GFaultyContainer>(1));
@@ -960,7 +962,7 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     const ArmedSaveFaults armed;
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
     world.client(
         GPeerClientOptions{.name = "client", .mode = BIN, .prefetchDepth = 2},
@@ -969,11 +971,11 @@ TEST_CASE(
         nullptr,
         AS_IS
     );
-    auto items = oneBadOneGood(Gem::Courtier::fault_mode::THROW_SAVING);
+    auto items = oneBadOneGood(Gem::Courtier::FaultMode::THROW_SAVING);
     REQUIRE(world.runBatch(items));
     CHECK(evaluations->of(0) == 0);
     CHECK(evaluations->of(1) == 1);
-    CHECK(world.counts().nWork.load() == 1);
+    CHECK(world.counts().n_work.load() == 1);
     CHECK(world.shell().requeuedCount() == 0);
     REQUIRE(items[0] != nullptr);
     CHECK(items[0]->get_stored_number() == 1); // the failed slot holds a clone of the good item
@@ -988,20 +990,20 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     const ArmedSaveFaults armed;
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "client", .mode = BIN, .prefetchDepth = 1},
         evaluations,
         5ms,
         nullptr,
         AS_IS
     );
-    auto items = oneBadOneGood(Gem::Courtier::fault_mode::THROW_SAVING_RESULT);
+    auto items = oneBadOneGood(Gem::Courtier::FaultMode::THROW_SAVING_RESULT);
     REQUIRE(world.runBatch(items));
     CHECK(evaluations->of(0) == 1);
     CHECK(evaluations->of(1) == 1);
-    CHECK(world.counts().nWork.load() == 2);
+    CHECK(world.counts().n_work.load() == 2);
     CHECK(world.shell().requeuedCount() == 0);
     CHECK_FALSE(world.clientsDone());
     REQUIRE(items[0] != nullptr);
@@ -1020,8 +1022,8 @@ TEST_CASE(
     "GPeerClientT: at its item limit a client starts nothing new and sends what it evaluates",
     "[courtier][peer][client]"
 ) {
-    auto limited = std::make_shared<Evaluations>();
-    auto other = std::make_shared<Evaluations>();
+    const auto limited = std::make_shared<Evaluations>();
+    const auto other = std::make_shared<Evaluations>();
     World world;
     world.client(
         GPeerClientOptions{
@@ -1041,7 +1043,7 @@ TEST_CASE(
     // The client's close follows its last RESULT on the connection, and the server's end reads in
     // order: once the client's session has left the shell, every RESULT it sent has been counted.
     const bool limited_closed = eventually([&] { return world.shell().getNActiveSessions() == 0; });
-    const std::size_t n_results = world.counts().nResults.load();
+    const std::size_t n_results = world.counts().n_results.load();
     world.client(
         GPeerClientOptions{.name = "other client", .mode = BIN},
         other,
@@ -1105,13 +1107,13 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     auto connector = std::make_unique<NeverConnector>();
-    auto cancels = connector->cancels();
-    auto client = std::make_shared<client_type>(
+    const auto cancels = connector->cancels();
+    const auto client = std::make_shared<client_type>(
         std::move(connector),
         GPeerClientOptions{.name = "connecting client", .mode = BIN}
     );
     auto done = std::make_shared<std::atomic<bool>>(false);
-    std::jthread runner([client, done] {
+    const std::jthread runner([client, done] {
         client->run();
         done->store(true);
     });
@@ -1168,8 +1170,8 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     auto connector = std::make_unique<NeverConnector>();
-    auto cancels = connector->cancels();
-    auto client = std::make_shared<client_type>(
+    const auto cancels = connector->cancels();
+    const auto client = std::make_shared<client_type>(
         std::move(connector),
         GPeerClientOptions{.name = "limited client", .mode = BIN, .firstContactLimit = 1s}
     );
@@ -1191,7 +1193,7 @@ TEST_CASE(
     "GPeerClientT: a client started before its server connects once the server is there",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
     world.route().clear(); // connects are refused
     world.client(
@@ -1214,10 +1216,10 @@ TEST_CASE(
     "GPeerClientT: a client that reaches no server ends at its first-contact limit",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
     world.route().clear();
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "limited client", .mode = BIN, .firstContactLimit = 1s},
         evaluations,
         1ms,
@@ -1232,9 +1234,9 @@ TEST_CASE(
     "GPeerClientT: an open connection without work is not held against the first-contact limit",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "parked client", .mode = BIN, .firstContactLimit = 1s},
         evaluations,
         1ms,
@@ -1278,7 +1280,7 @@ gatedProcessor(const std::shared_ptr<Evaluations> &evaluations, const std::share
     return [evaluations, gate](GFaultyContainer &item) {
         {
             const std::scoped_lock lock(evaluations->mutex);
-            ++evaluations->perItem[item.get_stored_number()];
+            ++evaluations->per_item[item.get_stored_number()];
         }
         evaluations->total.fetch_add(1);
         gate->waiting.fetch_add(1);
@@ -1314,7 +1316,7 @@ public:
                 GPeerHandlers{
                     .onOpen =
                         [weak, how] {
-                            if(auto end = weak.lock(); end && how == GPeerClose::ERROR) {
+                            if(const auto end = weak.lock(); end && how == GPeerClose::ERROR) {
                                 end->send(
                                     Gem::Courtier::Consumers::makeMessage(
                                         Gem::Courtier::buildHello<GFaultyContainer>(BIN, 0ms)
@@ -1325,7 +1327,7 @@ public:
                     .onMessage =
                         // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
                     [weak, how](std::string &&) {
-                        if(auto end = weak.lock(); end && how == GPeerClose::ERROR) {
+                        if(const auto end = weak.lock(); end && how == GPeerClose::ERROR) {
                             end->close(GPeerClose::ERROR);
                         }
                     },
@@ -1373,9 +1375,9 @@ TEST_CASE(
     "GPeerClientT: a result finished while there is no connection is delivered once",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     auto gate = std::make_shared<Gate>();
-    auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
     World world;
     auto client = world.client(
         GPeerClientOptions{.name = "losing client", .mode = BIN},
@@ -1411,10 +1413,10 @@ TEST_CASE(
     "GPeerClientT: a parked client at depth 1 works after a loss",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
-    auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "parked client", .mode = BIN},
         evaluations,
         1ms,
@@ -1439,7 +1441,7 @@ TEST_CASE(
     "GPeerClientT: a connection the server closes with ERROR is a loss",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     const DroppingServer erring(GPeerClose::ERROR);
     World world;
     world.route().set(erring.listener());
@@ -1467,11 +1469,11 @@ TEST_CASE(
     "GPeerClientT: a server that drops every connection at once does not keep a client",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
-    auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
     const DroppingServer dropping;
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "limited client", .mode = BIN, .reconnectLimit = 3s},
         evaluations,
         1ms,
@@ -1502,10 +1504,10 @@ TEST_CASE(
     "GPeerClientT: the reconnect limit counts from the end of the connection",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
-    auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
     World world;
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "patient client", .mode = BIN, .reconnectLimit = 1500ms},
         evaluations,
         1ms,
@@ -1530,15 +1532,15 @@ TEST_CASE(
 namespace {
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<std::size_t> gatedDecodes{0};   ///< Work items whose decoding on a client has begun
-std::atomic<std::size_t> heldDecode{1};     ///< Which decode waits (0: the first)
-std::atomic<bool> decodeHeld{false};        ///< That decode waits while this is set
-std::atomic<bool> decodeWaits{false};       ///< That decode has begun to wait
-std::atomic<std::size_t> processedSaves{0}; ///< Encodings of an evaluated item so far
+std::atomic<std::size_t> gated_decodes{0};   ///< Work items whose decoding on a client has begun
+std::atomic<std::size_t> held_decode{1};     ///< Which decode waits (0: the first)
+std::atomic<bool> decode_held{false};        ///< That decode waits while this is set
+std::atomic<bool> decode_waits{false};       ///< That decode has begun to wait
+std::atomic<std::size_t> processed_saves{0}; ///< Encodings of an evaluated item so far
 /// Which encoding of an evaluated item waits (0: the first); none by default
-std::atomic<std::size_t> heldSave{std::numeric_limits<std::size_t>::max()};
-std::atomic<bool> saveHeld{false};  ///< That encoding waits while this is set
-std::atomic<bool> saveWaits{false}; ///< That encoding has begun to wait
+std::atomic<std::size_t> held_save{std::numeric_limits<std::size_t>::max()};
+std::atomic<bool> save_held{false};  ///< That encoding waits while this is set
+std::atomic<bool> save_waits{false}; ///< That encoding has begun to wait
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
@@ -1558,15 +1560,18 @@ class GHeldDecodeItem final : public Gem::Courtier::GProcessingContainerT<GHeldD
             *this
         );
         if constexpr(Gem::Common::archive_is_saving_v<archive_type>) {
-            if(this->is_processed() && processedSaves.fetch_add(1) == heldSave.load()) {
-                saveWaits.store(true);
-                eventually([] { return not saveHeld.load(); }, std::chrono::milliseconds(10'000));
+            if(this->is_processed() && processed_saves.fetch_add(1) == held_save.load()) {
+                save_waits.store(true);
+                eventually([] { return not save_held.load(); }, std::chrono::milliseconds(10'000));
             }
         }
         else {
-            if(this->is_due_for_processing() && gatedDecodes.fetch_add(1) == heldDecode.load()) {
-                decodeWaits.store(true);
-                eventually([] { return not decodeHeld.load(); }, std::chrono::milliseconds(10'000));
+            if(this->is_due_for_processing() && gated_decodes.fetch_add(1) == held_decode.load()) {
+                decode_waits.store(true);
+                eventually(
+                    [] { return not decode_held.load(); },
+                    std::chrono::milliseconds(10'000)
+                );
             }
         }
     }
@@ -1607,14 +1612,14 @@ public:
 private:
     /** @brief Nothing held, nothing counted */
     static void reset() {
-        gatedDecodes.store(0);
-        heldDecode.store(std::numeric_limits<std::size_t>::max());
-        decodeHeld.store(false);
-        decodeWaits.store(false);
-        processedSaves.store(0);
-        heldSave.store(std::numeric_limits<std::size_t>::max());
-        saveHeld.store(false);
-        saveWaits.store(false);
+        gated_decodes.store(0);
+        held_decode.store(std::numeric_limits<std::size_t>::max());
+        decode_held.store(false);
+        decode_waits.store(false);
+        processed_saves.store(0);
+        held_save.store(std::numeric_limits<std::size_t>::max());
+        save_held.store(false);
+        save_waits.store(false);
     }
 };
 
@@ -1631,19 +1636,19 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     const HeldStateReset held_state;
-    heldDecode.store(3); // the second item of the second batch
-    decodeHeld.store(true);
+    held_decode.store(3); // the second item of the second batch
+    decode_held.store(true);
     using held_client_type = Gem::Courtier::Consumers::GPeerClientT<GHeldDecodeItem>;
     auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    auto watch = std::make_shared<GInProcessPeerWatch>();
-    const auto makeItems = [] {
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto make_items = [] {
         std::vector<std::unique_ptr<GHeldDecodeItem>> items;
         items.push_back(std::make_unique<GHeldDecodeItem>());
         items.push_back(std::make_unique<GHeldDecodeItem>());
         return items;
     };
-    auto first = makeItems();
-    auto second = makeItems();
+    auto first = make_items();
+    auto second = make_items();
     std::shared_ptr<held_client_type> client;
     bool done = false;
     {
@@ -1673,13 +1678,13 @@ TEST_CASE(
                 Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
             );
         });
-        REQUIRE(eventually([] { return decodeWaits.load(); }));
+        REQUIRE(eventually([] { return decode_waits.load(); }));
         watch->last()->sever(); // the second loss, while an answer of it is decoded
         REQUIRE(eventually([&] { return client->losses() == 2; }));
         // The halt poll looks at the limits while the decode is held
         std::this_thread::sleep_for(Gem::Courtier::GCLIENTHALTPOLLINTERVAL + 500ms);
         CHECK_FALSE(client->terminalErrorFlagged());
-        decodeHeld.store(false);
+        decode_held.store(false);
 
         done = batch.wait_for(PATIENCE) == std::future_status::ready;
         if(not done) {
@@ -1766,7 +1771,7 @@ public:
         state->held = false;
         if(state->waiting && state->done) {
             state->waiting = false;
-            boost::asio::post(state->executor, [done = std::move(state->done)]() mutable {
+            boost::asio::post(state->executor, [done = std::move(state->done)] mutable {
                 done(nullptr, "the server refuses");
             });
         }
@@ -1808,7 +1813,7 @@ public:
      * owned, GPeerI.hpp rule 4) @param handlers See GPeerI
      */
     void start(GPeerHandlers handlers) override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         if(not inner) {
             return;
         }
@@ -1831,19 +1836,19 @@ public:
                 Gem::Courtier::Consumers::makeMessage(Gem::Courtier::wireEncode(bad, nullptr, BIN));
             corrupted_->store(true);
         }
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
     /** @brief Forwards @param how See GPeerI */
     void close(GPeerClose how) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->close(how);
         }
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->abort();
         }
     }
@@ -2050,7 +2055,7 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     const HeldStateReset held_state;
-    auto permits = std::make_shared<std::counting_semaphore<4>>(0);
+    const auto permits = std::make_shared<std::counting_semaphore<4>>(0);
     auto started = std::make_shared<std::atomic<int>>(0);
     {
         HeldWorld world(
@@ -2117,10 +2122,10 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     const bool server_close_out_first = GENERATE(true, false);
-    auto evaluations = std::make_shared<Evaluations>();
-    auto second = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
+    const auto second = std::make_shared<Evaluations>();
     auto gate = std::make_shared<Gate>();
-    auto watch = std::make_shared<GInProcessPeerWatch>();
+    const auto watch = std::make_shared<GInProcessPeerWatch>();
     auto client_close_out = std::make_shared<std::atomic<bool>>(false);
     watch->setOnMade([client_close_out](GInProcessPeer &end) {
         end.setTransmitHook([client_close_out](std::string_view payload) {
@@ -2135,7 +2140,7 @@ TEST_CASE(
     bool batch_done = false;
     {
         World world;
-        auto client = world.client(
+        const auto client = world.client(
             GPeerClientOptions{.name = "halting client", .mode = BIN},
             evaluations,
             0ms,
@@ -2150,7 +2155,7 @@ TEST_CASE(
         // The strand of the server's end is held: what the client sends waits there, and so does
         // the server's own close, in the order of the calls.
         const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-        boost::asio::post(server_end->executor(), [held = release]() { held->wait_for(PATIENCE); });
+        boost::asio::post(server_end->executor(), [held = release] { held->wait_for(PATIENCE); });
         if(server_close_out_first) {
             server_end->close(GPeerClose::ERROR); // goes out before the result arrives
         }
@@ -2188,7 +2193,7 @@ namespace {
 
 /** @brief What a LateWorkPeer shares with the test */
 struct LateWork {
-    std::atomic<std::size_t> nWork{0};  ///< WORK frames that reached the end
+    std::atomic<std::size_t> n_work{0}; ///< WORK frames that reached the end
     std::atomic<bool> held{false};      ///< The second WORK frame is held back
     std::atomic<bool> delivered{false}; ///< ... and was handed to the client after its close()
 };
@@ -2211,7 +2216,7 @@ public:
     }
     /** @brief Wraps the client's onMessage @param handlers See GPeerI */
     void start(GPeerHandlers handlers) override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         if(not inner) {
             return;
         }
@@ -2224,7 +2229,7 @@ public:
                 .onMessage =
                     [self = this->shared_from_this()](std::string &&message) {
                         if(kindOf(message) == GFrameKind::WORK &&
-                           self->late_->nWork.fetch_add(1) == 1) {
+                           self->late_->n_work.fetch_add(1) == 1) {
                             self->held_ = std::move(message);
                             self->late_->held.store(true);
                             return;
@@ -2237,7 +2242,7 @@ public:
     }
     /** @brief Forwards @param message See GPeerI */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
@@ -2246,13 +2251,13 @@ public:
      * @param how See GPeerI
      */
     void close(GPeerClose how) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->close(how);
         }
         if(held_) {
             boost::asio::post(
                 executor_,
-                [on_message = on_message_, late = late_, message = std::move(*held_)]() mutable {
+                [on_message = on_message_, late = late_, message = std::move(*held_)] mutable {
                     (*on_message)(std::move(message));
                     late->delivered.store(true);
                 }
@@ -2262,7 +2267,7 @@ public:
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->abort();
         }
     }
@@ -2324,15 +2329,15 @@ TEST_CASE(
     "GPeerClientT: work that arrives after the client's close is not evaluated and goes elsewhere",
     "[courtier][peer][client]"
 ) {
-    auto first = std::make_shared<Evaluations>();
-    auto second = std::make_shared<Evaluations>();
+    const auto first = std::make_shared<Evaluations>();
+    const auto second = std::make_shared<Evaluations>();
     auto gate = std::make_shared<Gate>();
     auto late = std::make_shared<LateWork>();
     std::vector<std::unique_ptr<GFaultyContainer>> items = makeBatch(2);
     bool batch_done = false;
     {
         World world;
-        auto client = std::make_shared<client_type>(
+        const auto client = std::make_shared<client_type>(
             std::make_unique<LateWorkConnector>(
                 std::make_unique<GInProcessConnector>(
                     std::make_shared<GInProcessRoute>(world.listener()),
@@ -2391,7 +2396,7 @@ TEST_CASE(
     "[courtier][peer][client]"
 ) {
     constexpr std::size_t N_ITEMS = 20;
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     std::shared_ptr<ServerCounts> counts;
     {
         World world;
@@ -2407,11 +2412,11 @@ TEST_CASE(
         REQUIRE(world.runBatch(items));
     }
     CHECK(evaluations->total.load() == N_ITEMS);
-    CHECK(counts->nResults.load() == N_ITEMS);
-    CHECK(counts->nWork.load() == N_ITEMS);
-    CHECK(counts->nOther.load() == 0);
-    CHECK(counts->maxUnanswered.load() <= 2);
-    CHECK(counts->overAnswered.load() == 0);
+    CHECK(counts->n_results.load() == N_ITEMS);
+    CHECK(counts->n_work.load() == N_ITEMS);
+    CHECK(counts->n_other.load() == 0);
+    CHECK(counts->max_unanswered.load() <= 2);
+    CHECK(counts->over_answered.load() == 0);
 }
 
 /******************************************************************************/
@@ -2464,7 +2469,7 @@ public:
                     GPeerHandlers{
                         .onOpen =
                             [weak, build, program] {
-                                if(auto end = weak.lock()) {
+                                if(const auto end = weak.lock()) {
                                     GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};
                                     hello.setHello(build, program, 0ms, std::string(OTHER_VERSION));
                                     end->send(
@@ -2475,7 +2480,7 @@ public:
                                 }
                             },
                         .onMessage =
-                            [weak, received, hellos, end_after, how](std::string &&message) {
+                            [weak, received, hellos, end_after, how](const std::string &message) {
                                 received->fetch_add(1);
                                 GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
                                 try {
@@ -2488,7 +2493,7 @@ public:
                                    frame.release() == GEM_VERSION_STRING) {
                                     hellos->fetch_add(1);
                                 }
-                                if(auto end = weak.lock(); end && end_after > 0) {
+                                if(const auto end = weak.lock(); end && end_after > 0) {
                                     end->close(how);
                                 }
                             },
@@ -2543,7 +2548,7 @@ private:
  * @return The client, which has ended (checked)
  */
 std::shared_ptr<client_type> runClientAgainst(const GreetingServer &server) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     World world;
     world.route().set(server.listener());
     auto client = world.client(
@@ -2566,9 +2571,9 @@ TEST_CASE(
     "GPeerClientT: the client hands the keep-alive interval of the HELLO to its end",
     "[courtier][peer][client]"
 ) {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     auto watch = std::make_shared<GInProcessPeerWatch>();
-    World world(GInProcessListener::Options{.keepAlive = 250ms});
+    World world(GInProcessListener::Options{.keep_alive = 250ms});
     world.client(GPeerClientOptions{.name = "client", .mode = BIN}, evaluations, 1ms, watch, AS_IS);
     REQUIRE(eventually([&] {
         const auto end = watch->last();
@@ -2592,14 +2597,14 @@ TEST_CASE(
 }
 
 TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier][peer][client]") {
-    auto evaluations = std::make_shared<Evaluations>();
+    const auto evaluations = std::make_shared<Evaluations>();
     // What the client logs goes here for the duration of this test.
-    auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const GreetingServer other{std::string(OTHER_COMMIT), ""};
     World world;
     world.route().set(other.listener());
-    auto client = world.client(
+    const auto client = world.client(
         GPeerClientOptions{.name = "client", .mode = BIN},
         evaluations,
         1ms,
@@ -2630,7 +2635,7 @@ TEST_CASE(
     "GPeerClientT: a server that comes back as another build ends the client",
     "[courtier][peer][client]"
 ) {
-    auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     // The first connection names this build and ends with ERROR at the client's PULL; the second
     // names another build.
@@ -2656,7 +2661,7 @@ TEST_CASE(
     REQUIRE(Gem::Common::programIdentity().empty());
     const std::string own_commit{Gem::Common::gemCommit()};
     // What the clients log goes here for the duration of this test.
-    auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     // This client's program has no identity: not checked; the client says so once, though it is
@@ -2870,14 +2875,14 @@ private:
 };
 
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the allocation functions record here
-constinit EvaluatorBuffers evaluatorBuffers{};
+constinit EvaluatorBuffers evaluator_buffers{};
 } // namespace
 
 namespace {
 /** @brief What a client end sent as RESULTs: how many, and how many were the encoder's buffer */
 struct SentResults {
-    std::atomic<std::size_t> n{0};               ///< RESULTs sent
-    std::atomic<std::size_t> inEncoderBuffer{0}; ///< ... of which in a buffer an evaluator made
+    std::atomic<std::size_t> n{0};                 ///< RESULTs sent
+    std::atomic<std::size_t> in_encoder_buffer{0}; ///< ... of which in a buffer an evaluator made
 };
 
 /**
@@ -2897,7 +2902,7 @@ public:
     }
     /** @brief Installs @p handlers on the wrapped end, which then owns this end too */
     void start(GPeerHandlers handlers) override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         if(not inner) {
             return;
         }
@@ -2917,23 +2922,23 @@ public:
         if(message && kindOf(*message) == GFrameKind::RESULT) {
             sent_->n.fetch_add(1);
             if(message->size() >= EvaluatorBuffers::MIN_SIZE &&
-               evaluatorBuffers.holds(message->data())) {
-                sent_->inEncoderBuffer.fetch_add(1);
+               evaluator_buffers.holds(message->data())) {
+                sent_->in_encoder_buffer.fetch_add(1);
             }
         }
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->send(std::move(message));
         }
     }
     /** @brief Forwards @param how See GPeerI */
     void close(GPeerClose how) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->close(how);
         }
     }
     /** @brief Forwards */
     void abort() override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->abort();
         }
     }
@@ -2943,12 +2948,12 @@ public:
     }
     /** @brief @return The wrapped end's limit */
     [[nodiscard]] std::size_t maxMessageBytes() const override {
-        auto inner = inner_.lock();
+        const auto inner = inner_.lock();
         return inner ? inner->maxMessageBytes() : GPeerI::maxMessageBytes();
     }
     /** @brief Forwards @param interval See GPeerI */
     void setKeepAlive(std::chrono::milliseconds interval) override {
-        if(auto inner = inner_.lock()) {
+        if(const auto inner = inner_.lock()) {
             inner->setKeepAlive(interval);
         }
     }
@@ -2977,14 +2982,16 @@ public:
     void connect(boost::asio::any_io_executor executor, done_type done) override {
         inner_.connect(
             std::move(executor),
-            [sent = sent_,
-             done = std::move(done)](std::shared_ptr<GPeerI> peer, std::string_view why) mutable {
+            [sent = sent_, done = std::move(done)](
+                const std::shared_ptr<GPeerI> &peer,
+                std::string_view why
+            ) mutable {
                 if(not peer) {
                     done(nullptr, why);
                     return;
                 }
                 // The client holds its end weakly: the in-process end keeps this one, from start()
-                auto checking = std::make_shared<ResultCheckingPeer>(peer, sent);
+                const auto checking = std::make_shared<ResultCheckingPeer>(peer, sent);
                 done(checking, why);
             }
         );
@@ -3011,12 +3018,12 @@ TEST_CASE(
     // The io thread's handler that sends an encoded RESULT is mutable, so its captured bytes are
     // not const and makeMessage() does not copy the whole message once more.
     constexpr std::uint32_t LIMIT = 4;
-    auto sent = std::make_shared<SentResults>();
-    auto evaluations = std::make_shared<Evaluations>();
-    evaluatorBuffers.arm(true);
+    const auto sent = std::make_shared<SentResults>();
+    const auto evaluations = std::make_shared<Evaluations>();
+    evaluator_buffers.arm(true);
     {
         World world;
-        auto client = world.client(
+        const auto client = world.client(
             std::make_unique<ResultCheckingConnector>(world.sharedRoute(), sent),
             GPeerClientOptions{.name = "checked client", .mode = BIN, .prefetchDepth = 1},
             evaluations,
@@ -3033,8 +3040,8 @@ TEST_CASE(
         REQUIRE(world.runBatch(items));
         REQUIRE(eventually([&] { return world.clientsDone(); }));
     }
-    evaluatorBuffers.arm(false);
-    CHECK_FALSE(evaluatorBuffers.overflowed());
+    evaluator_buffers.arm(false);
+    CHECK_FALSE(evaluator_buffers.overflowed());
     CHECK(sent->n.load() == LIMIT);
-    CHECK(sent->inEncoderBuffer.load() == sent->n.load());
+    CHECK(sent->in_encoder_buffer.load() == sent->n.load());
 }

@@ -53,73 +53,18 @@
 // Geneva headers go here
 #include "common/concurrency/GMPMCQueueT.hpp"
 
+#include "GQueueTestPayloads.hpp"
+
 using Gem::Common::Concurrency::GMPMCQueueT;
-using Gem::Common::Concurrency::QueueBackend;
+using Gem::Common::Tests::DequeTag;
+using Gem::Common::Tests::MoveOnly;
+using Gem::Common::Tests::PreallocTag;
+using Gem::Common::Tests::Tracked;
 using namespace std::chrono_literals;
 
 /******************************************************************************/
 
 namespace {
-
-// A move-only payload that tracks a value and detects moved-from state.
-struct MoveOnly {
-    explicit MoveOnly(int v)
-      : v_(v) {
-    }
-    MoveOnly(MoveOnly &&o) noexcept
-      : v_(o.v_) {
-        o.v_ = -1;
-    }
-    MoveOnly &operator=(MoveOnly &&o) noexcept {
-        v_ = o.v_;
-        o.v_ = -1;
-        return *this;
-    }
-    MoveOnly(MoveOnly const &) = delete;
-    MoveOnly &operator=(MoveOnly const &) = delete;
-    int v_;
-};
-
-// A copyable AND movable payload that records, per object, whether it has ever been copy- or
-// move-constructed/assigned, so a round-trip reveals whether the queue copied or moved it.
-struct Tracked {
-    Tracked() = default;
-    explicit Tracked(int v)
-      : v_(v) {
-    }
-    Tracked(Tracked const &o)
-      : v_(o.v_)
-      , history_(o.history_) {
-        history_.push_back('c');
-    }
-    Tracked(Tracked &&o) noexcept
-      : v_(o.v_)
-      , history_(std::move(o.history_)) {
-        history_.push_back('m');
-        o.v_ = -1;
-    }
-    Tracked &operator=(Tracked const &o) {
-        v_ = o.v_;
-        history_ = o.history_;
-        history_.push_back('c');
-        return *this;
-    }
-    Tracked &operator=(Tracked &&o) noexcept {
-        v_ = o.v_;
-        history_ = std::move(o.history_);
-        history_.push_back('m');
-        o.v_ = -1;
-        return *this;
-    }
-    [[nodiscard]] bool was_copied() const {
-        return std::find(history_.begin(), history_.end(), 'c') != history_.end();
-    }
-    [[nodiscard]] bool was_moved() const {
-        return std::find(history_.begin(), history_.end(), 'm') != history_.end();
-    }
-    int v_ = -1;
-    std::vector<char> history_;
-};
 
 // A payload whose COPY constructor can be made to throw (its move constructor never throws, so the
 // queue can still move it out on pop). Used to check that a failed push leaves capacity intact.
@@ -127,34 +72,25 @@ struct Thrower {
     static std::atomic<int> copies; // number of copy-constructions so far
     static std::atomic<int>
         throw_on; // throw on the copy whose 1-based index equals this (-1 = never)
-    int v_ = 0;
+    int v = 0;
     explicit Thrower(int v)
-      : v_(v) {
+      : v(v) {
     }
     Thrower(Thrower const &o)
-      : v_(o.v_) {
+      : v(o.v) {
         if(copies.fetch_add(1) + 1 == throw_on.load()) {
             throw std::runtime_error("Thrower copy boom");
         }
     }
     Thrower(Thrower &&o) noexcept
-      : v_(o.v_) {
+      : v(o.v) {
     }
     Thrower &operator=(Thrower const &) = default;
     Thrower &operator=(Thrower &&) noexcept = default;
+    ~Thrower() = default;
 };
 std::atomic<int> Thrower::copies{0};
 std::atomic<int> Thrower::throw_on{-1};
-
-// Backend tags: each exposes an alias template selecting one concrete facade specialisation.
-struct DequeTag {
-    template <typename T, std::size_t CAP>
-    using queue = GMPMCQueueT<T, CAP, QueueBackend::Deque>;
-};
-struct PreallocTag {
-    template <typename T, std::size_t CAP>
-    using queue = GMPMCQueueT<T, CAP, QueueBackend::Preallocated>;
-};
 
 } // namespace
 
@@ -164,7 +100,7 @@ struct PreallocTag {
 // Compile-time observers + backend selection
 
 TEMPLATE_TEST_CASE("GMPMCQueueT compile-time observers", "[GMPMCQueueT]", MPMC_BACKENDS) {
-    using Q = typename TestType::template queue<int, 8>;
+    using Q = TestType::template queue<int, 8>;
     STATIC_REQUIRE(Q::capacity() == 8);
     STATIC_REQUIRE(Q::bounded());
 }
@@ -194,9 +130,9 @@ TEMPLATE_TEST_CASE(
     auto b = q.try_pop();
     auto c = q.try_pop();
     REQUIRE((a.has_value() && b.has_value() && c.has_value()));
-    REQUIRE(*a == 10);
-    REQUIRE(*b == 20);
-    REQUIRE(*c == 30);
+    REQUIRE(a.value() == 10);
+    REQUIRE(b.value() == 20);
+    REQUIRE(c.value() == 30);
     REQUIRE(q.empty());
     REQUIRE_FALSE(q.try_pop().has_value());
 }
@@ -222,7 +158,7 @@ TEMPLATE_TEST_CASE("GMPMCQueueT bounded fullness and wrap-around", "[GMPMCQueueT
     for(int round = 0; round < 10; ++round) {
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(*r == expected++);
+        REQUIRE(r.value() == expected++);
         REQUIRE(q.try_push(next++));
         REQUIRE(q.size() == 3);
     }
@@ -235,14 +171,14 @@ TEMPLATE_TEST_CASE("GMPMCQueueT push_wait / pop_wait timeouts", "[GMPMCQueueT]",
     SECTION("push_wait times out when full") {
         typename TestType::template queue<int, 1> q;
         REQUIRE(q.try_push(1));
-        auto t0 = std::chrono::steady_clock::now();
+        auto const t0 = std::chrono::steady_clock::now();
         REQUIRE_FALSE(q.push_wait(2, 30ms));
         REQUIRE(std::chrono::steady_clock::now() - t0 >= 25ms);
         REQUIRE(q.size() == 1);
     }
     SECTION("pop_wait times out when empty") {
         typename TestType::template queue<int, 4> q;
-        auto t0 = std::chrono::steady_clock::now();
+        auto const t0 = std::chrono::steady_clock::now();
         REQUIRE_FALSE(q.pop_wait(30ms).has_value());
         REQUIRE(std::chrono::steady_clock::now() - t0 >= 25ms);
     }
@@ -251,7 +187,7 @@ TEMPLATE_TEST_CASE("GMPMCQueueT push_wait / pop_wait timeouts", "[GMPMCQueueT]",
         REQUIRE(q.try_push(42));
         auto r = q.pop_wait(1s);
         REQUIRE(r.has_value());
-        REQUIRE(*r == 42);
+        REQUIRE(r.value() == 42);
     }
 }
 
@@ -262,13 +198,13 @@ TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MP
     typename TestType::template queue<int, 4> q;
     std::optional<int> popped;
 
-    std::thread consumer([&]() { popped = q.pop(); });
+    std::thread consumer([&] { popped = q.pop(); });
     std::this_thread::sleep_for(30ms);
     REQUIRE(q.push(99));
     consumer.join();
 
     REQUIRE(popped.has_value());
-    REQUIRE(*popped == 99);
+    REQUIRE(popped.value() == 99);
 }
 
 /******************************************************************************/
@@ -279,7 +215,7 @@ TEMPLATE_TEST_CASE("GMPMCQueueT blocking push wakes on pop", "[GMPMCQueueT]", MP
     REQUIRE(q.try_push(1)); // full
 
     std::atomic<bool> pushed{false};
-    std::thread producer([&]() {
+    std::thread producer([&] {
         (void)q.push(2);
         pushed.store(true);
     });
@@ -289,14 +225,14 @@ TEMPLATE_TEST_CASE("GMPMCQueueT blocking push wakes on pop", "[GMPMCQueueT]", MP
 
     auto first = q.try_pop();
     REQUIRE(first.has_value());
-    REQUIRE(*first == 1);
+    REQUIRE(first.value() == 1);
 
     producer.join();
     REQUIRE(pushed.load());
 
     auto second = q.try_pop();
     REQUIRE(second.has_value());
-    REQUIRE(*second == 2);
+    REQUIRE(second.value() == 2);
 }
 
 /******************************************************************************/
@@ -323,8 +259,8 @@ TEMPLATE_TEST_CASE(
     auto a = q.pop();
     auto b = q.pop();
     REQUIRE((a.has_value() && b.has_value()));
-    REQUIRE(*a == 1);
-    REQUIRE(*b == 2);
+    REQUIRE(a.value() == 1);
+    REQUIRE(b.value() == 2);
     REQUIRE_FALSE(q.pop().has_value());
     REQUIRE_FALSE(q.pop_wait(1ms).has_value());
     REQUIRE_FALSE(q.try_pop().has_value());
@@ -332,33 +268,33 @@ TEMPLATE_TEST_CASE(
 
 TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked consumer", "[GMPMCQueueT]", MPMC_BACKENDS) {
     typename TestType::template queue<int, 4> q;
-    std::atomic<bool> returnedEmpty{false};
+    std::atomic<bool> returned_empty{false};
 
-    std::thread consumer([&]() {
-        auto r = q.pop();
-        returnedEmpty.store(not r.has_value());
+    std::thread consumer([&] {
+        auto const r = q.pop();
+        returned_empty.store(not r.has_value());
     });
 
     std::this_thread::sleep_for(30ms);
     q.close();
     consumer.join();
-    REQUIRE(returnedEmpty.load());
+    REQUIRE(returned_empty.load());
 }
 
 TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]", MPMC_BACKENDS) {
     typename TestType::template queue<int, 1> q;
     REQUIRE(q.try_push(1)); // full
-    std::atomic<bool> pushFailed{false};
+    std::atomic<bool> push_failed{false};
 
-    std::thread producer([&]() {
+    std::thread producer([&] {
         bool const ok = q.push(2);
-        pushFailed.store(not ok);
+        push_failed.store(not ok);
     });
 
     std::this_thread::sleep_for(30ms);
     q.close();
     producer.join();
-    REQUIRE(pushFailed.load());
+    REQUIRE(push_failed.load());
 }
 
 TEMPLATE_TEST_CASE("GMPMCQueueT close is idempotent", "[GMPMCQueueT]", MPMC_BACKENDS) {
@@ -377,15 +313,15 @@ TEMPLATE_TEST_CASE("GMPMCQueueT supports move-only items", "[GMPMCQueueT]", MPMC
         REQUIRE(q.try_push(MoveOnly{7}));
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 7);
+        REQUIRE(r.value().v == 7);
     }
     SECTION("std::unique_ptr") {
         typename TestType::template queue<std::unique_ptr<int>, 4> q;
         REQUIRE(q.push(std::make_unique<int>(123)));
         auto r = q.pop();
         REQUIRE(r.has_value());
-        REQUIRE(*r != nullptr);
-        REQUIRE(**r == 123);
+        REQUIRE(r.value() != nullptr);
+        REQUIRE(*r.value() == 123);
     }
 }
 
@@ -398,7 +334,7 @@ TEMPLATE_TEST_CASE(
     MPMC_BACKENDS
 ) {
     typename TestType::template queue<std::shared_ptr<int>, 4> q;
-    auto sp = std::make_shared<int>(5);
+    auto const sp = std::make_shared<int>(5);
 
     REQUIRE(q.try_push(sp)); // lvalue -> copy
     REQUIRE(sp.use_count() == 2);
@@ -410,8 +346,8 @@ TEMPLATE_TEST_CASE(
     auto a = q.try_pop();
     auto b = q.try_pop();
     REQUIRE((a.has_value() && b.has_value()));
-    REQUIRE(**a == 5);
-    REQUIRE(**b == 6);
+    REQUIRE(*a.value() == 5);
+    REQUIRE(*b.value() == 6);
 }
 
 /******************************************************************************/
@@ -423,25 +359,27 @@ TEMPLATE_TEST_CASE("GMPMCQueueT copy vs. move semantics", "[GMPMCQueueT]", MPMC_
     SECTION("lvalue push -> copy into the queue; pop -> move out") {
         Tracked const t(5);
         REQUIRE(q.try_push(t));
-        REQUIRE(t.v_ == 5);
+        REQUIRE(t.v == 5);
 
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 5);
-        REQUIRE(r->was_copied());
-        REQUIRE(r->was_moved());
+        REQUIRE(r.value().v == 5);
+        REQUIRE(r.value().was_copied());
+        REQUIRE(r.value().was_moved());
     }
 
     SECTION("rvalue push -> move into the queue; source is moved-from") {
         Tracked t(6);
-        REQUIRE(q.try_push(std::move(t)));
-        REQUIRE(t.v_ == -1);
+        bool const pushed = q.try_push(std::move(t)); // rvalue: must be moved into the queue
+        REQUIRE(pushed);
+        // The moved-from source is what is tested
+        REQUIRE(t.v == -1); // NOLINT(bugprone-use-after-move)
 
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 6);
-        REQUIRE_FALSE(r->was_copied());
-        REQUIRE(r->was_moved());
+        REQUIRE(r.value().v == 6);
+        REQUIRE_FALSE(r.value().was_copied());
+        REQUIRE(r.value().was_moved());
     }
 }
 
@@ -449,9 +387,9 @@ TEMPLATE_TEST_CASE("GMPMCQueueT copy vs. move semantics", "[GMPMCQueueT]", MPMC_
 // High-volume single-thread FIFO integrity with ring wrap-around
 
 TEMPLATE_TEST_CASE("GMPMCQueueT high-volume FIFO integrity", "[GMPMCQueueT]", MPMC_BACKENDS) {
-    constexpr std::size_t Cap = 64;
-    constexpr std::size_t N = 100000; // many wrap-arounds through the Cap-slot ring
-    typename TestType::template queue<std::size_t, Cap> q;
+    constexpr std::size_t CAP = 64;
+    constexpr std::size_t N = 100000; // many wrap-arounds through the CAP-slot ring
+    typename TestType::template queue<std::size_t, CAP> q;
 
     std::size_t next_in = 0;
     std::size_t next_out = 0;
@@ -461,7 +399,7 @@ TEMPLATE_TEST_CASE("GMPMCQueueT high-volume FIFO integrity", "[GMPMCQueueT]", MP
         }
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(*r == next_out); // FIFO preserved across wrap-around
+        REQUIRE(r.value() == next_out); // FIFO preserved across wrap-around
         ++next_out;
     }
     REQUIRE(q.empty());
@@ -476,8 +414,8 @@ TEMPLATE_TEST_CASE(
     "[GMPMCQueueT]",
     MPMC_BACKENDS
 ) {
-    constexpr int Cap = 4;
-    typename TestType::template queue<Thrower, Cap> q;
+    constexpr int CAP = 4;
+    typename TestType::template queue<Thrower, CAP> q;
 
     Thrower::copies.store(0);
     Thrower::throw_on.store(1); // the very next copy throws
@@ -496,13 +434,13 @@ TEMPLATE_TEST_CASE(
     // The reserved slot must have been handed back: the queue must still accept a full CAP items.
     Thrower::throw_on.store(-1); // no more throwing
     int accepted = 0;
-    for(int i = 0; i < Cap; ++i) {
+    for(int i = 0; i < CAP; ++i) {
         Thrower const item(i);
         if(q.try_push(item)) { // copies (no throw now)
             ++accepted;
         }
     }
-    REQUIRE(accepted == Cap);       // without the give-back, only Cap-1 would fit
+    REQUIRE(accepted == CAP);       // without the give-back, only CAP-1 would fit
     REQUIRE_FALSE(q.try_push(src)); // genuinely full now
 }
 
@@ -510,12 +448,12 @@ TEMPLATE_TEST_CASE(
 // Multi-producer / multi-consumer conservation (correctness under concurrency)
 
 TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKENDS) {
-    constexpr int n_producers = 4;
-    constexpr int n_consumers = 4;
-    constexpr int per_producer = 20000;
-    constexpr long long expected_count = static_cast<long long>(n_producers) * per_producer;
-    const long long expected_sum = static_cast<long long>(n_producers) *
-                                   (static_cast<long long>(per_producer) * (per_producer - 1) / 2);
+    constexpr int N_PRODUCERS = 4;
+    constexpr int N_CONSUMERS = 4;
+    constexpr int PER_PRODUCER = 20000;
+    constexpr long long EXPECTED_COUNT = static_cast<long long>(N_PRODUCERS) * PER_PRODUCER;
+    const long long expected_sum = static_cast<long long>(N_PRODUCERS) *
+                                   (static_cast<long long>(PER_PRODUCER) * (PER_PRODUCER - 1) / 2);
 
     typename TestType::template queue<int, 256> q; // bounded -> exercises producer backpressure
 
@@ -523,8 +461,9 @@ TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKEN
     std::atomic<long long> total_count{0};
 
     std::vector<std::thread> consumers;
-    for(int c = 0; c < n_consumers; ++c) {
-        consumers.emplace_back([&]() {
+    consumers.reserve(N_CONSUMERS);
+    for(int c = 0; c < N_CONSUMERS; ++c) {
+        consumers.emplace_back([&] {
             long long local_sum = 0;
             long long local_count = 0;
             while(auto item = q.pop()) {
@@ -539,9 +478,10 @@ TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKEN
     // Catch2 assertion macros are NOT thread-safe; workers record into atomics only.
     std::atomic<bool> all_pushes_ok{true};
     std::vector<std::thread> producers;
-    for(int p = 0; p < n_producers; ++p) {
-        producers.emplace_back([&]() {
-            for(int i = 0; i < per_producer; ++i) {
+    producers.reserve(N_PRODUCERS);
+    for(int p = 0; p < N_PRODUCERS; ++p) {
+        producers.emplace_back([&] {
+            for(int i = 0; i < PER_PRODUCER; ++i) {
                 if(not q.push(i)) {
                     all_pushes_ok.store(false);
                 }
@@ -549,14 +489,16 @@ TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKEN
         });
     }
 
-    for(auto &t : producers)
+    for(auto &t : producers) {
         t.join();
+    }
     REQUIRE(all_pushes_ok.load());
     q.close();
-    for(auto &t : consumers)
+    for(auto &t : consumers) {
         t.join();
+    }
 
-    REQUIRE(total_count.load() == expected_count);
+    REQUIRE(total_count.load() == EXPECTED_COUNT);
     REQUIRE(total_sum.load() == expected_sum);
     REQUIRE(q.empty());
 }

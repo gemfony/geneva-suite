@@ -42,6 +42,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -604,7 +605,7 @@ TEST_CASE(
     const std::weak_ptr<int> token_seen = token;
     listener.start(
         sessions_ctx.get_executor(),
-        [&n_open, &n_closed_server, token](std::shared_ptr<GPeerI> peer, GWirePeerId) {
+        [&n_open, &n_closed_server, token](const std::shared_ptr<GPeerI> &peer, GWirePeerId) {
             peer->start(
                 GPeerHandlers{
                     .onOpen = [&n_open] { n_open.fetch_add(1); },
@@ -672,12 +673,7 @@ TEST_CASE(
             ::_exit(4);
         }
         std::size_t pages = 0;
-        if(std::FILE *statm = std::fopen("/proc/self/statm", "r")) {
-            if(std::fscanf(statm, "%zu", &pages) != 1) {
-                pages = 0;
-            }
-            std::fclose(statm);
-        }
+        std::ifstream("/proc/self/statm") >> pages; // a read that fails leaves 0, refused below
         const auto used = static_cast<rlim_t>(pages) * static_cast<rlim_t>(::sysconf(_SC_PAGESIZE));
         const rlimit limit{
             .rlim_cur = used + static_cast<rlim_t>(STACK_BYTES) * 5U / 2U,
@@ -769,7 +765,7 @@ TEST_CASE(
         // Counts the warnings of failed accepts
         struct GAcceptFailures : Gem::Common::GBaseLogTarget {
             void log(const std::string &message) const override {
-                if(message.find("pausing before the next accept") != std::string::npos) {
+                if(message.contains("pausing before the next accept")) {
                     n.fetch_add(1);
                 }
             }
@@ -853,9 +849,9 @@ TEST_CASE(
         }
 
         if(code != 0) { // what the child saw, for the parent's log
-            std::fprintf(
+            std::println(
                 stderr,
-                "accept-retry child: code %d, failed accepts %d, peers %d\n",
+                "accept-retry child: code {}, failed accepts {}, peers {}",
                 code,
                 failures->n.load(),
                 n_peers.load()

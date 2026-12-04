@@ -155,7 +155,8 @@ TEST_CASE(
     CHECK(a.getSubmissionUuid() != b.getSubmissionUuid());
 
     // COPY CONSTRUCTION == a new individual (offspring / refill) -> a FRESH id, not the source's.
-    GSimpleContainer const copy(a);
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy construction is what is checked
+    const GSimpleContainer copy(a);
     CHECK(copy.getSubmissionUuid() != a.getSubmissionUuid());
 
     // COPY ASSIGNMENT (the load(other) path) -> the target KEEPS its own lineage.

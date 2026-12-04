@@ -91,10 +91,10 @@ TEST_CASE("GProviderStoreT: the store is a process-global singleton", "[common][
     // Two accessor calls hand back the same underlying store, so a registration through one is visible
     // through the other -- the property GOptimizer relies on when a provider self-registers at
     // static init.
-    auto first = providerStore<int>();
+    auto const first = providerStore<int>();
     first->setOnce("singleton_key", std::make_shared<IntProvider>("singleton_key", 42));
 
-    auto second = providerStore<int>();
+    auto const second = providerStore<int>();
     REQUIRE(second->contains("singleton_key"));
     std::shared_ptr<GProviderT<int>> q;
     REQUIRE(second->get("singleton_key", q));
