@@ -107,9 +107,11 @@ class GAdaptionConfig;
 struct GOptimizationAlgorithmSettings {
     /**
      * The number of threads used for parallel organizational work (adaption, recombination, ...);
-     * 0: one per hardware thread assigned to the process
+     * 0 (the default): one per hardware thread assigned to the process. A small problem may run
+     * slightly faster with a small fixed number; a lower one suits a host shared with clients or
+     * MPI ranks
      */
-    std::uint16_t n_adaption_threads = Gem::Common::DEFAULTNHARDWARETHREADS;
+    std::uint16_t n_adaption_threads = 0;
     std::uint32_t max_iterations = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
     std::uint32_t min_iterations = DEFAULTMINIT; ///< The minimum number of iterations
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
@@ -176,7 +178,9 @@ struct GOptimizationAlgorithmSettings {
                 "n_adaption_threads",
                 &S::n_adaption_threads,
                 "The number of threads used to simultaneously adapt and recombine individuals\n"
-                "0 means one per hardware thread assigned to the process"
+                "0 means one per hardware thread assigned to the process. A small problem\n"
+                "may run slightly faster with a small fixed number; lower it when clients\n"
+                "or MPI ranks share the host"
             ),
             setting(
                 "max_iterations",
