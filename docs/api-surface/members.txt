@@ -136,7 +136,7 @@ Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = Gem::Gene
 Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS
 Gem::Geneva::Genome::GGenomeSettings: public variable evaluationPolicy eval_policy = evaluationPolicy::USESIMPLEEVALUATION
 Gem::Geneva::Genome::GGenomeSettings: public variable maxMode max_mode = maxMode::MINIMIZE
-Gem::Geneva::Genome::GGenomeSettings: public variable validityCheckCombinerPolicy constraint_combiner_policy
+Gem::Geneva::Genome::GGenomeSettings: public variable validityCheckCombinerPolicy constraint_combiner_policy = validityCheckCombinerPolicy::MULTIPLYINVALID
 Gem::Geneva::Genome::GGenomeSettings: public void check() const
 Gem::Geneva::Genome::GGenomeT: base public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome>
 Gem::Geneva::Genome::GGenomeT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -639,7 +639,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<double> quality_threshold
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<std::string> termination_file
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_base_name
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_base_name = DEFAULTCPBASENAME
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_directory = DEFAULTCPDIR
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint16_t n_adaption_threads = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_iterations = DEFAULTMAXIT
@@ -825,7 +825,7 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public stall_coun
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants = DEFAULTSPSOK
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t swarm_size = DEFAULTSPSOSWARMSIZE
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSwarmAlgorithm>

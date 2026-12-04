@@ -280,8 +280,8 @@ def signature(member):
         line += "(" + ", ".join(t for t in types if t) + ")" + " ".join([""] + args[end:].split())
     elif kind == "enum":
         line += " {" + ", ".join(v.findtext("name") for v in member.findall("enumvalue")) + "}"
-    elif kind == "variable" and "\n" not in "".join(member.find("initializer").itertext()
-                                                     if member.find("initializer") is not None else "\n"):
+    elif kind == "variable" and member.find("initializer") is not None:
+        # One line, also where the formatter wrapped the initializer over several (text() joins them)
         line += " " + text(member.find("initializer"))
     return line
 

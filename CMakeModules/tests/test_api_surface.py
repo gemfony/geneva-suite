@@ -31,6 +31,7 @@
 import pathlib
 import sys
 import unittest
+import xml.etree.ElementTree as ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import ApiSurface  # noqa: E402  (found through the path set above)
@@ -97,6 +98,25 @@ class ConsumerOptions(unittest.TestCase):
         _, opts, _ = ApiSurface.consumer_lists("geneva-optimize", pathlib.Path("."))
         self.assertEqual(opts.count("Consumer options: --client switch"), 1)
         self.assertNotIn("Consumer options [net]: --record_dir value", opts)
+
+
+class VariableDefaults(unittest.TestCase):
+    """A variable's default is listed in one line, also where the formatter wrapped its initializer
+    over several; guards against the default being dropped from the list."""
+
+    @staticmethod
+    def variable(initializer):
+        return ElementTree.fromstring(
+            '<memberdef kind="variable" prot="public" static="no"><type>double</type>'
+            f'<name>steepness</name><initializer>{initializer}</initializer></memberdef>')
+
+    def test_a_wrapped_initializer_is_listed_in_one_line(self) -> None:
+        self.assertEqual(ApiSurface.signature(self.variable("=\n        DEFAULT_STEEPNESS")),
+                         "public variable double steepness = DEFAULT_STEEPNESS")
+
+    def test_an_initializer_of_one_line_is_listed_as_it_is(self) -> None:
+        self.assertEqual(ApiSurface.signature(self.variable("= 1.5")),
+                         "public variable double steepness = 1.5")
 
 
 if __name__ == "__main__":
