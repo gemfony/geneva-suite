@@ -93,10 +93,10 @@ Meta-optimization
 -----------------
 meta-optimization/ holds a meta-optimization of this example's settings: which mutation rates, step
 widths and numbers of parents improve the picture fastest. It searches for fast improvement, not for
-the final picture; the settings it finds are to become the example's defaults. It uses the process
-mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer --tune_program`): every candidate
-setting is scored by runs of GCUDAWorker on the GPU with configuration files generated for it, the
-mean of the best fitness of its runs.
+the final picture. The example's defaults are the best settings one such meta-run found (see below).
+It uses the process mode of the meta-optimizer (example meta-optimizer, `GMetaOptimizer
+--tune_program`): every candidate setting is scored by runs of GCUDAWorker on the GPU with
+configuration files generated for it, the mean of the best fitness of its runs.
 
 The build writes the meta program's configuration directory, meta-optimization/config, into this
 example's build directory, and an installation into the installed example's directory
@@ -140,6 +140,15 @@ budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evalu
 19 hours (the first meta-iteration about 15 minutes, the last ones about 2.5 hours each). The meta
 level ends before a meta-iteration that would no longer fit into its 20 hours. Random numbers stay on
 the CPU: drawing them on the GPU made no difference.
+
+The example's defaults (the adaption settings in GImageIndividual.hpp, the population and the
+amalgamation likelihood in config/config-overrides.json) are the best candidate of a meta-run of
+this kind, rounded to two significant digits, as candidates within the spread of the runs differ in
+the second digit already. In a control run of 20000 iterations (five runs each, population 768) it
+ended 21 % below the settings the search started from. The rates of the step widths are given as
+numbers, so the EA's two self-adaptive step controls (SELF_ADAPT, SELF_ADAPT_SCALED) behave alike.
+The settings were found for the pixel measure at 300 triangles on one GPU; another measure, triangle
+count or population may do better with others.
 
 The records: records/meta_optimization.csv holds, for every meta-iteration, the fitness and the knobs
 of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C draws them. To resume
