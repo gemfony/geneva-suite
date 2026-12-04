@@ -773,6 +773,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * evaluations -- astronomically infeasible, which is the very reason search heuristics exist. Grid mode is
  * thus only practical for a handful of parameters and steps.
  *
+ * @par Ranges and bounds
+ * The range of a specification lies within the bounds of its parameter; a floating-point range may end
+ * on the upper bound, which (the bounds being half open) is evaluated at the largest value below it.
+ * A specification whose range leaves the bounds, or that names a parameter the individual does not
+ * have, is refused when the run starts, in grid and random mode alike.
+ *
  * @par Random scan
  * In random mode each scanned coordinate's value is instead drawn uniformly at random from its range on
  * every visit (floating point: \f$ [l_j, u_j) \f$; integer: the inclusive \f$ [l_j, u_j] \f$; boolean:

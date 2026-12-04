@@ -57,6 +57,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -3680,6 +3681,519 @@ TEST_CASE(
         CHECK(lowest < lower + 0.1 * (upper - lower));
         CHECK(highest > upper - 0.1 * (upper - lower));
     }
+}
+
+/******************************************************************************/
+// The grid of a parameter scan against a reference computed in the test. A grid scan visits the
+// Cartesian product of its axes. A floating-point axis of n steps from l to u holds
+// l + (u - l) k / (n - 1), k = 0 .. n - 1, both ends included; a point on the upper bound of a bounded
+// parameter (whose range is half open) is evaluated at the largest value below that bound. An integer
+// axis holds the same points rounded to the nearest integer, so an axis with more steps than integers
+// visits some of them more than once. A boolean axis holds false and true. Parameters the
+// specification does not name keep the values of the individual the scan was given.
+
+namespace {
+
+// The record is global: the algorithm evaluates clones of the probe, which no test can reach.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
+/// Every point the grid probe was evaluated at, with the iteration it was evaluated in
+std::vector<std::pair<std::uint32_t, std::vector<double>>> g_scan_grid_samples;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+/** @brief The genomes of the grid probe */
+enum class GridGenome : std::uint8_t {
+    /**
+     * Four doubles in [-4, 4), two floats in [-1, 1), three int32 in [-20, 20] and two booleans, each
+     * with a start value of its own (the coordinates of a point: 0-3, 4-5, 6-8, 9-10)
+     */
+    MIXED,
+    /**
+     * An inactive double in [-4, 4) started at 2.5, a float in [-1, 1), an int32 without bounds
+     * (initialization range [2, 4]) and a boolean (the coordinates of a point: 0, 1, 2, 3)
+     */
+    SMALL
+};
+
+/**
+ * @brief A probe recording every point it is evaluated at: the values of all its parameters, doubles
+ * first, then floats, int32 and booleans, each in the order of its channel.
+ */
+class ScanGridProbe : public Genome::GGenomeT<ScanGridProbe> {
+public:
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
+    /** @brief Its own name: a checkpoint holds it */
+    static constexpr std::string_view class_name = "ScanGridProbe";
+
+    /** @brief The probe with the mixed genome */
+    ScanGridProbe()
+      : ScanGridProbe(GridGenome::MIXED) {
+    }
+
+    /** @brief The probe with the given genome @param genome Which genome */
+    explicit ScanGridProbe(GridGenome genome) {
+        Genome::GGenomeBuilder b;
+        if(genome == GridGenome::MIXED) {
+            for(double const start : {0.25, 0.5, 0.75, 1.25}) {
+                b.addDouble(Genome::Bounds{-4., 4.}).init(start);
+            }
+            for(float const start : {0.125F, -0.375F}) {
+                b.addFloat(Genome::Bounds{-1.F, 1.F}).init(start);
+            }
+            for(std::int32_t const start : {3, -7, 11}) {
+                b.addInt32(Genome::Bounds{-20, 20}).init(start);
+            }
+            b.addBool().init(true);
+            b.addBool().init(false);
+        }
+        else {
+            b.addDouble(Genome::Bounds{-4., 4.})
+                .init(2.5)
+                .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+            b.addFloat(Genome::Bounds{-1.F, 1.F}).init(0.F);
+            b.addInt32(Genome::Unbounded<std::int32_t>{.init_range = {2, 4}}).init(3);
+            b.addBool();
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        std::vector<double> point;
+        auto const append = [this, &point]<typename T>(std::type_identity<T>) {
+            if(this->countParameters<T>() > 0) {
+                for(T const value : this->parameterValues<T>()) {
+                    point.push_back(static_cast<double>(value));
+                }
+            }
+        };
+        append(std::type_identity<double>{});
+        append(std::type_identity<float>{});
+        append(std::type_identity<std::int32_t>{});
+        append(std::type_identity<bool>{});
+        double sum = 0.;
+        for(double const x : point) {
+            sum += x * x;
+        }
+        {
+            std::scoped_lock const lock(g_scan_probe_mutex);
+            g_scan_grid_samples.emplace_back(this->getAssignedIteration(), std::move(point));
+        }
+        return {sum};
+    }
+};
+
+/** @brief One scanned coordinate of a point and the values the reference expects for it */
+struct GridAxis {
+    std::size_t coord = 0;      ///< The position of the parameter in a recorded point
+    std::vector<double> values; ///< Its values on the grid
+};
+
+/**
+ * @brief A floating-point axis: n points evenly spaced from lower to upper, both included; a point on
+ * or above the parameter's upper bound becomes the largest value of fp_type below it
+ * @param coord The position of the parameter in a recorded point
+ * @param lower The first point
+ * @param upper The last point
+ * @param n The number of points
+ * @param bound The upper bound of the parameter
+ * @return The axis
+ */
+template <std::floating_point fp_type>
+GridAxis fpAxis(std::size_t coord, double lower, double upper, std::size_t n, fp_type bound) {
+    GridAxis axis{.coord = coord, .values = {}};
+    for(std::size_t k = 0; k < n; ++k) {
+        double value =
+            lower + ((upper - lower) * static_cast<double>(k) / static_cast<double>(n - 1));
+        if(value >= static_cast<double>(bound)) {
+            value =
+                static_cast<double>(std::nextafter(bound, std::numeric_limits<fp_type>::lowest()));
+        }
+        axis.values.push_back(value);
+    }
+    return axis;
+}
+
+/**
+ * @brief An integer axis: n points evenly spaced from lower to upper, each rounded to the nearest
+ * integer (exact integer arithmetic; a point halfway between two integers is refused, as the
+ * reference does not state how a tie rounds)
+ * @param coord The position of the parameter in a recorded point
+ * @param lower The first point
+ * @param upper The last point, not below lower
+ * @param n The number of points
+ * @return The axis
+ */
+GridAxis intAxis(std::size_t coord, std::int64_t lower, std::int64_t upper, std::int64_t n) {
+    GridAxis axis{.coord = coord, .values = {}};
+    std::int64_t const den = n - 1;
+    for(std::int64_t k = 0; k < n; ++k) {
+        std::int64_t const num = (upper - lower) * k;
+        std::int64_t const rest = num % den;
+        REQUIRE(2 * rest != den);
+        std::int64_t const nearest = lower + (num / den) + (2 * rest > den ? 1 : 0);
+        axis.values.push_back(static_cast<double>(nearest));
+    }
+    return axis;
+}
+
+/** @brief A boolean axis @param coord The position of the parameter in a recorded point @return It */
+GridAxis boolAxis(std::size_t coord) {
+    return GridAxis{.coord = coord, .values = {0., 1.}};
+}
+
+/**
+ * @brief The points of a grid: every combination of the values of its axes, the other coordinates as
+ * in the start point
+ * @param start The values of the individual the scan was given
+ * @param axes The scanned coordinates
+ * @return The points, as many as the product of the axes' sizes
+ */
+std::vector<std::vector<double>>
+gridPoints(std::vector<double> const &start, std::vector<GridAxis> const &axes) {
+    std::vector<std::vector<double>> points{start};
+    for(auto const &axis : axes) {
+        std::vector<std::vector<double>> extended;
+        for(auto const &point : points) {
+            for(double const value : axis.values) {
+                extended.push_back(point);
+                extended.back().at(axis.coord) = value;
+            }
+        }
+        points = std::move(extended);
+    }
+    return points;
+}
+
+/** @brief The start values of the mixed genome, in the order of a recorded point */
+std::vector<double> mixedStart() {
+    return {0.25, 0.5, 0.75, 1.25, 0.125, -0.375, 3., -7., 11., 1., 0.};
+}
+
+/**
+ * @brief Checks that the recorded points are the expected ones as a multiset: each expected point
+ * as often as the reference holds it, none missing, none other (coordinates equal within 1e-6, far
+ * below the spacing of every grid here)
+ * @param recorded The recorded points
+ * @param expected The points of the reference
+ */
+void checkSamePoints(
+    std::vector<std::vector<double>> recorded,
+    std::vector<std::vector<double>> expected
+) {
+    std::ranges::sort(recorded);
+    std::ranges::sort(expected);
+    REQUIRE(recorded.size() == expected.size());
+    std::size_t mismatches = 0;
+    std::optional<std::pair<std::vector<double>, std::vector<double>>> first_mismatch;
+    for(std::size_t p = 0; p < recorded.size(); ++p) {
+        REQUIRE(recorded[p].size() == expected[p].size());
+        for(std::size_t c = 0; c < recorded[p].size(); ++c) {
+            if(std::abs(recorded[p][c] - expected[p][c]) > 1e-6) {
+                ++mismatches;
+                if(not first_mismatch) {
+                    first_mismatch.emplace(recorded[p], expected[p]);
+                }
+                break;
+            }
+        }
+    }
+    if(first_mismatch) {
+        CAPTURE(first_mismatch->first, first_mismatch->second);
+        CHECK(mismatches == 0);
+    }
+}
+
+/**
+ * @brief Checks that the recorded points of the mixed genome lie within its bounds: doubles in
+ * [-4, 4), floats in [-1, 1), int32 in [-20, 20]
+ * @param recorded The recorded points
+ */
+void checkMixedBounds(std::vector<std::vector<double>> const &recorded) {
+    std::size_t outside = 0;
+    for(auto const &point : recorded) {
+        for(std::size_t c = 0; c < 4; ++c) {
+            outside += (point.at(c) < -4. || point.at(c) >= 4.) ? 1 : 0;
+        }
+        for(std::size_t c = 4; c < 6; ++c) {
+            outside += (point.at(c) < -1. || point.at(c) >= 1.) ? 1 : 0;
+        }
+        for(std::size_t c = 6; c < 9; ++c) {
+            outside += (point.at(c) < -20. || point.at(c) > 20.) ? 1 : 0;
+        }
+    }
+    CHECK(outside == 0);
+}
+
+/**
+ * @brief Checks how a scan of n_points points spread over its iterations: whole populations in
+ * consecutive iterations, the rest in the last one, and no iteration after it
+ * @param n_points The number of points of the grid
+ * @param pop_size The population size
+ * @param iterations_counted The iteration counter of the algorithm after the run
+ */
+void checkIterations(std::size_t n_points, std::size_t pop_size, std::uint32_t iterations_counted) {
+    std::map<std::uint32_t, std::size_t> per_iteration;
+    {
+        std::scoped_lock const lock(g_scan_probe_mutex);
+        for(auto const &sample : g_scan_grid_samples) {
+            ++per_iteration[sample.first];
+        }
+    }
+    std::size_t const n_iterations = (n_points + pop_size - 1) / pop_size;
+    REQUIRE(per_iteration.size() == n_iterations);
+    std::uint32_t const first = per_iteration.begin()->first;
+    std::size_t j = 0;
+    for(auto const &[iteration, count] : per_iteration) {
+        CAPTURE(iteration);
+        CHECK(iteration == first + j);
+        CHECK(
+            count == (j + 1 < n_iterations ? pop_size : n_points - ((n_iterations - 1) * pop_size))
+        );
+        ++j;
+    }
+    // The run ends with the iteration that evaluated the last point (the counter has counted on)
+    CHECK(iterations_counted == per_iteration.rbegin()->first + 1);
+}
+
+/** @brief The points recorded so far, without their iterations @return They */
+std::vector<std::vector<double>> recordedPoints() {
+    std::scoped_lock const lock(g_scan_probe_mutex);
+    std::vector<std::vector<double>> points;
+    points.reserve(g_scan_grid_samples.size());
+    for(auto const &sample : g_scan_grid_samples) {
+        points.push_back(sample.second);
+    }
+    return points;
+}
+
+/** @brief Clears the record of the grid probe */
+void clearGridSamples() {
+    std::scoped_lock const lock(g_scan_probe_mutex);
+    g_scan_grid_samples.clear();
+}
+
+/**
+ * @brief A grid scan of the given probe, run until its grid is exhausted
+ * @param spec The setting parameter_options
+ * @param pop_size The population size
+ * @param genome The genome of the probe
+ * @return The algorithm after the run
+ */
+std::shared_ptr<OA::GParameterScan>
+runGridScan(std::string const &spec, std::size_t pop_size, GridGenome genome = GridGenome::MIXED) {
+    clearGridSamples();
+    auto const pop = std::make_shared<OA::GParameterScan>();
+    pop->settings().scan_randomly = false;
+    pop->settings().parameter_options = spec;
+    pop->settings().population_size = pop_size;
+    pop->settings().max_iterations = 100000;
+    pop->settings().max_stall_iterations = 0;
+    pop->settings().report_interval = 0;
+    pop->push_back(ScanGridProbe(genome).clone());
+    pop->optimize();
+    return pop;
+}
+
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(ScanGridProbe) // NOLINT
+
+TEST_CASE(
+    "Parameter scan grid over four types and indices with gaps matches its reference",
+    "[flat][oa][ps]"
+) {
+    // A double, a float, an int32 and a boolean, each named by an index that leaves others of its
+    // channel unscanned, with step counts 5, 3, 5 and 2: 150 points, each evaluated once, the upper
+    // ends of the double and the float just below their bounds, every unscanned parameter at its start
+    // value. Population sizes of one, between, equal to and above the grid's size divide it into
+    // iterations with and without a remainder.
+    std::string const spec = "d(3, -4., 4., 5), f(1, -1., 1., 3), i(1, -2, 2, 5), b(0)";
+    auto const expected = gridPoints(
+        mixedStart(),
+        {fpAxis(3, -4., 4., 5, 4.), fpAxis(5, -1., 1., 3, 1.F), intAxis(7, -2, 2, 5), boolAxis(9)}
+    );
+    REQUIRE(expected.size() == 150);
+    for(std::size_t const pop_size : {1UZ, 7UZ, 10UZ, 150UZ, 151UZ}) {
+        CAPTURE(pop_size);
+        auto const pop = runGridScan(spec, pop_size);
+        CHECK(pop->getNEvaluations() == 150);
+        checkSamePoints(recordedPoints(), expected);
+        checkMixedBounds(recordedPoints());
+        checkIterations(150, pop_size, pop->getIteration());
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan grid of three doubles and a float with uneven steps matches its reference",
+    "[flat][oa][ps]"
+) {
+    // Ranges inside the bounds and one up to the bound, listed out of the order of the channel:
+    // 4 x 3 x 2 x 4 = 96 points, each once.
+    std::string const spec =
+        "d(2, 0.5, 1.5, 3), d(0, -1., 2., 4), d(1, -4., 4., 2), f(0, -0.5, 0.25, 4)";
+    auto const expected = gridPoints(
+        mixedStart(),
+        {fpAxis(2, 0.5, 1.5, 3, 4.),
+         fpAxis(0, -1., 2., 4, 4.),
+         fpAxis(1, -4., 4., 2, 4.),
+         fpAxis(4, -0.5, 0.25, 4, 1.F)}
+    );
+    REQUIRE(expected.size() == 96);
+    auto const pop = runGridScan(spec, 25);
+    CHECK(pop->getNEvaluations() == 96);
+    checkSamePoints(recordedPoints(), expected);
+    checkMixedBounds(recordedPoints());
+    checkIterations(96, 25, pop->getIteration());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan integer axis with more steps than integers visits rounded points",
+    "[flat][oa][ps]"
+) {
+    // Six steps over [0, 3] are 0, 0.6, 1.2, 1.8, 2.4 and 3, rounded to 0, 1, 1, 2, 2 and 3: the
+    // integers 1 and 2 are evaluated twice with every value of the second axis, as the step count asks.
+    auto const expected = gridPoints(mixedStart(), {intAxis(8, 0, 3, 6), intAxis(6, -1, 1, 3)});
+    REQUIRE(expected.size() == 18);
+    auto const pop = runGridScan("i(2, 0, 3, 6), i(0, -1, 1, 3)", 4);
+    CHECK(pop->getNEvaluations() == 18);
+    auto const recorded = recordedPoints();
+    checkSamePoints(recorded, expected);
+    CHECK(std::set<std::vector<double>>(recorded.begin(), recorded.end()).size() == 12);
+    checkIterations(18, 4, pop->getIteration());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan without a specification covers the grid of a small genome in its bounds",
+    "[flat][oa][ps]"
+) {
+    // Without parameter_options and with scan_randomly false: 100 floats from -1 to just below 1, the
+    // three values of the int32's initialization range (it has no bounds), both booleans -- 600
+    // points, each once -- and the inactive double keeps its value.
+    auto const expected = gridPoints(
+        {2.5, 0., 3., 0.},
+        {fpAxis(1, -1., 1., 100, 1.F), intAxis(2, 2, 4, 3), boolAxis(3)}
+    );
+    REQUIRE(expected.size() == 600);
+    auto const pop = runGridScan("", 64, GridGenome::SMALL);
+    CHECK(pop->getNEvaluations() == 600);
+    checkSamePoints(recordedPoints(), expected);
+    checkIterations(600, 64, pop->getIteration());
+}
+
+/******************************************************************************/
+
+TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", "[flat][oa][ps]") {
+    // A grid scan ended by its iteration limit in the middle of its grid, resumed from its final
+    // checkpoint: both runs together evaluate every point of the grid exactly once. Guards against
+    // a resumed scan starting its grid again, skipping the points of the iteration after the
+    // checkpoint, or evaluating the checkpoint's population again.
+    namespace Fs = std::filesystem;
+    std::string const spec = "d(3, -4., 4., 5), f(1, -1., 1., 3), i(1, -2, 2, 5), b(0)";
+    auto const expected = gridPoints(
+        mixedStart(),
+        {fpAxis(3, -4., 4., 5, 4.), fpAxis(5, -1., 1., 3, 1.F), intAxis(7, -2, 2, 5), boolAxis(9)}
+    );
+    Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-ps-grid-resume-test");
+    Fs::remove_all(cp_dir);
+
+    clearGridSamples();
+    auto const first = std::make_shared<OA::GParameterScan>();
+    first->settings().scan_randomly = false;
+    first->settings().parameter_options = spec;
+    first->settings().population_size = 7;
+    first->settings().max_iterations = 5; // 35 of the 150 points
+    first->settings().max_stall_iterations = 0;
+    first->settings().report_interval = 0;
+    first->settings().cp_interval = 1000; // the first iteration and the final one
+    first->settings().cp_directory = cp_dir.string();
+    first->settings().cp_base_name = "grid.cp";
+    first->push_back(ScanGridProbe().clone());
+    first->optimize();
+    CHECK(recordedPoints().size() == 35);
+
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    auto const resumed = std::make_shared<OA::GParameterScan>();
+    resumed->loadCheckpoint(final_checkpoint);
+    Fs::remove_all(cp_dir);
+    resumed->settings().max_iterations = 100000;
+    resumed->settings().cp_interval = 0;
+    resumed->settings().report_interval = 0;
+    resumed->optimize(resumed->getIteration() + 1);
+
+    checkSamePoints(recordedPoints(), expected);
+    checkIterations(150, 7, resumed->getIteration());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan refuses a range beyond the bounds of its parameter when the run starts",
+    "[flat][oa][ps]"
+) {
+    // A range that leaves the bounds of a bounded parameter, or a parameter the individual does not
+    // have, is refused before anything is evaluated, on a grid and when drawn randomly. Guards against
+    // such points being evaluated elsewhere than asked: a double clamped to its bound (several grid
+    // points evaluated at one value) or an integer folded back into its range.
+    for(bool const random : {false, true}) {
+        CAPTURE(random);
+        for(char const *spec :
+            {"d(0, -10., 10., 5)",
+             "d(1, -4., 4.5, 3)",
+             "f(1, -1.5, 1., 3)",
+             "i(0, 15, 25, 3)",
+             "i(2, -21, 0, 3)"}) {
+            CAPTURE(spec);
+            clearGridSamples();
+            auto const pop = std::make_shared<OA::GParameterScan>();
+            pop->settings().scan_randomly = random;
+            pop->settings().parameter_options = spec;
+            pop->settings().report_interval = 0;
+            pop->push_back(ScanGridProbe().clone());
+            CHECK_THROWS_WITH(
+                pop->optimize(),
+                Catch::Matchers::ContainsSubstring("leaves its bounds")
+            );
+            CHECK(recordedPoints().empty());
+        }
+        for(char const *spec : {"d(4, -1., 1., 3)", "f(2, -1., 1., 3)", "i(3, 0, 2, 3)", "b(2)"}) {
+            CAPTURE(spec);
+            clearGridSamples();
+            auto const pop = std::make_shared<OA::GParameterScan>();
+            pop->settings().scan_randomly = random;
+            pop->settings().parameter_options = spec;
+            pop->settings().report_interval = 0;
+            pop->push_back(ScanGridProbe().clone());
+            CHECK_THROWS_WITH(
+                pop->optimize(),
+                Catch::Matchers::ContainsSubstring("of a type of which the individual has")
+            );
+            CHECK(recordedPoints().empty());
+        }
+    }
+
+    // A range up to the bounds, both ends included, is taken (the upper end of a floating-point
+    // parameter evaluated just below it)
+    auto const pop = runGridScan("d(0, -4., 4., 2), f(0, -1., 1., 2), i(0, -20, 20, 2)", 8);
+    checkSamePoints(
+        recordedPoints(),
+        gridPoints(
+            mixedStart(),
+            {fpAxis(0, -4., 4., 2, 4.), fpAxis(4, -1., 1., 2, 1.F), intAxis(6, -20, 20, 2)}
+        )
+    );
 }
 
 /******************************************************************************/
