@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
              // Create a factory for GFunctionIndividual objects and perform
              // any necessary initial work.
              auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                 "./config/GFunctionIndividual.json"
+                 Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
              );
 
              // We want the GFunctionIndividual objects to always use bounded parameters. This is expressed in the

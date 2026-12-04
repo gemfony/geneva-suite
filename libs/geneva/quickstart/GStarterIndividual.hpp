@@ -400,6 +400,12 @@ using GStarterIndividualFactory =
 //! [problem-factory-hooks#3]
 // clang-format on
 
+/**
+ * The configuration file of GStarterIndividual, relative to the working directory. A character
+ * array, so that it can also be the configuration argument of the module manifest.
+ */
+inline constexpr char GSTARTERINDIVIDUALCONFIGFILE[] = "./config/GStarterIndividual.json";
+
 /******************************************************************************/
 
 } /* namespace Geneva */

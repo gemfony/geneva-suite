@@ -1151,6 +1151,14 @@ private:
 using GNeuralNetworkIndividualFactory =
     Gem::Geneva::Genome::GIndividualFactory<GNeuralNetworkIndividual>;
 
+/**
+ * The configuration file of GNeuralNetworkIndividual, relative to the working directory, for the
+ * programs that do not name another one. A character array, so that it can also be the
+ * configuration argument of the module manifest.
+ */
+inline constexpr char GNEURALNETWORKINDIVIDUALCONFIGFILE[] =
+    "./config/GNeuralNetworkIndividual.json";
+
 /******************************************************************************/
 
 } /* namespace Gem::Geneva::Individuals */

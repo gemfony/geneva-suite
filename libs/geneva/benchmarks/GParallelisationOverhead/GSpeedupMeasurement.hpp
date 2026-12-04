@@ -190,9 +190,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     std::cout << "Starting reference measurement" << std::endl;
 
     std::vector<std::tuple<double, double>> reference_times;
-    OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory(
-        "./config/GEvolutionaryAlgorithm.json"
-    );
+    OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
     auto ea_alg_master = ea_serial_factory.get<OA::GEvolutionaryAlgorithm>();
 
     // The algorithm submits through the process-wide consumer. Make that the serial one, whatever

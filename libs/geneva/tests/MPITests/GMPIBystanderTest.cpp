@@ -79,7 +79,7 @@ constexpr std::chrono::seconds SHUTDOWNLIMIT{5};
  */
 void optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     go.registerContentCreator(factory);
     const auto sample = factory->get_as<Individuals::GFunctionIndividual>();
@@ -107,7 +107,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     processRole role = processRole::SUBMITTER;
     {
         GOptimizationDescription geneva;
-        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
+        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
         const auto start = std::chrono::steady_clock::now();
         const int rc = launcher.run(geneva, {.produce = [&] {
                                         GOptimizer go(geneva);

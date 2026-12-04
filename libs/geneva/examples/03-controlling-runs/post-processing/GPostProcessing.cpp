@@ -49,6 +49,9 @@
 
 using namespace Gem::Geneva;
 
+/** The post-optimizer's configuration: --update_configs writes it, the post-optimizer reads it */
+constexpr char POST_OPTIMIZER_CONFIG_FILE[] = "./config/GPostEvolutionaryAlgorithm.json";
+
 /** The program's own options */
 struct ProgramOptions {
     std::optional<std::string> monitorTimings; ///< --monitor_timings
@@ -73,9 +76,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // the rest and exits when optimize() runs below.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
         OptimizationAlgorithms::GOptimizationAlgorithmFactoryT<
-            OptimizationAlgorithms::GEvolutionaryAlgorithm>(
-            "./config/GPostEvolutionaryAlgorithm.json"
-        )
+            OptimizationAlgorithms::GEvolutionaryAlgorithm>(POST_OPTIMIZER_CONFIG_FILE)
             .get<OptimizationAlgorithms::GOptimizationAlgorithmBase>();
     }
 
@@ -83,7 +84,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
     auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
 
     //---------------------------------------------------------------------------
@@ -92,7 +93,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //! [results-postprocessor]
     if(usePostProcessor) {
         auto const eaPostOptimizer_ptr = std::make_shared<GEvolutionaryAlgorithmPostOptimizer>(
-                "./config/GPostEvolutionaryAlgorithm.json"
+                POST_OPTIMIZER_CONFIG_FILE
             );
 
         // Make sure only evolutionary algorithms may perform postprocessing

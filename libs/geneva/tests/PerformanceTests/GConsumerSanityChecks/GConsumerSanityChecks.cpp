@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
              // Read the delay-individual configuration (the individual owns its own config
              // parsing and construction).
              auto delay_config = Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
-                 "./config/GDelayIndividual.json"
+                 Individuals::GDELAYINDIVIDUALCONFIGFILE
              );
              auto sleep_times = Individuals::GDelayIndividual::parseSleepTimes(delay_config);
 

@@ -367,7 +367,7 @@ public:
      * @param config_file The launcher's configuration file
      * @throws gem_exception if a launcher for another item type was built in this process
      */
-    GLauncherT(int argc, char **argv, std::filesystem::path config_file = "./config/GLauncher.json")
+    GLauncherT(int argc, char **argv, std::filesystem::path config_file = GLAUNCHERCONFIGFILE)
       : argc_(argc)
       , argv_(argv)
       , config_file_(std::move(config_file)) {

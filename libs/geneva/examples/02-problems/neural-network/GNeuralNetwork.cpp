@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
         // Create a factory for GNeuralNetworkIndividual objects and perform
         // any necessary initial work.
         auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>(
-            "./config/GNeuralNetworkIndividual.json"
+            Individuals::GNEURALNETWORKINDIVIDUALCONFIGFILE
         );
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary. The

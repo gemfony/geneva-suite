@@ -152,7 +152,7 @@ int runParityCheck(int n, const std::string &consumerConfig) {
                << n << " random individuals" << '\n'
                << GEM_LOGGING;
 
-    Individuals::GFunctionIndividualFactory f("./config/GFunctionIndividual.json");
+    Individuals::GFunctionIndividualFactory f(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
@@ -269,7 +269,7 @@ int main(int argc, char **argv) {
             if(Gem::Common::GParserBuilder::updateInPlace()) {
                 auto marshaller = std::make_shared<FunctionGPU::GFunctionGPUMarshaller>();
                 gpu::GGPUConsumerT<Genome::GGenome, double>(consumerConfig, marshaller);
-                Individuals::GFunctionIndividualFactory("./config/GFunctionIndividual.json")
+                Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE)
                     .get_as<Individuals::GFunctionIndividual>();
                 // refreshes GOptimizer's own configs, then exits; nothing device-dependent has run
                 go.optimize();
@@ -282,7 +282,7 @@ int main(int argc, char **argv) {
 
             // ---- create the individual factory and wire the optimization ------------------------------
             auto gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                "./config/GFunctionIndividual.json"
+                Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
             );
             // The adapting algorithms (EA / SA) take the adaption configuration the factory authors by
             // themselves.

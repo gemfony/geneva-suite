@@ -291,7 +291,7 @@ int main(int argc, char **argv) {
     // one individual (with GParserBuilder in update-in-place mode) creates/rewrites it canonically.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory("./config/GFunctionIndividual.json").get();
+        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -392,7 +392,7 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     // Create a factory for GFunctionIndividual objects. It performs
     // all necessary initial work related to the individual (i.e. the optimization problem)
-    Individuals::GFunctionIndividualFactory gfi("./config/GFunctionIndividual.json");
+    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
 
     // Create the first set of parent individuals
     std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parentIndividuals;

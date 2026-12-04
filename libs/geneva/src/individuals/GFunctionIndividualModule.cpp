@@ -54,7 +54,7 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
         Gem::Geneva::Genome::GIndividualFactory<
             Gem::Geneva::Individuals::GFunctionIndividual>,
-        "./config/GFunctionIndividual.json",
+        Gem::Geneva::Individuals::GFUNCTIONINDIVIDUALCONFIGFILE,
         "GFunctionIndividual">();
 }
 //! [ind-module-manifest]
