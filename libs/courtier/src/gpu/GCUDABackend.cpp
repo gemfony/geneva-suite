@@ -140,6 +140,7 @@ std::string compiledPtx(
         options.push_back("-D" + definition);
     }
     std::vector<const char *> opts;
+    opts.reserve(options.size());
     for(const std::string &option : options) {
         opts.push_back(option.c_str());
     }

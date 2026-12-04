@@ -52,6 +52,6 @@ struct Drawing {
 
 int main() {
     Gem::Weft::GBinaryOArchive archive;
-    Drawing drawing;
+    Drawing const drawing;
     archive & drawing;
 }

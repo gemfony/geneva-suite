@@ -65,7 +65,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(Gem::Common::make_member("weights_", self.weights_));
     }
-    Weights weights_{};
+    Weights weights_;
 };
 
 int main() {
