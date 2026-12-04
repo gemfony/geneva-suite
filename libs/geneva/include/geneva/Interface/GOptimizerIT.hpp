@@ -53,7 +53,7 @@ namespace Gem::Geneva::Interface {
 /**
  * @brief Common interface that every optimization algorithm must implement.
  *
- * Provides type-safe access (via dynamic_pointer_cast / clone) to the best individuals
+ * Provides type-safe access (copies, converted by a dynamic_cast) to the best individuals
  * found so far -- both globally and within the current iteration -- as well as basic
  * algorithm metadata and the optimization trigger. The concrete behaviour is supplied by
  * derived classes through the private virtual hooks (the underscore-suffixed members).

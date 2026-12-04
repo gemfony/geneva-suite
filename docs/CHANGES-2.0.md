@@ -113,6 +113,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
   `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+- **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
+  `finalize` that `GIndividualFactory` cannot call as `static void applyConfig(<problem> &, const
+  Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
+  is refused with the expected signature; before, it was taken for a hook left out and never called.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
   bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
@@ -2017,6 +2021,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
   data; `GNAdpationsLogger` and `GAdaptorPropertyLoggerT` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyLoggerT` with `setMonitorBestOnly()` records the sigma the best individual
+  carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the
   plot of a resumed stream. A stream one of whose sinks fails to open takes no further row
