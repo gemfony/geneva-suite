@@ -153,11 +153,7 @@ TEST_CASE(
                 CHECK(sign * r.f < 45.);
                 near_optimum = std::abs(r.x - 1.) < 0.5 and std::abs(r.y + 2.) < 0.5;
             }
-            // A parameter scan samples the space without searching it: it is not expected to come
-            // near the optimum with its default settings, only to run and return a well-formed result.
-            if(mnemonic != "ps") {
-                CHECK(near_optimum);
-            }
+            CHECK(near_optimum);
         }
     }
 }
