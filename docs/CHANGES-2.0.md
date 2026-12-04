@@ -529,7 +529,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   via `Gem::Geneva::registerGPUMarshaller<...>(...)`; the launcher builds the consumer like any
   other, after checking that a marshaller is there. A marshaller sizes the kernel's dynamic shared
   memory for the batch (`sharedMemoryPerBlock()`, default none), which a device backend receives
-  with the launch (an argument of `GGPUDeviceBackendI::evaluate()`), may ask for device memory
+  with the launch (an argument of `GGPUDeviceBackendI::evaluate()`, which takes the problem
+  constants as one `std::span<const std::byte>`), may ask for device memory
   of each item for the kernel's own use (`scratchBytesPerItem()`, default none; the kernel gets it
   as two arguments after `threads_per_item`), and may name preprocessor definitions the kernel
   source is compiled with (`kernelDefinitions()`, NVRTC's -D).

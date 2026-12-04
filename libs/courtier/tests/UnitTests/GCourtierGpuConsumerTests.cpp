@@ -102,8 +102,7 @@ public:
         const double *params,
         int n_items,
         int dim,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *results_out,
         int /*threads_per_item*/,
         std::size_t /*shared_memory_per_block*/,
@@ -189,8 +188,7 @@ public:
         const double *params,
         int n_items,
         int dim,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *results_out,
         int /*threads_per_item*/,
         std::size_t /*shared_memory_per_block*/,
@@ -308,8 +306,7 @@ public:
         const double *params,
         int n_items,
         int dim,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *results_out,
         int /*threads_per_item*/,
         std::size_t /*shared_memory_per_block*/,
@@ -399,8 +396,7 @@ public:
         const double *params,
         int n_items,
         int dim,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *results_out,
         int threads_per_item,
         std::size_t shared_memory_per_block,
@@ -493,8 +489,7 @@ public:
         const double * /*params*/,
         int n_items,
         int /*dim*/,
-        const std::byte * /*pconst*/,
-        std::size_t /*pconst_size*/,
+        std::span<const std::byte> /*pconst*/,
         double *results_out,
         int /*threads_per_item*/,
         std::size_t /*shared_memory_per_block*/,
@@ -824,7 +819,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     const std::vector<double> params(3, 0.);
     for(const std::size_t shared : {8UL, 4096UL, 40000UL}) {
         std::vector<double> results(3, -1.);
-        backend->evaluate(params.data(), 3, 1, nullptr, 0, results.data(), 32, shared, 0);
+        backend->evaluate(params.data(), 3, 1, {}, results.data(), 32, shared, 0);
         CHECK(results == std::vector<double>(3, static_cast<double>(shared)));
     }
 
@@ -867,7 +862,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         blob[0] = value; // the same buffer, the same size
         const auto bytes = std::as_bytes(std::span(blob));
         std::vector<double> results(2, -1.);
-        backend->evaluate(params.data(), 2, 1, bytes.data(), bytes.size(), results.data(), 1, 0, 0);
+        backend->evaluate(params.data(), 2, 1, bytes, results.data(), 1, 0, 0);
         CHECK(results == std::vector<double>(2, value));
     }
 }
@@ -927,8 +922,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
             params.data(),
             static_cast<int>(N_ITEMS),
             static_cast<int>(DIM),
-            nullptr,
-            0,
+            {},
             results.data(),
             threads,
             static_cast<std::size_t>(threads) * sizeof(double),
@@ -997,17 +991,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     for(const std::size_t n : {1UZ, 300UZ, 5000UZ}) { // the buffer grows with the size asked for
         INFO(n << " doubles per item");
         std::vector<double> results(N_ITEMS, -1.);
-        backend->evaluate(
-            params.data(),
-            N_ITEMS,
-            1,
-            nullptr,
-            0,
-            results.data(),
-            64,
-            0,
-            n * sizeof(double)
-        );
+        backend->evaluate(params.data(), N_ITEMS, 1, {}, results.data(), 64, 0, n * sizeof(double));
         for(int i = 0; i < N_ITEMS; ++i) {
             const auto nd = static_cast<double>(n);
             CHECK(results[static_cast<std::size_t>(i)] == 1000. * (i + 1) * nd + nd * (nd - 1) / 2);
@@ -1030,7 +1014,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     spec.launch.block_x = 32;
     other->initialize(spec);
     std::vector<double> results(N_ITEMS, -1.);
-    other->evaluate(params.data(), N_ITEMS, 1, nullptr, 0, results.data(), 1, 0, 64);
+    other->evaluate(params.data(), N_ITEMS, 1, {}, results.data(), 1, 0, 64);
     CHECK(results == std::vector<double>{2000., 4000., 6000., 8000.});
 }
 

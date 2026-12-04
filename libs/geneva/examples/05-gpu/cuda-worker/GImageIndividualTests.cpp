@@ -711,8 +711,7 @@ public:
             params.data(),
             static_cast<int>(genomes.size()),
             static_cast<int>(genomes.front().size()),
-            bytes.data(),
-            bytes.size(),
+            bytes,
             scores.data(),
             threads,
             shared,
@@ -932,7 +931,7 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     CHECK(sharedFor(5003, MS_SSIM) == sharedFor(5003, SSIM));
     CHECK(
         MonaLisa::GMonaLisaGPUMarshaller::kernelScratchBytes(633, 577, MS_SSIM) ==
-        (316UZ * 288 + 158 * 144 + 79 * 72 + 39 * 36) * 3 * 4
+        (316UZ * 288UZ + 158UZ * 144UZ + 79UZ * 72UZ + 39UZ * 36UZ) * 3 * 4
     );
     CHECK(MonaLisa::GMonaLisaGPUMarshaller::kernelScratchBytes(633, 577, SSIM) == 0);
 
@@ -1667,18 +1666,45 @@ TEST_CASE("The GPU scores ssim exactly near the optimum", "[examples][monalisa][
 
 namespace {
 
+/** @brief The image @p img (@p w x @p h, three channels) with each 2x2 block wholly inside it replaced by its mean */
+std::vector<double> halvedByDefinition(int w, int h, std::vector<double> const &img) {
+    const auto at = [&](int x, int y, int c) {
+        return img
+            [(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) +
+              static_cast<std::size_t>(x)) *
+                 3 +
+             static_cast<std::size_t>(c)];
+    };
+    std::vector<double> out;
+    for(int by = 0; by < h / 2; ++by) {
+        for(int bx = 0; bx < w / 2; ++bx) {
+            for(int c = 0; c < 3; ++c) {
+                out.push_back(
+                    (at(2 * bx, 2 * by, c) + at(2 * bx + 1, 2 * by, c) + at(2 * bx, 2 * by + 1, c) +
+                     at(2 * bx + 1, 2 * by + 1, c)) /
+                    4.
+                );
+            }
+        }
+    }
+    return out;
+}
+
 /**
- * @brief ms_ssim by its definition (Wang, Simoncelli and Bovik 2003, eq. (1)-(4), (7) and section
- * 3), in double, for the image @p x against the target @p y (both @p width x @p height, three
- * channels): scale 1 the image, each further scale the one before with each 2x2 block wholly inside
- * it replaced by its mean; per scale and channel the mean over the 11 x 11 windows wholly inside it
- * of c s = (2 sxy + C2) / (vx + vy + C2), at scale 5 of l c s (SSIM); per channel
- * 1 - prod_j mean_j^e_j (0 if a mean is not positive), summed over the channels. Plain loops over
- * whole images, without tiles; the window statistics in two passes.
+ * @brief The mean over the 11 x 11 windows wholly inside the image @p x and the target @p y (both
+ * @p w x @p h, three channels) of channel @p c of c s = (2 sxy + C2) / (vx + vy + C2), with
+ * @p luminance of l c s (SSIM), Wang et al. eq. (1)-(4): the Gaussian window of standard deviation
+ * 1.5 normalized to unit sum, C1 = 0.01^2, C2 = 0.03^2, the window statistics in two passes
  */
-// NOLINTNEXTLINE(readability-function-size) -- the definition as its plain loop nest (scales, windows, channels, window pixels), the reference the tiled code is checked against
-double msSsimByDefinition(int width, int height, std::vector<double> x, std::vector<double> y) {
-    constexpr std::array<double, 5> EXPONENTS{0.0448, 0.2856, 0.3001, 0.2363, 0.1333};
+// NOLINTNEXTLINE(readability-function-size) -- the definition as its plain loop nest (windows, window pixels), the reference the tiled code is checked against
+double meanTermByDefinition(
+    int w,
+    int h,
+    std::vector<double> const &x,
+    std::vector<double> const &y,
+    int c,
+    bool luminance
+) {
     std::array<double, 11> g{};
     double sum = 0.;
     for(int k = 0; k < 11; ++k) {
@@ -1687,94 +1713,77 @@ double msSsimByDefinition(int width, int height, std::vector<double> x, std::vec
     }
     constexpr double C1 = 1e-4;
     constexpr double C2 = 9e-4;
+    double total = 0.;
+    for(int cy = 5; cy < h - 5; ++cy) {
+        for(int cx = 5; cx < w - 5; ++cx) {
+            const auto at = [&](std::vector<double> const &img, int i, int k) {
+                return img
+                    [(static_cast<std::size_t>(cy + k) * static_cast<std::size_t>(w) +
+                      static_cast<std::size_t>(cx + i)) *
+                         3 +
+                     static_cast<std::size_t>(c)];
+            };
+            const auto weight = [&](int i, int k) {
+                return g[static_cast<std::size_t>(i) + 5] * g[static_cast<std::size_t>(k) + 5] /
+                       (sum * sum);
+            };
+            double mx = 0.;
+            double my = 0.;
+            for(int k = -5; k <= 5; ++k) {
+                for(int i = -5; i <= 5; ++i) {
+                    mx += weight(i, k) * at(x, i, k);
+                    my += weight(i, k) * at(y, i, k);
+                }
+            }
+            double vx = 0.;
+            double vy = 0.;
+            double sxy = 0.;
+            for(int k = -5; k <= 5; ++k) {
+                for(int i = -5; i <= 5; ++i) {
+                    const double dx = at(x, i, k) - mx;
+                    const double dy = at(y, i, k) - my;
+                    vx += weight(i, k) * dx * dx;
+                    vy += weight(i, k) * dy * dy;
+                    sxy += weight(i, k) * dx * dy;
+                }
+            }
+            const double l = luminance ? (2. * mx * my + C1) / (mx * mx + my * my + C1) : 1.;
+            total += l * (2. * sxy + C2) / (vx + vy + C2);
+        }
+    }
+    return total / ((w - 10.) * (h - 10.));
+}
+
+/**
+ * @brief ms_ssim by its definition (Wang, Simoncelli and Bovik 2003, eq. (7) and section 3), in
+ * double, for the image @p x against the target @p y (both @p width x @p height, three channels):
+ * scale 1 the image, each further scale the one before halvedByDefinition(); per scale and channel
+ * meanTermByDefinition() (c s at scales 1 to 4, SSIM at scale 5); per channel
+ * 1 - prod_j mean_j^e_j (1 if a mean is not positive), summed over the channels. Whole images,
+ * without tiles.
+ */
+double msSsimByDefinition(int width, int height, std::vector<double> x, std::vector<double> y) {
+    constexpr std::array<double, 5> EXPONENTS{0.0448, 0.2856, 0.3001, 0.2363, 0.1333};
     std::array<double, 3> log_ms{};
     std::array<bool, 3> none{};
     int w = width;
     int h = height;
-    for(int j = 0; j < 5; ++j) {
+    for(std::size_t j = 0; j < 5; ++j) {
         if(j > 0) {
-            const auto half = [&](std::vector<double> const &img) {
-                std::vector<double> out(
-                    static_cast<std::size_t>(w / 2) * static_cast<std::size_t>(h / 2) * 3
-                );
-                for(int by = 0; by < h / 2; ++by) {
-                    for(int bx = 0; bx < w / 2; ++bx) {
-                        for(int c = 0; c < 3; ++c) {
-                            const auto at = [&](int i, int k) {
-                                return img
-                                    [(static_cast<std::size_t>(2 * by + k) *
-                                          static_cast<std::size_t>(w) +
-                                      static_cast<std::size_t>(2 * bx + i)) *
-                                         3 +
-                                     static_cast<std::size_t>(c)];
-                            };
-                            out[(static_cast<std::size_t>(by) * static_cast<std::size_t>(w / 2) +
-                                 static_cast<std::size_t>(bx)) *
-                                    3 +
-                                static_cast<std::size_t>(c)] =
-                                (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4.;
-                        }
-                    }
-                }
-                return out;
-            };
-            x = half(x);
-            y = half(y);
+            x = halvedByDefinition(w, h, x);
+            y = halvedByDefinition(w, h, y);
             w /= 2;
             h /= 2;
         }
-        for(int c = 0; c < 3; ++c) {
-            double total = 0.;
-            for(int cy = 5; cy < h - 5; ++cy) {
-                for(int cx = 5; cx < w - 5; ++cx) {
-                    const auto at = [&](std::vector<double> const &img, int i, int k) {
-                        return img
-                            [(static_cast<std::size_t>(cy + k) * static_cast<std::size_t>(w) +
-                              static_cast<std::size_t>(cx + i)) *
-                                 3 +
-                             static_cast<std::size_t>(c)];
-                    };
-                    const auto weight = [&](int i, int k) {
-                        return g[static_cast<std::size_t>(i) + 5] *
-                               g[static_cast<std::size_t>(k) + 5] / (sum * sum);
-                    };
-                    double mx = 0.;
-                    double my = 0.;
-                    for(int k = -5; k <= 5; ++k) {
-                        for(int i = -5; i <= 5; ++i) {
-                            mx += weight(i, k) * at(x, i, k);
-                            my += weight(i, k) * at(y, i, k);
-                        }
-                    }
-                    double vx = 0.;
-                    double vy = 0.;
-                    double sxy = 0.;
-                    for(int k = -5; k <= 5; ++k) {
-                        for(int i = -5; i <= 5; ++i) {
-                            const double dx = at(x, i, k) - mx;
-                            const double dy = at(y, i, k) - my;
-                            vx += weight(i, k) * dx * dx;
-                            vy += weight(i, k) * dy * dy;
-                            sxy += weight(i, k) * dx * dy;
-                        }
-                    }
-                    const double cs = (2. * sxy + C2) / (vx + vy + C2);
-                    total += j < 4 ? cs : (2. * mx * my + C1) / (mx * mx + my * my + C1) * cs;
-                }
-            }
-            const double mean = total / ((w - 10.) * (h - 10.));
-            none[static_cast<std::size_t>(c)] = none[static_cast<std::size_t>(c)] || mean <= 0.;
-            if(not none[static_cast<std::size_t>(c)]) {
-                log_ms[static_cast<std::size_t>(c)] +=
-                    EXPONENTS[static_cast<std::size_t>(j)] * std::log(mean);
-            }
+        for(std::size_t c = 0; c < 3; ++c) {
+            const double mean = meanTermByDefinition(w, h, x, y, static_cast<int>(c), j == 4);
+            none[c] = none[c] || mean <= 0.;
+            log_ms[c] += none[c] ? 0. : EXPONENTS[j] * std::log(mean);
         }
     }
     double result = 0.;
-    for(int c = 0; c < 3; ++c) {
-        result += none[static_cast<std::size_t>(c)]
-                    ? 1.
-                    : 1. - std::exp(log_ms[static_cast<std::size_t>(c)]);
+    for(std::size_t c = 0; c < 3; ++c) {
+        result += none[c] ? 1. : 1. - std::exp(log_ms[c]);
     }
     return result;
 }

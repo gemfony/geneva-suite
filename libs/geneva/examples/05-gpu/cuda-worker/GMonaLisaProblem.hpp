@@ -426,8 +426,17 @@ constexpr int MS_SSIM_SCALES = 5;
  */
 constexpr std::array<double, MS_SSIM_SCALES>
     MS_SSIM_EXPONENTS{0.0448, 0.2856, 0.3001, 0.2363, 0.1333};
+/**
+ * @brief The edge @p edge (>= 0) of an image at scale @p j + 1 of ms_ssim: halved @p j times,
+ * rounded down each time (the same as once by 2^j)
+ */
+constexpr int scaleEdge(int edge, int j) {
+    return static_cast<int>(static_cast<unsigned>(edge) >> static_cast<unsigned>(j));
+}
+
 /** @brief The shortest edge of an image whose coarsest scale of ms_ssim holds a window */
-constexpr int MS_SSIM_MIN_EDGE = SSIM_EDGE << (MS_SSIM_SCALES - 1);
+constexpr int MS_SSIM_MIN_EDGE =
+    static_cast<int>(static_cast<unsigned>(SSIM_EDGE) << (MS_SSIM_SCALES - 1U));
 
 /**
  * @brief The image @p rgb (@p w x @p h, three channels) halved, the low-pass filter and the
@@ -469,9 +478,9 @@ MsSsimStatistics<T> msSsimStatisticsOf(int w, int h, const T *rgb) {
     s.windows[0] = ssimStatisticsOf(w, h, rgb);
     const T *from = rgb;
     for(int j = 1; j < MS_SSIM_SCALES; ++j) {
-        s.scales[j - 1] = halved(w >> (j - 1), h >> (j - 1), from);
+        s.scales[j - 1] = halved(scaleEdge(w, j - 1), scaleEdge(h, j - 1), from);
         from = s.scales[j - 1].data();
-        s.windows[j] = ssimStatisticsOf(w >> j, h >> j, from);
+        s.windows[j] = ssimStatisticsOf(scaleEdge(w, j), scaleEdge(h, j), from);
     }
     return s;
 }
@@ -500,6 +509,17 @@ inline const Target &target() {
 }
 
 /**
+ * @brief The shortest edge of a target the fitness measure @p measure has a window in: 11 for
+ * ssim, 176 for ms_ssim (its coarsest scale, halved four times, holds an 11 x 11 window), 1 else
+ */
+constexpr int minimumEdge(FitnessMeasure measure) {
+    if(measure == FitnessMeasure::MS_SSIM) {
+        return MS_SSIM_MIN_EDGE;
+    }
+    return measure == FitnessMeasure::SSIM ? SSIM_EDGE : 1;
+}
+
+/**
  * @brief The target of the image @p rgb (@p width x @p height, three channels) for the fitness
  * measure @p measure, with what the measure needs of it (for multi_resolution the block means, for
  * ssim the SsimStatistics, for ms_ssim the MsSsimStatistics). Throws for an image the measure has
@@ -513,9 +533,7 @@ inline Target targetOf(
     FitnessMeasure measure,
     const std::string &name = "the target"
 ) {
-    const int edge = measure == FitnessMeasure::MS_SSIM ? MS_SSIM_MIN_EDGE
-                   : measure == FitnessMeasure::SSIM    ? SSIM_EDGE
-                                                        : 1;
+    const int edge = minimumEdge(measure);
     if(width < edge || height < edge) {
         throw std::runtime_error(
             "GMonaLisaProblem: the fitness measure '" + Gem::Common::enumName(measure) +
@@ -944,8 +962,8 @@ inline double msSsimDissimilarity(const MsSsimSums &sums, int w, int h) {
         double log_ms = 0.;
         bool none = false;
         for(int j = 0; j < MS_SSIM_SCALES; ++j) {
-            const double windows = static_cast<double>((w >> j) - 2 * SSIM_RADIUS) *
-                                   static_cast<double>((h >> j) - 2 * SSIM_RADIUS);
+            const double windows = static_cast<double>(scaleEdge(w, j) - 2 * SSIM_RADIUS) *
+                                   static_cast<double>(scaleEdge(h, j) - 2 * SSIM_RADIUS);
             const double mean = sums[j][c] / windows;
             none = none || mean >= 1.;
             log_ms += none ? 0. : MS_SSIM_EXPONENTS[j] * std::log1p(-mean);
@@ -979,15 +997,15 @@ T msSsimOf(
     const T *y = target_rgb;
     for(int j = 0; j < MS_SSIM_SCALES; ++j) {
         if(j > 0) {
-            image = halved(w >> (j - 1), h >> (j - 1), x);
+            image = halved(scaleEdge(w, j - 1), scaleEdge(h, j - 1), x);
             x = image.data();
             y = stats.scales[j - 1].data();
         }
         const bool luminance = j == MS_SSIM_SCALES - 1;
         std::array<std::array<T, TILE_PARTS>, 3> parts{};
         visitWindows(
-            w >> j,
-            h >> j,
+            scaleEdge(w, j),
+            scaleEdge(h, j),
             x,
             y,
             stats.windows[j],

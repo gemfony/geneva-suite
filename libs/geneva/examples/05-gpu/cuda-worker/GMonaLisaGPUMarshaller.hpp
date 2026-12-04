@@ -158,8 +158,8 @@ public:
         }
         std::size_t scalars = 0;
         for(int j = 1; j < MS_SSIM_SCALES; ++j) {
-            scalars +=
-                static_cast<std::size_t>(width >> j) * static_cast<std::size_t>(height >> j) * 3;
+            scalars += static_cast<std::size_t>(scaleEdge(width, j)) *
+                       static_cast<std::size_t>(scaleEdge(height, j)) * 3;
         }
         return scalars * sizeof(gimage_fp_t);
     }
