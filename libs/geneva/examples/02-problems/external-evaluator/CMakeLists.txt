@@ -58,8 +58,7 @@ ADD_SUBDIRECTORY (evaluator)
 # time finds one; everything else about it is unconditional (Inv 9). The run starts at random values
 # and halts on the stall criterion after about 80 iterations, about 30 s on an idle host (size L).
 # The adaption file shipped for GExternalEvaluatorIndividual, beside the program
-CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GExternalEvaluatorIndividual.json
-	${CMAKE_CURRENT_BINARY_DIR}/GExternalEvaluatorIndividual.json COPYONLY )
+GEM_COPY_ADAPTION_FILE ( GExternalEvaluatorIndividual )
 
 FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )

@@ -87,8 +87,7 @@ ENDFOREACH ()
 INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/DataSets )
 
 # The adaption file shipped for GNeuralNetworkIndividual, beside the program
-CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GNeuralNetworkIndividual.json
-	${CMAKE_CURRENT_BINARY_DIR}/GNeuralNetworkIndividual.json COPYONLY )
+GEM_COPY_ADAPTION_FILE ( GNeuralNetworkIndividual )
 
 # The default run trains against ./DataSets/hyper_sphere.dat (materialized above) and halts on the
 # stall criterion after a couple of seconds.

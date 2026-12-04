@@ -72,8 +72,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU/config )
 
 # The adaption file shipped for GFunctionIndividual, beside the program
-CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GFunctionIndividual.json
-	${CMAKE_CURRENT_BINARY_DIR}/GFunctionIndividual.json COPYONLY )
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
 # End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
 # (GEM_CUDA_DEVICE_FOUND), as the example evaluates on it. The result is checked: one of 3 runs ends

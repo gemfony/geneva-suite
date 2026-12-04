@@ -415,7 +415,7 @@ inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaption
  * store (the slot's scratch — one entry per Gauss group), for the pluggable monitors and the in-fitness
  * sigma logging. Recognised names: "GDoubleGaussAdaptor",
  * "GFloatGaussAdaptor", "GInt32GaussAdaptor". Sigmas are returned as double (the float sigma widened).
- * For an individual that is detached from its slot (an archived best, a transport copy, or a standalone
+ * For an individual that is detached from its slot (a transport copy or a standalone
  * individual), pass a scratch freshly seeded from the OA config (cfg.installInto(scratch)) to obtain the
  * configured seed sigma.
  */

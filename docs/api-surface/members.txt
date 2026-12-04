@@ -226,12 +226,14 @@ Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sigma1 = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sigma2 = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable std::uint32_t adaption_threshold
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adapt_adaption_probability
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability = DEFAULTFLIPADPROB
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double min_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public AdaptionRateCounts resolveAutomaticRates(std::optional<double> = std::nullopt)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(GAdaptionConfig&&) =default
@@ -918,6 +920,7 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_a
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_sigma = DEFAULTMINSIGMA
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()") const
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(const BiGaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(const FlipSettings&)

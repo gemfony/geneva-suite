@@ -47,6 +47,9 @@ TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
+# The adaption file shipped for GFunctionIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+
 # The MPI consumer fixes its rank layout at launch, so this example is exercised as a multi-process
 # program under the launcher CMake detected (1 master + 3 workers) rather than as a plain binary --
 # the same shape as the courtier MPI tests. The whole directory is already conditional on

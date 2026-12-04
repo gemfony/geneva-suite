@@ -57,7 +57,10 @@ using namespace Gem::Geneva;
 /**
  * How the meta-EA changes the knobs of a meta genome (umbrella or program individual): a flip adaptor
  * on the number of parents, an integer Gauss adaptor on every other integer knob, a Gauss adaptor on
- * every real knob. It is the meta-EA's, not the individual's.
+ * every real knob. It is the meta-EA's, not the individual's. The numbers are those of the adaption
+ * file shipped for GMetaOptimizerProgramIndividual; they are written here rather than read from it
+ * because this program runs in working directories of its own (a meta-run, its checkpoint
+ * restarts, the runs of the process mode), where no file placed beside the program is found.
  *
  * @param sample A meta genome
  * @return The adaption configuration

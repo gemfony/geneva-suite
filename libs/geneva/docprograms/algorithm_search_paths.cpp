@@ -77,6 +77,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -259,11 +260,8 @@ std::vector<Showcase> showcases() {
                  oa->settings().population_size = 30;
                  oa->settings().n_parents = 6;
                  oa->push_back(proto.clone());
-                 oa->setAdaptionConfig(
-                     OA::defaultAdaptionConfig(
-                         proto,
-                         {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
-                     )
+                 oa->setAdaptionRules(
+                     std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
                  );
                  return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
              }},
@@ -293,11 +291,8 @@ std::vector<Showcase> showcases() {
                  oa->settings().population_size = 30;
                  oa->settings().n_parents = 6;
                  oa->push_back(proto.clone());
-                 oa->setAdaptionConfig(
-                     OA::defaultAdaptionConfig(
-                         proto,
-                         {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
-                     )
+                 oa->setAdaptionRules(
+                     std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
                  );
                  return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
              }},

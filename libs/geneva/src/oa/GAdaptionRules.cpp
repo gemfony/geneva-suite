@@ -230,6 +230,35 @@ GAdaptorSettings settingsOf(
     return settings;
 }
 
+/**
+ * @brief Refuses settings whose numbers do not fit together (the settings' check())
+ * @param file The file @param settings The settings @param where The entry they come from
+ */
+void checkFit(
+    const std::filesystem::path &file,
+    const GAdaptorSettings &settings,
+    const std::string &where
+) {
+    std::visit(
+        [&](const auto &s) {
+            try {
+                s.check();
+            }
+            catch(const Gem::Common::gem_exception &e) {
+                refuse(
+                    file,
+                    std::format(
+                        "gives numbers that do not fit together under \"{}\": {}",
+                        where,
+                        Gem::Common::trimWhitespace(e.what())
+                    )
+                );
+            }
+        },
+        settings
+    );
+}
+
 } // namespace
 
 /******************************************************************************/
@@ -259,7 +288,7 @@ GAdaptionRules::GAdaptionRules(std::filesystem::path file)
                 const auto &entry = objectOf(file_, typed.value(), where);
                 const std::string adaptor =
                     adaptorOf(file_, entry, type, adaptorsOf(type).front(), where);
-                (void)settingsOf(file_, adaptor, {{&entry, where}});
+                checkFit(file_, settingsOf(file_, adaptor, {{&entry, where}}), where);
                 defaults_[type] = entry;
             }
         }
@@ -320,7 +349,9 @@ GAdaptionRules::settingsFor(const std::string &type, const std::string &label) c
         }
         entries.emplace_back(&labelled->second, where);
     }
-    return settingsOf(file_, adaptor, entries);
+    GAdaptorSettings settings = settingsOf(file_, adaptor, entries);
+    checkFit(file_, settings, entries.empty() ? "the library defaults" : entries.back().second);
+    return settings;
 }
 
 /******************************************************************************/

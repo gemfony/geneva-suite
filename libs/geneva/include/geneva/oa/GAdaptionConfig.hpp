@@ -34,6 +34,7 @@
 
 // Standard header files go here
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <istream>
@@ -47,6 +48,7 @@
 #include <vector>
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GNumberOrAuto.hpp"
@@ -151,6 +153,73 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief Refuses a value of an adaptor's settings outside [lower, upper], naming the field
+ * @param adaptor The adaptor, e.g. "gauss()" @param field The field @param value Its value
+ * @param lower The smallest value it may have @param upper The largest
+ */
+inline void checkSetting(
+    std::string_view adaptor,
+    std::string_view field,
+    double value,
+    double lower,
+    double upper
+) {
+    Gem::Common::checkThat(
+        lower <= value and value <= upper,
+        adaptor,
+        ": ",
+        field,
+        " is ",
+        value,
+        ", but must lie in [",
+        lower,
+        ", ",
+        upper,
+        "]"
+    );
+}
+
+/**
+ * @brief Refuses a step width outside its bounds, a lower bound below 0 or above the upper one,
+ * or a negative self-adaption rate
+ * @param adaptor The adaptor @param name The step width's field, e.g. "sigma"
+ * @param value Its start value @param lower Its lower bound @param upper Its upper bound
+ * @param rate Its self-adaption rate
+ */
+inline void checkStepWidth(
+    std::string_view adaptor,
+    std::string_view name,
+    double value,
+    double lower,
+    double upper,
+    GNumberOrAuto rate
+) {
+    const std::string n(name);
+    checkSetting(adaptor, "min_" + n, lower, 0., upper);
+    checkSetting(adaptor, n, value, lower, upper);
+    if(const auto number = rate.number()) {
+        checkSetting(adaptor, "sigma_" + n, *number, 0., HUGE_VAL);
+    }
+}
+
+/**
+ * @brief Refuses an adaption probability outside its bounds, bounds outside [0, 1] or inverted, or
+ * a negative self-adaption rate of it
+ * @param adaptor The adaptor @param p The probability @param min_p Its lower bound
+ * @param max_p Its upper bound @param adapt_p Its self-adaption rate
+ */
+inline void
+checkProbability(std::string_view adaptor, double p, double min_p, double max_p, double adapt_p) {
+    checkSetting(adaptor, "max_adaption_probability", max_p, 0., 1.);
+    checkSetting(adaptor, "min_adaption_probability", min_p, 0., max_p);
+    checkSetting(adaptor, "adaption_probability", p, min_p, max_p);
+    checkSetting(adaptor, "adapt_adaption_probability", adapt_p, 0., HUGE_VAL);
+}
+} // namespace Detail
+
+/******************************************************************************/
 /**
  * @brief The numbers of a Gauss adaptor of a floating-point group, by name, each with the library
  * default as its initializer: gauss({.sigma = 0.1, .adaption_probability = 0.5}) sets those two and leaves the
@@ -170,6 +239,25 @@ struct GaussSettings {
     adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
+
+    /**
+     * @brief Refuses numbers that do not fit together: a sigma that is not positive or lies outside
+     * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
+     * their bounds, negative self-adaption rates
+     * @param adaptor The adaptor, for the message: gauss() or intGauss()
+     * @throws gem_exception naming the field
+     */
+    void check(std::string_view adaptor = "gauss()") const {
+        Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
+        Detail::checkStepWidth(adaptor, "sigma", sigma, min_sigma, max_sigma, sigma_sigma);
+        Detail::checkProbability(
+            adaptor,
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
 
     /** @brief The fields as the keys of an adaption file @return The description */
     static auto settings() {
@@ -241,6 +329,26 @@ struct BiGaussSettings {
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
 
+    /**
+     * @brief Refuses numbers that do not fit together (see GaussSettings::check()), for sigma1,
+     * sigma2 and delta alike
+     * @throws gem_exception naming the field
+     */
+    void check() const {
+        Detail::checkSetting("biGauss()", "sigma1", sigma1, DBL_MIN, HUGE_VAL);
+        Detail::checkSetting("biGauss()", "sigma2", sigma2, DBL_MIN, HUGE_VAL);
+        Detail::checkStepWidth("biGauss()", "sigma1", sigma1, min_sigma1, max_sigma1, sigma_sigma1);
+        Detail::checkStepWidth("biGauss()", "sigma2", sigma2, min_sigma2, max_sigma2, sigma_sigma2);
+        Detail::checkStepWidth("biGauss()", "delta", delta, min_delta, max_delta, sigma_delta);
+        Detail::checkProbability(
+            "biGauss()",
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
+
     /** @brief The fields as the keys of an adaption file @return The description */
     static auto settings() {
         using Gem::Common::setting;
@@ -300,6 +408,21 @@ struct FlipSettings {
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
     adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+
+    /**
+     * @brief Refuses probabilities outside [0, 1] or outside their bounds, and a negative
+     * self-adaption rate
+     * @throws gem_exception naming the field
+     */
+    void check() const {
+        Detail::checkProbability(
+            "flip()",
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
 
     /** @brief The fields as the keys of an adaption file @return The description */
     static auto settings() {
@@ -366,6 +489,7 @@ public:
             std::is_floating_point_v<T>,
             "gauss() is only available for floating point groups"
         );
+        g.check();
         setGauss(g);
         return *this;
     }
@@ -380,6 +504,7 @@ public:
             std::is_floating_point_v<T>,
             "biGauss() is only available for floating point groups"
         );
+        b.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_bigauss = true;
             g->start_sigma1 = static_cast<adfp>(b.sigma1);
@@ -415,6 +540,7 @@ public:
             std::is_same_v<T, std::int32_t>,
             "intGauss() is only available for int32 groups"
         );
+        g.check("intGauss()");
         setGauss(g);
         return *this;
     }
@@ -430,6 +556,7 @@ public:
             std::is_integral_v<T>,
             "flip() is only available for integer / boolean groups"
         );
+        f.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_flip = true;
             g->start_ad_prob = f.adaption_probability;

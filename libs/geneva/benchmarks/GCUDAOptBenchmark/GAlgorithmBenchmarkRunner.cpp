@@ -45,7 +45,7 @@
 
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "geneva/oa/GAdaption.hpp" // defaultAdaptionConfig()
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GParChild.hpp"
 
 namespace Gem::Geneva::Benchmarks {
@@ -193,14 +193,12 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     ind->setDemoFunction(parseBenchmarkFunction(cfg_.function_name));
     alg->push_back(ind->clone());
 
-    // The genome carries only structure; an adapting algorithm (EA / SA) gets the Gauss adaptor with
-    // the numbers tuned for GFunctionIndividual. The other algorithms adapt nothing.
+    // The genome carries only structure; an adapting algorithm (EA / SA) takes the adaption file
+    // shipped for GFunctionIndividual, which the build places beside the program. The other
+    // algorithms adapt nothing.
     if(auto *const par_child = dynamic_cast<OA::GParChild *>(alg.get())) {
-        par_child->setAdaptionConfig(
-            OA::defaultAdaptionConfig(
-                *ind,
-                {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
-            )
+        par_child->setAdaptionRules(
+            std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
         );
     }
 

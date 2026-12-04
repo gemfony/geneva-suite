@@ -731,3 +731,85 @@ TEST_CASE(
     }
     CHECK(n_files == 6);
 }
+
+TEST_CASE(
+    "An adaptor's settings are refused where their numbers do not fit together",
+    "[adaptcfg][adaptionfile]"
+) {
+    // Guards against numbers no adaptor can work with reaching the kernels, from code or a file
+    using Catch::Matchers::ContainsSubstring;
+    const AdaptCfgIndividual ind; // double groups, an int32 group, a bool group
+    OA::GAdaptionConfig cfg(ind);
+    auto const refused = [](auto &&author, std::string const &message) {
+        CHECK_THROWS_WITH(author(), ContainsSubstring(message));
+    };
+
+    refused([&] { cfg.groupDouble(0).gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.sigma = 2.}); },
+        "gauss(): sigma is 2, but must lie in [0.001, 1]"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.min_sigma = 0.5, .max_sigma = 0.4}); },
+        "gauss(): min_sigma is 0.5"
+    );
+    refused([&] { cfg.groupDouble(0).gauss({.min_sigma = -0.1}); }, "gauss(): min_sigma is -0.1");
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.sigma_sigma = -0.1}); },
+        "gauss(): sigma_sigma is -0.1"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.max_adaption_probability = 1.5}); },
+        "gauss(): max_adaption_probability is 1.5"
+    );
+    refused(
+        [&] {
+            cfg.groupDouble(0).gauss(
+                {.adaption_probability = 0.5, .min_adaption_probability = 0.6}
+            );
+        },
+        "gauss(): adaption_probability is 0.5"
+    );
+    refused(
+        [&] {
+            cfg.groupDouble(0).gauss(
+                {.adaption_probability = 0.5, .max_adaption_probability = 0.4}
+            );
+        },
+        "gauss(): adaption_probability is 0.5"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.adapt_adaption_probability = -0.1}); },
+        "gauss(): adapt_adaption_probability is -0.1"
+    );
+    refused([&] { cfg.groupDouble(0).biGauss({.sigma2 = 0.}); }, "biGauss(): sigma2 is 0");
+    refused([&] { cfg.groupDouble(0).biGauss({.delta = 3.}); }, "biGauss(): delta is 3");
+    refused(
+        [&] { cfg.groupDouble(0).biGauss({.sigma_delta = -1.}); },
+        "biGauss(): sigma_delta is -1"
+    );
+    refused([&] { cfg.groupInt32(0).intGauss({.sigma = 0.}); }, "intGauss(): sigma is 0");
+    refused(
+        [&] { cfg.groupBool(0).flip({.adaption_probability = 1.2}); },
+        "flip(): adaption_probability is 1.2"
+    );
+    refused([&] { cfg.forLabel("position").gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
+
+    // A file is refused with the entry the numbers come from
+    CHECK_THROWS_WITH(
+        OA::GAdaptionRules(adaptionFile(
+            "unfit.json",
+            R"({ "defaults": { "double": { "sigma": { "value": 2.0 } } } })"
+        )),
+        ContainsSubstring("gives numbers that do not fit together under \"defaults/double\"") and
+            ContainsSubstring("sigma is 2")
+    );
+    const OA::GAdaptionRules label(adaptionFile(
+        "unfit-label.json",
+        R"({ "labels": { "count": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": -1 } } } })"
+    ));
+    CHECK_THROWS_WITH(
+        label.resolve(ind),
+        ContainsSubstring("under \"labels/count\"") and ContainsSubstring("flip(): ")
+    );
+}

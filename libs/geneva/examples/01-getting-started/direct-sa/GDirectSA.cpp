@@ -59,7 +59,7 @@
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GenevaInitializer.hpp"
-#include "geneva/oa/GAdaption.hpp" // defaultAdaptionConfig()
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 
 // The individual that should be optimized
@@ -329,14 +329,10 @@ int main(int argc, char **argv) {
         pop_ptr->push_back(ind->clone());
     }
 
-    // The genome carries only structure; how the annealing changes it is a configuration
-    // of its own: a Gauss adaptor on every group, with the numbers tuned for GFunctionIndividual
-    // (the library defaults, a self-adapting adaption probability of at least 0.05).
-    pop_ptr->setAdaptionConfig(
-        OA::defaultAdaptionConfig(
-            *parent_individuals[0],
-            {.adapt_adaption_probability = 0.1, .min_adaption_probability = 0.05}
-        )
+    // The genome carries only structure; how the annealing changes it is the adaption file shipped
+    // for GFunctionIndividual, which the build places beside the program.
+    pop_ptr->setAdaptionRules(
+        std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
     );
     //! [sa-direct-setup#1]
 

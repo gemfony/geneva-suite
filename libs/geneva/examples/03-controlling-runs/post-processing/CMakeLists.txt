@@ -53,8 +53,7 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
 # The adaption file shipped for GFunctionIndividual, beside the program
-CONFIGURE_FILE ( ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/GFunctionIndividual.json
-	${CMAKE_CURRENT_BINARY_DIR}/GFunctionIndividual.json COPYONLY )
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
 # Without --use_post_processor; the shipped config-overrides.json caps the post-optimization EA (the
 # test below) at 10 iterations.
