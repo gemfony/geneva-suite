@@ -79,7 +79,7 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # and optimizes the loaded individual on the CPU (--consumer stc uses the individual's own evaluate()). This
 # exercises the module load (BOTH contributions -- individual + marshaller -- and the single shared
 # serialization registry) without requiring a GPU; the on-device GPU run (--consumer gpu) needs a CUDA device
-# and is verified separately.
+# and is the test GLoadableGPU_GPU below.
 #
 # Registered unconditionally for the reason given in example loadable-individual's CMakeLists.txt.
 # The GPU conditionality is handled entirely at CONFIGURE time and one level up: this whole
@@ -94,6 +94,21 @@ GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc)
 SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableGPU_CPU S)
+
+# The same run on the device (--consumer gpu): registered only where this host has a CUDA device at
+# configure time (GEM_CUDA_DEVICE_FOUND). It is checked like the CPU run, and the output must name the
+# cuda backend, so a run that did not evaluate on the device fails.
+IF(GEM_CUDA_DEVICE_FOUND)
+	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		EXPECT "GGPUConsumer using the 'cuda' backend"
+		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer gpu)
+	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
+	GEM_TEST_SIZE(GLoadableGPU_GPU S)
+ELSE()
+	MESSAGE(STATUS "Example loadable-gpu: no CUDA device found on this host (nvidia-smi -L) -- its GPU test "
+		"GLoadableGPU_GPU is not registered")
+ENDIF()
 
 INSTALL(TARGETS GGPUParaboloidOptimizer GGPUParaboloid
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableGPU)

@@ -4018,12 +4018,12 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("OA settings().n_adaption_threads 0 means the assigned hardware threads", "[flat][oa]") {
-    // An n_threads of 0 means automatic, as the option says: init() builds the pool with as many
-    // threads as the process has hardware threads assigned (GThreadPool's rule for 0), not 2
-    // (DEFAULTNSTDTHREADS).
+    // 0 means automatic, as the option says: init() builds the pool with as many threads as the
+    // process has hardware threads assigned (GThreadPool's rule for 0). It is the default of every
+    // algorithm, and a copy keeps it.
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().n_adaption_threads = 0;
     CHECK(ea->settings().n_adaption_threads == 0);
+    CHECK(OA::GSwarmAlgorithm{}.settings().n_adaption_threads == 0);
     auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*ea);
     CHECK(copy->settings().n_adaption_threads == 0);
 }

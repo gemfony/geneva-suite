@@ -67,15 +67,19 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # wrong nearly everywhere else (Inv 22).
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME}/config )
 
-# A convergence-scale run: it optimizes the same problem at nine dimensions from 2 to 512, ten times
-# each, at a fixed 1000-iteration budget -- minutes, not seconds (123 s measured on the development
-# host, Debug). Registered like every other test; what keeps it out of the development loop is its
-# measured size (XL), not a flag.
-#
-# The TIMEOUT is ~5x the measured runtime, so a slower or loaded machine fails on the merits rather
-# than on the clock.
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 600)
-GEM_TEST_SIZE(${EXECUTABLENAME} XL)
+# The measurement itself -- nine dimensions from 2 to 512, ten runs each, 1000 iterations per run, about
+# 30 s on the development host in Release and over two minutes in Debug -- is started by hand:
+#   ./GOptimizationBenchmark
+# What is registered is a short run that checks the program starts, goes through its sweep and writes its
+# result file: two dimensions, two runs each, five iterations per run, in a fresh directory of its own
+# whose configuration holds only these values (the others keep their defaults).
+SET ( SHORT_RUN_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/short-run )
+FILE ( MAKE_DIRECTORY ${SHORT_RUN_WORKDIR} )
+ADD_TEST ( NAME ${EXECUTABLENAME}ShortRun
+	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"n_tests\": { \"value\": 2 }, \"dimension\": { \"value\": [2, 4] } }\\n' > config/GOptimizationBenchmark.json && printf '{ \"max_iterations\": { \"value\": 5 } }\\n' > config/GEvolutionaryAlgorithm.json && \"$1\" > run.log 2>&1 && test -s result.C && cd .. && rm -r \"$d\""
+		sh $<TARGET_FILE:${EXECUTABLENAME}>
+	WORKING_DIRECTORY ${SHORT_RUN_WORKDIR} )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ShortRun PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60 )
+GEM_TEST_SIZE ( ${EXECUTABLENAME}ShortRun S )
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )

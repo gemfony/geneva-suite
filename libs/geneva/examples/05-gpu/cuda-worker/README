@@ -140,7 +140,7 @@ meanwhile.
 
 How long it takes comes from a calibration on an RTX 4090 (Release build): one evaluation costs
 about 0.15 ms whatever the population size, once the variation runs on 8 threads (the GPU kernel is
-then the limit; with the default 2 threads it was 0.2 ms). A run of the start settings stops
+then the limit; with 2 threads it was 0.2 ms). A run of the start settings stops
 improving after about 2.5 million evaluations, about 3300 iterations of 768 candidates, which is the
 budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evaluations, about
 19 hours (the first meta-iteration about 15 minutes, the last ones about 2.5 hours each). The meta

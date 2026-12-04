@@ -750,6 +750,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   machine of the run), the meta-EA's orchestration pool, the thread-pool consumer, the session
   and I/O threads of the networked consumers and hap's producer threads (they counted all
   threads of the machine).
+- **An algorithm uses one adaption thread per hardware thread by default.** `n_adaption_threads`
+  (key and member) defaults to 0 (it was 2). A small problem may run slightly faster with a small
+  fixed number (GQuickStart with 3000 iterations: about 30 % less time with 2); a lower number
+  suits a host shared with clients or MPI ranks.
 - **A `GThreadPool` refuses to wait for itself.** `wait()`, `setNThreads()` and
   `blocking_for_each()` called from a task of the same pool throw `gem_exception` (they could
   deadlock; from a task of another pool they run). `blocking_for_each()` on a pool whose
@@ -1253,6 +1257,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   executable names change accordingly). Both, and `GSerializationOverhead`, are short tests
   that run in about a second, and moved from `libs/geneva/benchmarks` to
   `libs/geneva/tests/PerformanceTests`; they are installed below `tests/geneva/PerformanceTests`.
+- **`GMPMCQueueBackendBenchmark --quick` does its sweep with 200000 items per row** (it was a
+  million), so that the short run, which is its registered test, takes seconds.
 - **common: `GLogger` is no longer a class template.** The single streamer type it ever
   produced (`GLogStreamer`) is now fixed; code naming `GLogger<GLogStreamer>` drops the
   template arguments. The logger singleton (`GEM_LOGGER`) and all streaming behavior are unchanged.

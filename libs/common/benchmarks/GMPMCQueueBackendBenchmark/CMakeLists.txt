@@ -45,15 +45,17 @@ SET(LIBRARIES_TO_LINK
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
 
-# The full sweep (1 to 16 producers and as many consumers) is the registered run: about 3 minutes on
-# the development host in Release, about 4 in Debug, an XL. Every run checks that no item is lost; a
-# lost one prints "*** FAIL ***", which fails the test. By hand:
-#   ./GMPMCQueueBackendBenchmark --quick
+# The measurement -- the full sweep, 1 to 16 producers and as many consumers, about 3 minutes on the
+# development host in Release and about 4 in Debug -- is started by hand:
+#   ./GMPMCQueueBackendBenchmark
 #   ./GMPMCQueueBackendBenchmark --items 20000000 --max 16
-ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 1200 PROCESSORS 32
+# The registered run is the short sweep (--quick: the same thread counts, less work per row), about 6 s
+# in Debug. Every run checks that no item is lost; a lost one prints "*** FAIL ***", which fails the
+# test.
+ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --quick )
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 120 PROCESSORS 32
 	FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*" )
-GEM_TEST_SIZE ( ${EXECUTABLENAME} XL )
+GEM_TEST_SIZE ( ${EXECUTABLENAME} M )
 
 INSTALL ( TARGETS ${EXECUTABLENAME}
 	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GMPMCQueueBackendBenchmark )
