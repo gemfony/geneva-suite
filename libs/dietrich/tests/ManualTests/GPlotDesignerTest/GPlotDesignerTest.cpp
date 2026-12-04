@@ -162,44 +162,44 @@ int main(int /*argc*/, char *const * /*argv*/) {
         (*gcos_ptr_2) & std::tuple<double, double>(x, cos(x));
     }
 
-    auto const gsin_plotter_1_d_ptr = std::make_shared<GFunctionPlotter1D>("sin(x)", min_max_x);
-    gsin_plotter_1_d_ptr->setPlotLabel("A sine function, plotted through TF1");
-    gsin_plotter_1_d_ptr->setXAxisLabel("x");
-    gsin_plotter_1_d_ptr->setYAxisLabel("sin(x)");
+    auto const gsin_plotter_1d_ptr = std::make_shared<GFunctionPlotter1D>("sin(x)", min_max_x);
+    gsin_plotter_1d_ptr->setPlotLabel("A sine function, plotted through TF1");
+    gsin_plotter_1d_ptr->setXAxisLabel("x");
+    gsin_plotter_1d_ptr->setYAxisLabel("sin(x)");
 
-    auto const gcos_plotter_1_d_ptr = std::make_shared<GFunctionPlotter1D>("cos(x)", min_max_x);
-    gcos_plotter_1_d_ptr->setPlotLabel("A cosine function, plotted through TF1");
-    gcos_plotter_1_d_ptr->setXAxisLabel("x");
-    gcos_plotter_1_d_ptr->setYAxisLabel("cos(x)");
+    auto const gcos_plotter_1d_ptr = std::make_shared<GFunctionPlotter1D>("cos(x)", min_max_x);
+    gcos_plotter_1d_ptr->setPlotLabel("A cosine function, plotted through TF1");
+    gcos_plotter_1d_ptr->setXAxisLabel("x");
+    gcos_plotter_1d_ptr->setYAxisLabel("cos(x)");
 
-    auto const schwefel_plotter_2_d_ptr = std::make_shared<GFunctionPlotter2D>(
+    auto const schwefel_plotter_2d_ptr = std::make_shared<GFunctionPlotter2D>(
         "-0.5*(x*sin(sqrt(abs(x))) + y*sin(sqrt(abs(y))))",
         min_max_x,
         min_max_y
     );
-    schwefel_plotter_2_d_ptr->setPlotLabel("The Schwefel function");
-    schwefel_plotter_2_d_ptr->setXAxisLabel("x");
-    schwefel_plotter_2_d_ptr->setYAxisLabel("y");
-    schwefel_plotter_2_d_ptr->setYAxisLabel("Schwefel function");
-    schwefel_plotter_2_d_ptr->setDrawingArguments("surf1");
+    schwefel_plotter_2d_ptr->setPlotLabel("The Schwefel function");
+    schwefel_plotter_2d_ptr->setXAxisLabel("x");
+    schwefel_plotter_2d_ptr->setYAxisLabel("y");
+    schwefel_plotter_2d_ptr->setYAxisLabel("Schwefel function");
+    schwefel_plotter_2d_ptr->setDrawingArguments("surf1");
 
-    auto const noisy_parabola_plotter_2_d_ptr =
+    auto const noisy_parabola_plotter_2d_ptr =
         std::make_shared<GFunctionPlotter2D>("(cos(x^2+y^2) + 2)*(x^2+y^2)", min_max_x, min_max_y);
-    noisy_parabola_plotter_2_d_ptr->setPlotLabel("The noisy parabola");
-    noisy_parabola_plotter_2_d_ptr->setXAxisLabel("x");
-    noisy_parabola_plotter_2_d_ptr->setYAxisLabel("y");
-    noisy_parabola_plotter_2_d_ptr->setYAxisLabel("Noisy parabola");
-    noisy_parabola_plotter_2_d_ptr->setDrawingArguments("surf1");
+    noisy_parabola_plotter_2d_ptr->setPlotLabel("The noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setXAxisLabel("x");
+    noisy_parabola_plotter_2d_ptr->setYAxisLabel("y");
+    noisy_parabola_plotter_2d_ptr->setYAxisLabel("Noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setDrawingArguments("surf1");
 
     GPlotDesigner gpd("Sine and cosine and 2D-functions", 3, 5);
 
     gpd.setCanvasDimensions(1200, 2200);
     gpd.registerPlotter(gsin_ptr);
     gpd.registerPlotter(gcos_ptr);
-    gpd.registerPlotter(gsin_plotter_1_d_ptr);
-    gpd.registerPlotter(gcos_plotter_1_d_ptr);
-    gpd.registerPlotter(schwefel_plotter_2_d_ptr);
-    gpd.registerPlotter(noisy_parabola_plotter_2_d_ptr);
+    gpd.registerPlotter(gsin_plotter_1d_ptr);
+    gpd.registerPlotter(gcos_plotter_1d_ptr);
+    gpd.registerPlotter(schwefel_plotter_2d_ptr);
+    gpd.registerPlotter(noisy_parabola_plotter_2d_ptr);
     // The floor projection's legend is placed in a corner: its labels are longer than the box is
     // wide at the fixed text size of a placed legend, so ROOT must draw them smaller.
     auto const floor_projection =
