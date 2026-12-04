@@ -41,7 +41,10 @@ difference and the command that accepts it). Each part is one sorted list, one e
   keys.txt             each key path of each standard configuration file with its type, an
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
-  build-interface.txt  each function of the installed CMake modules with its arguments and keywords
+  build-interface.txt  each function of the installed CMake modules with its arguments and keywords,
+                       the package with the variables it sets, the targets it exports (that of a
+                       consumer compared only when the consumer is built), the program
+                       geneva-optimize
   (the guide)          each C++ and CMake block of the guide that --guide names is the marked region
                        of a program of the tree, which is built and run (compared, nothing written)
   members.txt          the public and protected members of the classes ENTRIES names (or those of
@@ -146,10 +149,11 @@ def consumer_lists(program, work):
 
 
 def keep_unbuilt(generated, tracked, built):
-    """The tracked lines of a consumer this build does not have are kept as they are (its section is
-    not compared)."""
+    """The tracked lines of a consumer this build does not have -- its options and its library -- are
+    kept as they are (they are not compared)."""
     def unbuilt(line):
-        match = re.match(r"Consumer options \[([\w-]+)\]:", line)
+        match = (re.match(r"Consumer options \[([\w-]+)\]:", line)
+                 or re.match(r"\w+Targets\.cmake: \w+::courtier-([\w-]+) ", line))
         return match is not None and match.group(1) not in built
     return generated + [line for line in tracked if unbuilt(line)]
 
@@ -363,10 +367,12 @@ def guide_blocks(guide, source):
 
 # -- Part 6: the build interface ------------------------------------------------------------------
 
-def build_interface(modules):
+def build_interface(modules, package, exported, program):
     """Part 6: each function the installed CMake modules define, with the number of its leading
-    arguments and the keywords it parses. That a project uses them against an installation is held
-    by the test GenevaInstalledPackageProbes (the quickstart built against an installation)."""
+    arguments ("more" if it takes further ones) and the keywords it parses; the package, with the
+    variables its configuration file sets; the targets it exports; the program geneva-optimize. That
+    a project uses them against an installation is held by the test GenevaInstalledPackageProbes
+    (the quickstart built against an installation)."""
     found = []
     for module in modules:
         source = pathlib.Path(module).read_text()
@@ -376,8 +382,19 @@ def build_interface(modules):
             for call in re.finditer(r"CMAKE_PARSE_ARGUMENTS\s*\(([^)]*)\)", match.group(3), re.I):
                 for quoted in re.findall(r'"([^"]*)"', call.group(1)):
                     words.update(word for word in quoted.split(";") if word)
+            more = ", more" if re.search(r"\$\{ARG[NV]\}", match.group(3)) and not words else ""
             found.append(f"{pathlib.Path(module).name}: {match.group(1)}"
-                         f"({len(match.group(2).split())} arguments) {' '.join(sorted(words))}".rstrip())
+                         f"({len(match.group(2).split())} arguments{more}) {' '.join(sorted(words))}".rstrip())
+    if package:
+        name = package.name.removesuffix("Config.cmake")
+        found.append(f"{package.name}: package {name}")
+        found += [f"{package.name}: variable {variable}" for variable in
+                  re.findall(rf"^\s*set\(({name.upper()}_\w+)", package.read_text(), re.M | re.I)]
+    for targets in sorted(exported.glob("*/*Targets.cmake")) if exported else []:
+        found += [f"{targets.name}: {target} {kind.lower()}" for target, kind in
+                  re.findall(r"^add_library\((\S+) (\w+) IMPORTED\)", targets.read_text(), re.M)]
+    if program:
+        found.append(f"program {pathlib.Path(program).name}")
     return found
 
 
@@ -393,6 +410,11 @@ def main():
     parser.add_argument("--config-generator",
                         help="a program whose --update_configs writes the standard configuration")
     parser.add_argument("--cmake-modules", help="the installed CMake modules, separated by commas")
+    parser.add_argument("--package-config", type=pathlib.Path,
+                        help="the package's configuration file in the build tree (part 6)")
+    parser.add_argument("--exported-targets", type=pathlib.Path,
+                        help="the directory where CMake writes the export file it installs "
+                             "(<build>/CMakeFiles/Export; part 6)")
     parser.add_argument("--guide", type=pathlib.Path,
                         help="a guide whose code blocks are regions of programs (part 5, check only)")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
@@ -408,7 +430,9 @@ def main():
     if args.config_generator:
         lists["keys.txt"] = config_keys(args.config_generator, args.work / "keys")
     if args.cmake_modules:
-        lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","))
+        lists["build-interface.txt"] = build_interface(args.cmake_modules.split(","),
+                                                       args.package_config, args.exported_targets,
+                                                       args.optimizer)
     if args.doxygen:
         lists["members.txt"] = members(args.doxygen, args.doxyfile,
                                        args.doxygen_input, args.work)
@@ -419,7 +443,7 @@ def main():
     for name, generated in lists.items():
         tracked_file = args.dest / name
         tracked = tracked_file.read_text().splitlines() if tracked_file.exists() else []
-        if name == "options.txt":
+        if name in ("options.txt", "build-interface.txt"):
             generated = keep_unbuilt(generated, tracked, built)
         generated = sorted(set(generated))
         if args.mode == "generate":
