@@ -33,9 +33,11 @@
 # directories of a project without a compiler (LANGUAGES NONE: a build step that prints a warning
 # or a step that is run again, a test that passes or fails), so that it takes well under a second,
 # and checks the exit status and the line of each case: a clean tree is green; a warning, a second
-# build with work left, a failing test and a build directory of another source tree are red. It
-# also runs scripts/verify.sh over them (PART verify): red when a build directory is red, green
-# with the repeated runs of a (pretended) sanitizer build, and a wrong call when that build has none.
+# build with work left, a failing test and a build directory of another source tree are red; the
+# tidy step is skipped where the test TidyClean is not registered, and not run after a red build. It
+# also runs scripts/verify.sh over them (PART verify): red when a build directory is red or none has
+# TidyClean, green with the repeated runs of a (pretended) sanitizer build, and a wrong call when
+# that build has none.
 # The two parts are two tests, so that each stays well under a second.
 #
 # Input (passed via -D):
@@ -99,8 +101,10 @@ IF(PART STREQUAL "gate")
 		_configure(${_name} ${WORK_DIR}/src)
 	ENDFOREACH()
 	_configure(other ${WORK_DIR}/other)
-	_run(clean 0 "ctest: ok[^\n]*\ngate: GREEN" gate.sh ${WORK_DIR}/clean)
-	_run(warning 1 "build: RED -- exit 0, 1 warnings[^\n]*\n.*ctest: RED -- not run" gate.sh ${WORK_DIR}/warning)
+	_run(clean 0 "ctest: ok[^\n]*\ntidy: skipped -- the test TidyClean is not registered[^\n]*\ngate: GREEN"
+		gate.sh ${WORK_DIR}/clean)
+	_run(warning 1 "build: RED -- exit 0, 1 warnings[^\n]*\n.*ctest: RED -- not run[^\n]*\ntidy: RED -- not run"
+		gate.sh ${WORK_DIR}/warning)
 	_run(rebuild 1 "build: ok.*rebuild: RED" gate.sh ${WORK_DIR}/rebuild)
 	_run(failing 1 "ctest: RED -- ctest -LE XL: exit 8" gate.sh ${WORK_DIR}/failing)
 	_run(other 1 "source: RED" gate.sh ${WORK_DIR}/other)
@@ -111,6 +115,8 @@ ELSEIF(PART STREQUAL "verify")
 	_run("one red" 1 "== gate [^\n]*/failing\n.*verify: RED" verify.sh ${WORK_DIR}/failing)
 	_run(repeated 0 "sanitizer address.*repeat: ok -- 2 runs, 0 failed\nverify: GREEN"
 		verify.sh --repeat 2 ${WORK_DIR}/sanitizer)
+	_run("no tidy" 1 "gate: GREEN\ntidy: RED -- no build directory has the test TidyClean[^\n]*\nverify: RED"
+		verify.sh ${WORK_DIR}/clean)
 	_run("no sanitizer" 2 "is not a sanitizer build" verify.sh --repeat 2 ${WORK_DIR}/clean)
 ELSE()
 	MESSAGE(FATAL_ERROR "CheckGateScript.cmake needs -DPART=gate or -DPART=verify")
