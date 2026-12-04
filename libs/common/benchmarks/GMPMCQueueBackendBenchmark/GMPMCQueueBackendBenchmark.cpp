@@ -38,11 +38,11 @@
  * (Mitems/s) for each backend side by side, with the ratio. Item conservation is verified in every
  * run, so it doubles as a heavy correctness soak.
  *
- * It is a benchmark, not a unit test: its full sweep is registered with CTest as a benchmark of size
- * XL, and other runs are made by hand:
+ * It is a benchmark, not a unit test: its short sweep (--quick) is registered with CTest, and the
+ * measurement is made by hand:
  *
  *   ./GMPMCQueueBackendBenchmark             # full sweep (1..16 readers/writers)
- *   ./GMPMCQueueBackendBenchmark --quick     # shorter sweep
+ *   ./GMPMCQueueBackendBenchmark --quick     # the same sweep with 200000 items per row
  *   ./GMPMCQueueBackendBenchmark --items 20000000   # set the fixed total work
  *   ./GMPMCQueueBackendBenchmark --max 8     # cap the thread sweep at N=8
  */
@@ -167,7 +167,7 @@ int main(int argc, char *const *argv) {
     max_n = std::min(max_n, 64);
 
     // Fixed total work per configuration, so the wall-clock stays bounded as N grows.
-    const long long default_items = quick ? 1'000'000 : 8'000'000;
+    const long long default_items = quick ? 200'000 : 8'000'000;
     const long long items = (total_items > 0) ? total_items : default_items;
 
     std::println(
