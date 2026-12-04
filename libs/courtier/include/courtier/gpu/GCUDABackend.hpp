@@ -76,7 +76,8 @@ public:
         std::size_t pconst_size,
         scalar_type *results_out,
         int threads_per_item,
-        std::size_t shared_memory_per_block
+        std::size_t shared_memory_per_block,
+        std::size_t scratch_bytes_per_item
     ) override;
     /**
      * @brief The items one wave of the device holds, from the kernel's occupancy at this launch

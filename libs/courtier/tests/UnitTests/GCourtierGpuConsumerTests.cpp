@@ -106,7 +106,8 @@ public:
         std::size_t /*pconst_size*/,
         double *results_out,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         std::thread::id expected{}; // no thread yet
         if(not seen_->device_thread.compare_exchange_strong(expected, std::this_thread::get_id()) &&
@@ -192,7 +193,8 @@ public:
         std::size_t /*pconst_size*/,
         double *results_out,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         *n_evaluated_ += static_cast<std::size_t>(n_items);
         for(int i = 0; i < n_items; ++i) {
@@ -310,7 +312,8 @@ public:
         std::size_t /*pconst_size*/,
         double *results_out,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         lifecycleLog().emplace_back("device");
         std::this_thread::sleep_for(20ms);
@@ -369,14 +372,23 @@ public:
 /** @brief The launch parameters a backend was given: threads per item, shared memory per block. */
 using launch_log = std::vector<std::pair<int, std::size_t>>;
 
+/** @brief The device memory per item each launch was given for the kernel's own use. */
+using scratch_log = std::vector<std::size_t>;
+
 /**
- * @brief A backend that logs the launch parameters of each batch; the fitness of an item is its
- * first parameter. A block of its device holds @p max_threads threads (0: it cannot tell).
+ * @brief A backend that logs the launch parameters of each batch (into @p scratch, if given, the
+ * device memory per item); the fitness of an item is its first parameter. A block of its device
+ * holds @p max_threads threads (0: it cannot tell).
  */
 class LaunchLoggingBackend final : public GGPUDeviceBackendI<double> {
 public:
-    explicit LaunchLoggingBackend(std::shared_ptr<launch_log> launches, int max_threads = 0)
+    explicit LaunchLoggingBackend(
+        std::shared_ptr<launch_log> launches,
+        int max_threads = 0,
+        std::shared_ptr<scratch_log> scratch = nullptr
+    )
       : launches_(std::move(launches))
+      , scratch_(std::move(scratch))
       , max_threads_(max_threads) { /* nothing */
     }
 
@@ -391,9 +403,13 @@ public:
         std::size_t /*pconst_size*/,
         double *results_out,
         int threads_per_item,
-        std::size_t shared_memory_per_block
+        std::size_t shared_memory_per_block,
+        std::size_t scratch_bytes_per_item
     ) override {
         launches_->emplace_back(threads_per_item, shared_memory_per_block);
+        if(scratch_) {
+            scratch_->push_back(scratch_bytes_per_item);
+        }
         for(int i = 0; i < n_items; ++i) {
             results_out[i] = params[static_cast<std::size_t>(i) * static_cast<std::size_t>(dim)];
         }
@@ -409,12 +425,14 @@ public:
 
 private:
     std::shared_ptr<launch_log> launches_;
+    std::shared_ptr<scratch_log> scratch_;
     int max_threads_;
 };
 
 /**
  * @brief Marshals a GFaultyContainer as three parameters and asks for @p threads threads per item
- * (32 by default) and @p bytes_per_parameter bytes of shared memory per parameter (100).
+ * (32 by default), @p bytes_per_parameter bytes of shared memory per parameter (100) and 1000 bytes
+ * of device memory per item and parameter.
  */
 class SharedMemoryMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
 public:
@@ -449,6 +467,10 @@ public:
         return bytes_per_parameter_ * dim;
     }
 
+    [[nodiscard]] std::size_t scratchBytesPerItem(std::size_t dim) const override {
+        return 1000 * dim;
+    }
+
 private:
     int threads_;
     std::size_t bytes_per_parameter_;
@@ -475,7 +497,8 @@ public:
         std::size_t /*pconst_size*/,
         double *results_out,
         int /*threads_per_item*/,
-        std::size_t /*shared_memory_per_block*/
+        std::size_t /*shared_memory_per_block*/,
+        std::size_t /*scratch_bytes_per_item*/
     ) override {
         std::fill_n(results_out, n_items, 0.);
     }
@@ -661,12 +684,14 @@ TEST_CASE(
     "courtier(gpu): the marshaller's shared memory per block reaches the launch",
     "[courtier][gpu]"
 ) {
-    // A marshaller that does not ask for shared memory gets none
+    // A marshaller that does not ask for shared memory or device memory per item gets none
     CHECK(StandInMarshaller(std::make_shared<Observations>()).sharedMemoryPerBlock(7) == 0);
+    CHECK(StandInMarshaller(std::make_shared<Observations>()).scratchBytesPerItem(7) == 0);
 
     const auto launches = std::make_shared<launch_log>();
+    const auto scratch = std::make_shared<scratch_log>();
     GGPUConsumerT<GFaultyContainer, double> consumer(
-        std::make_unique<LaunchLoggingBackend>(launches),
+        std::make_unique<LaunchLoggingBackend>(launches, 0, scratch),
         std::make_shared<SharedMemoryMarshaller>()
     );
     std::vector<item_ptr> batch = makeBatch(4, 1);
@@ -677,6 +702,7 @@ TEST_CASE(
 
     // One launch, sized for the batch's three parameters per item
     CHECK(*launches == launch_log{{32, 300}});
+    CHECK(*scratch == scratch_log{3000});
     for(const auto &item : batch) {
         CHECK(item->is_processed());
     }
@@ -798,7 +824,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     const std::vector<double> params(3, 0.);
     for(const std::size_t shared : {8UL, 4096UL, 40000UL}) {
         std::vector<double> results(3, -1.);
-        backend->evaluate(params.data(), 3, 1, nullptr, 0, results.data(), 32, shared);
+        backend->evaluate(params.data(), 3, 1, nullptr, 0, results.data(), 32, shared, 0);
         CHECK(results == std::vector<double>(3, static_cast<double>(shared)));
     }
 
@@ -841,7 +867,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         blob[0] = value; // the same buffer, the same size
         const auto bytes = std::as_bytes(std::span(blob));
         std::vector<double> results(2, -1.);
-        backend->evaluate(params.data(), 2, 1, bytes.data(), bytes.size(), results.data(), 1, 0);
+        backend->evaluate(params.data(), 2, 1, bytes.data(), bytes.size(), results.data(), 1, 0, 0);
         CHECK(results == std::vector<double>(2, value));
     }
 }
@@ -905,7 +931,8 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
             0,
             results.data(),
             threads,
-            static_cast<std::size_t>(threads) * sizeof(double)
+            static_cast<std::size_t>(threads) * sizeof(double),
+            0
         );
         for(std::size_t i = 0; i < N_ITEMS; ++i) {
             CHECK(results[i] == (static_cast<double>(i) + 1.) * threads * (threads + 1) / 2);
@@ -922,6 +949,89 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         CHECK(backend->itemsPerWave(threads, shared) >= 1);
         CHECK(backend->itemsPerWave(threads, shared) == other->itemsPerWave(threads, shared));
     }
+}
+
+// The CUDA backend on a device: each item gets its own device memory of the size asked for, which
+// one thread of the item writes and another reads after the block synchronized; a kernel that does
+// not declare the two arguments of that memory runs as before. Registered only where this host has
+// a CUDA device.
+TEST_CASE(
+    "courtier(gpu): the CUDA backend gives each item the device memory asked for",
+    "[courtier][gpu][cuda]"
+) {
+    const std::filesystem::path kernel =
+        std::filesystem::current_path() / "GCourtierScratchKernel.cu";
+    std::ofstream(kernel) << R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item,
+    unsigned char *scratch, unsigned long long scratch_bytes_per_item) {
+    const int item = blockIdx.x;
+    if(item >= n_items) {
+        return;
+    }
+    double *mine = reinterpret_cast<double *>(scratch + item * scratch_bytes_per_item);
+    const unsigned long long n = scratch_bytes_per_item / sizeof(double);
+    for(unsigned long long k = threadIdx.x; k < n; k += blockDim.x) {
+        mine[k] = params[item * dim] + k;
+    }
+    __syncthreads();
+    if(threadIdx.x == blockDim.x - 1) {
+        double sum = 0.;
+        for(unsigned long long k = 0; k < n; ++k) {
+            sum += mine[k];
+        }
+        results[item] = sum;
+    }
+}
+)";
+    auto backend = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    KernelSpec spec;
+    spec.path = kernel.string();
+    backend->initialize(spec);
+
+    constexpr int N_ITEMS = 4;
+    std::vector<double> params(N_ITEMS);
+    for(int i = 0; i < N_ITEMS; ++i) {
+        params[static_cast<std::size_t>(i)] = 1000. * (i + 1);
+    }
+    for(const std::size_t n : {1UZ, 300UZ, 5000UZ}) { // the buffer grows with the size asked for
+        INFO(n << " doubles per item");
+        std::vector<double> results(N_ITEMS, -1.);
+        backend->evaluate(
+            params.data(),
+            N_ITEMS,
+            1,
+            nullptr,
+            0,
+            results.data(),
+            64,
+            0,
+            n * sizeof(double)
+        );
+        for(int i = 0; i < N_ITEMS; ++i) {
+            const auto nd = static_cast<double>(n);
+            CHECK(results[static_cast<std::size_t>(i)] == 1000. * (i + 1) * nd + nd * (nd - 1) / 2);
+        }
+    }
+
+    const std::filesystem::path plain =
+        std::filesystem::current_path() / "GCourtierNoScratchKernel.cu";
+    std::ofstream(plain) << R"(
+extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
+    const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
+    const int item = blockIdx.x * blockDim.x + threadIdx.x;
+    if(item < n_items) {
+        results[item] = 2. * params[item * dim];
+    }
+}
+)";
+    auto other = Gem::Courtier::GPU::makeBackend<double>(Gem::Courtier::GPU::BackendKind::CUDA);
+    spec.path = plain.string();
+    spec.launch.block_x = 32;
+    other->initialize(spec);
+    std::vector<double> results(N_ITEMS, -1.);
+    other->evaluate(params.data(), N_ITEMS, 1, nullptr, 0, results.data(), 1, 0, 64);
+    CHECK(results == std::vector<double>{2000., 4000., 6000., 8000.});
 }
 
 /**

@@ -729,7 +729,8 @@ public:
             bytes.size(),
             scores.data(),
             threads,
-            shared
+            shared,
+            0
         );
         return scores;
     }

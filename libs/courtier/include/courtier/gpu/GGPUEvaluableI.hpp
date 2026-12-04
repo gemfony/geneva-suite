@@ -183,6 +183,21 @@ public:
     [[nodiscard]] virtual std::size_t sharedMemoryPerBlock([[maybe_unused]] std::size_t dim) const {
         return 0;
     }
+
+    /**
+     * @brief The device memory each item of a launch gets for its own use, in bytes: for a kernel
+     * whose result needs intermediate data of an item that is larger than the shared memory of a
+     * block (e.g. an image at several resolutions). The backend hands the kernel one buffer of
+     * n_items times this many bytes and the bytes per item (the two kernel arguments after
+     * threads_per_item); item i owns the bytes from i times the bytes per item on. The contents
+     * are undefined at the start of a launch. The default 0 is a kernel without such memory; a
+     * kernel need not declare the two arguments then.
+     * @param dim The number of scalar_type values per item of the batch (itemDimension())
+     * @return The bytes of device memory per item
+     */
+    [[nodiscard]] virtual std::size_t scratchBytesPerItem([[maybe_unused]] std::size_t dim) const {
+        return 0;
+    }
 };
 
 /******************************************************************************/

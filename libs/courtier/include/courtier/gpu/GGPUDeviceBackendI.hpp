@@ -88,6 +88,8 @@ public:
      * @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
      * @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
      *        GGPUEvaluableI::sharedMemoryPerBlock())
+     * @param scratch_bytes_per_item The device memory of each item for the kernel's own use, in
+     *        bytes (0 == none; GGPUEvaluableI::scratchBytesPerItem())
      */
     virtual void evaluate(
         const scalar_type *params,
@@ -97,7 +99,8 @@ public:
         std::size_t pconst_size,
         scalar_type *results_out,
         int threads_per_item,
-        std::size_t shared_memory_per_block
+        std::size_t shared_memory_per_block,
+        std::size_t scratch_bytes_per_item
     ) = 0;
 
     /**
