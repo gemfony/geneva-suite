@@ -56,26 +56,19 @@
 #include "weft/GJsonArchive.hpp"
 #include "weft/GWeftError.hpp"
 
+#include "GArchiveRoundTrip.hpp"
+
 using namespace Gem::Weft;
+using Gem::Weft::Tests::roundTrip;
 
 namespace {
-
-template <typename oarchive_type, typename iarchive_type, typename T>
-T rt(const T &in) {
-    oarchive_type oa;
-    oa & in;
-    iarchive_type ia(oa.str());
-    T out{};
-    ia & out;
-    return out;
-}
 
 // Round-trip a value through both codecs and assert equality each way. A helper
 // (not a macro) so brace-init arguments with commas pass through cleanly.
 template <typename T>
 void both_codecs(const T &in) {
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(in)) == in);
-    CHECK((rt<GJsonOArchive, GJsonIArchive>(in)) == in);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(in)) == in);
+    CHECK((roundTrip<GJsonOArchive, GJsonIArchive>(in)) == in);
 }
 
 } // namespace
@@ -147,18 +140,18 @@ TEST_CASE(
     "[common][archive][coverage]"
 ) {
     std::multiset<int> ms{1, 1, 2, 3, 3, 3};
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(ms)) == ms);
-    CHECK((rt<GJsonOArchive, GJsonIArchive>(ms)) == ms);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(ms)) == ms);
+    CHECK((roundTrip<GJsonOArchive, GJsonIArchive>(ms)) == ms);
 
     std::multimap<int, std::string> mm{{1, "a"}, {1, "b"}, {2, "c"}};
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(mm)) == mm);
-    CHECK((rt<GJsonOArchive, GJsonIArchive>(mm)) == mm);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(mm)) == mm);
+    CHECK((roundTrip<GJsonOArchive, GJsonIArchive>(mm)) == mm);
 
     std::unordered_multiset<int> ums{5, 5, 6};
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(ums)) == ums);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(ums)) == ums);
 
     std::unordered_multimap<int, int> umm{{1, 10}, {1, 11}, {2, 20}};
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(umm)) == umm);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(umm)) == umm);
 }
 
 // ---------------------------------------------------------------------------
@@ -254,8 +247,8 @@ TEST_CASE(
 
     // Also exercise it nested inside a container (vector of non-intrusive structs).
     std::vector<PodPoint> v{{1, 1.5, "a"}, {2, -2.5, "b"}, {3, 0.0, ""}};
-    CHECK((rt<GBinaryOArchive, GBinaryIArchive>(v)) == v);
-    CHECK((rt<GJsonOArchive, GJsonIArchive>(v)) == v);
+    CHECK((roundTrip<GBinaryOArchive, GBinaryIArchive>(v)) == v);
+    CHECK((roundTrip<GJsonOArchive, GJsonIArchive>(v)) == v);
 }
 
 // ---------------------------------------------------------------------------

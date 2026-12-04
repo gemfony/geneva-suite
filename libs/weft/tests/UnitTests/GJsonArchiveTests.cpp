@@ -50,29 +50,15 @@
 #include "weft/GJsonArchive.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
+#include "GArchiveRoundTrip.hpp"
+
 using Gem::Weft::base_object;
 using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
-
-// ---------------------------------------------------------------------------
-// Round-trip helper: save through serialized JSON *text* (the real checkpoint
-// path -- also exercises boost::json's number round-trip guarantee), re-parse,
-// load into a fresh T, and return it for an EQUAL check.
+using Gem::Weft::Tests::roundTrip;
 
 namespace {
-
-template <typename T>
-T roundtrip(const T &v) {
-    GJsonOArchive oa;
-    oa & v;
-    std::string text = oa.str();
-
-    GJsonIArchive ia(text);
-    T out{};
-    ia & out;
-    return out;
-}
 
 struct Point {
     std::int32_t x = 0;
@@ -153,27 +139,30 @@ TEST_CASE(
     "GJsonArchive: integers and bool and enum round-trip through text",
     "[common][archive][json]"
 ) {
-    CHECK(roundtrip<std::int32_t>(-2000000000) == -2000000000);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::int32_t>(-2000000000) == -2000000000);
     CHECK(
-        roundtrip<std::uint64_t>(std::numeric_limits<std::uint64_t>::max()) ==
-        std::numeric_limits<std::uint64_t>::max()
+        roundTrip<GJsonOArchive, GJsonIArchive, std::uint64_t>(
+            std::numeric_limits<std::uint64_t>::max()
+        ) == std::numeric_limits<std::uint64_t>::max()
     );
     CHECK(
-        roundtrip<std::int64_t>(std::numeric_limits<std::int64_t>::min()) ==
-        std::numeric_limits<std::int64_t>::min()
+        roundTrip<GJsonOArchive, GJsonIArchive, std::int64_t>(
+            std::numeric_limits<std::int64_t>::min()
+        ) == std::numeric_limits<std::int64_t>::min()
     );
-    CHECK(roundtrip<bool>(true) == true);
-    CHECK(roundtrip<bool>(false) == false);
-    CHECK(roundtrip<Color>(Color::blue) == Color::blue);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(true) == true);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(false) == false);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, Color>(Color::blue) == Color::blue);
 }
 
 TEST_CASE("GJsonArchive: float and double round-trip through text", "[common][archive][json]") {
-    CHECK(roundtrip<float>(3.14159f) == 3.14159f);
-    CHECK(roundtrip<double>(2.718281828459045) == 2.718281828459045);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, float>(3.14159f) == 3.14159f);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(2.718281828459045) == 2.718281828459045);
     CHECK(
-        roundtrip<double>(std::numeric_limits<double>::min()) == std::numeric_limits<double>::min()
+        roundTrip<GJsonOArchive, GJsonIArchive, double>(std::numeric_limits<double>::min()) ==
+        std::numeric_limits<double>::min()
     );
-    CHECK(roundtrip<double>(-1.0 / 3.0) == -1.0 / 3.0);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(-1.0 / 3.0) == -1.0 / 3.0);
 }
 
 // Floating-point values are stored as their exact shortest decimal (std::to_chars),
@@ -198,12 +187,12 @@ TEST_CASE(
         -0.0,
     };
     for(double d : hard) {
-        CHECK(roundtrip<double>(d) == d);
+        CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(d) == d);
     }
     // A wide float value that boost::json's number path would likewise round.
-    CHECK(roundtrip<float>(9.10938e-31f) == 9.10938e-31f);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, float>(9.10938e-31f) == 9.10938e-31f);
     CHECK(
-        roundtrip<float>(std::numeric_limits<float>::denorm_min()) ==
+        roundTrip<GJsonOArchive, GJsonIArchive, float>(std::numeric_limits<float>::denorm_min()) ==
         std::numeric_limits<float>::denorm_min()
     );
 }
@@ -212,15 +201,25 @@ TEST_CASE(
 // JSON number cannot represent at all.
 TEST_CASE("GJsonArchive: infinities and NaN survive", "[common][archive][json]") {
     CHECK(
-        roundtrip<double>(std::numeric_limits<double>::infinity()) ==
+        roundTrip<GJsonOArchive, GJsonIArchive, double>(std::numeric_limits<double>::infinity()) ==
         std::numeric_limits<double>::infinity()
     );
     CHECK(
-        roundtrip<double>(-std::numeric_limits<double>::infinity()) ==
+        roundTrip<GJsonOArchive, GJsonIArchive, double>(-std::numeric_limits<double>::infinity()) ==
         -std::numeric_limits<double>::infinity()
     );
-    CHECK(std::isnan(roundtrip<double>(std::numeric_limits<double>::quiet_NaN())));
-    CHECK(std::isnan(roundtrip<float>(std::numeric_limits<float>::quiet_NaN())));
+    CHECK(
+        std::isnan(
+            roundTrip<GJsonOArchive, GJsonIArchive, double>(
+                std::numeric_limits<double>::quiet_NaN()
+            )
+        )
+    );
+    CHECK(
+        std::isnan(
+            roundTrip<GJsonOArchive, GJsonIArchive, float>(std::numeric_limits<float>::quiet_NaN())
+        )
+    );
 }
 
 TEST_CASE(
@@ -230,9 +229,9 @@ TEST_CASE(
     long double a = 3.14159265358979323846264338327950288L;
     long double b = std::numeric_limits<long double>::min();
     long double c = -1.0L / 3.0L;
-    CHECK(roundtrip<long double>(a) == a);
-    CHECK(roundtrip<long double>(b) == b);
-    CHECK(roundtrip<long double>(c) == c);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(a) == a);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(b) == b);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(c) == c);
 }
 
 // A program may set a decimal-comma numeric locale (LC_NUMERIC) for its own output. The codec's
@@ -313,28 +312,34 @@ TEST_CASE(
 }
 
 TEST_CASE("GJsonArchive: string and path round-trip", "[common][archive][json]") {
-    CHECK(roundtrip<std::string>("") == "");
-    CHECK(roundtrip<std::string>("hello \"world\"\n") == "hello \"world\"\n"); // escaping survives
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::string>("") == "");
+    CHECK(
+        roundTrip<GJsonOArchive, GJsonIArchive, std::string>("hello \"world\"\n") ==
+        "hello \"world\"\n"
+    ); // escaping survives
     std::filesystem::path p{"/opt/geneva/config/GEvolutionaryAlgorithm.json"};
-    CHECK(roundtrip<std::filesystem::path>(p) == p);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::filesystem::path>(p) == p);
 }
 
 // ---------------------------------------------------------------------------
 // Containers and composites.
 
 TEST_CASE("GJsonArchive: containers round-trip", "[common][archive][json]") {
-    CHECK(roundtrip<std::vector<int>>({1, 2, 3}) == std::vector<int>{1, 2, 3});
-    CHECK(roundtrip<std::vector<int>>({}) == std::vector<int>{});
+    CHECK(
+        roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({1, 2, 3}) ==
+        std::vector<int>{1, 2, 3}
+    );
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({}) == std::vector<int>{});
     std::vector<std::vector<double>> nested{{1.5, 2.5}, {}, {3.5}};
-    CHECK(roundtrip(nested) == nested);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(nested) == nested);
     std::set<int> s{5, 3, 9, 1};
-    CHECK(roundtrip(s) == s);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(s) == s);
     std::map<std::string, int> m{{"one", 1}, {"two", 2}};
-    CHECK(roundtrip(m) == m);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(m) == m);
     std::pair<int, std::string> pr{7, "seven"};
-    CHECK(roundtrip(pr) == pr);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(pr) == pr);
     std::tuple<int, double, std::string> t{1, 2.5, "x"};
-    CHECK(roundtrip(t) == t);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(t) == t);
 }
 
 TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive][json]") {
@@ -344,7 +349,7 @@ TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive
     for(int level = 0; level < 100; ++level) {
         leaf = &leaf->children.emplace_back();
     }
-    CHECK(roundtrip(root) == root);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(root) == root);
 }
 
 // ---------------------------------------------------------------------------
@@ -355,18 +360,18 @@ TEST_CASE(
     "[common][archive][json]"
 ) {
     Point p{42, 3.5, "origin"};
-    CHECK(roundtrip(p) == p);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(p) == p);
 
     Secret sec{99, "classified"};
-    CHECK(roundtrip(sec) == sec);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(sec) == sec);
 
     Derived d;
     d.b = 11;
     d.d = 22;
-    CHECK(roundtrip(d) == d);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(d) == d);
 
     std::vector<Point> pts{{1, 1.0, "a"}, {2, 2.0, "b"}};
-    CHECK(roundtrip(pts) == pts);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(pts) == pts);
 }
 
 // ---------------------------------------------------------------------------

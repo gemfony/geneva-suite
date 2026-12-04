@@ -44,28 +44,14 @@
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GWeftError.hpp"
 
+#include "GArchiveRoundTrip.hpp"
+
 using Gem::Weft::base_object;
 using Gem::Weft::GBinaryIArchive;
 using Gem::Weft::GBinaryOArchive;
-
-// ---------------------------------------------------------------------------
-// Round-trip helper: save v, load into a fresh T, assert the stream was fully
-// consumed, and return the loaded value for an EQUAL check by the caller.
+using Gem::Weft::Tests::roundTrip;
 
 namespace {
-
-template <typename T>
-T roundtrip(const T &v) {
-    GBinaryOArchive oa;
-    oa & v;
-    std::string bytes = oa.str();
-
-    GBinaryIArchive ia(bytes);
-    T out{};
-    ia & out;
-    CHECK(ia.exhausted()); // a well-formed full read consumes every byte
-    return out;
-}
 
 // A serializable value class with a *public* serialize.
 struct Point {
@@ -136,21 +122,23 @@ enum class Color : std::uint8_t {
 // Integer widths and signedness.
 
 TEST_CASE("GBinaryArchive: integer widths round-trip exactly", "[common][archive][binary]") {
-    CHECK(roundtrip<std::int8_t>(-42) == -42);
-    CHECK(roundtrip<std::uint8_t>(250) == 250);
-    CHECK(roundtrip<std::int16_t>(-30000) == -30000);
-    CHECK(roundtrip<std::uint16_t>(60000) == 60000);
-    CHECK(roundtrip<std::int32_t>(-2000000000) == -2000000000);
-    CHECK(roundtrip<std::uint32_t>(4000000000u) == 4000000000u);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int8_t>(-42) == -42);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint8_t>(250) == 250);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int16_t>(-30000) == -30000);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint16_t>(60000) == 60000);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::int32_t>(-2000000000) == -2000000000);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint32_t>(4000000000u) == 4000000000u);
     CHECK(
-        roundtrip<std::int64_t>(std::numeric_limits<std::int64_t>::min()) ==
-        std::numeric_limits<std::int64_t>::min()
+        roundTrip<GBinaryOArchive, GBinaryIArchive, std::int64_t>(
+            std::numeric_limits<std::int64_t>::min()
+        ) == std::numeric_limits<std::int64_t>::min()
     );
     CHECK(
-        roundtrip<std::uint64_t>(std::numeric_limits<std::uint64_t>::max()) ==
-        std::numeric_limits<std::uint64_t>::max()
+        roundTrip<GBinaryOArchive, GBinaryIArchive, std::uint64_t>(
+            std::numeric_limits<std::uint64_t>::max()
+        ) == std::numeric_limits<std::uint64_t>::max()
     );
-    CHECK(roundtrip<char>('Q') == 'Q');
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, char>('Q') == 'Q');
 }
 
 TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][archive][binary]") {
@@ -163,27 +151,31 @@ TEST_CASE("GBinaryArchive: natural width is honoured on the wire", "[common][arc
 }
 
 TEST_CASE("GBinaryArchive: bool and enum round-trip", "[common][archive][binary]") {
-    CHECK(roundtrip<bool>(true) == true);
-    CHECK(roundtrip<bool>(false) == false);
-    CHECK(roundtrip<Color>(Color::blue) == Color::blue);
-    CHECK(roundtrip<Color>(Color::red) == Color::red);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(true) == true);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, bool>(false) == false);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::blue) == Color::blue);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, Color>(Color::red) == Color::red);
 }
 
 // ---------------------------------------------------------------------------
 // Floating point, including the long-double sharp edge.
 
 TEST_CASE("GBinaryArchive: float and double round-trip bit-exactly", "[common][archive][binary]") {
-    CHECK(roundtrip<float>(3.14159f) == 3.14159f);
-    CHECK(roundtrip<double>(2.718281828459045) == 2.718281828459045);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, float>(3.14159f) == 3.14159f);
     CHECK(
-        roundtrip<double>(std::numeric_limits<double>::min()) == std::numeric_limits<double>::min()
+        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(2.718281828459045) == 2.718281828459045
     );
     CHECK(
-        roundtrip<double>(std::numeric_limits<double>::denorm_min()) ==
-        std::numeric_limits<double>::denorm_min()
+        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(std::numeric_limits<double>::min()) ==
+        std::numeric_limits<double>::min()
+    );
+    CHECK(
+        roundTrip<GBinaryOArchive, GBinaryIArchive, double>(
+            std::numeric_limits<double>::denorm_min()
+        ) == std::numeric_limits<double>::denorm_min()
     );
     // Negative zero must survive as negative zero (bit pattern, not just == value).
-    double back = roundtrip<double>(-0.0);
+    double back = roundTrip<GBinaryOArchive, GBinaryIArchive, double>(-0.0);
     CHECK(std::bit_cast<std::uint64_t>(back) == std::bit_cast<std::uint64_t>(-0.0));
 }
 
@@ -197,10 +189,10 @@ TEST_CASE(
     long double b = std::numeric_limits<long double>::min();
     long double c = std::numeric_limits<long double>::max();
     long double d = -1.0L / 3.0L;
-    CHECK(roundtrip<long double>(a) == a);
-    CHECK(roundtrip<long double>(b) == b);
-    CHECK(roundtrip<long double>(c) == c);
-    CHECK(roundtrip<long double>(d) == d);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(a) == a);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(b) == b);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(c) == c);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(d) == d);
 }
 
 // long double is encoded as a canonical, architecture-portable IEEE-754 binary128 (16 bytes),
@@ -225,7 +217,7 @@ TEST_CASE(
     // The full 64-bit significand of an x86-80-bit value survives the 80->128->80 round trip.
     const long double e =
         std::nextafter(1.0L, 2.0L); // 1 + 1 ULP: exercises the low significand bit
-    CHECK(roundtrip<long double>(e) == e);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, long double>(e) == e);
 }
 
 // ---------------------------------------------------------------------------
@@ -235,51 +227,55 @@ TEST_CASE(
     "GBinaryArchive: string round-trips (including empty and embedded NUL)",
     "[common][archive][binary]"
 ) {
-    CHECK(roundtrip<std::string>("") == "");
-    CHECK(roundtrip<std::string>("hello world") == "hello world");
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("") == "");
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>("hello world") == "hello world");
     std::string withNul("a\0b", 3);
-    CHECK(roundtrip<std::string>(withNul) == withNul);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::string>(withNul) == withNul);
 }
 
 TEST_CASE("GBinaryArchive: filesystem::path round-trips", "[common][archive][binary]") {
     std::filesystem::path p{"/opt/geneva/config/GEvolutionaryAlgorithm.json"};
-    CHECK(roundtrip<std::filesystem::path>(p) == p);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::filesystem::path>(p) == p);
 }
 
 // ---------------------------------------------------------------------------
 // Containers.
 
 TEST_CASE("GBinaryArchive: sequence containers round-trip", "[common][archive][binary]") {
-    CHECK(roundtrip<std::vector<int>>({}) == std::vector<int>{});
-    CHECK(roundtrip<std::vector<int>>({1, 2, 3, 4, 5}) == std::vector<int>{1, 2, 3, 4, 5});
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({}) == std::vector<int>{});
     CHECK(
-        roundtrip<std::vector<double>>({-1.5, 0.0, 2.25}) == std::vector<double>{-1.5, 0.0, 2.25}
+        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<int>>({1, 2, 3, 4, 5}) ==
+        std::vector<int>{1, 2, 3, 4, 5}
     );
     CHECK(
-        roundtrip<std::vector<std::string>>({"a", "bb", "ccc"}) ==
+        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<double>>({-1.5, 0.0, 2.25}) ==
+        std::vector<double>{-1.5, 0.0, 2.25}
+    );
+    CHECK(
+        roundTrip<GBinaryOArchive, GBinaryIArchive, std::vector<std::string>>({"a", "bb", "ccc"}) ==
         std::vector<std::string>{"a", "bb", "ccc"}
     );
 }
 
 TEST_CASE("GBinaryArchive: nested containers round-trip", "[common][archive][binary]") {
     std::vector<std::vector<int>> nested{{1, 2}, {}, {3, 4, 5}};
-    CHECK(roundtrip(nested) == nested);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(nested) == nested);
 }
 
 TEST_CASE("GBinaryArchive: set and map round-trip", "[common][archive][binary]") {
     std::set<int> s{5, 3, 9, 1};
-    CHECK(roundtrip(s) == s);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(s) == s);
     std::map<std::string, int> m{{"one", 1}, {"two", 2}, {"three", 3}};
-    CHECK(roundtrip(m) == m);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(m) == m);
 }
 
 TEST_CASE("GBinaryArchive: pairs and tuples and arrays round-trip", "[common][archive][binary]") {
     std::pair<int, std::string> p{7, "seven"};
-    CHECK(roundtrip(p) == p);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(p) == p);
     std::tuple<int, double, std::string> t{1, 2.5, "x"};
-    CHECK(roundtrip(t) == t);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(t) == t);
     std::array<int, 4> a{10, 20, 30, 40};
-    CHECK(roundtrip(a) == a);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(a) == a);
 }
 
 TEST_CASE(
@@ -331,7 +327,7 @@ TEST_CASE(
     "[common][archive][binary]"
 ) {
     Point p{42, 3.5, "origin"};
-    CHECK(roundtrip(p) == p);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(p) == p);
 }
 
 TEST_CASE(
@@ -339,14 +335,14 @@ TEST_CASE(
     "[common][archive][binary]"
 ) {
     Secret s{99, "classified"};
-    CHECK(roundtrip(s) == s);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(s) == s);
 }
 
 TEST_CASE("GBinaryArchive: base_object serializes the base slice", "[common][archive][binary]") {
     Derived d;
     d.b = 11;
     d.d = 22;
-    Derived back = roundtrip(d);
+    Derived back = roundTrip<GBinaryOArchive, GBinaryIArchive>(d);
     CHECK(back.b == 11);
     CHECK(back.d == 22);
     CHECK(back == d);
@@ -357,9 +353,9 @@ TEST_CASE(
     "[common][archive][binary]"
 ) {
     std::vector<Point> pts{{1, 1.0, "a"}, {2, 2.0, "b"}, {3, 3.0, "c"}};
-    CHECK(roundtrip(pts) == pts);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pts) == pts);
     std::map<int, Point> byId{{1, {1, 1.0, "a"}}, {2, {2, 2.0, "b"}}};
-    CHECK(roundtrip(byId) == byId);
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(byId) == byId);
 }
 
 // ---------------------------------------------------------------------------
