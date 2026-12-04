@@ -56,6 +56,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireSerializationContext.hpp" // layout send-once: wire context + registry
@@ -3037,9 +3038,8 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
 
     Gem::Common::GParserBuilder gpb;
     provider->registerOptions(gpb);
-    char arg0[] = "test";
-    char *argv[] = {arg0, nullptr};
-    (void)gpb.parseCommandLine(1, argv);
+    Gem::Common::Testing::CommandLine command_line({});
+    (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
 
     const auto config = std::any_cast<Gem::Courtier::Consumers::MPIConsumerConfig>(
         provider->configuration(gpb, std::any{})

@@ -31,7 +31,6 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -1013,12 +1012,13 @@ TEST_CASE(
     "Gem::Common::commandLineHasFlag finds a switch as a whole argument",
     "[common][helpers]"
 ) {
-    std::array<std::string, 4> words{"prog", "--ignore_unknown_keys", "--update_configs=1", "x"};
-    std::array<char *, 5>
-        argv{words[0].data(), words[1].data(), words[2].data(), words[3].data(), nullptr};
-    CHECK(Gem::Common::commandLineHasFlag(4, argv.data(), Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG));
-    CHECK_FALSE(Gem::Common::commandLineHasFlag(4, argv.data(), Gem::Common::CONFIG_EMISSION_FLAG));
-    CHECK_FALSE(Gem::Common::commandLineHasFlag(1, argv.data(), "prog")); // not the program name
+    Gem::Common::Testing::CommandLine words({"--ignore_unknown_keys", "--update_configs=1", "x"});
+    REQUIRE(words.argc() == 4);
+    CHECK(Gem::Common::commandLineHasFlag(4, words.argv(), Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG));
+    CHECK_FALSE(
+        Gem::Common::commandLineHasFlag(4, words.argv(), Gem::Common::CONFIG_EMISSION_FLAG)
+    );
+    CHECK_FALSE(Gem::Common::commandLineHasFlag(1, words.argv(), "prog")); // not the program name
 }
 
 TEST_CASE("Gem::Common::howItEnded names each way a program ends", "[common][helpers]") {

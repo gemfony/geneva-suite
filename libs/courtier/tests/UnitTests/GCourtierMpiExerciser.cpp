@@ -107,11 +107,13 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp" // processRole
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
 
+using Gem::Common::Testing::eventually;
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::Consumers::GMPIEnvironment;
@@ -134,19 +136,6 @@ int verdict(bool ok, const std::string &what) {
 /** Seconds since @p since */
 double secondsSince(clock_type::time_point since) {
     return std::chrono::duration<double>(clock_type::now() - since).count();
-}
-
-/** Polls @p condition every 5 ms until it holds or @p limit has passed; whether it held. */
-template <typename condition_type>
-bool waitFor(const condition_type &condition, std::chrono::milliseconds limit) {
-    const auto deadline = clock_type::now() + limit;
-    while(not condition()) {
-        if(clock_type::now() >= deadline) {
-            return false;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
-    return true;
 }
 
 /**
@@ -268,8 +257,10 @@ int soak(consumer_type &consumer, std::size_t workers) {
     const double dt = secondsSince(t0);
     // When all batches are done every client is idle, and an idle client has exactly one request
     // with the master. A client whose wake-up or whose request was lost is missing here.
-    const bool all_parked =
-        waitFor([&] { return consumer.parkedCount() == workers; }, std::chrono::milliseconds(5000));
+    const bool all_parked = eventually(
+        [&] { return consumer.parkedCount() == workers; },
+        std::chrono::milliseconds(5000)
+    );
     const auto t1 = clock_type::now();
     consumer.stopServer();
     const double stop = secondsSince(t1);
@@ -307,7 +298,8 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
 
     if(scenario == "stop-parked") {
         // Every client has exactly one request with the master, and there is no work.
-        ok = waitFor([&] { return consumer.parkedCount() == workers; }, std::chrono::seconds(30));
+        ok =
+            eventually([&] { return consumer.parkedCount() == workers; }, std::chrono::seconds(30));
         std::println("stop-parked: {} of {} requests parked", consumer.parkedCount(), workers);
     }
     else if(scenario == "stop-evaluating") {
@@ -329,7 +321,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
                 runBatch(consumer, items, Courtier::GSubmissionPolicy::clone_on_partial_return());
             std::println("stop-evaluating: the batch came back with {} items processed", processed);
         });
-        ok = waitFor(
+        ok = eventually(
             [&] { return consumer.connectedClients().value_or(0) == workers; },
             std::chrono::seconds(10)
         );
@@ -347,7 +339,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
     else if(scenario == "stop-client-left") {
         auto first_items = makeItems(60, 5);
         const auto first = runBatch(consumer, first_items);
-        const bool left = waitFor(
+        const bool left = eventually(
             [&] { return consumer.getNActiveSessions() == workers - 1; },
             std::chrono::seconds(20)
         );
@@ -565,7 +557,7 @@ int batchScenario(
 ) {
     consumer.startServer();
     // Every client has asked for work before the batch starts
-    if(not waitFor(
+    if(not eventually(
            [&] { return consumer.connectedClients().value_or(0) == workers; },
            std::chrono::seconds(30)
        )) {

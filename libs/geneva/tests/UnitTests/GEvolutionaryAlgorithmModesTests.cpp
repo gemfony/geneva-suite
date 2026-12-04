@@ -49,7 +49,6 @@
 #include <iostream>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -67,6 +66,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExit.hpp"
 #include "common/GTemplateClassName.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -1370,45 +1370,17 @@ TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
 
 namespace {
 
-/** A log target that keeps the messages containing a text */
-class KeptLines final : public Gem::Common::GBaseLogTarget {
-public:
-    explicit KeptLines(std::string text)
-      : text_(std::move(text)) { /* nothing */
-    }
-    void log(std::string const &message) const override {
-        if(message.contains(text_)) {
-            std::scoped_lock const lock(mutex_);
-            lines_.push_back(message);
-        }
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message);
-    }
-    /** @brief The messages kept so far @return Them */
-    std::vector<std::string> lines() const {
-        std::scoped_lock const lock(mutex_);
-        return lines_;
-    }
-
-private:
-    std::string text_;
-    mutable std::mutex mutex_;
-    mutable std::vector<std::string> lines_;
-};
-
 /** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
 std::vector<std::string> loggedLines(
     OA::GParChild &p,
     const std::shared_ptr<OA::GAdaptionConfig> &cfg,
     std::string const &text
 ) {
-    auto const log = std::make_shared<KeptLines>(text);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExit reset([] { GEM_LOGGER.resetLogTargets(); });
     (void)usedRates(p, cfg);
-    return log->lines();
+    return log->messagesWith({text});
 }
 
 } // namespace
