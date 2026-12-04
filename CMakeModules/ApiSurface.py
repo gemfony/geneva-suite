@@ -144,8 +144,19 @@ def consumer_lists(program, work):
             opts += options(title, lines)
     for consumer in built:
         own = sections(run([program, "-c", consumer, "--show_all"], work))
-        opts += options(f"Consumer options [{consumer}]", own.get("Further consumer options", []))
+        opts += consumer_options(consumer, general, own)
     return algorithms(general["Optimization options"]), opts, built
+
+
+def consumer_options(consumer, general, own):
+    """The options a consumer adds to the help, from the sections of the default consumer's run
+    (@p general) and of the consumer's own run (@p own): its visible options -- those of the
+    section "Consumer options" that the default run does not show -- and its further ones, all
+    under "Consumer options [<consumer>]"."""
+    title = f"Consumer options [{consumer}]"
+    shown = set(options(title, general.get("Consumer options", [])))
+    visible = [o for o in options(title, own.get("Consumer options", [])) if o not in shown]
+    return visible + options(title, own.get("Further consumer options", []))
 
 
 def keep_unbuilt(generated, tracked, built):
