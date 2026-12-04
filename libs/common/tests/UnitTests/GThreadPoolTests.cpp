@@ -39,6 +39,7 @@
 #include <span>
 #include <stdexcept>
 #include <thread>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -112,6 +113,7 @@ TEST_CASE(
 
     // Several at once, with bound arguments forwarded.
     std::vector<std::future<int>> fs;
+    fs.reserve(100);
     for(int i = 0; i < 100; ++i) {
         fs.push_back(pool.async_schedule([](int a, int b) { return a + b; }, i, 1000));
     }
@@ -126,7 +128,7 @@ TEST_CASE(
 TEST_CASE("GThreadPool void tasks complete and the future is satisfied", "[common][thread-pool]") {
     GThreadPool pool(4);
     std::atomic<int> counter{0};
-    auto f = pool.async_schedule([&counter]() { counter.fetch_add(1); });
+    auto f = pool.async_schedule([&counter] { counter.fetch_add(1); });
     f.get(); // must not throw / hang (void specialisation sets the value)
     REQUIRE(counter.load() == 1);
 }
@@ -137,15 +139,15 @@ TEST_CASE("GThreadPool void tasks complete and the future is satisfied", "[commo
 TEST_CASE("GThreadPool propagates task exceptions through the future", "[common][thread-pool]") {
     GThreadPool pool(4);
     SECTION("void task") {
-        auto f = pool.async_schedule([]() { throw std::runtime_error("boom"); });
+        auto f = pool.async_schedule([] { throw std::runtime_error("boom"); });
         REQUIRE_THROWS_AS(f.get(), std::runtime_error);
     }
     SECTION("non-void task") {
-        auto f = pool.async_schedule([]() -> int { throw std::logic_error("nope"); });
+        auto f = pool.async_schedule([] -> int { throw std::logic_error("nope"); });
         REQUIRE_THROWS_AS(f.get(), std::logic_error);
     }
     // The pool survives throwing tasks and keeps working.
-    auto ok = pool.async_schedule([]() { return 7; });
+    auto ok = pool.async_schedule([] { return 7; });
     REQUIRE(ok.get() == 7);
 }
 
@@ -157,7 +159,7 @@ TEST_CASE("GThreadPool wait() drains all submitted work", "[common][thread-pool]
     constexpr int N = 5000;
     std::atomic<int> done{0};
     for(int i = 0; i < N; ++i) {
-        (void)pool.async_schedule([&done]() { done.fetch_add(1); });
+        (void)pool.async_schedule([&done] { done.fetch_add(1); });
     }
     pool.wait();
     REQUIRE(done.load() == N); // every task ran before wait() returned
@@ -169,7 +171,7 @@ TEST_CASE(
 ) {
     GThreadPool pool(2);
     pool.wait(); // nothing submitted -> returns immediately
-    auto f = pool.async_schedule([]() { return 1; });
+    auto f = pool.async_schedule([] { return 1; });
     REQUIRE(f.get() == 1);
     pool.wait(); // already drained via .get() -> returns immediately
     pool.wait(); // idempotent
@@ -180,7 +182,7 @@ TEST_CASE("GThreadPool genuinely waits for slow in-flight tasks", "[common][thre
     GThreadPool pool(2);
     std::atomic<int> done{0};
     for(int i = 0; i < 8; ++i) {
-        (void)pool.async_schedule([&done]() {
+        (void)pool.async_schedule([&done] {
             std::this_thread::sleep_for(5ms);
             done.fetch_add(1);
         });
@@ -201,8 +203,9 @@ TEST_CASE("GThreadPool MPMC conservation (futures)", "[common][thread-pool]") {
         fs.push_back(pool.async_schedule([](long long k) { return k; }, static_cast<long long>(i)));
     }
     long long sum = 0;
-    for(auto &f : fs)
+    for(auto &f : fs) {
         sum += f.get();
+    }
     REQUIRE(sum == static_cast<long long>(N) * (N - 1) / 2);
 }
 
@@ -226,7 +229,7 @@ TEST_CASE(
     std::vector<std::thread> producers;
     producers.reserve(PRODUCERS);
     for(int p = 0; p < PRODUCERS; ++p) {
-        producers.emplace_back([&pool, &fs, p]() {
+        producers.emplace_back([&pool, &fs, p] {
             for(int i = 0; i < PER_PRODUCER; ++i) {
                 const int idx = p * PER_PRODUCER + i;
                 fs[static_cast<std::size_t>(idx)] =
@@ -234,12 +237,14 @@ TEST_CASE(
             }
         });
     }
-    for(auto &t : producers)
+    for(auto &t : producers) {
         t.join();
+    }
 
     long long sum = 0;
-    for(auto &f : fs)
+    for(auto &f : fs) {
         sum += f.get();
+    }
     REQUIRE(sum == static_cast<long long>(TOTAL) * (TOTAL - 1) / 2);
 }
 
@@ -253,10 +258,10 @@ TEST_CASE(
     GThreadPool pool(2);
     REQUIRE(pool.getNThreads() == 2);
 
-    auto run_batch = [&pool](int n) {
+    auto const run_batch = [&pool](int n) {
         std::atomic<int> done{0};
         for(int i = 0; i < n; ++i) {
-            (void)pool.async_schedule([&done]() { done.fetch_add(1); });
+            (void)pool.async_schedule([&done] { done.fetch_add(1); });
         }
         pool.wait();
         return done.load();
@@ -291,7 +296,7 @@ TEST_CASE("GThreadPool survives repeated resize-under-load cycles", "[common][th
     for(int c = 0; c < CYCLES; ++c) {
         std::atomic<int> done{0};
         for(int i = 0; i < JOBS; ++i) {
-            (void)pool.async_schedule([&done]() { done.fetch_add(1); });
+            (void)pool.async_schedule([&done] { done.fetch_add(1); });
         }
         pool.setNThreads(sizes[static_cast<std::size_t>(c) % 4]); // drains, then resizes
         pool.wait();
@@ -307,7 +312,7 @@ TEST_CASE("GThreadPool clean shutdown with pending work (no hang)", "[common][th
     {
         GThreadPool pool(4);
         for(int i = 0; i < 2000; ++i) {
-            (void)pool.async_schedule([&done]() { done.fetch_add(1); });
+            (void)pool.async_schedule([&done] { done.fetch_add(1); });
         }
         // No explicit wait(): the destructor must drain the queue (run all tasks)
         // and join cleanly.
@@ -326,17 +331,18 @@ TEST_CASE(
     std::atomic<int> done{0};
     constexpr int N = 3000;
     for(int i = 0; i < N; ++i) {
-        pool.post([&done]() { done.fetch_add(1); }); // no future returned
+        pool.post([&done] { done.fetch_add(1); }); // no future returned
     }
     // Throwing fire-and-forget tasks must be logged-and-ignored, not crash the pool.
-    pool.post([]() { throw std::runtime_error("ignored on purpose"); });
-    pool.post([]() { throw 42; }); // non-std exception
+    pool.post([] { throw std::runtime_error("ignored on purpose"); });
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): the pool must survive an exception of any type
+    pool.post([] { throw 42; });
 
     pool.wait();               // post() tasks participate in wait()
     REQUIRE(done.load() == N); // all non-throwing tasks ran; throwers did not crash the pool
 
     // The pool remains usable after a thrown-and-logged task.
-    auto f = pool.async_schedule([]() { return 7; });
+    auto f = pool.async_schedule([] { return 7; });
     REQUIRE(f.get() == 7);
 }
 
@@ -370,7 +376,7 @@ TEST_CASE(
     });
     CHECK(ran.load() == static_cast<int>(N));
 
-    auto f = pool.async_schedule([]() { return 5; });
+    auto f = pool.async_schedule([] { return 5; });
     CHECK(f.get() == 5);
 
     // An empty span is a no-op.
@@ -411,7 +417,7 @@ TEST_CASE(
         CHECK(threadBudget().reserved() == baseline + 6);
 
         // ...and the pool must still work after the re-reservation.
-        auto f = pool.async_schedule([]() { return 7; });
+        auto f = pool.async_schedule([] { return 7; });
         CHECK(f.get() == 7);
 
         // Shrink: and downwards (this path recreates the queue, so it is worth its own check).
@@ -468,7 +474,7 @@ TEST_CASE(
 ) {
     auto pool = std::make_unique<GThreadPool>(2);
     std::atomic<int> nested_runs{0};
-    auto nested = [&pool, &nested_runs]() -> bool {
+    auto const nested = [&pool, &nested_runs] -> bool {
         std::vector<int> data(4, 0);
         try {
             pool->blocking_for_each(std::span<int>(data), [&nested_runs](int &x) {
@@ -487,7 +493,7 @@ TEST_CASE(
                       f2.wait_for(10s) == std::future_status::ready;
     CHECK(done);
     if(not done) {
-        (void)pool.release(); // leaked on purpose: its stuck workers can never be joined
+        std::ignore = pool.release(); // leaked on purpose: its stuck workers can never be joined
         return;
     }
     CHECK(f1.get());
@@ -504,7 +510,7 @@ TEST_CASE(
     "[common][thread-pool]"
 ) {
     auto pool = std::make_unique<GThreadPool>(2);
-    auto calls_wait = [&pool]() -> bool {
+    auto const calls_wait = [&pool] -> bool {
         try {
             pool->wait();
             return false;
@@ -513,7 +519,7 @@ TEST_CASE(
             return true;
         }
     };
-    auto calls_resize = [&pool]() -> bool {
+    auto const calls_resize = [&pool] -> bool {
         try {
             pool->setNThreads(3);
             return false;
@@ -528,7 +534,7 @@ TEST_CASE(
                       f_resize.wait_for(10s) == std::future_status::ready;
     CHECK(done);
     if(not done) {
-        (void)pool.release(); // leaked on purpose: its stuck workers can never be joined
+        std::ignore = pool.release(); // leaked on purpose: its stuck workers can never be joined
         return;
     }
     CHECK(f_wait.get());
@@ -542,7 +548,7 @@ TEST_CASE(
 ) {
     CHECK_FALSE(GThreadPool::inWorkerThread());
     GThreadPool pool(2);
-    auto f = pool.async_schedule([]() { return GThreadPool::inWorkerThread(); });
+    auto f = pool.async_schedule([] { return GThreadPool::inWorkerThread(); });
     CHECK(f.get());
     CHECK_FALSE(GThreadPool::inWorkerThread());
 }
@@ -553,7 +559,7 @@ TEST_CASE(
 ) {
     GThreadPool outer(2);
     GThreadPool inner(2);
-    auto f = outer.async_schedule([&inner]() {
+    auto f = outer.async_schedule([&inner] {
         std::vector<int> data(8, 0);
         inner.blocking_for_each(std::span<int>(data), [](int &x) { x = 1; });
         int sum = 0;
@@ -582,9 +588,9 @@ TEST_CASE(
 ) {
     auto pool = std::make_unique<GThreadPool>(1);
     std::promise<void> gate;
-    auto gate_f = gate.get_future().share();
+    auto const gate_f = gate.get_future().share();
     std::atomic<bool> held{false};
-    pool->post([gate_f, &held]() {
+    pool->post([gate_f, &held] {
         held.store(true);
         gate_f.wait();
     });
@@ -593,12 +599,12 @@ TEST_CASE(
     }
 
     GThreadPool *raw = pool.get();
-    std::thread destroyer([&pool]() { pool.reset(); }); // closes the queue, then joins
+    std::thread destroyer([&pool] { pool.reset(); }); // closes the queue, then joins
 
     // Wait until the queue is closed: async_schedule() then reports it through the future
     bool closed = false;
     for(int i = 0; i < 5000 && not closed; ++i) {
-        auto probe = raw->async_schedule([]() { return 0; });
+        auto probe = raw->async_schedule([] { return 0; });
         if(probe.wait_for(0s) == std::future_status::ready) {
             try {
                 (void)probe.get();
@@ -615,11 +621,11 @@ TEST_CASE(
 
     // post() to the closed pool drops the task (with a warning): it never runs
     std::atomic<bool> posted_ran{false};
-    raw->post([&posted_ran]() { posted_ran.store(true); });
+    raw->post([&posted_ran] { posted_ran.store(true); });
 
-    auto outcome = std::make_shared<std::promise<bool>>();
+    auto const outcome = std::make_shared<std::promise<bool>>();
     auto outcome_f = outcome->get_future();
-    std::thread caller([raw, outcome]() {
+    std::thread caller([raw, outcome] {
         std::vector<int> data(3, 0);
         try {
             raw->blocking_for_each(std::span<int>(data), [](int &x) { x = 1; });
@@ -655,10 +661,11 @@ TEST_CASE(
     std::atomic<int> done{0};
     constexpr int PER_SUBMITTER = 500;
     std::vector<std::thread> submitters;
+    submitters.reserve(3);
     for(int s = 0; s < 3; ++s) {
-        submitters.emplace_back([&pool, &done]() {
+        submitters.emplace_back([&pool, &done] {
             for(int i = 0; i < PER_SUBMITTER; ++i) {
-                pool.post([&done]() { done.fetch_add(1); });
+                pool.post([&done] { done.fetch_add(1); });
             }
         });
     }
@@ -684,7 +691,7 @@ TEST_CASE("GThreadPool getNThreads may be read while setNThreads runs", "[common
     std::atomic<bool> stop{false};
     std::atomic<bool> reading{false};
     std::atomic<unsigned int> seen_max{0};
-    std::thread reader([&pool, &stop, &seen_max, &reading]() {
+    std::thread reader([&pool, &stop, &seen_max, &reading] {
         while(not stop.load(std::memory_order_relaxed)) {
             const unsigned int n = pool.getNThreads();
             if(n > seen_max.load(std::memory_order_relaxed)) {
@@ -710,9 +717,10 @@ TEST_CASE(
     "[common][thread-pool]"
 ) {
     GThreadPool pool(2);
-    auto f = pool.async_schedule([]() -> int { throw 42; });
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): the future must carry an exception of any type
+    auto f = pool.async_schedule([] -> int { throw 42; });
     CHECK_THROWS_AS(f.get(), int);
-    auto g = pool.async_schedule([]() { return 3; });
+    auto g = pool.async_schedule([] { return 3; });
     CHECK(g.get() == 3);
 }
 
@@ -730,7 +738,7 @@ TEST_CASE(
     GThreadPool pool(2);
     std::atomic<int> started{0};
     std::atomic<int> finished{0};
-    auto per_item = [&started, &finished](int &x) {
+    auto const per_item = [&started, &finished](int &x) {
         started.fetch_add(1);
         std::this_thread::sleep_for(20ms);
         x = 1;

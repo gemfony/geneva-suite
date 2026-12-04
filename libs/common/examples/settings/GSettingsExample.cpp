@@ -157,7 +157,7 @@ int main(int argc, char **argv) {
     try {
         //! [settings-read]
         // The file: written with the defaults if it is absent, then read; check() runs on it
-        GBackupJob job = Gem::Common::readSettings<GBackupJob>("./config/GBackupJob.json");
+        auto job = Gem::Common::readSettings<GBackupJob>("./config/GBackupJob.json");
         //! [settings-read]
 
         //! [settings-commandline]

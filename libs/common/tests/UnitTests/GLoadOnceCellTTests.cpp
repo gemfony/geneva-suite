@@ -62,20 +62,20 @@ TEST_CASE(
     CHECK_FALSE(cell.loaded());
     CHECK_THROWS(cell.get()); // read before load is a programming error
 
-    int fillCount = 0;
-    const auto fill = [&fillCount]() {
-        ++fillCount;
+    int fill_count = 0;
+    const auto fill = [&fill_count] {
+        ++fill_count;
         return std::vector<double>{1.5, 2.5, 3.5};
     };
 
     cell.ensureLoaded(fill);
     REQUIRE(cell.loaded());
-    REQUIRE(fillCount == 1);
+    REQUIRE(fill_count == 1);
     CHECK(cell.get() == std::vector<double>{1.5, 2.5, 3.5});
 
     // A second ensureLoaded() is a no-op: the payload is immutable after the first fill.
-    cell.ensureLoaded([]() { return std::vector<double>{9.9}; });
-    CHECK(fillCount == 1);
+    cell.ensureLoaded([] { return std::vector<double>{9.9}; });
+    CHECK(fill_count == 1);
     CHECK(cell.get() == std::vector<double>{1.5, 2.5, 3.5});
 }
 
@@ -87,25 +87,25 @@ TEST_CASE(
     "[common][cell]"
 ) {
     GLoadOnceCellT<int> cell;
-    int computeCount = 0;
+    int compute_count = 0;
 
     CHECK_FALSE(cell.loaded());
 
-    const int &first = cell.getOrCompute([&computeCount]() {
-        ++computeCount;
+    const int &first = cell.getOrCompute([&compute_count] {
+        ++compute_count;
         return 42;
     });
     CHECK(cell.loaded());
     CHECK(first == 42);
-    CHECK(computeCount == 1);
+    CHECK(compute_count == 1);
 
     // The producer is not run again; the cached value (and its address) are stable.
-    const int &second = cell.getOrCompute([&computeCount]() {
-        ++computeCount;
+    const int &second = cell.getOrCompute([&compute_count] {
+        ++compute_count;
         return 99;
     });
     CHECK(second == 42);
-    CHECK(computeCount == 1);
+    CHECK(compute_count == 1);
     CHECK(&first == &second);
 
     // get() now succeeds and agrees with the cached value.
@@ -117,8 +117,8 @@ TEST_CASE(
 
 TEST_CASE("GLoadOnceCellT: reset() re-opens the cell for a new fill", "[common][cell]") {
     GLoadOnceCellT<int> cell;
-    int computeCount = 0;
-    const auto compute = [&computeCount]() { return ++computeCount; };
+    int compute_count = 0;
+    const auto compute = [&compute_count] { return ++compute_count; };
 
     CHECK(cell.getOrCompute(compute) == 1);
     CHECK(cell.getOrCompute(compute) == 1); // still load-once between resets
@@ -130,7 +130,7 @@ TEST_CASE("GLoadOnceCellT: reset() re-opens the cell for a new fill", "[common][
     CHECK(cell.getOrCompute(compute) == 2); // the producer runs once more, exactly once
     CHECK(cell.getOrCompute(compute) == 2);
     CHECK(cell.get() == 2);
-    CHECK(computeCount == 2);
+    CHECK(compute_count == 2);
 }
 
 TEST_CASE("GLoadOnceCellT: reset() on an unloaded cell is harmless", "[common][cell]") {
@@ -140,13 +140,13 @@ TEST_CASE("GLoadOnceCellT: reset() on an unloaded cell is harmless", "[common][c
     CHECK_FALSE(cell.loaded());
     CHECK_THROWS(cell.get());
 
-    cell.ensureLoaded([]() { return std::vector<double>{4.25}; });
+    cell.ensureLoaded([] { return std::vector<double>{4.25}; });
     CHECK(cell.get() == std::vector<double>{4.25});
 
     cell.reset();
     cell.reset(); // and repeated resets are equally harmless
     CHECK_FALSE(cell.loaded());
-    cell.ensureLoaded([]() { return std::vector<double>{8.5}; });
+    cell.ensureLoaded([] { return std::vector<double>{8.5}; });
     CHECK(cell.get() == std::vector<double>{8.5});
 }
 
@@ -176,17 +176,17 @@ TEST_CASE("GLoadOnceCellT: a throwing producer does not consume the fill", "[com
 
 TEST_CASE("GLoadOnceCellT: concurrent first calls fill exactly once", "[common][cell]") {
     GLoadOnceCellT<int> cell;
-    std::atomic<int> computeCount{0};
+    std::atomic<int> compute_count{0};
 
-    constexpr int nThreads = 16;
+    constexpr int N_THREADS = 16;
     std::vector<std::thread> threads;
-    std::vector<int> results(nThreads, 0);
-    threads.reserve(nThreads);
+    std::vector<int> results(N_THREADS, 0);
+    threads.reserve(N_THREADS);
 
-    for(int t = 0; t < nThreads; ++t) {
-        threads.emplace_back([&, t]() {
-            results[t] = cell.getOrCompute([&computeCount]() {
-                computeCount.fetch_add(1, std::memory_order_relaxed);
+    for(int t = 0; t < N_THREADS; ++t) {
+        threads.emplace_back([&, t] {
+            results[t] = cell.getOrCompute([&compute_count] {
+                compute_count.fetch_add(1, std::memory_order_relaxed);
                 return 7;
             });
         });
@@ -195,9 +195,9 @@ TEST_CASE("GLoadOnceCellT: concurrent first calls fill exactly once", "[common][
         th.join();
     }
 
-    CHECK(computeCount.load() == 1); // the producer ran exactly once despite the race
+    CHECK(compute_count.load() == 1); // the producer ran exactly once despite the race
     CHECK(cell.loaded());
-    for(int t = 0; t < nThreads; ++t) {
+    for(int t = 0; t < N_THREADS; ++t) {
         CHECK(results[t] == 7); // every thread observed the single filled value
     }
 }

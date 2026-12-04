@@ -81,8 +81,9 @@ public:
 
 protected:
     void load_(TestObj const *cp) override {
-        if(cp)
+        if(cp) {
             v_ = cp->v_;
+        }
     }
 
     void compare_(TestObj const &cp, expectation const &e, double const &limit) const override {
@@ -192,7 +193,7 @@ TEST_CASE(
 
 TEST_CASE("GCommonInterfaceT::load(shared_ptr): copies remote state", "[common][interface][load]") {
     TestObj a(1);
-    auto b = std::make_shared<TestObj>(99);
+    auto const b = std::make_shared<TestObj>(99);
     a.load(b);
     CHECK(a.v() == 99);
 }
@@ -340,9 +341,9 @@ TEST_CASE(
     "GCommonInterfaceT: toFile / fromFile round-trip in GEM_JSON mode",
     "[common][interface][serialize]"
 ) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_interface_tests");
+    auto const base = Gem::Common::Testing::processScratchPath("gem_interface_tests");
     std::filesystem::create_directories(base);
-    auto path = base / "obj.json";
+    auto const path = base / "obj.json";
     std::filesystem::remove(path);
 
     TestObj const src(314);
@@ -401,7 +402,7 @@ TEST_CASE("GCommonInterfaceT::fromFile: missing file throws", "[common][interfac
 
 TEST_CASE("GCommonInterfaceT::report: returns non-empty JSON", "[common][interface][report]") {
     TestObj const a(5);
-    auto r = a.report();
+    auto const r = a.report();
     CHECK_FALSE(r.empty());
     CHECK(r.contains("v_"));
 }

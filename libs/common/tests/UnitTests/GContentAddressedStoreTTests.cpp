@@ -62,7 +62,7 @@ TEST_CASE(
 
 TEST_CASE("GContentAddressedStoreT: set/contains/get round-trip", "[common][content-store]") {
     Store s;
-    CHECK(s.size() == 0);
+    CHECK(s.empty());
     CHECK(s.empty());
     CHECK_FALSE(s.contains(1));
 
@@ -199,7 +199,7 @@ TEST_CASE("GContentAddressedStoreT: clear resets blobs and acks", "[common][cont
     s.set(1, "a");
     s.markPeerHas(7, 1);
     s.clear();
-    CHECK(s.size() == 0);
+    CHECK(s.empty());
     CHECK(s.trackedPeers() == 0);
     CHECK_FALSE(s.contains(1));
     CHECK_FALSE(s.peerHas(7, 1));
@@ -218,20 +218,21 @@ TEST_CASE(
     "[common][content-store][concurrency]"
 ) {
     Store s;
-    constexpr int kCap = 64;
-    s.setCapacity(kCap);
+    constexpr int K_CAP = 64;
+    s.setCapacity(K_CAP);
 
-    constexpr int kWriters = 4;
-    constexpr int kPerWriter = 500;
+    constexpr int K_WRITERS = 4;
+    constexpr int K_PER_WRITER = 500;
     std::latch go{1};
     std::atomic<int> bad{0};
     std::vector<std::thread> ts;
 
-    for(int w = 0; w < kWriters; ++w) {
+    ts.reserve(K_WRITERS);
+    for(int w = 0; w < K_WRITERS; ++w) {
         ts.emplace_back([w, &s, &go, &bad] {
             go.wait();
-            for(int i = 0; i < kPerWriter; ++i) {
-                const int id = w * kPerWriter + i;
+            for(int i = 0; i < K_PER_WRITER; ++i) {
+                const int id = w * K_PER_WRITER + i;
                 s.set(id, "v");
                 s.markPeerHas(w, id);
                 std::string out;
@@ -246,11 +247,11 @@ TEST_CASE(
     }
 
     // The capacity bound must hold no matter the interleaving.
-    if(s.size() > static_cast<std::size_t>(kCap)) {
+    if(s.size() > static_cast<std::size_t>(K_CAP)) {
         ++bad;
     }
     CHECK(bad.load() == 0);
-    CHECK(s.size() <= static_cast<std::size_t>(kCap));
+    CHECK(s.size() <= static_cast<std::size_t>(K_CAP));
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +263,7 @@ TEST_CASE(
 ) {
     Store s;
     int built = 0;
-    auto const make = [&built]() {
+    auto const make = [&built] {
         ++built;
         return std::string("blob");
     };
@@ -294,7 +295,7 @@ TEST_CASE(
         auto const sender = [&s](int first) {
             for(int i = 0; i < 200; ++i) {
                 const int id = (first + i) % 2;
-                (void)s.internFor(7, id, [id]() { return std::to_string(id); });
+                (void)s.internFor(7, id, [id] { return std::to_string(id); });
             }
         };
         std::thread a(sender, 0);

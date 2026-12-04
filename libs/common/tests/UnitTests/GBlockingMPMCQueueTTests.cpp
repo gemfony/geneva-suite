@@ -43,76 +43,15 @@
 // Geneva headers go here
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 
+#include "GQueueTestPayloads.hpp"
+
 using Gem::Common::DEFAULTBUFFERSIZE;
 using Gem::Common::Concurrency::GBlockingMPMCQueueT;
+using Gem::Common::Tests::MoveOnly;
+using Gem::Common::Tests::Tracked;
 using namespace std::chrono_literals;
 
 /******************************************************************************/
-
-namespace {
-
-// A move-only payload that tracks a value and detects moved-from state.
-struct MoveOnly {
-    explicit MoveOnly(int v)
-      : v_(v) {
-    }
-    MoveOnly(MoveOnly &&o) noexcept
-      : v_(o.v_) {
-        o.v_ = -1;
-    }
-    MoveOnly &operator=(MoveOnly &&o) noexcept {
-        v_ = o.v_;
-        o.v_ = -1;
-        return *this;
-    }
-    MoveOnly(MoveOnly const &) = delete;
-    MoveOnly &operator=(MoveOnly const &) = delete;
-    int v_;
-};
-
-// A copyable AND movable payload that records, per object, whether it has ever
-// been copy- or move-constructed/assigned. The record travels with the object,
-// so after a round-trip we can tell whether the queue copied or moved it.
-struct Tracked {
-    Tracked() = default;
-    explicit Tracked(int v)
-      : v_(v) {
-    }
-    Tracked(Tracked const &o)
-      : v_(o.v_)
-      , history_(o.history_) {
-        history_.push_back('c');
-    }
-    Tracked(Tracked &&o) noexcept
-      : v_(o.v_)
-      , history_(std::move(o.history_)) {
-        history_.push_back('m');
-        o.v_ = -1;
-    }
-    Tracked &operator=(Tracked const &o) {
-        v_ = o.v_;
-        history_ = o.history_;
-        history_.push_back('c');
-        return *this;
-    }
-    Tracked &operator=(Tracked &&o) noexcept {
-        v_ = o.v_;
-        history_ = std::move(o.history_);
-        history_.push_back('m');
-        o.v_ = -1;
-        return *this;
-    }
-    [[nodiscard]] bool was_copied() const {
-        return std::find(history_.begin(), history_.end(), 'c') != history_.end();
-    }
-    [[nodiscard]] bool was_moved() const {
-        return std::find(history_.begin(), history_.end(), 'm') != history_.end();
-    }
-    int v_ = -1;
-    std::vector<char> history_;
-};
-
-} // namespace
 
 // GBlockingMPMCQueueT requires its element type to be move-constructible (static_assert):
 // pop() moves elements out (into std::optional), so a "copyable but move-deleted" type is
@@ -141,7 +80,7 @@ TEST_CASE("GBlockingMPMCQueueT basic try_push/try_pop and FIFO order", "[GBlocki
     GBlockingMPMCQueueT<int, 8> q;
 
     REQUIRE(q.empty());
-    REQUIRE(q.size() == 0);
+    REQUIRE(q.empty());
     REQUIRE_FALSE(q.try_pop().has_value());
 
     REQUIRE(q.try_push(10));
@@ -157,9 +96,9 @@ TEST_CASE("GBlockingMPMCQueueT basic try_push/try_pop and FIFO order", "[GBlocki
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
     REQUIRE(c.has_value());
-    REQUIRE(*a == 10);
-    REQUIRE(*b == 20);
-    REQUIRE(*c == 30);
+    REQUIRE(a.value() == 10);
+    REQUIRE(b.value() == 20);
+    REQUIRE(c.value() == 30);
     REQUIRE(q.empty());
     REQUIRE_FALSE(q.try_pop().has_value());
 }
@@ -216,14 +155,14 @@ TEST_CASE("GBlockingMPMCQueueT push_wait / pop_wait timeouts", "[GBlockingMPMCQu
     SECTION("push_wait times out when full") {
         GBlockingMPMCQueueT<int, 1> q;
         REQUIRE(q.try_push(1));
-        auto t0 = std::chrono::steady_clock::now();
+        auto const t0 = std::chrono::steady_clock::now();
         REQUIRE_FALSE(q.push_wait(2, 30ms));
         REQUIRE(std::chrono::steady_clock::now() - t0 >= 25ms);
         REQUIRE(q.size() == 1);
     }
     SECTION("pop_wait times out when empty") {
         GBlockingMPMCQueueT<int, 4> q;
-        auto t0 = std::chrono::steady_clock::now();
+        auto const t0 = std::chrono::steady_clock::now();
         REQUIRE_FALSE(q.pop_wait(30ms).has_value());
         REQUIRE(std::chrono::steady_clock::now() - t0 >= 25ms);
     }
@@ -232,7 +171,7 @@ TEST_CASE("GBlockingMPMCQueueT push_wait / pop_wait timeouts", "[GBlockingMPMCQu
         REQUIRE(q.try_push(42));
         auto r = q.pop_wait(1s);
         REQUIRE(r.has_value());
-        REQUIRE(*r == 42);
+        REQUIRE(r.value() == 42);
     }
 }
 
@@ -243,13 +182,13 @@ TEST_CASE("GBlockingMPMCQueueT blocking pop wakes on push", "[GBlockingMPMCQueue
     GBlockingMPMCQueueT<int, 4> q;
     std::optional<int> popped;
 
-    std::thread consumer([&]() { popped = q.pop(); });
+    std::thread consumer([&] { popped = q.pop(); });
     std::this_thread::sleep_for(30ms); // let the consumer block
     REQUIRE(q.push(99));
     consumer.join();
 
     REQUIRE(popped.has_value());
-    REQUIRE(*popped == 99);
+    REQUIRE(popped.value() == 99);
 }
 
 /******************************************************************************/
@@ -260,7 +199,7 @@ TEST_CASE("GBlockingMPMCQueueT blocking push wakes on pop", "[GBlockingMPMCQueue
     REQUIRE(q.try_push(1)); // queue now full
 
     std::atomic<bool> pushed{false};
-    std::thread producer([&]() {
+    std::thread producer([&] {
         (void)q.push(2); // blocks until the main thread pops
         pushed.store(true);
     });
@@ -270,14 +209,14 @@ TEST_CASE("GBlockingMPMCQueueT blocking push wakes on pop", "[GBlockingMPMCQueue
 
     auto first = q.try_pop();
     REQUIRE(first.has_value());
-    REQUIRE(*first == 1);
+    REQUIRE(first.value() == 1);
 
     producer.join();
     REQUIRE(pushed.load());
 
     auto second = q.try_pop();
     REQUIRE(second.has_value());
-    REQUIRE(*second == 2);
+    REQUIRE(second.value() == 2);
 }
 
 /******************************************************************************/
@@ -305,8 +244,8 @@ TEST_CASE(
     auto b = q.pop();
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
-    REQUIRE(*a == 1);
-    REQUIRE(*b == 2);
+    REQUIRE(a.value() == 1);
+    REQUIRE(b.value() == 2);
     REQUIRE_FALSE(q.pop().has_value()); // closed + empty -> nullopt
     REQUIRE_FALSE(q.pop_wait(1ms).has_value());
     REQUIRE_FALSE(q.try_pop().has_value());
@@ -314,33 +253,33 @@ TEST_CASE(
 
 TEST_CASE("GBlockingMPMCQueueT close wakes a blocked consumer", "[GBlockingMPMCQueueT]") {
     GBlockingMPMCQueueT<int, 4> q;
-    std::atomic<bool> returnedEmpty{false};
+    std::atomic<bool> returned_empty{false};
 
-    std::thread consumer([&]() {
-        auto r = q.pop(); // blocks on the empty queue
-        returnedEmpty.store(not r.has_value());
+    std::thread consumer([&] {
+        auto const r = q.pop(); // blocks on the empty queue
+        returned_empty.store(not r.has_value());
     });
 
     std::this_thread::sleep_for(30ms);
     q.close(); // must wake the consumer
     consumer.join();
-    REQUIRE(returnedEmpty.load());
+    REQUIRE(returned_empty.load());
 }
 
 TEST_CASE("GBlockingMPMCQueueT close wakes a blocked producer", "[GBlockingMPMCQueueT]") {
     GBlockingMPMCQueueT<int, 1> q;
     REQUIRE(q.try_push(1)); // full
-    std::atomic<bool> pushFailed{false};
+    std::atomic<bool> push_failed{false};
 
-    std::thread producer([&]() {
+    std::thread producer([&] {
         bool const ok = q.push(2); // blocks (full); must wake on close and return false
-        pushFailed.store(not ok);
+        push_failed.store(not ok);
     });
 
     std::this_thread::sleep_for(30ms);
     q.close();
     producer.join();
-    REQUIRE(pushFailed.load());
+    REQUIRE(push_failed.load());
 }
 
 TEST_CASE("GBlockingMPMCQueueT close is idempotent", "[GBlockingMPMCQueueT]") {
@@ -359,15 +298,15 @@ TEST_CASE("GBlockingMPMCQueueT supports move-only items", "[GBlockingMPMCQueueT]
         REQUIRE(q.try_push(MoveOnly{7}));
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 7);
+        REQUIRE(r.value().v == 7);
     }
     SECTION("std::unique_ptr") {
         GBlockingMPMCQueueT<std::unique_ptr<int>, 4> q;
         REQUIRE(q.push(std::make_unique<int>(123)));
         auto r = q.pop();
         REQUIRE(r.has_value());
-        REQUIRE(*r != nullptr);
-        REQUIRE(**r == 123);
+        REQUIRE(r.value() != nullptr);
+        REQUIRE(*r.value() == 123);
     }
 }
 
@@ -376,7 +315,7 @@ TEST_CASE("GBlockingMPMCQueueT supports move-only items", "[GBlockingMPMCQueueT]
 
 TEST_CASE("GBlockingMPMCQueueT supports copyable items (copy and move)", "[GBlockingMPMCQueueT]") {
     GBlockingMPMCQueueT<std::shared_ptr<int>, 4> q;
-    auto sp = std::make_shared<int>(5);
+    auto const sp = std::make_shared<int>(5);
 
     // lvalue -> copy: the shared_ptr's use_count rises
     REQUIRE(q.try_push(sp));
@@ -391,8 +330,8 @@ TEST_CASE("GBlockingMPMCQueueT supports copyable items (copy and move)", "[GBloc
     auto b = q.try_pop();
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
-    REQUIRE(**a == 5);
-    REQUIRE(**b == 6);
+    REQUIRE(*a.value() == 5);
+    REQUIRE(*b.value() == 6);
 }
 
 /******************************************************************************/
@@ -400,23 +339,24 @@ TEST_CASE("GBlockingMPMCQueueT supports copyable items (copy and move)", "[GBloc
 // Kept modest here; the heavy load test lives in the benchmark.
 
 TEST_CASE("GBlockingMPMCQueueT MPMC conservation", "[GBlockingMPMCQueueT]") {
-    constexpr int n_producers = 4;
-    constexpr int n_consumers = 4;
-    constexpr int per_producer = 20000;
-    constexpr long long expected_count = static_cast<long long>(n_producers) * per_producer;
+    constexpr int N_PRODUCERS = 4;
+    constexpr int N_CONSUMERS = 4;
+    constexpr int PER_PRODUCER = 20000;
+    constexpr long long EXPECTED_COUNT = static_cast<long long>(N_PRODUCERS) * PER_PRODUCER;
 
     GBlockingMPMCQueueT<int, 256> q; // bounded -> exercises producer backpressure
 
-    // Each producer pushes the values 0 .. per_producer-1; sum is the closed form.
-    const long long expected_sum = static_cast<long long>(n_producers) *
-                                   (static_cast<long long>(per_producer) * (per_producer - 1) / 2);
+    // Each producer pushes the values 0 .. PER_PRODUCER-1; sum is the closed form.
+    const long long expected_sum = static_cast<long long>(N_PRODUCERS) *
+                                   (static_cast<long long>(PER_PRODUCER) * (PER_PRODUCER - 1) / 2);
 
     std::atomic<long long> total_sum{0};
     std::atomic<long long> total_count{0};
 
     std::vector<std::thread> consumers;
-    for(int c = 0; c < n_consumers; ++c) {
-        consumers.emplace_back([&]() {
+    consumers.reserve(N_CONSUMERS);
+    for(int c = 0; c < N_CONSUMERS; ++c) {
+        consumers.emplace_back([&] {
             long long local_sum = 0;
             long long local_count = 0;
             while(auto item = q.pop()) { // ends when closed + drained
@@ -433,9 +373,10 @@ TEST_CASE("GBlockingMPMCQueueT MPMC conservation", "[GBlockingMPMCQueueT]") {
     // main thread asserts on after the join.
     std::atomic<bool> all_pushes_ok{true};
     std::vector<std::thread> producers;
-    for(int p = 0; p < n_producers; ++p) {
-        producers.emplace_back([&]() {
-            for(int i = 0; i < per_producer; ++i) {
+    producers.reserve(N_PRODUCERS);
+    for(int p = 0; p < N_PRODUCERS; ++p) {
+        producers.emplace_back([&] {
+            for(int i = 0; i < PER_PRODUCER; ++i) {
                 if(not q.push(i)) { // blocks under backpressure; never fails (not closed yet)
                     all_pushes_ok.store(false);
                 }
@@ -443,14 +384,16 @@ TEST_CASE("GBlockingMPMCQueueT MPMC conservation", "[GBlockingMPMCQueueT]") {
         });
     }
 
-    for(auto &t : producers)
+    for(auto &t : producers) {
         t.join();
+    }
     REQUIRE(all_pushes_ok.load());
     q.close(); // signal end of stream to the consumers
-    for(auto &t : consumers)
+    for(auto &t : consumers) {
         t.join();
+    }
 
-    REQUIRE(total_count.load() == expected_count);
+    REQUIRE(total_count.load() == EXPECTED_COUNT);
     REQUIRE(total_sum.load() == expected_sum);
     REQUIRE(q.empty());
 }
@@ -478,7 +421,7 @@ TEST_CASE(
     CHECK(q.capacity() == 10);
     CHECK(q.bounded());
     CHECK(q.empty());
-    CHECK(q.size() == 0);
+    CHECK(q.empty());
     CHECK(q.remaining_space() == 10);
     CHECK_FALSE(q.is_closed());
 }
@@ -498,7 +441,7 @@ TEST_CASE("GBlockingMPMCQueueT high-volume FIFO integrity", "[GBlockingMPMCQueue
         for(std::size_t i = 0; i < N; ++i) {
             auto r = q.try_pop();
             REQUIRE(r.has_value());
-            REQUIRE(*r == i); // FIFO: values come out in push order
+            REQUIRE(r.value() == i); // FIFO: values come out in push order
             REQUIRE(q.size() == N - i - 1);
         }
         REQUIRE(q.empty());
@@ -514,7 +457,7 @@ TEST_CASE("GBlockingMPMCQueueT high-volume FIFO integrity", "[GBlockingMPMCQueue
         for(std::size_t i = 0; i < N; ++i) {
             auto r = q.try_pop();
             REQUIRE(r.has_value());
-            REQUIRE(*r == i);
+            REQUIRE(r.value() == i);
         }
         REQUIRE(q.empty());
     }
@@ -529,24 +472,26 @@ TEST_CASE("GBlockingMPMCQueueT copy vs. move semantics", "[GBlockingMPMCQueueT]"
     SECTION("lvalue push -> copy into the queue; pop -> move out") {
         Tracked const t(5);
         REQUIRE(q.try_push(t)); // lvalue: must be copied into the queue
-        REQUIRE(t.v_ == 5);     // source untouched by a copy
+        REQUIRE(t.v == 5);      // source untouched by a copy
 
         auto r = q.try_pop(); // pop moves the stored element out
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 5);
-        REQUIRE(r->was_copied()); // it was copied on the way in
-        REQUIRE(r->was_moved());  // and moved on the way out
+        REQUIRE(r.value().v == 5);
+        REQUIRE(r.value().was_copied()); // it was copied on the way in
+        REQUIRE(r.value().was_moved());  // and moved on the way out
     }
 
     SECTION("rvalue push -> move into the queue; source is moved-from") {
         Tracked t(6);
-        REQUIRE(q.try_push(std::move(t))); // rvalue: must be moved into the queue
-        REQUIRE(t.v_ == -1);               // source moved-from
+        bool const pushed = q.try_push(std::move(t)); // rvalue: must be moved into the queue
+        REQUIRE(pushed);
+        // The moved-from source is what is tested
+        REQUIRE(t.v == -1); // NOLINT(bugprone-use-after-move)
 
         auto r = q.try_pop();
         REQUIRE(r.has_value());
-        REQUIRE(r->v_ == 6);
-        REQUIRE_FALSE(r->was_copied()); // never copied
-        REQUIRE(r->was_moved());        // moved in, moved out
+        REQUIRE(r.value().v == 6);
+        REQUIRE_FALSE(r.value().was_copied()); // never copied
+        REQUIRE(r.value().was_moved());        // moved in, moved out
     }
 }

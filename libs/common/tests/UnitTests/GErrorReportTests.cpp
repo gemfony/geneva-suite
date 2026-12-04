@@ -44,6 +44,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -64,28 +65,12 @@
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
 
 namespace {
-
-/** @brief A log target that keeps what it is given */
-class CapturingTarget : public GBaseLogTarget {
-public:
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
-    void log(std::string const &message) const override {
-        std::scoped_lock const lk(m_);
-        messages.push_back(message);
-    }
-    void logWithSource(std::string const &message, std::string const &extension) const override {
-        std::scoped_lock const lk(m_);
-        messages.push_back("[" + extension + "] " + message);
-    }
-    mutable std::mutex m_;
-    mutable std::vector<std::string> messages;
-};
 
 /** @brief Runs the test in a working directory of its own, where GEM-EXCEPTION.log is written */
 class ScratchDirectory {
@@ -126,12 +111,12 @@ public:
         GEM_LOGGER.resetLogTargets();
     }
     [[nodiscard]] std::vector<std::string> messages() const {
-        std::scoped_lock const lk(target_->m_);
-        return target_->messages;
+        return target_->messages();
     }
 
 private:
-    std::shared_ptr<CapturingTarget> target_ = std::make_shared<CapturingTarget>();
+    std::shared_ptr<Gem::Common::Testing::GCapturedLog> target_ =
+        std::make_shared<Gem::Common::Testing::GCapturedLog>();
 };
 
 /** @brief The content of a file; empty if there is none */
@@ -300,7 +285,7 @@ TEST_CASE(
     // A directory of that name: the file cannot be opened for appending
     std::filesystem::create_directory(std::filesystem::path(EXCEPTION_LOG));
 
-    std::ostringstream captured;
+    std::ostringstream const captured;
     std::streambuf *const old_buffer = std::cerr.rdbuf(captured.rdbuf());
     CHECK_NOTHROW(recordError("the place", "a cause with nowhere to go"));
     std::cerr.rdbuf(old_buffer);
@@ -321,7 +306,9 @@ TEST_CASE(
         // The deliberate abort: no core file, and not the test framework's handler of SIGABRT
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
-        std::signal(SIGABRT, SIG_DFL);
+        if(std::signal(SIGABRT, SIG_DFL) == SIG_ERR) {
+            std::_Exit(97);
+        }
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -350,7 +337,9 @@ TEST_CASE(
     if(child == 0) {
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
-        std::signal(SIGABRT, SIG_DFL);
+        if(std::signal(SIGABRT, SIG_DFL) == SIG_ERR) {
+            std::_Exit(97);
+        }
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -417,7 +406,9 @@ TEST_CASE(
             std::_Exit(98);
         }
         GEM_LOGGER.addLogTarget(std::make_shared<FileTarget>());
-        std::atexit(markCleanExit);
+        if(std::atexit(markCleanExit) != 0) {
+            std::_Exit(97);
+        }
         GEM_LOGGER << "the reason to leave" << GEM_LOGEXIT(3);
         std::_Exit(99); // not reached
     }
@@ -446,7 +437,9 @@ TEST_CASE(
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
-        std::atexit(markCleanExit);
+        if(std::atexit(markCleanExit) != 0) {
+            std::_Exit(97);
+        }
         GLogger logger;
         logger.exitApplication("goodbye\n", 5);
         std::_Exit(99); // not reached

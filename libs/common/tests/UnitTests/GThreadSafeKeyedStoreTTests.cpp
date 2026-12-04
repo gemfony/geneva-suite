@@ -83,7 +83,7 @@ TEST_CASE(
 
     auto ov = s.get("b");
     REQUIRE(ov.has_value());
-    CHECK(*ov == 2);
+    CHECK(ov.value() == 2);
 }
 
 TEST_CASE(
@@ -154,7 +154,7 @@ TEST_CASE("GThreadSafeKeyedStoreT: clear empties the store", "[common][keyed-sto
     s.set("b", 2);
     s.clear();
     CHECK(s.empty());
-    CHECK(s.size() == 0);
+    CHECK(s.empty());
     CHECK(s.keys().empty());
     CHECK(s.values().empty());
 }
@@ -199,7 +199,7 @@ TEST_CASE(
 
     // Shared with the removing threads, which may still hold the store's mutex when the waiter
     // returns (the lifetime rule of waitUntilEmpty()).
-    auto s = std::make_shared<Store>();
+    auto const s = std::make_shared<Store>();
 
     SECTION("the last of two removals ends the wait; the first does not") {
         s->set("a", 1);
@@ -237,30 +237,31 @@ TEST_CASE(
     "[common][keyed-store][concurrency]"
 ) {
     Store s;
-    constexpr int kWriters = 4;
-    constexpr int kPerWriter = 256;
-    constexpr int kReaders = 4;
-    constexpr int kReadPasses = 64;
-    constexpr int kMaxValue = kWriters * 1000 + kPerWriter;
+    constexpr int K_WRITERS = 4;
+    constexpr int K_PER_WRITER = 256;
+    constexpr int K_READERS = 4;
+    constexpr int K_READ_PASSES = 64;
+    constexpr int K_MAX_VALUE = K_WRITERS * 1000 + K_PER_WRITER;
 
     std::latch go{1};
     std::atomic<int> out_of_range{0};
     std::vector<std::thread> ts;
 
-    for(int w = 0; w < kWriters; ++w) {
+    ts.reserve(K_WRITERS);
+    for(int w = 0; w < K_WRITERS; ++w) {
         ts.emplace_back([w, &s, &go] {
             go.wait();
-            for(int i = 0; i < kPerWriter; ++i) {
+            for(int i = 0; i < K_PER_WRITER; ++i) {
                 s.set("w" + std::to_string(w) + "_k" + std::to_string(i), w * 1000 + i);
             }
         });
     }
-    for(int r = 0; r < kReaders; ++r) {
+    for(int r = 0; r < K_READERS; ++r) {
         ts.emplace_back([&s, &go, &out_of_range] {
             go.wait();
-            for(int i = 0; i < kReadPasses; ++i) {
+            for(int i = 0; i < K_READ_PASSES; ++i) {
                 for(int const v : s.values()) {
-                    if(v < 0 || v >= kMaxValue) {
+                    if(v < 0 || v >= K_MAX_VALUE) {
                         ++out_of_range;
                     }
                 }
@@ -274,7 +275,7 @@ TEST_CASE(
     }
 
     CHECK(out_of_range.load() == 0);
-    CHECK(s.size() == static_cast<std::size_t>(kWriters * kPerWriter));
+    CHECK(s.size() == static_cast<std::size_t>(K_WRITERS * K_PER_WRITER));
 }
 
 /******************************************************************************/
@@ -288,7 +289,7 @@ TEST_CASE(
     CHECK(s.take("a") == std::optional<int>{1});
     CHECK_FALSE(s.take("a").has_value());
     CHECK(s.size() == 1);
-    std::jthread taker([&s] {
+    std::jthread const taker([&s] {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         static_cast<void>(s.take("b"));
     });
@@ -332,6 +333,6 @@ TEST_CASE(
     s.set("a", NoDefault{2}); // overwrites
     CHECK(s.setOnce("b", NoDefault{3}));
     CHECK_FALSE(s.setOnce("b", NoDefault{4})); // left unchanged
-    CHECK(s.get("a")->value == 2);
-    CHECK(s.get("b")->value == 3);
+    CHECK(s.get("a").value().value == 2);
+    CHECK(s.get("b").value().value == 3);
 }

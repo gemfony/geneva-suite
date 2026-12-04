@@ -95,7 +95,7 @@ TEST_CASE(
     CHECK(run.program.end == ProgramEnd::EXITED);
     CHECK(run.program.code == 0);
     REQUIRE(run.result.has_value());
-    CHECK(*run.result == "X=1\n");
+    CHECK(run.result.value() == "X=1\n");
     CHECK(run.output_tail == "working\n");
     CHECK(run.directory.parent_path() == std::filesystem::absolute(parent));
     CHECK(run.directory.filename().string().starts_with("sh-"));
@@ -180,7 +180,7 @@ TEST_CASE(
 
     auto const run = runWithFileExchange(spec, parent);
     REQUIRE(run.result.has_value());
-    CHECK(*run.result == "content");
+    CHECK(run.result.value() == "content");
     // The program ran in the caller's working directory
     CHECK(
         std::filesystem::path(trimWhitespace(loadTextDataFromFile(run.directory / "where.txt"))) ==
@@ -214,7 +214,7 @@ TEST_CASE(
     auto const run = runWithFileExchange(spec, parent / "runs");
     CHECK(run.program.code == 0);
     REQUIRE(run.result.has_value());
-    CHECK(*run.result == "modulepicture{\"a\":1}");
+    CHECK(run.result.value() == "modulepicture{\"a\":1}");
     // Nothing was written into the template, and the links are gone with the run directory
     CHECK(not std::filesystem::exists(templ / "config" / "a.json"));
     CHECK(std::filesystem::exists(templ / "pictures" / "picture.txt"));
@@ -227,12 +227,13 @@ TEST_CASE(
     "[common][file-exchange]"
 ) {
     auto const parent = freshParent("concurrent");
-    constexpr std::size_t n_threads = 8;
-    std::vector<std::string> results(n_threads);
-    std::vector<std::filesystem::path> directories(n_threads);
+    constexpr std::size_t N_THREADS = 8;
+    std::vector<std::string> results(N_THREADS);
+    std::vector<std::filesystem::path> directories(N_THREADS);
     {
         std::vector<std::jthread> threads;
-        for(std::size_t t = 0; t < n_threads; ++t) {
+        threads.reserve(N_THREADS);
+        for(std::size_t t = 0; t < N_THREADS; ++t) {
             threads.emplace_back([t, &parent, &results, &directories] {
                 auto spec = shInside("sleep 0.1; cat parameters.txt > result.txt");
                 spec.inputs = {{"parameters.txt", "thread " + std::to_string(t)}};
@@ -244,8 +245,8 @@ TEST_CASE(
         }
     }
     std::set<std::filesystem::path> const distinct(directories.begin(), directories.end());
-    CHECK(distinct.size() == n_threads);
-    for(std::size_t t = 0; t < n_threads; ++t) {
+    CHECK(distinct.size() == N_THREADS);
+    for(std::size_t t = 0; t < N_THREADS; ++t) {
         CHECK(results[t] == "thread " + std::to_string(t));
     }
     CHECK(entriesIn(parent) == 0);

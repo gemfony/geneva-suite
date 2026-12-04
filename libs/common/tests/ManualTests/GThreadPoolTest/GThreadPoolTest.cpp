@@ -57,22 +57,17 @@ const unsigned int MINTHREADS = 1;
 const unsigned int MAXTHREADS = 20;
 const unsigned int NINITIALTHREADS = 4;
 
-Gem::Common::Concurrency::GThreadPool gtp{NINITIALTHREADS}; ///< The global threadpool
-
 /************************************************************************/
 /**
  * A simple test task that sets a flag when process() has been called
  */
-class testTask {
+class TestTask {
 public:
     /********************************************************************/
     /**
 	 * The default constructor
 	 */
-    testTask()
-      : counter_value_(0)
-      , process_called_(0) { /* nothing */
-    }
+    TestTask() = default;
 
     /********************************************************************/
     /**
@@ -95,7 +90,7 @@ public:
 	 * Performs work on this object. This is the function to be executed
 	 * inside of the threads
 	 */
-    void process(bool simulateCrash) {
+    void process(bool simulate_crash) {
         if(uniform_bool_(gr_)) {
             this->increment();
         }
@@ -109,7 +104,7 @@ public:
             )
         );
 
-        if(true == simulateCrash) {
+        if(simulate_crash) {
             throw gem_exception(
                 g_error_streamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
                                    << "occurred, as requested ..." << '\n'
@@ -137,9 +132,9 @@ private:
     }
 
     /********************************************************************/
-    std::int32_t counter_value_; ///< The internal value to be decremented or incremented
-    std::uint32_t
-        process_called_; ///< This counter will be incremented whenever process() is called
+    std::int32_t counter_value_ = 0; ///< The internal value to be decremented or incremented
+    std::uint32_t process_called_ =
+        0; ///< This counter will be incremented whenever process() is called
 
     // A standard engine of the task's own: a task is processed by one thread at a time (the pool
     // is waited for between the submissions), and common's programs do not depend on hap
@@ -162,33 +157,33 @@ int main(int argc, char **argv) {
     std::mt19937_64 gr{
         std::random_device{}()
     }; // A standard engine: common's programs do not use hap
-    std::uniform_int_distribution<unsigned int> uniform_int_;
+    std::uniform_int_distribution<unsigned int> uniform_int;
 
     //----------------------------------------------------------------
     // Local variables
-    bool simulateThreadCrash = false;
-    std::size_t nResizeEvents = NRESIZEEVENTS;
-    std::size_t nJobs = NJOBS;             // The number of tasks in each iteration
-    std::size_t nIterations = NITERATIONS; // The default number of iterations
-    bool showCLOptions = false; // When set to true, will show a summary of command line options
+    bool simulate_thread_crash = false;
+    std::size_t n_resize_events = NRESIZEEVENTS;
+    std::size_t n_jobs = NJOBS;             // The number of tasks in each iteration
+    std::size_t n_iterations = NITERATIONS; // The default number of iterations
+    bool show_cl_options = false; // When set to true, will show a summary of command line options
 
     //----------------------------------------------------------------
     // Create the parser builder -- needed for command line parsing
     Gem::Common::GParserBuilder gpb;
 
     // Register some command line options
-    gpb.registerCLParameter<std::size_t>("n_jobs,j", nJobs, NJOBS)
-        << "The number of testTask objects on which work is performed";
+    gpb.registerCLParameter<std::size_t>("n_jobs,j", n_jobs, NJOBS)
+        << "The number of TestTask objects on which work is performed";
 
-    gpb.registerCLParameter<std::size_t>("n_iterations,i", nIterations, NITERATIONS)
+    gpb.registerCLParameter<std::size_t>("n_iterations,i", n_iterations, NITERATIONS)
         << "The number of test iteration";
 
-    gpb.registerCLParameter<std::size_t>("n_resize_events,r", nResizeEvents, NRESIZEEVENTS)
+    gpb.registerCLParameter<std::size_t>("n_resize_events,r", n_resize_events, NRESIZEEVENTS)
         << "Tests random resizing of the thread pool \"n_resize_events\" times";
 
     gpb.registerCLParameter<bool>(
         "simulate_thread_crash,s",
-        simulateThreadCrash,
+        simulate_thread_crash,
         false // the default value
         ,
         "When set to true, simulates the crash of a single thread",
@@ -199,7 +194,7 @@ int main(int argc, char **argv) {
 
     gpb.registerCLParameter<bool>(
         "show_cl_options,o",
-        showCLOptions,
+        show_cl_options,
         false // the default value
         ,
         "When set to true, shows a summary of command line options",
@@ -209,7 +204,7 @@ int main(int argc, char **argv) {
     );
 
     // Parse the command line and leave if the help flag was given
-    if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, showCLOptions)) {
+    if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, show_cl_options)) {
         return 0;
     }
 
@@ -217,29 +212,30 @@ int main(int argc, char **argv) {
     // Start measurements
 
     // Create a number of test tasks
-    std::vector<std::shared_ptr<testTask>> tasks(nJobs);
-    for(std::size_t i = 0; i < nJobs; i++) {
-        tasks.at(i) = std::make_shared<testTask>();
+    std::vector<std::shared_ptr<TestTask>> tasks(n_jobs);
+    for(std::size_t i = 0; i < n_jobs; i++) {
+        tasks.at(i) = std::make_shared<TestTask>();
     }
 
     // Submit each task to the pool a number of times
-    double const resizeLikelihood =
-        (std::min)(static_cast<double>(nResizeEvents) / static_cast<double>(nIterations), 1.);
-    std::bernoulli_distribution weighted_bool(resizeLikelihood);
+    Gem::Common::Concurrency::GThreadPool gtp{NINITIALTHREADS};
+    double const resize_likelihood =
+        (std::min)(static_cast<double>(n_resize_events) / static_cast<double>(n_iterations), 1.);
+    std::bernoulli_distribution weighted_bool(resize_likelihood);
 
-    for(std::size_t n = 0; n < nIterations; n++) {
+    for(std::size_t n = 0; n < n_iterations; n++) {
         // Submission number n
-        for(std::size_t i = 0; i < nJobs; i++) {
+        for(std::size_t i = 0; i < n_jobs; i++) {
             bool stc = false;
-            if(i == nJobs - 1 && n == nIterations - 1 && true == simulateThreadCrash) {
+            if(i == n_jobs - 1 && n == n_iterations - 1 && simulate_thread_crash) {
                 stc = true;
             }
 
-            gtp.async_schedule([&tasks, i, stc]() { (tasks.at(i))->process(stc); });
+            gtp.async_schedule([&tasks, i, stc] { tasks.at(i)->process(stc); });
         }
 
-        if(nResizeEvents > 0 && weighted_bool(gr)) {
-            unsigned int const nt = uniform_int_(
+        if(n_resize_events > 0 && weighted_bool(gr)) {
+            unsigned int const nt = uniform_int(
                 gr,
                 std::uniform_int_distribution<unsigned int>::param_type(MINTHREADS, MAXTHREADS)
             );
@@ -252,11 +248,11 @@ int main(int argc, char **argv) {
         gtp.wait();
     }
 
-    // Check that each task has been called exactly nIterations times
-    for(std::size_t i = 0; i < nJobs; i++) {
-        if(nIterations != (tasks.at(i))->getProcessCalledValue()) {
+    // Check that each task has been called exactly n_iterations times
+    for(std::size_t i = 0; i < n_jobs; i++) {
+        if(n_iterations != tasks.at(i)->getProcessCalledValue()) {
             GEM_LOGGER << "In task " << i << ":" << '\n'
-                       << "Got wrong number of calls: " << (tasks.at(i))->getProcessCalledValue()
+                       << "Got wrong number of calls: " << tasks.at(i)->getProcessCalledValue()
                        << "." << '\n'
                        << GEM_LOGGING;
         }

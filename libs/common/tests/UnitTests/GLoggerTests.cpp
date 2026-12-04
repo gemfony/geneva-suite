@@ -53,33 +53,18 @@
 #include "common/record/GJsonLinesSink.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 
-// ---------------------------------------------------------------------------
-// Capture-target: a log sink that stores every message it receives for the
-// test to inspect. Used in place of the console/file loggers.
+// The captured log (GCapturedLog) stores every message it receives for the test to inspect; it
+// is used in place of the console/file loggers.
 
 namespace {
 
-class CapturingTarget : public GBaseLogTarget {
-public:
-    using GBaseLogTarget::log;
-    using GBaseLogTarget::logWithSource;
-    void log(std::string const &msg) const override {
-        std::scoped_lock const lk(m_);
-        messages.push_back(msg);
-    }
-    void logWithSource(std::string const &msg, std::string const &src) const override {
-        std::scoped_lock const lk(m_);
-        messages.push_back("[" + src + "] " + msg);
-    }
-    mutable std::mutex m_;
-    mutable std::vector<std::string> messages;
-};
-
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Common::Testing::scratchPath;
 } // namespace
 
@@ -148,7 +133,7 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogStreamer s;
-    s << "line1" << std::endl << "line2";
+    s << "line1" << '\n' << "line2";
     CHECK(s.content().contains("line1\n"));
     CHECK(s.content().contains("line2"));
 }
@@ -183,7 +168,7 @@ TEST_CASE(
     "GConsoleLogger: the severity overloads log through the concrete type",
     "[common][logger]"
 ) {
-    std::ostringstream captured;
+    std::ostringstream const captured;
     std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
     GConsoleLogger const l;
     l.log("with severity\n", logType::WARNING);
@@ -202,22 +187,22 @@ TEST_CASE("GLogger: addLogTarget+log routes to every registered target", "[commo
     // We instantiate a private GLogger just so we
     // get its public API without entangling with the singleton.
     GLogger g;
-    auto t1 = std::make_shared<CapturingTarget>();
-    auto t2 = std::make_shared<CapturingTarget>();
+    auto const t1 = std::make_shared<GCapturedLog>();
+    auto const t2 = std::make_shared<GCapturedLog>();
     g.addLogTarget(t1);
     g.addLogTarget(t2);
     CHECK(g.hasLogTargets());
 
     g.log("hello\n");
-    REQUIRE(t1->messages.size() == 1);
-    REQUIRE(t2->messages.size() == 1);
-    CHECK(t1->messages[0] == "hello\n");
-    CHECK(t2->messages[0] == "hello\n");
+    REQUIRE(t1->messages().size() == 1);
+    REQUIRE(t2->messages().size() == 1);
+    CHECK(t1->messages()[0] == "hello\n");
+    CHECK(t2->messages()[0] == "hello\n");
 }
 
 TEST_CASE("GLogger::resetLogTargets clears the registry", "[common][logger]") {
     GLogger g;
-    g.addLogTarget(std::make_shared<CapturingTarget>());
+    g.addLogTarget(std::make_shared<GCapturedLog>());
     REQUIRE(g.hasLogTargets());
     g.resetLogTargets();
     CHECK_FALSE(g.hasLogTargets());
@@ -238,23 +223,23 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogger g;
-    auto def = std::make_shared<CapturingTarget>();
+    auto const def = std::make_shared<GCapturedLog>();
     g.setDefaultLogTarget(def);
     CHECK_FALSE(g.hasLogTargets());
 
     g.log("via-default\n");
-    REQUIRE(def->messages.size() == 1);
-    CHECK(def->messages[0] == "via-default\n");
+    REQUIRE(def->messages().size() == 1);
+    CHECK(def->messages()[0] == "via-default\n");
 }
 
 TEST_CASE("GLogger::logWithSource: forwards to logWithSource on each target", "[common][logger]") {
     GLogger g;
-    auto t1 = std::make_shared<CapturingTarget>();
+    auto const t1 = std::make_shared<GCapturedLog>();
     g.addLogTarget(t1);
 
     g.logWithSource("payload\n", "modX");
-    REQUIRE(t1->messages.size() == 1);
-    CHECK(t1->messages[0] == "[modX] payload\n");
+    REQUIRE(t1->messages().size() == 1);
+    CHECK(t1->messages()[0] == "[modX] payload\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +314,7 @@ TEST_CASE(
     "GLogStreamer << GEM_FILE with a path writes to that file",
     "[common][logger][manipulator]"
 ) {
-    auto path = scratchPath("one_time.log");
+    auto const path = scratchPath("one_time.log");
 
     CHECK_NOTHROW(GEM_LOGGER.toFile(path) << "one-time-payload" << '\n' << GEM_FILE);
     REQUIRE(std::filesystem::exists(path));
@@ -391,12 +376,12 @@ TEST_CASE(
 
 TEST_CASE("GLogger::setDefaultLogTarget routes log() through the new default", "[common][logger]") {
     GLogger g;
-    auto cap = std::make_shared<CapturingTarget>();
+    auto const cap = std::make_shared<GCapturedLog>();
     g.setDefaultLogTarget(cap);
 
     g.log("routed-via-default\n");
-    REQUIRE(cap->messages.size() == 1);
-    CHECK(cap->messages[0] == "routed-via-default\n");
+    REQUIRE(cap->messages().size() == 1);
+    CHECK(cap->messages()[0] == "routed-via-default\n");
 }
 
 TEST_CASE(
@@ -404,12 +389,12 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogger g;
-    auto cap = std::make_shared<CapturingTarget>();
+    auto const cap = std::make_shared<GCapturedLog>();
     g.setDefaultLogTarget(cap);
 
     g.logWithSource("payload\n", "ext");
-    REQUIRE(cap->messages.size() == 1);
-    CHECK(cap->messages[0] == "[ext] payload\n");
+    REQUIRE(cap->messages().size() == 1);
+    CHECK(cap->messages()[0] == "[ext] payload\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -455,7 +440,7 @@ public:
         GEM_LOGGER << "inner message" << '\n' << GManipulator(inner_);
     }
     void logWithSource(std::string const &msg, std::string const &src) const override {
-        this->log("[" + src + "] " + msg);
+        this->log(std::format("[{}] {}", src, msg));
     }
     mutable std::vector<std::string> messages;
 
@@ -465,7 +450,7 @@ private:
 
 // Logs twice through a ReenteringTarget: the outer messages reach it, the inner ones std::cerr
 void checkReentry(logType inner) {
-    auto target = std::make_shared<ReenteringTarget>(inner);
+    auto const target = std::make_shared<ReenteringTarget>(inner);
     GEM_LOGGER.addLogTarget(target);
     std::string err;
     {
@@ -543,7 +528,7 @@ TEST_CASE(
     "GLogger: GEM_LOGGING and GEM_WARNING pass their severity to the targets",
     "[common][logger]"
 ) {
-    auto target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<SeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER << "plain" << '\n' << GEM_LOGGING;
     GEM_LOGGER << "careful" << '\n' << GEM_WARNING;
@@ -565,7 +550,7 @@ TEST_CASE(
 // A string literal names a source with withSource(), a character string a file with toFile(): the
 // literal must not be ambiguous between a std::string and a std::filesystem::path.
 TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][logger]") {
-    auto target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<SeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER.withSource("solver") << "from the solver" << '\n' << GEM_LOGGING;
     GEM_LOGGER.resetLogTargets();
@@ -588,13 +573,13 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogger g;
-    auto target = std::make_shared<CapturingTarget>();
+    auto const target = std::make_shared<GCapturedLog>();
     g.addLogTarget(target);
     g.log("a warning\n", logType::WARNING);
     g.logWithSource("an exit\n", "modZ", logType::EXIT);
-    REQUIRE(target->messages.size() == 2);
-    CHECK(target->messages[0] == "a warning\n");
-    CHECK(target->messages[1] == "[modZ] an exit\n");
+    REQUIRE(target->messages().size() == 2);
+    CHECK(target->messages()[0] == "a warning\n");
+    CHECK(target->messages()[1] == "[modZ] an exit\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -762,6 +747,7 @@ TEST_CASE(
     }
     {
         std::vector<std::jthread> threads;
+        threads.reserve(N_THREADS);
         for(std::size_t t = 0; t < N_THREADS; ++t) {
             threads.emplace_back([t] {
                 for(std::size_t i = 0; i < N_MESSAGES; ++i) {
@@ -915,7 +901,7 @@ TEST_CASE(
     "[common][logger]"
 ) {
     GLogger g;
-    CHECK((g << std::endl).content() == "\n");
+    CHECK((g << '\n').content() == "\n");
     CHECK((g << std::hex << 255).content() == "ff");
     CHECK((g << upperCase << std::hex << 255).content() == "FF");
 
@@ -925,8 +911,8 @@ TEST_CASE(
 }
 
 TEST_CASE("GLogger::toStdOut / toStdErr write the message unchanged", "[common][logger]") {
-    std::ostringstream out;
-    std::ostringstream err;
+    std::ostringstream const out;
+    std::ostringstream const err;
     std::streambuf *const old_out = std::cout.rdbuf(out.rdbuf());
     std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
     GLogger g;

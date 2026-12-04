@@ -48,11 +48,12 @@ using Gem::Common::Testing::checkEnumNames;
 // expect bit-for-bit equality. The integral-only round-trip mirrors the
 // stream-based string<->enum conversion all callers go through (Gem::Common::fromString<>).
 template <class E>
-E round_trip_int(E in) {
+E roundTripInt(E in) {
     std::ostringstream oss;
     oss << std::to_underlying(in); // numeric form, matches operator<< overloads
     std::istringstream iss(oss.str());
-    E out{};
+    // out is only the target that operator>> sets; its start value is not used
+    E out{}; // NOLINT(bugprone-invalid-enum-default-initialization)
     iss >> out;
     return out;
 }
@@ -66,8 +67,8 @@ TEST_CASE("ENUMBASETYPE: aliases std::uint16_t", "[common][enums]") {
 // numeric round-trip is the contract.
 
 TEST_CASE("sortOrder: numeric round-trip preserves value", "[common][enums]") {
-    CHECK(round_trip_int(sortOrder::LOWERISBETTER) == sortOrder::LOWERISBETTER);
-    CHECK(round_trip_int(sortOrder::HIGHERISBETTER) == sortOrder::HIGHERISBETTER);
+    CHECK(roundTripInt(sortOrder::LOWERISBETTER) == sortOrder::LOWERISBETTER);
+    CHECK(roundTripInt(sortOrder::HIGHERISBETTER) == sortOrder::HIGHERISBETTER);
 }
 
 TEST_CASE("logType: numeric round-trip preserves value", "[common][enums]") {
@@ -79,19 +80,19 @@ TEST_CASE("logType: numeric round-trip preserves value", "[common][enums]") {
          logType::FILE,
          logType::STDOUT,
          logType::STDERR}) {
-        CHECK(round_trip_int(l) == l);
+        CHECK(roundTripInt(l) == l);
     }
 }
 
 TEST_CASE("serializationMode: numeric round-trip preserves value", "[common][enums]") {
     for(auto m : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        CHECK(round_trip_int(m) == m);
+        CHECK(roundTripInt(m) == m);
     }
 }
 
 TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") {
     for(auto e : {expectation::EQUALITY, expectation::FP_SIMILARITY, expectation::INEQUALITY}) {
-        CHECK(round_trip_int(e) == e);
+        CHECK(roundTripInt(e) == e);
     }
 }
 
@@ -151,13 +152,13 @@ TEST_CASE(
 
 namespace {
 /** @brief An enum whose name table misses a value */
-enum class threeValues : std::uint8_t {
+enum class ThreeValues : std::uint8_t {
     A,
     B,
     C
 };
 /** @brief An enum whose name table uses a name twice */
-enum class twoValues : std::uint8_t {
+enum class TwoValues : std::uint8_t {
     A,
     B
 };
@@ -165,17 +166,17 @@ enum class twoValues : std::uint8_t {
 
 namespace Gem::Common {
 template <>
-inline constexpr auto numeric_enum_values_v<threeValues> =
-    numeric_enum_range<threeValues::A, threeValues::C>();
+inline constexpr auto numeric_enum_values_v<ThreeValues> =
+    numeric_enum_range<ThreeValues::A, ThreeValues::C>();
 template <>
-inline constexpr auto enum_names_v<threeValues> =
-    std::to_array<std::pair<threeValues, std::string_view>>(
-        {{threeValues::A, "A"}, {threeValues::B, "B"}}
+inline constexpr auto enum_names_v<ThreeValues> =
+    std::to_array<std::pair<ThreeValues, std::string_view>>(
+        {{ThreeValues::A, "A"}, {ThreeValues::B, "B"}}
     );
 template <>
-inline constexpr auto enum_names_v<twoValues> =
-    std::to_array<std::pair<twoValues, std::string_view>>(
-        {{twoValues::A, "X"}, {twoValues::B, "X"}}
+inline constexpr auto enum_names_v<TwoValues> =
+    std::to_array<std::pair<TwoValues, std::string_view>>(
+        {{TwoValues::A, "X"}, {TwoValues::B, "X"}}
     );
 } /* namespace Gem::Common */
 
@@ -184,8 +185,8 @@ TEST_CASE(
     "[common][enums][names]"
 ) {
     // enumName() and enumFromName() assert this; a table like these two does not compile with them
-    static_assert(not enumNamesAreComplete<threeValues>());
-    static_assert(not enumNamesAreComplete<twoValues>());
+    static_assert(not enumNamesAreComplete<ThreeValues>());
+    static_assert(not enumNamesAreComplete<TwoValues>());
     static_assert(enumNamesAreComplete<serializationMode>());
     SUCCEED();
 }
@@ -196,11 +197,12 @@ TEST_CASE(
 // the config parser / serialization use through Gem::Common::fromString<T>).
 
 TEST_CASE("enum stream operators: round-trip through string<->enum", "[common][enums][streaming]") {
-    auto check = [](auto in) {
+    auto const check = [](auto in) {
         std::ostringstream os;
         os << in;
         std::istringstream is(os.str());
-        std::decay_t<decltype(in)> out{};
+        // out is only the target that operator>> sets; its start value is not used
+        std::decay_t<decltype(in)> out{}; // NOLINT(bugprone-invalid-enum-default-initialization)
         is >> out;
         CHECK(out == in);
     };

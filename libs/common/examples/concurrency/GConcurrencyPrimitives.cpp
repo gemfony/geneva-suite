@@ -60,7 +60,7 @@ namespace {
  * per-peer "who already holds what" tracking (the heart of the wire layout send-once machinery).
  * @return true iff every demonstrated invariant held.
  */
-bool demo_content_addressed_store() {
+bool demoContentAddressedStore() {
     std::cout << "== GContentAddressedStoreT ==\n";
     bool ok = true;
 
@@ -93,14 +93,14 @@ bool demo_content_addressed_store() {
  * @brief Demonstrates GThreadSafeKeyedStoreT: a mutex-guarded ordered key->value store (the shared
  * building block behind the global option stores). @return true iff every demonstrated invariant held.
  */
-bool demo_thread_safe_keyed_store() {
+bool demoThreadSafeKeyedStore() {
     std::cout << "== GThreadSafeKeyedStoreT ==\n";
     bool ok = true;
 
     GThreadSafeKeyedStoreT<std::string, int> store;
     store.set("threads", 8);
     store.set("retries", 3);
-    ok = ok && store.setOnce("threads", 99) == false; // setOnce refuses to overwrite
+    ok = ok && !store.setOnce("threads", 99); // setOnce refuses to overwrite
     ok = ok && store.get("threads").value_or(-1) == 8;
 
     int retries = -1;
@@ -124,27 +124,27 @@ bool demo_thread_safe_keyed_store() {
  * down once; one waiter blocks until the batch is fully drained (the GStdThreadConsumerT round pattern).
  * @return true iff every demonstrated invariant held.
  */
-bool demo_completion_latch() {
+bool demoCompletionLatch() {
     std::cout << "== GCompletionLatch ==\n";
     bool ok = true;
 
-    constexpr std::size_t kWorkers = 8;
+    constexpr std::size_t K_WORKERS = 8;
     // Held via shared_ptr by every worker AND this waiter, so it outlives the last count_down().
-    auto latch = std::make_shared<GCompletionLatch>(kWorkers);
+    auto const latch = std::make_shared<GCompletionLatch>(K_WORKERS);
     std::atomic<std::size_t> done{0};
 
     std::vector<std::thread> workers;
-    workers.reserve(kWorkers);
-    for(std::size_t i = 0; i < kWorkers; ++i) {
+    workers.reserve(K_WORKERS);
+    for(std::size_t i = 0; i < K_WORKERS; ++i) {
         workers.emplace_back([latch, &done] {
             done.fetch_add(1, std::memory_order_relaxed); // stand-in for "process one work item"
             latch->count_down();
         });
     }
 
-    latch->wait(); // unblocks only once all kWorkers have counted down
-    ok = ok && done.load() == kWorkers && latch->remaining() == 0;
-    std::cout << "  waited on " << kWorkers << " workers; completed=" << done.load()
+    latch->wait(); // unblocks only once all K_WORKERS have counted down
+    ok = ok && done.load() == K_WORKERS && latch->remaining() == 0;
+    std::cout << "  waited on " << K_WORKERS << " workers; completed=" << done.load()
               << ", remaining=" << latch->remaining() << "\n";
 
     for(auto &t : workers) {
@@ -161,34 +161,34 @@ bool demo_completion_latch() {
  * paints a sentinel; readers claim chunks and must only ever see filled words.
  * @return true iff every demonstrated invariant held.
  */
-bool demo_spmc_staging_ring() {
+bool demoSpmcStagingRing() {
     std::cout << "== GSPMCStagingRingT ==\n";
     bool ok = true;
 
-    constexpr std::size_t kChunkWords = 8;
-    constexpr std::uint64_t kSentinel = 0xC0FFEEULL;
+    constexpr std::size_t K_CHUNK_WORDS = 8;
+    constexpr std::uint64_t K_SENTINEL = 0xC0FFEEULL;
 
     // The fill callback bulk-populates one pool's worth of words; it runs only on the producer thread.
-    GSPMCStagingRingT<kChunkWords> ring([](std::uint64_t *dst, std::size_t n) {
+    GSPMCStagingRingT<K_CHUNK_WORDS> ring([](std::uint64_t *dst, std::size_t n) {
         for(std::size_t i = 0; i < n; ++i) {
-            dst[i] = kSentinel;
+            dst[i] = K_SENTINEL;
         }
     });
 
     // In-place read of a claimed chunk.
     const std::uint64_t *span = ring.claimSpan();
-    for(std::size_t i = 0; i < kChunkWords; ++i) {
-        ok = ok && span[i] == kSentinel;
+    for(std::size_t i = 0; i < K_CHUNK_WORDS; ++i) {
+        ok = ok && span[i] == K_SENTINEL;
     }
 
     // Copy-out read of the next chunk into a private buffer.
-    std::uint64_t buf[kChunkWords] = {0};
+    std::uint64_t buf[K_CHUNK_WORDS] = {0};
     ring.copyChunkInto(buf);
     for(unsigned long long const w : buf) {
-        ok = ok && w == kSentinel;
+        ok = ok && w == K_SENTINEL;
     }
 
-    std::cout << "  claimed 2 chunks of " << kChunkWords << " words; all words == sentinel? "
+    std::cout << "  claimed 2 chunks of " << K_CHUNK_WORDS << " words; all words == sentinel? "
               << std::boolalpha << ok << "\n";
     std::cout << "  -> " << (ok ? "OK" : "FAILED") << "\n";
     return ok;
@@ -199,7 +199,7 @@ bool demo_spmc_staging_ring() {
  * aged by TTL + capacity (retain un-returned originals by id, park late arrivals for a reader to
  * reap). @return true iff every demonstrated invariant held.
  */
-bool demo_aging_store() {
+bool demoAgingStore() {
     std::cout << "== GAgingStoreT ==\n";
     bool ok = true;
 
@@ -234,7 +234,7 @@ bool demo_aging_store() {
  * session's in-flight borrow set -- insert on hand-out, erase on return, drain the leftovers if the
  * session dies). @return true iff every demonstrated invariant held.
  */
-bool demo_thread_safe_set() {
+bool demoThreadSafeSet() {
     std::cout << "== GThreadSafeSetT ==\n";
     bool ok = true;
 
@@ -259,12 +259,12 @@ bool demo_thread_safe_set() {
 
 int main() {
     bool ok = true;
-    ok = demo_content_addressed_store() && ok;
-    ok = demo_thread_safe_keyed_store() && ok;
-    ok = demo_completion_latch() && ok;
-    ok = demo_spmc_staging_ring() && ok;
-    ok = demo_aging_store() && ok;
-    ok = demo_thread_safe_set() && ok;
+    ok = demoContentAddressedStore() && ok;
+    ok = demoThreadSafeKeyedStore() && ok;
+    ok = demoCompletionLatch() && ok;
+    ok = demoSpmcStagingRing() && ok;
+    ok = demoAgingStore() && ok;
+    ok = demoThreadSafeSet() && ok;
 
     std::cout
         << (ok ? "\nAll concurrency-primitive demos passed.\n"
