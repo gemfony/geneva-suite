@@ -38,10 +38,12 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 // Geneva headers go here
 #include "common/GParserBuilder.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
@@ -127,7 +129,43 @@ public:
         return std::make_shared<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
     }
 
+    /**
+     * @brief The names of the files an algorithm of this type takes: "settings", and "adaption" for
+     * an algorithm that adapts its population with an adaption configuration
+     *
+     * @return The names
+     */
+    [[nodiscard]] std::vector<std::string> fileNames() const override {
+        if constexpr(TAKES_ADAPTION_FILE) {
+            return {"settings", "adaption"};
+        }
+        return {"settings"};
+    }
+
+protected:
+    /**
+     * @brief Hands an adapting algorithm the rules of its adaption file, "adaption"
+     *
+     * @param alg The algorithm, of type oa_type
+     * @param files The files, by name
+     */
+    void takeFiles_(GOptimizationAlgorithmBase &alg, const GAlgorithmFiles &files) const override {
+        if constexpr(TAKES_ADAPTION_FILE) {
+            if(const auto adaption = files.find("adaption"); adaption != files.end()) {
+                dynamic_cast<oa_type &>(alg).setAdaptionRules(
+                    std::make_shared<const GAdaptionRules>(adaption->second)
+                );
+            }
+        }
+    }
+
 private:
+    /** @brief Whether oa_type takes the rules of an adaption file (GParChild::setAdaptionRules()) */
+    static constexpr bool TAKES_ADAPTION_FILE =
+        requires(oa_type &alg, std::shared_ptr<const GAdaptionRules> rules) {
+            alg.setAdaptionRules(rules);
+        };
+
     /**
      * @brief Creates the algorithm and registers its configuration options.
      *

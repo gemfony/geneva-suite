@@ -83,6 +83,7 @@ Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<GOABase>> getRegiste
 Gem::Geneva::GOptimizer: public virtual ~GOptimizer() =default
 Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<GOABase>&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&)
+Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, OA::GAlgorithmFiles const&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::filesystem::path const&, std::shared_ptr<OA::GAdaptionConfig> = {})
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::shared_ptr<OA::GAdaptionConfig>)
 Gem::Geneva::GOptimizer: public void clear() noexcept
@@ -229,6 +230,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<b
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<double> groupDouble(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<float> groupFloat(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<std::int32_t> groupInt32(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public bool operator==(const GAdaptionConfig&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<double>>& doubleGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<float>>& floatGroups() const
@@ -413,7 +415,9 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, bool = false, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(const FlipSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(const GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle(GroupConfigHandle<double>, GroupConfigHandle<float>, GroupConfigHandle<std::int32_t>, GroupConfigHandle<bool>)
@@ -890,8 +894,10 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable up
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, bool = false, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(const FlipSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(adfp, GNumberOrAuto, adfp, adfp, adfp, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(const GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle(std::vector<GroupSpec<T>*>)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const

@@ -49,6 +49,7 @@
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GModuleLoader.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GOAFactoryT.hpp" // GAlgorithmFiles
 
 namespace Gem::Geneva {
 
@@ -72,29 +73,29 @@ inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.js
 
 /******************************************************************************/
 /**
- * @brief One entry of the option -a (or of the key algorithms): an algorithm by its mnemonic, with the settings file named
- * for it in parentheses. GOptimizer adds it as addAlgorithm(mnemonic, settings_file) does, or as
- * addAlgorithm(mnemonic) does when no file is named.
+ * @brief One entry of the option -a (or of the key algorithms): an algorithm by its mnemonic, with
+ * the files named for it in parentheses. GOptimizer adds it as addAlgorithm(mnemonic, files) does.
  */
 struct GAlgorithmEntry {
-    std::string mnemonic;                ///< The mnemonic of the algorithm, e.g. "ea"
-    std::filesystem::path settings_file; ///< The file named for it; empty: its standard file
+    std::string mnemonic;      ///< The mnemonic of the algorithm, e.g. "ea"
+    OA::GAlgorithmFiles files; ///< The files named for it, by name; none: its standard settings
 
     /** @brief Compares two entries @return Whether they are equal */
     bool operator==(const GAlgorithmEntry &) const = default;
 };
 
 /**
- * @brief Reads the value of -a, e.g. "ea(/some/dir1/ea1.json),nm,ea(/some/dir2/ea2.json),cgd":
- * entries separated by commas, each a mnemonic, optionally followed by a settings file in
- * parentheses
+ * @brief Reads the value of -a, e.g. "ea(adaption=/some/dir/mut.json, settings=/some/dir/ea1.json),nm":
+ * entries separated by commas, each a mnemonic, optionally followed by files in parentheses, each
+ * as name=path. Which names an algorithm takes is its factory's (GOAFactoryT::fileNames()).
  * @param value The value of -a; an empty one names no algorithm
  * @param source Where the value was given, named in a message ("-a" or "the key algorithms")
  * @return The entries, in their order
- * @throws gem_exception naming the entry: one that is not a mnemonic with an optional settings
- * file in parentheses (an empty entry, an unbalanced parenthesis, text after it, empty
- * parentheses, a path that contains a comma or a parenthesis), a mnemonic no available algorithm
- * has, a settings file that does not exist
+ * @throws gem_exception naming the entry: one that is not a mnemonic with optional named files in
+ * parentheses (an empty entry, an unbalanced parenthesis, text after it, empty parentheses, a path
+ * that contains a comma or a parenthesis), a file without its name (with the named form), a name
+ * given twice, a name the algorithm does not take, a mnemonic no available algorithm has, a file
+ * that does not exist
  */
 [[nodiscard]] std::vector<GAlgorithmEntry>
 parseAlgorithmList(const std::string &value, const std::string &source = "-a");

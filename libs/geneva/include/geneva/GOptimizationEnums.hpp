@@ -457,6 +457,15 @@ template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::adaptionMode> =
     numeric_enum_range<Gem::Geneva::adaptionMode::ALWAYS, Gem::Geneva::adaptionMode::NEVER>();
 
+/** @brief The names of the adaption modes, as an adaption file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::adaptionMode> =
+    std::to_array<std::pair<Gem::Geneva::adaptionMode, std::string_view>>(
+        {{Gem::Geneva::adaptionMode::ALWAYS, "ALWAYS"},
+         {Gem::Geneva::adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
+         {Gem::Geneva::adaptionMode::NEVER, "NEVER"}}
+    );
+
 /**
  * @brief The names of the evaluation policies, as an individual's JSON report carries them (see
  * enum_names_v in GCommonEnums.hpp)

@@ -58,12 +58,20 @@ project.
    built against.
 
        ./GStarter --help
+       ./GStarter -a "ea(adaption=../GStarterAdaption.json)"
+
+   GStarterAdaption.json, the adaption file of this project, says how
+   the evolutionary algorithm changes the parameters (a Gauss adaptor on
+   every one, with its numbers). It belongs to the algorithm, not to the
+   individual, and is named with it; without it the algorithm derives a
+   default from the genome and says so in its log.
 
    The same individual is also built as a module, libGStarterIndividual.so,
    which Geneva's installed generic optimizer runs without a program of
    your own:
 
-       <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so
+       <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so \
+           -a "ea(adaption=../GStarterAdaption.json)"
 
    "make install" of this project removes that run path; to keep it,
    configure with -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON (the INSTALL file

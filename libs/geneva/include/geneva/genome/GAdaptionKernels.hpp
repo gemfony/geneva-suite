@@ -79,6 +79,9 @@ struct GaussConfig {
     std::uint32_t adaption_threshold =
         1; ///< sigma self-adapts every Nth adaption (0 ⇒ use adapt_sigma_prob)
     adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+
+    /** @brief Field-wise equality @return Whether both configurations are equal */
+    bool operator==(const GaussConfig &) const = default;
 };
 
 /** @brief Per-individual, per-group evolving Gauss state. POD: standard-layout, trivially copyable. */
@@ -390,6 +393,9 @@ struct FlipConfig {
     double max_ad_prob = 1.;   ///< the upper bound of the adaption probability
     double adapt_ad_prob = 0.; ///< the self-adaption rate of the adaption probability (0 disables)
     adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+
+    /** @brief Field-wise equality @return Whether both configurations are equal */
+    bool operator==(const FlipConfig &) const = default;
 };
 
 /** @brief Per-individual, per-group evolving flip state. POD: standard-layout, trivially copyable. */
@@ -543,6 +549,9 @@ struct BiGaussConfig {
         1; ///< sigmas/delta self-adapt every Nth adaption (0 ⇒ use adapt_sigma_prob)
     bool use_symmetric_sigmas = true; ///< whether the value step uses sigma1 for both gaussians
     adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+
+    /** @brief Field-wise equality @return Whether both configurations are equal */
+    bool operator==(const BiGaussConfig &) const = default;
 };
 
 /** @brief Per-individual, per-group evolving bi-gaussian state. POD: trivially copyable. */

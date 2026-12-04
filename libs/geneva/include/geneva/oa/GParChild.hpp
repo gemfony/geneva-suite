@@ -65,6 +65,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
 class GAdaptionConfig;
+class GAdaptionRules;
 struct AdaptionRateCounts;
 
 /******************************************************************************/
@@ -260,13 +261,21 @@ public:
      * scratch -- NOT serialized.
      */
     void setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) override;
+    /**
+     * @brief Hands this algorithm the rules of an adaption file (-a "ea(adaption=<file>)"), which
+     * adjustPopulation_() resolves for the population's genome at the start of a run. In place of a
+     * configuration given with setAdaptionConfig(): the one given last counts. Transient, as the
+     * configuration is. A null pointer clears them.
+     */
+    void setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules);
 
     /**
-     * @brief Whether an adaption config was given with setAdaptionConfig()
+     * @brief Whether an adaption config was given with setAdaptionConfig(), or the rules of an
+     * adaption file with setAdaptionRules()
      * @return true if one was given (it is then adopted in place of the derived default)
      */
     [[nodiscard]] bool hasAdaptionConfig() const override {
-        return provided_adaption_config_ != nullptr;
+        return provided_adaption_config_ != nullptr or adaption_rules_ != nullptr;
     }
 
     /**
@@ -411,6 +420,11 @@ protected:
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers().
      */
     std::shared_ptr<GAdaptionConfig> provided_adaption_config_;
+    /**
+     * @brief transient: the rules of an adaption file (setAdaptionRules()), resolved for the
+     * population's genome at the start of a run. NOT serialized, NOT compared.
+     */
+    std::shared_ptr<const GAdaptionRules> adaption_rules_;
 
     /**
      * @brief This function implements the logic that constitutes evolutionary algorithms;

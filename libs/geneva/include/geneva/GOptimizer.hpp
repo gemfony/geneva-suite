@@ -172,6 +172,13 @@ public:
         std::filesystem::path const &settings_file,
         std::shared_ptr<OA::GAdaptionConfig> adaption = {}
     );
+    /**
+     * @brief Adds an algorithm through its mnemonic, with files given by name as an entry of -a
+     * gives them, e.g. {{"adaption", "./mut.json"}, {"settings", "./ea1.json"}}: only the
+     * algorithm's factory knows the names it takes (GOAFactoryT::fileNames()) and refuses others.
+     * An absent settings file is written with the defaults; an adaption file must exist.
+     */
+    void addAlgorithm(std::string const &mnemonic, OA::GAlgorithmFiles const &files);
 
     /**
      * @brief Retrieves the currently registered number of algorithms.
@@ -371,7 +378,7 @@ private:
     /**
      * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
      * set in code (added, the default algorithm) are dropped with a log line that names them, and
-     * each entry is added as addAlgorithm(mnemonic, settings_file) or addAlgorithm(mnemonic) adds it
+     * each entry is added as addAlgorithm(mnemonic, files) adds it
      */
     void takeCommandLineChain_();
     /***************************************************************************/

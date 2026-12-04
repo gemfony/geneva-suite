@@ -28,10 +28,13 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <ranges>
@@ -39,12 +42,14 @@
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Geneva;
@@ -323,4 +328,247 @@ TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]")
 
     // ... and the unlabelled group is untouched.
     CHECK_FALSE(cfg.doubleGroups()[2].has_bigauss);
+}
+
+/******************************************************************************/
+// The adaption file (GAdaptionRules): rules for the groups of a genome it does not know, resolved
+// at the start of a run into the configuration gauss() and flip() author in code.
+namespace Gem::Tests {
+
+/**
+ * @brief A genome of double and bool groups only, the value types an adaption file configures: two
+ * double groups labelled "position", an unlabelled double group, a bool group labelled "flags"
+ * and an unlabelled bool group
+ */
+class RuleIndividual : public GGenomeT<RuleIndividual> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "RuleIndividual";
+
+    RuleIndividual() {
+        GGenomeBuilder b;
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position");
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position");
+        b.addDouble(Genome::Bounds{-5., 5.});
+        b.addBools(2).label("flags");
+        b.addBool();
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+} // namespace Gem::Tests
+
+namespace {
+/**
+ * @brief Writes an adaption file into a scratch directory of this process
+ * @param name The file's name @param text Its content @return Its path
+ */
+std::filesystem::path adaptionFile(const std::string &name, const std::string &text) {
+    const std::filesystem::path dir =
+        Gem::Common::Testing::processScratchPath("geneva-adaption-files");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / name) << text << '\n';
+    return dir / name;
+}
+} // namespace
+
+TEST_CASE(
+    "GAdaptionRules: an adaption file gives the configuration gauss() and flip() give in code",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    using Gem::Tests::RuleIndividual;
+    const RuleIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("full.json", R"({
+      "defaults": {
+        "double": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.2 },
+                    "sigma_sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 },
+                    "max_sigma": { "value": 0.9 }, "ad_prob": { "value": 0.8 },
+                    "adaption_threshold": { "value": 2 } },
+        "bool": { "adaptor": { "value": "flip" }, "ad_prob": { "value": 0.07 },
+                  "mode": { "value": "ALWAYS" } }
+      },
+      "labels": {
+        "position": { "sigma": { "value": 0.11 }, "ad_prob": { "value": 0.0041 },
+                      "sigma_sigma": { "value": "auto" }, "mode": { "value": "NEVER" } },
+        "flags": { "ad_prob": { "value": 0.3 }, "adapt_ad_prob": { "value": 0.1 },
+                   "min_ad_prob": { "value": 0.05 }, "max_ad_prob": { "value": 0.6 } }
+      },
+      "max_unsuccessful_adaptions": { "value": 7 },
+      "max_retries_until_valid": { "value": 3 }
+    })"));
+
+    // The same numbers in code, through the named fields of the adaptors' settings
+    OA::GAdaptionConfig in_code(ind);
+    in_code.forLabel("position")
+        .gauss(
+            {.sigma = 0.11,
+             .sigma_sigma = OA::automatic,
+             .min_sigma = 0.01,
+             .max_sigma = 0.9,
+             .ad_prob = 0.0041,
+             .adaption_threshold = 2,
+             .mode = adaptionMode::NEVER}
+        );
+    const OA::GaussSettings unlabelled{
+        .sigma = 0.2,
+        .sigma_sigma = 0.3,
+        .min_sigma = 0.01,
+        .max_sigma = 0.9,
+        .ad_prob = 0.8,
+        .adaption_threshold = 2
+    };
+    in_code.groupDouble(2).gauss(unlabelled);
+    in_code.forLabel("flags").flip(
+        {.ad_prob = 0.3,
+         .adapt_ad_prob = 0.1,
+         .min_ad_prob = 0.05,
+         .max_ad_prob = 0.6,
+         .mode = adaptionMode::ALWAYS}
+    );
+    in_code.groupBool(1).flip({.ad_prob = 0.07, .mode = adaptionMode::ALWAYS});
+    in_code.setMaxUnsuccessfulAdaptions(7);
+    in_code.setMaxRetriesUntilValid(3);
+
+    const auto from_file = rules.resolve(ind);
+    CHECK(*from_file == in_code);
+    // The named form is the positional one
+    OA::GAdaptionConfig named(ind);
+    OA::GAdaptionConfig positional(ind);
+    named.groupDouble(2).gauss(unlabelled);
+    positional.groupDouble(2).gauss(0.2, 0.3, 0.01, 0.9, 0.8, 0., 2);
+    named.groupBool(1).flip({.ad_prob = 0.07, .mode = adaptionMode::ALWAYS});
+    positional.groupBool(1).flip(0.07, 0., 0., 1., adaptionMode::ALWAYS);
+    CHECK(named == positional);
+    CHECK_FALSE(named == OA::GAdaptionConfig(ind));
+    // Not equal by accident: one number apart, the two differ
+    in_code.groupDouble(2).gauss({.sigma = 0.2, .sigma_sigma = 0.3, .ad_prob = 0.81});
+    CHECK_FALSE(*from_file == in_code);
+
+    // The empty file is the default an algorithm derives from the genome when it was given none
+    CHECK(
+        *OA::GAdaptionRules(adaptionFile("empty.json", "{}")).resolve(ind) ==
+        *OA::defaultAdaptionConfig(ind)
+    );
+}
+
+TEST_CASE(
+    "GAdaptionRules: what does not fit is refused and named with the nearest key",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Tests::RuleIndividual;
+    const RuleIndividual ind;
+
+    SECTION("an unknown key, at the root and in an entry") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("root.json", R"({ "default": {} })")),
+            ContainsSubstring("has the unknown key \"default\". Did you mean \"defaults\"?")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("type.json", R"({ "defaults": { "dobule": {} } })")),
+            ContainsSubstring(
+                "has the unknown key \"dobule\" under \"defaults\". Did you mean \"double\"?"
+            )
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "entry.json",
+                R"({ "labels": { "position": { "sigam": { "value": 0.1 } } } })"
+            )),
+            ContainsSubstring("is wrong under \"labels/position\"") and
+                ContainsSubstring("the unknown key \"sigam\"") and
+                ContainsSubstring("Did you mean \"sigma\"?")
+        );
+    }
+
+    SECTION("a value of the wrong type") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "value.json",
+                R"({ "defaults": { "double": { "sigma": { "value": "wide" } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/double\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "mode.json",
+                R"({ "defaults": { "bool": { "mode": { "value": "SOMETIMES" } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/bool\"")
+        );
+    }
+
+    SECTION("a key a bool group's flip adaptor does not take, another adaptor") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "bool.json",
+                R"({ "defaults": { "bool": { "sigma": { "value": 0.1 } } } })"
+            )),
+            ContainsSubstring(
+                "gives \"sigma\" under \"defaults/bool\" to bool groups, whose flip "
+                "adaptor takes only adaptor, ad_prob"
+            )
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "adaptor.json",
+                R"({ "defaults": { "double": { "adaptor": { "value": "flip" } } } })"
+            )),
+            ContainsSubstring(
+                "gives the adaptor \"flip\" under \"defaults/double\", but double "
+                "groups take \"gauss\""
+            )
+        );
+        // A label's entry meets the type of its groups only in the genome
+        const OA::GAdaptionRules label_rules(adaptionFile(
+            "label-bool.json",
+            R"({ "labels": { "flags": { "max_sigma": { "value": 0.5 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            label_rules.resolve(ind),
+            ContainsSubstring("gives \"max_sigma\" under \"labels/flags\" to bool groups")
+        );
+    }
+
+    SECTION("a label the genome does not have") {
+        const OA::GAdaptionRules rules(adaptionFile(
+            "label.json",
+            R"({ "labels": { "positon": { "sigma": { "value": 0.1 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            rules.resolve(ind),
+            ContainsSubstring(
+                "names the label \"positon\", which the genome does not have (its "
+                "labels: position, flags)"
+            )
+        );
+    }
+
+    SECTION("a value type an adaption file does not configure yet") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("int.json", R"({ "defaults": { "int32": {} } })")),
+            ContainsSubstring("an adaption file configures double and bool groups only, as yet")
+        );
+        const OA::GAdaptionRules rules(adaptionFile("none.json", "{}"));
+        CHECK_THROWS_WITH(
+            rules.resolve(AdaptCfgIndividual()), // it has an int32 group
+            ContainsSubstring("cannot configure the 0 float and 1 int32 groups of the genome")
+        );
+    }
+
+    SECTION("a file that does not exist, or holds no object") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("x.json", "{}").parent_path() / "missing.json"),
+            ContainsSubstring("does not exist or is not a file")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("array.json", "[]")),
+            ContainsSubstring("holds no JSON object at its root")
+        );
+    }
 }

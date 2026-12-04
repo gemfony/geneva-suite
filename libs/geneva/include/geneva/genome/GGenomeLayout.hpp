@@ -316,6 +316,9 @@ struct GroupSpec {
     bool sigma_sigma1_automatic = false; ///< bigauss.sigma_sigma1 is automatic
     bool sigma_sigma2_automatic = false; ///< bigauss.sigma_sigma2 is automatic
     bool sigma_delta_automatic = false;  ///< bigauss.sigma_delta is automatic
+
+    /** @brief Field-wise equality @return Whether both group configurations are equal */
+    bool operator==(const GroupSpec &) const = default;
 };
 
 /******************************************************************************/

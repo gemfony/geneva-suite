@@ -1395,6 +1395,11 @@ TEST_CASE(
 
 TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Gem::Common::Testing::checkEnumNames;
+    checkEnumNames<adaptionMode>(
+        {{adaptionMode::ALWAYS, "ALWAYS"},
+         {adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
+         {adaptionMode::NEVER, "NEVER"}}
+    );
     checkEnumNames<evaluationPolicy>(
         {{evaluationPolicy::USESIMPLEEVALUATION, "USESIMPLEEVALUATION"},
          {evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},

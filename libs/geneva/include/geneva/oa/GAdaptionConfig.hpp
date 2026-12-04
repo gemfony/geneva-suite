@@ -151,6 +151,38 @@ using Gem::Common::operator>>;
 
 /******************************************************************************/
 /**
+ * @brief The numbers of a Gauss adaptor, by name, each with the library default as its initializer:
+ * gauss({.sigma = 0.1, .ad_prob = 0.5}) sets those two and leaves the others at their defaults. An
+ * adaption file (GAdaptionRules) gives the same fields under the same names. The numbers are
+ * those of gauss()'s positional form.
+ */
+struct GaussSettings {
+    double sigma = DEFAULTSIGMA;           ///< the start sigma, a fraction of the parameter's range
+    GNumberOrAuto sigma_sigma = automatic; ///< the self-adaption rate of sigma, or automatic
+    double min_sigma = DEFAULTMINSIGMA;    ///< the lower bound of sigma
+    double max_sigma = DEFAULTMAXSIGMA;    ///< the upper bound of sigma
+    double ad_prob = DEFAULTADPROB;        ///< the probability that a value is changed
+    double adapt_ad_prob = 0.;             ///< the self-adaption rate of ad_prob (0: fixed)
+    std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD; ///< sigma adapts every that many
+    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    double min_ad_prob = 0.;                           ///< the lower bound of ad_prob
+    double max_ad_prob = 1.;                           ///< the upper bound of ad_prob
+};
+
+/**
+ * @brief The numbers of a flip adaptor, by name, each with the library default as its initializer
+ * (see GaussSettings): flip({.ad_prob = 0.1})
+ */
+struct FlipSettings {
+    double ad_prob = DEFAULTFLIPADPROB; ///< the probability that a value is flipped
+    double adapt_ad_prob = 0.;          ///< the self-adaption rate of ad_prob (0: fixed)
+    double min_ad_prob = 0.;            ///< the lower bound of ad_prob
+    double max_ad_prob = 1.;            ///< the upper bound of ad_prob
+    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+};
+
+/******************************************************************************/
+/**
  * A fluent handle to one or more adaption groups of a single channel held by a GAdaptionConfig. It
  * applies an adaptor setting (Gauss / bi-Gauss / integer-Gauss / flip / mode) to every group it spans
  * -- one group for a per-index handle, many for a label handle. The setters mirror the GGenomeBuilder's
@@ -222,6 +254,27 @@ public:
             g->gauss.mode = mode;
         }
         return *this;
+    }
+
+    /**
+     * @brief Attaches a Gauss adaptor with the numbers of @p g to the spanned group(s) (FP channels
+     * only), e.g. gauss({.sigma = 0.1})
+     * @param g The numbers; those not given are the library defaults
+     * @return A reference to this handle, for fluent chaining
+     */
+    GroupConfigHandle &gauss(const GaussSettings &g) {
+        return gauss(
+            static_cast<adfp>(g.sigma),
+            g.sigma_sigma,
+            static_cast<adfp>(g.min_sigma),
+            static_cast<adfp>(g.max_sigma),
+            static_cast<adfp>(g.ad_prob),
+            static_cast<adfp>(g.adapt_ad_prob),
+            g.adaption_threshold,
+            g.mode,
+            static_cast<adfp>(g.min_ad_prob),
+            static_cast<adfp>(g.max_ad_prob)
+        );
     }
 
     /**
@@ -383,6 +436,16 @@ public:
     }
 
     /**
+     * @brief Attaches a flip adaptor with the numbers of @p f to the spanned group(s) (int32 / bool
+     * channels only), e.g. flip({.ad_prob = 0.1})
+     * @param f The numbers; those not given are the library defaults
+     * @return A reference to this handle, for fluent chaining
+     */
+    GroupConfigHandle &flip(const FlipSettings &f) {
+        return flip(f.ad_prob, f.adapt_ad_prob, f.min_ad_prob, f.max_ad_prob, f.mode);
+    }
+
+    /**
      * @brief Sets the adaption mode for the spanned group(s) (NEVER means the group is not adapted).
      *
      * @param mode The adaption mode to apply to every adaptor kind of the spanned groups
@@ -511,6 +574,26 @@ public:
             );
         }
         return *this;
+    }
+
+    /**
+     * @brief Applies a Gauss adaptor with the numbers of @p g to the labelled FP groups (see
+     * GroupConfigHandle::gauss(const GaussSettings &))
+     * @param g The numbers @return A reference to this handle, for fluent chaining
+     */
+    GLabelConfigHandle &gauss(const GaussSettings &g) {
+        return gauss(
+            g.sigma,
+            g.sigma_sigma,
+            g.min_sigma,
+            g.max_sigma,
+            g.ad_prob,
+            g.adapt_ad_prob,
+            g.adaption_threshold,
+            g.mode,
+            g.min_ad_prob,
+            g.max_ad_prob
+        );
     }
 
     /**
@@ -682,6 +765,14 @@ public:
     }
 
     /**
+     * @brief Applies a flip adaptor with the numbers of @p f to the labelled int32 + bool groups
+     * @param f The numbers @return A reference to this handle, for fluent chaining
+     */
+    GLabelConfigHandle &flip(const FlipSettings &f) {
+        return flip(f.ad_prob, f.adapt_ad_prob, f.min_ad_prob, f.max_ad_prob, f.mode);
+    }
+
+    /**
      * @brief Sets the adaption mode for every labelled group, across all channels.
      *
      * @param mode The adaption mode to apply to all labelled groups
@@ -767,6 +858,11 @@ public:
     GAdaptionConfig &operator=(GAdaptionConfig &&) = default;
     /** @brief The virtual destructor. */
     virtual ~GAdaptionConfig() = default;
+    /**
+     * @brief Field-wise equality: the groups of every channel, the labels and the two numbers
+     * @return Whether both configurations are equal
+     */
+    bool operator==(const GAdaptionConfig &) const = default;
 
     /***************************************************************************/
     // Authoring -- per channel + index (throws on an out-of-range index).

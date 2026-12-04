@@ -352,19 +352,23 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   value). It used to print the error and the usage and end the process. The exception carries the
   help text (`usage()`); a program that does not catch it ends through the fatal report with the
   message and the exit code 1.
-- **`-a` names the whole chain of a run, with a settings file per entry** (a behaviour change):
-  `-a "ea(/some/dir1/ea1.json),nm,ea(/some/dir2/ea2.json),cgd"`. Each entry is a mnemonic,
-  optionally followed by a settings file in parentheses, which is read and must exist; without one
-  the algorithm's standard file applies. Each entry is added as
-  `GOptimizer::addAlgorithm(mnemonic, settings_file)` (or `addAlgorithm(mnemonic)`) adds it, so two
+- **`-a` names the whole chain of a run, with named files per entry** (a behaviour change):
+  `-a "ea(adaption=/some/dir/mut.json, settings=/some/dir1/ea1.json),nm,ea(settings=/some/dir2/ea2.json),cgd"`.
+  Each entry is a mnemonic, optionally followed by files in parentheses, each as `name=path`, which
+  are read and must exist; only the algorithm's factory knows the names it takes
+  (`GOAFactoryT::fileNames()`: `settings` for every algorithm, `adaption` for the adapting ones,
+  the adaption file `GAdaptionRules` reads) and refuses others, a name given twice and a file
+  without its name (the positional form `ea(./ea1.json)`). Without `settings=` the algorithm's
+  standard file applies, without `adaption=` the default derived from the genome. Each entry is
+  added as `GOptimizer::addAlgorithm(mnemonic, files)` adds it, so two
   entries of one mnemonic with different files are two algorithms with different settings. Given,
   `-a` replaces every algorithm the program set in code -- by mnemonic or as an object
   (`addAlgorithm()`, `registerDefaultAlgorithm()`) -- and a log line names what it replaced;
   before, `-a` was appended to the algorithms of `addAlgorithm()` and replaced the others. The value is quoted in the shell; a path that contains a
-  comma or a parenthesis cannot be given with `-a` (`addAlgorithm(mnemonic, settings_file)` takes
+  comma or a parenthesis cannot be given with `-a` (`addAlgorithm(mnemonic, files)` takes
   it in code). A malformed entry, an unknown mnemonic or a missing file ends the program at the
   start with a message that names the entry. `GOptimizationDescription::algorithms()` returns
-  `GAlgorithmEntry`s (mnemonic, settings file); `parseAlgorithmList()` reads a value of `-a`.
+  `GAlgorithmEntry`s (mnemonic, files by name); `parseAlgorithmList()` reads a value of `-a`.
 - **"Not set" is `null` in a file, `std::optional` in code and the option left out on the command
   line** (a behaviour change). The word `"empty"` was the value of a string that was not set
   (`--cp_file`, `termination_file`, `custom_options` of the external evaluator, the monitor options
@@ -384,7 +388,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   without one. Where a function took the word `"empty"` for "none" (the caller of the range
   checks of `common`, the plot name of `GPlotDesigner::plot()`, a comment), the empty string says it.
 - **The chain of a run can be kept in `GOptimizer.json`** under the key `algorithms`, written as the
-  value of `-a` (`"algorithms": {"value": "ea(./ea1.json),nm,cgd"}`), so that an installed program
+  value of `-a` (`"algorithms": {"value": "ea(settings=./ea1.json),nm,cgd"}`), so that an installed program
   such as `geneva-optimize` is configured by its files alone. `null` (the default) names no chain.
   The precedence is `-a`, then the key, then the chain set in code, then the default algorithm;
   the key is checked as `-a` is, and its messages name the key. A chain from the key replaces the

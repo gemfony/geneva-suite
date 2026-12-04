@@ -65,7 +65,7 @@ FILE ( WRITE ${_test_ea}
 # program's line on the result, none with 0 rounds, a time limit).
 GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 180
 	COMMAND ${CMAKE_COMMAND}
-		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(${_test_ea})"
+		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(settings=${_test_ea})"
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=Optimization finished;the same as on one process;member 1 served;member 2 served;member 3 served"
 		"-DREFUSE=served 0 rounds"

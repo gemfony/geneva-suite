@@ -348,6 +348,26 @@ void GOptimizer::addAlgorithm(
 
 /***************************************************************************/
 /**
+ * @brief Adds an algorithm through its mnemonic, with files given by name; its factory takes them
+ * (GOAFactoryT::provideWith()) and refuses a name it does not know.
+ *
+ * @param mnemonic The mnemonic of the algorithm in the global factory store (e.g. "ea")
+ * @param files The files, by name, e.g. {{"adaption", "./mut.json"}}
+ */
+void GOptimizer::addAlgorithm(std::string const &mnemonic, OA::GAlgorithmFiles const &files) {
+    auto const provider = provider_(mnemonic);
+    auto const factory = std::dynamic_pointer_cast<OA::GOAFactoryT<GOABase>>(provider);
+    Gem::Common::checkThat(
+        factory != nullptr or files.empty(),
+        "the provider of algorithm \"",
+        mnemonic,
+        "\" takes no files"
+    );
+    this->addAlgorithm(factory ? factory->provideWith(files) : provider->provide());
+}
+
+/***************************************************************************/
+/**
  * @brief Allows to register a content creator.
  *
  * A content creator creates individuals to be added to the population.
@@ -1023,8 +1043,15 @@ std::string GOptimizer::getAlgorithmName_() const {
  */
 void GOptimizer::takeCommandLineChain_() {
     const auto as_text = [](GAlgorithmEntry const &e) {
-        return e.settings_file.empty() ? e.mnemonic
-                                       : e.mnemonic + "(" + e.settings_file.string() + ")";
+        if(e.files.empty()) {
+            return e.mnemonic;
+        }
+        return e.mnemonic + "(" +
+               (e.files | std::views::transform([](auto const &named) {
+                    return named.first + "=" + named.second.string();
+                }) |
+                std::views::join_with(std::string(", ")) | std::ranges::to<std::string>()) +
+               ")";
     };
     std::vector<std::string> replaced;
     replaced.reserve(algorithms_cnt_.size() + 1);
@@ -1047,12 +1074,7 @@ void GOptimizer::takeCommandLineChain_() {
 
     algorithms_cnt_.clear();
     for(auto const &entry : cl_algorithms_) {
-        if(entry.settings_file.empty()) {
-            this->addAlgorithm(entry.mnemonic);
-        }
-        else {
-            this->addAlgorithm(entry.mnemonic, entry.settings_file);
-        }
+        this->addAlgorithm(entry.mnemonic, entry.files);
     }
 }
 

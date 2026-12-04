@@ -75,7 +75,7 @@ def _server_and_clients(ctx: JobContext, check: str, consumer: str, port: int,
         "rc=0\n"
         f"GEM_RUN_TIMEOUT=120 {GUEST_SRC}/scripts/startLocalJobs.sh "
         f"{GUEST_BUILD}/{_SIMPLE_DIR}/{_SIMPLE} {_N_CLIENTS} {port} {consumer} "
-        f'-- -a "ea($d/short.json)" --wait_for_clients={_N_CLIENTS} || rc=$?\n'
+        f'-- -a "ea(settings=$d/short.json)" --wait_for_clients={_N_CLIENTS} || rc=$?\n'
         "tail -20 output/output_server\n"
         '[ "$rc" = 0 ] || { echo "the server ended with $rc"; exit 1; }\n'
         "n=$(grep -cE '^[0-9]+: \\(' output/output_server || true)\n"

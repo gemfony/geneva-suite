@@ -384,7 +384,9 @@ GEM_USER_MISTAKE(UnknownAlgorithm none
 GEM_USER_MISTAKE(MalformedAlgorithmList none
 	"-a \"ea,nm(x.json\": the entry \"nm(x.json\" is not a mnemonic;A path that contains a comma" -a "ea,nm(x.json")
 GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
-	"the entry \"ea(no-such-file.json)\" names the settings file no-such-file.json, which does not exist" -a "ea(no-such-file.json)")
+	"the entry \"ea(settings=no-such-file.json)\" names the file no-such-file.json (settings), which does not exist" -a "ea(settings=no-such-file.json)")
+GEM_USER_MISTAKE(PositionalAlgorithmFile none
+	"the entry \"ea(x.json)\" gives the file x.json without its name. Name it, e.g. ea(settings=x.json)" -a "ea(x.json)")
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none

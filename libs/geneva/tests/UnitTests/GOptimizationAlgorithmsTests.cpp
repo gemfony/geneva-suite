@@ -5495,8 +5495,8 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// -a names the chain of the run: each entry a mnemonic with an optional settings file in
-// parentheses; given, it replaces every algorithm set in code. The description is parsed here as
+// -a names the chain of the run: each entry a mnemonic with optional files in parentheses, each as
+// name=path; given, it replaces every algorithm set in code. The description is parsed here as
 // the launcher parses it (its options in a parser of their own), without a launcher.
 namespace {
 
@@ -5576,13 +5576,16 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     writeShortEASettings(dir / "ea2.json", 3);
 
     const GParsedDescription parsed(
-        {"-a", "ea(" + (dir / "ea1.json").string() + "), ea(" + (dir / "ea2.json").string() + ")"}
+        {"-a",
+         "ea(settings=" + (dir / "ea1.json").string() +
+             "), ea( settings = " + (dir / "ea2.json").string() + " )"}
     );
     CHECK(
-        parsed.geneva.algorithms() == std::vector<Gem::Geneva::GAlgorithmEntry>{
-                                          {.mnemonic = "ea", .settings_file = dir / "ea1.json"},
-                                          {.mnemonic = "ea", .settings_file = dir / "ea2.json"}
-                                      }
+        parsed.geneva.algorithms() ==
+        std::vector<Gem::Geneva::GAlgorithmEntry>{
+            {.mnemonic = "ea", .files = {{"settings", dir / "ea1.json"}}},
+            {.mnemonic = "ea", .files = {{"settings", dir / "ea2.json"}}}
+        }
     );
     Gem::Geneva::GOptimizer go(parsed.geneva);
     go.push_back(SphereOA().clone());
@@ -5596,12 +5599,107 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     Fs::remove(dir / "ea2.json");
 }
 
+TEST_CASE(
+    "An adapting algorithm runs with the adaption file named for it and else with the default",
+    "[oa][goptimizer][config]"
+) {
+    namespace Fs = std::filesystem;
+    using Catch::Matchers::ContainsSubstring;
+    const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-adaption-file-chain");
+    Fs::create_directories(dir);
+    const Fs::path settings = dir / "ea.json";
+    const Fs::path adaption = dir / "mut.json";
+    writeShortEASettings(settings, 1);
+    std::ofstream(
+        adaption
+    ) << R"({ "defaults": { "double": { "sigma": { "value": 0.11 }, "ad_prob": { "value": 0.5 } } } })"
+      << '\n';
+
+    // Runs the chain set up by @p set_up on a sphere; the first algorithm's configuration and the log
+    const auto run = [](std::function<void(Gem::Geneva::GOptimizer &)> const &set_up,
+                        std::vector<std::string> const &args = {}) {
+        const GParsedDescription parsed(args);
+        Gem::Geneva::GOptimizer go(parsed.geneva);
+        go.push_back(SphereOA().clone());
+        set_up(go);
+        auto const log = std::make_shared<GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        try {
+            go.optimize();
+        }
+        catch(...) {
+            GEM_LOGGER.resetLogTargets();
+            throw;
+        }
+        GEM_LOGGER.resetLogTargets();
+        auto const cfg = go.getRegisteredAlgorithms().at(0)->getAdaptionConfig();
+        REQUIRE(cfg);
+        return std::make_pair(*cfg, log);
+    };
+    const std::string from_file =
+        "the adaption configuration comes from the adaption file " + adaption.string();
+
+    SECTION("-a names it") {
+        auto const [cfg, log] =
+            run([](auto &) {},
+                {"-a",
+                 "ea(settings=" + settings.string() + ", adaption=" + adaption.string() + ")"});
+        CHECK(cfg.doubleGroups().at(0).start_sigma == 0.11);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 0.5);
+        CHECK(log->messagesWith({from_file}).size() == 1);
+    }
+
+    SECTION("addAlgorithm() in code names it") {
+        auto const [cfg, log] = run([&](Gem::Geneva::GOptimizer &go) {
+            go.addAlgorithm(
+                "ea",
+                OA::GAlgorithmFiles{{"settings", settings}, {"adaption", adaption}}
+            );
+        });
+        CHECK(cfg.doubleGroups().at(0).start_sigma == 0.11);
+        CHECK(log->messagesWith({from_file}).size() == 1);
+    }
+
+    SECTION("without adaption= the default is derived from the genome, and the log says so") {
+        auto const [cfg, log] =
+            run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
+        CHECK(cfg.doubleGroups().at(0).start_sigma == Gem::Geneva::DEFAULTSIGMA);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == Gem::Geneva::DEFAULTADPROB);
+        CHECK(log->messagesWith({from_file}).empty());
+        CHECK(
+            log->messagesWith({"no adaption configuration was given, so the default is derived",
+                               "-a \"ea(adaption=<file>)\""})
+                .size() == 1
+        );
+    }
+
+    SECTION("a name the algorithm does not take, and a label the genome does not have") {
+        Gem::Geneva::GOptimizer go;
+        CHECK_THROWS_WITH(
+            go.addAlgorithm("nm", OA::GAlgorithmFiles{{"adaption", adaption}}),
+            ContainsSubstring("The algorithm \"nm\" takes no file named \"adaption\"")
+        );
+        const Fs::path labelled = dir / "labelled.json";
+        std::ofstream(labelled) << R"({ "labels": { "position": {} } })" << '\n';
+        CHECK_THROWS_WITH(
+            run([&](Gem::Geneva::GOptimizer &go) {
+                go.addAlgorithm(
+                    "ea",
+                    OA::GAlgorithmFiles{{"settings", settings}, {"adaption", labelled}}
+                );
+            }),
+            ContainsSubstring("names the label \"position\", which the genome does not have")
+        );
+    }
+    Fs::remove_all(dir);
+}
+
 TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer][config]") {
     namespace Fs = std::filesystem;
     const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-c232-replace");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
-    const std::string chain = "ea(" + (dir / "ea.json").string() + ")";
+    const std::string chain = "ea(settings=" + (dir / "ea.json").string() + ")";
 
     // Each way of setting a chain in code, alone and all together: -a gives the run its own chain
     // only, and the log line names what it replaced (none, when nothing was set in code)
@@ -5685,7 +5783,7 @@ TEST_CASE(
     const Fs::path dir = Gem::Common::Testing::processScratchPath("geneva-r238-algorithms-key");
     Fs::create_directories(dir);
     writeShortEASettings(dir / "ea.json", 1);
-    const std::string file_chain = "ea(" + (dir / "ea.json").string() + "),sa";
+    const std::string file_chain = "ea(settings=" + (dir / "ea.json").string() + "),sa";
     const auto write_config = [&dir](std::string const &chain) {
         const Fs::path config = dir / "GOptimizer.json";
         std::ofstream(config)
@@ -5714,7 +5812,8 @@ TEST_CASE(
         CHECK_THAT(
             lines.front(),
             ContainsSubstring(
-                "the key algorithms names the chain of this run (ea(" + (dir / "ea.json").string() +
+                "the key algorithms names the chain of this run (ea(settings=" +
+                (dir / "ea.json").string() +
                 "), sa); it replaces the algorithms set in code: sa, "
                 "the default algorithm nm"
             )
@@ -5778,32 +5877,31 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
         CHECK(parseAlgorithmList("").empty());
         CHECK(parseAlgorithmList("  ").empty());
         CHECK(
-            parseAlgorithmList(" ea , nm( " + file.string() + " ),ea") ==
+            parseAlgorithmList(" ea , nm( settings= " + file.string() + " ),ea") ==
             std::vector<GAlgorithmEntry>{
-                {.mnemonic = "ea", .settings_file = {}},
-                {.mnemonic = "nm", .settings_file = file},
-                {.mnemonic = "ea", .settings_file = {}}
+                {.mnemonic = "ea", .files = {}},
+                {.mnemonic = "nm", .files = {{"settings", file}}},
+                {.mnemonic = "ea", .files = {}}
             }
         );
     }
 
     SECTION("each malformed entry is named, and the message gives the form") {
-        const std::string form = "is not a mnemonic, optionally followed by a settings file";
+        const std::string form = "is not a mnemonic, optionally followed by named files";
         const std::string no_path = "A path that contains a comma or a parenthesis cannot be given";
         for(auto const &[list, entry] : std::vector<std::pair<std::string, std::string>>{
-                {"ea,,nm", ""},                          // an empty entry
-                {"ea,", ""},                             // a comma at the end
-                {",ea", ""},                             // a comma at the start
-                {"(x.json)", "(x.json)"},                // no mnemonic
-                {"ea(x.json", "ea(x.json"},              // no closing parenthesis
-                {"ea)x.json", "ea)x.json"},              // no opening parenthesis
-                {"ea(x.json)y", "ea(x.json)y"},          // text after the parenthesis
-                {"ea()", "ea()"},                        // no file
-                {"ea( )", "ea( )"},                      // no file
-                {"e a", "e a"},                          // a blank in the mnemonic
-                {"ea(/a,b.json),nm", "ea(/a,b.json)"},   // a comma in the path
-                {"ea(/a(1).json),nm", "ea(/a(1).json)"}, // a parenthesis in the path
-                {"ea(/a)1.json),nm", "ea(/a)1.json)"},   // an unbalanced one in the path
+                {"ea,,nm", ""},                                   // an empty entry
+                {"ea,", ""},                                      // a comma at the end
+                {",ea", ""},                                      // a comma at the start
+                {"(settings=x.json)", "(settings=x.json)"},       // no mnemonic
+                {"ea(settings=x.json", "ea(settings=x.json"},     // no closing parenthesis
+                {"ea)settings=x.json", "ea)settings=x.json"},     // no opening parenthesis
+                {"ea(settings=x.json)y", "ea(settings=x.json)y"}, // text after the parenthesis
+                {"ea()", "ea()"},                                 // no file
+                {"ea( )", "ea( )"},                               // no file
+                {"e a", "e a"},                                   // a blank in the mnemonic
+                {"ea(settings=/a(1).json),nm", "ea(settings=/a(1).json)"}, // a parenthesis
+                {"ea(settings=/a)1.json),nm", "ea(settings=/a)1.json)"},   // an unbalanced one
             }) {
             CAPTURE(list);
             CHECK_THROWS_WITH(
@@ -5818,25 +5916,79 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
 
     SECTION("an unknown mnemonic is named, with the available ones") {
         CHECK_THROWS_WITH(
-            parseAlgorithmList("ea,foo(" + file.string() + ")"),
+            parseAlgorithmList("ea,foo(settings=" + file.string() + ")"),
             ContainsSubstring(
-                "the entry \"foo(" + file.string() + ")\" names no available algorithm"
+                "the entry \"foo(settings=" + file.string() + ")\" names no available algorithm"
             ) and
                 ContainsSubstring("The available algorithms are: ")
         );
     }
 
-    SECTION("a settings file that does not exist is named") {
+    SECTION("a file that does not exist is named") {
         const Fs::path missing = dir / "missing.json";
         CHECK_THROWS_WITH(
-            parseAlgorithmList("ea(" + missing.string() + ")"),
+            parseAlgorithmList("ea(settings=" + missing.string() + ")"),
             ContainsSubstring(
-                "names the settings file " + missing.string() + ", which does not exist"
+                "names the file " + missing.string() + " (settings), which does not exist"
             )
         );
         CHECK_THROWS_WITH(
-            parseAlgorithmList("ea(" + dir.string() + ")"),
-            ContainsSubstring("is not a file")
+            parseAlgorithmList("ea(adaption=" + dir.string() + ")"),
+            ContainsSubstring("(adaption), which does not exist or is not a file")
+        );
+    }
+
+    SECTION(
+        "files are named; a file without its name, a name twice, a name the algorithm does "
+        "not take are refused"
+    ) {
+        const std::string f = file.string();
+        CHECK(
+            parseAlgorithmList(std::format("ea(adaption={0}, settings={0}),sa(adaption={0})", f)) ==
+            std::vector<GAlgorithmEntry>{
+                {.mnemonic = "ea", .files = {{"adaption", file}, {"settings", file}}},
+                {.mnemonic = "sa", .files = {{"adaption", file}}}
+            }
+        );
+        // The positional form of a settings file is refused with the named form
+        CHECK_THROWS_WITH(
+            parseAlgorithmList(std::format("ea({})", f)),
+            ContainsSubstring(
+                std::format(
+                    "gives the file {0} without its name. Name it, e.g. ea(settings={0})",
+                    f
+                )
+            )
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList(std::format("ea(settings={0}, settings={0})", f)),
+            ContainsSubstring("names the file \"settings\" twice")
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(mutation=" + f + ")"),
+            ContainsSubstring(
+                "The algorithm \"ea\" takes no file named \"mutation\"; it takes settings, adaption"
+            )
+        );
+        // Only an adapting algorithm takes an adaption file
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("nm(adaption=" + f + ")"),
+            ContainsSubstring(
+                "The algorithm \"nm\" takes no file named \"adaption\"; it takes settings"
+            )
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(settings=" + f + ",)"),
+            ContainsSubstring("has an empty place between the commas of its files")
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(=" + f + ")"),
+            ContainsSubstring("which is no name=path")
+        );
+        // A comma inside the parentheses separates files: a path cannot hold one
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("ea(settings=/a,b.json)"),
+            ContainsSubstring("gives the file b.json without its name")
         );
     }
 
