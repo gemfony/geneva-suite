@@ -144,10 +144,11 @@ Checks: >-
   -readability-math-missing-parentheses
 
 WarningsAsErrors: ''
-# Restrict header warnings to Geneva's own headers -- the public ones under
-# include/ and the libraries' private ones under libs/<lib>/src/; this avoids
-# noise from Boost, system, and third-party headers that appear in the same TU.
-HeaderFilterRegex: '.*/(include/(common|hap|dietrich|courtier|geneva|weft)|libs/(common|hap|dietrich|courtier|geneva|weft)/src)/.*'
+# Restrict header warnings to Geneva's own headers -- every header under
+# libs/<lib>/, the public ones, the private ones beside the sources and those
+# beside the tests, examples and other programs; this avoids noise from Boost,
+# system, and third-party headers that appear in the same TU.
+HeaderFilterRegex: '.*/libs/(common|hap|dietrich|courtier|geneva|weft)/.*'
 FormatStyle: file
 UseColor: true
 

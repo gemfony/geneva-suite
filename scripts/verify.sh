@@ -30,8 +30,8 @@
 ################################################################################
 # verify.sh [--repeat <n> <sanitizer-build-dir> [--tests <ctest-regex>]] [<build-dir> ...]
 #
-# The check before a merge: gate.sh for each build directory (one per supported compiler), and with
-# --repeat the selected tests (default: all but XL) <n> times in a sanitizer build, after gate.sh
+# The check before a merge: gate.sh for each build directory (one per supported compiler), the XL
+# test TidyClean once in the first of them that has it (red when none has), and with --repeat the selected tests (default: all but XL) <n> times in a sanitizer build, after gate.sh
 # has built it and run them once. Tests that need the MQTT broker start a broker of their own
 # through their CTest fixture, in each run. Ends with "verify: GREEN" (exit 0) or "verify: RED"
 # (exit 1); 2 when the call is wrong. scripts/README says more.
@@ -65,6 +65,31 @@ for B in "$@"; do
 	echo "== gate $B"
 	"$GATE" "$B" || RED=1
 done
+
+# The XL test TidyClean (clang-tidy over every source), once, in the first build directory that has it
+if [ $# -ge 1 ]; then
+	TIDY_DIR=""
+	for B in "$@"; do
+		CTEST=$(sed -n 's/^CMAKE_CTEST_COMMAND:[A-Z]*=//p' "$B/CMakeCache.txt" 2>/dev/null)
+		if [ -n "$CTEST" ] && (cd "$B" && "$CTEST" -N -R '^TidyClean$' | grep -q 'TidyClean$'); then
+			TIDY_DIR=$B
+			break
+		fi
+	done
+	if [ -z "$TIDY_DIR" ]; then
+		echo "tidy: RED -- no build directory has the test TidyClean (configure says why)"
+		RED=1
+	else
+		TIDY_LOG=$TIDY_DIR/gate/TidyClean.log
+		if (cd "$TIDY_DIR" && "$CTEST" -R '^TidyClean$' --output-on-failure) > "$TIDY_LOG" 2>&1; then
+			echo "tidy: ok -- TidyClean in $TIDY_DIR ($TIDY_LOG)"
+		else
+			echo "tidy: RED -- TidyClean in $TIDY_DIR ($TIDY_LOG)"
+			grep -E '^  .*:[0-9]+:[0-9]+: ' "$TIDY_LOG" | head -n 20
+			RED=1
+		fi
+	fi
+fi
 
 if [ -n "$SAN_DIR" ]; then
 	echo "== $N runs of ctest ${SELECT[*]} in the $SAN build $SAN_DIR"

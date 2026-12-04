@@ -32,7 +32,8 @@
 #
 # The check before a commit: builds an existing build directory (configured by build.sh) of the tree
 # this script belongs to incrementally, builds it a second time (which must find nothing to do) and
-# runs the tests (default: ctest -LE XL). One line per step, then "gate: GREEN" (exit 0) or
+# runs the tests (default: ctest -LE XL), then clang-tidy on what the branch changed since develop
+# (the driver of the test TidyClean, only where that test is registered). One line per step, then "gate: GREEN" (exit 0) or
 # "gate: RED" (exit 1); 2 when the call is wrong. A warning is red. The logs are in <build-dir>/gate/.
 # GEM_JOBS sets the number of parallel jobs (default: all cores); GEM_GATE_TESTS_ONLY=1 skips the
 # two builds (for verify.sh's repeated runs, right after a whole gate). scripts/README says more.
@@ -90,6 +91,7 @@ else
 	step rebuild $? "exit $S, $N steps that a second build must not need ($LOG/build2.log)"
 fi
 
+BUILD_RED=$RED
 if [ "$RED" != 0 ]; then
 	step ctest 1 "not run: tests of a tree that is red or did not build prove nothing"
 else
@@ -101,6 +103,29 @@ else
 	[ "$S" = 0 ] && [ "${R:-0}" = 0 ]
 	step ctest $? "ctest $*: exit $S, ${R:-0} sanitizer reports, $SUMMARY ($LOG/ctest.log)"
 	grep -E '\((Failed|Timeout|Not Run|SEGFAULT|Subprocess aborted)\)' "$LOG/ctest.log" | head -n 20
+fi
+
+# clang-tidy on the sources changed since develop and on those that include a changed file, with
+# the driver and the clang-tidy of the test TidyClean
+if [ "${GEM_GATE_TESTS_ONLY:-0}" = 1 ]; then
+	echo "tidy: skipped -- GEM_GATE_TESTS_ONLY=1, a gate of this tree has just checked it"
+elif [ "$BUILD_RED" != 0 ]; then
+	step tidy 1 "not run: the tree is red or did not build"
+elif ! (cd "$B" && "$CTEST" -N -R '^TidyClean$' | grep -q 'TidyClean$'); then
+	echo "tidy: skipped -- the test TidyClean is not registered (configure says why)"
+elif ! BASE=$(git -C "$HOME_DIR" merge-base HEAD develop 2>/dev/null \
+		|| git -C "$HOME_DIR" merge-base HEAD origin/develop 2>/dev/null); then
+	step tidy 1 "no merge base with develop or origin/develop"
+else
+	CHANGED=$( (git -C "$HOME_DIR" diff --name-only --diff-filter=d "$BASE" --
+		git -C "$HOME_DIR" ls-files --others --exclude-standard) | sed "s|^|$HOME_DIR/|" | paste -sd ';')
+	GEM_JOBS=$JOBS "$CMAKE" "-DRUN_CLANG_TIDY=$(cache GEM_RUN_CLANG_TIDY)" \
+		"-DCLANG_TIDY=$(cache GEM_CLANG_TIDY)" "-DSOURCE_DIR=$HOME_DIR/libs" "-DBUILD_DIR=$B" \
+		"-DWORK_DIR=$LOG/tidy" "-DCHANGED=$CHANGED" -P "$HOME_DIR/CMakeModules/CheckTidyClean.cmake" \
+		> "$LOG/tidy.log" 2>&1
+	S=$?
+	step tidy "$S" "$(sed -n 's/^-- \(.*translation units.*\)$/\1/p' "$LOG/tidy.log" | head -n 1) ($LOG/tidy.log)"
+	[ "$S" = 0 ] || grep -E '^  .*:[0-9]+:[0-9]+: ' "$LOG/tidy.log" | head -n 20
 fi
 
 if [ "$RED" = 0 ]; then echo "gate: GREEN"; else echo "gate: RED"; fi

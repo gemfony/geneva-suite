@@ -941,6 +941,52 @@ IF (GEM_BUILD_TESTS)
 			"GEM_CLANG_FORMAT='${GEM_CLANG_FORMAT}' is version '${_format_version}'")
 	ENDIF ()
 
+	# clang-tidy reports nothing for the sources under libs/ (CheckTidyClean.cmake). Its checks
+	# change between major versions, so the test needs the one the tree is clean with;
+	# GEM_CLANG_TIDY (genevaConfig.gcfg: CLANG_TIDY) names the binary, run-clang-tidy beside it
+	# runs it in parallel, and the compile commands must be clang's. scripts/gate.sh runs the same
+	# check on the files a branch changes.
+	SET(_tidy_major 23)
+	FIND_PROGRAM(GEM_CLANG_TIDY NAMES clang-tidy DOC "clang-tidy for the test TidyClean")
+	SET(_tidy_version "")
+	SET(_tidy_runner "")
+	IF(GEM_CLANG_TIDY)
+		EXECUTE_PROCESS(COMMAND ${GEM_CLANG_TIDY} --version OUTPUT_VARIABLE _tidy_version ERROR_QUIET)
+		STRING(REGEX MATCH "version ([0-9]+)\\." _tidy_version "${_tidy_version}")
+		SET(_tidy_version "${CMAKE_MATCH_1}")
+		GET_FILENAME_COMPONENT(_tidy_dir ${GEM_CLANG_TIDY} DIRECTORY)
+		EXECUTE_PROCESS(COMMAND ${_tidy_dir}/run-clang-tidy -h RESULT_VARIABLE _tidy_status
+			OUTPUT_QUIET ERROR_QUIET)
+		IF(_tidy_status EQUAL 0)
+			SET(_tidy_runner ${_tidy_dir}/run-clang-tidy)
+		ENDIF()
+	ENDIF()
+	SET(GEM_RUN_CLANG_TIDY "${_tidy_runner}" CACHE INTERNAL "run-clang-tidy beside GEM_CLANG_TIDY")
+	IF(_tidy_version STREQUAL _tidy_major AND _tidy_runner AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		# Compile commands for the quickstart, which is a project of its own; nothing builds this target
+		FILE(GLOB _quickstart_sources ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/*.cpp
+			${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/Tests/UnitTests/*.cpp)
+		ADD_LIBRARY(GenevaQuickstartTidy OBJECT EXCLUDE_FROM_ALL ${_quickstart_sources})
+		TARGET_LINK_LIBRARIES(GenevaQuickstartTidy PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+			$<COMPILE_ONLY:Catch2::Catch2>)
+		TARGET_INCLUDE_DIRECTORIES(GenevaQuickstartTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart)
+		SET_TARGET_PROPERTIES(GenevaQuickstartTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+		ADD_TEST(
+			NAME TidyClean
+			COMMAND ${CMAKE_COMMAND} -DRUN_CLANG_TIDY=${_tidy_runner} -DCLANG_TIDY=${GEM_CLANG_TIDY}
+				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DBUILD_DIR=${CMAKE_BINARY_DIR}
+				-DWORK_DIR=${CMAKE_BINARY_DIR}/TidyClean
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTidyClean.cmake
+		)
+		# It runs clang-tidy on every core, beside no other test
+		SET_TESTS_PROPERTIES(TidyClean PROPERTIES LABELS "conventions" RUN_SERIAL TRUE TIMEOUT 3600)
+		GEM_TEST_SIZE(TidyClean XL)
+	ELSE ()
+		MESSAGE(STATUS "TidyClean not registered: needs clang-tidy ${_tidy_major} with run-clang-tidy "
+			"beside it and a clang build, GEM_CLANG_TIDY='${GEM_CLANG_TIDY}' is version "
+			"'${_tidy_version}', run-clang-tidy '${_tidy_runner}', compiler ${CMAKE_CXX_COMPILER_ID}")
+	ENDIF ()
+
 	# The build driver reports a failed configuration by its exit status.
 	ADD_TEST(
 		NAME BuildScriptFailsWhenCMakeFails
