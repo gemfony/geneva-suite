@@ -117,6 +117,8 @@
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the counting monitor)
 
+#include "GSphereTestIndividual.hpp"
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -635,17 +637,7 @@ protected:
     }
 };
 
-/** @brief Sphere value of the best individual, also asserting the constraints held. */
-double bestSphere(const SphereOA &best) {
-    auto const v = best.parameterValues<double>();
-    double s = 0.;
-    for(double const x : v) {
-        s += x * x;
-        CHECK(x >= -5.0);
-        CHECK(x < 5.0);
-    }
-    return s;
-}
+using Gem::Geneva::Tests::bestSphere;
 
 } /* anonymous namespace */
 

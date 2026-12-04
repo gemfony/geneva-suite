@@ -41,14 +41,13 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -134,11 +133,7 @@ private:
     std::filesystem::path dir_;
 };
 
-/** @brief Slurps a whole text file into a string. */
-std::string readFile(const std::filesystem::path &p) {
-    std::ifstream in(p);
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
+using Gem::Common::loadTextDataFromFile;
 
 using Gem::Common::Testing::linesOf;
 
@@ -187,7 +182,7 @@ TEST_CASE(
     CHECK(rows[0] == "algorithm,iteration,chain_iteration,var0,fitness");
     CHECK(rows[1].starts_with("Evolutionary Algorithm,0,0,"));
 
-    const std::string content = readFile(dir / "progress.C");
+    const std::string content = loadTextDataFromFile(dir / "progress.C");
     // The 1-variable case sets this plot title, and the curve is emitted as a ROOT TGraph.
     CHECK(content.contains("Fitness as a function of a parameter value"));
     CHECK(content.contains("TGraph"));
@@ -215,7 +210,7 @@ TEST_CASE(
 
     // The columns are named after the variables; the landscape is part of the plot only.
     CHECK(linesOf(dir / "progress.csv").at(0) == "algorithm,iteration,chain_iteration,x,y,fitness");
-    const std::string content = readFile(dir / "progress.C");
+    const std::string content = loadTextDataFromFile(dir / "progress.C");
     // The axes carry the given names instead of "variable id N" ...
     CHECK(content.contains("SetTitle(\"x\")"));
     CHECK(content.contains("SetTitle(\"y\")"));
@@ -247,7 +242,7 @@ TEST_CASE(
         monitor->setStreamName("title");
         runUnder(monitor, 8, 2);
 
-        const std::string content = readFile(dir / "title.C");
+        const std::string content = loadTextDataFromFile(dir / "title.C");
         INFO("profile " << spec);
         CHECK(content.contains("n->SetTitle(\"" + label + "\");"));
         CHECK_FALSE(content.contains("TPaveLabel"));
@@ -317,7 +312,7 @@ TEST_CASE(
     const auto rows = linesOf(dir / "n_adaptions.csv");
     CHECK(rows.at(0) == "algorithm,iteration,chain_iteration,individual,n_adaptions,best_fitness");
     CHECK(rows.size() == 1 + 4 * 12);
-    const std::string content = readFile(dir / "n_adaptions.C");
+    const std::string content = loadTextDataFromFile(dir / "n_adaptions.C");
     CHECK(content.contains("Number of parameter adaptions"));
     CHECK(content.contains("TH2D"));   // the 2-d histogram
     CHECK(content.contains("TGraph")); // the fitness curve
@@ -335,7 +330,7 @@ TEST_CASE(
     runUnder(monitor);
 
     CHECK(linesOf(dir / "n_adaptions.csv").size() == 1 + 4);
-    const std::string content = readFile(dir / "n_adaptions.C");
+    const std::string content = loadTextDataFromFile(dir / "n_adaptions.C");
     // Best-only -> the n-adaptions plot is a curve (no histogram).
     CHECK(content.contains("Number of parameter adaptions"));
     CHECK(content.contains("TGraph"));
@@ -359,7 +354,7 @@ TEST_CASE(
     const auto rows = linesOf(dir / "adaptor_properties.csv");
     CHECK(rows.at(0) == "algorithm,iteration,chain_iteration,sigma,best_fitness");
     CHECK(rows.size() > 1);
-    const std::string content = readFile(dir / "adaptor_properties.C");
+    const std::string content = loadTextDataFromFile(dir / "adaptor_properties.C");
     CHECK(content.contains("Property: sigma")); // the dynamic y-axis label
     CHECK(content.contains("TH2D"));            // the property histogram
     CHECK(content.contains("TGraph"));          // the fitness curve
@@ -380,7 +375,7 @@ TEST_CASE(
     const auto rows = linesOf(dir / "processing_times.csv");
     CHECK(rows.at(0) == "algorithm,iteration,chain_iteration,individual,pre,main,post,total");
     CHECK(rows.size() == 1 + 4 * 12);
-    const std::string content = readFile(dir / "processing_times.C");
+    const std::string content = loadTextDataFromFile(dir / "processing_times.C");
     CHECK(content.contains("TH1D"));
     CHECK(content.contains("Pre-processing time [s]"));
     CHECK(content.contains("TH2D"));

@@ -46,6 +46,7 @@
 #include "common/GParserBuilder.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
@@ -71,14 +72,7 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 namespace {
 
-/** A fresh path below this process's scratch directory */
-std::filesystem::path scratch(const std::string &tag) {
-    auto base = Gem::Common::Testing::processScratchPath("gem_setting_descriptions_tests");
-    std::filesystem::create_directories(base);
-    auto path = base / (tag + ".json");
-    std::filesystem::remove(path);
-    return path;
-}
+using Gem::Common::Testing::scratchPath;
 
 /** Adds every comment line below @p node that ends in a ';' to @p found, as "file: key: line" */
 void collectLines(
@@ -110,7 +104,7 @@ void checkWritten(
     const std::string &tag,
     std::vector<std::string> &found
 ) {
-    const auto path = scratch(tag);
+    const auto path = scratchPath(tag + ".json");
     gpb.writeConfigFile(path, "", true);
     collectLines(Gem::Common::parseJsonFile(path), tag, found);
 }
@@ -165,7 +159,7 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
             );
         REQUIRE(factory != nullptr);
         auto copy = factory->clone();
-        const auto path = scratch(provider->getMnemonic());
+        const auto path = scratchPath(provider->getMnemonic() + ".json");
         copy->setConfigFile(path.string());
         copy->writeConfigFile("");
         collectLines(Gem::Common::parseJsonFile(path), provider->getMnemonic(), found);
