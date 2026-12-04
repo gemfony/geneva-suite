@@ -54,7 +54,7 @@
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GBaseClientT;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GSubmissionPolicy;
@@ -198,7 +198,7 @@ TEST_CASE(
     std::vector<item_ptr> items;
     items.reserve(N_ITEMS);
     for(std::size_t i = 0; i < N_ITEMS; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(i, fault_mode::NONE));
+        items.push_back(std::make_unique<GFaultyContainer>(i, FaultMode::NONE));
     }
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
@@ -217,7 +217,7 @@ TEST_CASE(
     CHECK(returned.load() == N_CLIENTS);
     CHECK_FALSE(any_threw.load());
 
-    for(auto &client : clients) {
+    for(const auto &client : clients) {
         client->flagCloseRequested(); // ends a client that is still running, so the test can finish
     }
 }
@@ -266,7 +266,7 @@ TEST_CASE(
         for(std::size_t i = 0; i < N_ITEMS; ++i) {
             const bool fails = with_failures && i % 4 == 0;
             items.push_back(
-                std::make_unique<GFaultyContainer>(fails ? FAILING_FROM + i : i, fault_mode::NONE)
+                std::make_unique<GFaultyContainer>(fails ? FAILING_FROM + i : i, FaultMode::NONE)
             );
         }
         return items;
@@ -312,7 +312,7 @@ TEST_CASE(
     CHECK(returned.load() == N_CLIENTS);
     CHECK_FALSE(any_threw.load());
 
-    for(auto &client : clients) {
+    for(const auto &client : clients) {
         client->flagCloseRequested(); // ends a client that is still running, so the test can finish
     }
 }

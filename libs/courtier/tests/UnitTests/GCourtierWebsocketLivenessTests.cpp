@@ -74,10 +74,10 @@
 namespace {
 /// As many check-ins of a GSimpleContainer throw as this says (see the seam below).
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<int> checkInsToFail{0};
+std::atomic<int> check_ins_to_fail{0};
 /// Whether such a check-in throws a std::exception (true) or an int, which is not one
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<bool> checkInsThrowStandard{true};
+std::atomic<bool> check_ins_throw_standard{true};
 
 /** @brief Which of the four codec runs of an item's round trip is slow (see GSlowCodecItem). */
 enum class CodecRun : int {
@@ -89,9 +89,9 @@ enum class CodecRun : int {
 };
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<CodecRun> slowRun{CodecRun::NONE}; ///< The run of every item that takes SLOW_CODEC
-std::atomic<int> slowRunsDone{0};              ///< How many slow runs have happened
-std::atomic<int> evaluations{0};               ///< How many items have been evaluated
+std::atomic<CodecRun> slow_run{CodecRun::NONE}; ///< The run of every item that takes SLOW_CODEC
+std::atomic<int> slow_runs_done{0};             ///< How many slow runs have happened
+std::atomic<int> evaluations{0};                ///< How many items have been evaluated
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
@@ -124,8 +124,8 @@ class GSlowCodecItem final : public Gem::Courtier::GProcessingContainerT<GSlowCo
         else {
             run = back ? CodecRun::SERVER_DECODES : CodecRun::CLIENT_DECODES;
         }
-        if(run == slowRun.load()) {
-            slowRunsDone.fetch_add(1);
+        if(run == slow_run.load()) {
+            slow_runs_done.fetch_add(1);
             std::this_thread::sleep_for(SLOW_CODEC);
         }
     }
@@ -176,11 +176,11 @@ struct GWireProtocolT<GSimpleContainer> {
         [[maybe_unused]] const payload_type *payload,
         const GSimpleContainer *item
     ) {
-        int left = checkInsToFail.load();
-        while(left > 0 && not checkInsToFail.compare_exchange_weak(left, left - 1)) {
+        int left = check_ins_to_fail.load();
+        while(left > 0 && not check_ins_to_fail.compare_exchange_weak(left, left - 1)) {
         }
         if(left > 0) {
-            if(checkInsThrowStandard.load()) {
+            if(check_ins_throw_standard.load()) {
                 throw std::runtime_error("this test makes the check-in fail");
             }
             throw 42; // NOLINT(bugprone-std-exception-baseclass) -- not a std::exception, on purpose
@@ -193,7 +193,7 @@ struct GWireProtocolT<GSimpleContainer> {
 } /* namespace Gem::Courtier */
 
 using boost::asio::ip::tcp;
-using Gem::Courtier::fault_mode;
+using Gem::Courtier::FaultMode;
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
@@ -295,15 +295,15 @@ TEST_CASE(
     CHECK(eventually([&] { return consumer->getNActiveSessions() == 0; }));
 
     // The server must be able to serve a real client now.
-    auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
 
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(8);
     for(std::size_t i = 0; i < 8; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(i, fault_mode::NONE));
+        items.push_back(std::make_unique<GFaultyContainer>(i, FaultMode::NONE));
     }
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -331,7 +331,7 @@ TEST_CASE(
     tcp::acceptor acceptor(server_ctx, tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
     const unsigned short port = acceptor.local_endpoint().port();
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    const std::jthread server_thread([&acceptor, held = release]() {
+    const std::jthread server_thread([&acceptor, held = release] {
         boost::system::error_code ec;
         Websocket::stream<tcp::socket> ws(acceptor.accept(ec));
         std::ignore = acceptor.close(ec);
@@ -342,10 +342,10 @@ TEST_CASE(
     });
 
     // What the client logs goes here for the duration of this test.
-    auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
-    auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
+    const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
@@ -396,14 +396,14 @@ TEST_CASE(
     "courtier(websocket): an evaluation much longer than the idle limit keeps its connection",
     "[courtier][websocket][liveness][net]"
 ) {
-    auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
-    auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
+    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
 
     // Five seconds of evaluation against an idle limit of two: the client's io thread answers the
     // server's pings while the item is computed elsewhere, so the connection never looks idle.
     std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.push_back(std::make_unique<GFaultyContainer>(0, fault_mode::SLEEP, /*sleep_ms=*/5000));
+    items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::SLEEP, /*sleep_ms=*/5000));
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
         GSubmissionPolicy::full_success_or_fatal()
@@ -423,12 +423,12 @@ TEST_CASE(
         3'000'000; // 24 MB of payload; Beast's own default limit is 16 MiB
 
     auto consumer = startedServer<GRandomNumberContainer>(/*n_threads=*/2);
-    auto client = matchingClient<GRandomNumberContainer>(consumer->getPort());
+    const auto client = matchingClient<GRandomNumberContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
 
     std::vector<std::unique_ptr<GRandomNumberContainer>> items;
     items.push_back(std::make_unique<GRandomNumberContainer>(N_DOUBLES));
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -478,7 +478,7 @@ std::future<void> tolerantBatch(
     return std::async(std::launch::async, [consumer, &items] {
         auto policy = GSubmissionPolicy::clone_on_partial_return();
         policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99, fault_mode::NONE);
+        auto clone_template = std::make_unique<GFaultyContainer>(99, FaultMode::NONE);
         clone_template->markAsProcessedWith({true});
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -499,9 +499,9 @@ TEST_CASE(
     "courtier(websocket): a result whose payload cannot be read fails its item",
     "[courtier][websocket][liveness][net]"
 ) {
-    auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
+    const auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
     std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.push_back(std::make_unique<GFaultyContainer>(0, fault_mode::NONE));
+    items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::NONE));
     auto batch = tolerantBatch(consumer, items);
 
     HandDrivenPeer peer(consumer->getPort());
@@ -537,8 +537,8 @@ TEST_CASE(
 ) {
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
     std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.push_back(std::make_unique<GFaultyContainer>(0, fault_mode::NONE));
-    auto batch = std::async(std::launch::async, [&] {
+    items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::NONE));
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -566,7 +566,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return consumer->requeuedCount() == 1; }));   // the item is back
 
     // Another client can now evaluate the item.
-    auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
     CHECK(done);
@@ -623,9 +623,9 @@ TEST_CASE(
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(PULLS);
     for(std::size_t i = 0; i < PULLS; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(i, fault_mode::NONE));
+        items.push_back(std::make_unique<GFaultyContainer>(i, FaultMode::NONE));
     }
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -687,14 +687,14 @@ TEST_CASE(
     REQUIRE(eventually([&] { return consumer->parkedCount() == 1; }));
 
     // Behind it, a client that works.
-    auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
     REQUIRE(eventually([&] { return consumer->parkedCount() == 2; }));
 
     // One item: one wake-up, for the caller that has waited longest -- the dead one.
     std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.push_back(std::make_unique<GFaultyContainer>(0, fault_mode::NONE));
-    auto batch = std::async(std::launch::async, [&] {
+    items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::NONE));
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -723,16 +723,16 @@ TEST_CASE(
 ) {
     const bool standard = GENERATE(true, false);
     INFO((standard ? "the seam throws a std::exception" : "the seam throws an int"));
-    checkInsThrowStandard.store(standard);
+    check_ins_throw_standard.store(standard);
     auto consumer = startedServer<GSimpleContainer>(/*n_threads=*/2);
-    auto client = matchingClient<GSimpleContainer>(consumer->getPort());
+    const auto client = matchingClient<GSimpleContainer>(consumer->getPort());
     const std::jthread client_thread([client] { client->run(); });
 
-    checkInsToFail.store(1); // the first result that comes back
+    check_ins_to_fail.store(1); // the first result that comes back
     std::vector<std::unique_ptr<GSimpleContainer>> items;
     items.push_back(std::make_unique<GSimpleContainer>(0));
     items.push_back(std::make_unique<GSimpleContainer>(1));
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GSimpleContainer>>(items.data(), items.size()),
             GSubmissionPolicy::clone_on_partial_return()
@@ -745,7 +745,7 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    CHECK(checkInsToFail.load() == 0);          // the failure did happen
+    CHECK(check_ins_to_fail.load() == 0);       // the failure did happen
     CHECK(consumer->requeuedCount() == 0);      // the failed slot was not handed out again
     CHECK(items.front()->is_processed());       // both slots are filled, the failed one from the
     CHECK(items.back()->is_processed());        // one that succeeded
@@ -763,9 +763,9 @@ namespace {
 
 /** @brief One case of slow codec work: which run is slow, and the shape of the server. */
 struct SlowCodecCase {
-    CodecRun run;              ///< The codec run of every item that is slow
-    std::size_t serverThreads; ///< The server's io threads (nThreads)
-    std::size_t clients;       ///< How many clients take part, each with its own connection
+    CodecRun run;               ///< The codec run of every item that is slow
+    std::size_t server_threads; ///< The server's io threads (nThreads)
+    std::size_t clients;        ///< How many clients take part, each with its own connection
 };
 
 /**
@@ -774,13 +774,13 @@ struct SlowCodecCase {
  */
 // NOLINTNEXTLINE(readability-function-size) -- one linear scenario; the count comes from the assertion macros
 void runSlowCodecCase(const SlowCodecCase &c) {
-    slowRun.store(c.run);
-    slowRunsDone.store(0);
+    slow_run.store(c.run);
+    slow_runs_done.store(0);
     evaluations.store(0);
-    auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
-    auto consumer = startedServer<GSlowCodecItem>(c.serverThreads);
+    auto consumer = startedServer<GSlowCodecItem>(c.server_threads);
     std::vector<std::shared_ptr<GWebsocketClientT<GSlowCodecItem>>> clients;
     std::vector<std::jthread> client_threads;
     clients.reserve(c.clients);
@@ -796,7 +796,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     for(std::size_t i = 0; i < c.clients; ++i) {
         items.push_back(std::make_unique<GSlowCodecItem>(i));
     }
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GSlowCodecItem>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
@@ -813,7 +813,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
         batch.wait();
     }
 
-    CHECK(slowRunsDone.load() >= 1); // the case did exercise the slow run
+    CHECK(slow_runs_done.load() >= 1); // the case did exercise the slow run
     for(const auto &item : items) {
         CHECK(item->is_processed());
     }
@@ -825,9 +825,9 @@ void runSlowCodecCase(const SlowCodecCase &c) {
         CHECK(client->losses() == 0); // not even one that the client made good by connecting again
     }
 
-    slowRun.store(CodecRun::NONE);
+    slow_run.store(CodecRun::NONE);
     GEM_LOGGER.resetLogTargets();
-    for(auto &client : clients) {
+    for(const auto &client : clients) {
         client->flagCloseRequested();
     }
 }
@@ -838,42 +838,42 @@ TEST_CASE(
     "courtier(websocket): a server that encodes a work item slowly keeps its client",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .serverThreads = 2, .clients = 1});
+    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .server_threads = 2, .clients = 1});
 }
 
 TEST_CASE(
     "courtier(websocket): a client that decodes a work item slowly keeps its server",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::CLIENT_DECODES, .serverThreads = 2, .clients = 1});
+    runSlowCodecCase({.run = CodecRun::CLIENT_DECODES, .server_threads = 2, .clients = 1});
 }
 
 TEST_CASE(
     "courtier(websocket): a client that encodes its result slowly keeps its server",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::CLIENT_ENCODES, .serverThreads = 2, .clients = 1});
+    runSlowCodecCase({.run = CodecRun::CLIENT_ENCODES, .server_threads = 2, .clients = 1});
 }
 
 TEST_CASE(
     "courtier(websocket): a server that decodes a result slowly keeps its client",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::SERVER_DECODES, .serverThreads = 2, .clients = 1});
+    runSlowCodecCase({.run = CodecRun::SERVER_DECODES, .server_threads = 2, .clients = 1});
 }
 
 TEST_CASE(
     "courtier(websocket): a server with one io thread that encodes slowly keeps all its clients",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .serverThreads = 1, .clients = 2});
+    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .server_threads = 1, .clients = 2});
 }
 
 TEST_CASE(
     "courtier(websocket): more sessions encode slowly than the server has io threads",
     "[courtier][websocket][liveness][net][slowcodec]"
 ) {
-    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .serverThreads = 2, .clients = 3});
+    runSlowCodecCase({.run = CodecRun::SERVER_ENCODES, .server_threads = 2, .clients = 3});
 }
 
 /******************************************************************************/
@@ -886,7 +886,7 @@ TEST_CASE(
 ) {
     auto consumer = startedServer<GRandomNumberContainer>(/*n_threads=*/2);
     Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
-    auto client = matchingClient<GRandomNumberContainer>(relay.port());
+    const auto client = matchingClient<GRandomNumberContainer>(relay.port());
     std::atomic<int> n_evaluated{0};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     client->setItemProcessor([&n_evaluated, release](GRandomNumberContainer &item) {
@@ -898,14 +898,14 @@ TEST_CASE(
 
     std::vector<std::unique_ptr<GRandomNumberContainer>> items;
     items.push_back(std::make_unique<GRandomNumberContainer>(100'000)); // a RETURN of about 800 kB
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()
         );
     });
     REQUIRE(eventually([&] { return n_evaluated.load() == 1; }));
-    relay.cutAfter(Gem::Courtier::Tests::relayDirection::TO_SERVER, 400'000);
+    relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 400'000);
     release->count_down();
 
     const bool done = batch.wait_for(2 * PATIENCE) == std::future_status::ready;
@@ -927,7 +927,7 @@ TEST_CASE(
 ) {
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
     Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
-    auto client = matchingClient<GFaultyContainer>(relay.port());
+    const auto client = matchingClient<GFaultyContainer>(relay.port());
     const std::jthread client_thread([client] { client->run(); });
     const ClosesAtEnd close_at_end(client); // also when a REQUIRE below fails
     REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; })); // it has asked
@@ -939,9 +939,9 @@ TEST_CASE(
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(3);
     for(std::size_t i = 0; i < 3; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(i, fault_mode::NONE));
+        items.push_back(std::make_unique<GFaultyContainer>(i, FaultMode::NONE));
     }
-    auto batch = std::async(std::launch::async, [&] {
+    const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
             GSubmissionPolicy::full_success_or_fatal()

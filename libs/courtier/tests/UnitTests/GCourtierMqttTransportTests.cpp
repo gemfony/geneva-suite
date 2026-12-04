@@ -94,12 +94,12 @@ struct Ended {
  * @return The handlers and the future of the end
  */
 std::pair<GPeerHandlers, std::future<Ended>> endWatch() {
-    auto promise = std::make_shared<std::promise<Ended>>();
+    const auto promise = std::make_shared<std::promise<Ended>>();
     auto future = promise->get_future();
     return {
         GPeerHandlers{
             .onOpen = [] {},
-            .onMessage = [](std::string &&) {},
+            .onMessage = [](const std::string &) {},
             .onClosed =
                 [promise](GPeerEnd end, GPeerClose how, std::string_view detail) {
                     promise->set_value(
@@ -171,15 +171,15 @@ TEST_CASE(
     REQUIRE(client_end);
     REQUIRE(error.empty());
     REQUIRE(eventually([&] { return server.nPeers() == 1; }));
-    auto server_end = server.peer(0);
+    const auto server_end = server.peer(0);
     CHECK(client_end->maxMessageBytes() > 1'000'000);
     CHECK(client_end->maxMessageBytes() < 2'000'000);
     CHECK(server_end->maxMessageBytes() > 1'000'000);
 
     auto client_role = makeRole();
     auto server_role = makeRole();
-    server_role->whenOpen = [](Role &role) { role.send("hello"); };
-    client_role->whenOpen = [](Role &role) {
+    server_role->when_open = [](Role &role) { role.send("hello"); };
+    client_role->when_open = [](Role &role) {
         for(int i = 0; i < N_MESSAGES; ++i) {
             role.send(std::to_string(i));
         }
@@ -225,7 +225,7 @@ TEST_CASE(
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
     REQUIRE(client_end);
     REQUIRE(eventually([&] { return server.nPeers() == 1; }));
-    auto server_end = server.peer(0);
+    const auto server_end = server.peer(0);
     auto client_role = makeRole();
     auto server_role = makeRole();
     server_role->start(server_end);
@@ -283,7 +283,7 @@ TEST_CASE("MQTT transport: a connection costs its ends a few megabytes", "[court
         roles.back()->start(server.peer(i));
     }
     const std::size_t after = residentKiB();
-    CHECK(after < before + 64 * 1024);
+    CHECK(after < before + 64UZ * 1024UZ);
 
     for(const auto &role : roles) {
         role->close(GPeerClose::NORMAL);
@@ -319,14 +319,14 @@ TEST_CASE(
     catch(const Gem::Common::gem_exception &e) {
         refusal = e.what();
     }
-    CHECK(refusal.find(where) != std::string::npos);
+    CHECK(refusal.contains(where));
 
     JoinableIo client_io(1);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
     CHECK_FALSE(client_end);
-    CHECK(error.find(where) != std::string::npos);
+    CHECK(error.contains(where));
 }
 
 /******************************************************************************/
@@ -355,7 +355,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return server.nPeers() == 1; }));
     auto server_role = makeRole();
     auto client_role = makeRole();
-    server_role->whenOpen = [](Role &role) { role.send("hello"); };
+    server_role->when_open = [](Role &role) { role.send("hello"); };
     server_role->start(server.peer(0));
     client_role->start(client_end);
     REQUIRE(eventually([&] { return client_role->events().size() == 2; }));
@@ -414,8 +414,8 @@ TEST_CASE(
     REQUIRE(client_ended.wait_for(10s) == std::future_status::ready);
     const Ended client = client_ended.get();
     CHECK(Gem::Common::enumName(client.end) == "FAILED");
-    CHECK(client.detail.find(std::to_string(limit + 1) + " bytes") != std::string::npos);
-    CHECK(client.detail.find(std::to_string(limit) + " bytes") != std::string::npos);
+    CHECK(client.detail.contains(std::to_string(limit + 1) + " bytes"));
+    CHECK(client.detail.contains(std::to_string(limit) + " bytes"));
 
     REQUIRE(eventually([&] { return server_role->nClosed() == 1; }));
     CHECK(

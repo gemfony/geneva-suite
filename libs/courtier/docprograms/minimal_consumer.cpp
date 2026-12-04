@@ -80,6 +80,7 @@ protected:
 
 int main() {
     std::vector<GSerialDocConsumer::item_ptr> batch;
+    batch.reserve(8);
     for(std::size_t i = 0; i < 8; ++i) {
         batch.push_back(std::make_unique<GSimpleContainer>(i));
     }

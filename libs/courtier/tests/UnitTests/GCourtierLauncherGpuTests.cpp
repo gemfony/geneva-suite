@@ -63,7 +63,7 @@ template <typename item_type>
 class GIdleMarshaller final
   : public GGPUEvaluableI<item_type, double>
   , public GGPUMarshallerHandle {
-    using item_ptr = typename GGPUEvaluableI<item_type, double>::item_ptr;
+    using item_ptr = GGPUEvaluableI<item_type, double>::item_ptr;
 
 public:
     [[nodiscard]] GPUScalarKind scalarKind() const override {
@@ -105,6 +105,7 @@ private:
 std::string runGpu(bool &prepared) {
     std::vector<std::string> words{"GCourtierLauncherGpuTests", "--consumer", "gpu"};
     std::vector<char *> argv;
+    argv.reserve(words.size());
     for(auto &w : words) {
         argv.push_back(w.data());
     }
@@ -131,25 +132,19 @@ std::string runGpu(bool &prepared) {
 } // namespace
 
 TEST_CASE("Launcher: the GPU consumer needs a marshaller for the item type", "[launcher][gpu]") {
-    auto store = marshallerProviderStore();
+    const auto store = marshallerProviderStore();
     store->remove("cuda");
     bool prepared = false;
 
     // None registered
     std::string msg = runGpu(prepared);
-    CHECK(
-        msg.find("no GPU marshaller is registered for the device target \"cuda\"") !=
-        std::string::npos
-    );
+    CHECK(msg.contains("no GPU marshaller is registered for the device target \"cuda\""));
     CHECK_FALSE(prepared);
 
     // One for another item type
     REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProvider<GFaultyContainer>>()));
     msg = runGpu(prepared);
-    CHECK(
-        msg.find("is not one for the item type Gem::Courtier::GSimpleContainer") !=
-        std::string::npos
-    );
+    CHECK(msg.contains("is not one for the item type Gem::Courtier::GSimpleContainer"));
     CHECK_FALSE(prepared);
 
     // One for the item type: the program starts

@@ -47,7 +47,7 @@
 #include "weft/GJsonArchive.hpp"
 
 // Pretend this namespace belongs to a third-party library we cannot edit.
-namespace vendor {
+namespace Vendor {
 
 struct Vec3 {
     double x = 0.0, y = 0.0, z = 0.0;
@@ -75,12 +75,16 @@ void gem_archive_serialize(archive_type &ar, Trajectory &t) {
     ar &Gem::Weft::make_nvp("points", t.points); // std::vector<Vec3> composes automatically
 }
 
-} // namespace vendor
+} // namespace Vendor
 
 int main() {
-    const vendor::Trajectory original{
+    const Vendor::Trajectory original{
         .name = "orbit",
-        .points = {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {-1.0, 0.0, 0.5}}
+        .points = {
+            {.x = 1.0, .y = 0.0, .z = 0.0},
+            {.x = 0.0, .y = 1.0, .z = 0.0},
+            {.x = -1.0, .y = 0.0, .z = 0.5}
+        }
     };
 
     // Binary round trip.
@@ -90,7 +94,7 @@ int main() {
         oa & original;
         bytes = oa.str();
     }
-    vendor::Trajectory from_binary;
+    Vendor::Trajectory from_binary;
     {
         Gem::Weft::GBinaryIArchive ia(bytes);
         ia & from_binary;
@@ -107,7 +111,7 @@ int main() {
         oa & original;
         text = oa.str();
     }
-    vendor::Trajectory from_json;
+    Vendor::Trajectory from_json;
     {
         Gem::Weft::GJsonIArchive ia(text);
         ia & from_json;

@@ -1009,7 +1009,7 @@ int releaseDuringRoundScenario(Report &report) {
  * --update_configs (entry ...Refresh, no launcher): the cascade makes no MPI call, the callable
  * writes the configuration file with its default, and the functions of the rounds throw.
  */
-int refreshScenario(Report &report, int argc, char **argv) {
+int refreshScenario(Report &report, int argc, char *const *argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
         report.fail("the scenario must be started with --update_configs");
         return report.failures();
@@ -1141,7 +1141,7 @@ enum class Refusal {
 int refusedConfigScenario(Report &report, Refusal refusal) {
     std::string text;
     try {
-        const Courtier::GMPICascade cascade([refusal]() -> Courtier::GMPICascadeConfig {
+        const Courtier::GMPICascade cascade([refusal] -> Courtier::GMPICascadeConfig {
             switch(refusal) {
             case Refusal::RANK0_THROWS:
                 throw std::runtime_error("the configuration of rank 0 failed on purpose");
@@ -1586,7 +1586,7 @@ int configFileScenario(Report &report) {
 /** @brief What runOverWebsocket() saw */
 struct WebsocketRun {
     std::ptrdiff_t processed = 0; ///< The items that came back processed
-    bool clientThrew = false;     ///< Whether the client's run() threw
+    bool client_threw = false;    ///< Whether the client's run() threw
 };
 
 /**
@@ -1611,7 +1611,7 @@ WebsocketRun runOverWebsocket(
         .clientPrefetchDepth = 2,
         .clientParallelEvaluations = 2,
     };
-    auto consumer =
+    const auto consumer =
         std::make_shared<Courtier::GWebsocketConsumerT<Courtier::GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->getPort();
@@ -1657,7 +1657,7 @@ WebsocketRun runOverWebsocket(
     consumer->stopServer();
     const auto processed =
         std::ranges::count_if(items, [](const auto &item) { return item && item->is_processed(); });
-    return WebsocketRun{.processed = processed, .clientThrew = client_threw.load()};
+    return WebsocketRun{.processed = processed, .client_threw = client_threw.load()};
 }
 
 /**
@@ -1717,14 +1717,14 @@ int websocketScenario(Report &report, bool confirm) {
     report.expectThrow("round() after release()", "release()", [&] {
         std::ignore = cascade.round(NOTHING);
     });
-    report.check(not run.clientThrew, "the client's run threw");
+    report.check(not run.client_threw, "the client's run threw");
     std::println("lead led {} rounds", led.load());
     return report.failures();
 }
 
 /** @brief What runAsMpiClient() saw */
 struct MpiClientRun {
-    bool clientThrew = false; ///< Whether the client's run() threw
+    bool client_threw = false; ///< Whether the client's run() threw
 };
 
 /**
@@ -1778,7 +1778,7 @@ MpiClientRun runAsMpiClient(
         }
     }
     cascade.release();
-    return MpiClientRun{.clientThrew = client_threw.load()};
+    return MpiClientRun{.client_threw = client_threw.load()};
 }
 
 /**
@@ -1863,7 +1863,7 @@ int mpiConsumerScenario(Report &report, bool confirm) {
         );
         return report.failures();
     }
-    report.check(not run.clientThrew, "the client's run threw");
+    report.check(not run.client_threw, "the client's run threw");
     std::println("lead led {} rounds", led.load());
     return report.failures();
 }
@@ -1900,7 +1900,9 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
         cascade.requireRole(Courtier::mpiProcessRole());
         if(cascade.role() == processRole::SUBMITTER) {
             if(consumer_first) {
-                // Declared after the cascade: it goes before the cascade frees its communicators
+                // Declared after the cascade: it goes before the cascade frees its communicators.
+                // It is built only to exist when the failure is thrown, and is never read.
+                // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
                 const auto consumer =
                     std::make_shared<Courtier::GMPIConsumerT<Courtier::GFaultyContainer>>(
                         Courtier::mpiEnvironment()
@@ -1911,7 +1913,7 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
         }
         std::atomic<int> led{0};
         const MpiClientRun run = runAsMpiClient(cascade, 1, led, report);
-        report.check(not run.clientThrew, "the client's run threw");
+        report.check(not run.client_threw, "the client's run threw");
         report.check(led.load() == 0, std::format("the lead led {} rounds, not 0", led.load()));
         std::println("lead led {} rounds", led.load());
         return report.failures();
@@ -2042,7 +2044,7 @@ int submitterAbortsScenario(Report &report, bool twice) {
     }
     std::atomic<int> led{0};
     const MpiClientRun run = runAsMpiClient(cascade, 1, led, report);
-    report.fail("the lead's client returned (threw: {}): the job was not ended", run.clientThrew);
+    report.fail("the lead's client returned (threw: {}): the job was not ended", run.client_threw);
     return report.failures();
 }
 
@@ -2050,7 +2052,7 @@ int submitterAbortsScenario(Report &report, bool twice) {
  * abortJob() without MPI (entry ...AbortWithoutMpi, no launcher, --update_configs): the cascade
  * makes no MPI call, and abortJob() ends the process with the code.
  */
-int abortWithoutMpiScenario(Report &report, int argc, char **argv) {
+int abortWithoutMpiScenario(Report &report, int argc, char *const *argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
         report.fail("the scenario must be started with --update_configs");
         return report.failures();
@@ -2100,7 +2102,7 @@ int emptyRoundScenario(Report &report) {
 }
 
 /** @brief Runs the scenario @p name @return The number of failures */
-int runScenario(Report &report, std::string_view name, int argc, char **argv) {
+int runScenario(Report &report, std::string_view name, int argc, char *const *argv) {
     using enum GMPICascadeLayout;
     using scenario_type = std::function<int(Report &)>;
     const std::vector<std::pair<std::string_view, scenario_type>> scenarios{

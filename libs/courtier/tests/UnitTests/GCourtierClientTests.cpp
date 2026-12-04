@@ -67,12 +67,12 @@ TEST_CASE(
     "courtier(client): processWorkFrame returns an item that cannot be processed flagged",
     "[courtier][client]"
 ) {
-    using Gem::Courtier::fault_mode;
+    using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
     using Gem::Courtier::processingStatus;
 
     SECTION("an item that was already processed comes back with an error") {
-        auto item = std::make_unique<GFaultyContainer>(0, fault_mode::NONE);
+        auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
         item->set_processing_status(processingStatus::DO_PROCESS);
         item->process();
         REQUIRE(item->is_processed());
@@ -81,14 +81,11 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
         REQUIRE(frame.item() != nullptr);
         CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
-        CHECK(
-            frame.item()->getStoredErrorDescriptions().find("could not be processed") !=
-            std::string::npos
-        );
+        CHECK(frame.item()->getStoredErrorDescriptions().contains("could not be processed"));
     }
 
     SECTION("an item that already reports an error keeps it") {
-        auto item = std::make_unique<GFaultyContainer>(0, fault_mode::THROW_PROCESSING);
+        auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
         item->set_processing_status(processingStatus::DO_PROCESS);
         CHECK_THROWS(item->process()); // the user's code fails: EXCEPTION_CAUGHT
         REQUIRE(item->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
@@ -115,7 +112,7 @@ TEST_CASE(
     "courtier(client): processWorkFrame applies an item processor to a due item",
     "[courtier][client]"
 ) {
-    using Gem::Courtier::fault_mode;
+    using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
     using Gem::Courtier::GItemProcessorT;
     using Gem::Courtier::processingStatus;
@@ -128,7 +125,7 @@ TEST_CASE(
     }};
 
     const auto due_frame = [] {
-        auto item = std::make_unique<GFaultyContainer>(0, fault_mode::NONE);
+        auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
         item->set_processing_status(processingStatus::DO_PROCESS);
         return GCommandContainerT<GFaultyContainer>{GFrameKind::WORK, std::move(item)};
     };
@@ -173,7 +170,7 @@ TEST_CASE(
     }
 
     SECTION("an item that is not due does not reach the processor") {
-        auto item = std::make_unique<GFaultyContainer>(0, fault_mode::NONE);
+        auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
         item->set_processing_status(processingStatus::DO_PROCESS);
         item->process();
         REQUIRE(item->is_processed());
@@ -279,7 +276,7 @@ TEST_CASE(
     "courtier(client): a work item whose processing fails is reported once by the worker",
     "[courtier][client][error-report]"
 ) {
-    using Gem::Courtier::fault_mode;
+    using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
     using Gem::Courtier::processingStatus;
 
@@ -287,7 +284,7 @@ TEST_CASE(
     const auto log = std::make_shared<Gem::Courtier::Tests::CapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
-    auto item = std::make_unique<GFaultyContainer>(0, fault_mode::THROW_PROCESSING);
+    auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
     item->set_processing_status(processingStatus::DO_PROCESS);
     GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
     CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
@@ -302,7 +299,7 @@ TEST_CASE(
     "courtier(client): a work item that fails in a local consumer is reported once per attempt",
     "[courtier][client][error-report]"
 ) {
-    using Gem::Courtier::fault_mode;
+    using Gem::Courtier::FaultMode;
     using Gem::Courtier::GStdThreadConsumerConfig;
     using Gem::Courtier::GStdThreadConsumerT;
     using Gem::Courtier::GSubmissionPolicy;
@@ -312,11 +309,12 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(log);
 
     std::vector<std::unique_ptr<GFaultyContainer>> batch;
+    batch.reserve(4);
     for(std::size_t i = 0; i < 4; ++i) {
         batch.push_back(
             std::make_unique<GFaultyContainer>(
                 i,
-                i == 2 ? fault_mode::THROW_PROCESSING : fault_mode::NONE
+                i == 2 ? FaultMode::THROW_PROCESSING : FaultMode::NONE
             )
         );
     }

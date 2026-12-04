@@ -229,7 +229,7 @@ TEST_CASE(
 ) {
     SECTION("one thread") {
         ThreadProbe::Seen seen;
-        auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>(
+        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>(
             GStdThreadConsumerConfig{.nThreads = 1}
         );
         CHECK(runBatch(*consumer, seen, 16) == 16);
@@ -240,7 +240,7 @@ TEST_CASE(
 
     SECTION("built without arguments") {
         ThreadProbe::Seen seen;
-        auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>();
+        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>();
         CHECK(runBatch(*consumer, seen, 16) == 16);
         CHECK_FALSE(seen.ids.empty());
     }
@@ -370,7 +370,7 @@ TEST_CASE(
     SECTION("a file that cannot be parsed is refused") {
         const auto file = dir / "broken.json";
         std::ofstream(file) << "{ this is not JSON";
-        Gem::Courtier::GMPICascadeConfig config;
+        const Gem::Courtier::GMPICascadeConfig config;
         CHECK_THROWS_AS(
             (void)Gem::Common::readSettings(file.string(), config),
             Gem::Common::gem_exception

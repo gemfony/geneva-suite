@@ -82,16 +82,16 @@ namespace Gem::Courtier::Tests {
 /** @brief What a test can make one end of an in-process connection do wrong. */
 struct GInProcessFaults {
     /// Messages that arrive at this end after this many have been delivered are lost
-    std::size_t deliverAtMost = std::numeric_limits<std::size_t>::max();
+    std::size_t deliver_at_most = std::numeric_limits<std::size_t>::max();
     /// true: a close that arrives at this end is lost (not reported)
-    bool ignoreClose = false;
+    bool ignore_close = false;
     /// true: start() fails; onClosed (FAILED) is reported, onOpen never
-    bool failStart = false;
+    bool fail_start = false;
     /**
      * The longest message this end carries (maxMessageBytes()); a longer one handed to send()
      * ends the connection as FAILED, as with the MPI transport
      */
-    std::size_t maxMessageBytes = std::numeric_limits<std::size_t>::max();
+    std::size_t max_message_bytes = std::numeric_limits<std::size_t>::max();
 };
 
 /******************************************************************************/
@@ -153,7 +153,7 @@ public:
         link->ends = {first.get(), second.get()};
         first->link_ = link;
         first->side_ = 0;
-        second->link_ = link;
+        second->link_ = std::move(link);
         second->side_ = 1;
         return {std::move(first), std::move(second)};
     }
@@ -196,7 +196,7 @@ public:
                 continue;
             }
             boost::asio::post(end->strand_, [weak = end->weak_from_this()] {
-                if(auto alive = weak.lock()) {
+                if(const auto alive = weak.lock()) {
                     alive->finish_(GPeerEnd::FAILED, GPeerClose::NORMAL, "the connection was cut");
                 }
             });
@@ -230,9 +230,9 @@ public:
     void start(Gem::Courtier::Consumers::GPeerHandlers handlers) override {
         boost::asio::post(
             strand_,
-            [self = this->shared_from_this(), handlers = std::move(handlers)]() mutable {
+            [self = this->shared_from_this(), handlers = std::move(handlers)] mutable {
                 self->handlers_ = std::move(handlers);
-                if(self->state_ == state::ENDED) {
+                if(self->state_ == State::ENDED) {
                     // Aborted before this ran: it does not open; the role hears the end now.
                     auto ended = std::move(self->handlers_);
                     self->handlers_ = Gem::Courtier::Consumers::GPeerHandlers{};
@@ -241,7 +241,7 @@ public:
                     }
                     return;
                 }
-                if(self->faults_.failStart) {
+                if(self->faults_.fail_start) {
                     self->finish_(
                         GPeerEnd::FAILED,
                         GPeerClose::NORMAL,
@@ -261,32 +261,32 @@ public:
      * @param message The complete message
      */
     void send(Gem::Courtier::Consumers::GMessage message) override {
-        if(state_ != state::OPEN || close_requested_.load() || not message ||
+        if(state_ != State::OPEN || close_requested_.load() || not message ||
            link_->severed.load()) {
             return;
         }
-        if(message->size() > faults_.maxMessageBytes) {
+        if(message->size() > faults_.max_message_bytes) {
             // As a transport with a limit does: the connection fails, reported on the strand
             boost::asio::post(strand_, [self = this->shared_from_this(), size = message->size()] {
-                if(self->state_ == state::OPEN) {
+                if(self->state_ == State::OPEN) {
                     self->close_requested_.store(true);
-                    self->transmit_(wire::CLOSE, encode_(GPeerClose::ERROR));
+                    self->transmit_(Wire::CLOSE, encode_(GPeerClose::ERROR));
                     self->finish_(
                         GPeerEnd::FAILED,
                         GPeerClose::NORMAL,
                         "a message of " + std::to_string(size) + " bytes, above the limit of " +
-                            std::to_string(self->faults_.maxMessageBytes)
+                            std::to_string(self->faults_.max_message_bytes)
                     );
                 }
             });
             return;
         }
-        this->transmit_(wire::MESSAGE, std::string(*message));
+        this->transmit_(Wire::MESSAGE, std::string(*message));
     }
 
-    /** @brief @return The longest message this end carries (GInProcessFaults::maxMessageBytes) */
+    /** @brief @return The longest message this end carries (GInProcessFaults::max_message_bytes) */
     [[nodiscard]] std::size_t maxMessageBytes() const override {
-        return faults_.maxMessageBytes;
+        return faults_.max_message_bytes;
     }
 
     /**
@@ -308,12 +308,12 @@ public:
      * allows it on its strand: the tests lose a connection so.
      */
     void abort() override {
-        if(state_ == state::ENDED) {
+        if(state_ == State::ENDED) {
             return;
         }
         close_requested_.store(true);
-        if(state_ == state::OPEN) {
-            this->transmit_(wire::CLOSE, encode_(GPeerClose::NORMAL));
+        if(state_ == State::OPEN) {
+            this->transmit_(Wire::CLOSE, encode_(GPeerClose::NORMAL));
         }
         this->finish_(GPeerEnd::CLOSED_HERE, GPeerClose::NORMAL, "aborted");
     }
@@ -349,26 +349,27 @@ public:
 
 private:
     /** @brief Where an end is; read and written on its strand only */
-    enum class state : std::uint8_t {
+    enum class State : std::uint8_t {
         NEW,
         OPEN,
         ENDED
     };
     /** @brief What travels between the two ends */
-    enum class wire : std::uint8_t {
+    enum class Wire : std::uint8_t {
         MESSAGE,
         CLOSE
     };
 
     /** @brief One thing that arrived before this end was opened */
     struct Arrival {
-        wire kind;           ///< What it is
+        Wire kind;           ///< What it is
         std::string payload; ///< Its bytes
     };
 
     /***************************************************************************/
     /** @brief @param how A close's word @return It, as the payload of a close */
     static std::string encode_(GPeerClose how) {
+        // NOLINTNEXTLINE(modernize-return-braced-init-list): braces would make the two characters 1 and how
         return std::string(1, static_cast<char>(how));
     }
     /** @brief @param payload The payload of a close @return The close's word */
@@ -383,7 +384,7 @@ private:
      * comment): this end never owns the other one.
      * @param kind What it is @param payload Its bytes
      */
-    void transmit_(wire kind, std::string payload) {
+    void transmit_(Wire kind, std::string payload) {
         if(transmit_hook_) {
             transmit_hook_(payload);
         }
@@ -397,8 +398,8 @@ private:
         }
         boost::asio::post(
             other->strand_,
-            [weak = other->weak_from_this(), kind, payload = std::move(payload)]() mutable {
-                if(auto end = weak.lock()) {
+            [weak = other->weak_from_this(), kind, payload = std::move(payload)] mutable {
+                if(const auto end = weak.lock()) {
                     end->received_(kind, std::move(payload));
                 }
             }
@@ -412,7 +413,7 @@ private:
      * before is delivered (also after close(): this end's close has not gone out yet, rule 6).
      */
     void opened_() {
-        state_ = state::OPEN;
+        state_ = State::OPEN;
         pending_.expires_at(boost::asio::steady_timer::time_point::max());
         pending_.async_wait([self = this->shared_from_this()](const boost::system::error_code &) {
             // Only holds the end; it is cancelled when the end has ended.
@@ -429,7 +430,7 @@ private:
             // arrived is dropped when this end's close goes out (beginClose_())
             return;
         }
-        while(not early_.empty() && state_ != state::ENDED) {
+        while(not early_.empty() && state_ != State::ENDED) {
             Arrival arrival = std::move(early_.front());
             early_.pop_front();
             this->received_(arrival.kind, std::move(arrival.payload));
@@ -440,36 +441,36 @@ private:
      * @brief Something from the other end, on this end's strand.
      * @param kind What it is @param payload Its bytes
      */
-    void received_(wire kind, std::string &&payload) {
+    void received_(Wire kind, std::string &&payload) {
         if(link_->severed.load()) {
             return; // cut: what was on its way is lost (sever() ends this end)
         }
-        if(state_ == state::NEW || (state_ == state::OPEN && not role_open_)) {
+        if(state_ == State::NEW || (state_ == State::OPEN && not role_open_)) {
             // Not opened yet, or opened for a role that asked for the close before (see opened_())
             early_.push_back(Arrival{.kind = kind, .payload = std::move(payload)});
             return;
         }
         switch(state_) {
-        case state::NEW:   // kept in early_ above
-        case state::ENDED: // nothing is handled any more
+        case State::NEW:   // kept in early_ above
+        case State::ENDED: // nothing is handled any more
             return;
-        case state::OPEN:
+        case State::OPEN:
             break;
         }
 
         switch(kind) {
-        case wire::MESSAGE:
+        case Wire::MESSAGE:
             // Delivered until this end's close has gone out (it then ends), also after close()
             // (rule 6) -- but never to a role that was not told of the open (rule 1)
-            if(state_ == state::OPEN && role_open_ && n_delivered_.load() < faults_.deliverAtMost &&
-               handlers_.onMessage) {
+            if(state_ == State::OPEN && role_open_ &&
+               n_delivered_.load() < faults_.deliver_at_most && handlers_.onMessage) {
                 n_delivered_.fetch_add(1);
                 handlers_.onMessage(std::move(payload));
             }
             break;
 
-        case wire::CLOSE:
-            if(not faults_.ignoreClose) {
+        case Wire::CLOSE:
+            if(not faults_.ignore_close) {
                 this->finish_(GPeerEnd::CLOSED_THERE, decode_(payload), "closed by the other end");
             }
             break;
@@ -482,10 +483,10 @@ private:
      * @param how What the other end is told
      */
     void beginClose_(GPeerClose how) {
-        if(state_ != state::OPEN) {
+        if(state_ != State::OPEN) {
             return; // never opened (start() failed), or ended
         }
-        this->transmit_(wire::CLOSE, encode_(how));
+        this->transmit_(Wire::CLOSE, encode_(how));
         this->finish_(GPeerEnd::CLOSED_HERE, GPeerClose::NORMAL, "closed");
     }
 
@@ -496,10 +497,10 @@ private:
      * @param detail Words about it
      */
     void finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
-        if(state_ == state::ENDED) {
+        if(state_ == State::ENDED) {
             return;
         }
-        state_ = state::ENDED;
+        state_ = State::ENDED;
         close_requested_.store(true);
         early_.clear();
         pending_.cancel();
@@ -528,7 +529,7 @@ private:
     std::move_only_function<void(std::string_view)> transmit_hook_; ///< See setTransmitHook()
 
     Gem::Courtier::Consumers::GPeerHandlers handlers_; ///< On the strand; dropped at the end
-    state state_ = state::NEW;                         ///< On the strand
+    State state_ = State::NEW;                         ///< On the strand
     bool role_open_ = false;    ///< On the strand: the role was told of the open (or had no onOpen)
     std::deque<Arrival> early_; ///< On the strand: what came before onOpen
 
@@ -546,21 +547,21 @@ private:
  * it makes a pair, hands the server end to the shell and the client end to the connector. The
  * calls of on_peer run on a thread of the listener's own, its accept thread (GListenerI::start());
  * the server ends' handlers on strands of the executor given to start(). stop() waits, at most
- * Options::stopBound, for the calls of on_peer it has posted (GListenerI::stop()); endWork() joins
+ * Options::stop_bound, for the calls of on_peer it has posted (GListenerI::stop()); endWork() joins
  * the accept thread (GPeerI.hpp, rule 7). A test can hold the accept thread (holdAcceptThread()).
  */
 class GInProcessListener final : public Gem::Courtier::Consumers::GListenerI {
 public:
     /** @brief What a test sets for the pairs this listener makes */
     struct Options {
-        GInProcessFaults serverFaults{};           ///< How the server ends misbehave
-        GInProcessFaults clientFaults{};           ///< How the client ends misbehave
-        std::chrono::milliseconds stopGrace{2000}; ///< What stopGrace() answers
-        std::chrono::milliseconds keepAlive{0};    ///< What keepAlive() answers
-        bool startThrows = false; ///< start() throws, as one whose port cannot be bound
+        GInProcessFaults server_faults{};           ///< How the server ends misbehave
+        GInProcessFaults client_faults{};           ///< How the client ends misbehave
+        std::chrono::milliseconds stop_grace{2000}; ///< What stopGrace() answers
+        std::chrono::milliseconds keep_alive{0};    ///< What keepAlive() answers
+        bool start_throws = false; ///< start() throws, as one whose port cannot be bound
         /// How long stop() waits for the calls of on_peer under way
-        std::chrono::milliseconds stopBound{1000};
-        bool stopThrows = false; ///< stop() throws (after it has stopped accepting)
+        std::chrono::milliseconds stop_bound{1000};
+        bool stop_throws = false; ///< stop() throws (after it has stopped accepting)
     };
 
     /** @brief @param options What the pairs are made with */
@@ -584,7 +585,7 @@ public:
      * @param on_peer What is called for every connection, on the accept thread
      */
     void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        if(options_.startThrows) {
+        if(options_.start_throws) {
             // As GListenerI::start() demands: nothing is kept of a start that failed.
             throw std::runtime_error("the test made the listener's start() fail");
         }
@@ -597,7 +598,7 @@ public:
 
     /**
      * @brief No new connections, and no call of on_peer under way: waits for those posted, at
-     * most Options::stopBound (GListenerI::stop())
+     * most Options::stop_bound (GListenerI::stop())
      */
     void stop() override {
         {
@@ -605,10 +606,10 @@ public:
             accepting_ = false;
             n_stops_.fetch_add(1);
         }
-        if(not on_peer_calls_.waitUntilEmpty(options_.stopBound)) {
+        if(not on_peer_calls_.waitUntilEmpty(options_.stop_bound)) {
             n_stop_bounds_hit_.fetch_add(1);
         }
-        if(options_.stopThrows) {
+        if(options_.stop_throws) {
             throw std::runtime_error("the test made the listener's stop() fail");
         }
     }
@@ -634,12 +635,12 @@ public:
 
     /** @brief @return What the options say */
     [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return options_.stopGrace;
+        return options_.stop_grace;
     }
 
     /** @brief @return What the options say */
     [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return options_.keepAlive;
+        return options_.keep_alive;
     }
 
     /** @brief Counts the call: this transport has no clients that wait for a server */
@@ -663,9 +664,9 @@ public:
         }
         auto [server_end, client_end] = GInProcessPeer::makePair(
             executor_,
-            options_.serverFaults,
+            options_.server_faults,
             client_executor,
-            options_.clientFaults
+            options_.client_faults
         );
         const Gem::Courtier::GWirePeerId id = next_id_.fetch_add(1);
         last_server_end_ = server_end;
@@ -915,20 +916,16 @@ public:
      * @param done What is told the outcome
      */
     void connect(boost::asio::any_io_executor executor, done_type done) override {
-        auto cancelled = std::make_shared<std::atomic<bool>>(false);
+        const auto cancelled = std::make_shared<std::atomic<bool>>(false);
         cancelled_ = cancelled;
         boost::asio::post(
             executor,
-            [route = route_,
-             watch = watch_,
-             executor,
-             cancelled,
-             done = std::move(done)]() mutable {
+            [route = route_, watch = watch_, executor, cancelled, done = std::move(done)] mutable {
                 if(cancelled->load()) {
                     return;
                 }
-                auto server = route->listener();
-                auto peer = server ? server->connect_(executor) : nullptr;
+                const auto server = route->listener();
+                const auto peer = server ? server->connect_(executor) : nullptr;
                 if(peer && watch) {
                     watch->made(std::static_pointer_cast<GInProcessPeer>(peer));
                 }

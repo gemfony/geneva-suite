@@ -40,6 +40,7 @@
 #include <limits>
 #include <map>
 #include <new>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -125,9 +126,9 @@ struct Node {
 };
 
 enum class Color : std::uint8_t {
-    red = 1,
-    green = 2,
-    blue = 250
+    RED = 0,
+    GREEN = 2,
+    BLUE = 250
 };
 
 } // namespace
@@ -152,7 +153,7 @@ TEST_CASE(
     );
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(true) == true);
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(false) == false);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, Color>(Color::blue) == Color::blue);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, Color>(Color::BLUE) == Color::BLUE);
 }
 
 TEST_CASE("GJsonArchive: float and double round-trip through text", "[common][archive][json]") {
@@ -186,7 +187,7 @@ TEST_CASE(
         std::numeric_limits<double>::denorm_min(),
         -0.0,
     };
-    for(double d : hard) {
+    for(const double d : hard) {
         CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(d) == d);
     }
     // A wide float value that boost::json's number path would likewise round.
@@ -226,9 +227,9 @@ TEST_CASE(
     "GJsonArchive: long double round-trips bit-exactly via hex-float string",
     "[common][archive][json]"
 ) {
-    long double a = 3.14159265358979323846264338327950288L;
-    long double b = std::numeric_limits<long double>::min();
-    long double c = -1.0L / 3.0L;
+    const long double a = std::numbers::pi_v<long double>;
+    const long double b = std::numeric_limits<long double>::min();
+    const long double c = -1.0L / 3.0L;
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(a) == a);
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(b) == b);
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(c) == c);
@@ -239,15 +240,24 @@ TEST_CASE(
 // Guards against a codec whose locale-dependent conversions write "1,5" and refuse it under "C".
 namespace {
 
-/** @brief Sets LC_NUMERIC for its lifetime and restores the previous setting. */
+/**
+ * @brief Sets LC_NUMERIC for its lifetime and restores the previous setting.
+ *
+ * The global C locale is what the codec must ignore, so only std::setlocale can set it up;
+ * it and std::localeconv are not thread-safe, and the test that uses this class starts no thread.
+ */
 class GNumericLocale {
 public:
     explicit GNumericLocale(const char *name)
+      // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
       : previous_(std::setlocale(LC_NUMERIC, nullptr))
+      // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
       , active_(std::setlocale(LC_NUMERIC, name) != nullptr) {
     }
     ~GNumericLocale() {
-        std::setlocale(LC_NUMERIC, previous_.c_str());
+        // A destructor cannot report a failed restore; restoring the setting read before is all it can do.
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
+        std::ignore = std::setlocale(LC_NUMERIC, previous_.c_str());
     }
     GNumericLocale(const GNumericLocale &) = delete;
     GNumericLocale &operator=(const GNumericLocale &) = delete;
@@ -256,6 +266,7 @@ public:
 
     /** @return Whether the requested locale is installed and in force with a decimal comma. */
     [[nodiscard]] bool hasDecimalComma() const {
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
         return active_ && std::string(std::localeconv()->decimal_point) == ",";
     }
 
@@ -312,7 +323,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GJsonArchive: string and path round-trip", "[common][archive][json]") {
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::string>("") == "");
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::string>("").empty());
     CHECK(
         roundTrip<GJsonOArchive, GJsonIArchive, std::string>("hello \"world\"\n") ==
         "hello \"world\"\n"
@@ -329,7 +340,7 @@ TEST_CASE("GJsonArchive: containers round-trip", "[common][archive][json]") {
         roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({1, 2, 3}) ==
         std::vector<int>{1, 2, 3}
     );
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({}) == std::vector<int>{});
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({}).empty());
     std::vector<std::vector<double>> nested{{1.5, 2.5}, {}, {3.5}};
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(nested) == nested);
     std::set<int> s{5, 3, 9, 1};
@@ -379,13 +390,13 @@ TEST_CASE(
 
 TEST_CASE("GJsonArchive: output is keyed by member name (inspectable)", "[common][archive][json]") {
     GJsonOArchive oa;
-    Point p{42, 3.5, "origin"};
+    const Point p{42, 3.5, "origin"};
     oa & p;
-    std::string text = oa.str();
-    CHECK(text.find("\"x\":") != std::string::npos);
-    CHECK(text.find("\"y\":") != std::string::npos);
-    CHECK(text.find("\"name\":") != std::string::npos);
-    CHECK(text.find("\"origin\"") != std::string::npos);
+    const std::string text = oa.str();
+    CHECK(text.contains("\"x\":"));
+    CHECK(text.contains("\"y\":"));
+    CHECK(text.contains("\"name\":"));
+    CHECK(text.contains("\"origin\""));
 
     // The assembled tree is a JSON object with the three named members.
     const boost::json::value &v = oa.value();
@@ -400,7 +411,7 @@ TEST_CASE(
     "[common][archive][json]"
 ) {
     GJsonOArchive oa;
-    std::map<std::string, int> m{{"a", 1}};
+    const std::map<std::string, int> m{{"a", 1}};
     oa & m;
     const boost::json::value &v = oa.value();
     REQUIRE(v.is_array());
@@ -451,7 +462,7 @@ std::string malformedMessage(const std::string &text) {
 }
 
 bool holds(const std::string &text, const std::string &part) {
-    return text.find(part) != std::string::npos;
+    return text.contains(part);
 }
 
 } // namespace
@@ -588,15 +599,15 @@ struct FpInner {
 struct FpSet {
     std::vector<double> doubles;
     std::vector<float> floats;
-    FpInner aNestedObjectWithALongKey;
-    std::vector<FpInner> aNestedArrayWithALongKey;
+    FpInner a_nested_object_with_a_long_key;
+    std::vector<FpInner> a_nested_array_with_a_long_key;
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
         ar &Gem::Weft::make_nvp("doubles", doubles);
         ar &Gem::Weft::make_nvp("floats", floats);
-        ar &Gem::Weft::make_nvp("aNestedObjectWithALongKey", aNestedObjectWithALongKey);
-        ar &Gem::Weft::make_nvp("aNestedArrayWithALongKey", aNestedArrayWithALongKey);
+        ar &Gem::Weft::make_nvp("aNestedObjectWithALongKey", a_nested_object_with_a_long_key);
+        ar &Gem::Weft::make_nvp("aNestedArrayWithALongKey", a_nested_array_with_a_long_key);
     }
 };
 
@@ -651,8 +662,8 @@ TEST_CASE(
     };
     set.floats =
         {0.1F, -0.0F, 1.0F / 3.0F, fl::denorm_min(), fl::max(), fl::quiet_NaN(), -fl::infinity()};
-    set.aNestedObjectWithALongKey.v = 2.5;
-    set.aNestedArrayWithALongKey = {FpInner{.v = 1e-5}, FpInner{.v = -7.25}};
+    set.a_nested_object_with_a_long_key.v = 2.5;
+    set.a_nested_array_with_a_long_key = {FpInner{.v = 1e-5}, FpInner{.v = -7.25}};
 
     GJsonOArchive oa;
     oa & set;
