@@ -54,7 +54,7 @@
  * pixel and channel through a rational saturation function.
  *
  * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernel
- * (kernels/monalisa_eval_float.cu) takes the SAME steps in the same order, so a CPU run (via a CPU
+ * (kernels/monalisa_eval.cu) takes the SAME steps in the same order, so a CPU run (via a CPU
  * consumer such as --consumer stc) and a GPU run stay comparable and the GPU can be cross-checked
  * against the CPU:
  *
@@ -80,8 +80,10 @@
  * differ from the host's in the last bit. The parity test in GImageIndividualTests.cpp states the
  * largest deviation measured.
  *
- * The functions are templates over the scalar; the example and its kernel use gimage_fp_t
- * (float, GImageScalar.hpp).
+ * The example and its kernel use gimage_fp_t (float, GImageScalar.hpp). The functions stay
+ * templates over the scalar because some are also needed in double: the target's ssim statistics
+ * use the window weights in double (ssimStatisticsOf()), and the tests judge in double how close a
+ * pixel centre lies to a triangle's circle and edges (circleOf(), cornersOf()).
  *
  * Genome layout (flat, == the GGenome::parameterValues() order; alpha-sort disabled so order is canonical):
  *   per triangle (10 scalars): cx, cy, radius, angle1, angle2, angle3, r, g, b, alpha   (all in [0,1])

@@ -173,7 +173,7 @@ IF ( GEM_BUILD_TESTS )
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
 		"GIMAGE_TEST_TARGET=\"${CMAKE_CURRENT_SOURCE_DIR}/pictures/ml-small.png\""
 		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\""
-		"GIMAGE_TEST_KERNEL=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval_float.cu\"" )
+		"GIMAGE_TEST_KERNEL=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval.cu\"" )
 	ADD_DEPENDENCIES ( GImageIndividualTests GCUDAWorker )
 	TARGET_LINK_LIBRARIES ( GImageIndividualTests PRIVATE
 		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain

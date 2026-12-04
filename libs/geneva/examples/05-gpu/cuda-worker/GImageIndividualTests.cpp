@@ -370,40 +370,37 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The renderer (GMonaLisaProblem.hpp) and the kernel (kernels/monalisa_eval_float.cu) take the same
+// The renderer (GMonaLisaProblem.hpp) and the kernel (kernels/monalisa_eval.cu) take the same
 // steps: per tile the list of the triangles whose circumcircle can touch it, per pixel the circle
 // test, the edge test and the blend, and the sum in fixed parts joined in a fixed tree.
 
 namespace {
 
 /** @brief A canvas of its own for the renderer tests: width, height and a target pattern. */
-template <typename T>
 struct Canvas {
     int width;
     int height;
-    std::vector<T> rgb;
+    std::vector<float> rgb;
 };
 
 /** @brief A @p width x @p height canvas with a fixed pattern in [0,1]. */
-template <typename T>
-Canvas<T> canvasOf(int width, int height) {
-    Canvas<T> c{width, height, std::vector<T>(std::size_t(width) * std::size_t(height) * 3)};
+Canvas canvasOf(int width, int height) {
+    Canvas c{width, height, std::vector<float>(std::size_t(width) * std::size_t(height) * 3)};
     for(std::size_t i = 0; i < c.rgb.size(); ++i) {
-        c.rgb[i] = static_cast<T>((i * 37 % 101) / 100.);
+        c.rgb[i] = static_cast<float>((i * 37 % 101) / 100.);
     }
     return c;
 }
 
 /**
  * @brief @p n genomes of @p n_triangles triangles as the factory makes them (each blended with
- * its own alpha), as scalars of type T.
+ * its own alpha), as floats.
  */
-template <typename T>
-std::vector<std::vector<T>> randomGenomes(std::size_t n_triangles, int n) {
+std::vector<std::vector<float>> randomGenomes(std::size_t n_triangles, int n) {
     GImageIndividual::Config c;
     c.n_triangles = n_triangles;
     c.mutate_alpha_channel = true;
-    std::vector<std::vector<T>> genomes;
+    std::vector<std::vector<float>> genomes;
     for(int i = 0; i < n; ++i) {
         GImageIndividual ind;
         ind.setGenome(GImageIndividual::buildGenome(c));
@@ -419,8 +416,7 @@ std::vector<std::vector<T>> randomGenomes(std::size_t n_triangles, int n) {
  * centres on tile corners, tile edges, the image's edges and corners, radii from below a pixel to
  * beyond a tile.
  */
-template <typename T>
-std::vector<T> borderGenome(int width, int height) {
+std::vector<float> borderGenome(int width, int height) {
     using MonaLisa::TILE;
     std::vector<std::pair<double, double>> centres; // in pixels
     for(int y = 0; y <= height; y += TILE) {
@@ -435,7 +431,7 @@ std::vector<T> borderGenome(int width, int height) {
     centres.emplace_back(width, height);
     const double scale = std::min(width, height);
     const std::vector<double> radii{0.4, 1., 2.5, 8., 15.5, 16., 23., 40.}; // in pixels
-    std::vector<T> g;
+    std::vector<float> g;
     int i = 0;
     for(auto const &[cx, cy] : centres) {
         const double radius = radii[std::size_t(i) % radii.size()];
@@ -451,12 +447,12 @@ std::vector<T> borderGenome(int width, int height) {
              (i % 3) / 2.,
              (i % 4) / 3.,
              0.2 + (i % 6) / 10.}) {
-            g.push_back(static_cast<T>(v));
+            g.push_back(static_cast<float>(v));
         }
         ++i;
     }
     for(double const bg : {0.1, 0.5, 0.9}) {
-        g.push_back(static_cast<T>(bg));
+        g.push_back(static_cast<float>(bg));
     }
     return g;
 }
@@ -465,17 +461,16 @@ std::vector<T> borderGenome(int width, int height) {
  * @brief The colours of a loop over all pixels and all triangles, without tiles: the circle
  * test, the edge test and the blend, in genome order.
  */
-template <typename T>
-std::vector<T> referenceColours(std::vector<T> const &g, int width, int height) {
+std::vector<float> referenceColours(std::vector<float> const &g, int width, int height) {
     const int NT = static_cast<int>(g.size() - 3) / 10;
-    std::vector<T> rgb;
+    std::vector<float> rgb;
     for(int y = 0; y < height; ++y) {
         for(int x = 0; x < width; ++x) {
-            const T px = static_cast<T>(x) + T(0.5);
-            const T py = static_cast<T>(y) + T(0.5);
-            T r = g[10 * NT], gr = g[10 * NT + 1], b = g[10 * NT + 2];
+            const float px = static_cast<float>(x) + 0.5f;
+            const float py = static_cast<float>(y) + 0.5f;
+            float r = g[10 * NT], gr = g[10 * NT + 1], b = g[10 * NT + 2];
             for(int t = 0; t < NT; ++t) {
-                const T *tri = g.data() + 10 * t;
+                const float *tri = g.data() + 10 * t;
                 const auto corners = MonaLisa::cornersOf(tri, width, height);
                 if(MonaLisa::insideCircle(px, py, MonaLisa::circleOf(tri, width, height)) &&
                    MonaLisa::insideTriangle(px, py, corners.data())) {
@@ -489,17 +484,16 @@ std::vector<T> referenceColours(std::vector<T> const &g, int width, int height) 
 }
 
 /** @brief The colours of the tiled renderer, in the order of referenceColours(). */
-template <typename T>
-std::vector<T> tiledColours(std::vector<T> const &g, int width, int height) {
-    std::vector<T> rgb(std::size_t(width) * std::size_t(height) * 3);
-    MonaLisa::RenderScratch<T> scratch;
+std::vector<float> tiledColours(std::vector<float> const &g, int width, int height) {
+    std::vector<float> rgb(std::size_t(width) * std::size_t(height) * 3);
+    MonaLisa::RenderScratch<float> scratch;
     MonaLisa::renderTiles(
         g.data(),
         static_cast<int>(g.size()),
         width,
         height,
         scratch,
-        [&](int x, int y, int, T r, T gr, T b) {
+        [&](int x, int y, int, float r, float gr, float b) {
             const std::size_t idx = (std::size_t(y) * std::size_t(width) + std::size_t(x)) * 3;
             rgb[idx] = r;
             rgb[idx + 1] = gr;
@@ -510,9 +504,8 @@ std::vector<T> tiledColours(std::vector<T> const &g, int width, int height) {
 }
 
 /** @brief The score of the colours @p rgb against @p canvas with the renderer's parts and tree. */
-template <typename T>
-T scoreOfColours(std::vector<T> const &rgb, Canvas<T> const &canvas) {
-    std::array<T, MonaLisa::TILE_PARTS> parts{};
+float scoreOfColours(std::vector<float> const &rgb, Canvas const &canvas) {
+    std::array<float, MonaLisa::TILE_PARTS> parts{};
     for(int y0 = 0; y0 < canvas.height; y0 += MonaLisa::TILE) {
         for(int x0 = 0; x0 < canvas.width; x0 += MonaLisa::TILE) {
             for(int k = 0; k < MonaLisa::TILE_PARTS; ++k) {
@@ -529,17 +522,16 @@ T scoreOfColours(std::vector<T> const &rgb, Canvas<T> const &canvas) {
             }
         }
     }
-    return static_cast<T>(MonaLisa::joinParts(parts));
+    return static_cast<float>(MonaLisa::joinParts(parts));
 }
 
-template <typename T>
 void checkTiledEqualsReference() {
     for(auto const &[width, height] :
         std::vector<std::pair<int, int>>{{120, 90}, {37, 23}, {16, 16}, {17, 33}, {5, 3}}) {
-        auto const canvas = canvasOf<T>(width, height);
-        std::vector<std::vector<T>> genomes{borderGenome<T>(width, height)};
+        auto const canvas = canvasOf(width, height);
+        std::vector<std::vector<float>> genomes{borderGenome(width, height)};
         for(std::size_t const n_triangles : {1UL, 300UL, 500UL}) {
-            for(auto &g : randomGenomes<T>(n_triangles, 2)) {
+            for(auto &g : randomGenomes(n_triangles, 2)) {
                 genomes.push_back(std::move(g));
             }
         }
@@ -548,7 +540,7 @@ void checkTiledEqualsReference() {
             auto const reference = referenceColours(g, width, height);
             // Bit for bit: the lists hold every triangle the circle test of a pixel accepts, in order
             CHECK(tiledColours(g, width, height) == reference);
-            MonaLisa::RenderScratch<T> scratch;
+            MonaLisa::RenderScratch<float> scratch;
             CHECK(
                 MonaLisa::score(
                     g.data(),
@@ -563,7 +555,6 @@ void checkTiledEqualsReference() {
     }
 }
 
-template <typename T>
 void checkTileTestConservative() {
     using MonaLisa::TILE;
     constexpr int W = 70;
@@ -572,17 +563,17 @@ void checkTileTestConservative() {
     std::uniform_real_distribution<double> position(-30., 100.);
     std::uniform_real_distribution<double> radius(0., 40.);
     std::uniform_int_distribution<int> pixel(0, W);
-    std::vector<MonaLisa::Circle<T>> circles;
+    std::vector<MonaLisa::Circle<float>> circles;
     for(int i = 0; i < 4000; ++i) {
-        const auto r = static_cast<T>(radius(engine));
+        const auto r = static_cast<float>(radius(engine));
         circles.push_back(
-            {static_cast<T>(position(engine)), static_cast<T>(position(engine)), r * r}
+            {static_cast<float>(position(engine)), static_cast<float>(position(engine)), r * r}
         );
         // A circle through pixel centres: its centre on a pixel centre, an integer radius
-        const auto n = static_cast<T>(i % 25);
+        const auto n = static_cast<float>(i % 25);
         circles.push_back(
-            {static_cast<T>(pixel(engine)) + T(0.5),
-             static_cast<T>(pixel(engine) % H) + T(0.5),
+            {static_cast<float>(pixel(engine)) + 0.5f,
+             static_cast<float>(pixel(engine) % H) + 0.5f,
              n * n}
         );
     }
@@ -593,8 +584,8 @@ void checkTileTestConservative() {
                 bool accepted = false;
                 for(int k = 0; k < MonaLisa::TILE_PARTS; ++k) {
                     accepted = accepted || MonaLisa::insideCircle(
-                                               static_cast<T>(x0 + k % TILE) + T(0.5),
-                                               static_cast<T>(y0 + k / TILE) + T(0.5),
+                                               static_cast<float>(x0 + k % TILE) + 0.5f,
+                                               static_cast<float>(y0 + k / TILE) + 0.5f,
                                                c
                                            );
                 }
@@ -618,14 +609,14 @@ TEST_CASE(
     "The tiled renderer colours every pixel as a loop over all triangles does",
     "[examples][monalisa]"
 ) {
-    checkTiledEqualsReference<float>();
+    checkTiledEqualsReference();
 }
 
 TEST_CASE(
     "The tile test never drops a circle that the pixel test accepts for a pixel of the tile",
     "[examples][monalisa]"
 ) {
-    checkTileTestConservative<float>();
+    checkTileTestConservative();
 }
 
 TEST_CASE("The parts of the sum are joined in a fixed tree", "[examples][monalisa]") {
@@ -648,8 +639,7 @@ TEST_CASE("The parts of the sum are joined in a fixed tree", "[examples][monalis
 
 namespace {
 
-/** @brief The kernel of the scalar T for a fitness measure, compiled once, run on a canvas. */
-template <typename T>
+/** @brief The kernel for a fitness measure, compiled once, run on a canvas. */
 class Kernel {
 public:
     /**
@@ -660,7 +650,7 @@ public:
         unsigned int block_x = MonaLisa::TILE_PARTS,
         MonaLisa::FitnessMeasure measure = MonaLisa::FitnessMeasure::pixel
     )
-      : backend_(Gem::Courtier::GPU::makeBackend<T>(Gem::Courtier::GPU::BackendKind::CUDA))
+      : backend_(Gem::Courtier::GPU::makeBackend<float>(Gem::Courtier::GPU::BackendKind::CUDA))
       , measure_(measure) {
         Gem::Courtier::GPU::KernelSpec spec;
         spec.path = GIMAGE_TEST_KERNEL;
@@ -681,15 +671,18 @@ public:
      * @p shared bytes of shared memory per block and @p threads threads per item; the problem
      * constants in the layout of @p blob_measure (by default the kernel's measure).
      */
-    std::vector<T> evaluate(
-        std::vector<std::vector<T>> const &genomes,
-        Canvas<T> const &canvas,
+    std::vector<float> evaluate(
+        std::vector<std::vector<float>> const &genomes,
+        Canvas const &canvas,
         std::size_t shared,
         int threads = MonaLisa::TILE_PARTS,
         std::optional<MonaLisa::FitnessMeasure> blob_measure = std::nullopt
     ) {
         auto const layout = blob_measure.value_or(measure_);
-        std::vector<T> blob{static_cast<T>(canvas.width), static_cast<T>(canvas.height)};
+        std::vector<float> blob{
+            static_cast<float>(canvas.width),
+            static_cast<float>(canvas.height)
+        };
         blob.insert(blob.end(), canvas.rgb.begin(), canvas.rgb.end());
         if(layout == MonaLisa::FitnessMeasure::multi_resolution) {
             auto const pyramid =
@@ -705,12 +698,12 @@ public:
             blob.insert(blob.end(), stats.weights.begin(), stats.weights.end());
             blob.insert(blob.end(), stats.target.begin(), stats.target.end());
         }
-        std::vector<T> params;
+        std::vector<float> params;
         for(auto const &g : genomes) {
             params.insert(params.end(), g.begin(), g.end());
         }
         auto const bytes = std::as_bytes(std::span(blob));
-        std::vector<T> scores(genomes.size());
+        std::vector<float> scores(genomes.size());
         backend_->evaluate(
             params.data(),
             static_cast<int>(genomes.size()),
@@ -725,7 +718,7 @@ public:
     }
 
 private:
-    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendI<T>> backend_;
+    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendI<float>> backend_;
     MonaLisa::FitnessMeasure measure_;
 };
 
@@ -736,10 +729,9 @@ sharedFor(std::size_t dim, MonaLisa::FitnessMeasure measure = MonaLisa::FitnessM
 }
 
 /** @brief The CPU score of the genome @p g against @p canvas with the fitness measure @p measure */
-template <typename T>
 double
-cpuScore(std::vector<T> const &g, Canvas<T> const &canvas, MonaLisa::FitnessMeasure measure) {
-    MonaLisa::RenderScratch<T> scratch;
+cpuScore(std::vector<float> const &g, Canvas const &canvas, MonaLisa::FitnessMeasure measure) {
+    MonaLisa::RenderScratch<float> scratch;
     const int dim = static_cast<int>(g.size());
     if(measure == MonaLisa::FitnessMeasure::ssim) {
         auto const stats =
@@ -780,8 +772,7 @@ cpuScore(std::vector<T> const &g, Canvas<T> const &canvas, MonaLisa::FitnessMeas
  * changes no colour (it blends as (1 - 0) * colour + 0 * its colour, exactly), so the scores of the
  * two sides differ only in the rounding of the sums.
  */
-template <typename T>
-std::vector<T> unambiguous(std::vector<T> g, int width, int height) {
+std::vector<float> unambiguous(std::vector<float> g, int width, int height) {
     constexpr double MARGIN = 1e-4;
     const int NT = static_cast<int>(g.size() - 3) / 10;
     for(int t = 0; t < NT; ++t) {
@@ -825,7 +816,7 @@ std::vector<T> unambiguous(std::vector<T> g, int width, int height) {
             }
         }
         if(ambiguous) {
-            g[10 * t + 9] = T(0);
+            g[10 * t + 9] = 0.f;
         }
     }
     return g;
@@ -838,11 +829,10 @@ const std::vector<MonaLisa::FitnessMeasure> BUILT_MEASURES{
     MonaLisa::FitnessMeasure::ssim
 };
 
-template <typename T>
 void checkRepeatable(MonaLisa::FitnessMeasure measure) {
-    Kernel<T> kernel(measure);
-    auto const canvas = canvasOf<T>(120, 90);
-    auto genomes = randomGenomes<T>(300, 16);
+    Kernel kernel(measure);
+    auto const canvas = canvasOf(120, 90);
+    auto genomes = randomGenomes(300, 16);
     genomes.push_back(genomes.front()); // the same individual twice in one launch
     const std::size_t shared = sharedFor(genomes.front().size(), measure);
     auto const first = kernel.evaluate(genomes, canvas, shared);
@@ -854,7 +844,7 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
 }
 
 /**
- * The parity of the kernel of T with the CPU, on random genomes of 1, 300 and 500 triangles and
+ * The parity of the kernel with the CPU, on random genomes of 1, 300 and 500 triangles and
  * on triangles across the borders of the tiles and the image, with every fitness measure.
  *
  * The two sides take the same steps; what remains is the rounding of single operations: nvcc
@@ -868,17 +858,16 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
  * @param relative The relative deviation from the CPU allowed
  * @param measure The fitness measure
  */
-template <typename T>
 void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
-    Kernel<T> kernel(measure);
+    Kernel kernel(measure);
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{120, 90}, {37, 23}}) {
-        auto const canvas = canvasOf<T>(width, height);
-        std::vector<std::vector<std::vector<T>>> batches{
-            {unambiguous(borderGenome<T>(width, height), width, height)}
+        auto const canvas = canvasOf(width, height);
+        std::vector<std::vector<std::vector<float>>> batches{
+            {unambiguous(borderGenome(width, height), width, height)}
         };
         for(std::size_t const n_triangles : {1UL, 300UL, 500UL}) {
             auto &batch = batches.emplace_back();
-            for(auto const &g : randomGenomes<T>(n_triangles, 4)) {
+            for(auto const &g : randomGenomes(n_triangles, 4)) {
                 batch.push_back(unambiguous(g, width, height));
             }
         }
@@ -909,7 +898,7 @@ TEST_CASE(
 ) {
     for(auto const measure : BUILT_MEASURES) {
         INFO(Gem::Common::enumName(measure));
-        checkRepeatable<float>(measure);
+        checkRepeatable(measure);
     }
 }
 
@@ -936,7 +925,7 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
     // A few units in the last place of the result
     for(auto const measure : BUILT_MEASURES) {
         INFO(Gem::Common::enumName(measure));
-        checkParity<float>(5e-7, measure);
+        checkParity(5e-7, measure);
     }
 }
 
@@ -946,28 +935,27 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
  * against a kernel whose own count of its shared memory misses a buffer of the measure); the block
  * size the configuration sets does not matter.
  */
-template <typename T>
 void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
-    auto const canvas = canvasOf<T>(37, 23);
-    auto const genomes = randomGenomes<T>(300, 3);
+    auto const canvas = canvasOf(37, 23);
+    auto const genomes = randomGenomes(300, 3);
     const std::size_t needed = sharedFor(genomes.front().size(), measure);
-    Kernel<T> kernel(measure);
+    Kernel kernel(measure);
     for(std::size_t const shared : {needed - 1, std::size_t{0}}) {
         INFO(shared << " bytes of shared memory");
-        for(T const score : kernel.evaluate(genomes, canvas, shared)) {
+        for(float const score : kernel.evaluate(genomes, canvas, shared)) {
             CHECK(std::isnan(score));
         }
     }
     {
         INFO("128 threads per item");
-        for(T const score : kernel.evaluate(genomes, canvas, needed, 128)) {
+        for(float const score : kernel.evaluate(genomes, canvas, needed, 128)) {
             CHECK(std::isnan(score));
         }
     }
     INFO("a configured block size of 128");
-    auto const scores = Kernel<T>(128, measure).evaluate(genomes, canvas, needed);
+    auto const scores = Kernel(128, measure).evaluate(genomes, canvas, needed);
     CHECK(scores == kernel.evaluate(genomes, canvas, needed));
-    for(T const score : scores) {
+    for(float const score : scores) {
         CHECK(not std::isnan(score));
     }
 }
@@ -978,7 +966,7 @@ TEST_CASE(
 ) {
     for(auto const measure : BUILT_MEASURES) {
         INFO(Gem::Common::enumName(measure));
-        checkWrongLaunchGivesNaN<float>(measure);
+        checkWrongLaunchGivesNaN(measure);
     }
 }
 
@@ -986,16 +974,15 @@ TEST_CASE(
  * @brief A kernel given problem constants in the layout of another fitness measure scores every
  * individual NaN instead of reading past their end or misreading them.
  */
-template <typename T>
 void checkOtherLayoutGivesNaN() {
-    auto const canvas = canvasOf<T>(37, 23);
-    auto const genomes = randomGenomes<T>(30, 2);
+    auto const canvas = canvasOf(37, 23);
+    auto const genomes = randomGenomes(30, 2);
     for(auto const measure : BUILT_MEASURES) {
-        Kernel<T> kernel(measure);
+        Kernel kernel(measure);
         const std::size_t shared = sharedFor(genomes.front().size(), measure);
         for(auto const layout : BUILT_MEASURES) {
             INFO(Gem::Common::enumName(measure) << " kernel, " << Gem::Common::enumName(layout));
-            for(T const score :
+            for(float const score :
                 kernel.evaluate(genomes, canvas, shared, MonaLisa::TILE_PARTS, layout)) {
                 CHECK(std::isnan(score) == (layout != measure));
             }
@@ -1007,7 +994,7 @@ TEST_CASE(
     "A kernel given the problem constants of another fitness measure scores NaN",
     "[examples][monalisa][gpu]"
 ) {
-    checkOtherLayoutGivesNaN<float>();
+    checkOtherLayoutGivesNaN();
 }
 
 /******************************************************************************/
@@ -1020,16 +1007,15 @@ namespace {
  * value @p red, and the genome without triangles that paints the grey: the image it renders
  * differs from the canvas in that one value only.
  */
-template <typename T>
-std::pair<Canvas<T>, std::vector<T>>
+std::pair<Canvas, std::vector<float>>
 oneWrongPixel(int width, int height, int x, int y, double grey, double red) {
-    Canvas<T> c{
+    Canvas c{
         width,
         height,
-        std::vector<T>(std::size_t(width) * std::size_t(height) * 3, T(grey))
+        std::vector<float>(std::size_t(width) * std::size_t(height) * 3, static_cast<float>(grey))
     };
-    c.rgb[(std::size_t(y) * std::size_t(width) + std::size_t(x)) * 3] = static_cast<T>(red);
-    return {c, std::vector<T>(3, static_cast<T>(grey))};
+    c.rgb[(std::size_t(y) * std::size_t(width) + std::size_t(x)) * 3] = static_cast<float>(red);
+    return {c, std::vector<float>(3, static_cast<float>(grey))};
 }
 
 /** @brief The deviation of one channel by the definition, in double */
@@ -1047,9 +1033,8 @@ double handComputed() {
     return deviationOf(0.2) + 4. * deviationOf(0.05) + 16. * deviationOf(0.0125);
 }
 
-template <typename T>
 void checkHandComputed() {
-    auto const [canvas, genome] = oneWrongPixel<T>(4, 4, 1, 2, 0.5, 0.7);
+    auto const [canvas, genome] = oneWrongPixel(4, 4, 1, 2, 0.5, 0.7);
     const double expected = handComputed();
     CHECK(std::abs(expected - 0.797551) < 1e-6); // 0.5 + 0.235294 + 0.062257
     CHECK(
@@ -1063,13 +1048,12 @@ void checkHandComputed() {
  * @brief An image scored against itself: 0 with multi_resolution, on canvases whose edges are and
  * are not multiples of the blocks and the tiles
  */
-template <typename T>
 void checkIdenticalIsZero() {
     for(auto const &[width, height] :
         std::vector<std::pair<int, int>>{{120, 90}, {37, 23}, {16, 16}, {17, 33}, {5, 3}}) {
-        for(auto const &g : randomGenomes<T>(300, 2)) {
+        for(auto const &g : randomGenomes(300, 2)) {
             INFO(width << " x " << height);
-            Canvas<T> canvas{width, height, tiledColours(g, width, height)};
+            Canvas canvas{width, height, tiledColours(g, width, height)};
             CHECK(cpuScore(g, canvas, MonaLisa::FitnessMeasure::multi_resolution) == 0.);
         }
     }
@@ -1180,22 +1164,20 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {
-    checkHandComputed<float>();
-    checkIdenticalIsZero<float>();
+    checkHandComputed();
+    checkIdenticalIsZero();
 }
 
 TEST_CASE("The GPU scores multi_resolution by its definition", "[examples][monalisa][gpu]") {
     constexpr auto MR = MonaLisa::FitnessMeasure::multi_resolution;
     {
-        auto const [canvas, genome] = oneWrongPixel<float>(4, 4, 1, 2, 0.5, 0.7);
-        auto const scores = Kernel<float>(MR).evaluate({genome}, canvas, sharedFor(3, MR));
+        auto const [canvas, genome] = oneWrongPixel(4, 4, 1, 2, 0.5, 0.7);
+        auto const scores = Kernel(MR).evaluate({genome}, canvas, sharedFor(3, MR));
         CHECK(std::abs(scores.front() - handComputed()) < 1e-6);
     }
     // A uniform image against the background of its colour
-    Canvas<float> grey{37, 23, std::vector<float>(37 * 23 * 3, 0.25f)};
-    CHECK(
-        Kernel<float>(MR).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, MR)).front() == 0.f
-    );
+    Canvas grey{37, 23, std::vector<float>(37 * 23 * 3, 0.25f)};
+    CHECK(Kernel(MR).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, MR)).front() == 0.f);
 }
 
 /******************************************************************************/
@@ -1229,9 +1211,8 @@ double ssimHandComputed() {
  * target's statistics in double); the tolerance is 1e-6, far below the term of a window (0.75
  * here).
  */
-template <typename T>
 void checkSsimHandComputed(double tolerance) {
-    auto const [canvas, genome] = oneWrongPixel<T>(11, 11, 5, 5, 0.5, 0.7);
+    auto const [canvas, genome] = oneWrongPixel(11, 11, 5, 5, 0.5, 0.7);
     CHECK(std::abs(ssimHandComputed() - 0.745156) < 1e-6);
     CHECK(
         std::abs(cpuScore(genome, canvas, MonaLisa::FitnessMeasure::ssim) - ssimHandComputed()) <
@@ -1243,13 +1224,12 @@ void checkSsimHandComputed(double tolerance) {
  * @brief An image scored against itself: 0 with ssim, on canvases whose edges are and are not
  * multiples of the tiles, down to a single window
  */
-template <typename T>
 void checkSsimIdenticalIsZero() {
     for(auto const &[width, height] :
         std::vector<std::pair<int, int>>{{120, 90}, {37, 23}, {16, 16}, {17, 33}, {11, 11}}) {
-        for(auto const &g : randomGenomes<T>(300, 2)) {
+        for(auto const &g : randomGenomes(300, 2)) {
             INFO(width << " x " << height);
-            Canvas<T> canvas{width, height, tiledColours(g, width, height)};
+            Canvas canvas{width, height, tiledColours(g, width, height)};
             CHECK(cpuScore(g, canvas, MonaLisa::FitnessMeasure::ssim) == 0.);
         }
     }
@@ -1258,8 +1238,8 @@ void checkSsimIdenticalIsZero() {
 } // namespace
 
 TEST_CASE("ssim gives what its definition says", "[examples][monalisa]") {
-    checkSsimHandComputed<float>(1e-6);
-    checkSsimIdenticalIsZero<float>();
+    checkSsimHandComputed(1e-6);
+    checkSsimIdenticalIsZero();
     // The weights along one axis are those of the paper's window: symmetric, largest at the
     // centre, of unit sum
     auto const w = MonaLisa::ssimWeights<float>();
@@ -1276,22 +1256,16 @@ TEST_CASE("ssim gives what its definition says", "[examples][monalisa]") {
 TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") {
     constexpr auto SSIM = MonaLisa::FitnessMeasure::ssim;
     {
-        auto const [canvas, genome] = oneWrongPixel<float>(11, 11, 5, 5, 0.5, 0.7);
-        auto const scores = Kernel<float>(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM));
+        auto const [canvas, genome] = oneWrongPixel(11, 11, 5, 5, 0.5, 0.7);
+        auto const scores = Kernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM));
         CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-6);
     }
     // A uniform image against the background of its colour, down to a single window
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {11, 11}}) {
         INFO(width << " x " << height);
-        Canvas<float> grey{
-            width,
-            height,
-            std::vector<float>(std::size_t(width * height * 3), 0.25f)
-        };
+        Canvas grey{width, height, std::vector<float>(std::size_t(width * height * 3), 0.25f)};
         CHECK(
-            Kernel<float>(SSIM)
-                .evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, SSIM))
-                .front() == 0.f
+            Kernel(SSIM).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, SSIM)).front() == 0.f
         );
     }
 }
@@ -1409,16 +1383,15 @@ double ssimByDefinition(
  * from its neighbours, so a tile, window or block that is lost, counted twice or read at the wrong
  * index changes the score by far more than @p relative.
  */
-template <typename T>
-void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, Kernel<T> *kernel) {
+void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, Kernel *kernel) {
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {120, 90}}) {
-        auto const canvas = canvasOf<T>(width, height);
+        auto const canvas = canvasOf(width, height);
         std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
-        for(auto const &random : randomGenomes<T>(300, 2)) {
+        for(auto const &random : randomGenomes(300, 2)) {
             auto const g = unambiguous(random, width, height);
             std::size_t transparent = 0; // about half of them on 120 x 90, fewer on 37 x 23
             for(std::size_t t = 9; t + 3 < g.size(); t += 10) {
-                transparent += g[t] == T(0) && random[t] != T(0) ? 1 : 0;
+                transparent += g[t] == 0.f && random[t] != 0.f ? 1 : 0;
             }
             INFO(transparent << " triangles made transparent");
             CHECK(transparent < 300 * 2 / 3);
@@ -1461,7 +1434,7 @@ TEST_CASE(
     for(auto const measure :
         {MonaLisa::FitnessMeasure::multi_resolution, MonaLisa::FitnessMeasure::ssim}) {
         INFO(Gem::Common::enumName(measure));
-        checkAgainstDefinition<float>(measure, DEFINITION_FLOAT, nullptr);
+        checkAgainstDefinition(measure, DEFINITION_FLOAT, nullptr);
     }
 }
 
@@ -1472,8 +1445,8 @@ TEST_CASE(
     for(auto const measure :
         {MonaLisa::FitnessMeasure::multi_resolution, MonaLisa::FitnessMeasure::ssim}) {
         INFO(Gem::Common::enumName(measure));
-        Kernel<float> kernel(measure);
-        checkAgainstDefinition<float>(measure, DEFINITION_FLOAT, &kernel);
+        Kernel kernel(measure);
+        checkAgainstDefinition(measure, DEFINITION_FLOAT, &kernel);
     }
 }
 
@@ -1493,9 +1466,9 @@ constexpr double NEAR_OPTIMUM = 1e-5;
  * @brief A 37 x 23 target of the flat grey @p grey whose four pixels are off by 1/255 in one channel
  * each, and the genome without triangles that paints the grey.
  */
-std::pair<Canvas<float>, std::vector<float>> nearlyFlat(double grey) {
+std::pair<Canvas, std::vector<float>> nearlyFlat(double grey) {
     constexpr int W = 37, H = 23;
-    Canvas<float> c{W, H, std::vector<float>(std::size_t(W * H * 3), static_cast<float>(grey))};
+    Canvas c{W, H, std::vector<float>(std::size_t(W * H * 3), static_cast<float>(grey))};
     for(auto const &[x, y, ch, step] : std::vector<std::tuple<int, int, int, double>>{
             {8, 7, 0, 1.},
             {20, 11, 1, -1.},
@@ -1558,8 +1531,7 @@ TEST_CASE("The GPU scores ssim exactly near the optimum", "[examples][monalisa][
         std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
         std::vector<double> const flat(target.size(), static_cast<double>(genome.front()));
         const double expected = ssimByDefinition(canvas.width, canvas.height, flat, target);
-        const double gpu =
-            Kernel<float>(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM)).front();
+        const double gpu = Kernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM)).front();
         CHECK(relativeTo(gpu, expected) <= NEAR_OPTIMUM);
         CHECK(gpu == static_cast<float>(cpuScore(genome, canvas, SSIM)));
     }
@@ -1589,7 +1561,7 @@ TEST_CASE("A start population reads back as it was written", "[examples][monalis
          std::nextafter(gimage_fp_t(1), gimage_fp_t(0))},
         {std::numeric_limits<gimage_fp_t>::denorm_min(), gimage_fp_t(1) / gimage_fp_t(3)}
     };
-    for(auto const &g : randomGenomes<gimage_fp_t>(30, 2)) {
+    for(auto const &g : randomGenomes(30, 2)) {
         individuals.push_back(g);
     }
     std::string const text = MonaLisa::startPopulationText(individuals);

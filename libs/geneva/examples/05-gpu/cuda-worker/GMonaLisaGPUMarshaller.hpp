@@ -46,6 +46,13 @@ namespace Genome = Gem::Geneva::Genome;
 
 namespace Gem::Geneva::MonaLisa {
 
+/**
+ * @brief The GPU consumer's configuration of the example (backend, kernel, launch sizes): read by
+ * the marshaller the module registers and named by the program's default gpu_config, so that both
+ * read the same file
+ */
+inline constexpr const char *GPU_CONSUMER_CONFIG = "./config/GGPUConsumer.json";
+
 /******************************************************************************/
 /**
  * GPU marshaller for the Mona-Lisa problem of the example cuda-worker.
@@ -72,7 +79,7 @@ namespace Gem::Geneva::MonaLisa {
  *
  * The scalar is float (gimage_fp_t, see GImageScalar.hpp) end-to-end:
  * GBaseGPUMarshallerT<gimage_fp_t>, so the genome and fitness flat buffers, the device ABI and the
- * CUDA kernel (kernels/monalisa_eval_float.cu, named in config/GGPUConsumer.json) all use it -- no
+ * CUDA kernel (kernels/monalisa_eval.cu, named in config/GGPUConsumer.json) all use it -- no
  * widening/narrowing.
  */
 class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gimage_fp_t> {
@@ -114,7 +121,7 @@ public:
     }
 
     /**
-     * @brief The kernel's shared memory (kernels/monalisa_eval_float.cu), for an individual of
+     * @brief The kernel's shared memory (kernels/monalisa_eval.cu), for an individual of
      * @p dim scalars; see kernelSharedBytes(). The GPU consumer refuses more than a block gets.
      */
     [[nodiscard]] std::size_t sharedMemoryPerBlock(std::size_t dim) const override {
