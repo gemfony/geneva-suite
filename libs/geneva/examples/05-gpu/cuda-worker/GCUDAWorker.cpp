@@ -349,6 +349,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
+        //! [monalisa-prepare]
         {.prepare = [&](Gem::Courtier::processRole) -> std::optional<int> {
              // ---- load the target image (the canvas resolution and the fitness reference) -----
              // The target is process-wide state shared (via the single RTLD_GLOBAL symbol
@@ -367,6 +368,7 @@ int main(int argc, char **argv) {
              }
              return std::nullopt;
          },
+         //! [monalisa-prepare]
          .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
              // ---- --update_configs: materialize the configs this example owns, then end -------
              // The launcher runs a config refresh on the local thread-pool consumer, so the GPU

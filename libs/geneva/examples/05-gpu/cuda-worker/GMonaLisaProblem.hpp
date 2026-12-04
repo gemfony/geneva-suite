@@ -540,12 +540,14 @@ void blend(T &r, T &g, T &b, const T *tri) {
     b = (T(1) - a) * b + a * tri[8];
 }
 
+//! [monalisa-score#1]
 /** @brief The deviation of one channel: the rational saturation of the difference. */
 template <typename T>
 T deviation(T target, T colour) {
     const T d = target - colour;
     return d * d / (d * d + RSF_FACTOR<T>);
 }
+//! [monalisa-score#1]
 
 /**
  * @brief Joins the parts of the sum in double, in a fixed tree: inside each group of PART_GROUP
@@ -651,6 +653,7 @@ void renderTiles(
     renderTiles(params, dim, W, H, scratch, pixel, [](int, int) {});
 }
 
+//! [monalisa-score#2]
 /**
  * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas and returns the
  * rational-saturation deviation from @p targetRGB (W*H*3), summed as described above.
@@ -666,6 +669,7 @@ T score(const T *params, int dim, int W, int H, const T *targetRGB, RenderScratc
     });
     return static_cast<T>(joinParts(parts));
 }
+//! [monalisa-score#2]
 
 /**
  * @brief The deviation of a block whose colour sums (@p r, @p g, @p b) times @p scale are its

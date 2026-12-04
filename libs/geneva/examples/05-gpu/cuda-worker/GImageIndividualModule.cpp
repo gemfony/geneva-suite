@@ -93,6 +93,7 @@ void *make_marshaller() {
     );
 }
 
+//! [monalisa-manifest]
 /** @brief The module manifest: two contributions in one .so, walked by kind by the loader. */
 const GemContribution g_contributions[] = {
     {Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND, "GImageIndividual", &make_individual},
@@ -101,6 +102,7 @@ const GemContribution g_contributions[] = {
 
 const GemModuleManifest
     g_manifest{GEM_MODULE_ABI_STAMP, "GImageIndividual", GEM_VERSION_STRING, g_contributions, 2u};
+//! [monalisa-manifest]
 
 } // anonymous namespace
 

@@ -84,6 +84,7 @@ inline constexpr const char *GPU_CONSUMER_CONFIG = "./config/GGPUConsumer.json";
  */
 class GMonaLisaGPUMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<gimage_fp_t> {
 public:
+    //! [monalisa-marshaller]
     [[nodiscard]] std::vector<std::byte> problemConstants() const override {
         const Target &t = target();
         std::vector<gimage_fp_t> blob;
@@ -111,6 +112,7 @@ public:
     [[nodiscard]] std::vector<std::string> kernelDefinitions() const override {
         return {"MONALISA_FITNESS_MEASURE=" + std::to_string(std::to_underlying(target().measure))};
     }
+    //! [monalisa-marshaller]
 
     /**
      * @brief One block of TILE_PARTS (256) threads per individual, one pixel of a tile each, so a

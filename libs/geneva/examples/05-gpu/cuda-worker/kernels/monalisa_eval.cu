@@ -168,6 +168,7 @@ __device__ __forceinline__ float deviation(float target, float colour) {
     return d * d / (d * d + 0.04f);
 }
 
+//! [monalisa-colour-of]
 // The colour of the pixel (x, y): the background, then the triangles of the tile's list (s_mask)
 // that cover its centre, in genome order
 __device__ __forceinline__ void colourOf(
@@ -199,6 +200,7 @@ __device__ __forceinline__ void colourOf(
         }
     }
 }
+//! [monalisa-colour-of]
 
 #if SSIM
 // The slot of the image column x in the ring of the region's columns
