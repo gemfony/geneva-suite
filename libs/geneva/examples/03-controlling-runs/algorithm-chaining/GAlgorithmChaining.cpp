@@ -56,7 +56,7 @@ int optimize(GOptimizer &go) {
     // GFunctionIndividual objects (no problem-specific individual or factory has
     // to be written for this example -- both come from the Geneva library).
     auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     // The evolutionary algorithm takes the adaption configuration the factory authors by itself
     // (gradient descent does not adapt).

@@ -39,6 +39,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Geneva header files go here
@@ -52,6 +53,12 @@
 namespace Gem::Geneva {
 
 class GOptimizer;
+
+/**
+ * The configuration file of the launcher and of Geneva (GOptimizationProgram::configFile), relative
+ * to the working directory, for the programs that do not name another one.
+ */
+inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.json";
 
 /******************************************************************************/
 /**
@@ -195,7 +202,7 @@ private:
 struct GOptimizationProgram {
     /** The configuration file of the launcher and of Geneva */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::filesystem::path configFile = "./config/GOptimizer.json";
+    std::filesystem::path configFile = GOPTIMIZERCONFIGFILE;
     /** Registers the program's own options into the launcher's parser */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;

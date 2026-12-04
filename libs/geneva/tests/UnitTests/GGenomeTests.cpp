@@ -3063,6 +3063,9 @@ namespace {
  * the marshaller. Used only to witness that a marshaller module contribution registers correctly.
  */
 class ProbeGPUMarshaller final : public GBaseGPUMarshallerT<double> {};
+
+/** The GPU-consumer configuration the probe marshaller names; its provider hands back the same */
+constexpr char PROBE_GPU_CONFIG_FILE[] = "config/ProbeGPU.json";
 } // anonymous namespace
 
 // A runtime module may contribute a GPU marshaller (manifest kind "geneva.marshaller"): the device
@@ -3076,7 +3079,7 @@ TEST_CASE(
     // The author helper builds a one-contribution manifest tagged as the marshaller kind, carrying this host's
     // own toolchain fingerprint (so it would pass the loader's compat gate).
     const GemModuleManifest *manifest =
-        marshallerManifest<ProbeGPUMarshaller, "cuda", "config/ProbeGPU.json">();
+        marshallerManifest<ProbeGPUMarshaller, "cuda", PROBE_GPU_CONFIG_FILE>();
     REQUIRE(manifest != nullptr);
     CHECK(Gem::Common::moduleCompatMismatch(manifest->compat).empty());
     REQUIRE(manifest->contributions_count == 1);
@@ -3098,7 +3101,7 @@ TEST_CASE(
     GMarshallerProviderPtr provider = std::move(*holder);
     REQUIRE(provider);
     CHECK(provider->getMnemonic() == "cuda");
-    CHECK(provider->gpuConfigFile() == "config/ProbeGPU.json");
+    CHECK(provider->gpuConfigFile() == PROBE_GPU_CONFIG_FILE);
     CHECK(provider->provide()->scalarKind() == Gem::Courtier::GPU::GPUScalarKind::Double);
 
     // It registers into marshallerProviderStore() exactly like a compiled-in registerGPUMarshaller, and the
@@ -3365,7 +3368,7 @@ TEST_CASE(
                 [] {
                     return std::make_shared<GGPUMarshallerProviderT<ProbeGPUMarshaller>>(
                         "x190-provider",
-                        "config/ProbeGPU.json"
+                        PROBE_GPU_CONFIG_FILE
                     );
                 }
             );
@@ -3379,7 +3382,7 @@ TEST_CASE(
     }
 
     SECTION("a device target the store holds is refused before the module is called") {
-        registerGPUMarshaller<ProbeGPUMarshaller>("x190-taken", "config/ProbeGPU.json");
+        registerGPUMarshaller<ProbeGPUMarshaller>("x190-taken", PROBE_GPU_CONFIG_FILE);
         const GemModuleManifest *manifest =
             Gem::Common::singleContributionManifest<GMarshallerProviderPtr>(
                 MARSHALLER_CONTRIBUTION_KIND,
@@ -3387,7 +3390,7 @@ TEST_CASE(
                 [] {
                     return std::make_shared<GGPUMarshallerProviderT<ProbeGPUMarshaller>>(
                         "x190-taken",
-                        "config/ProbeGPU.json"
+                        PROBE_GPU_CONFIG_FILE
                     );
                 }
             );

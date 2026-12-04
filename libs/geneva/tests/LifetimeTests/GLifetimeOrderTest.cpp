@@ -128,7 +128,7 @@ registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
  */
 int optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     go.registerContentCreator(factory);
     const auto sample = factory->get_as<Individuals::GFunctionIndividual>();

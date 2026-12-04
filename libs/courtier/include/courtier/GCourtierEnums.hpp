@@ -259,8 +259,8 @@ constexpr std::chrono::milliseconds GCONSUMERACCEPTRETRYPAUSE{100};
 /// The default launch block size (x) of a kernel.
 constexpr unsigned int GGPUCONSUMERBLOCKX = 256;
 /**
- * The configuration file of the GPU consumer (backend, kernel, launch sizes), relative to the working
- * directory, for the programs that do not name another one.
+ * The configuration file of the GPU consumer (backend, kernel, launch sizes), relative to the
+ * working directory, for the programs that do not name another one.
  */
 inline constexpr std::string_view GGPUCONSUMERCONFIGFILE = "./config/GGPUConsumer.json";
 
@@ -269,6 +269,12 @@ inline constexpr std::string_view GGPUCONSUMERCONFIGFILE = "./config/GGPUConsume
  * directory.
  */
 inline constexpr std::string_view GNETWORKEDCONSUMERCONFIGFILE = "./config/GNetworkedConsumer.json";
+
+/**
+ * The configuration file of the launcher (consumer and role), relative to the working directory,
+ * for the programs that do not name another one.
+ */
+inline constexpr std::string_view GLAUNCHERCONFIGFILE = "./config/GLauncher.json";
 
 /******************************************************************************
  * Constants specifically for the GMPIConsumerT:

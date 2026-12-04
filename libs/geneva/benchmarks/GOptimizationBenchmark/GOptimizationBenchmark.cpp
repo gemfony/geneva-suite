@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
                 Gem::Common::registerFileSettings(gpb, gfiCfg);
                 Individuals::GFunctionIndividual base_options;
                 base_options.addConfigurationOptions(gpb);
-                gpb.parseConfigFile("./config/GFunctionIndividual.json");
+                gpb.parseConfigFile(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
             }
 
             for(it = dimVec.begin(); it != dimVec.end(); ++it) {
@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
                     std::shared_ptr<Individuals::GFunctionIndividual> const g =
                         Individuals::GFunctionIndividual::buildConfigured(
                             gfiCfg,
-                            "./config/GFunctionIndividual.json"
+                            Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
                         );
 
                     Gem::Common::checkThat(

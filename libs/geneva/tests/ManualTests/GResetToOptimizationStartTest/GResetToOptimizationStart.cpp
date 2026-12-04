@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
             // Create a factory for GFunctionIndividual objects and perform
             // any necessary initial work.
             auto const gfif_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                "./config/GFunctionIndividual.json"
+                Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
             );
 
             // Check that algorithms were indeed registered and fix, if this was not the case.

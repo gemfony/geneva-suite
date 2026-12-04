@@ -96,7 +96,7 @@ processRole expectedRole(int base_rank) {
  */
 void optimize(GOptimizer &go) {
     const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        "./config/GFunctionIndividual.json"
+        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     go.registerContentCreator(factory);
     const auto sample = factory->get_as<Individuals::GFunctionIndividual>();
@@ -120,7 +120,7 @@ void optimize(GOptimizer &go) {
  */
 int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, "./config/GOptimizer.json");
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
     launcher.registerItemProcessor([&cascade](Genome::GGenome &item) {
         std::ignore = item.process([&cascade](const Genome::GGenome &candidate) {
             auto const parameters = candidate.parameterValues<double>();

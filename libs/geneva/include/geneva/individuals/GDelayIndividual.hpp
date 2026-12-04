@@ -42,6 +42,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -294,6 +295,13 @@ private:
         1.
     ); ///< Boundaries in seconds for random sleep (min/max amount of delay)
 };
+
+/******************************************************************************/
+/**
+ * The configuration file of GDelayIndividual, relative to the working directory, for the programs
+ * that do not name another one.
+ */
+inline constexpr std::string_view GDELAYINDIVIDUALCONFIGFILE = "./config/GDelayIndividual.json";
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

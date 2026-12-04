@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
             //---------------------------------------------------------------------------
             // Supply the (compiled-in) optimization individual: the standard benchmark-function individual.
             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                "./config/GFunctionIndividual.json"
+                Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
             );
 
             // Let GOptimizer generate its own individuals from this factory as needed.
