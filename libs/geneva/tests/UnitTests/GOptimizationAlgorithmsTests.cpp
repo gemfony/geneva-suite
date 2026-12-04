@@ -4138,6 +4138,65 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
 }
 
 /******************************************************************************/
+
+TEST_CASE(
+    "Parameter scan refuses a range beyond the bounds of its parameter when the run starts",
+    "[flat][oa][ps]"
+) {
+    // A range that leaves the bounds of a bounded parameter, or a parameter the individual does not
+    // have, is refused before anything is evaluated, on a grid and when drawn randomly. Guards against
+    // such points being evaluated elsewhere than asked: a double clamped to its bound (several grid
+    // points evaluated at one value) or an integer folded back into its range.
+    for(bool const random : {false, true}) {
+        CAPTURE(random);
+        for(char const *spec :
+            {"d(0, -10., 10., 5)",
+             "d(1, -4., 4.5, 3)",
+             "f(1, -1.5, 1., 3)",
+             "i(0, 15, 25, 3)",
+             "i(2, -21, 0, 3)"}) {
+            CAPTURE(spec);
+            clearGridSamples();
+            auto const pop = std::make_shared<OA::GParameterScan>();
+            pop->settings().scan_randomly = random;
+            pop->settings().parameter_options = spec;
+            pop->settings().report_interval = 0;
+            pop->push_back(ScanGridProbe().clone());
+            CHECK_THROWS_WITH(
+                pop->optimize(),
+                Catch::Matchers::ContainsSubstring("leaves its bounds")
+            );
+            CHECK(recordedPoints().empty());
+        }
+        for(char const *spec : {"d(4, -1., 1., 3)", "f(2, -1., 1., 3)", "i(3, 0, 2, 3)", "b(2)"}) {
+            CAPTURE(spec);
+            clearGridSamples();
+            auto const pop = std::make_shared<OA::GParameterScan>();
+            pop->settings().scan_randomly = random;
+            pop->settings().parameter_options = spec;
+            pop->settings().report_interval = 0;
+            pop->push_back(ScanGridProbe().clone());
+            CHECK_THROWS_WITH(
+                pop->optimize(),
+                Catch::Matchers::ContainsSubstring("of a type of which the individual has")
+            );
+            CHECK(recordedPoints().empty());
+        }
+    }
+
+    // A range up to the bounds, both ends included, is taken (the upper end of a floating-point
+    // parameter evaluated just below it)
+    auto const pop = runGridScan("d(0, -4., 4., 2), f(0, -1., 1., 2), i(0, -20, 20, 2)", 8);
+    checkSamePoints(
+        recordedPoints(),
+        gridPoints(
+            mixedStart(),
+            {fpAxis(0, -4., 4., 2, 4.), fpAxis(4, -1., 1., 2, 1.F), intAxis(6, -20, 20, 2)}
+        )
+    );
+}
+
+/******************************************************************************/
 // Worked examples for the bi-gaussian + flip kernels, driven end-to-end by an EA.
 /******************************************************************************/
 

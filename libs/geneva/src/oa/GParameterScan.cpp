@@ -382,18 +382,16 @@ void GParameterScan::updateSelectedParameters() {
             }
 
             // A floating-point scan grid is generated over the CLOSED interval [lower, upper] the user
-            // requested, but a bounded genome parameter is half-open [lower, upper) -- so a grid endpoint
-            // sitting exactly on a parameter's upper bound is not a representable value and an external
-            // write would (correctly) reject it. Snap such an endpoint to the largest representable value
-            // just inside the bound, so a "scan up to the boundary" samples the boundary instead of
-            // throwing. Unbounded parameters report ±max() bounds, so they are left untouched.
+            // requested, which lies within the parameter's bounds (checkSpecsFit()), but a bounded genome
+            // parameter is half-open [lower, upper) -- so a grid endpoint sitting exactly on a parameter's
+            // upper bound is not a representable value and an external write would (correctly) reject it.
+            // Snap such an endpoint to the largest representable value just inside the bound, so a "scan up
+            // to the boundary" samples the boundary instead of throwing. Unbounded parameters report
+            // ±max() bounds, so they are left untouched.
             const auto snap_half_open = [](auto &data, const auto &l, const auto &u) {
                 for(std::size_t k = 0; k < data.size(); ++k) {
                     if(data[k] >= u[k]) {
                         data[k] = std::nextafter(u[k], l[k]);
-                    }
-                    else if(data[k] < l[k]) {
-                        data[k] = l[k];
                     }
                 }
             };
@@ -742,6 +740,67 @@ std::vector<Genome::parPropSpec<T>> specsOf(Genome::GParameterPropertyParser con
     auto const [begin, end] = ppp.getIterators<T>();
     return {begin, end};
 }
+
+/**
+ * @brief Refuses specifications the individual cannot take: one that names a parameter beyond those
+ * of its type, or whose range leaves the bounds of a bounded parameter (a floating-point range may end
+ * on the upper bound, which the scan evaluates just below it). Without this, a point outside the bounds
+ * would be evaluated at another point than the one asked for.
+ * @param specs The specifications of one type
+ * @param ch The layout of the individual's parameters of that type
+ */
+template <typename T>
+void checkSpecsFit(
+    std::vector<Genome::parPropSpec<T>> const &specs,
+    Genome::ChannelLayout<T> const &ch
+) {
+    for(auto const &spec : specs) {
+        Gem::Common::checkThat(
+            spec.index < ch.size(),
+            "The parameter scan names parameter ",
+            spec.index,
+            " of a type of which the individual has ",
+            ch.size()
+        );
+        if constexpr(not std::is_same_v<T, bool>) {
+            std::size_t const k = spec.index;
+            auto const [low, high] = std::minmax(spec.lowerBoundary, spec.upperBoundary);
+            Gem::Common::checkThat(
+                0 == ch.fold[k] || (low >= ch.lower[k] && high <= ch.upper[k]),
+                "The parameter scan's range [",
+                low,
+                ", ",
+                high,
+                "] of parameter ",
+                k,
+                " leaves its bounds [",
+                ch.lower[k],
+                ", ",
+                ch.upper[k],
+                "]"
+            );
+        }
+    }
+}
+
+/**
+ * @brief Appends a scan parameter per specification, refusing one the individual cannot take
+ * (checkSpecsFit())
+ * @param cnt The scan parameters of one type
+ * @param specs The specifications
+ * @param ch The layout of the individual's parameters of that type
+ * @param random Whether the parameters are drawn randomly (or scanned on a grid)
+ */
+template <typename scan_par_type, typename T>
+void appendCheckedScanParameters(
+    std::vector<std::shared_ptr<scan_par_type>> &cnt,
+    std::vector<Genome::parPropSpec<T>> const &specs,
+    Genome::ChannelLayout<T> const &ch,
+    bool random
+) {
+    checkSpecsFit(specs, ch);
+    appendScanParameters(cnt, specs, random);
+}
 } // namespace
 
 /******************************************************************************/
@@ -768,10 +827,11 @@ void GParameterScan::buildScanParameters_() {
     simple_scan_items_ = ppp.getNSimpleScanItems();
     if(0 == simple_scan_items_) {
         bool const random = settings_.scan_randomly;
-        appendScanParameters(d_cnt_, specsOf<double>(ppp), random);
-        appendScanParameters(f_cnt_, specsOf<float>(ppp), random);
-        appendScanParameters(int32_cnt_, specsOf<std::int32_t>(ppp), random);
-        appendScanParameters(b_cnt_, specsOf<bool>(ppp), random);
+        const Genome::GGenomeLayout &layout = *this->at(0)->getLayout();
+        appendCheckedScanParameters(d_cnt_, specsOf<double>(ppp), layout.d, random);
+        appendCheckedScanParameters(f_cnt_, specsOf<float>(ppp), layout.f, random);
+        appendCheckedScanParameters(int32_cnt_, specsOf<std::int32_t>(ppp), layout.i, random);
+        appendCheckedScanParameters(b_cnt_, specsOf<bool>(ppp), layout.b, random);
     }
 }
 
