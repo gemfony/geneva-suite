@@ -118,16 +118,6 @@ std::string rejectionMessage(
 }
 
 /**
- * @brief Whether @p haystack contains @p needle.
- * @param haystack The diagnostic text
- * @param needle The phrase that must be there
- * @return true if the phrase is present
- */
-bool mentions(const std::string &haystack, const std::string &needle) {
-    return haystack.contains(needle);
-}
-
-/**
  * @brief A path that does not exist, so that a load of it can only fail when the file is
  * opened.
  */
@@ -166,8 +156,8 @@ TEST_CASE("Module loader: both kinds served", "[common][moduleloader]") {
         const GContributionContext &context = recorder.contexts[i];
         CHECK(context.index == i);
         CHECK(context.path == std::filesystem::path(GEM_TEST_MODULE_TWO_CONTRIBUTIONS));
-        CHECK(mentions(context.description, GEM_TEST_MODULE_TWO_CONTRIBUTIONS));
-        CHECK(mentions(context.description, "GTwoContributionsModule"));
+        CHECK(context.description.contains(GEM_TEST_MODULE_TWO_CONTRIBUTIONS));
+        CHECK(context.description.contains("GTwoContributionsModule"));
     }
 }
 
@@ -185,11 +175,11 @@ TEST_CASE(
 
     const std::string msg = rejectionMessage(GEM_TEST_MODULE_TWO_CONTRIBUTIONS, handlers);
     REQUIRE_FALSE(msg.empty());
-    CHECK(mentions(msg, "the kind \"test.second\""));
-    CHECK(mentions(msg, "second"));
-    CHECK(mentions(msg, "GTwoContributionsModule"));
-    CHECK(mentions(msg, "Supported kinds"));
-    CHECK(mentions(msg, "\"test.first\" (first thing)"));
+    CHECK(msg.contains("the kind \"test.second\""));
+    CHECK(msg.contains("second"));
+    CHECK(msg.contains("GTwoContributionsModule"));
+    CHECK(msg.contains("Supported kinds"));
+    CHECK(msg.contains("\"test.first\" (first thing)"));
 
     // The module was refused as a whole: the good first contribution was not taken either
     CHECK(recorder.taken.size() == 0); // NOLINT(readability-container-size-empty): shows the count
@@ -232,7 +222,7 @@ TEST_CASE("Module loader: the kinds in the message are the handlers'", "[common]
 
     const std::string msg = rejectionMessage(GEM_TEST_MODULE_TWO_CONTRIBUTIONS, handlers);
     REQUIRE_FALSE(msg.empty());
-    CHECK(mentions(msg, "Supported kinds: \"test.apple\" (apple), \"test.pear\" (pear)"));
+    CHECK(msg.contains("Supported kinds: \"test.apple\" (apple), \"test.pear\" (pear)"));
     CHECK(recorder.taken.empty());
 }
 
@@ -246,8 +236,8 @@ TEST_CASE(
 
     SECTION("no handler") {
         const std::string msg = rejectionMessage(noSuchModule(), {});
-        CHECK(mentions(msg, "No contribution handler was given"));
-        CHECK_FALSE(mentions(msg, "Could not load the module"));
+        CHECK(msg.contains("No contribution handler was given"));
+        CHECK_FALSE(msg.contains("Could not load the module"));
     }
 
     SECTION("a handler without a take function") {
@@ -259,9 +249,9 @@ TEST_CASE(
         }};
         const std::string msg = rejectionMessage(noSuchModule(), handlers);
         CHECK(
-            mentions(msg, "The handler for kind \"test.first\" (first thing) has no take function.")
+            msg.contains("The handler for kind \"test.first\" (first thing) has no take function.")
         );
-        CHECK_FALSE(mentions(msg, "Could not load the module"));
+        CHECK_FALSE(msg.contains("Could not load the module"));
     }
 
     SECTION("a kind without the prefix of its library") {
@@ -269,8 +259,8 @@ TEST_CASE(
             {.kind = "first", .noun = "first thing", .check = {}, .take = recordingTake(recorder)},
         }};
         const std::string msg = rejectionMessage(noSuchModule(), handlers);
-        CHECK(mentions(msg, "does not name it with the prefix of its library"));
-        CHECK_FALSE(mentions(msg, "Could not load the module"));
+        CHECK(msg.contains("does not name it with the prefix of its library"));
+        CHECK_FALSE(msg.contains("Could not load the module"));
     }
 
     SECTION("the same kind twice") {
@@ -285,8 +275,8 @@ TEST_CASE(
              .take = recordingTake(recorder)},
         }};
         const std::string msg = rejectionMessage(noSuchModule(), handlers);
-        CHECK(mentions(msg, "More than one handler was given for kind \"test.first\"."));
-        CHECK_FALSE(mentions(msg, "Could not load the module"));
+        CHECK(msg.contains("More than one handler was given for kind \"test.first\"."));
+        CHECK_FALSE(msg.contains("Could not load the module"));
     }
 
     CHECK(recorder.events.empty());
@@ -301,8 +291,8 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
         catch(const std::exception &e) {
             msg = e.what();
         }
-        CHECK(mentions(msg, "is not a Geneva module"));
-        CHECK(mentions(msg, GEM_TEST_NOT_A_MODULE));
+        CHECK(msg.contains("is not a Geneva module"));
+        CHECK(msg.contains(GEM_TEST_NOT_A_MODULE));
     }
 
     SECTION("a path that does not exist") {
@@ -313,7 +303,7 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
         catch(const std::exception &e) {
             msg = e.what();
         }
-        CHECK(mentions(msg, "Could not load the module"));
+        CHECK(msg.contains("Could not load the module"));
     }
 
     SECTION("the test module") {
@@ -456,8 +446,8 @@ TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloade
         catch(const std::exception &e) {
             msg = e.what();
         }
-        CHECK(mentions(msg, "'stated'"));
-        CHECK(mentions(msg, "already registered"));
+        CHECK(msg.contains("'stated'"));
+        CHECK(msg.contains("already registered"));
         CHECK(testStore()->remove("stated"));
     }
 
@@ -471,8 +461,8 @@ TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloade
         catch(const std::exception &e) {
             msg = e.what();
         }
-        CHECK(mentions(msg, "'stated'"));
-        CHECK(mentions(msg, "calls itself 'given'"));
+        CHECK(msg.contains("'stated'"));
+        CHECK(msg.contains("calls itself 'given'"));
         CHECK(testStore()->empty());
     }
 
@@ -486,7 +476,7 @@ TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloade
         catch(const std::exception &e) {
             msg = e.what();
         }
-        CHECK(mentions(msg, "exported symbols"));
+        CHECK(msg.contains("exported symbols"));
         CHECK(testStore()->empty());
     }
 

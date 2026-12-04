@@ -30,8 +30,8 @@
 /**
  * @file GTestSupport.hpp
  *
- * @brief Small helpers that test programs of every library share: a bounded wait for a condition
- * and the lines of a file. They need neither Catch2 nor anything of the collection, so a test
+ * @brief Small helpers that test programs of every library share: paths to write to of their own,
+ * a bounded wait for a condition and the lines of a file. They need neither Catch2 nor anything of the collection, so a test
  * program and a helper program that a test starts may both include this header.
  */
 
@@ -45,7 +45,48 @@
 #include <thread>
 #include <vector>
 
+// POSIX headers go here
+#include <unistd.h> // getpid(): processScratchPath()
+
 namespace Gem::Common::Testing {
+
+/******************************************************************************/
+/**
+ * @brief The path below the temporary directory that a test of this process writes to under @p name
+ *
+ * @p name is split into its stem and its extension; the path is
+ * `<temporary directory>/<stem>_<process id><extension>`. Two runs of one test program at the same
+ * time (two shards of one suite, two build trees, a run by hand beside ctest) thus never write,
+ * refuse or remove each other's files. Nothing is created: a test creates the directory it needs and
+ * removes what it creates.
+ *
+ * @param name A file name with its extension, or a directory name
+ * @return The path of this process for @p name
+ */
+inline std::filesystem::path processScratchPath(std::string const &name) {
+    std::filesystem::path const parts(name);
+    return std::filesystem::temp_directory_path() /
+           (parts.stem().string() + "_" + std::to_string(::getpid()) + parts.extension().string());
+}
+
+/******************************************************************************/
+/**
+ * @brief A path for @p name in the scratch directory of this process, with nothing at it
+ *
+ * The directory (processScratchPath("gem_test_scratch")) is created if it is missing; whatever is
+ * at the path already -- a file or a directory a section of the same test case left -- is removed,
+ * so each call gives a path a test may create anew.
+ *
+ * @param name A file or directory name, with the extension a test needs
+ * @return The path
+ */
+inline std::filesystem::path scratchPath(std::string const &name) {
+    auto const directory = processScratchPath("gem_test_scratch");
+    std::filesystem::create_directories(directory);
+    auto path = directory / name;
+    std::filesystem::remove_all(path);
+    return path;
+}
 
 /******************************************************************************/
 /** How long eventually() waits unless it is told: room for something that is due soon on a loaded host */
