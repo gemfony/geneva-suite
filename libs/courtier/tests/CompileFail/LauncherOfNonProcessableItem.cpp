@@ -50,5 +50,5 @@ struct Slice { // derived from nothing: not a work item of courtier
 #endif
 
 int main(int argc, char **argv) {
-    Gem::Courtier::GLauncherT<Slice> launcher(argc, argv);
+    Gem::Courtier::GLauncherT<Slice> const launcher(argc, argv);
 }

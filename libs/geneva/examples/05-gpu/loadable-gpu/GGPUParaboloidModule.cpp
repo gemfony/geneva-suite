@@ -98,8 +98,12 @@ void *makeMarshaller() {
 //! [modules-multi-contribution]
 /** @brief The manifest: two contributions in one .so, walked by kind by the loader. */
 const GemContribution g_contributions[] = {
-    {.kind = Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND, .name_or_mnemonic = "GGPUParaboloid", .make_factory = &makeIndividual},
-    {.kind = Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND, .name_or_mnemonic = "cuda", .make_factory = &makeMarshaller},
+    {.kind = Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND,
+     .name_or_mnemonic = "GGPUParaboloid",
+     .make_factory = &makeIndividual},
+    {.kind = Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND,
+     .name_or_mnemonic = "cuda",
+     .make_factory = &makeMarshaller},
 };
 
 const GemModuleManifest g_manifest{
