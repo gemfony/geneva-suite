@@ -79,7 +79,7 @@ private:
 };
 
 std::string contentOf(std::filesystem::path const &file) {
-    std::ifstream in(file);
+    std::ifstream const in(file);
     std::stringstream text;
     text << in.rdbuf();
     return text.str();
@@ -135,13 +135,13 @@ TEST_CASE(
         CHECK(not std::filesystem::exists(dir / "progress.C"));
     }
     std::string const macro = contentOf(dir / "progress.C");
-    CHECK(macro.find("123.25") != std::string::npos);
-    CHECK(macro.find("99.5") != std::string::npos);
-    CHECK(macro.find("best") != std::string::npos);
+    CHECK(macro.contains("123.25"));
+    CHECK(macro.contains("99.5"));
+    CHECK(macro.contains("best"));
     // The macro names the picture by its own file name, beside wherever ROOT runs it, not with the
     // directory of the program that wrote it ("<records dir>/progress.C.png"), so it also works
     // when run from where it lies.
-    CHECK(macro.find("cc->Print(\"progress.C.png\");") != std::string::npos);
+    CHECK(macro.contains("cc->Print(\"progress.C.png\");"));
 }
 
 TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][record]") {
@@ -192,7 +192,7 @@ TEST_CASE(
     CHECK(sink->bins_x == 4);
     CHECK(sink->bins_y == 3);
     const std::string macro = contentOf(dir / "adaptions.C");
-    CHECK(macro.find("1234.5") != std::string::npos);
+    CHECK(macro.contains("1234.5"));
 
     // The automatic range holds every value: the upper edges lie above 3 (the last iteration) and
     // 7. A range that ends at the largest value puts it into ROOT's overflow bin (its upper edge is
@@ -284,10 +284,10 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     }
     std::string macro = contentOf(dir / "run.C");
     for(const char *kept : {"7770.25", "7771.25", "7772.25", "8883.25"}) {
-        CHECK(macro.find(kept) != std::string::npos);
+        CHECK(macro.contains(kept));
     }
     for(const char *dropped : {"7773.25", "7774.25"}) {
-        CHECK(macro.find(dropped) == std::string::npos);
+        CHECK(not macro.contains(dropped));
     }
 
     // Without a CSV sink on the stream the plot holds the resumed rows only, as it did: the CSV
@@ -297,8 +297,8 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         s.append(3., 9993.25);
     }
     macro = contentOf(dir / "run.C");
-    CHECK(macro.find("9993.25") != std::string::npos);
-    CHECK(macro.find("7770.25") == std::string::npos);
+    CHECK(macro.contains("9993.25"));
+    CHECK(not macro.contains("7770.25"));
 
     // A plot sink opened before the CSV sink reads the file before it is cut back: it leaves out
     // the earlier rows after the resume value itself
@@ -314,10 +314,10 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     }
     macro = contentOf(dir / "run.C");
     for(const char *kept : {"6660.25", "6661.25", "6662.25", "5553.25"}) {
-        CHECK(macro.find(kept) != std::string::npos);
+        CHECK(macro.contains(kept));
     }
     for(const char *dropped : {"6663.25", "6664.25"}) {
-        CHECK(macro.find(dropped) == std::string::npos);
+        CHECK(not macro.contains(dropped));
     }
 }
 
@@ -337,8 +337,8 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
     }
     CHECK(std::filesystem::exists(dir / "report.csv"));
     const std::string macro = contentOf(dir / "report.C");
-    CHECK(macro.find("4321") != std::string::npos);
-    CHECK(macro.find("8765") != std::string::npos);
+    CHECK(macro.contains("4321"));
+    CHECK(macro.contains("8765"));
 }
 
 /******************************************************************************/
