@@ -122,7 +122,13 @@ int solve(Geneva::GOptimizer &go) {
     auto const problem = std::make_shared<GMistakenProblem>();
     if(g_mistake == "wrong_group") {
         auto const config = OA::makeAdaptionConfig(*problem);
-        config->groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        config->groupDouble(1).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         go.registerAdaptionConfig("ea", config);
     }
     if(g_mistake != "no_individual") {

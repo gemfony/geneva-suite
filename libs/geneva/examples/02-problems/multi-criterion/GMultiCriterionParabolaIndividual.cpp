@@ -140,11 +140,11 @@ GMultiCriterionParabolaIndividual::buildAdaptionConfig(
     auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t npar = 0; npar < cfg->doubleGroups().size(); npar++) {
         cfg->groupDouble(npar).gauss(
-            DEFAULTSIGMA,
-            OptimizationAlgorithms::automatic,
-            DEFAULTMINSIGMA,
-            DEFAULTMAXSIGMA,
-            DEFAULTADPROB
+            {.sigma = DEFAULTSIGMA,
+             .sigma_sigma = OptimizationAlgorithms::automatic,
+             .min_sigma = DEFAULTMINSIGMA,
+             .max_sigma = DEFAULTMAXSIGMA,
+             .adaption_probability = DEFAULTADPROB}
         );
     }
     return cfg;

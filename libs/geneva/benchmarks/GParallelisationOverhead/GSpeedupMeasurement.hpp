@@ -148,7 +148,13 @@ inline Line readReferenceLine(const std::string &file_name) {
 inline std::shared_ptr<OA::GAdaptionConfig> ballastAdaption(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
+        cfg->groupDouble(i).gauss(
+            {.sigma = 0.025,
+             .sigma_sigma = OA::automatic,
+             .min_sigma = 0.,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        );
     }
     return cfg;
 }

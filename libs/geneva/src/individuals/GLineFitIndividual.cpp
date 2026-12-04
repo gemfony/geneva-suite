@@ -120,7 +120,13 @@ std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> GLineFitIndividual::bui
     auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         // sigma, sigma_sigma (chosen by the algorithm), min_sigma, max_sigma, ad_prob
-        cfg->groupDouble(i).gauss(0.025, OptimizationAlgorithms::automatic, 0.0001, 0.4, 1.);
+        cfg->groupDouble(i).gauss(
+            {.sigma = 0.025,
+             .sigma_sigma = OptimizationAlgorithms::automatic,
+             .min_sigma = 0.0001,
+             .max_sigma = 0.4,
+             .adaption_probability = 1.}
+        );
     }
     return cfg;
 }

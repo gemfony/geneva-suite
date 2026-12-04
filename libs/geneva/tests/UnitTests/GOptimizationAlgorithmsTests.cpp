@@ -156,7 +156,13 @@ public:
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -248,7 +254,21 @@ public:
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
-        cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
+        cfg->groupDouble(0).biGauss(
+            {.sigma1 = 0.5,
+             .sigma_sigma1 = 0.8,
+             .min_sigma1 = 1e-3,
+             .max_sigma1 = 2.,
+             .sigma2 = 0.5,
+             .sigma_sigma2 = 0.8,
+             .min_sigma2 = 1e-3,
+             .max_sigma2 = 2.,
+             .delta = 0.5,
+             .sigma_delta = 0.8,
+             .min_delta = 0.,
+             .max_delta = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -286,7 +306,7 @@ public:
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).flip(1.0);
+        cfg->groupInt32(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -323,7 +343,7 @@ public:
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupBool(0).flip(0.25);
+        cfg->groupBool(0).flip({.adaption_probability = 0.25});
         return cfg;
     }
 
@@ -1751,7 +1771,13 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> makeCommaEA() {
 /** @brief An adaption config for SphereOA with a large step that does not adapt */
 std::shared_ptr<OA::GAdaptionConfig> largeFixedStep(SphereOA const &src) {
     auto cfg = OA::makeAdaptionConfig(src);
-    cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.);
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.3,
+         .sigma_sigma = 0.,
+         .min_sigma = 1e-3,
+         .max_sigma = 1.,
+         .adaption_probability = 1.}
+    );
     return cfg;
 }
 
@@ -2493,7 +2519,13 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
     auto ind = SphereOA().clone();
     auto const &flat = dynamic_cast<Genome::GGenome &>(*ind);
     auto const cfg = std::make_shared<OA::GAdaptionConfig>(flat);
-    cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.); // author the Gauss settings explicitly
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    ); // author the Gauss settings explicitly
 
     pop->push_back(std::move(ind));
     pop->setAdaptionConfig(cfg);
@@ -4393,7 +4425,13 @@ public:
     /** @brief Gauss adaption config for the stock EA (sepcma needs none -- it owns its own distribution). */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -4439,7 +4477,13 @@ public:
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -5100,7 +5144,13 @@ namespace {
 /** @brief A Gauss configuration for SphereOA whose start sigma tells where it came from */
 std::shared_ptr<OA::GAdaptionConfig> sphereConfigWithSigma(double sigma) {
     auto cfg = OA::makeAdaptionConfig(SphereOA());
-    cfg->groupDouble(0).gauss(sigma, 0.8, 1e-3, 2., 1.);
+    cfg->groupDouble(0).gauss(
+        {.sigma = sigma,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
     return cfg;
 }
 
@@ -5237,7 +5287,13 @@ public:
     std::shared_ptr<OA::GAdaptionConfig>
     getAdaptionConfig(const Genome::GGenome &sample) const override {
         auto cfg = OA::defaultAdaptionConfig(sample);
-        cfg->groupDouble(0).gauss(sigma_, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = sigma_,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -5612,7 +5668,7 @@ TEST_CASE(
     writeShortEASettings(settings, 1);
     std::ofstream(
         adaption
-    ) << R"({ "defaults": { "double": { "sigma": { "value": 0.11 }, "ad_prob": { "value": 0.5 } } } })"
+    ) << R"({ "defaults": { "double": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.5 } } } })"
       << '\n';
 
     // Runs the chain set up by @p set_up on a sphere; the first algorithm's configuration and the log

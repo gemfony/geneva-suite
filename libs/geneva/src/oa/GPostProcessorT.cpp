@@ -141,7 +141,8 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // as a refiner of a single individual wants, whose self-adaption rate the EA chooses (automatic).
     auto adaption_config = OA::defaultAdaptionConfig(
         *p_unopt_ptr,
-        {.sigma = 0.5, .min_sigma = 1e-3, .max_sigma = 2., .ad_prob = 1., .flip_ad_prob = 1.}
+        {.sigma = 0.5, .min_sigma = 1e-3, .max_sigma = 2., .adaption_probability = 1.},
+        {.adaption_probability = 1.}
     );
 
     // Add our individual to the algorithm (the population owns its individuals by unique_ptr; the

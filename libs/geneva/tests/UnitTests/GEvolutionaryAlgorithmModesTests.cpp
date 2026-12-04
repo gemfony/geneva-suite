@@ -125,7 +125,13 @@ public:
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
         // step sane at high n. sigma_sigma = 0.8 is the classic Geneva default (too hot at large n).
-        cfg->groupDouble(0).gauss(0.02, sigma_sigma, 1e-9, 5., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.02,
+             .sigma_sigma = sigma_sigma,
+             .min_sigma = 1e-9,
+             .max_sigma = 5.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -343,8 +349,20 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     TwoBandGenome const src;
     p->push_back(src.clone());
     auto const cfg = OA::makeAdaptionConfig(src);
-    cfg->forLabel("loc").gauss(0.02, 0.8, 0.001, 0.1, 1.);
-    cfg->forLabel("main").gauss(0.2, 0.8, 0.05, 0.5, 1.);
+    cfg->forLabel("loc").gauss(
+        {.sigma = 0.02,
+         .sigma_sigma = 0.8,
+         .min_sigma = 0.001,
+         .max_sigma = 0.1,
+         .adaption_probability = 1.}
+    );
+    cfg->forLabel("main").gauss(
+        {.sigma = 0.2,
+         .sigma_sigma = 0.8,
+         .min_sigma = 0.05,
+         .max_sigma = 0.5,
+         .adaption_probability = 1.}
+    );
     p->setAdaptionConfig(cfg);
     p->parent_sigmas = {{0.01, 0.1}, {0.02, 0.2}, {0.03, 0.3}};
     REQUIRE(p->settings().recombine_sigma);
@@ -373,7 +391,13 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
         INFO("algorithm " << mnemonic);
         HighDimSphere<2> const src;
         auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(0.1, 0.8, 1e-3, 2., 0.); // an adaption probability of 0
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.1,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 0.}
+        ); // an adaption probability of 0
         cfg->setMaxUnsuccessfulAdaptions(3);
         std::shared_ptr<OA::GParChild> p;
         if(std::string_view(mnemonic) == "ea") {
@@ -732,7 +756,13 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         HighDimSphere<5> const src;
         p->push_back(src.clone());
         auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step that does not adapt
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.3,
+             .sigma_sigma = 0.,
+             .min_sigma = 1e-3,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        ); // a large step that does not adapt
         p->setAdaptionConfig(cfg);
         p->optimize();
 
@@ -771,7 +801,13 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         HighDimSphere<5> const src;
         p->push_back(src.clone());
         auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // a large step: few children win
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.3,
+             .sigma_sigma = 0.,
+             .min_sigma = 1e-3,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        ); // a large step: few children win
         p->setAdaptionConfig(cfg);
         p->optimize();
 
@@ -1076,8 +1112,20 @@ TEST_CASE(
     handed_over->process();
     p->push_back(std::move(handed_over));
     auto const cfg = OA::makeAdaptionConfig(ParetoPoint{});
-    cfg->groupDouble(0).gauss(0.3, 0., 1e-3, 1., 1.); // every child moves away from its parent
-    cfg->groupDouble(1).gauss(0.3, 0., 1e-3, 1., 1.);
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.3,
+         .sigma_sigma = 0.,
+         .min_sigma = 1e-3,
+         .max_sigma = 1.,
+         .adaption_probability = 1.}
+    ); // every child moves away from its parent
+    cfg->groupDouble(1).gauss(
+        {.sigma = 0.3,
+         .sigma_sigma = 0.,
+         .min_sigma = 1e-3,
+         .max_sigma = 1.,
+         .adaption_probability = 1.}
+    );
     p->setAdaptionConfig(cfg);
     p->optimize();
 
@@ -1247,9 +1295,21 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
 ) {
     auto cfg = OA::makeAdaptionConfig(src);
     for(std::size_t i = 0; i < 4; ++i) {
-        cfg->groupDouble(i).gauss(0.1, fp[i], 1e-3, 1., 1.);
+        cfg->groupDouble(i).gauss(
+            {.sigma = 0.1,
+             .sigma_sigma = fp[i],
+             .min_sigma = 1e-3,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        );
     }
-    cfg->groupInt32(0).intGauss(0.1, integer, 1e-3, 1., 1.);
+    cfg->groupInt32(0).intGauss(
+        {.sigma = 0.1,
+         .sigma_sigma = integer,
+         .min_sigma = 1e-3,
+         .max_sigma = 1.,
+         .adaption_probability = 1.}
+    );
     return cfg;
 }
 
@@ -1444,7 +1504,21 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
 TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     RateGroups const src;
     auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
-    cfg->groupDouble(3).biGauss(0.1, 0.3, 1e-3, 1., 0.1, 0.3, 1e-3, 1., 0.5, 0.3, 1e-3, 1., 1.);
+    cfg->groupDouble(3).biGauss(
+        {.sigma1 = 0.1,
+         .sigma_sigma1 = 0.3,
+         .min_sigma1 = 1e-3,
+         .max_sigma1 = 1.,
+         .sigma2 = 0.1,
+         .sigma_sigma2 = 0.3,
+         .min_sigma2 = 1e-3,
+         .max_sigma2 = 1.,
+         .delta = 0.5,
+         .sigma_delta = 0.3,
+         .min_delta = 1e-3,
+         .max_delta = 1.,
+         .adaption_probability = 1.}
+    );
     for(stepControl const sc : {stepControl::CSA, stepControl::ONE_FIFTH}) {
         auto const ea = eaWith(sc);
         CHECK_THROWS_WITH(

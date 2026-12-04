@@ -154,7 +154,13 @@ public:
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = 0.5,
+                 .sigma_sigma = 0.8,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            );
         }
         return cfg;
     }
@@ -269,7 +275,13 @@ public:
     buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
         auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(c.sigma, 0.8, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = c.sigma,
+                 .sigma_sigma = 0.8,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            );
         }
         return cfg;
     }
@@ -320,7 +332,13 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     Sphere ind;
     ind.setGenome(g);
     auto const cfg = OA::makeAdaptionConfig(ind);
-    cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
     const GroupSpec<double> &cgrp = cfg->doubleGroups()[0];
     CHECK(cgrp.has_gauss);
     CHECK(cgrp.start_sigma == 0.5);
@@ -1484,9 +1502,23 @@ public:
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
-        cfg->groupInt32(0).flip(1.0);
-        cfg->groupBool(0).flip(1.0);
+        cfg->groupDouble(0).biGauss(
+            {.sigma1 = 0.5,
+             .sigma_sigma1 = 0.8,
+             .min_sigma1 = 1e-3,
+             .max_sigma1 = 2.,
+             .sigma2 = 0.5,
+             .sigma_sigma2 = 0.8,
+             .min_sigma2 = 1e-3,
+             .max_sigma2 = 2.,
+             .delta = 0.5,
+             .sigma_delta = 0.8,
+             .min_delta = 0.,
+             .max_delta = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(0).flip({.adaption_probability = 1.0});
+        cfg->groupBool(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -1520,10 +1552,28 @@ public:
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(1).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(2).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(3).flip(1.0);
+        cfg->groupInt32(0).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(1).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(2).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(3).flip({.adaption_probability = 1.0});
         return cfg;
     }
 

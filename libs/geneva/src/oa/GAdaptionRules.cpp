@@ -54,8 +54,14 @@ const std::vector<std::string>
 /** @brief The value types of a genome, as the keys of "defaults" name them */
 const std::vector<std::string> VALUE_TYPES{"double", "float", "int32", "bool"};
 /** @brief The keys a flip adaptor (of a bool group) takes */
-const std::vector<std::string>
-    FLIP_KEYS{"adaptor", "ad_prob", "adapt_ad_prob", "min_ad_prob", "max_ad_prob", "mode"};
+const std::vector<std::string> FLIP_KEYS{
+    "adaptor",
+    "adaption_probability",
+    "adapt_adaption_probability",
+    "min_adaption_probability",
+    "max_adaption_probability",
+    "mode"
+};
 
 /**
  * @brief Refuses the file @param file The file @param why What is wrong, as the end of the sentence
@@ -210,12 +216,13 @@ GaussSettings gaussSettings(const GAdaptionRule &r) {
     g.sigma_sigma = r.sigma_sigma.value_or(g.sigma_sigma);
     g.min_sigma = r.min_sigma.value_or(g.min_sigma);
     g.max_sigma = r.max_sigma.value_or(g.max_sigma);
-    g.ad_prob = r.ad_prob.value_or(g.ad_prob);
-    g.adapt_ad_prob = r.adapt_ad_prob.value_or(g.adapt_ad_prob);
+    g.adaption_probability = r.adaption_probability.value_or(g.adaption_probability);
+    g.adapt_adaption_probability =
+        r.adapt_adaption_probability.value_or(g.adapt_adaption_probability);
     g.adaption_threshold = r.adaption_threshold.value_or(g.adaption_threshold);
     g.mode = r.mode.value_or(g.mode);
-    g.min_ad_prob = r.min_ad_prob.value_or(g.min_ad_prob);
-    g.max_ad_prob = r.max_ad_prob.value_or(g.max_ad_prob);
+    g.min_adaption_probability = r.min_adaption_probability.value_or(g.min_adaption_probability);
+    g.max_adaption_probability = r.max_adaption_probability.value_or(g.max_adaption_probability);
     return g;
 }
 
@@ -225,10 +232,11 @@ GaussSettings gaussSettings(const GAdaptionRule &r) {
  */
 FlipSettings flipSettings(const GAdaptionRule &r) {
     FlipSettings f;
-    f.ad_prob = r.ad_prob.value_or(f.ad_prob);
-    f.adapt_ad_prob = r.adapt_ad_prob.value_or(f.adapt_ad_prob);
-    f.min_ad_prob = r.min_ad_prob.value_or(f.min_ad_prob);
-    f.max_ad_prob = r.max_ad_prob.value_or(f.max_ad_prob);
+    f.adaption_probability = r.adaption_probability.value_or(f.adaption_probability);
+    f.adapt_adaption_probability =
+        r.adapt_adaption_probability.value_or(f.adapt_adaption_probability);
+    f.min_adaption_probability = r.min_adaption_probability.value_or(f.min_adaption_probability);
+    f.max_adaption_probability = r.max_adaption_probability.value_or(f.max_adaption_probability);
     f.mode = r.mode.value_or(f.mode);
     return f;
 }

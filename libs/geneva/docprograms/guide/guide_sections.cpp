@@ -125,10 +125,10 @@ std::shared_ptr<OA::GAdaptionConfig> authorAdaption() {
 
     MyProblem const proto;                                             // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
-    cfg->groupDouble(0).gauss(0.5, OA::automatic, 1e-3, 2., 1.);       // sigma, sigma_sigma, min, max, ad_prob
-    cfg->groupInt32(0).intGauss(0.5, OA::automatic, 1e-3, 2., 1.);    // integer Gaussian
-    cfg->groupBool(0).flip(1.);                                        // bit-flip
-    cfg->forLabel("position").gauss(0.3, 0.4, 1e-3, 1., 1.);          // configure by structural label
+    cfg->groupDouble(0).gauss({.sigma = 0.5, .sigma_sigma = OA::automatic, .min_sigma = 1e-3, .max_sigma = 2., .adaption_probability = 1.});       // sigma, sigma_sigma, min, max, ad_prob
+    cfg->groupInt32(0).intGauss({.sigma = 0.5, .sigma_sigma = OA::automatic, .min_sigma = 1e-3, .max_sigma = 2., .adaption_probability = 1.});    // integer Gaussian
+    cfg->groupBool(0).flip({.adaption_probability = 1.});                                        // bit-flip
+    cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4, .min_sigma = 1e-3, .max_sigma = 1., .adaption_probability = 1.});          // configure by structural label
     //! [guide-adaption]
     // clang-format on
     return cfg;

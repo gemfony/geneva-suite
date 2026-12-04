@@ -369,36 +369,36 @@ GFunctionIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Co
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         if(c.use_bi_gaussian) {
             cfg->groupDouble(i).biGauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.sigma2,
-                c.sigma_sigma2,
-                c.min_sigma2,
-                c.max_sigma2,
-                c.delta,
-                c.sigma_delta,
-                c.min_delta,
-                c.max_delta,
-                c.ad_prob,
-                /* use_symmetric_sigmas = */ false,
-                c.adapt_ad_prob,
-                c.adaption_threshold
+                {.sigma1 = c.sigma1,
+                 .sigma_sigma1 = c.sigma_sigma1,
+                 .min_sigma1 = c.min_sigma1,
+                 .max_sigma1 = c.max_sigma1,
+                 .sigma2 = c.sigma2,
+                 .sigma_sigma2 = c.sigma_sigma2,
+                 .min_sigma2 = c.min_sigma2,
+                 .max_sigma2 = c.max_sigma2,
+                 .delta = c.delta,
+                 .sigma_delta = c.sigma_delta,
+                 .min_delta = c.min_delta,
+                 .max_delta = c.max_delta,
+                 .adaption_probability = c.ad_prob,
+                 .use_symmetric_sigmas = false,
+                 .adapt_adaption_probability = c.adapt_ad_prob,
+                 .adaption_threshold = c.adaption_threshold}
             );
         }
         else {
             cfg->groupDouble(i).gauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.ad_prob,
-                c.adapt_ad_prob,
-                c.adaption_threshold,
-                Gem::Geneva::adaptionMode::WITHPROBABILITY,
-                c.min_ad_prob,
-                c.max_ad_prob
+                {.sigma = c.sigma1,
+                 .sigma_sigma = c.sigma_sigma1,
+                 .min_sigma = c.min_sigma1,
+                 .max_sigma = c.max_sigma1,
+                 .adaption_probability = c.ad_prob,
+                 .adapt_adaption_probability = c.adapt_ad_prob,
+                 .adaption_threshold = c.adaption_threshold,
+                 .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+                 .min_adaption_probability = c.min_ad_prob,
+                 .max_adaption_probability = c.max_ad_prob}
             );
         }
     }

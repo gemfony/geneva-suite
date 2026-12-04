@@ -84,7 +84,13 @@ public:
 
     std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.05, 0.8, 1e-9, 5., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.05,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-9,
+             .max_sigma = 5.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 

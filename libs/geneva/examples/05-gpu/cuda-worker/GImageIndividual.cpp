@@ -315,22 +315,8 @@ std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GImageIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     auto cfg = OA::makeAdaptionConfig(sample);
-    cfg->forLabel("loc").gauss(
-        c.loc_sigma,
-        c.loc_sigma_sigma,
-        c.loc_min_sigma,
-        c.loc_max_sigma,
-        c.loc_ad_prob,
-        c.loc_adapt_ad_prob,
-        1,
-        adaptionMode::WITHPROBABILITY,
-        c.loc_min_ad_prob,
-        c.loc_max_ad_prob
-    );
-    cfg->forLabel("main").gauss(
-        c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob, c.adapt_ad_prob, 1,
-        adaptionMode::WITHPROBABILITY, c.min_ad_prob, c.max_ad_prob
-    );
+    cfg->forLabel("loc").gauss({.sigma = c.loc_sigma, .sigma_sigma = c.loc_sigma_sigma, .min_sigma = c.loc_min_sigma, .max_sigma = c.loc_max_sigma, .adaption_probability = c.loc_ad_prob, .adapt_adaption_probability = c.loc_adapt_ad_prob, .adaption_threshold = 1, .mode = adaptionMode::WITHPROBABILITY, .min_adaption_probability = c.loc_min_ad_prob, .max_adaption_probability = c.loc_max_ad_prob});
+    cfg->forLabel("main").gauss({.sigma = c.sigma, .sigma_sigma = c.sigma_sigma, .min_sigma = c.min_sigma, .max_sigma = c.max_sigma, .adaption_probability = c.ad_prob, .adapt_adaption_probability = c.adapt_ad_prob, .adaption_threshold = 1, .mode = adaptionMode::WITHPROBABILITY, .min_adaption_probability = c.min_ad_prob, .max_adaption_probability = c.max_ad_prob});
     return cfg;
 }
 //! [adaptors-by-label]

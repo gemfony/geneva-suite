@@ -463,10 +463,23 @@ public:
      */
     [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
-        cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
+        cfg->forLabel(OA::ea_tunable::n_parents).flip({.adaption_probability = 1.});
+        cfg->forLabel(OA::ea_tunable::n_children)
+            .intGauss(
+                {.sigma = 0.025,
+                 .sigma_sigma = 0.2,
+                 .min_sigma = 0.001,
+                 .max_sigma = 0.5,
+                 .adaption_probability = 1.}
+            );
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = 0.025,
+                 .sigma_sigma = OA::automatic,
+                 .min_sigma = 0.001,
+                 .max_sigma = 0.5,
+                 .adaption_probability = 1.}
+            );
         }
         return cfg;
     }
@@ -802,16 +815,16 @@ protected:
             OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
         for(std::size_t i = 0; i < sub_adaption_config->doubleGroups().size(); i++) {
             sub_adaption_config->groupDouble(i).gauss(
-                start_sigma,
-                sigma_sigma,
-                min_sigma,
-                max_sigma,
-                start_ad_prob,
-                adapt_ad_prob,
-                1,
-                Gem::Geneva::adaptionMode::WITHPROBABILITY,
-                min_ad_prob,
-                max_ad_prob
+                {.sigma = start_sigma,
+                 .sigma_sigma = sigma_sigma,
+                 .min_sigma = min_sigma,
+                 .max_sigma = max_sigma,
+                 .adaption_probability = start_ad_prob,
+                 .adapt_adaption_probability = adapt_ad_prob,
+                 .adaption_threshold = 1,
+                 .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+                 .min_adaption_probability = min_ad_prob,
+                 .max_adaption_probability = max_ad_prob}
             );
         }
         return sub_adaption_config;

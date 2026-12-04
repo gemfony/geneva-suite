@@ -142,7 +142,13 @@ std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
 GParetoBenchmarkIndividual::buildAdaptionConfig() const {
     auto cfg = OptimizationAlgorithms::makeAdaptionConfig(*this);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss(0.1, OptimizationAlgorithms::automatic, 0.001, 0.5, 1.);
+        cfg->groupDouble(i).gauss(
+            {.sigma = 0.1,
+             .sigma_sigma = OptimizationAlgorithms::automatic,
+             .min_sigma = 0.001,
+             .max_sigma = 0.5,
+             .adaption_probability = 1.}
+        );
     }
     return cfg;
 }

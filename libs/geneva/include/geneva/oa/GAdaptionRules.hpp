@@ -66,10 +66,10 @@ struct GAdaptionRule {
     std::optional<Gem::Common::GNumberOrAuto> sigma_sigma; ///< see GaussSettings
     std::optional<double> min_sigma;                       ///< see GaussSettings
     std::optional<double> max_sigma;                       ///< see GaussSettings
-    std::optional<double> ad_prob;                         ///< see GaussSettings, FlipSettings
-    std::optional<double> adapt_ad_prob;                   ///< see GaussSettings, FlipSettings
-    std::optional<double> min_ad_prob;                     ///< see GaussSettings, FlipSettings
-    std::optional<double> max_ad_prob;                     ///< see GaussSettings, FlipSettings
+    std::optional<double> adaption_probability;            ///< see GaussSettings, FlipSettings
+    std::optional<double> adapt_adaption_probability;      ///< see GaussSettings, FlipSettings
+    std::optional<double> min_adaption_probability;        ///< see GaussSettings, FlipSettings
+    std::optional<double> max_adaption_probability;        ///< see GaussSettings, FlipSettings
     std::optional<std::uint32_t> adaption_threshold;       ///< see GaussSettings
     std::optional<adaptionMode> mode;                      ///< see GaussSettings, FlipSettings
 
@@ -90,10 +90,26 @@ struct GAdaptionRule {
             setting("sigma_sigma", &R::sigma_sigma, "The self-adaption rate of sigma, or \"auto\""),
             setting("min_sigma", &R::min_sigma, "The lower bound of sigma"),
             setting("max_sigma", &R::max_sigma, "The upper bound of sigma"),
-            setting("ad_prob", &R::ad_prob, "The probability that a value is changed"),
-            setting("adapt_ad_prob", &R::adapt_ad_prob, "The self-adaption rate of ad_prob"),
-            setting("min_ad_prob", &R::min_ad_prob, "The lower bound of ad_prob"),
-            setting("max_ad_prob", &R::max_ad_prob, "The upper bound of ad_prob"),
+            setting(
+                "adaption_probability",
+                &R::adaption_probability,
+                "The probability that a value is changed"
+            ),
+            setting(
+                "adapt_adaption_probability",
+                &R::adapt_adaption_probability,
+                "The self-adaption rate of adaption_probability"
+            ),
+            setting(
+                "min_adaption_probability",
+                &R::min_adaption_probability,
+                "The lower bound of adaption_probability"
+            ),
+            setting(
+                "max_adaption_probability",
+                &R::max_adaption_probability,
+                "The upper bound of adaption_probability"
+            ),
             setting(
                 "adaption_threshold",
                 &R::adaption_threshold,
@@ -118,10 +134,10 @@ struct GAdaptionRule {
  *   {
  *     "defaults": {
  *       "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
- *       "bool":   { "ad_prob": { "value": 0.05 } }
+ *       "bool":   { "adaption_probability": { "value": 0.05 } }
  *     },
  *     "labels": {
- *       "position": { "sigma": { "value": 0.11 }, "ad_prob": { "value": 0.0041 } }
+ *       "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 } }
  *     },
  *     "max_unsuccessful_adaptions": { "value": 1000 },
  *     "max_retries_until_valid": { "value": 10 }

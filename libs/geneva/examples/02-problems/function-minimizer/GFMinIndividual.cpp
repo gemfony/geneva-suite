@@ -163,7 +163,13 @@ GFMinIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob);
+        cfg->groupDouble(i).gauss(
+            {.sigma = c.sigma,
+             .sigma_sigma = c.sigma_sigma,
+             .min_sigma = c.min_sigma,
+             .max_sigma = c.max_sigma,
+             .adaption_probability = c.ad_prob}
+        );
     }
     return cfg;
 }

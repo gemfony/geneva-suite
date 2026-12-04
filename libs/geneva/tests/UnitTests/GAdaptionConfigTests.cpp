@@ -109,11 +109,35 @@ using Gem::Tests::AdaptCfgIndividual;
  */
 static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
     OA::GAdaptionConfig cfg(ind); // structure skeleton from the genome
-    cfg.groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupDouble(2).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupInt32(0).intGauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupBool(0).flip(1.0);
+    cfg.groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupDouble(1).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupDouble(2).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupInt32(0).intGauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupBool(0).flip({.adaption_probability = 1.0});
     return cfg;
 }
 
@@ -128,7 +152,13 @@ TEST_CASE("GAdaptionConfig: built from a genome it addresses existing groups", "
     CHECK(cfg.boolGroups().size() == 1);
 
     // Authoring a group that exists is fine; an out-of-range index throws.
-    CHECK_NOTHROW(cfg.groupDouble(0).gauss(0.4, 0.8, 1e-3, 2., 1.));
+    CHECK_NOTHROW(cfg.groupDouble(0).gauss(
+        {.sigma = 0.4,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    ));
     CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::gem_exception);
     CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::gem_exception);
 }
@@ -145,7 +175,14 @@ TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]"
 
     // Authoring by an absent label throws; by a present one spans every tagged group.
     CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::gem_exception);
-    CHECK_NOTHROW(cfg.forLabel("position").gauss(0.3, 0.8, 1e-3, 2., 1.));
+    CHECK_NOTHROW(cfg.forLabel("position")
+                      .gauss(
+                          {.sigma = 0.3,
+                           .sigma_sigma = 0.8,
+                           .min_sigma = 1e-3,
+                           .max_sigma = 2.,
+                           .adaption_probability = 1.}
+                      ));
 
     // The setting reached BOTH "position" groups (group 0 and group 1), not just the first.
     CHECK(cfg.doubleGroups()[0].start_sigma == 0.3);
@@ -284,7 +321,13 @@ TEST_CASE("GAdaptionConfig: installInto seeds the per-group state", "[flat][adap
     auto cfg = authoredConfig(ind);
 
     // Author a distinct seed, install it into a scratch store, and read it back through the sigma reader.
-    cfg.groupDouble(0).gauss(1.25, 0.8, 1e-3, 2., 1.);
+    cfg.groupDouble(0).gauss(
+        {.sigma = 1.25,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
     GAuxiliaryStore scratch;
     cfg.installInto(scratch);
 
@@ -305,19 +348,19 @@ TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]")
 
     CHECK_NOTHROW(cfg.forLabel("position")
                       .biGauss(
-                          /*sigma1*/ 0.25,
-                          /*sigma_sigma1*/ 0.8,
-                          /*min_sigma1*/ 1e-3,
-                          /*max_sigma1*/ 2.,
-                          /*sigma2*/ 0.15,
-                          /*sigma_sigma2*/ 0.8,
-                          /*min_sigma2*/ 1e-3,
-                          /*max_sigma2*/ 2.,
-                          /*delta*/ 0.05,
-                          /*sigma_delta*/ 0.8,
-                          /*min_delta*/ 0.,
-                          /*max_delta*/ 0.5,
-                          /*ad_prob*/ 1.
+                          {.sigma1 = 0.25,
+                           .sigma_sigma1 = 0.8,
+                           .min_sigma1 = 1e-3,
+                           .max_sigma1 = 2.,
+                           .sigma2 = 0.15,
+                           .sigma_sigma2 = 0.8,
+                           .min_sigma2 = 1e-3,
+                           .max_sigma2 = 2.,
+                           .delta = 0.05,
+                           .sigma_delta = 0.8,
+                           .min_delta = 0.,
+                           .max_delta = 0.5,
+                           .adaption_probability = 1.}
                       ));
 
     // Both "position" groups became bi-Gauss groups with the requested start sigmas ...
@@ -387,16 +430,16 @@ TEST_CASE(
       "defaults": {
         "double": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.2 },
                     "sigma_sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 },
-                    "max_sigma": { "value": 0.9 }, "ad_prob": { "value": 0.8 },
+                    "max_sigma": { "value": 0.9 }, "adaption_probability": { "value": 0.8 },
                     "adaption_threshold": { "value": 2 } },
-        "bool": { "adaptor": { "value": "flip" }, "ad_prob": { "value": 0.07 },
+        "bool": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.07 },
                   "mode": { "value": "ALWAYS" } }
       },
       "labels": {
-        "position": { "sigma": { "value": 0.11 }, "ad_prob": { "value": 0.0041 },
+        "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 },
                       "sigma_sigma": { "value": "auto" }, "mode": { "value": "NEVER" } },
-        "flags": { "ad_prob": { "value": 0.3 }, "adapt_ad_prob": { "value": 0.1 },
-                   "min_ad_prob": { "value": 0.05 }, "max_ad_prob": { "value": 0.6 } }
+        "flags": { "adaption_probability": { "value": 0.3 }, "adapt_adaption_probability": { "value": 0.1 },
+                   "min_adaption_probability": { "value": 0.05 }, "max_adaption_probability": { "value": 0.6 } }
       },
       "max_unsuccessful_adaptions": { "value": 7 },
       "max_retries_until_valid": { "value": 3 }
@@ -410,7 +453,7 @@ TEST_CASE(
              .sigma_sigma = OA::automatic,
              .min_sigma = 0.01,
              .max_sigma = 0.9,
-             .ad_prob = 0.0041,
+             .adaption_probability = 0.0041,
              .adaption_threshold = 2,
              .mode = adaptionMode::NEVER}
         );
@@ -419,18 +462,18 @@ TEST_CASE(
         .sigma_sigma = 0.3,
         .min_sigma = 0.01,
         .max_sigma = 0.9,
-        .ad_prob = 0.8,
+        .adaption_probability = 0.8,
         .adaption_threshold = 2
     };
     in_code.groupDouble(2).gauss(unlabelled);
     in_code.forLabel("flags").flip(
-        {.ad_prob = 0.3,
-         .adapt_ad_prob = 0.1,
-         .min_ad_prob = 0.05,
-         .max_ad_prob = 0.6,
+        {.adaption_probability = 0.3,
+         .adapt_adaption_probability = 0.1,
+         .min_adaption_probability = 0.05,
+         .max_adaption_probability = 0.6,
          .mode = adaptionMode::ALWAYS}
     );
-    in_code.groupBool(1).flip({.ad_prob = 0.07, .mode = adaptionMode::ALWAYS});
+    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
     in_code.setMaxUnsuccessfulAdaptions(7);
     in_code.setMaxRetriesUntilValid(3);
 
@@ -440,13 +483,27 @@ TEST_CASE(
     OA::GAdaptionConfig named(ind);
     OA::GAdaptionConfig positional(ind);
     named.groupDouble(2).gauss(unlabelled);
-    positional.groupDouble(2).gauss(0.2, 0.3, 0.01, 0.9, 0.8, 0., 2);
-    named.groupBool(1).flip({.ad_prob = 0.07, .mode = adaptionMode::ALWAYS});
-    positional.groupBool(1).flip(0.07, 0., 0., 1., adaptionMode::ALWAYS);
+    positional.groupDouble(2).gauss(
+        {.sigma = 0.2,
+         .sigma_sigma = 0.3,
+         .min_sigma = 0.01,
+         .max_sigma = 0.9,
+         .adaption_probability = 0.8,
+         .adapt_adaption_probability = 0.,
+         .adaption_threshold = 2}
+    );
+    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    positional.groupBool(1).flip(
+        {.adaption_probability = 0.07,
+         .adapt_adaption_probability = 0.,
+         .min_adaption_probability = 0.,
+         .max_adaption_probability = 1.,
+         .mode = adaptionMode::ALWAYS}
+    );
     CHECK(named == positional);
     CHECK_FALSE(named == OA::GAdaptionConfig(ind));
     // Not equal by accident: one number apart, the two differ
-    in_code.groupDouble(2).gauss({.sigma = 0.2, .sigma_sigma = 0.3, .ad_prob = 0.81});
+    in_code.groupDouble(2).gauss({.sigma = 0.2, .sigma_sigma = 0.3, .adaption_probability = 0.81});
     CHECK_FALSE(*from_file == in_code);
 
     // The empty file is the default an algorithm derives from the genome when it was given none
@@ -511,7 +568,7 @@ TEST_CASE(
             )),
             ContainsSubstring(
                 "gives \"sigma\" under \"defaults/bool\" to bool groups, whose flip "
-                "adaptor takes only adaptor, ad_prob"
+                "adaptor takes only adaptor, adaption_probability"
             )
         );
         CHECK_THROWS_WITH(

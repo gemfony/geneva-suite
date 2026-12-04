@@ -362,6 +362,8 @@ constexpr double DEFAULTMAXSIGMA = 1;     ///< Default maximum allowed value for
 constexpr double DEFAULTADPROB = 1.0;     ///< 100 percent adaption probability for all other cases
 /// Default probability that a flip adaptor flips one value of its group (bool and int32 groups)
 constexpr double DEFAULTFLIPADPROB = 0.05;
+/// Default start distance of the two peaks of a bi-Gauss adaptor, a fraction of the range
+constexpr double DEFAULTDELTA = 0.5;
 constexpr std::uint32_t DEFAULTADAPTIONTHRESHOLD =
     1; // Adaption parameters should be adapted whenever an adaption takes place
 

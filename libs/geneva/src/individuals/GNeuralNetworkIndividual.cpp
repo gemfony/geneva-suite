@@ -1121,16 +1121,16 @@ GNeuralNetworkIndividual::buildAdaptionConfig(const Genome::GGenome &sample, con
     auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
         cfg->groupDouble(i).gauss(
-            c.sigma,
-            c.sigma_sigma,
-            c.min_sigma,
-            c.max_sigma,
-            c.ad_prob,
-            c.adapt_ad_prob,
-            1,
-            Gem::Geneva::adaptionMode::WITHPROBABILITY,
-            c.min_ad_prob,
-            c.max_ad_prob
+            {.sigma = c.sigma,
+             .sigma_sigma = c.sigma_sigma,
+             .min_sigma = c.min_sigma,
+             .max_sigma = c.max_sigma,
+             .adaption_probability = c.ad_prob,
+             .adapt_adaption_probability = c.adapt_ad_prob,
+             .adaption_threshold = 1,
+             .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+             .min_adaption_probability = c.min_ad_prob,
+             .max_adaption_probability = c.max_ad_prob}
         );
     }
     return cfg;

@@ -328,10 +328,24 @@ GMetaOptimizerProgramIndividual::buildAdaptionConfig(
     auto cfg = OA::makeAdaptionConfig(sample);
     for(auto const &knob : knobsOf(tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file)))) {
         if(knob.is_integer) {
-            cfg->forLabel(knob.label()).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
+            cfg->forLabel(knob.label())
+                .intGauss(
+                    {.sigma = 0.025,
+                     .sigma_sigma = 0.2,
+                     .min_sigma = 0.001,
+                     .max_sigma = 0.5,
+                     .adaption_probability = 1.}
+                );
         }
         else {
-            cfg->forLabel(knob.label()).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
+            cfg->forLabel(knob.label())
+                .gauss(
+                    {.sigma = 0.025,
+                     .sigma_sigma = OA::automatic,
+                     .min_sigma = 0.001,
+                     .max_sigma = 0.5,
+                     .adaption_probability = 1.}
+                );
         }
     }
     return cfg;

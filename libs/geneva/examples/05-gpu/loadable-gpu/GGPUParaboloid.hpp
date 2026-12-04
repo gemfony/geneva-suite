@@ -119,7 +119,13 @@ public:
         namespace OA = Gem::Geneva::OptimizationAlgorithms;
         auto cfg = OA::makeAdaptionConfig(sample);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-            cfg->groupDouble(i).gauss(c.sigma, OA::automatic, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = c.sigma,
+                 .sigma_sigma = OA::automatic,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            );
         }
         return cfg;
     }

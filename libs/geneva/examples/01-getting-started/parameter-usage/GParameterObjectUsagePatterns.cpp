@@ -91,8 +91,14 @@ public:
     //! [adaptors-mixed-channels]
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(0).flip(1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(0).flip({.adaption_probability = 1.});
         return cfg;
     }
     //! [adaptors-mixed-channels]
@@ -185,7 +191,7 @@ int main(int argc, char *const *argv) {
     // The genome carries only structure. The GGenomeBuilder declares the parameter groups and tunes
     // the init policy (.init / .perimeter / .adaptionMode); the *adaptors* live on an OA-owned
     // GAdaptionConfig built from the finished genome and authored through a fluent API that mirrors the
-    // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip(...) / forLabel(...)). The
+    // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip({.adaption_probability = ...}) / forLabel(...)). The
     // optimization algorithm is then handed that config (via setAdaptionConfig /
     // GOptimizer::registerAdaptionConfig).
     //
@@ -204,8 +210,13 @@ int main(int argc, char *const *argv) {
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i)
-                .gauss(0.5, 0.8, 1e-3, 2., 1.); // the same Gauss config on each group
+            cfg->groupDouble(i).gauss(
+                {.sigma = 0.5,
+                 .sigma_sigma = 0.8,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            ); // the same Gauss config on each group
         }
         printGenome("Constrained doubles (single + group + array):", genome);
     }
@@ -217,7 +228,13 @@ int main(int argc, char *const *argv) {
         b.addDoubles(4, Genome::Unbounded{.init_range = {-10., 10.}});
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupDouble(1).gauss(0.025, 0.1, 0., 1., 1.); // group 1 is the group of four
+        cfg->groupDouble(1).gauss(
+            {.sigma = 0.025,
+             .sigma_sigma = 0.1,
+             .min_sigma = 0.,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        ); // group 1 is the group of four
         printGenome("Unbounded (plain) doubles:", genome);
     }
 
@@ -226,7 +243,13 @@ int main(int argc, char *const *argv) {
         b.addFloat(Genome::Bounds{.lower = -2.f, .upper = 2.f}).init(0.f);
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupFloat(0).gauss(0.5f, 0.8f, 1e-3f, 2.f, 1.f);
+        cfg->groupFloat(0).gauss(
+            {.sigma = 0.5f,
+             .sigma_sigma = 0.8f,
+             .min_sigma = 1e-3f,
+             .max_sigma = 2.f,
+             .adaption_probability = 1.f}
+        );
         printGenome("Constrained floats:", genome);
     }
 
@@ -236,19 +259,19 @@ int main(int argc, char *const *argv) {
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
         cfg->groupDouble(0).biGauss(
-            0.5,
-            0.8,
-            1e-3,
-            2., // sigma1 + self-adaption + bounds
-            0.5,
-            0.8,
-            1e-3,
-            2., // sigma2 + self-adaption + bounds
-            0.5,
-            0.8,
-            0.,
-            2., // delta + self-adaption + bounds
-            1.  // ad_prob
+            {.sigma1 = 0.5,
+             .sigma_sigma1 = 0.8,
+             .min_sigma1 = 1e-3,
+             .max_sigma1 = 2.,
+             .sigma2 = 0.5,
+             .sigma_sigma2 = 0.8,
+             .min_sigma2 = 1e-3,
+             .max_sigma2 = 2.,
+             .delta = 0.5,
+             .sigma_delta = 0.8,
+             .min_delta = 0.,
+             .max_delta = 2.,
+             .adaption_probability = 1.}
         );
         printGenome("Constrained double with a bi-gaussian adaptor:", genome);
     }
@@ -259,8 +282,14 @@ int main(int argc, char *const *argv) {
         b.addInt32s(3, Genome::Bounds{.lower = 0, .upper = 9});
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupInt32(0).intGauss(2., 0.8, 1., 5., 1.);
-        cfg->groupInt32(1).flip(1.);
+        cfg->groupInt32(0).intGauss(
+            {.sigma = 2.,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1.,
+             .max_sigma = 5.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(1).flip({.adaption_probability = 1.});
         printGenome("Constrained int32 (gauss + flip):", genome);
     }
 
@@ -270,8 +299,8 @@ int main(int argc, char *const *argv) {
         b.addBools(4);
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupBool(0).flip(1.);
-        cfg->groupBool(1).flip(0.5);
+        cfg->groupBool(0).flip({.adaption_probability = 1.});
+        cfg->groupBool(1).flip({.adaption_probability = 0.5});
         printGenome("Booleans (single + group):", genome);
     }
 
@@ -291,7 +320,13 @@ int main(int argc, char *const *argv) {
         // Author the Gauss adaptor on every group; the frozen group (built adaptionMode::NEVER) is
         // inactive, so the adaption kernel skips it regardless.
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = 0.5,
+                 .sigma_sigma = 0.8,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            );
         }
         printGenome("Per-group init / perimeter / frozen:", genome);
     }
