@@ -1161,34 +1161,66 @@ public:
     }
 
     /**
-     * @brief Converts the personality base pointer to the desired type. Only accessible when
-     * personality_type derives from GPersonalityTraits.
+     * @brief The personality traits as the desired type. Only accessible when personality_type
+     * derives from GPersonalityTraits.
+     *
+     * The traits live in this entity's scratch slot and are owned by it: the reference stays valid
+     * until the personality is replaced or reset (setPersonality(), resetPersonality()) or the entity
+     * is destroyed. A caller that needs the traits beyond that keeps the entity, not the reference.
+     *
      * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
-     * @return A shared pointer to the personality traits cast to personality_type
+     * @return A reference to the personality traits as personality_type
+     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     *        personality_type)
      */
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
-    std::shared_ptr<personality_type> getPersonalityTraits() {
-        Gem::Common::checkThat(
-            nullptr != scratch_->personalityRef(),
-            "Empty personality pointer found"
-        );
-        return Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
-            scratch_->personalityRef()
+    personality_type &getPersonalityTraits() {
+        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
+            &getPersonalityTraits()
         );
     }
 
     /**
-     * @brief The personality-traits base pointer.
-     * @return A shared pointer to this entity's GPersonalityTraits
-     * @throw gem_exception if the personality pointer is empty
+     * @brief The personality traits as the desired type (const). See the non-const overload.
+     * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
+     * @return A const reference to the personality traits as personality_type
+     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     *        personality_type)
      */
-    std::shared_ptr<GPersonalityTraits> getPersonalityTraits() {
+    template <typename personality_type>
+        requires std::derived_from<personality_type, GPersonalityTraits>
+    [[nodiscard]] const personality_type &getPersonalityTraits() const {
+        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
+            &getPersonalityTraits()
+        );
+    }
+
+    /**
+     * @brief The personality traits through their base type. The reference stays valid as long as
+     * the one of the typed overload does.
+     * @return A reference to this entity's GPersonalityTraits
+     * @throw gem_exception if no personality is set
+     */
+    GPersonalityTraits &getPersonalityTraits() {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
             "Empty personality pointer found"
         );
-        return scratch_->personalityRef();
+        return *scratch_->personalityRef();
+    }
+
+    /**
+     * @brief The personality traits through their base type (const).
+     * @return A const reference to this entity's GPersonalityTraits
+     * @throw gem_exception if no personality is set
+     */
+    [[nodiscard]] const GPersonalityTraits &getPersonalityTraits() const {
+        Gem::Common::checkThat(
+            nullptr != scratch_->personalityRef(),
+            "Empty personality pointer found"
+        );
+        return *scratch_->personalityRef();
     }
 
     /**

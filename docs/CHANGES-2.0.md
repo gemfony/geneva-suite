@@ -1041,6 +1041,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   smart-pointer `operator<<` overloads of the example/library individuals take a
   `const std::unique_ptr<T>&`, and `GExternalEvaluatorIndividual::archive()` takes a
   `std::vector<std::unique_ptr<GExternalEvaluatorIndividual>>`.
+- **`GGenome::getPersonalityTraits()` returns a reference** (source-breaking): the typed form
+  `getPersonalityTraits<T>()` returns `T &` and the untyped form `GPersonalityTraits &`, each with a
+  const overload; they returned a `std::shared_ptr` by value, which every call copied (an atomic
+  count, e.g. in each comparison of a sort). The traits stay owned by the individual: the reference
+  is valid until the personality is replaced or reset or the individual is destroyed. *Migration*:
+  `->` after the call becomes `.`; a variable bound with `auto` becomes `auto &`; a check for an
+  empty pointer goes, as the call throws when no personality is set.
 - **`GOptimizer::getBestGlobalIndividual(s)()` return the bests of the whole run** (behaviour change):
   with `copy_best_individuals_only` set to `false` they returned the best of the last algorithm's
   last population, which with comma selection, annealing or a swarm need not hold the best found.

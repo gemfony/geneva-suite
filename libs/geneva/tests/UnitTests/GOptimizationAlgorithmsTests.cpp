@@ -2220,11 +2220,10 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
     REQUIRE(resumed.size() == 3);
     for(std::size_t i = 0; i < 3; ++i) {
-        auto const personality =
+        auto const &personality =
             resumed.at(i)->getPersonalityTraits<OA::GPositionPersonalityTraits>();
-        REQUIRE(personality);
-        CHECK(personality->name() == "GPositionPersonalityTraits");
-        CHECK(personality->getPopulationPosition() == i + 7);
+        CHECK(personality.name() == "GPositionPersonalityTraits");
+        CHECK(personality.getPopulationPosition() == i + 7);
     }
 
     // Another algorithm refuses the file
@@ -2700,12 +2699,12 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
     SphereOA particle;
     particle.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>());
     particle.process();
-    auto const traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
+    auto &traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
 
     for(std::size_t k = 0; k < 5; k++) {
-        traits->registerPersonalBest(particle); // what each improvement does
-        REQUIRE(traits->getPersonalBest());
-        CHECK(traits->getPersonalBest()->getPersonality() == "PERSONALITY_NONE");
+        traits.registerPersonalBest(particle); // what each improvement does
+        REQUIRE(traits.getPersonalBest());
+        CHECK(traits.getPersonalBest()->getPersonality() == "PERSONALITY_NONE");
     }
 }
 

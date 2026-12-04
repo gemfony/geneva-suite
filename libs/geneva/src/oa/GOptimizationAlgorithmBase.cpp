@@ -1577,7 +1577,7 @@ void GOptimizationAlgorithmBase::markIteration() {
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
     for(auto const &[pos, individual] : data_cnt_ | std::views::enumerate) {
-        individual->getPersonalityTraits<GPositionPersonalityTraits>()->setPopulationPosition(
+        individual->getPersonalityTraits<GPositionPersonalityTraits>().setPopulationPosition(
             static_cast<std::size_t>(pos)
         );
     }
