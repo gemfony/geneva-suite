@@ -674,8 +674,8 @@ namespace {
 /**
  * @brief The scan of each active parameter of one channel within its bounds (a parameter without
  * bounds: its initialization range), with the step count of its full grid: GPP_DEF_NSTEPS for floating
- * point, every value of an integer parameter up to GPP_DEF_NSTEPS, two for a boolean. An integer
- * parameter that can take a single value only is left out.
+ * point, every value of an integer parameter, two for a boolean. An integer parameter that can take a
+ * single value only is left out.
  *
  * @tparam T The value type of the channel
  * @param ch The layout of the channel
@@ -707,9 +707,7 @@ std::vector<Genome::parPropSpec<T>> specsFromBounds(Genome::ChannelLayout<T> con
                 if(n_values < 2) {
                     continue;
                 }
-                spec.nSteps = static_cast<std::size_t>(
-                    std::min(n_values, static_cast<std::int64_t>(Genome::GPP_DEF_NSTEPS))
-                );
+                spec.nSteps = static_cast<std::size_t>(n_values);
             }
         }
         specs.push_back(spec);
@@ -780,8 +778,8 @@ void GParameterScan::buildScanParameters_() {
 /******************************************************************************/
 /**
  * @brief Builds the parameters to be scanned without a specification of its own: every active
- * parameter of the first individual within its bounds, on its full grid if that has at most
- * DEFAULTPARSCANPOINTS points, otherwise with DEFAULTPARSCANPOINTS random points.
+ * parameter of the first individual within its bounds, with DEFAULTPARSCANPOINTS random points if the
+ * setting scan_randomly is set, otherwise on its full grid.
  */
 void GParameterScan::buildScanParametersFromBounds_() {
     const Genome::GGenomeLayout &layout = *this->at(0)->getLayout();
@@ -790,21 +788,10 @@ void GParameterScan::buildScanParametersFromBounds_() {
     auto i_specs = specsFromBounds(layout.i);
     auto b_specs = specsFromBounds(layout.b);
 
-    // The size of the full grid, counted up to one more than the limit
-    std::size_t grid_points = 1;
-    const auto count = [&grid_points](auto const &specs) {
-        for(auto const &spec : specs) {
-            grid_points = std::min(grid_points * spec.nSteps, DEFAULTPARSCANPOINTS + 1);
-        }
-    };
-    count(d_specs);
-    count(f_specs);
-    count(i_specs);
-    count(b_specs);
-    bool const random = grid_points > DEFAULTPARSCANPOINTS;
-
     // A random scan draws as many points as the product of the step counts: the first parameter
-    // takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit
+    // takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit, so each of the
+    // DEFAULTPARSCANPOINTS points draws every parameter anew
+    bool const random = settings_.scan_randomly;
     if(random) {
         std::size_t first_n_steps = DEFAULTPARSCANPOINTS;
         const auto set_draws = [&first_n_steps](auto &specs) {

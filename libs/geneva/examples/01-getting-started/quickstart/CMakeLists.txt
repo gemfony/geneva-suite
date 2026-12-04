@@ -77,14 +77,15 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 # configuration in main(), and each runs with its default settings unchanged. Each run must meet the
 # program's own tolerance on the known minimum (|x - 1| and |y + 2| below 0.1). The runs have a
 # working directory of their own, so they do not touch the figure GQuickStartTitles reads.
-# Measured in 30 runs each, every algorithm and the chain met the tolerance with its defaults in 30 of
-# 30: the ant colony (acor, 10 ants) with a best result between 2e-10 and 5e-8, the parameter scan (ps)
-# always on the grid point (0.960, -1.970) of its 100 x 100 grid over the bounds. 30 of 30 does not
-# show that a run never fails: it bounds the failure rate only to about 10 % (95 % confidence), at
-# which three attempts would give a false red about once in 1000 per algorithm, about once in 100 per
-# gate run over the eleven runs. Up to 15 attempts make that negligible (Invariant 18) and cost
-# nothing while the algorithms are fine, as the first success ends the attempts; an algorithm that is
-# broken fails all of them.
+# Measured in 30 runs each, the algorithms and the chain met the tolerance with their defaults in 30
+# of 30, the ant colony (acor, 10 ants) with a best result between 2e-10 and 5e-8; the parameter scan
+# (ps), 10000 random points within the bounds, in 29 of 30, its best result between 2e-4 and 0.011
+# (about 4 of its points are expected in the tolerance box, so about one run in 50 has none). 30 of 30
+# does not show that a run never fails: it bounds the failure rate only to about 10 % (95 %
+# confidence), at which three attempts would give a false red about once in 1000 per algorithm, about
+# once in 100 per gate run over the eleven runs. Up to 15 attempts make that negligible (Invariant 18)
+# and cost nothing while the algorithms are fine, as the first success ends the attempts; an algorithm
+# that is broken fails all of them.
 SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
 FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
 ADD_TEST(NAME GQuickStartEveryAlgorithm

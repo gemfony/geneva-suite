@@ -204,10 +204,10 @@
             "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100",
             "steps). The single entry \"s(1000)\" scans all parameters randomly, with",
             "up to 1000 individuals. Empty: every active parameter within its bounds",
-            "(without bounds: its initialization range), on a grid of 100 points per",
-            "floating-point parameter, every value of an integer one (at most 100) and",
-            "both of a boolean one if that grid has at most 10000 points, otherwise",
-            "10000 random points"
+            "(without bounds: its initialization range), with 10000 random points if",
+            "scan_randomly is true, otherwise on the full grid: 100 points per",
+            "floating-point parameter, every value of an integer one and both of a",
+            "boolean one, whatever its size"
         ],
         "default": "",
         "value": ""
@@ -215,7 +215,7 @@
     "scan_randomly": {
         "comment": [
             "Indicates whether scans of individual variables should be done randomly",
-            "(true) or on a grid (false); applies to a non-empty parameter_options"
+            "(true) or on a grid (false)"
         ],
         "default": true,
         "value": true

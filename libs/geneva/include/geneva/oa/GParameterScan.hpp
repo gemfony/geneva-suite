@@ -688,7 +688,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
      * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
     std::string parameter_options;
-    /// Whether the parameters of a specification are scanned randomly (or on a grid)
+    /// Whether the parameters are scanned randomly (or on a grid)
     bool scan_randomly = true;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
@@ -711,16 +711,16 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
                     "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
                     "up to 1000 individuals. Empty: every active parameter within its bounds\n"
-                    "(without bounds: its initialization range), on a grid of 100 points per\n"
-                    "floating-point parameter, every value of an integer one (at most 100) and\n"
-                    "both of a boolean one if that grid has at most 10000 points, otherwise\n"
-                    "10000 random points"
+                    "(without bounds: its initialization range), with 10000 random points if\n"
+                    "scan_randomly is true, otherwise on the full grid: 100 points per\n"
+                    "floating-point parameter, every value of an integer one and both of a\n"
+                    "boolean one, whatever its size"
                 ),
                 setting(
                     "scan_randomly",
                     &S::scan_randomly,
                     "Indicates whether scans of individual variables should be done randomly\n"
-                    "(true) or on a grid (false); applies to a non-empty parameter_options"
+                    "(true) or on a grid (false)"
                 ),
                 setting(
                     "max_failed_retries",
@@ -787,11 +787,10 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * With an empty setting parameter_options, every active parameter of the individual is scanned within
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
  * values); a parameter without bounds is scanned within its declared initialization range, and an
- * integer one that can take a single value only is left as it is. The grid has
- * Genome::GPP_DEF_NSTEPS (100) points per floating-point parameter, every value of an integer one (at
- * most Genome::GPP_DEF_NSTEPS, evenly spaced) and two per boolean one. If it has at most
- * DEFAULTPARSCANPOINTS (10000) points, it is scanned; otherwise DEFAULTPARSCANPOINTS points are drawn
- * at random within the same ranges. The setting scan_randomly does not apply.
+ * integer one that can take a single value only is left as it is. With the setting scan_randomly (the
+ * default), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every parameter at
+ * random within its range. Without it, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS
+ * (100) points per floating-point parameter, every value of an integer one and both of a boolean one.
  *
  * In every mode the work is spread across iterations of the configured population size, the best result
  * seen is retained, and the run halts automatically once all combinations / samples have been evaluated.
