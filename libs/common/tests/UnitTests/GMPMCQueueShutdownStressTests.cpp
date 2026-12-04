@@ -52,10 +52,12 @@
 
 // Geneva headers go here
 #include "common/concurrency/GMPMCQueueT.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 #include "GQueueTestPayloads.hpp"
 
 using Gem::Common::Concurrency::GMPMCQueueT;
+using Gem::Common::Testing::eventually;
 using Gem::Common::Tests::DequeTag;
 using Gem::Common::Tests::PreallocTag;
 using namespace std::chrono_literals;
@@ -121,20 +123,6 @@ struct Held {
         }
     }
 };
-
-/**
- * @brief Waits until @p flag is set or @p limit elapses.
- * @param flag The flag to wait for
- * @param limit The longest wait
- * @return The flag's value at the end of the wait
- */
-bool waitFor(std::atomic<bool> const &flag, std::chrono::milliseconds limit) {
-    const auto deadline = std::chrono::steady_clock::now() + limit;
-    while(not flag.load() and std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(100us);
-    }
-    return flag.load();
-}
 
 } // namespace
 
@@ -302,7 +290,8 @@ TEMPLATE_TEST_CASE(
 
     std::atomic<bool> accepted{false};
     std::thread producer([&] { accepted.store(q.push(Ticket{&gate})); });
-    REQUIRE(waitFor(gate.entered, 10s)); // the producer is inside the store
+    // The producer is inside the store
+    REQUIRE(eventually([&gate] { return gate.entered.load(); }, 10s));
 
     std::atomic<bool> closed{false};
     std::thread closer([&] {
@@ -328,7 +317,7 @@ TEMPLATE_TEST_CASE(
     });
 
     // A queue that keeps its contract does not end the stream while the store is under way.
-    const bool ended_early = waitFor(consumer_done, 200ms);
+    const bool ended_early = eventually([&consumer_done] { return consumer_done.load(); }, 200ms);
     gate.open.store(true);
     producer.join();
     closer.join();

@@ -48,6 +48,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -66,7 +67,7 @@ struct GParsedDescription {
     Gem::Common::GParserBuilder gpb;
 
     /**
-     * @brief Reads @p config, then @p args (the program's name first)
+     * @brief Reads @p config, then @p args (the words after the program's name)
      *
      * @param config The configuration file's content
      * @param args The command line
@@ -76,13 +77,8 @@ struct GParsedDescription {
         gpb.loadFromDocument(boost::json::parse(config));
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
-        std::vector<char *> argv;
-        argv.reserve(args.size());
-        for(auto &a : args) {
-            argv.push_back(a.data());
-        }
-        argv.push_back(nullptr);
-        (void)gpb.parseCommandLine(static_cast<int>(args.size()), argv.data());
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
+        (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
     }
 };
 
@@ -114,17 +110,15 @@ void drawMany() {
 } // namespace
 
 TEST_CASE("The key is read from the file and the option overrides it", "[option-parsed]") {
-    CHECK_FALSE(GParsedDescription("{}", {"p"}).geneva.gpuRandomNumbers());
-    CHECK(GParsedDescription("{}", {"p", "--gpu_random_numbers"}).geneva.gpuRandomNumbers());
+    CHECK_FALSE(GParsedDescription("{}", {}).geneva.gpuRandomNumbers());
+    CHECK(GParsedDescription("{}", {"--gpu_random_numbers"}).geneva.gpuRandomNumbers());
     const auto *const on = R"({ "gpu_random_numbers": { "value": true } })";
-    CHECK(GParsedDescription(on, {"p"}).geneva.gpuRandomNumbers());
-    CHECK_FALSE(
-        GParsedDescription(on, {"p", "--gpu_random_numbers=false"}).geneva.gpuRandomNumbers()
-    );
+    CHECK(GParsedDescription(on, {}).geneva.gpuRandomNumbers());
+    CHECK_FALSE(GParsedDescription(on, {"--gpu_random_numbers=false"}).geneva.gpuRandomNumbers());
 }
 
 TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitter-default]") {
-    GParsedDescription parsed("{}", {"p"});
+    GParsedDescription parsed("{}", {});
     parsed.geneva.configure(processRole::SUBMITTER);
     CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
@@ -132,7 +126,7 @@ TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitt
 }
 
 TEST_CASE("A client stays on the CPU although the option is given", "[client-stays-on-cpu]") {
-    GParsedDescription parsed("{}", {"p", "--gpu_random_numbers"});
+    GParsedDescription parsed("{}", {"--gpu_random_numbers"});
     parsed.geneva.configure(processRole::CLIENT);
     CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
@@ -140,7 +134,7 @@ TEST_CASE("A client stays on the CPU although the option is given", "[client-sta
 }
 
 TEST_CASE("A submitter that chooses the GPU draws on it", "[submitter-chooses-gpu]") {
-    GParsedDescription parsed("{}", {"p", "--gpu_random_numbers"});
+    GParsedDescription parsed("{}", {"--gpu_random_numbers"});
     parsed.geneva.configure(processRole::SUBMITTER);
     CHECK(Gem::Hap::usesGpuRandomNumbers());
     CHECK(drawUntil([] { return Gem::Hap::nGpuRandomSources() > 0; }));

@@ -117,7 +117,7 @@ gem_courtier_test(GCourtierPeerSessionTests S  GCourtierPeerSessionTests.cpp GIn
 gem_courtier_test(GCourtierPeerConsumerTests S  GCourtierPeerConsumerTests.cpp GInProcessPeer.hpp
 	GInProcessTestSupport.hpp)
 gem_courtier_test(GCourtierPeerClientTests  M  SPEC "~[programidentity]" GCourtierPeerClientTests.cpp
-	GCapturedLog.hpp GInProcessPeer.hpp GInProcessTestSupport.hpp)
+	GInProcessPeer.hpp GInProcessTestSupport.hpp)
 # The identity of the program is one per process and is set by the case this entry runs
 gem_courtier_test_entry(GCourtierPeerClientProgramTests GCourtierPeerClientTests S "[programidentity]")
 gem_courtier_test(GCourtierLifecycleTests   M  GCourtierLifecycleTests.cpp)
@@ -181,7 +181,7 @@ gem_courtier_test(GCourtierMpiPollCoreTests M  GCourtierMpiPollCoreTests.cpp GMP
 gem_courtier_test(GCourtierMpiPeerTests     M  GCourtierMpiPeerTests.cpp GMPIFakeCalls.hpp
 	GInProcessTestSupport.hpp GPeerTestRole.hpp)
 gem_courtier_test(GCourtierWebsocketLivenessTests L  SPEC "~[slowcodec]" GCourtierWebsocketLivenessTests.cpp
-	GCapturedLog.hpp GTcpRelay.hpp)
+	GTcpRelay.hpp)
 # A connection survives a message that takes one end three ping intervals to encode or decode: six
 # cases of 4 to 7 s, in an entry of their own so that neither entry grows beyond L
 gem_courtier_test_entry(GCourtierWebsocketCodecLivenessTests GCourtierWebsocketLivenessTests L "[slowcodec]")

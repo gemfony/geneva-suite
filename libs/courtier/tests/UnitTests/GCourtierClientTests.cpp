@@ -46,8 +46,8 @@
 #include <utility>
 #include <vector>
 
-#include "GCapturedLog.hpp"
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -281,7 +281,7 @@ TEST_CASE(
     using Gem::Courtier::processingStatus;
 
     const ScratchDirectory directory("worker");
-    const auto log = std::make_shared<Gem::Courtier::Tests::CapturedLog>();
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
@@ -291,7 +291,7 @@ TEST_CASE(
     GEM_LOGGER.resetLogTargets();
 
     CHECK(frame.item()->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
-    CHECK(log->countLinesWith({"injected g_processing_exception", "ERROR"}) == 1);
+    CHECK(log->messagesWith({"injected g_processing_exception", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);
 }
 
@@ -305,7 +305,7 @@ TEST_CASE(
     using Gem::Courtier::GSubmissionPolicy;
 
     const ScratchDirectory directory("consumer");
-    const auto log = std::make_shared<Gem::Courtier::Tests::CapturedLog>();
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     std::vector<std::unique_ptr<GFaultyContainer>> batch;
@@ -326,6 +326,6 @@ TEST_CASE(
     );
     GEM_LOGGER.resetLogTargets();
 
-    CHECK(log->countLinesWith({"injected g_processing_exception", "ERROR"}) == 1);
+    CHECK(log->messagesWith({"injected g_processing_exception", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);
 }

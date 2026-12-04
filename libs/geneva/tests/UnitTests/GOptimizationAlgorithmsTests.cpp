@@ -82,7 +82,9 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GTemplateClassName.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -123,6 +125,7 @@
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Geneva::activityMode;
 
 namespace {
@@ -982,19 +985,15 @@ TEST_CASE(
     Fs::remove_all(base / "checkpoints");
 
     // Job 2: a higher limit, and no checkpoints of its own
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code = launcher.run(geneva, {.produce = [&] {
@@ -1115,19 +1114,15 @@ TEST_CASE(
     // Job 2 through GOptimizer with a monitor of its own, reporting every iteration: one call
     // per iteration
     resume_monitor_calls = 0;
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code =
@@ -1218,18 +1213,14 @@ TEST_CASE(
     REQUIRE(not older_checkpoint.empty());
 
     // Job 2 resumes from it and runs iterations 3 and 4 again; job 1's rows of 3 and 4 are dropped
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = older_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", older_checkpoint.string()}
+    );
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         REQUIRE(
@@ -1287,15 +1278,12 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
 
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::vector<char *> argv{arg0.data(), arg1.data(), arg2.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line({"--consumer", "stc"});
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code =
@@ -1393,20 +1381,15 @@ TEST_CASE(
     const auto run_job =
         [&](std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &chain,
             std::string const &cp_file) {
-            std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+            std::vector<std::string> args{"--consumer", "stc"};
             if(not cp_file.empty()) {
                 args.insert(args.end(), {"--cp_file", cp_file});
             }
-            std::vector<char *> argv;
-            argv.reserve(args.size());
-            for(auto &arg : args) {
-                argv.push_back(arg.data());
-            }
-            argv.push_back(nullptr);
+            Gem::Common::Testing::CommandLine command_line(std::move(args));
             Gem::Geneva::GOptimizationDescription geneva;
             Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-                static_cast<int>(argv.size() - 1),
-                argv.data(),
+                command_line.argc(),
+                command_line.argv(),
                 base / "GOptimizer.json"
             );
             return launcher.run(geneva, {.produce = [&] {
@@ -2340,18 +2323,14 @@ TEST_CASE(
     REQUIRE(not final_checkpoint.empty());
 
     // Job 2: GOptimizer with --cp_file and an individual of its own
-    std::string arg0 = "unit-test";
-    std::string arg1 = "--consumer";
-    std::string arg2 = "stc";
-    std::string arg3 = "--cp_file";
-    std::string arg4 = final_checkpoint.string();
-    std::vector<char *>
-        argv{arg0.data(), arg1.data(), arg2.data(), arg3.data(), arg4.data(), nullptr};
+    Gem::Common::Testing::CommandLine command_line(
+        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+    );
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         const int code =
@@ -4565,16 +4544,11 @@ TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer]
     // One job of GOptimizer: the problem from the content creator, one EA, and (if given) a
     // checkpoint to resume. Returns the EA's start sigma after the run.
     const auto run_job = [&](std::string const &cp_file) {
-        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        std::vector<std::string> args{"--consumer", "stc"};
         if(not cp_file.empty()) {
             args.insert(args.end(), {"--cp_file", cp_file});
         }
-        std::vector<char *> argv;
-        argv.reserve(args.size());
-        for(auto &arg : args) {
-            argv.push_back(arg.data());
-        }
-        argv.push_back(nullptr);
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 4;
         ea->settings().n_parents = 1;
@@ -4586,8 +4560,8 @@ TEST_CASE("A resumed run keeps the problem's adaption config", "[oa][goptimizer]
         ea->settings().cp_overwrite = false;
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         REQUIRE(launcher.run(geneva, {.produce = [&] {
@@ -4800,11 +4774,12 @@ struct GParsedDescription {
     Gem::Common::GParserBuilder gpb;
 
     /**
-     * @brief Parses @p args (the program's name first) and, if one is named, the configuration
-     * file @p config_file @param args The command line @param config_file The configuration file
+     * @brief Parses @p args (the words after the program's name) and, if one is named, the
+     * configuration file @p config_file @param args The command line @param config_file The
+     * configuration file
      */
     explicit GParsedDescription(
-        std::vector<std::string> args,
+        std::vector<std::string> args = {},
         std::filesystem::path const &config_file = {}
     ) {
         if(not config_file.empty()) {
@@ -4813,13 +4788,8 @@ struct GParsedDescription {
         }
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
-        std::vector<char *> argv;
-        argv.reserve(args.size());
-        for(auto &a : args) {
-            argv.push_back(a.data());
-        }
-        argv.push_back(nullptr);
-        (void)gpb.parseCommandLine(static_cast<int>(args.size()), argv.data());
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
+        (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
     }
 };
 
@@ -4855,34 +4825,6 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
     std::ofstream(file) << boost::json::serialize(doc);
 }
 
-/** @brief A log target that keeps the messages that contain a text */
-class GLogLines final : public Gem::Common::GBaseLogTarget {
-public:
-    explicit GLogLines(std::string text)
-      : text_(std::move(text)) { /* nothing */
-    }
-    void log(std::string const &message) const override {
-        if(message.contains(text_)) {
-            std::scoped_lock const lock(mutex_);
-            lines_.push_back(message);
-        }
-    }
-    void
-    logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message);
-    }
-    /** @brief The messages kept so far @return Them */
-    std::vector<std::string> lines() const {
-        std::scoped_lock const lock(mutex_);
-        return lines_;
-    }
-
-private:
-    std::string text_;
-    mutable std::mutex mutex_;
-    mutable std::vector<std::string> lines_;
-};
-
 /** @brief The mnemonics of the chain of @p go, in their order */
 std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
     std::vector<std::string> mnemonics;
@@ -4902,9 +4844,7 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     writeShortEASettings(dir / "ea2.json", 3);
 
     const GParsedDescription parsed(
-        {"unit-test",
-         "-a",
-         "ea(" + (dir / "ea1.json").string() + "), ea(" + (dir / "ea2.json").string() + ")"}
+        {"-a", "ea(" + (dir / "ea1.json").string() + "), ea(" + (dir / "ea2.json").string() + ")"}
     );
     CHECK(
         parsed.geneva.algorithms() == std::vector<Gem::Geneva::GAlgorithmEntry>{
@@ -4957,23 +4897,24 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     for(auto const &[i, set_chain_and_log] : in_code | std::views::enumerate) {
         auto const &[set_chain, replaced] = set_chain_and_log;
         CAPTURE(i);
-        const GParsedDescription parsed({"unit-test", "-a", chain});
+        const GParsedDescription parsed({"-a", chain});
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(SphereOA().clone());
         set_chain(go);
-        auto const log = std::make_shared<GLogLines>("-a names the chain of this run");
+        auto const log = std::make_shared<GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
+        auto const lines = log->messagesWith({"-a names the chain of this run"});
         CHECK(chainOf(go) == std::vector<std::string>{"ea"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
         if(replaced.empty()) {
-            CHECK(log->lines().empty());
+            CHECK(lines.empty());
         }
         else {
-            REQUIRE(log->lines().size() == 1);
+            REQUIRE(lines.size() == 1);
             CHECK(
-                log->lines().front() ==
+                lines.front() ==
                 std::format(
                     "-a names the chain of this run ({}); it replaces the algorithms set in code: "
                     "{}\n",
@@ -4985,7 +4926,7 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     }
 
     // Without -a, the chain set in code runs, in the order of the calls
-    const GParsedDescription parsed({"unit-test"});
+    const GParsedDescription parsed;
     CHECK(parsed.geneva.algorithms().empty());
     CHECK_FALSE(parsed.geneva.checkpointFile().has_value());
     Gem::Geneva::GOptimizer go(parsed.geneva);
@@ -4996,8 +4937,8 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     CHECK_THROWS(go.optimize()); // no individual
     CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
     CHECK(
-        GParsedDescription({"unit-test", "--cp_file", "some/checkpoint.json"})
-            .geneva.checkpointFile() == "some/checkpoint.json"
+        GParsedDescription({"--cp_file", "some/checkpoint.json"}).geneva.checkpointFile() ==
+        "some/checkpoint.json"
     );
     Fs::remove(dir / "ea.json");
 }
@@ -5024,21 +4965,22 @@ TEST_CASE(
     };
 
     SECTION("the file's chain replaces the one set in code") {
-        const GParsedDescription parsed({"unit-test"}, write_config(file_chain));
+        const GParsedDescription parsed({}, write_config(file_chain));
         REQUIRE(parsed.geneva.algorithms().size() == 2);
         Gem::Geneva::GOptimizer go(parsed.geneva);
         go.push_back(SphereOA().clone());
         go.addAlgorithm(shortSA());
         go.registerDefaultAlgorithm("nm");
-        auto const log = std::make_shared<GLogLines>("names the chain of this run");
+        auto const log = std::make_shared<GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         CHECK_NOTHROW(go.optimize());
         GEM_LOGGER.resetLogTargets();
+        auto const lines = log->messagesWith({"names the chain of this run"});
         CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa"});
         CHECK(go.getRegisteredAlgorithms().at(0)->settings().max_iterations == 1);
-        REQUIRE(log->lines().size() == 1);
+        REQUIRE(lines.size() == 1);
         CHECK_THAT(
-            log->lines().front(),
+            lines.front(),
             ContainsSubstring(
                 "the key algorithms names the chain of this run (ea(" + (dir / "ea.json").string() +
                 "), sa); it replaces the algorithms set in code: sa, "
@@ -5048,7 +4990,7 @@ TEST_CASE(
     }
 
     SECTION("-a wins over the file") {
-        const GParsedDescription parsed({"unit-test", "-a", "nm"}, write_config(file_chain));
+        const GParsedDescription parsed({"-a", "nm"}, write_config(file_chain));
         const auto entries = parsed.geneva.algorithms();
         REQUIRE(entries.size() == 1);
         CHECK(entries.front().mnemonic == "nm");
@@ -5057,28 +4999,28 @@ TEST_CASE(
     SECTION("null names no chain: the one in code runs; an empty string is refused") {
         const std::filesystem::path config = dir / "GOptimizer.json";
         std::ofstream(config) << R"({ "algorithms": { "value": null } })" << '\n';
-        const GParsedDescription parsed({"unit-test"}, config);
+        const GParsedDescription parsed({}, config);
         CHECK(parsed.geneva.algorithms().empty());
         CHECK(parsed.geneva.algorithmsSource().empty());
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test"}, write_config("")),
+            GParsedDescription({}, write_config("")),
             ContainsSubstring("\"algorithms\" is the empty string")
         );
     }
 
     SECTION("--cp_file and -a refuse an empty value") {
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test", "--cp_file", ""}),
+            GParsedDescription({"--cp_file", ""}),
             ContainsSubstring("--cp_file was given an empty value")
         );
         CHECK_THROWS_WITH(
-            GParsedDescription({"unit-test", "-a", ""}),
+            GParsedDescription({"-a", ""}),
             ContainsSubstring("--optimization_algorithms was given an empty value")
         );
     }
 
     SECTION("the same checks and messages as -a, naming the key") {
-        const GParsedDescription parsed({"unit-test"}, write_config("ea,foo"));
+        const GParsedDescription parsed({}, write_config("ea,foo"));
         CHECK_THROWS_WITH(
             parsed.geneva.algorithms(),
             ContainsSubstring(
@@ -5167,7 +5109,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
     }
 
     SECTION("the description refuses it when the submitter starts") {
-        GParsedDescription parsed({"unit-test", "-a", "ea(x.json"});
+        GParsedDescription parsed({"-a", "ea(x.json"});
         CHECK_THROWS_WITH(parsed.geneva.algorithms(), ContainsSubstring("the entry \"ea(x.json\""));
         // Before the configuration of the random numbers: the refusal leaves the process as it was
         CHECK_THROWS_WITH(
@@ -5905,20 +5847,15 @@ TEST_CASE(
     // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the
     // checkpoint to resume
     const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
-        std::vector<std::string> args{"unit-test", "--consumer", "stc"};
+        std::vector<std::string> args{"--consumer", "stc"};
         if(not cp_file.empty()) {
             args.insert(args.end(), {"--cp_file", cp_file});
         }
-        std::vector<char *> argv;
-        argv.reserve(args.size());
-        for(auto &arg : args) {
-            argv.push_back(arg.data());
-        }
-        argv.push_back(nullptr);
+        Gem::Common::Testing::CommandLine command_line(std::move(args));
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
-            static_cast<int>(argv.size() - 1),
-            argv.data(),
+            command_line.argc(),
+            command_line.argv(),
             base / "GOptimizer.json"
         );
         return launcher.run(geneva, {.produce = [&] {

@@ -61,7 +61,6 @@
 
 #include <boost/asio/any_io_executor.hpp>
 
-#include "GCapturedLog.hpp"
 #include "GDemoProcessingContainers.hpp"
 #include "GInProcessPeer.hpp"
 #include "GInProcessTestSupport.hpp"
@@ -69,6 +68,7 @@
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -79,6 +79,7 @@
 #include "courtier/transport/GPeerI.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
@@ -90,7 +91,6 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
-using Gem::Courtier::Tests::CapturedLog;
 using Gem::Courtier::Tests::GInProcessConnector;
 using Gem::Courtier::Tests::GInProcessListener;
 using Gem::Courtier::Tests::GInProcessListenerRef;
@@ -2599,7 +2599,7 @@ TEST_CASE(
 TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier][peer][client]") {
     const auto evaluations = std::make_shared<Evaluations>();
     // What the client logs goes here for the duration of this test.
-    const auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const GreetingServer other{std::string(OTHER_COMMIT), ""};
     World world;
@@ -2619,13 +2619,12 @@ TEST_CASE("GPeerClientT: a server of another build ends the client", "[courtier]
     CHECK(eventually([&] { return other.received() == 1; })); // it asked for nothing,
     CHECK(eventually([&] { return other.hellos() == 1; }));   // but said who it is
     // The log names both commits, and this build's version for the reader.
-    CHECK(log->hasLineWith(
-        {"The server was built from another commit",
-         OTHER_COMMIT,
-         OTHER_VERSION,
-         Gem::Common::gemCommit(),
-         GEM_VERSION_STRING}
-    ));
+    CHECK_FALSE(log->messagesWith({"The server was built from another commit",
+                                   OTHER_COMMIT,
+                                   OTHER_VERSION,
+                                   Gem::Common::gemCommit(),
+                                   GEM_VERSION_STRING})
+                    .empty());
     GEM_LOGGER.resetLogTargets();
 }
 
@@ -2635,7 +2634,7 @@ TEST_CASE(
     "GPeerClientT: a server that comes back as another build ends the client",
     "[courtier][peer][client]"
 ) {
-    const auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     // The first connection names this build and ends with ERROR at the client's PULL; the second
     // names another build.
@@ -2647,7 +2646,9 @@ TEST_CASE(
     // The server counts on its own threads: the client may be done before they have run.
     CHECK(eventually([&] { return server.received() == 2; })); // a PULL on the first, on the second
     CHECK(eventually([&] { return server.hellos() == 1; }));   // only its HELLO
-    CHECK(log->hasLineWith({"The server was built from another commit", OTHER_COMMIT}));
+    CHECK_FALSE(
+        log->messagesWith({"The server was built from another commit", OTHER_COMMIT}).empty()
+    );
     GEM_LOGGER.resetLogTargets();
 }
 
@@ -2661,7 +2662,7 @@ TEST_CASE(
     REQUIRE(Gem::Common::programIdentity().empty());
     const std::string own_commit{Gem::Common::gemCommit()};
     // What the clients log goes here for the duration of this test.
-    const auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     // This client's program has no identity: not checked; the client says so once, though it is
@@ -2671,7 +2672,9 @@ TEST_CASE(
         const auto client = runClientAgainst(server);
         CHECK_FALSE(client->terminalErrorFlagged());
         CHECK(client->connections() == 2);
-        CHECK(log->countLinesWith({"not checked", "this client's program has no identity"}) == 1);
+        CHECK(
+            log->messagesWith({"not checked", "this client's program has no identity"}).size() == 1
+        );
     }
 
     Gem::Common::setProgramIdentity("this program");
@@ -2682,7 +2685,9 @@ TEST_CASE(
         const auto client = runClientAgainst(server);
         CHECK_FALSE(client->terminalErrorFlagged());
         CHECK(client->connections() == 2);
-        CHECK(log->countLinesWith({"not checked", "the server's program has no identity"}) == 1);
+        CHECK(
+            log->messagesWith({"not checked", "the server's program has no identity"}).size() == 1
+        );
     }
 
     // The server's program has another identity: the client ends, as for another Geneva commit,
@@ -2695,9 +2700,10 @@ TEST_CASE(
         // The server counts on its own threads: the client may be done before they have run.
         CHECK(eventually([&] { return server.received() == 1; })); // it asked for nothing,
         CHECK(eventually([&] { return server.hellos() == 1; }));   // but said who it is
-        CHECK(
-            log->hasLineWith({"The server runs another program", "another program", "this program"})
-        );
+        CHECK_FALSE(log->messagesWith(
+                           {"The server runs another program", "another program", "this program"}
+        )
+                        .empty());
     }
 
     // A server of this process names both texts, and a client of this process accepts them.

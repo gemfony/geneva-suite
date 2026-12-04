@@ -49,6 +49,7 @@
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/gpu/GGPUEvaluableI.hpp"
 #include "courtier/gpu/GGPUMarshallerHandle.hpp"
@@ -103,14 +104,8 @@ private:
 
 /** @brief Runs --consumer gpu up to prepare() @return What it throws; empty if nothing */
 std::string runGpu(bool &prepared) {
-    std::vector<std::string> words{"GCourtierLauncherGpuTests", "--consumer", "gpu"};
-    std::vector<char *> argv;
-    argv.reserve(words.size());
-    for(auto &w : words) {
-        argv.push_back(w.data());
-    }
-    argv.push_back(nullptr);
-    GLauncherT<GSimpleContainer> launcher(static_cast<int>(words.size()), argv.data());
+    Gem::Common::Testing::CommandLine cl({"--consumer", "gpu"});
+    GLauncherT<GSimpleContainer> launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(
         GConsumerModules{
             .directory = GEM_LAUNCHER_TEST_MODULE_DIR,

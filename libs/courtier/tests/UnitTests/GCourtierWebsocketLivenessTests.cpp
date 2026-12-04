@@ -68,8 +68,8 @@
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
-#include "GCapturedLog.hpp"
 #include "GTcpRelay.hpp"
+#include "common/testing/GCapturedLog.hpp"
 
 namespace {
 /// As many check-ins of a GSimpleContainer throw as this says (see the seam below).
@@ -203,7 +203,7 @@ using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::GWebsocketConsumerT;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
-using Gem::Courtier::Tests::CapturedLog;
+using Gem::Common::Testing::GCapturedLog;
 namespace Websocket = boost::beast::websocket;
 
 namespace {
@@ -342,7 +342,7 @@ TEST_CASE(
     });
 
     // What the client logs goes here for the duration of this test.
-    const auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
@@ -368,9 +368,12 @@ TEST_CASE(
 
     // The log says which end gave up and how long the other end had been silent: what is needed to
     // tell a dead peer from a busy one.
-    CHECK(log->hasLineWith(
-        {"GWebsocketClientT<> client: the idle limit of 2000 ms has expired", "arrived", "ms ago"}
-    ));
+    CHECK_FALSE(
+        log->messagesWith({"GWebsocketClientT<> client: the idle limit of 2000 ms has expired",
+                           "arrived",
+                           "ms ago"})
+            .empty()
+    );
     GEM_LOGGER.resetLogTargets();
 
     client->flagCloseRequested(); // ends a client that is still waiting, so the test can finish
@@ -777,7 +780,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     slow_run.store(c.run);
     slow_runs_done.store(0);
     evaluations.store(0);
-    const auto log = std::make_shared<CapturedLog>();
+    const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     auto consumer = startedServer<GSlowCodecItem>(c.server_threads);
@@ -820,7 +823,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     CHECK(evaluations.load() == static_cast<int>(c.clients)); // each item evaluated once
     CHECK(consumer->requeuedCount() == 0);                    // nothing was taken back
     CHECK(consumer->getNActiveSessions() == c.clients);       // no connection was lost
-    CHECK_FALSE(log->hasLineWith({"the idle limit of"}));     // and no end gave up on the other
+    CHECK(log->messagesWith({"the idle limit of"}).empty());  // and no end gave up on the other
     for(const auto &client : clients) {
         CHECK(client->losses() == 0); // not even one that the client made good by connecting again
     }

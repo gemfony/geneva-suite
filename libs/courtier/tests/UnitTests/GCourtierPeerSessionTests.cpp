@@ -51,11 +51,11 @@
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
 
-#include "GCapturedLog.hpp"
 #include "GDemoProcessingContainers.hpp"
 #include "GInProcessPeer.hpp"
 #include "GInProcessTestSupport.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GServerSessionLogic.hpp"
@@ -64,6 +64,7 @@
 #include "courtier/transport/GPeerI.hpp"
 #include "courtier/transport/GPeerSessionT.hpp"
 
+using Gem::Common::Testing::GCapturedLog;
 using Gem::Courtier::GCheckoutResult;
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
@@ -76,7 +77,6 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
-using Gem::Courtier::Tests::CapturedLog;
 using Gem::Courtier::Tests::GInProcessPeer;
 using Gem::Courtier::Tests::IoThreads;
 using namespace std::chrono_literals;
@@ -833,7 +833,7 @@ TEST_CASE(
     "GPeerSessionT: the HELLO of a client of another build is logged with both builds",
     "[courtier][peer][session]"
 ) {
-    auto log = std::make_shared<CapturedLog>();
+    auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     FakeConsumer consumer;
     IoThreads server;
@@ -843,21 +843,20 @@ TEST_CASE(
         GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};
         hello.setHello("0123456789abcdef-other", "", 0ms, "0.0.1-other");
         connection.client->sendBytes(Gem::Courtier::wireEncode(hello, nullptr, BIN));
-        REQUIRE(eventually([&] { return log->hasLineWith({"client 1 has ended"}); }));
+        REQUIRE(eventually([&] { return not log->messagesWith({"client 1 has ended"}).empty(); }));
         connection.client->close(GPeerClose::ERROR);
         REQUIRE(eventually([&] { return consumer.nSessions() == 0; }));
         CHECK(connection.client->nFrames() == 0);
     }
     CHECK(
-        log->countLinesWith(
-            {"client 1 has ended",
-             "The client was built from another commit",
-             "0.0.1-other",
-             "0123456789abcdef-other",
-             GEM_VERSION_STRING,
-             Gem::Common::gemCommit()}
-        ) == 1
+        log->messagesWith({"client 1 has ended",
+                           "The client was built from another commit",
+                           "0.0.1-other",
+                           "0123456789abcdef-other",
+                           GEM_VERSION_STRING,
+                           Gem::Common::gemCommit()})
+            .size() == 1
     );
-    CHECK_FALSE(log->hasLineWith({"cannot"}));
+    CHECK(log->messagesWith({"cannot"}).empty());
     GEM_LOGGER.resetLogTargets();
 }
