@@ -60,6 +60,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessable.hpp" // Detail::lineageSalt (a foreign result)
 #include "courtier/GProcessingContainerT.hpp"
@@ -260,21 +261,7 @@ std::shared_ptr<GWebsocketClientT<item_type>> matchingClient(unsigned short port
     });
 }
 
-/**
- * @brief Polls @p condition until it holds or @p patience has passed.
- * @return Whether the condition held in time
- */
-template <typename condition_type>
-bool eventually(condition_type condition, std::chrono::milliseconds patience = PATIENCE) {
-    const auto give_up_at = std::chrono::steady_clock::now() + patience;
-    while(std::chrono::steady_clock::now() < give_up_at) {
-        if(condition()) {
-            return true;
-        }
-        std::this_thread::sleep_for(20ms);
-    }
-    return condition();
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief A websocket client played by hand: it connects and completes the handshake, and from then

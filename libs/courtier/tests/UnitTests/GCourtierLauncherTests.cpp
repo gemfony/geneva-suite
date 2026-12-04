@@ -70,6 +70,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -905,15 +906,7 @@ private:
     }
 };
 
-/** @brief The lines of a file */
-std::vector<std::string> linesOf(const std::filesystem::path &file) {
-    std::ifstream in(file);
-    std::vector<std::string> lines;
-    for(std::string line; std::getline(in, line);) {
-        lines.push_back(line);
-    }
-    return lines;
-}
+using Gem::Common::Testing::linesOf;
 
 } // namespace
 

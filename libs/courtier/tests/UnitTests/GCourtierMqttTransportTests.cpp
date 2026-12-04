@@ -53,11 +53,11 @@
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
 
-#include "GInProcessTestSupport.hpp"
 #include "GMqttTestSupport.hpp"
 #include "GPeerTestRole.hpp"
 #include "GTcpRelay.hpp"
 #include "common/GExceptions.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/transport/GMqttPeerTransport.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
@@ -80,11 +80,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-/** @brief Waits, at most ten seconds, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, 10s);
-}
+using Gem::Common::Testing::eventually;
 
 /** @brief The end of a connection as its role was told, with the words that came with it */
 struct Ended {
@@ -247,7 +243,7 @@ TEST_CASE(
     });
     boost::asio::post(server_end->executor(), [server_role] { server_role->send("hello"); });
     // Without the broker's answer the close cannot end; an end that does not wait for it ends here
-    std::ignore = Gem::Courtier::Tests::eventually([&] { return client_role->nClosed() == 1; }, 1s);
+    std::ignore = eventually([&] { return client_role->nClosed() == 1; }, 1s);
     broker.resume();
 
     REQUIRE(eventually([&] { return client_role->nClosed() == 1 && server_role->nClosed() == 1; }));

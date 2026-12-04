@@ -69,6 +69,7 @@
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -82,6 +83,7 @@ using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
 using Gem::Courtier::GWirePeerId;
+using Gem::Courtier::makeBatch;
 using Gem::Courtier::Consumers::GListenerI;
 using Gem::Courtier::Consumers::GPeerClientOptions;
 using Gem::Courtier::Consumers::GPeerClose;
@@ -105,11 +107,7 @@ constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
 
 using client_type = Gem::Courtier::Consumers::GPeerClientT<GFaultyContainer>;
 
-/** @brief Waits, at most PATIENCE, for @p condition @return Whether it held in time */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    return Gem::Courtier::Tests::eventually(condition, PATIENCE);
-}
+using Gem::Common::Testing::eventually;
 
 /******************************************************************************/
 /**
@@ -520,16 +518,6 @@ private:
     std::vector<std::jthread> threads_; ///< Joined first, while the shell still exists
 };
 
-/** @brief @param n How many @param first The first number @return n items, numbered */
-std::vector<std::unique_ptr<GFaultyContainer>> makeBatch(std::size_t n, std::size_t first = 0) {
-    std::vector<std::unique_ptr<GFaultyContainer>> items;
-    items.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        items.push_back(std::make_unique<GFaultyContainer>(first + i));
-    }
-    return items;
-}
-
 /** @brief A client set up without anything more */
 constexpr auto AS_IS = [](client_type &) {};
 
@@ -712,10 +700,7 @@ private:
         }
         if(nEvaluated.fetch_add(1) == 0 && firstWaitsForSecond.load()) {
             decodedMeanwhile.store(
-                Gem::Courtier::Tests::eventually(
-                    [] { return decodesDone.load() >= 2; },
-                    std::chrono::milliseconds(1000)
-                )
+                eventually([] { return decodesDone.load() >= 2; }, std::chrono::milliseconds(1000))
             );
         }
         else {
@@ -1133,10 +1118,8 @@ TEST_CASE(
     std::this_thread::sleep_for(100ms);
     const auto asked = std::chrono::steady_clock::now();
     client->flagCloseRequested();
-    const bool returned = Gem::Courtier::Tests::eventually(
-        [&done] { return done->load(); },
-        std::chrono::milliseconds(5000)
-    );
+    const bool returned =
+        eventually([&done] { return done->load(); }, std::chrono::milliseconds(5000));
     const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - asked
     );
@@ -1195,8 +1178,7 @@ TEST_CASE(
         client->run();
         done->store(true);
     });
-    const bool returned =
-        Gem::Courtier::Tests::eventually([&done] { return done->load(); }, 5000ms);
+    const bool returned = eventually([&done] { return done->load(); }, 5000ms);
     if(not returned) {
         client->flagCloseRequested(); // so that the runner can be joined
     }
@@ -1578,19 +1560,13 @@ class GHeldDecodeItem final : public Gem::Courtier::GProcessingContainerT<GHeldD
         if constexpr(Gem::Common::archive_is_saving_v<archive_type>) {
             if(this->is_processed() && processedSaves.fetch_add(1) == heldSave.load()) {
                 saveWaits.store(true);
-                Gem::Courtier::Tests::eventually(
-                    [] { return not saveHeld.load(); },
-                    std::chrono::milliseconds(10'000)
-                );
+                eventually([] { return not saveHeld.load(); }, std::chrono::milliseconds(10'000));
             }
         }
         else {
             if(this->is_due_for_processing() && gatedDecodes.fetch_add(1) == heldDecode.load()) {
                 decodeWaits.store(true);
-                Gem::Courtier::Tests::eventually(
-                    [] { return not decodeHeld.load(); },
-                    std::chrono::milliseconds(10'000)
-                );
+                eventually([] { return not decodeHeld.load(); }, std::chrono::milliseconds(10'000));
             }
         }
     }

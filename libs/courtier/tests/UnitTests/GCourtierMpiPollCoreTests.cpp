@@ -53,18 +53,19 @@
 #include "GInProcessTestSupport.hpp"
 #include "GMPIFakeCalls.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GMPIPollCore.hpp"
 #include "courtier/transport/GPeerI.hpp" // makeMessage()
 
 using Gem::Common::Concurrency::GThreadGroup;
+using Gem::Common::Testing::eventually;
 using Gem::Courtier::Consumers::GIoContext;
 using Gem::Courtier::Consumers::GMPIPollCore;
 using Gem::Courtier::Consumers::GMPIPollReceiverI;
 using Gem::Courtier::Consumers::GMPIPollTiming;
 using Gem::Courtier::Consumers::makeMessage;
-using Gem::Courtier::Tests::eventually;
 using Gem::Courtier::Tests::ExecutorHold;
 using Gem::Courtier::Tests::GMPIFakeWorld;
 

@@ -61,6 +61,7 @@
 
 using Gem::Courtier::fault_mode;
 using Gem::Courtier::GFaultyContainer;
+using Gem::Courtier::makeBatch;
 namespace c2 = Gem::Courtier;
 namespace ccons = Gem::Courtier::Consumers;
 
@@ -70,30 +71,6 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 // The wire codec exercised over the real socket: the GArchive flat-binary format (the networked
 // default). This carries a GEM-encoded work item end-to-end through the beast consumer/session path.
 constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
-
-std::vector<item_ptr> make_batch(
-    std::size_t n,
-    const std::vector<std::size_t> &faulty = {},
-    fault_mode fm = fault_mode::THROW_PROCESSING
-) {
-    std::vector<item_ptr> v;
-    v.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        const bool f = std::ranges::contains(faulty, i);
-        v.push_back(std::make_unique<GFaultyContainer>(i, f ? fm : fault_mode::NONE));
-    }
-    return v;
-}
-
-std::size_t count_processed(const std::vector<item_ptr> &v) {
-    std::size_t c = 0;
-    for(const auto &it : v) {
-        if(it && it->is_processed()) {
-            ++c;
-        }
-    }
-    return c;
-}
 
 void run_over_sockets(
     std::vector<item_ptr> &items,
@@ -150,26 +127,26 @@ TEST_CASE(
     "courtier(websocket): a clean batch is fully evaluated over real sockets",
     "[courtier][websocket][net]"
 ) {
-    auto items = make_batch(120);
+    auto items = makeBatch(120);
     run_over_sockets(items, c2::GSubmissionPolicy::full_success_or_fatal());
     CHECK(items.size() == 120);
-    CHECK(count_processed(items) == 120);
+    CHECK(countProcessed(items) == 120);
 }
 
 TEST_CASE("courtier(websocket): several clients share the batch", "[courtier][websocket][net]") {
-    auto items = make_batch(200);
+    auto items = makeBatch(200);
     run_over_sockets(items, c2::GSubmissionPolicy::full_success_or_fatal(), /*n_clients=*/4);
-    CHECK(count_processed(items) == 200);
+    CHECK(countProcessed(items) == 200);
 }
 
 TEST_CASE(
     "courtier(websocket): throwing items are refilled under clone-on-partial-return",
     "[courtier][websocket][net]"
 ) {
-    auto items = make_batch(60, {3, 11, 27, 48}, fault_mode::THROW_PROCESSING);
+    auto items = makeBatch(60, 0, {3, 11, 27, 48}, fault_mode::THROW_PROCESSING);
     run_over_sockets(items, c2::GSubmissionPolicy::clone_on_partial_return(), /*n_clients=*/2);
     CHECK(items.size() == 60);
-    CHECK(count_processed(items) == 60);
+    CHECK(countProcessed(items) == 60);
 }
 
 TEST_CASE(
@@ -179,7 +156,7 @@ TEST_CASE(
     // Each client holds several items in flight at once (overlapping fetch/compute/return); every slot
     // must still come back exactly once. Fewer clients than the prefetch depth, so the depth genuinely
     // multiplexes work onto each connection.
-    auto items = make_batch(200);
+    auto items = makeBatch(200);
     run_over_sockets(
         items,
         c2::GSubmissionPolicy::full_success_or_fatal(),
@@ -187,7 +164,7 @@ TEST_CASE(
         /*prefetch_depth=*/8
     );
     CHECK(items.size() == 200);
-    CHECK(count_processed(items) == 200);
+    CHECK(countProcessed(items) == 200);
 }
 
 TEST_CASE(
@@ -196,7 +173,7 @@ TEST_CASE(
 ) {
     // Combine prefetch with faulty items: the multi-item CheckoutLease and the reconciliation must
     // cooperate so failed slots are refilled and the batch comes back full.
-    auto items = make_batch(120, {5, 17, 39, 64, 88, 103}, fault_mode::THROW_PROCESSING);
+    auto items = makeBatch(120, 0, {5, 17, 39, 64, 88, 103}, fault_mode::THROW_PROCESSING);
     run_over_sockets(
         items,
         c2::GSubmissionPolicy::clone_on_partial_return(),
@@ -204,7 +181,7 @@ TEST_CASE(
         /*prefetch_depth=*/4
     );
     CHECK(items.size() == 120);
-    CHECK(count_processed(items) == 120);
+    CHECK(countProcessed(items) == 120);
 }
 
 /******************************************************************************/
@@ -246,7 +223,7 @@ std::size_t mostAtOnce(c2::GWebsocketConsumerConfig config) {
         item.markAsProcessedWith({true});
     });
     std::jthread runner([client] { client->run(); });
-    auto items = make_batch(ITEMS);
+    auto items = makeBatch(ITEMS);
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
         c2::GSubmissionPolicy::full_success_or_fatal()
@@ -254,7 +231,7 @@ std::size_t mostAtOnce(c2::GWebsocketConsumerConfig config) {
     client->flagCloseRequested();
     runner.join();
     consumer->stopServer();
-    CHECK(count_processed(items) == ITEMS);
+    CHECK(countProcessed(items) == ITEMS);
     const std::scoped_lock lock(at_once->mutex);
     return at_once->most;
 }
@@ -311,7 +288,7 @@ TEST_CASE(
     });
     std::jthread runner([client] { client->run(); });
 
-    auto items = make_batch(ITEMS);
+    auto items = makeBatch(ITEMS);
     const auto submit = [&consumer, &items] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
@@ -327,7 +304,7 @@ TEST_CASE(
     runner.join();
     consumer->stopServer();
 
-    CHECK(count_processed(items) == ITEMS);
+    CHECK(countProcessed(items) == ITEMS);
     const std::scoped_lock lock(*received_mutex);
     for(std::size_t i = 0; i < ITEMS; ++i) {
         CHECK(received->at(i) == ((i == 2 || i == 5) ? 2U : 1U));
@@ -504,7 +481,7 @@ TEST_CASE(
 
         // On a thread of its own and with a limit: if the parked sessions were not woken, the
         // batch would wait forever, and the test is to fail, not to hang.
-        auto items = make_batch(ITEMS);
+        auto items = makeBatch(ITEMS);
         auto batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(items.data(), items.size()),
@@ -519,7 +496,7 @@ TEST_CASE(
             }
             FAIL("the batch was not served");
         }
-        CHECK(count_processed(items) == ITEMS);
+        CHECK(countProcessed(items) == ITEMS);
 
         CHECK(all_parked()); // each client's last result was a request for more
         CHECK(consumer->emptyCheckoutCount() == 0);
@@ -549,7 +526,7 @@ TEST_CASE(
         }
         REQUIRE(consumer->parkedCount() == CLIENTS + 1);
 
-        auto one_item = make_batch(1);
+        auto one_item = makeBatch(1);
         auto one_batch = std::async(std::launch::async, [&] {
             consumer->processBatch(
                 std::span<item_ptr>(one_item.data(), one_item.size()),
@@ -562,7 +539,7 @@ TEST_CASE(
             late_client->flagCloseRequested();
             FAIL("the wake-up for the item did not reach the client that is there");
         }
-        CHECK(count_processed(one_item) == 1);
+        CHECK(countProcessed(one_item) == 1);
 
         // The late client ends before the server stops: a server that stops first leaves the
         // client's close unanswered, and the client waits for its idle limit (30 s by default).
@@ -632,7 +609,7 @@ TEST_CASE(
     CHECK(relay.nConnections() == 0);
 
     relay.setAccepting(true);
-    auto items = make_batch(5);
+    auto items = makeBatch(5);
     auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<item_ptr>(items.data(), items.size()),
@@ -645,7 +622,7 @@ TEST_CASE(
     }
     batch.get();
     CHECK(done);
-    CHECK(count_processed(items) == 5);
+    CHECK(countProcessed(items) == 5);
     client->flagCloseRequested();
     client_thread.join();
 }

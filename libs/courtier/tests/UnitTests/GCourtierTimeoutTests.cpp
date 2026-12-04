@@ -68,36 +68,13 @@
 using Catch::Matchers::ContainsSubstring;
 using Gem::Courtier::fault_mode;
 using Gem::Courtier::GFaultyContainer;
+using Gem::Courtier::makeBatch;
 namespace c2 = Gem::Courtier;
 using namespace std::chrono_literals;
 
 namespace {
 
 using item_ptr = std::unique_ptr<GFaultyContainer>;
-
-std::vector<item_ptr> make_batch(
-    std::size_t n,
-    const std::vector<std::size_t> &faulty = {},
-    fault_mode fm = fault_mode::THROW_PROCESSING
-) {
-    std::vector<item_ptr> v;
-    v.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        const bool f = std::ranges::contains(faulty, i);
-        v.push_back(std::make_unique<GFaultyContainer>(i, f ? fm : fault_mode::NONE));
-    }
-    return v;
-}
-
-std::size_t count_processed(const std::vector<item_ptr> &v) {
-    std::size_t c = 0;
-    for(const auto &it : v) {
-        if(it && it->is_processed()) {
-            ++c;
-        }
-    }
-    return c;
-}
 
 /**
  * @brief A GNetworkedConsumerT with no real transport: it exposes the checkout/checkin/requeue
@@ -179,7 +156,7 @@ public:
  * entries past their TTL.
  */
 void run_full_batch(LateNetConsumer &consumer, std::size_t n) {
-    auto batch = make_batch(n);
+    auto batch = makeBatch(n);
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
         consumer.processBatch(
@@ -418,27 +395,27 @@ TEST_CASE(
     "courtier(timeout): the reclaim lease recovers abandoned (dead-client) items",
     "[courtier][timeout]"
 ) {
-    auto batch = make_batch(40);
+    auto batch = makeBatch(40);
     run_with_misbehaviour(batch, misbehave::abandon, [](std::size_t id) { return id % 4 == 0; });
-    CHECK(count_processed(batch) == 40); // every item came back despite the "deaths"
+    CHECK(countProcessed(batch) == 40); // every item came back despite the "deaths"
 }
 
 TEST_CASE(
     "courtier(timeout): an explicit requeue (session-death put-back) loses nothing",
     "[courtier][timeout]"
 ) {
-    auto batch = make_batch(40);
+    auto batch = makeBatch(40);
     run_with_misbehaviour(batch, misbehave::requeue_it, [](std::size_t id) { return id % 3 == 0; });
-    CHECK(count_processed(batch) == 40);
+    CHECK(countProcessed(batch) == 40);
 }
 
 TEST_CASE(
     "courtier(timeout): every item abandoned once is still recovered",
     "[courtier][timeout]"
 ) {
-    auto batch = make_batch(24);
+    auto batch = makeBatch(24);
     run_with_misbehaviour(batch, misbehave::abandon, [](std::size_t) { return true; });
-    CHECK(count_processed(batch) == 24);
+    CHECK(countProcessed(batch) == 24);
 }
 
 /******************************************************************************/
@@ -458,7 +435,7 @@ TEST_CASE(
     );
 
     const std::vector<std::size_t> faulty{2, 5, 9};
-    auto batch = make_batch(12, faulty, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(12, 0, faulty, fault_mode::THROW_PROCESSING);
 
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
@@ -466,7 +443,7 @@ TEST_CASE(
         std::move(tmpl)
     );
 
-    CHECK(count_processed(batch) == 12); // no slot left unevaluated
+    CHECK(countProcessed(batch) == 12); // no slot left unevaluated
     // The throwing slots must hold clones of the TEMPLATE (not of a surviving sibling).
     for(std::size_t const i : faulty) {
         CHECK(batch[i]->get_stored_number() == TEMPLATE_ID);
@@ -490,7 +467,7 @@ TEST_CASE(
     LateNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
-    auto batch = make_batch(3);
+    auto batch = makeBatch(3);
     auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2});
     REQUIRE(slow[0]);
     slow[0]->process();
@@ -507,7 +484,7 @@ TEST_CASE(
     LateNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
-    auto batch = make_batch(4);
+    auto batch = makeBatch(4);
     auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2, 1});
     REQUIRE(slow[0]);
     REQUIRE(slow[1]);
@@ -549,7 +526,7 @@ TEST_CASE(
     ); // large TTL: only capacity evicts here
 
     // Two rounds, because the retained originals are bounded by the same cap of 2.
-    auto first_batch = make_batch(4);
+    auto first_batch = makeBatch(4);
     auto first_slow = run_abandoning_forever(consumer, first_batch, /*victims*/ {1, 2});
     for(auto &late : first_slow) {
         REQUIRE(late);
@@ -557,7 +534,7 @@ TEST_CASE(
         consumer.checkin(std::move(late));
     }
     REQUIRE(consumer.lateReturnBufferSize() == 2);
-    auto second_batch = make_batch(3);
+    auto second_batch = makeBatch(3);
     auto second_slow = run_abandoning_forever(consumer, second_batch, /*victims*/ {1});
     REQUIRE(second_slow[0]);
     second_slow[0]->process();
@@ -578,7 +555,7 @@ TEST_CASE(
     LateNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 100, /*ttl_rounds*/ 2); // TTL of 2 dispatch rounds
 
-    auto batch = make_batch(3);
+    auto batch = makeBatch(3);
     auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2}); // epoch -> 1
     REQUIRE(slow[0]);
     slow[0]->process();
@@ -613,7 +590,7 @@ TEST_CASE(
 
     // Abandon slot 2 forever: the batch retires with it MISSING, so its original (stored id 2) is retained
     // under its correlation id (slot index, batch_id 0).
-    auto batch = make_batch(3);
+    auto batch = makeBatch(3);
     run_abandoning_forever(consumer, batch, /*victims*/ {2});
     REQUIRE(consumer.retainedOriginalCount() == 1); // the un-returned original was retained
 
@@ -662,7 +639,7 @@ TEST_CASE(
 
     // Abandon slot 2 forever so the batch retires with it MISSING -> its original is retained (as in the
     // applied case above), but here the slow worker NEVER returns a result to apply.
-    auto batch = make_batch(3);
+    auto batch = makeBatch(3);
     run_abandoning_forever(consumer, batch, /*victims*/ {2});
     REQUIRE(consumer.retainedOriginalCount() == 1);
 
@@ -690,7 +667,7 @@ TEST_CASE(
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 100); // buffering on
 
     SECTION("a second copy of a completed slot's result is dropped and counted") {
-        auto batch = make_batch(2);
+        auto batch = makeBatch(2);
         item_ptr kept_item;
         c2::GProcessingOutcome kept_outcome;
         std::atomic<bool> finished{false};
@@ -717,7 +694,7 @@ TEST_CASE(
         }
         worker.join();
         REQUIRE(kept_item);
-        REQUIRE(count_processed(batch) == 2);
+        REQUIRE(countProcessed(batch) == 2);
         REQUIRE(consumer.retainedOriginalCount() == 0); // both slots returned in time
         const auto dropped_before = consumer.lateReturnDroppedCount();
 
@@ -732,7 +709,7 @@ TEST_CASE(
     }
 
     SECTION("control: the late return of a slot that had not returned is parked") {
-        auto batch = make_batch(3);
+        auto batch = makeBatch(3);
         auto slow = run_abandoning_forever(consumer, batch, /*victims*/ {2});
         REQUIRE(slow.size() == 1);
         REQUIRE(slow[0]);
@@ -946,7 +923,7 @@ TEST_CASE(
 }
 
 TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[courtier][routing]") {
-    auto batch = make_batch(1);
+    auto batch = makeBatch(1);
     SimNetConsumer consumer;
 
     std::jthread worker([&] {
@@ -972,7 +949,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     }
     worker.join();
 
-    CHECK(count_processed(batch) == 1);
+    CHECK(countProcessed(batch) == 1);
     CHECK(consumer.droppedReturnCount() == 0);
 }
 
@@ -980,7 +957,7 @@ TEST_CASE(
     "courtier(routing): a slot outside the batch is set to dispatch state NONE",
     "[courtier][routing]"
 ) {
-    auto batch = make_batch(2);
+    auto batch = makeBatch(2);
     // Slot 1 does not take part (it is not DO_PROCESS) but carries the state an earlier, timed-out
     // round left on it.
     batch[1]->mark_as_ignorable();
@@ -1006,7 +983,7 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
     CHECK(consumer.checkout() == nullptr); // nothing registered yet
     CHECK(consumer.emptyCheckoutCount() == 1);
 
-    auto batch = make_batch(2);
+    auto batch = makeBatch(2);
     std::jthread worker([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
@@ -1025,7 +1002,7 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
     b->process();
     consumer.checkin(std::move(b));
     worker.join();
-    CHECK(count_processed(batch) == 2);
+    CHECK(countProcessed(batch) == 2);
     CHECK(consumer.requeuedCount() == 0);
 }
 
@@ -1076,7 +1053,7 @@ TEST_CASE(
     constexpr std::size_t BAD = 1;               // the item whose clone throws
     const bool standard = GENERATE(true, false); // a std::exception, or an int
     INFO((standard ? "the clone throws a std::exception" : "the clone throws an int"));
-    auto batch = make_batch(N);
+    auto batch = makeBatch(N);
     for(auto &p : batch) {
         p->set_processing_status(c2::processingStatus::DO_PROCESS);
     }
@@ -1151,7 +1128,7 @@ TEST_CASE(
     constexpr double FOREIGN_TIME = 4242.0; // the processing time the foreign result reports
     const c2::SUBMISSION_UUID_TYPE foreign_uuid{c2::Detail::lineageSalt() ^ 1U, 42};
 
-    auto batch = make_batch(1);
+    auto batch = makeBatch(1);
     StoppableRawDispatchConsumer consumer; // no give-up window ends the batch behind our back
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8); // a misrouted return could be parked
 

@@ -50,6 +50,7 @@
 #include <boost/beast/websocket.hpp>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
@@ -69,15 +70,7 @@ constexpr auto PATIENCE = 10s; // how long a test waits for something that is du
 using consumer_type = GWebsocketConsumerT<GFaultyContainer>;
 using client_type = GWebsocketClientT<GFaultyContainer>;
 
-/** @brief Polls @p condition until it holds or PATIENCE has passed @return Whether it held */
-template <typename condition_type>
-bool eventually(condition_type condition) {
-    const auto give_up_at = std::chrono::steady_clock::now() + PATIENCE;
-    while(not condition() && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(1ms);
-    }
-    return condition();
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief @param n_threads I/O and session threads @param ping The ping interval

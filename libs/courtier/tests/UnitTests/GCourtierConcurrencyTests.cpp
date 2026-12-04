@@ -61,12 +61,13 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
-using Gem::Courtier::fault_mode;
 using Gem::Courtier::GFaultyContainer;
+using Gem::Courtier::makeBatch;
 namespace c2 = Gem::Courtier;
 using namespace std::chrono_literals;
 
@@ -79,32 +80,6 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 constexpr std::size_t kBatchStride = 100'000;
 std::size_t tag(std::size_t batch, std::size_t slot) {
     return batch * kBatchStride + slot;
-}
-
-std::vector<item_ptr>
-make_tagged_batch(std::size_t batch, std::size_t n, const std::vector<std::size_t> &faulty = {}) {
-    std::vector<item_ptr> v;
-    v.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        const bool f = std::ranges::contains(faulty, i);
-        v.push_back(
-            std::make_unique<GFaultyContainer>(
-                tag(batch, i),
-                f ? fault_mode::THROW_PROCESSING : fault_mode::NONE
-            )
-        );
-    }
-    return v;
-}
-
-std::size_t count_processed(const std::vector<item_ptr> &v) {
-    std::size_t c = 0;
-    for(const auto &it : v) {
-        if(it && it->is_processed()) {
-            ++c;
-        }
-    }
-    return c;
 }
 
 /**
@@ -123,21 +98,7 @@ public:
     using c2::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
 };
 
-/**
- * @brief Waits until @p condition holds, for at most five seconds.
- * @return Whether the condition held in the end
- */
-template <typename condition_fn_type>
-bool eventually(condition_fn_type condition) {
-    const auto deadline = std::chrono::steady_clock::now() + 5s;
-    while(not condition()) {
-        if(std::chrono::steady_clock::now() > deadline) {
-            return false;
-        }
-        std::this_thread::sleep_for(1ms);
-    }
-    return true;
-}
+using Gem::Common::Testing::eventually;
 
 /**
  * @brief Stops @p consumer at the end of a scope. Declared after a submitter thread, it releases
@@ -193,7 +154,7 @@ TEST_CASE(
     std::vector<std::vector<item_ptr>> batches;
     batches.reserve(M);
     for(std::size_t b = 0; b < M; ++b) {
-        batches.push_back(make_tagged_batch(b, N));
+        batches.push_back(makeBatch(N, tag(b, 0)));
     }
 
     std::atomic<std::size_t> active{M};
@@ -244,7 +205,7 @@ TEST_CASE(
     // Every batch fully evaluated, and every slot still holds ITS OWN item (correct (batch,slot)
     // routing -- a broken router would land batch B's result in batch A's slot, changing its tag).
     for(auto const &[b, batch] : batches | std::views::enumerate) {
-        CHECK(count_processed(batch) == N);
+        CHECK(countProcessed(batch) == N);
         for(auto const &[i, item] : batch | std::views::enumerate) {
             CHECK(item->get_stored_number() == tag(b, i));
             CHECK(item->is_processed());
@@ -268,7 +229,7 @@ TEST_CASE(
     std::vector<std::vector<item_ptr>> batches;
     batches.reserve(M);
     for(std::size_t b = 0; b < M; ++b) {
-        batches.push_back(make_tagged_batch(b, N, {3, 11})); // two throwing slots per batch
+        batches.push_back(makeBatch(N, tag(b, 0), {3, 11})); // two throwing slots per batch
     }
 
     std::atomic<std::size_t> active{M};
@@ -313,7 +274,7 @@ TEST_CASE(
     for(std::size_t b = 0; b < M; ++b) {
         CHECK(batches[b].size() == N); // size preserved
         CHECK(
-            count_processed(batches[b]) == N
+            countProcessed(batches[b]) == N
         ); // every slot ends up evaluated (clones refill failures)
     }
 }
@@ -336,7 +297,7 @@ TEST_CASE(
     std::vector<std::vector<item_ptr>> batches;
     batches.reserve(M);
     for(std::size_t b = 0; b < M; ++b) {
-        batches.push_back(make_tagged_batch(b, N));
+        batches.push_back(makeBatch(N, tag(b, 0)));
     }
 
     std::vector<std::jthread> submitters;
@@ -354,7 +315,7 @@ TEST_CASE(
     }
 
     for(auto const &[b, batch] : batches | std::views::enumerate) {
-        CHECK(count_processed(batch) == N);
+        CHECK(countProcessed(batch) == N);
         for(auto const &[i, item] : batch | std::views::enumerate) {
             CHECK(item->get_stored_number() == tag(b, i));
         }
@@ -387,7 +348,7 @@ TEST_CASE(
     CHECK(consumer.parkedCount() == CALLERS);
     CHECK(consumer.emptyCheckoutCount() == 0); // a parked caller was not sent away empty-handed
 
-    auto batch = make_tagged_batch(0, ITEMS);
+    auto batch = makeBatch(ITEMS, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
     const GStopAtEnd stop_at_end(consumer);
@@ -413,7 +374,7 @@ TEST_CASE(
     CHECK(one_more.parked);
 
     submitter.join();
-    CHECK(count_processed(batch) == ITEMS);
+    CHECK(countProcessed(batch) == ITEMS);
     CHECK(consumer.parkedCount() == CALLERS - ITEMS + 1);
 }
 
@@ -444,7 +405,7 @@ TEST_CASE("courtier(park): a caller that is gone does not use up a wake-up", "[c
         REQUIRE(result.parked);
     }
 
-    auto batch = make_tagged_batch(0, ITEMS);
+    auto batch = makeBatch(ITEMS, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
     const GStopAtEnd stop_at_end(consumer);
@@ -459,7 +420,7 @@ TEST_CASE("courtier(park): a caller that is gone does not use up a wake-up", "[c
         evaluateAndReturn(consumer, std::move(result.item));
     }
     submitter.join();
-    CHECK(count_processed(batch) == ITEMS);
+    CHECK(countProcessed(batch) == ITEMS);
     CHECK(live_woken.load() == static_cast<int>(ITEMS));
 }
 
@@ -498,7 +459,7 @@ TEST_CASE(
 
 TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[courtier][park]") {
     SimNetConsumer consumer;
-    auto batch = make_tagged_batch(0, 1);
+    auto batch = makeBatch(1, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
     // The parked callers count into these. They are declared before stop_at_end: its stop wakes
@@ -538,7 +499,7 @@ TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[
     evaluateAndReturn(consumer, std::move(second.item));
 
     submitter.join();
-    CHECK(count_processed(batch) == 1);
+    CHECK(countProcessed(batch) == 1);
     CHECK(consumer.requeuedCount() == 1);
 }
 
@@ -564,7 +525,7 @@ TEST_CASE(
     limits.reclaim_lease = 500ms;
     consumer.applyTimeoutConfig(limits);
 
-    auto batch_x = make_tagged_batch(0, 1);
+    auto batch_x = makeBatch(1, tag(0, 0));
     std::atomic<bool> x_done{false};
     auto submitter_x = submit(consumer, batch_x, x_done);
 
@@ -591,7 +552,7 @@ TEST_CASE(
     };
     serve(); // nothing pending (the item of X is in flight): parks
 
-    auto batch_y = make_tagged_batch(1, 1);
+    auto batch_y = makeBatch(1, tag(1, 0));
     std::atomic<bool> y_done{false};
     auto submitter_y = submit(consumer, batch_y, y_done);
 
@@ -603,8 +564,8 @@ TEST_CASE(
     submitter_y.join();
 
     CHECK(both_done);
-    CHECK(count_processed(batch_x) == 1);
-    CHECK(count_processed(batch_y) == 1);
+    CHECK(countProcessed(batch_x) == 1);
+    CHECK(countProcessed(batch_y) == 1);
     CHECK(consumer.requeuedCount() == 1);
 }
 
@@ -622,7 +583,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of
     // two retires with the slot a slow worker holds still missing: the other slot returns, and the
     // give-up window ends the batch.
-    auto batch = make_tagged_batch(0, 2);
+    auto batch = makeBatch(2, tag(0, 0));
     std::atomic<bool> done{false};
     std::jthread submitter([&] {
         consumer.processBatch(
@@ -712,12 +673,12 @@ TEST_CASE(
         for(std::size_t m = 0; m < SUBMITTERS; ++m) {
             submitters.emplace_back([&, m] {
                 for(std::size_t round = 0; round < ROUNDS; ++round) {
-                    auto batch = make_tagged_batch(m, ITEMS);
+                    auto batch = makeBatch(ITEMS, tag(m, 0));
                     consumer.processBatch(
                         std::span<item_ptr>(batch.data(), batch.size()),
                         c2::GSubmissionPolicy::full_success_or_fatal()
                     );
-                    if(count_processed(batch) == ITEMS) {
+                    if(countProcessed(batch) == ITEMS) {
                         ++n_complete;
                     }
                 }

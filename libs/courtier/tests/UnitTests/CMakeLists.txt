@@ -161,7 +161,7 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 ENDIF()
 # run() returns only once no evaluation of the client runs any more, also when it is asked to close
 # while one runs
-gem_courtier_test(GCourtierClientRunEndTests M  GCourtierClientRunEndTests.cpp GInProcessTestSupport.hpp)
+gem_courtier_test(GCourtierClientRunEndTests M  GCourtierClientRunEndTests.cpp)
 # The TCP relay that stands between a client and its server in the tests of a lost connection
 gem_courtier_test(GTcpRelayTests            S  GTcpRelayTests.cpp GTcpRelay.hpp)
 # A result that a client carries from one server process to another is dropped there; the first
@@ -462,8 +462,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# The MPI transport's ends over real MPI: a client rank is told when the submitter's end for it
 	# ends without a close of its role (the end of the listener's work, a session that cannot be
 	# made). A client that is not told waits for ever: the time limit ends the entry then.
-	ADD_EXECUTABLE(GCourtierMpiPeerExerciser GCourtierMpiPeerExerciser.cpp GPeerTestRole.hpp
-			GInProcessTestSupport.hpp)
+	ADD_EXECUTABLE(GCourtierMpiPeerExerciser GCourtierMpiPeerExerciser.cpp GPeerTestRole.hpp)
 	TARGET_LINK_LIBRARIES(GCourtierMpiPeerExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
 	INSTALL(TARGETS GCourtierMpiPeerExerciser
 			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)

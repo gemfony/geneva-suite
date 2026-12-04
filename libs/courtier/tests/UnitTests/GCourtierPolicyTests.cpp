@@ -98,48 +98,23 @@ struct LocalFixtureT {
 
 using LocalFixture = LocalFixtureT<GStdThreadConsumerT<GFaultyContainer>>;
 
-/** @brief Builds a batch of @p n items, the ones at @p faulty_indices exhibiting @p fm. */
-std::vector<item_ptr> make_batch(
-    std::size_t n,
-    const std::vector<std::size_t> &faulty_indices = {},
-    fault_mode fm = fault_mode::THROW_PROCESSING
-) {
-    std::vector<item_ptr> v;
-    v.reserve(n);
-    for(std::size_t i = 0; i < n; ++i) {
-        const bool faulty = std::ranges::contains(faulty_indices, i);
-        v.push_back(std::make_unique<GFaultyContainer>(i, faulty ? fm : fault_mode::NONE));
-    }
-    return v;
-}
-
-std::size_t count_processed(const std::vector<item_ptr> &v) {
-    std::size_t c = 0;
-    for(const auto &it : v) {
-        if(it && it->is_processed()) {
-            ++c;
-        }
-    }
-    return c;
-}
-
 } /* anonymous namespace */
 
 /******************************************************************************/
 
 TEST_CASE("courtier: a clean batch is fully evaluated", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = make_batch(16);
+    auto batch = makeBatch(16);
 
     f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
 
     CHECK(batch.size() == 16);
-    CHECK(count_processed(batch) == 16);
+    CHECK(countProcessed(batch) == 16);
 }
 
 TEST_CASE("courtier: size is preserved across all policies", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = make_batch(10, {2, 5, 9}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(10, 0, {2, 5, 9}, fault_mode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
@@ -149,30 +124,30 @@ TEST_CASE("courtier: size is preserved across all policies", "[courtier][policy]
 
 TEST_CASE("courtier: clone-on-partial-return refills throwing slots", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = make_batch(12, {1, 4, 7, 11}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(12, 0, {1, 4, 7, 11}, fault_mode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
     // Every slot ends up holding a successfully evaluated item (originals or clones of survivors).
-    CHECK(count_processed(batch) == 12);
+    CHECK(countProcessed(batch) == 12);
 }
 
 TEST_CASE("courtier: clone-on-partial-return handles a clean-error flag", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = make_batch(8, {3, 6}, fault_mode::FLAG_ERROR);
+    auto batch = makeBatch(8, 0, {3, 6}, fault_mode::FLAG_ERROR);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
-    CHECK(count_processed(batch) == 8);
+    CHECK(countProcessed(batch) == 8);
 }
 
 TEST_CASE("courtier: a single-item clean batch works", "[courtier][policy]") {
     LocalFixture f;
-    auto batch = make_batch(1);
+    auto batch = makeBatch(1);
 
     f.workOn(batch, GSubmissionPolicy::fail_on_no_return());
 
-    CHECK(count_processed(batch) == 1);
+    CHECK(countProcessed(batch) == 1);
 }
 
 TEST_CASE("courtier: an empty batch is a no-op", "[courtier][policy]") {
@@ -187,11 +162,11 @@ TEST_CASE("courtier: an empty batch is a no-op", "[courtier][policy]") {
 TEST_CASE("courtier: a mostly-faulty batch still recovers via cloning", "[courtier][policy]") {
     LocalFixture f;
     // 9 of 10 throw; the lone survivor seeds the clones.
-    auto batch = make_batch(10, {0, 1, 2, 3, 4, 5, 6, 8, 9}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(10, 0, {0, 1, 2, 3, 4, 5, 6, 8, 9}, fault_mode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
-    CHECK(count_processed(batch) == 10);
+    CHECK(countProcessed(batch) == 10);
 }
 
 /******************************************************************************/
@@ -206,22 +181,22 @@ TEST_CASE(
     LocalFixtureT<GStdThreadConsumerT<GFaultyContainer>> f(1);
 
     SECTION("clean batch") {
-        auto batch = make_batch(8);
+        auto batch = makeBatch(8);
         f.workOn(batch, GSubmissionPolicy::full_success_or_fatal());
-        CHECK(count_processed(batch) == 8);
+        CHECK(countProcessed(batch) == 8);
     }
 
     SECTION("clone-on-partial-return refills throwing slots") {
-        auto batch = make_batch(8, {2, 5}, fault_mode::THROW_PROCESSING);
+        auto batch = makeBatch(8, 0, {2, 5}, fault_mode::THROW_PROCESSING);
         f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
         CHECK(batch.size() == 8);
-        CHECK(count_processed(batch) == 8);
+        CHECK(countProcessed(batch) == 8);
     }
 
     SECTION("clone-on-partial-return handles a clean-error flag") {
-        auto batch = make_batch(8, {1, 6}, fault_mode::FLAG_ERROR);
+        auto batch = makeBatch(8, 0, {1, 6}, fault_mode::FLAG_ERROR);
         f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
-        CHECK(count_processed(batch) == 8);
+        CHECK(countProcessed(batch) == 8);
     }
 }
 
@@ -359,11 +334,11 @@ TEST_CASE(
     "[courtier][policy][substitute]"
 ) {
     LocalFixture f;
-    auto batch = make_batch(6, {2, 4}, fault_mode::THROW_PROCESSING);
+    auto batch = makeBatch(6, 0, {2, 4}, fault_mode::THROW_PROCESSING);
 
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
-    REQUIRE(count_processed(batch) == 6);
+    REQUIRE(countProcessed(batch) == 6);
     for(std::size_t i = 0; i < batch.size(); ++i) {
         INFO("slot " << i);
         CHECK(batch[i]->isSubstitute() == (i == 2 || i == 4));
@@ -373,7 +348,7 @@ TEST_CASE(
     // and none is a substitute any more.
     f.workOn(batch, GSubmissionPolicy::clone_on_partial_return());
 
-    CHECK(count_processed(batch) == 6);
+    CHECK(countProcessed(batch) == 6);
     CHECK(std::ranges::none_of(batch, [](const item_ptr &p) { return p->isSubstitute(); }));
 }
 
