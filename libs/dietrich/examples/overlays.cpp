@@ -44,7 +44,8 @@
 using namespace Gem::Dietrich;
 
 int main() {
-    std::mt19937 rng(20260623);
+    // A standard engine with a fixed seed: the figures are the same in every run
+    std::mt19937 rng(20260623); // NOLINT(bugprone-random-generator-seed)
     std::normal_distribution<double> noise(0., 0.3);
 
     //! [dietrich-overlays]

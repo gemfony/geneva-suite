@@ -53,13 +53,13 @@ int main() {
     const std::tuple<double, double> ry(-std::numbers::pi, std::numbers::pi);
 
     // A 1-d function (drawn as a ROOT TF1) ...
-    auto sinc = std::make_shared<GFunctionPlotter1D>("sin(x)/x", rx);
+    auto const sinc = std::make_shared<GFunctionPlotter1D>("sin(x)/x", rx);
     sinc->setPlotLabel("sinc");
     sinc->setXAxisLabel("x");
     sinc->setYAxisLabel("sin(x)/x");
 
     // ... and a 2-d surface (a ROOT TF2, drawn with the "surf1" style).
-    auto surface = std::make_shared<GFunctionPlotter2D>("cos(x)*sin(y)", rx, ry);
+    auto const surface = std::make_shared<GFunctionPlotter2D>("cos(x)*sin(y)", rx, ry);
     surface->setPlotLabel("cos(x) sin(y)");
     surface->setXAxisLabel("x");
     surface->setYAxisLabel("y");

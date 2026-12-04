@@ -37,17 +37,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "GHap_tests.hpp"
+#include "GHapTests.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
 
-TEST_CASE_METHOD(GHap_tests, "GHap no_failure_expected", "[hap][standard]") {
+TEST_CASE_METHOD(GHapTests, "GHap no_failure_expected", "[hap][standard]") {
     no_failure_expected();
 }
 
-TEST_CASE_METHOD(GHap_tests, "GHap failures_expected", "[hap][standard][failures-expected]") {
+TEST_CASE_METHOD(GHapTests, "GHap failures_expected", "[hap][standard][failures-expected]") {
     failures_expected();
 }
 
@@ -91,12 +91,12 @@ TEST_CASE("GHap seeds carry more than 32 bits", "[hap][standard]") {
 }
 
 TEST_CASE("GHap factory exposes supply-health counters", "[hap][standard]") {
-    auto factory = Gem::Hap::randomFactory();
+    auto const factory = Gem::Hap::randomFactory();
 
     // Draw a few containers; a healthy supply hands them out (producers auto-start on first access).
     bool got = false;
     for(int i = 0; i < 100 && not got; ++i) {
-        if(auto p = factory->getNewRandomContainer()) {
+        if(auto const p = factory->getNewRandomContainer()) {
             got = true;
         }
     }
@@ -119,12 +119,12 @@ TEST_CASE(
     "GHap setNProducerThreads keeps its count in step with the running pool",
     "[hap][standard]"
 ) {
-    auto factory = Gem::Hap::randomFactory();
+    auto const factory = Gem::Hap::randomFactory();
 
     // Ensure the producer threads are running (they start lazily on the first draw).
     bool got = false;
     for(int i = 0; i < 100 && not got; ++i) {
-        if(auto p = factory->getNewRandomContainer()) {
+        if(auto const p = factory->getNewRandomContainer()) {
             got = true;
         }
     }
@@ -153,11 +153,11 @@ TEST_CASE(
 ) {
     // reset() restores the construction parameters and drops the cached second value of the
     // embedded normal distribution, as reset() does for the standard distributions, and the class
-    // is assignable. A standard engine with a fixed seed is used here (not hap), so that two draws
-    // can be compared.
+    // is assignable. A standard engine is used here (not hap): a copy of it repeats its draws, so
+    // that two draws can be compared.
     using Gem::Hap::bi_normal_distribution;
     bi_normal_distribution<double> used(1., 2., 1., 3.);
-    std::mt19937_64 engine(42);
+    std::mt19937_64 engine(std::random_device{}());
     std::ignore = used(engine); // the normal distribution keeps the second value of its pair
     auto engine_copy = engine;
     used.reset();

@@ -67,10 +67,10 @@ std::shared_ptr<GGraph2D> decadesGraph(const std::string &label) {
     g->setYAxisLabel("y (logarithmic)");
     g->setXAxisLogarithmic(true);
     g->setYAxisLogarithmic(true);
-    auto lower = std::make_shared<GGraph2D>();
+    auto const lower = std::make_shared<GGraph2D>();
     lower->setPlotLabel("a tenth of it");
     lower->setLineStyle(gLineStyle::shortdashed);
-    auto lowest = std::make_shared<GGraph2D>();
+    auto const lowest = std::make_shared<GGraph2D>();
     lowest->setPlotLabel("a hundredth of it");
     lowest->setLineStyle(gLineStyle::dotted);
     for(int i = 0; i <= 30; i++) {
@@ -100,13 +100,13 @@ std::shared_ptr<GGraph3D> projectedSurface(surfaceProjection where, const std::s
     surface->setZAxisLabel("z");
     surface->setSurfaceProjection(where);
 
-    constexpr std::size_t nodes = 25;
+    constexpr std::size_t NODES = 25;
     double z_lo = std::numeric_limits<double>::max();
     double z_hi = std::numeric_limits<double>::lowest();
-    for(std::size_t i = 0; i < nodes; ++i) {
-        for(std::size_t j = 0; j < nodes; ++j) {
-            double const x = -2. + 4. * static_cast<double>(i) / static_cast<double>(nodes - 1);
-            double const y = -2. + 4. * static_cast<double>(j) / static_cast<double>(nodes - 1);
+    for(std::size_t i = 0; i < NODES; ++i) {
+        for(std::size_t j = 0; j < NODES; ++j) {
+            double const x = -2. + 4. * static_cast<double>(i) / static_cast<double>(NODES - 1);
+            double const y = -2. + 4. * static_cast<double>(j) / static_cast<double>(NODES - 1);
             double const z = std::cos(x) * std::sin(y) + 0.1 * (x * x + y * y);
             (*surface) & std::tuple<double, double, double>(x, y, z);
             z_lo = std::min(z_lo, z);
@@ -116,7 +116,7 @@ std::shared_ptr<GGraph3D> projectedSurface(surfaceProjection where, const std::s
 
     // The path lies on the map: its z is the height at which the projection is drawn.
     double const plane = (where == surfaceProjection::FLOOR) ? z_lo : z_hi;
-    auto path = std::make_shared<GGraph3D>();
+    auto const path = std::make_shared<GGraph3D>();
     path->setPlotLabel("a path on the map");
     path->setDrawLines(true);
     for(std::size_t k = 0; k < 20; ++k) {
@@ -134,9 +134,9 @@ std::shared_ptr<GGraph3D> projectedSurface(surfaceProjection where, const std::s
 } // anonymous namespace
 
 // NOLINTNEXTLINE(readability-function-size) -- single demo main driving the ROOT/gnuplot/matplotlib backends end to end with the same graph/histogram/function data
-int main(int argc, char **argv) {
-    std::tuple<double, double> const minMaxX(-std::numbers::pi, std::numbers::pi);
-    std::tuple<double, double> const minMaxY(-std::numbers::pi, std::numbers::pi);
+int main(int /*argc*/, char *const * /*argv*/) {
+    std::tuple<double, double> const min_max_x(-std::numbers::pi, std::numbers::pi);
+    std::tuple<double, double> const min_max_y(-std::numbers::pi, std::numbers::pi);
 
     auto const gsin_ptr = std::make_shared<GGraph2D>();
     gsin_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
@@ -162,47 +162,47 @@ int main(int argc, char **argv) {
         (*gcos_ptr_2) & std::tuple<double, double>(x, cos(x));
     }
 
-    auto const gsin_plotter_1D_ptr = std::make_shared<GFunctionPlotter1D>("sin(x)", minMaxX);
-    gsin_plotter_1D_ptr->setPlotLabel("A sine function, plotted through TF1");
-    gsin_plotter_1D_ptr->setXAxisLabel("x");
-    gsin_plotter_1D_ptr->setYAxisLabel("sin(x)");
+    auto const gsin_plotter_1d_ptr = std::make_shared<GFunctionPlotter1D>("sin(x)", min_max_x);
+    gsin_plotter_1d_ptr->setPlotLabel("A sine function, plotted through TF1");
+    gsin_plotter_1d_ptr->setXAxisLabel("x");
+    gsin_plotter_1d_ptr->setYAxisLabel("sin(x)");
 
-    auto const gcos_plotter_1D_ptr = std::make_shared<GFunctionPlotter1D>("cos(x)", minMaxX);
-    gcos_plotter_1D_ptr->setPlotLabel("A cosine function, plotted through TF1");
-    gcos_plotter_1D_ptr->setXAxisLabel("x");
-    gcos_plotter_1D_ptr->setYAxisLabel("cos(x)");
+    auto const gcos_plotter_1d_ptr = std::make_shared<GFunctionPlotter1D>("cos(x)", min_max_x);
+    gcos_plotter_1d_ptr->setPlotLabel("A cosine function, plotted through TF1");
+    gcos_plotter_1d_ptr->setXAxisLabel("x");
+    gcos_plotter_1d_ptr->setYAxisLabel("cos(x)");
 
-    auto const schwefel_plotter_2D_ptr = std::make_shared<GFunctionPlotter2D>(
+    auto const schwefel_plotter_2d_ptr = std::make_shared<GFunctionPlotter2D>(
         "-0.5*(x*sin(sqrt(abs(x))) + y*sin(sqrt(abs(y))))",
-        minMaxX,
-        minMaxY
+        min_max_x,
+        min_max_y
     );
-    schwefel_plotter_2D_ptr->setPlotLabel("The Schwefel function");
-    schwefel_plotter_2D_ptr->setXAxisLabel("x");
-    schwefel_plotter_2D_ptr->setYAxisLabel("y");
-    schwefel_plotter_2D_ptr->setYAxisLabel("Schwefel function");
-    schwefel_plotter_2D_ptr->setDrawingArguments("surf1");
+    schwefel_plotter_2d_ptr->setPlotLabel("The Schwefel function");
+    schwefel_plotter_2d_ptr->setXAxisLabel("x");
+    schwefel_plotter_2d_ptr->setYAxisLabel("y");
+    schwefel_plotter_2d_ptr->setYAxisLabel("Schwefel function");
+    schwefel_plotter_2d_ptr->setDrawingArguments("surf1");
 
-    auto const noisyParabola_plotter_2D_ptr =
-        std::make_shared<GFunctionPlotter2D>("(cos(x^2+y^2) + 2)*(x^2+y^2)", minMaxX, minMaxY);
-    noisyParabola_plotter_2D_ptr->setPlotLabel("The noisy parabola");
-    noisyParabola_plotter_2D_ptr->setXAxisLabel("x");
-    noisyParabola_plotter_2D_ptr->setYAxisLabel("y");
-    noisyParabola_plotter_2D_ptr->setYAxisLabel("Noisy parabola");
-    noisyParabola_plotter_2D_ptr->setDrawingArguments("surf1");
+    auto const noisy_parabola_plotter_2d_ptr =
+        std::make_shared<GFunctionPlotter2D>("(cos(x^2+y^2) + 2)*(x^2+y^2)", min_max_x, min_max_y);
+    noisy_parabola_plotter_2d_ptr->setPlotLabel("The noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setXAxisLabel("x");
+    noisy_parabola_plotter_2d_ptr->setYAxisLabel("y");
+    noisy_parabola_plotter_2d_ptr->setYAxisLabel("Noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setDrawingArguments("surf1");
 
     GPlotDesigner gpd("Sine and cosine and 2D-functions", 3, 5);
 
     gpd.setCanvasDimensions(1200, 2200);
     gpd.registerPlotter(gsin_ptr);
     gpd.registerPlotter(gcos_ptr);
-    gpd.registerPlotter(gsin_plotter_1D_ptr);
-    gpd.registerPlotter(gcos_plotter_1D_ptr);
-    gpd.registerPlotter(schwefel_plotter_2D_ptr);
-    gpd.registerPlotter(noisyParabola_plotter_2D_ptr);
+    gpd.registerPlotter(gsin_plotter_1d_ptr);
+    gpd.registerPlotter(gcos_plotter_1d_ptr);
+    gpd.registerPlotter(schwefel_plotter_2d_ptr);
+    gpd.registerPlotter(noisy_parabola_plotter_2d_ptr);
     // The floor projection's legend is placed in a corner: its labels are longer than the box is
     // wide at the fixed text size of a placed legend, so ROOT must draw them smaller.
-    auto floor_projection =
+    auto const floor_projection =
         projectedSurface(surfaceProjection::FLOOR, "a surface, its map on the floor");
     floor_projection->setLegendPosition(legendPosition::TOP_LEFT);
     gpd.registerPlotter(floor_projection);
@@ -213,12 +213,12 @@ int main(int argc, char **argv) {
     // Labels too long for a legend: on a 3-d pad with a palette, where the band may grow only to
     // the palette, and in a 2-d corner, where even the grown box is too narrow for the label.
     {
-        auto surface = projectedSurface(surfaceProjection::FLOOR, "a surface");
+        auto const surface = projectedSurface(surfaceProjection::FLOOR, "a surface");
         surface->secondaryPlotters().front()->setPlotLabel(
             "a path whose label is far too long for the band at the top left of the pad"
         );
         gpd.registerPlotter(surface);
-        auto power = decadesGraph(
+        auto const power = decadesGraph(
             "a power law whose label is longer than any legend box can be, so that it has to be "
             "shortened at its end, marked with three dots"
         );
@@ -226,8 +226,8 @@ int main(int argc, char **argv) {
         gpd.registerPlotter(power);
         // Two labelled 4-d graphs of different ranges in one pad: one frame for both, a marker
         // sample for each.
-        auto cloud = std::make_shared<GGraph4D>();
-        auto other = std::make_shared<GGraph4D>();
+        auto const cloud = std::make_shared<GGraph4D>();
+        auto const other = std::make_shared<GGraph4D>();
         for(int i = 0; i < 20; ++i) {
             const double t = static_cast<double>(i) / 19.;
             (*cloud) & std::tuple<double, double, double, double>(t, t * t, 1. - t, t);
@@ -239,10 +239,10 @@ int main(int argc, char **argv) {
         gpd.registerPlotter(cloud);
         // Points that fill the whole frame and a curve along their bottom: no corner is free, so
         // the legend gets a band of its own below them.
-        auto everywhere = std::make_shared<GGraph2D>();
+        auto const everywhere = std::make_shared<GGraph2D>();
         everywhere->setPlotMode(graphPlotMode::SCATTER);
         everywhere->setPlotLabel("points everywhere");
-        auto bottom = std::make_shared<GGraph2D>();
+        auto const bottom = std::make_shared<GGraph2D>();
         bottom->setPlotLabel("a curve along the bottom");
         for(int i = 0; i <= 20; ++i) {
             for(int j = 0; j <= 10; ++j) {
@@ -256,10 +256,10 @@ int main(int argc, char **argv) {
         gpd.registerPlotter(everywhere);
         // A 3-d pad of nine labelled series: the band shows six at its second, smaller text size
         // and sums up the other three in its last row.
-        auto crowd = std::make_shared<GGraph3D>();
+        auto const crowd = std::make_shared<GGraph3D>();
         crowd->setPlotLabel("series 1");
         for(int i = 0; i < 9; ++i) {
-            auto member = i == 0 ? crowd : std::make_shared<GGraph3D>();
+            auto const member = i == 0 ? crowd : std::make_shared<GGraph3D>();
             for(int k = 0; k < 5; ++k) {
                 (*member) & std::tuple<double, double, double>(0.1 * k, 0.1 * i, 0.05 * (i + k));
             }
@@ -461,7 +461,7 @@ int main(int argc, char **argv) {
     // A labelled map without its surface under unlabelled points: the map is the legend's only
     // entry, a filled sample, which must reach Octave's key.
     {
-        auto map = projectedSurface(surfaceProjection::FLOOR, "a map, Octave");
+        auto const map = projectedSurface(surfaceProjection::FLOOR, "a map, Octave");
         map->setDrawSurface(false);
         map->secondaryPlotters().front()->setPlotLabel("");
         gpd_oct.registerPlotter(map);
@@ -482,7 +482,7 @@ int main(int argc, char **argv) {
     data_g2d_ptr->setXAxisLabel("x");
     data_g2d_ptr->setYAxisLabel("y");
     for(std::size_t i = 0; i < 5; i++) {
-        const double x = static_cast<double>(i);       // 0,1,2,3,4 -- exact in float64
+        const auto x = static_cast<double>(i);         // 0,1,2,3,4 -- exact in float64
         const double y = static_cast<double>(i) * 0.5; // 0,0.5,1,1.5,2 -- exact in float64
         (*data_g2d_ptr) & std::tuple<double, double>(x, y);
     }
@@ -510,7 +510,7 @@ int main(int argc, char **argv) {
     npz_g2d_ptr->setXAxisLabel("x");
     npz_g2d_ptr->setYAxisLabel("y");
     for(std::size_t i = 0; i < 5; i++) {
-        const double x = static_cast<double>(i);
+        const auto x = static_cast<double>(i);
         const double y = static_cast<double>(i) * 0.5;
         (*npz_g2d_ptr) & std::tuple<double, double>(x, y);
     }
@@ -536,32 +536,32 @@ int main(int argc, char **argv) {
     // laid out on a 2x3 canvas. The render-validity ctest feeds this to the bundled Python
     // tool, exercising the (data + self-describing manifest) -> figure round-trip end to end.
     {
-        auto full_g2d = std::make_shared<GGraph2D>();
+        auto const full_g2d = std::make_shared<GGraph2D>();
         full_g2d->setPlotLabel("g2d primary");
-        auto full_g2d_overlay = std::make_shared<GGraph2D>();
+        auto const full_g2d_overlay = std::make_shared<GGraph2D>();
         full_g2d_overlay->setPlotLabel("g2d overlay");
         for(std::size_t i = 0; i < 6; i++) {
-            const double x = static_cast<double>(i);
+            const auto x = static_cast<double>(i);
             (*full_g2d) & std::tuple<double, double>(x, x * x);
             (*full_g2d_overlay) & std::tuple<double, double>(x, 2.0 * x);
         }
         full_g2d->registerSecondaryPlotter(full_g2d_overlay); // overlay -> same pad
 
-        auto full_g2ed = std::make_shared<GGraph2ED>();
+        auto const full_g2ed = std::make_shared<GGraph2ED>();
         full_g2ed->setPlotLabel("g2ed");
         for(std::size_t i = 0; i < 6; i++) {
-            const double x = static_cast<double>(i);
+            const auto x = static_cast<double>(i);
             (*full_g2ed) & std::tuple<double, double, double, double>(x, 0.1, x * 0.5, 0.2);
         }
 
-        auto full_g3d = std::make_shared<GGraph3D>();
+        auto const full_g3d = std::make_shared<GGraph3D>();
         full_g3d->setPlotLabel("g3d");
         for(std::size_t i = 0; i < 20; i++) {
             const double t = static_cast<double>(i) * 0.5;
             (*full_g3d) & std::tuple<double, double, double>(std::sin(t), std::cos(t), t);
         }
 
-        auto full_g4d = std::make_shared<GGraph4D>();
+        auto const full_g4d = std::make_shared<GGraph4D>();
         full_g4d->setPlotLabel("g4d");
         for(std::size_t i = 0; i < 20; i++) {
             const double t = static_cast<double>(i) * 0.5;
@@ -569,9 +569,9 @@ int main(int argc, char **argv) {
                 std::tuple<double, double, double, double>(std::sin(t), std::cos(t), t, t * t);
         }
 
-        auto full_h1d = std::make_shared<GHistogram1D>(15, -4.0, 4.0);
+        auto const full_h1d = std::make_shared<GHistogram1D>(15, -4.0, 4.0);
         full_h1d->setPlotLabel("h1d");
-        auto full_h2d = std::make_shared<GHistogram2D>(15, 15, -4.0, 4.0, -4.0, 4.0);
+        auto const full_h2d = std::make_shared<GHistogram2D>(15, 15, -4.0, 4.0, -4.0, 4.0);
         full_h2d->setPlotLabel("h2d");
         for(std::size_t i = 0; i < 64; i++) {
             const double v = std::sin(static_cast<double>(i)) * 3.0;
@@ -583,7 +583,7 @@ int main(int argc, char **argv) {
         // An INTEGER histogram: its samples export with their TRUE int32 dtype (the .npz
         // member is a real numpy int32 array). The known values 0,0,1,1,1,2,...,9 let the
         // data-validity harness assert the int32 round-trip bit-exactly.
-        auto full_h1i = std::make_shared<GHistogram1I>(10, 0, 10);
+        auto const full_h1i = std::make_shared<GHistogram1I>(10, 0, 10);
         full_h1i->setPlotLabel("h1i");
         for(std::int32_t value = 0; value < 10; value++) {
             for(std::int32_t rep = 0; rep <= value; rep++) {
