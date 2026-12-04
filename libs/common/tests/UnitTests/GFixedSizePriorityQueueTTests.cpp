@@ -130,7 +130,11 @@ private:
  * Each is spelled exactly the way a production subclass is (GReflectiveInterfaceT
  * over the corresponding queue alias), so the generated clone_/load_/compare_/
  * serialize path is what the tests exercise -- not a hand-written stand-in.
+ *
+ * NAME is the name of the class the macro declares; in parentheses it would no longer
+ * name a class or a constructor, so the parentheses the check asks for cannot be written.
  */
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define GFSPQ_TEST_QUEUE(NAME, BASE, PARAM)                                                        \
     class NAME : public Gem::Common::GReflectiveInterfaceT<NAME, BASE> {                           \
         friend struct Gem::Common::GReflectiveInterfaceAccess;                                     \
@@ -159,6 +163,7 @@ private:
             return evaluationOf(item);                                                             \
         }                                                                                          \
     };
+// NOLINTEND(bugprone-macro-parentheses)
 
 /** @brief Priority of a value-held item: the value is its own priority. */
 inline double evaluationOf(double v) {
@@ -235,7 +240,7 @@ double valueOf(stored_type const &s) {
 
 /** @brief Builds one item of the queue's own storage type. */
 template <typename queue_type>
-typename queue_type::StoredType item(double v) {
+queue_type::StoredType item(double v) {
     typename queue_type::StoredType const tag{};
     return makeStored(v, tag);
 }
@@ -479,7 +484,7 @@ TEMPLATE_TEST_CASE(
     pq.add(item<TestType>(3.0));
     pq.add(item<TestType>(5.0));
 
-    auto top = pq.pop();
+    auto const top = pq.pop();
     CHECK(valueOf(top) == 3.0);
     CHECK(pq.size() == 2);
     CHECK(valueOf(pq.best()) == 5.0);
@@ -633,9 +638,12 @@ TEMPLATE_TEST_CASE(
     CHECK(dst.getMaxSize() == 7);
     CHECK(dst.getSortOrder() == sortOrder::HIGHERISBETTER);
 
-    CHECK(src.empty()); // NOLINT(bugprone-use-after-move) -- the reset state is the contract
+    // The reset state of the moved-from queue is the contract
+    // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+    CHECK(src.empty());
     CHECK(src.getMaxSize() == GFSPQ_DEF_MAX_SIZE);
     CHECK(src.getSortOrder() == GFSPQ_DEF_SORT_ORDER);
+    // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 
 // ---------------------------------------------------------------------------
@@ -696,7 +704,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
 
     TestType cp(src);
     cp.add(item<TestType>(10.0));
@@ -726,18 +734,18 @@ TEMPLATE_TEST_CASE(
         return pq;
     }();
 
-    TestType assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
     assigned = worse_items;
     assigned.add(item<TestType>(4.0));
     CHECK(valueOf(assigned.best()) == 4.0);
     CHECK(valueOf(assigned.worst()) == 6.0);
 
-    TestType move_assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto move_assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
     move_assigned = TestType(worse_items);
     move_assigned.add(item<TestType>(4.0));
     CHECK(valueOf(move_assigned.best()) == 4.0);
 
-    TestType loaded = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto loaded = filledQueue<TestType>(sortOrder::LOWERISBETTER);
     loaded.load(worse_items);
     loaded.add(item<TestType>(4.0));
     CHECK(valueOf(loaded.best()) == 4.0);
@@ -750,7 +758,7 @@ TEMPLATE_TEST_CASE(
 ) {
     auto const mode = GENERATE(serializationMode::GEM_BINARY, serializationMode::GEM_JSON);
 
-    TestType const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
     TestType dst(1);
     dst.fromString(src.toString(mode), mode);
     dst.add(item<TestType>(10.0));
@@ -763,7 +771,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
     pq.setSortOrder(sortOrder::HIGHERISBETTER);
     CHECK(valueOf(pq.best()) == 3.0);
     CHECK(valueOf(pq.worst()) == 1.0);
@@ -830,7 +838,9 @@ TEST_CASE(
     ValuePQ pq(5);
     double v = 2.5;
     pq.addClone(v);
-    v = 100.0; // mutating the source must not touch the stored entry
+    // Mutating the source must not touch the stored entry: the store is read only through an alias
+    // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores): which is what the test rules out
+    v = 100.0;
 
     REQUIRE(pq.size() == 1);
     CHECK(pq.best() == 2.5);
@@ -859,7 +869,7 @@ TEST_CASE(
     SharedPQ pq(5);
 
     SECTION("addClone leaves the caller's object untouched") {
-        auto src = std::make_shared<TestItem>(2.5);
+        auto const src = std::make_shared<TestItem>(2.5);
         pq.addClone(src);
 
         REQUIRE(pq.size() == 1);
@@ -872,7 +882,7 @@ TEST_CASE(
     }
 
     SECTION("add(handle) makes the queue a second owner of the same object") {
-        auto src = std::make_shared<TestItem>(2.5);
+        auto const src = std::make_shared<TestItem>(2.5);
         pq.add(std::shared_ptr<TestItem>{src}); // an explicit second owner
 
         REQUIRE(pq.size() == 1);
@@ -915,7 +925,7 @@ TEST_CASE(
     // The same object is one entry whatever its evaluation, NaN included (duplicates are looked for
     // among items of equal evaluation, and NaN equals nothing).
     SharedPQ pq(5);
-    auto src = std::make_shared<TestItem>(std::numeric_limits<double>::quiet_NaN());
+    auto const src = std::make_shared<TestItem>(std::numeric_limits<double>::quiet_NaN());
     pq.add(std::shared_ptr<TestItem>{src});
     pq.add(std::shared_ptr<TestItem>{src});
     CHECK(pq.size() == 1);
@@ -926,7 +936,7 @@ TEST_CASE(
     "[common][priority-queue][shared]"
 ) {
     SharedPQ pq(5);
-    auto src = std::make_shared<TestItem>(4.0);
+    auto const src = std::make_shared<TestItem>(4.0);
     pq.add(std::shared_ptr<TestItem>{src});
     pq.add(std::shared_ptr<TestItem>{src});
     // Object identity, not value: the second insertion refers to the very same object.
@@ -1015,6 +1025,7 @@ TEST_CASE(
 ) {
     UniquePQ pq(10);
     std::vector<std::unique_ptr<TestItem>> items;
+    items.reserve(4);
     for(int i = 0; i < 4; ++i) {
         items.push_back(std::make_unique<TestItem>(static_cast<double>(i)));
     }
@@ -1036,6 +1047,7 @@ TEST_CASE(
 ) {
     UniquePQ pq(10);
     std::vector<std::unique_ptr<TestItem>> items;
+    items.reserve(4);
     for(int i = 0; i < 4; ++i) {
         items.push_back(std::make_unique<TestItem>(static_cast<double>(i)));
     }
@@ -1075,6 +1087,9 @@ public:
             Gem::Common::GUniquePtrFixedSizePriorityQueueT<TestItem>>(max_size) {
     }
     GatedPQ(GatedPQ const &cp) = default;
+    GatedPQ(GatedPQ &&cp) noexcept = default;
+    GatedPQ &operator=(GatedPQ const &cp) = default;
+    GatedPQ &operator=(GatedPQ &&cp) noexcept = default;
     ~GatedPQ() override = default;
 
 protected:
@@ -1098,7 +1113,7 @@ TEST_CASE(
     GatedPQ pq(10);
 
     // single, clone
-    auto rejected = std::make_unique<TestItem>(-1.0);
+    auto const rejected = std::make_unique<TestItem>(-1.0);
     pq.addClone(rejected);
     CHECK(pq.empty());
 
@@ -1132,7 +1147,7 @@ TEST_CASE(
     CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/false), gem_exception);
 
     // An empty range admits nothing and is no error
-    std::vector<std::unique_ptr<TestItem>> none;
+    std::vector<std::unique_ptr<TestItem>> const none;
     CHECK_NOTHROW(pq.addClone(none, /*replace=*/false));
     CHECK(pq.empty());
 }
@@ -1507,7 +1522,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
 
     TestType copied(10);
     copied = src;
@@ -1526,9 +1541,12 @@ TEMPLATE_TEST_CASE(
     CHECK(moved.getMaxSize() == 3);
     CHECK(moved.getSortOrder() == sortOrder::HIGHERISBETTER);
     CHECK(moved.size() == 3);
-    CHECK(moved_from.empty()); // NOLINT(bugprone-use-after-move) -- the reset state is the contract
+    // The reset state of the moved-from queue is the contract
+    // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+    CHECK(moved_from.empty());
     CHECK(moved_from.getMaxSize() == GFSPQ_DEF_MAX_SIZE);
     CHECK(moved_from.getSortOrder() == GFSPQ_DEF_SORT_ORDER);
+    // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 
 TEMPLATE_TEST_CASE(
@@ -1536,7 +1554,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType const pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto const pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
     std::vector<double> values;
     for(auto it = pq.cbegin(); it != pq.cend(); ++it) {
         values.push_back(valueOf(*it));
@@ -1549,8 +1567,8 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType const pq = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
-    std::ostringstream captured;
+    auto const pq = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    std::ostringstream const captured;
     auto *const old_buffer = std::cout.rdbuf(captured.rdbuf());
     pq.printEvaluations();
     std::cout.rdbuf(old_buffer);

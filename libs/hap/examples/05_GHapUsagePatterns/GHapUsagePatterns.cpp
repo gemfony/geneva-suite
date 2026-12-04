@@ -32,6 +32,7 @@
  ********************************************************************************/
 
 // Standard header files go here
+#include <cstdint>
 #include <iostream>
 #include <mutex>
 #include <random>
@@ -50,9 +51,94 @@ using namespace Gem::Hap;
 
 /***********************************************************************************/
 /**
+ * Draws one number of each kind of real-valued distribution
+ *
+ * @param gr The random number proxy to draw from
+ * @param uniform_real_distribution Even distributions of doubles
+ * @param normal_distribution Normal ("gaussian") distributions
+ * @param bi_normal_distribution The sum of two gaussians
+ * @return The sum of the drawn numbers (the example only shows how to draw them)
+ */
+double drawRealNumbers(
+    GRandom &gr,
+    std::uniform_real_distribution<double> &uniform_real_distribution,
+    std::normal_distribution<double> &normal_distribution,
+    Gem::Hap::bi_normal_distribution<double> &bi_normal_distribution
+) {
+    double sum = 0.;
+
+    {
+        // Random numbers with an even distribution of
+        // double values in the range [0,1[
+        double const d_even_01 = uniform_real_distribution(gr);
+        sum += d_even_01;
+
+        // Note: GRandomBase defines an operator(), hence
+        // you could also use gr_() to obtain a random number
+        // of this type.
+    }
+
+    {
+        // Random numbers with an even distribution of
+        // double values in the range [0.,max[
+        double const max = 10.;
+        double const d_even_0_max = uniform_real_distribution(
+            gr,
+            std::uniform_real_distribution<double>::param_type(0., max)
+        );
+        sum += d_even_0_max;
+    }
+
+    {
+        // Random numbers with an even distribution of
+        // double values in the range [min,max[
+        double const min = -10.;
+        double const max = 10.;
+        double const d_even_min_max = uniform_real_distribution(
+            gr,
+            std::uniform_real_distribution<double>::param_type(min, max)
+        );
+        sum += d_even_min_max;
+    }
+
+    {
+        // A normal ("gaussian") distribution of random numbers
+        // with mean 0 and sigma 1
+        double const d_std_gauss = normal_distribution(gr);
+        sum += d_std_gauss;
+    }
+
+    {
+        // A normal ("gaussian") distribution of random numbers
+        // with mean "mean" and sigma "sigma"
+        double const mean = 1.;
+        double const sigma = 2.;
+        double const d_gauss_mean_sigma =
+            normal_distribution(gr, std::normal_distribution<double>::param_type(mean, sigma));
+        sum += d_gauss_mean_sigma;
+    }
+
+    {
+        // This function adds two gaussians with sigmas "sigma1", "sigma2" and a distance
+        // of "distance" from each other, centered around mean. The idea is to use
+        // this function in conjunction with evolutionary strategies, so we avoid
+        // searching with the highest likelihood at a location where we already
+        // know a good value exists. Rather we want to shift the highest likelihood
+        // for probes a bit further away from the candidate solution.
+        double const d_bi_gauss_difsigma = bi_normal_distribution(gr);
+        double const d_bi_gauss_difsigma2 =
+            bi_normal_distribution(gr, bi_normal_distribution.param());
+        sum += d_bi_gauss_difsigma + d_bi_gauss_difsigma2;
+    }
+
+    return sum;
+}
+
+/***********************************************************************************/
+/**
  * The main function
  */
-int main(int argc, char **argv) {
+int main() {
     // Instantiate a random number generator
     // NOTE: You could use GRandomT<QUEUE> instead
     GRandom gr;
@@ -65,73 +151,28 @@ int main(int argc, char **argv) {
     std::bernoulli_distribution weighted_bool(0.25); // 25% "true" values
     std::uniform_int_distribution<std::int32_t> uniform_int_distribution;
 
+    // The drawn values are only summed (and the true values counted), so that each draw is used
+    double sum = 0.;
+    std::int64_t n_true = 0;
+
     for(int i = 0; i < NPROD; i++) {
-        {
-            // Random numbers with an even distribution of
-            // double values in the range [0,1[
-            double const d_even_01 = uniform_real_distribution(gr);
-
-            // Note: GRandomBase defines an operator(), hence
-            // you could also use gr_() to obtain a random number
-            // of this type.
-        }
-
-        {
-            // Random numbers with an even distribution of
-            // double values in the range [0.,max[
-            double const max = 10.;
-            double const d_even_0_max = uniform_real_distribution(
-                gr,
-                std::uniform_real_distribution<double>::param_type(0., max)
-            );
-        }
-
-        {
-            // Random numbers with an even distribution of
-            // double values in the range [min,max[
-            double const min = -10.;
-            double const max = 10.;
-            double const d_even_min_max = uniform_real_distribution(
-                gr,
-                std::uniform_real_distribution<double>::param_type(min, max)
-            );
-        }
-
-        {
-            // A normal ("gaussian") distribution of random numbers
-            // with mean 0 and sigma 1
-            double const d_std_gauss = normal_distribution(gr);
-        }
-
-        {
-            // A normal ("gaussian") distribution of random numbers
-            // with mean "mean" and sigma "sigma"
-            double const mean = 1.;
-            double const sigma = 2.;
-            double const d_gauss_mean_sigma =
-                normal_distribution(gr, std::normal_distribution<double>::param_type(mean, sigma));
-        }
-
-        {
-            // This function adds two gaussians with sigmas "sigma1", "sigma2" and a distance
-            // of "distance" from each other, centered around mean. The idea is to use
-            // this function in conjunction with evolutionary strategies, so we avoid
-            // searching with the highest likelihood at a location where we already
-            // know a good value exists. Rather we want to shift the highest likelihood
-            // for probes a bit further away from the candidate solution.
-            double const d_bi_gauss_difsigma = bi_normal_distribution(gr);
-            double const d_bi_gauss_difsigma2 =
-                bi_normal_distribution(gr, bi_normal_distribution.param());
-        }
+        sum += drawRealNumbers(
+            gr,
+            uniform_real_distribution,
+            normal_distribution,
+            bi_normal_distribution
+        );
 
         {
             // This function produces boolean values with a 50% likelihood each for true and false
             bool const bool_rnd = uniform_bool(gr);
+            n_true += bool_rnd ? 1 : 0;
         }
 
         {
             // This function returns true with a probability "0.25", otherwise false.
             bool const bool_rnd_weight = weighted_bool(gr);
+            n_true += bool_rnd_weight ? 1 : 0;
         }
 
         {
@@ -143,8 +184,11 @@ int main(int argc, char **argv) {
                 gr,
                 std::uniform_int_distribution<std::int32_t>::param_type(min, max)
             );
+            sum += int_rand_min_max;
         }
     }
+
+    std::cout << "Sum of the drawn numbers: " << sum << ", true values drawn: " << n_true << '\n';
 
     return 0;
 }

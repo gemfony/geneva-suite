@@ -55,6 +55,7 @@
 #include <print>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "common/GCommonHelperFunctionsT.hpp" // from_string()
@@ -94,7 +95,7 @@ RunResult run(int n, long long total_items) {
     std::vector<std::thread> cons;
     cons.reserve(static_cast<std::size_t>(n));
     for(int c = 0; c < n; ++c) {
-        cons.emplace_back([&]() {
+        cons.emplace_back([&] {
             long long local_n = 0;
             long long local_sum = 0;
             while(auto item = q.pop()) {
@@ -113,17 +114,19 @@ RunResult run(int n, long long total_items) {
     for(int p = 0; p < n; ++p) {
         const long long count = base + (p < extra ? 1 : 0);
         expected_sum += count * (count - 1) / 2; // each producer pushes 0..count-1
-        prod.emplace_back([&q, count]() {
+        prod.emplace_back([&q, count] {
             for(long long i = 0; i < count; ++i) {
                 (void)q.push(static_cast<std::uint64_t>(i));
             }
         });
     }
-    for(auto &t : prod)
+    for(auto &t : prod) {
         t.join();
+    }
     q.close();
-    for(auto &t : cons)
+    for(auto &t : cons) {
         t.join();
+    }
     const auto t1 = clk::now();
 
     RunResult r;
@@ -135,34 +138,37 @@ RunResult run(int n, long long total_items) {
     return r;
 }
 
-double mitems_per_s(const RunResult &r) {
+double mitemsPerS(const RunResult &r) {
     return (r.seconds > 0.0) ? (static_cast<double>(r.consumed) / r.seconds / 1e6) : 0.0;
 }
 
 } // namespace
 
-int main(int argc, char **argv) {
-    std::setvbuf(stdout, nullptr, _IONBF, 0);
+int main(int argc, char *const *argv) {
+    // Unbuffered output only shows each line sooner; if it cannot be set, the default buffering stays
+    std::ignore = std::setvbuf(stdout, nullptr, _IONBF, 0);
 
     bool quick = false;
     long long total_items = 0;
     int max_n = 16;
     for(int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if(a == "--quick")
+        if(a == "--quick") {
             quick = true;
-        else if(a == "--items" && i + 1 < argc)
+        }
+        else if(a == "--items" && i + 1 < argc) {
             total_items = Gem::Common::from_string<long long>(argv[++i]);
-        else if(a == "--max" && i + 1 < argc)
+        }
+        else if(a == "--max" && i + 1 < argc) {
             max_n = Gem::Common::from_string<int>(argv[++i]);
+        }
     }
-    if(max_n < 1)
-        max_n = 1;
-    if(max_n > 64)
-        max_n = 64;
+    max_n = std::max(max_n, 1);
+    max_n = std::min(max_n, 64);
 
     // Fixed total work per configuration, so the wall-clock stays bounded as N grows.
-    const long long items = (total_items > 0) ? total_items : (quick ? 1'000'000 : 8'000'000);
+    const long long default_items = quick ? 1'000'000 : 8'000'000;
+    const long long items = (total_items > 0) ? total_items : default_items;
 
     std::println(
         "GMPMCQueueT backend throughput sweep (capacity={}, fixed total={} items)",
@@ -186,8 +192,8 @@ int main(int argc, char **argv) {
     for(int n = 1; n <= max_n; ++n) {
         const RunResult d = run<QueueBackend::Deque>(n, items);
         const RunResult p = run<QueueBackend::Preallocated>(n, items);
-        const double dm = mitems_per_s(d);
-        const double pm = mitems_per_s(p);
+        const double dm = mitemsPerS(d);
+        const double pm = mitemsPerS(p);
         const double ratio = (dm > 0.0) ? (pm / dm) : 0.0;
         const bool ok = d.conserved && p.conserved;
         std::println(

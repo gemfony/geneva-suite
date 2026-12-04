@@ -102,7 +102,7 @@ void requireRandomWords() {
  * Waits until at least one source draws from the GPU; skips the test case if none does.
  */
 void requireGpuSource() {
-    if(not drawUntil([]() { return nGpuRandomSources() > 0; }, std::chrono::seconds(10))) {
+    if(not drawUntil([] { return nGpuRandomSources() > 0; }, std::chrono::seconds(10))) {
         SKIP("No random-number source uses the GPU (no CUDA backend in this build, or no device)");
     }
 }
@@ -156,7 +156,7 @@ public:
     GHeldStart(GStartHold &hold, GpuSourceStartStage stage)
       : hold_(hold) {
         randomFactory()->setNProducerThreads(1);
-        first_draw_ = std::thread([]() { std::ignore = randomFactory()->getNewRandomContainer(); });
+        first_draw_ = std::thread([] { std::ignore = randomFactory()->getNewRandomContainer(); });
         auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while(nGpuRandomSourceStartsForTests(stage) == 0) {
             if(std::chrono::steady_clock::now() > deadline) {
@@ -195,12 +195,11 @@ public:
      * @param n_free How many producers finish their start without being held
      */
     GReleaseAfterCheck(GStartHold &hold, std::size_t n_free)
-      : thread_([this, &hold, n_free]() {
+      : thread_([this, &hold, n_free] {
           while(not checked_.wait_for(std::chrono::milliseconds(200))) {
-              if(nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) >= n_free) {
-                  if(not checked_.wait_for(std::chrono::milliseconds(200))) {
-                      break;
-                  }
+              if((nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) >= n_free) &&
+                 (not checked_.wait_for(std::chrono::milliseconds(200)))) {
+                  break;
               }
           }
           hold.release();
@@ -214,10 +213,11 @@ public:
         }
     }
 
-    /** @brief Releases the hold at once and joins the helper thread. */
+    /** @brief Releases the hold at once; the helper thread is joined when thread_ is destroyed. */
+    // checked() counts the latch down only while it is armed, so the check in count_down() cannot fail
+    // NOLINTNEXTLINE(bugprone-exception-escape)
     ~GReleaseAfterCheck() {
         checked();
-        thread_.join();
     }
 
     GReleaseAfterCheck(GReleaseAfterCheck const &) = delete;
@@ -225,7 +225,7 @@ public:
 
 private:
     Gem::Common::Concurrency::GCompletionLatch checked_{1};
-    std::thread thread_; ///< declared last: it uses checked_
+    std::jthread thread_; ///< declared last, so joined first: it uses checked_
 };
 
 /**
@@ -274,7 +274,7 @@ public:
         std::scoped_lock const lk(m_);
         std::size_t n = 0;
         for(auto const &m : messages_) {
-            if(m.find(text) != std::string::npos) {
+            if(m.contains(text)) {
                 ++n;
             }
         }
@@ -368,7 +368,7 @@ TEST_CASE("A failing GPU source moves to the CPU and keeps delivering", "[gpu-fa
 }
 
 TEST_CASE("A failing CUDA call leaves its buffer to the caller", "[gpu-failure-leaves-buffer]") {
-#if defined(HAP_USE_CUDA)
+#ifdef HAP_USE_CUDA
     if(not GCudaRNG::deviceAvailable()) {
         SKIP("No CUDA device");
     }
@@ -398,7 +398,7 @@ TEST_CASE(
 ) {
     setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
-    GHeldStart start(hold, GpuSourceStartStage::CONTEXT_CREATION);
+    GHeldStart const start(hold, GpuSourceStartStage::CONTEXT_CREATION);
 
     setUseGpuRandomNumbers(false);
     // The source is about to use the GPU, so a caller waiting for the count to reach 0 must wait for it
@@ -415,7 +415,7 @@ TEST_CASE(
 ) {
     setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
-    GHeldStart start(hold, GpuSourceStartStage::CONTEXT_CREATION);
+    GHeldStart const start(hold, GpuSourceStartStage::CONTEXT_CREATION);
 
     simulateGpuRandomFailureForTests(true);
     REQUIRE(nGpuRandomSources() == 1);
@@ -433,7 +433,7 @@ TEST_CASE(
 ) {
     setUseGpuRandomNumbers(true);
     GStartHold hold(GpuSourceStartStage::GPU_CHOSEN);
-    GHeldStart start(hold, GpuSourceStartStage::GPU_CHOSEN);
+    GHeldStart const start(hold, GpuSourceStartStage::GPU_CHOSEN);
 
     setUseGpuRandomNumbers(false);
     REQUIRE(nGpuRandomSources() == 0);
@@ -488,7 +488,7 @@ TEST_CASE("The program ends cleanly right after its first draw", "[exit-after-fi
     // before that creation and let go once the first draw has returned -- with or without a number.
     randomFactory()->setNProducerThreads(1);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
-    GReleaseAfterCheck release(hold, 0);
+    GReleaseAfterCheck const release(hold, 0);
     std::ignore = randomFactory()->getNewRandomContainer();
     // Leaving the case lets the source go; the process ends right after
 }
@@ -507,10 +507,10 @@ TEST_CASE(
 
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     {
-        GHeldStart start(hold, GpuSourceStartStage::CONTEXT_CREATION);
+        GHeldStart const start(hold, GpuSourceStartStage::CONTEXT_CREATION);
         // The call waits for the held source: it says so, names the stage and repeats it
         const bool warned_twice = waitUntil(
-            [&capture]() { return capture->count("has not finished") >= 2; },
+            [&capture] { return capture->count("has not finished") >= 2; },
             std::chrono::seconds(5)
         );
         for(auto const &m : capture->messages()) {
@@ -531,12 +531,12 @@ TEST_CASE(
     std::atomic<bool> returned{false};
     std::atomic<bool> got_container{false};
     randomFactory()->setNProducerThreads(1);
-    std::thread first_draw([&returned, &got_container]() {
+    std::thread first_draw([&returned, &got_container] {
         got_container.store(static_cast<bool>(randomFactory()->getNewRandomContainer()));
         returned.store(true);
     });
     const bool held = waitUntil(
-        []() { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION) > 0; },
+        [] { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION) > 0; },
         std::chrono::seconds(10)
     );
     if(not held) {
@@ -561,13 +561,13 @@ TEST_CASE(
     randomFactory()->setNProducerThreads(2);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION, 1); // the second source waits
     std::atomic<bool> first_returned{false};
-    std::thread first_draw([&first_returned]() {
+    std::thread first_draw([&first_returned] {
         std::ignore = randomFactory()->getNewRandomContainer();
         first_returned.store(true);
     });
     // The source that was let through has finished its start, the other one is held
     const bool one_finished = waitUntil(
-        []() { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) >= 1; },
+        [] { return nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) >= 1; },
         std::chrono::seconds(10)
     );
     if(not one_finished ||
@@ -579,7 +579,7 @@ TEST_CASE(
 
     std::atomic<bool> second_returned{false};
     std::atomic<bool> second_got_container{false};
-    std::thread second_draw([&second_returned, &second_got_container]() {
+    std::thread second_draw([&second_returned, &second_got_container] {
         // The producer that has started fills the buffer: within a few tries a container comes
         for(int i = 0; i < 5 && not second_got_container.load(); ++i) {
             second_got_container.store(static_cast<bool>(randomFactory()->getNewRandomContainer()));
@@ -587,7 +587,7 @@ TEST_CASE(
         second_returned.store(true);
     });
     const bool served =
-        waitUntil([&second_returned]() { return second_returned.load(); }, std::chrono::seconds(3));
+        waitUntil([&second_returned] { return second_returned.load(); }, std::chrono::seconds(3));
     const bool first_waited = not first_returned.load();
     hold.release();
     second_draw.join();
@@ -604,12 +604,14 @@ TEST_CASE(
     setUseGpuRandomNumbers(true);
     randomFactory()->setNProducerThreads(1);
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
-    // The only producer ends while it starts; the first draw returns when it has, with nothing, and
-    // throws because no producer is left ([no-producer-left])
+    // The only producer ends while it starts; the first draw returns when it has, with nothing, or
+    // throws because no producer is left ([no-producer-left]). Either is right here: the count is what
+    // this case checks
     try {
         std::ignore = randomFactory()->getNewRandomContainer();
     }
-    catch(std::exception const &) { /* nothing: the count is what this case checks */
+    catch(std::exception const &e) {
+        UNSCOPED_INFO("The draw threw: " << e.what());
     }
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, false);
     requireGpuChoice();

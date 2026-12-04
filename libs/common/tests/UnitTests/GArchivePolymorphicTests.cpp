@@ -60,14 +60,14 @@ class PolyBase : public GReflectiveInterfaceT<PolyBase, GCommonInterfaceT<PolyBa
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("base_id_", self.base_id_));
+        return std::make_tuple(make_member("base_id_", self.base_id));
     }
 
 public:
     static constexpr std::string_view class_name = "PolyBase";
     PolyBase() = default;
 
-    int base_id_ = 0;
+    int base_id = 0;
     [[nodiscard]] virtual int kind() const {
         return 0;
     }
@@ -80,14 +80,14 @@ class PolyA : public GReflectiveInterfaceT<PolyA, PolyBase> {
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("a_val_", self.a_val_));
+        return std::make_tuple(make_member("a_val_", self.a_val));
     }
 
 public:
     static constexpr std::string_view class_name = "PolyA";
     PolyA() = default;
 
-    double a_val_ = 0.0;
+    double a_val = 0.0;
     [[nodiscard]] int kind() const override {
         return 1;
     }
@@ -100,14 +100,14 @@ class PolyB : public GReflectiveInterfaceT<PolyB, PolyBase> {
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("b_str_", self.b_str_));
+        return std::make_tuple(make_member("b_str_", self.b_str));
     }
 
 public:
     static constexpr std::string_view class_name = "PolyB";
     PolyB() = default;
 
-    std::string b_str_;
+    std::string b_str;
     [[nodiscard]] int kind() const override {
         return 2;
     }
@@ -124,16 +124,16 @@ class PolyC : public GReflectiveInterfaceT<PolyC, PolyBase> {
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("c_val_", self.c_val_));
+        return std::make_tuple(make_member("c_val_", self.c_val));
     }
 
 public:
     static constexpr std::string_view class_name = "PolyC";
     explicit PolyC(int c)
-      : c_val_(c) { /* public value ctor */
+      : c_val(c) { /* public value ctor */
     }
 
-    int c_val_ = 0;
+    int c_val = 0;
     [[nodiscard]] int kind() const override {
         return 3;
     }
@@ -153,14 +153,14 @@ class PolyIdentityOnly : public GReflectiveInterfaceT<PolyIdentityOnly, PolyBase
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("io_val_", self.io_val_));
+        return std::make_tuple(make_member("io_val_", self.io_val));
     }
 
 public:
     static constexpr std::string_view class_name = "PolyIdentityOnly";
     PolyIdentityOnly() = default;
 
-    int io_val_ = 0;
+    int io_val = 0;
     [[nodiscard]] int kind() const override {
         return 4;
     }
@@ -179,10 +179,10 @@ GEM_REGISTER_TYPE(PolyIdentityOnly) // identity only -- deliberately NOT archive
 namespace {
 
 template <typename oarchive_type, typename iarchive_type, typename smart_ptr_type>
-smart_ptr_type ptr_roundtrip(const smart_ptr_type &in) {
+smart_ptr_type ptrRoundtrip(const smart_ptr_type &in) {
     oarchive_type oa;
     oa & in;
-    std::string encoded = oa.str();
+    std::string const encoded = oa.str();
 
     iarchive_type ia(encoded);
     smart_ptr_type out;
@@ -198,28 +198,28 @@ TEST_CASE(
     "GArchive polymorphic: a shared_ptr reconstructs the dynamic type",
     "[common][archive][poly]"
 ) {
-    auto a = std::make_shared<PolyA>();
-    a->base_id_ = 7; // in the PolyBase slice (travels via gemfonyParent)
-    a->a_val_ = 3.5;
-    std::shared_ptr<PolyBase> p = a;
+    auto const a = std::make_shared<PolyA>();
+    a->base_id = 7; // in the PolyBase slice (travels via gemfonyParent)
+    a->a_val = 3.5;
+    std::shared_ptr<PolyBase> const p = a;
 
     SECTION("binary") {
-        std::shared_ptr<PolyBase> q = ptr_roundtrip<GBinaryOArchive, GBinaryIArchive>(p);
+        std::shared_ptr<PolyBase> q = ptrRoundtrip<GBinaryOArchive, GBinaryIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 1); // dynamic type is PolyA
-        CHECK(q->base_id_ == 7);
+        CHECK(q->base_id == 7);
         auto qa = std::dynamic_pointer_cast<PolyA>(q);
         REQUIRE(qa);
-        CHECK(qa->a_val_ == 3.5);
+        CHECK(qa->a_val == 3.5);
     }
     SECTION("json") {
-        std::shared_ptr<PolyBase> q = ptr_roundtrip<GJsonOArchive, GJsonIArchive>(p);
+        std::shared_ptr<PolyBase> q = ptrRoundtrip<GJsonOArchive, GJsonIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 1);
-        CHECK(q->base_id_ == 7);
+        CHECK(q->base_id == 7);
         auto qa = std::dynamic_pointer_cast<PolyA>(q);
         REQUIRE(qa);
-        CHECK(qa->a_val_ == 3.5);
+        CHECK(qa->a_val == 3.5);
     }
 }
 
@@ -228,30 +228,30 @@ TEST_CASE(
     "[common][archive][poly]"
 ) {
     auto b = std::make_unique<PolyB>();
-    b->base_id_ = 4;
-    b->b_str_ = "hello";
-    std::unique_ptr<PolyBase> p = std::move(b);
+    b->base_id = 4;
+    b->b_str = "hello";
+    std::unique_ptr<PolyBase> const p = std::move(b);
 
     SECTION("binary") {
-        std::unique_ptr<PolyBase> q = ptr_roundtrip<GBinaryOArchive, GBinaryIArchive>(p);
+        std::unique_ptr<PolyBase> q = ptrRoundtrip<GBinaryOArchive, GBinaryIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 2);
-        CHECK(q->base_id_ == 4);
-        CHECK(dynamic_cast<PolyB *>(q.get())->b_str_ == "hello");
+        CHECK(q->base_id == 4);
+        CHECK(dynamic_cast<PolyB *>(q.get())->b_str == "hello");
     }
     SECTION("json") {
-        std::unique_ptr<PolyBase> q = ptr_roundtrip<GJsonOArchive, GJsonIArchive>(p);
+        std::unique_ptr<PolyBase> q = ptrRoundtrip<GJsonOArchive, GJsonIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 2);
-        CHECK(dynamic_cast<PolyB *>(q.get())->b_str_ == "hello");
+        CHECK(dynamic_cast<PolyB *>(q.get())->b_str == "hello");
     }
 }
 
 TEST_CASE("GArchive polymorphic: a null pointer round-trips as null", "[common][archive][poly]") {
-    std::shared_ptr<PolyBase> p; // null
+    std::shared_ptr<PolyBase> const p; // null
 
-    CHECK_FALSE(ptr_roundtrip<GBinaryOArchive, GBinaryIArchive>(p));
-    CHECK_FALSE(ptr_roundtrip<GJsonOArchive, GJsonIArchive>(p));
+    CHECK_FALSE(ptrRoundtrip<GBinaryOArchive, GBinaryIArchive>(p));
+    CHECK_FALSE(ptrRoundtrip<GJsonOArchive, GJsonIArchive>(p));
 }
 
 TEST_CASE(
@@ -259,28 +259,28 @@ TEST_CASE(
     "[common][archive][poly]"
 ) {
     std::vector<std::shared_ptr<PolyBase>> v;
-    auto a = std::make_shared<PolyA>();
-    a->a_val_ = 1.25;
-    auto b = std::make_shared<PolyB>();
-    b->b_str_ = "x";
+    auto const a = std::make_shared<PolyA>();
+    a->a_val = 1.25;
+    auto const b = std::make_shared<PolyB>();
+    b->b_str = "x";
     v.push_back(a);
     v.push_back(b);
     v.push_back(nullptr);
     v.push_back(std::make_shared<PolyBase>());
 
-    auto check = [](const std::vector<std::shared_ptr<PolyBase>> &w) {
+    auto const check = [](const std::vector<std::shared_ptr<PolyBase>> &w) {
         REQUIRE(w.size() == 4);
         CHECK(w[0]->kind() == 1);
-        CHECK(std::dynamic_pointer_cast<PolyA>(w[0])->a_val_ == 1.25);
+        CHECK(std::dynamic_pointer_cast<PolyA>(w[0])->a_val == 1.25);
         CHECK(w[1]->kind() == 2);
-        CHECK(std::dynamic_pointer_cast<PolyB>(w[1])->b_str_ == "x");
+        CHECK(std::dynamic_pointer_cast<PolyB>(w[1])->b_str == "x");
         CHECK_FALSE(w[2]); // null preserved
         REQUIRE(w[3]);
         CHECK(w[3]->kind() == 0); // exactly PolyBase
     };
 
-    check(ptr_roundtrip<GBinaryOArchive, GBinaryIArchive>(v));
-    check(ptr_roundtrip<GJsonOArchive, GJsonIArchive>(v));
+    check(ptrRoundtrip<GBinaryOArchive, GBinaryIArchive>(v));
+    check(ptrRoundtrip<GJsonOArchive, GJsonIArchive>(v));
 }
 
 TEST_CASE(
@@ -289,40 +289,40 @@ TEST_CASE(
 ) {
     // PolyC has NO public default constructor; the registry factory reconstructs it via
     // GReflectiveInterfaceAccess::construct. A round-trip proves the dynamic type is rebuilt.
-    auto c = std::make_shared<PolyC>(42);
-    c->base_id_ = 5;
-    std::shared_ptr<PolyBase> p = c;
+    auto const c = std::make_shared<PolyC>(42);
+    c->base_id = 5;
+    std::shared_ptr<PolyBase> const p = c;
 
     SECTION("binary") {
-        std::shared_ptr<PolyBase> q = ptr_roundtrip<GBinaryOArchive, GBinaryIArchive>(p);
+        std::shared_ptr<PolyBase> q = ptrRoundtrip<GBinaryOArchive, GBinaryIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 3); // dynamic type is PolyC, rebuilt through the private ctor
-        CHECK(q->base_id_ == 5);
+        CHECK(q->base_id == 5);
         auto qc = std::dynamic_pointer_cast<PolyC>(q);
         REQUIRE(qc);
-        CHECK(qc->c_val_ == 42);
+        CHECK(qc->c_val == 42);
     }
     SECTION("json") {
-        std::shared_ptr<PolyBase> q = ptr_roundtrip<GJsonOArchive, GJsonIArchive>(p);
+        std::shared_ptr<PolyBase> q = ptrRoundtrip<GJsonOArchive, GJsonIArchive>(p);
         REQUIRE(q);
         CHECK(q->kind() == 3);
-        CHECK(q->base_id_ == 5);
+        CHECK(q->base_id == 5);
         auto qc = std::dynamic_pointer_cast<PolyC>(q);
         REQUIRE(qc);
-        CHECK(qc->c_val_ == 42);
+        CHECK(qc->c_val == 42);
     }
 }
 
 TEST_CASE("GArchive polymorphic: JSON output records the dynamic tag", "[common][archive][poly]") {
-    auto a = std::make_shared<PolyA>();
-    a->a_val_ = 9.0;
-    std::shared_ptr<PolyBase> p = a;
+    auto const a = std::make_shared<PolyA>();
+    a->a_val = 9.0;
+    std::shared_ptr<PolyBase> const p = a;
 
     GJsonOArchive oa;
     oa & p;
-    std::string text = oa.str();
-    CHECK(text.find("\"tag\":\"PolyA\"") != std::string::npos);
-    CHECK(text.find("\"present\":true") != std::string::npos);
+    std::string const text = oa.str();
+    CHECK(text.contains("\"tag\":\"PolyA\""));
+    CHECK(text.contains("\"present\":true"));
 }
 
 TEST_CASE(
@@ -337,17 +337,15 @@ TEST_CASE(
     CHECK(Gem::Weft::archiveRegisteredHierarchyCount() >= 1);
 
     // The identity-only type is reported ...
-    const bool flags_identity_only =
-        std::any_of(gaps.begin(), gaps.end(), [](const std::string &g) {
-            return g.find("PolyIdentityOnly") != std::string::npos;
-        });
+    const bool flags_identity_only = std::ranges::any_of(gaps, [](const std::string &g) {
+        return g.contains("PolyIdentityOnly");
+    });
     CHECK(flags_identity_only);
 
     // ... and the fully-archivable types are NOT.
     for(const char *ok : {"\"PolyA\"", "\"PolyB\"", "\"PolyC\""}) {
-        const bool flagged = std::any_of(gaps.begin(), gaps.end(), [&](const std::string &g) {
-            return g.find(ok) != std::string::npos;
-        });
+        const bool flagged =
+            std::ranges::any_of(gaps, [&](const std::string &g) { return g.contains(ok); });
         CHECK_FALSE(flagged);
     }
 
@@ -362,8 +360,8 @@ TEST_CASE(
     // The object built from the archive's tag is checked against the pointer's type. Guards against
     // undefined behaviour from an archive that names a sibling type (a checkpoint of another
     // program, a damaged file), where an error is due.
-    auto b = std::make_shared<PolyB>();
-    b->b_str_ = "not a PolyA";
+    auto const b = std::make_shared<PolyB>();
+    b->b_str = "not a PolyA";
     const std::shared_ptr<PolyBase> p = b;
 
     SECTION("binary") {

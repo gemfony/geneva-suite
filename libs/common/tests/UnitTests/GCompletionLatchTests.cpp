@@ -123,13 +123,13 @@ TEST_CASE(
     "GCompletionLatch: waiter unblocks only after every worker counts down",
     "[common][latch][concurrency]"
 ) {
-    constexpr std::size_t kWorkers = 64;
-    auto latch = std::make_shared<GCompletionLatch>(kWorkers);
+    constexpr std::size_t K_WORKERS = 64;
+    auto const latch = std::make_shared<GCompletionLatch>(K_WORKERS);
     std::atomic<std::size_t> done{0};
 
     std::vector<std::thread> workers;
-    workers.reserve(kWorkers);
-    for(std::size_t i = 0; i < kWorkers; ++i) {
+    workers.reserve(K_WORKERS);
+    for(std::size_t i = 0; i < K_WORKERS; ++i) {
         workers.emplace_back([latch, &done] {
             // A little jitter so completions genuinely interleave with the waiter.
             std::this_thread::sleep_for(1ms);
@@ -140,7 +140,7 @@ TEST_CASE(
 
     latch->wait();
     // When wait() returns, every worker must have passed its count_down().
-    CHECK(done.load() == kWorkers);
+    CHECK(done.load() == K_WORKERS);
     CHECK(latch->remaining() == 0);
 
     for(auto &t : workers) {
@@ -152,16 +152,16 @@ TEST_CASE(
     "GCompletionLatch: stress -- repeated batches each release exactly their own waiter",
     "[common][latch][concurrency]"
 ) {
-    constexpr int kRounds = 200;
-    constexpr std::size_t kBatch = 16;
+    constexpr int K_ROUNDS = 200;
+    constexpr std::size_t K_BATCH = 16;
 
-    for(int round = 0; round < kRounds; ++round) {
-        auto latch = std::make_shared<GCompletionLatch>(kBatch);
+    for(int round = 0; round < K_ROUNDS; ++round) {
+        auto const latch = std::make_shared<GCompletionLatch>(K_BATCH);
         std::atomic<std::size_t> completed{0};
 
         std::vector<std::thread> ts;
-        ts.reserve(kBatch);
-        for(std::size_t i = 0; i < kBatch; ++i) {
+        ts.reserve(K_BATCH);
+        for(std::size_t i = 0; i < K_BATCH; ++i) {
             ts.emplace_back([latch, &completed] {
                 completed.fetch_add(1, std::memory_order_relaxed);
                 latch->count_down();
@@ -169,7 +169,7 @@ TEST_CASE(
         }
 
         latch->wait();
-        REQUIRE(completed.load() == kBatch); // no early wakeup across 200 rounds
+        REQUIRE(completed.load() == K_BATCH); // no early wakeup across 200 rounds
 
         for(auto &t : ts) {
             t.join();

@@ -105,7 +105,7 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_BINARY mode",
     "[common][serialization-helpers]"
 ) {
-    auto in = std::make_shared<TestPayload>(17, 3.5, "alpha");
+    auto const in = std::make_shared<TestPayload>(17, 3.5, "alpha");
 
     const std::string s = sharedPtrToString(in, serializationMode::GEM_BINARY);
     REQUIRE_FALSE(s.empty());
@@ -119,7 +119,7 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_JSON mode",
     "[common][serialization-helpers]"
 ) {
-    auto in = std::make_shared<TestPayload>(-3, 1.25, "beta");
+    auto const in = std::make_shared<TestPayload>(-3, 1.25, "beta");
 
     const std::string s = sharedPtrToString(in, serializationMode::GEM_JSON);
     REQUIRE_FALSE(s.empty());

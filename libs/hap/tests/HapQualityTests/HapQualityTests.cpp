@@ -60,14 +60,15 @@ TEST_CASE("Hap quality: uniform Kolmogorov-Smirnov", "[hap][quality]") {
     std::uniform_real_distribution<double> u(0., 1.);
     std::vector<double> v;
     v.reserve(N);
-    for(std::uint64_t i = 0; i < N; ++i)
+    for(std::uint64_t i = 0; i < N; ++i) {
         v.push_back(u(rng));
-    std::sort(v.begin(), v.end());
+    }
+    std::ranges::sort(v);
     double d = 0.;
     for(std::uint64_t i = 0; i < N; ++i) {
         double const hi = static_cast<double>(i + 1) / static_cast<double>(N);
         double const lo = static_cast<double>(i) / static_cast<double>(N);
-        d = std::max(d, std::max(hi - v[i], v[i] - lo));
+        d = std::max({d, hi - v[i], v[i] - lo});
     }
     // asymptotic crit at alpha=1e-3 is ~1.95/sqrt(N) ~= 0.00195; allow headroom
     REQUIRE(d < 0.0040);
@@ -76,11 +77,12 @@ TEST_CASE("Hap quality: uniform Kolmogorov-Smirnov", "[hap][quality]") {
 TEST_CASE("Hap quality: chi-squared frequency (256 buckets)", "[hap][quality]") {
     GRandom rng;
     std::vector<std::uint64_t> buckets(256, 0);
-    for(std::uint64_t i = 0; i < N; ++i)
+    for(std::uint64_t i = 0; i < N; ++i) {
         buckets[static_cast<std::uint64_t>(rng()) >> 56]++;
+    }
     const double expected = static_cast<double>(N) / 256.0;
     double chi2 = 0.;
-    for(auto o : buckets) {
+    for(auto const o : buckets) {
         double const diff = static_cast<double>(o) - expected;
         chi2 += diff * diff / expected;
     }
@@ -93,17 +95,22 @@ TEST_CASE("Hap quality: lag-1 serial correlation", "[hap][quality]") {
     std::uniform_real_distribution<double> u(0., 1.);
     std::vector<double> v;
     v.reserve(N);
-    for(std::uint64_t i = 0; i < N; ++i)
+    for(std::uint64_t i = 0; i < N; ++i) {
         v.push_back(u(rng));
+    }
     double mean = 0.;
-    for(double const x : v)
+    for(double const x : v) {
         mean += x;
+    }
     mean /= static_cast<double>(N);
-    double num = 0., den = 0.;
-    for(std::uint64_t i = 0; i + 1 < N; ++i)
+    double num = 0.;
+    double den = 0.;
+    for(std::uint64_t i = 0; i + 1 < N; ++i) {
         num += (v[i] - mean) * (v[i + 1] - mean);
-    for(double const x : v)
+    }
+    for(double const x : v) {
         den += (x - mean) * (x - mean);
+    }
     double const r = num / den;
     // SE ~= 1/sqrt(N) = 1e-3; 0.005 is ~5 sigma
     REQUIRE(std::abs(r) < 0.005);
@@ -112,8 +119,9 @@ TEST_CASE("Hap quality: lag-1 serial correlation", "[hap][quality]") {
 TEST_CASE("Hap quality: monobit (global bit balance)", "[hap][quality]") {
     GRandom rng;
     std::uint64_t ones = 0;
-    for(std::uint64_t i = 0; i < N; ++i)
+    for(std::uint64_t i = 0; i < N; ++i) {
         ones += static_cast<std::uint64_t>(std::popcount(rng()));
+    }
     double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
     // 6.4e7 bits, SE ~= 6.25e-5; 5e-4 is ~8 sigma
     REQUIRE(std::abs(fraction - 0.5) < 0.0005);
@@ -130,25 +138,27 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
         std::uniform_real_distribution<double> u(0., 1.);
         std::vector<double> v;
         v.reserve(N);
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             v.push_back(u(rng));
-        std::sort(v.begin(), v.end());
+        }
+        std::ranges::sort(v);
         double d = 0.;
         for(std::uint64_t i = 0; i < N; ++i) {
             double const hi = static_cast<double>(i + 1) / static_cast<double>(N);
             double const lo = static_cast<double>(i) / static_cast<double>(N);
-            d = std::max(d, std::max(hi - v[i], v[i] - lo));
+            d = std::max({d, hi - v[i], v[i] - lo});
         }
         REQUIRE(d < 0.0040);
     }
     SECTION("chi-squared frequency (256 buckets)") {
         GRandomT<randomSource::STAGED> rng;
         std::vector<std::uint64_t> buckets(256, 0);
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             buckets[static_cast<std::uint64_t>(rng()) >> 56]++;
+        }
         const double expected = static_cast<double>(N) / 256.0;
         double chi2 = 0.;
-        for(auto o : buckets) {
+        for(auto const o : buckets) {
             double const diff = static_cast<double>(o) - expected;
             chi2 += diff * diff / expected;
         }
@@ -157,8 +167,9 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
     SECTION("monobit (global bit balance)") {
         GRandomT<randomSource::STAGED> rng;
         std::uint64_t ones = 0;
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             ones += static_cast<std::uint64_t>(std::popcount(rng()));
+        }
         double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
         REQUIRE(std::abs(fraction - 0.5) < 0.0005);
     }
@@ -174,25 +185,27 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
         std::uniform_real_distribution<double> u(0., 1.);
         std::vector<double> v;
         v.reserve(N);
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             v.push_back(u(rng));
-        std::sort(v.begin(), v.end());
+        }
+        std::ranges::sort(v);
         double d = 0.;
         for(std::uint64_t i = 0; i < N; ++i) {
             double const hi = static_cast<double>(i + 1) / static_cast<double>(N);
             double const lo = static_cast<double>(i) / static_cast<double>(N);
-            d = std::max(d, std::max(hi - v[i], v[i] - lo));
+            d = std::max({d, hi - v[i], v[i] - lo});
         }
         REQUIRE(d < 0.0040);
     }
     SECTION("chi-squared frequency (256 buckets)") {
         GRandomT<randomSource::QUARANTINE> rng;
         std::vector<std::uint64_t> buckets(256, 0);
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             buckets[static_cast<std::uint64_t>(rng()) >> 56]++;
+        }
         const double expected = static_cast<double>(N) / 256.0;
         double chi2 = 0.;
-        for(auto o : buckets) {
+        for(auto const o : buckets) {
             double const diff = static_cast<double>(o) - expected;
             chi2 += diff * diff / expected;
         }
@@ -201,8 +214,9 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
     SECTION("monobit (global bit balance)") {
         GRandomT<randomSource::QUARANTINE> rng;
         std::uint64_t ones = 0;
-        for(std::uint64_t i = 0; i < N; ++i)
+        for(std::uint64_t i = 0; i < N; ++i) {
             ones += static_cast<std::uint64_t>(std::popcount(rng()));
+        }
         double const fraction = static_cast<double>(ones) / static_cast<double>(N * 64);
         REQUIRE(std::abs(fraction - 0.5) < 0.0005);
     }
@@ -212,16 +226,21 @@ TEST_CASE("Hap quality: scalar xoshiro256++ engine contract", "[hap][quality]") 
     // Deterministic checks on the header-visible scalar engine (the SIMD engine
     // is library-private and is covered above via the proxy).
     SECTION("reproducible from a fixed seed") {
-        xoshiro256pp a(12345ULL), b(12345ULL);
-        for(int i = 0; i < 1000; ++i)
+        xoshiro256pp a(12345ULL);
+        xoshiro256pp b(12345ULL);
+        for(int i = 0; i < 1000; ++i) {
             REQUIRE(a() == b());
+        }
     }
     SECTION("different seeds diverge") {
-        xoshiro256pp a(1ULL), b(2ULL);
+        xoshiro256pp a(1ULL);
+        xoshiro256pp b(2ULL);
         bool differ = false;
-        for(int i = 0; i < 1000 && !differ; ++i)
-            if(a() != b())
+        for(int i = 0; i < 1000 && !differ; ++i) {
+            if(a() != b()) {
                 differ = true;
+            }
+        }
         REQUIRE(differ);
     }
     SECTION("full 64-bit range advertised") {

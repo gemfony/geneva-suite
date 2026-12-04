@@ -69,7 +69,7 @@ private:
 class NoOption : public GConfigurableI {};
 
 /** @brief The path of a configuration file in the test directory that does not exist yet */
-std::filesystem::path fresh_config(std::string const &tag) {
+std::filesystem::path freshConfig(std::string const &tag) {
     auto const out =
         Gem::Common::Testing::processScratchPath("gem_configurable_tests") / (tag + ".json");
     std::filesystem::create_directories(out.parent_path());
@@ -80,7 +80,7 @@ std::filesystem::path fresh_config(std::string const &tag) {
 } // namespace
 
 TEST_CASE("GConfigurableI writes a file from its options and reads it back", "[common][config]") {
-    auto const path = fresh_config("round_trip");
+    auto const path = freshConfig("round_trip");
 
     OneOption writer(7);
     writer.writeConfigFile(path, "a header");
@@ -95,7 +95,7 @@ TEST_CASE(
     "GConfigurableI refuses to write a file for an object without options",
     "[common][config]"
 ) {
-    auto const path = fresh_config("no_options");
+    auto const path = freshConfig("no_options");
 
     NoOption object;
     CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), gem_exception);

@@ -39,6 +39,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -90,7 +91,7 @@ TEST_CASE("GToken: registerErrorMessage accumulates strings", "[common][expectat
     GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.registerErrorMessage("alpha");
     t.registerErrorMessage(g_expectation_violation("beta"));
-    auto msgs = t.getErrorMessages();
+    auto const msgs = t.getErrorMessages();
     CHECK(msgs.contains("alpha"));
     CHECK(msgs.contains("beta"));
 }
@@ -225,11 +226,11 @@ TEST_CASE(
 TEST_CASE("identity: stream-out names the items", "[common][expectations][identity]") {
     int const a = 1;
     int const b = 2;
-    auto id = getIdentity(a, b, "a", "b");
+    auto const id = getIdentity(a, b, "a", "b");
     std::ostringstream oss;
     oss << id;
-    CHECK(oss.str().contains("a"));
-    CHECK(oss.str().contains("b"));
+    CHECK(oss.str().contains('a'));
+    CHECK(oss.str().contains('b'));
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +361,7 @@ TEST_CASE(
         FAIL("the differing row was not found");
     }
     catch(g_expectation_violation const &e) {
-        CHECK(std::string(e.what()).find("a[1]") != std::string::npos);
+        CHECK(std::string_view(e.what()).contains("a[1]"));
     }
 }
 
@@ -382,8 +383,9 @@ public:
 
 protected:
     void load_(CmpObj const *cp) override {
-        if(cp)
+        if(cp) {
             v_ = cp->v_;
+        }
     }
     void compare_(CmpObj const &cp, expectation const &e, double const &limit) const override {
         GToken token("CmpObj", e, limit);
@@ -455,7 +457,7 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     std::shared_ptr<CmpObj> const a;
-    auto b = std::make_shared<CmpObj>(1);
+    auto const b = std::make_shared<CmpObj>(1);
     CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
 }
 
@@ -463,8 +465,8 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: matching contents + EQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    auto a = std::make_shared<CmpObj>(7);
-    auto b = std::make_shared<CmpObj>(7);
+    auto const a = std::make_shared<CmpObj>(7);
+    auto const b = std::make_shared<CmpObj>(7);
     CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
 }
 
@@ -472,8 +474,8 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: differing contents + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    auto a = std::make_shared<CmpObj>(7);
-    auto b = std::make_shared<CmpObj>(9);
+    auto const a = std::make_shared<CmpObj>(7);
+    auto const b = std::make_shared<CmpObj>(9);
     CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
 }
 
@@ -714,7 +716,7 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     std::shared_ptr<CmpObj> const a;
-    auto b = std::make_shared<CmpObj>(1);
+    auto const b = std::make_shared<CmpObj>(1);
     CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
 }
 
@@ -722,8 +724,8 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: differing contents + INEQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    auto a = std::make_shared<CmpObj>(7);
-    auto b = std::make_shared<CmpObj>(9);
+    auto const a = std::make_shared<CmpObj>(7);
+    auto const b = std::make_shared<CmpObj>(9);
     CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
 }
 
@@ -731,8 +733,8 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: matching contents + INEQUALITY throw",
     "[common][expectations][compare]"
 ) {
-    auto a = std::make_shared<CmpObj>(7);
-    auto b = std::make_shared<CmpObj>(7);
+    auto const a = std::make_shared<CmpObj>(7);
+    auto const b = std::make_shared<CmpObj>(7);
     CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
 }
 
@@ -838,7 +840,7 @@ TEST_CASE(
     std::vector<double> const b{1.0, 2.0, 3.5};
     CHECK(violationOf(a, b, expectation::FP_SIMILARITY, 1e-5).contains("a[2]"));
     CHECK(violationOf(a, b, expectation::EQUALITY, 1e-5).contains("b[2]"));
-    CHECK(violationOf(a, a, expectation::INEQUALITY, 1e-5).contains("a"));
+    CHECK(violationOf(a, a, expectation::INEQUALITY, 1e-5).contains('a'));
 }
 
 TEST_CASE(
@@ -956,13 +958,13 @@ class LimitRoot : public GReflectiveInterfaceT<LimitRoot, GCommonInterfaceT<Limi
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("root_d_", self.root_d_));
+        return std::make_tuple(make_member("root_d_", self.root_d));
     }
 
 public:
     static constexpr std::string_view class_name = "LimitRoot";
 
-    double root_d_ = 1.0;
+    double root_d = 1.0;
 };
 
 class LimitDerived : public GReflectiveInterfaceT<LimitDerived, LimitRoot> {
@@ -970,14 +972,14 @@ class LimitDerived : public GReflectiveInterfaceT<LimitDerived, LimitRoot> {
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("d_", self.d_), make_member("v_", self.v_));
+        return std::make_tuple(make_member("d_", self.d), make_member("v_", self.v));
     }
 
 public:
     static constexpr std::string_view class_name = "LimitDerived";
 
-    double d_ = 2.0;
-    std::vector<double> v_{3.0, 4.0};
+    double d = 2.0;
+    std::vector<double> v{3.0, 4.0};
 };
 
 class LimitContainer : public GValueContainerT<double> {
@@ -1012,19 +1014,19 @@ TEST_CASE(
 
     SECTION("a member of the class itself") {
         LimitDerived y;
-        y.d_ += 1e-3;
+        y.d += 1e-3;
         checkLimitApplied(x, y);
     }
 
     SECTION("a member of the parent slice") {
         LimitDerived y;
-        y.root_d_ += 1e-3;
+        y.root_d += 1e-3;
         checkLimitApplied(x, y);
     }
 
     SECTION("an element of a container member") {
         LimitDerived y;
-        y.v_[1] += 1e-3;
+        y.v[1] += 1e-3;
         checkLimitApplied(x, y);
     }
 }
@@ -1078,7 +1080,7 @@ TEST_CASE(
     "[common][expectations][compare][nan]"
 ) {
     LimitDerived x;
-    x.d_ = std::numeric_limits<double>::quiet_NaN();
+    x.d = std::numeric_limits<double>::quiet_NaN();
     LimitDerived const copy(x);
     CHECK_NOTHROW(x.compare(copy, expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE));
     CHECK_THROWS_AS(
@@ -1314,7 +1316,7 @@ TEST_CASE(
 ) {
     LimitDerived const x;
     LimitDerived y;
-    y.root_d_ += 1e-3;
+    y.root_d += 1e-3;
     GToken wide("X", expectation::FP_SIMILARITY, 1e-2);
     compare_base_t<LimitRoot>(x, y, wide);
     CHECK(wide.getTestCounter() == 1);

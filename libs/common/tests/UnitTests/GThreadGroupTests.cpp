@@ -112,7 +112,7 @@ TEST_CASE("GThreadGroup::create_thread returns a joinable handle", "[common][thr
 TEST_CASE("GThreadGroup::add_thread accepts a pre-built thread", "[common][thread-group]") {
     GThreadGroup g;
     std::atomic<int> counter{0};
-    auto t = std::make_shared<std::jthread>([&counter] { ++counter; });
+    auto const t = std::make_shared<std::jthread>([&counter] { ++counter; });
 
     g.add_thread(t);
     CHECK(g.size() == 1);
@@ -128,7 +128,7 @@ TEST_CASE("GThreadGroup::add_thread(nullptr) is ignored", "[common][thread-group
     CHECK(g.size() == 0);
 
     std::atomic<int> counter{0};
-    auto t = std::make_shared<std::jthread>([&counter] { ++counter; });
+    auto const t = std::make_shared<std::jthread>([&counter] { ++counter; });
     g.add_thread(t);
     CHECK(g.size() == 1);
 
@@ -147,8 +147,8 @@ TEST_CASE(
     GThreadGroup g;
     std::atomic<int> counter{0};
 
-    auto a = g.create_thread([&counter] { ++counter; });
-    auto b = g.create_thread([&counter] { ++counter; });
+    auto const a = g.create_thread([&counter] { ++counter; });
+    auto const b = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 2);
 
     g.join_all();
@@ -157,7 +157,7 @@ TEST_CASE(
     CHECK(counter.load() == 2);
 
     // Re-use: the group keeps the (now joined) handles but accepts more work.
-    auto c = g.create_thread([&counter] { ++counter; });
+    auto const c = g.create_thread([&counter] { ++counter; });
     CHECK(g.size() == 3);
 
     g.join_all();
@@ -193,19 +193,19 @@ TEST_CASE(
 ) {
     GThreadGroup g;
     std::atomic<int> counter{0};
-    constexpr std::size_t kDrivers = 8;
-    constexpr std::size_t kPerDriver = 8;
+    constexpr std::size_t K_DRIVERS = 8;
+    constexpr std::size_t K_PER_DRIVER = 8;
 
     // A gate so the drivers start hammering create_thread at roughly the
     // same time, maximising contention without using sleeps.
     std::latch go{1};
 
     std::vector<std::jthread> drivers;
-    drivers.reserve(kDrivers);
-    for(std::size_t d = 0; d < kDrivers; ++d) {
+    drivers.reserve(K_DRIVERS);
+    for(std::size_t d = 0; d < K_DRIVERS; ++d) {
         drivers.emplace_back([&] {
             go.wait();
-            for(std::size_t i = 0; i < kPerDriver; ++i) {
+            for(std::size_t i = 0; i < K_PER_DRIVER; ++i) {
                 g.create_thread([&counter] { ++counter; });
             }
         });
@@ -217,10 +217,10 @@ TEST_CASE(
     }
 
     // All creations are done; size must be exact.
-    CHECK(g.size() == kDrivers * kPerDriver);
+    CHECK(g.size() == K_DRIVERS * K_PER_DRIVER);
 
     g.join_all();
-    CHECK(counter.load() == static_cast<int>(kDrivers * kPerDriver));
+    CHECK(counter.load() == static_cast<int>(K_DRIVERS * K_PER_DRIVER));
 }
 
 // ---------------------------------------------------------------------------
@@ -312,7 +312,7 @@ TEST_CASE(
     GThreadGroup group;
     std::latch go{1};
     std::atomic<int> outcome{0}; // 1: refused with gem_exception, 2: another exception, 3: returned
-    group.create_thread([&group, &go, &outcome]() {
+    group.create_thread([&group, &go, &outcome] {
         go.wait(); // until the thread is in the group
         try {
             group.join_all();
