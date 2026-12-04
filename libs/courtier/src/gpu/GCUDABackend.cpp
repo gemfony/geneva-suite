@@ -29,7 +29,9 @@
 
 // Standard headers
 #include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -197,9 +199,10 @@ struct GCUDABackend<scalar_type>::Impl {
     std::size_t cap_pconst = 0;
     std::size_t cap_results = 0;
 
-    // To skip re-uploading an unchanged problem-constant blob (e.g. a fixed target image) every batch.
-    const void *last_pconst = nullptr;
-    std::size_t last_pconst_sz = 0;
+    // The problem-constant blob on the device, as the host last sent it: an unchanged blob (e.g. a
+    // fixed target image) is not sent again. Compared by content, not by its address: a caller's
+    // new blob may come to lie where an earlier one was freed.
+    std::vector<std::byte> last_pconst;
 
     Impl() = default;
     // The device resources are released once, by the one owner
@@ -465,13 +468,15 @@ void GCUDABackend<scalar_type>::evaluate(
     p_->ensure(p_->d_pconst, p_->cap_pconst, pconst_bytes);
 
     cuCheck(drv.memcpyHtoD(p_->d_params, params, param_bytes), "cuMemcpyHtoD(params)");
-    // Upload the problem constants only when they actually changed (same pointer + size => the
-    // consumer reused its cached, static blob, so the device copy is still valid). This avoids
-    // re-sending e.g. a multi-MB target image for every batch.
-    if(pconst_size > 0 && (pconst != p_->last_pconst || pconst_size != p_->last_pconst_sz)) {
-        cuCheck(drv.memcpyHtoD(p_->d_pconst, pconst, pconst_size), "cuMemcpyHtoD(pconst)");
-        p_->last_pconst = pconst;
-        p_->last_pconst_sz = pconst_size;
+    // Upload the problem constants only when they changed: comparing them on the host costs far
+    // less than re-sending e.g. a multi-MB target image for every batch.
+    if(pconst_size > 0) {
+        const std::span<const std::byte> blob(pconst, pconst_size);
+        if(not std::ranges::equal(blob, p_->last_pconst)) {
+            p_->last_pconst.clear(); // a failed upload leaves no blob that counts as sent
+            cuCheck(drv.memcpyHtoD(p_->d_pconst, pconst, pconst_size), "cuMemcpyHtoD(pconst)");
+            p_->last_pconst.assign(blob.begin(), blob.end());
+        }
     }
     // Zero the result buffer, so that an item the kernel leaves unwritten reads 0, not the value
     // of an earlier batch.
