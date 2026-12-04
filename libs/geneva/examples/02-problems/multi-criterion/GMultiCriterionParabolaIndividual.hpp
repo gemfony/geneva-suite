@@ -86,10 +86,6 @@ public:
 
     /** @brief The default constructor -- the genome is installed by the factory */
     GMultiCriterionParabolaIndividual() = default;
-    /** @brief A standard copy constructor */
-    GMultiCriterionParabolaIndividual(const GMultiCriterionParabolaIndividual &) = default;
-    /** @brief The destructor */
-    ~GMultiCriterionParabolaIndividual() override = default;
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
@@ -154,4 +150,4 @@ using GMultiCriterionParabolaIndividualFactory =
 
 /******************************************************************************/
 
-}
+} // namespace Gem::Geneva

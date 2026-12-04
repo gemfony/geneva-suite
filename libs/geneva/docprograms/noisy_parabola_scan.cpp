@@ -102,7 +102,8 @@ constexpr std::uint32_t MAX_ITERATIONS = 40;
  * @return The parameter value that node stands for
  */
 double gridNode(std::size_t i) {
-    return -SCAN_RANGE + 2. * SCAN_RANGE * double(i) / double(SCAN_NODES - 1);
+    return -SCAN_RANGE +
+           2. * SCAN_RANGE * static_cast<double>(i) / static_cast<double>(SCAN_NODES - 1);
 }
 
 /**
@@ -143,8 +144,6 @@ public:
     static constexpr std::string_view class_name = "GSearchPathMonitor";
 
     GSearchPathMonitor() = default;
-    GSearchPathMonitor(const GSearchPathMonitor &) = default;
-    ~GSearchPathMonitor() override = default;
 
     /**
      * @brief Wires the monitor to the series it fills.
@@ -197,14 +196,14 @@ private:
 
             path_log_->append(path_, x, y, fitness);
             progress_log_
-                ->append(spread_, double(goa->getIteration()), logFitness(fitness));
+                ->append(spread_, static_cast<double>(goa->getIteration()), logFitness(fitness));
             ++n_recorded_;
         }
 
         // The algorithm's own record of the best result so far -- (raw, transformed).
         progress_log_->append(
             best_,
-            double(goa->getIteration()),
+            static_cast<double>(goa->getIteration()),
             logFitness(std::get<0>(goa->getBestKnownPrimaryFitness()))
         );
     }
@@ -243,6 +242,7 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
 
 /******************************************************************************/
 
+// NOLINTNEXTLINE(readability-function-size) -- documentation program's main: a linear script of the scan and the figures it draws
 int main() {
     GenevaInitializer const gi;
 
@@ -332,12 +332,12 @@ int main() {
 
     // ---------------------------------------------------------------------------------------
     // The search: a small evolutionary algorithm on the very same problem, watched by the monitor.
-    auto monitor =
+    auto const monitor =
         std::make_shared<GSearchPathMonitor>(scan_log, search_id, progress_log, best_id, spread_id);
 
     auto parent = makeIndividual(problem);
 
-    auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().population_size = POPULATION_SIZE;
     pop->settings().n_parents = N_PARENTS;
     pop->settings().max_iterations = MAX_ITERATIONS;
@@ -367,7 +367,7 @@ int main() {
     progress_log.writeToFile("noisy-parabola-progress.C", plotBackend::ROOT);
 
     const double best = std::get<0>(pop->getBestKnownPrimaryFitness());
-    const double scan_mean = scan_sum / double(SCAN_NODES * SCAN_NODES);
+    const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);
 
     std::cout << "noisy_parabola_scan: scanned " << (SCAN_NODES * SCAN_NODES)
               << " grid nodes, recorded " << monitor->nRecorded() << " individuals over "

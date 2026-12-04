@@ -110,7 +110,7 @@ constexpr bool GII_DEF_MUTATE_ALPHA_CHANNEL = false;
 constexpr int GII_DEF_IMAGE_WIDTH = 1024;
 constexpr int GII_DEF_IMAGE_HEIGHT = 768;
 
-typedef std::tuple<std::size_t, std::size_t> SCREENSIZE_t;
+using SCREENSIZE_t = std::tuple<std::size_t, std::size_t>;
 
 // Circle-based triangle model. A host-side inspection/representation (off the fitness/GPU path;
 // populated by getTriangleData()). Its members have the genome's scalar (gimage_fp_t), so
@@ -148,10 +148,10 @@ class GImageIndividual final : public Genome::GGenomeT<GImageIndividual> {
         return std::make_tuple(
             Gem::Common::make_member("width_", self.width_),
             Gem::Common::make_member("height_", self.height_),
-            Gem::Common::make_member("nTriangles_", self.nTriangles_),
-            Gem::Common::make_member("alphaSort_", self.alphaSort_),
-            Gem::Common::make_member("changeBGColor_", self.changeBGColor_),
-            Gem::Common::make_member("mutateAlphaChannel_", self.mutateAlphaChannel_)
+            Gem::Common::make_member("n_triangles_", self.n_triangles_),
+            Gem::Common::make_member("alpha_sort_", self.alpha_sort_),
+            Gem::Common::make_member("change_bg_color_", self.change_bg_color_),
+            Gem::Common::make_member("mutate_alpha_channel_", self.mutate_alpha_channel_)
         );
     }
 
@@ -164,10 +164,6 @@ public:
     /******************************************************************************/
     /** @brief The default constructor. All real work is done in the init()-Function */
     GImageIndividual() = default;
-    /** @brief A standard copy constructor */
-    GImageIndividual(const GImageIndividual &) = default;
-    /** @brief The standard destructor */
-    ~GImageIndividual() override = default;
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GImageIndividual> hooks. The individual supplies the static hooks the generic
@@ -214,6 +210,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
+        // NOLINTNEXTLINE(readability-function-size) -- a table, one entry per key
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
@@ -441,16 +438,16 @@ public:
         );
 
         // Background colors are the last three values of the flat genome (10 per triangle + 3 bg).
-        const std::size_t offset = 10 * nTriangles_;
+        const std::size_t offset = 10 * n_triangles_;
 
-        auto const parVec = this->parameterValues<gimage_fp_t>();
+        auto const par_vec = this->parameterValues<gimage_fp_t>();
 
         const fp_type r =
-            std::clamp(static_cast<fp_type>(parVec.at(offset + 0)), fp_type(0), fp_type(1));
+            std::clamp(static_cast<fp_type>(par_vec.at(offset + 0)), fp_type(0), fp_type(1));
         const fp_type g =
-            std::clamp(static_cast<fp_type>(parVec.at(offset + 1)), fp_type(0), fp_type(1));
+            std::clamp(static_cast<fp_type>(par_vec.at(offset + 1)), fp_type(0), fp_type(1));
         const fp_type b =
-            std::clamp(static_cast<fp_type>(parVec.at(offset + 2)), fp_type(0), fp_type(1));
+            std::clamp(static_cast<fp_type>(par_vec.at(offset + 2)), fp_type(0), fp_type(1));
         return {r, g, b};
     }
 
@@ -467,12 +464,12 @@ private:
     /******************************************************************************/
     // Local parameters
     int width_{GII_DEF_IMAGE_WIDTH}, height_{GII_DEF_IMAGE_HEIGHT}; ///< Image dimensions
-    std::size_t nTriangles_{GII_DEF_NTRIANGLES};                    ///< The number of triangles
-    bool alphaSort_{GII_DEF_ALPHASORT};
+    std::size_t n_triangles_{GII_DEF_NTRIANGLES};                   ///< The number of triangles
+    bool alpha_sort_{GII_DEF_ALPHASORT};
     ///< Indicates whether triangles should be sorted according to their alpha channel
-    bool changeBGColor_{GII_DEF_CHBGCOLOR}; ///< Whether the background color should be mutated
+    bool change_bg_color_{GII_DEF_CHBGCOLOR}; ///< Whether the background color should be mutated
     /// Indicates whether the alpha-channel of triangle colors shall be mutated
-    bool mutateAlphaChannel_{GII_DEF_MUTATE_ALPHA_CHANNEL};
+    bool mutate_alpha_channel_{GII_DEF_MUTATE_ALPHA_CHANNEL};
 
 protected:
 };

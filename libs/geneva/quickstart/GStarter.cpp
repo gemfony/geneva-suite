@@ -53,16 +53,16 @@ int main(int argc, char **argv) {
         // Add a "pluggable optimization monitor" to GOptimizer. This particular monitor records the
         // solutions it sees into its stream, the file records/all_solutions.csv.
         //! [monitors:register-simple]
-        auto allSolutionLogger_ptr = std::make_shared<GAllSolutionFileLogger>();
+        auto const all_solution_logger_ptr = std::make_shared<GAllSolutionFileLogger>();
         // Also record the initial population, prior to optimization
-        allSolutionLogger_ptr->setPrintInitial();
+        all_solution_logger_ptr->setPrintInitial();
 
-        go.registerMonitor(allSolutionLogger_ptr);
+        go.registerMonitor(all_solution_logger_ptr);
         //! [monitors:register-simple]
 
         // Create a factory for GStarterIndividual objects and perform
         // any necessary initial work.
-        auto gsif_ptr = std::make_shared<GStarterIndividualFactory>(GSTARTERINDIVIDUALCONFIGFILE);
+        auto const gsif_ptr = std::make_shared<GStarterIndividualFactory>(GSTARTERINDIVIDUALCONFIGFILE);
 
         // Add a content creator so GOptimizer can generate its own individuals if necessary. The
         // adapting algorithms (EA / SA) take the Gauss adaptor the factory authors from the
@@ -71,11 +71,11 @@ int main(int argc, char **argv) {
 
         // Perform the actual optimization
         //! [results-harvest]
-        auto bestIndividual_ptr =
+        auto const best_individual_ptr =
             go.optimize().getBestGlobalIndividual<GStarterIndividual>();
 
         // Do something with the best result. Here we simply print the result to stdout.
-        std::cout << bestIndividual_ptr << '\n';
+        std::cout << best_individual_ptr << '\n';
         //! [results-harvest]
         return 0;
     }});

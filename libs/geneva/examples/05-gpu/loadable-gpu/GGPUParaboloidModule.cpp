@@ -70,7 +70,7 @@ namespace {
  * across the plain-C void* boundary; the loader moves it out and returns it for GOptimizer to
  * claim.
  */
-void *make_individual() {
+void *makeIndividual() {
     return new Gem::Geneva::GIndividualFactoryPtr(
         std::make_shared<Gem::Geneva::Genome::GIndividualFactory<GGPUParaboloid>>(
             "./config/GGPUParaboloid.json"
@@ -82,7 +82,7 @@ void *make_individual() {
  * @brief Contribution 2 -- the GPU marshaller, registered under the "cuda" device target, reading its
  * GPU-consumer config (backend + kernel selection) from Gem::Courtier::GGPUCONSUMERCONFIGFILE.
  */
-void *make_marshaller() {
+void *makeMarshaller() {
     return new Gem::Geneva::GMarshallerProviderPtr(
         std::make_shared<Gem::Geneva::GGPUMarshallerProviderT<GGPUParaboloidMarshaller>>(
             "cuda",
@@ -92,11 +92,14 @@ void *make_marshaller() {
 }
 
 // clang-format off
+// GEM_MODULE_ABI_STAMP is a positional initializer prefix, so the manifest's members cannot be
+// designated.
+// NOLINTBEGIN(modernize-use-designated-initializers)
 //! [modules-multi-contribution]
 /** @brief The manifest: two contributions in one .so, walked by kind by the loader. */
 const GemContribution g_contributions[] = {
-    {Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND, "GGPUParaboloid", &make_individual},
-    {Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND, "cuda", &make_marshaller},
+    {.kind = Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND, .name_or_mnemonic = "GGPUParaboloid", .make_factory = &makeIndividual},
+    {.kind = Gem::Geneva::MARSHALLER_CONTRIBUTION_KIND, .name_or_mnemonic = "cuda", .make_factory = &makeMarshaller},
 };
 
 const GemModuleManifest g_manifest{
@@ -107,6 +110,7 @@ const GemModuleManifest g_manifest{
     2u
 };
 //! [modules-multi-contribution]
+// NOLINTEND(modernize-use-designated-initializers)
 // clang-format on
 
 } // anonymous namespace

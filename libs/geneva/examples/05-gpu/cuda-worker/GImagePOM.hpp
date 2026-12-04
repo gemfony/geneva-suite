@@ -166,7 +166,7 @@ public:
     /** @brief Launches @p task on a background thread; reaps finished ones and caps the in-flight set. */
     template <typename fn_type>
     void submit(fn_type &&task) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::scoped_lock const lock(mutex_);
         reapDone();
         if(pending_.size() >= MAX_IN_FLIGHT) {
             // Back-pressure: writing has fallen behind the optimizer -- wait for the oldest to finish.
@@ -178,8 +178,8 @@ public:
 
     /** @brief Blocks until every outstanding write has completed (called at finalization). */
     void waitAll() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        for(auto &f : pending_) {
+        std::scoped_lock const lock(mutex_);
+        for(auto const &f : pending_) {
             if(f.valid()) {
                 f.wait();
             }
@@ -221,9 +221,9 @@ class GImagePOM final : public OA::GBasePluggableOM {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("resultImageDirectory_", self.resultImageDirectory_),
-            Gem::Common::make_member("emitBestOnly_", self.emitBestOnly_),
-            Gem::Common::make_member("startPopulationFile_", self.startPopulationFile_)
+            Gem::Common::make_member("result_image_directory_", self.result_image_directory_),
+            Gem::Common::make_member("emit_best_only_", self.emit_best_only_),
+            Gem::Common::make_member("start_population_file_", self.start_population_file_)
         );
     }
 
@@ -244,19 +244,19 @@ public:
     /**
      * The standard constructor.
      *
-     * @param resultDirectory The directory to which result images should be written
-     * @param emitBestOnly Whether only images for improved iterations should be emitted
-     * @param startPopulationFile Where the start population is written if no such file exists
+     * @param result_directory The directory to which result images should be written
+     * @param emit_best_only Whether only images for improved iterations should be emitted
+     * @param start_population_file Where the start population is written if no such file exists
      *        yet (empty: nowhere)
      */
     GImagePOM(
-        const std::string &resultDirectory,
-        bool emitBestOnly,
-        const std::string &startPopulationFile = {}
+        const std::string &result_directory,
+        bool emit_best_only,
+        std::string start_population_file = {}
     )
-      : resultImageDirectory_(GImagePOM::trailingSlash(resultDirectory))
-      , emitBestOnly_(emitBestOnly)
-      , startPopulationFile_(startPopulationFile) {
+      : result_image_directory_(GImagePOM::trailingSlash(result_directory))
+      , emit_best_only_(emit_best_only)
+      , start_population_file_(std::move(start_population_file)) {
         /* nothing */
     }
 
@@ -268,9 +268,9 @@ public:
      */
     GImagePOM(const GImagePOM &cp)
       : OA::GBasePluggableOM(cp)
-      , resultImageDirectory_(cp.resultImageDirectory_)
-      , emitBestOnly_(cp.emitBestOnly_)
-      , startPopulationFile_(cp.startPopulationFile_) {
+      , result_image_directory_(cp.result_image_directory_)
+      , emit_best_only_(cp.emit_best_only_)
+      , start_population_file_(cp.start_population_file_) {
         /* writer_ intentionally left null */
     }
 
@@ -278,16 +278,19 @@ public:
     /** @brief The destructor */
     ~GImagePOM() override = default;
 
+    /** @brief Not assignable: the async writer belongs to the instance that created it */
+    GImagePOM &operator=(const GImagePOM &) = delete;
+
     /***************************************************************************/
     /** @brief Allows to specify whether only images for improved iterations should be emitted */
-    [[maybe_unused]] void setEmitBestOnly(const bool &emitBestOnly) {
-        emitBestOnly_ = emitBestOnly;
+    [[maybe_unused]] void setEmitBestOnly(const bool &emit_best_only) {
+        emit_best_only_ = emit_best_only;
     }
 
     /***************************************************************************/
     /** @brief Allows to check whether only images for improved iterations should be emitted */
     [[maybe_unused]] [[nodiscard]] bool getEmitBestOnly() const {
-        return emitBestOnly_;
+        return emit_best_only_;
     }
 
 protected:
@@ -305,6 +308,7 @@ protected:
     }
 
     /** @brief Allow access to this classes compare_ function */
+    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     friend void Gem::Common::compare_base_t<GImagePOM>(
         GImagePOM const &,
         GImagePOM const &,
@@ -363,23 +367,23 @@ private:
         switch(im) {
         case Gem::Geneva::infoMode::INFOINIT: {
             // Make sure the target directory for result images exists.
-            const std::filesystem::path dir(resultImageDirectory_);
+            const std::filesystem::path dir(result_image_directory_);
             if(not std::filesystem::exists(dir)) {
                 if(not std::filesystem::create_directories(dir)) {
                     throw Gem::Common::gem_exception(
-                        Gem::Common::g_error_streamer()
-                        << "GImagePOM: could not create directory " << resultImageDirectory_ << '\n'
+                        Gem::Common::g_error_streamer() << "GImagePOM: could not create directory "
+                                                        << result_image_directory_ << '\n'
                     );
                 }
             }
             else if(not std::filesystem::is_directory(dir)) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
-                    << "GImagePOM: " << resultImageDirectory_ << " is not a directory" << '\n'
+                    << "GImagePOM: " << result_image_directory_ << " is not a directory" << '\n'
                 );
             }
             // The start population, before its first evaluation: its id in the log, so that runs
-            // can be checked to start alike; written to startPopulationFile_ if that is new
+            // can be checked to start alike; written to start_population_file_ if that is new
             std::vector<std::vector<gimage_fp_t>> individuals;
             for(auto const &ind : *goa) {
                 individuals.push_back(
@@ -390,10 +394,10 @@ private:
             GEM_LOGGER << "GImagePOM: start population of " << individuals.size()
                        << " individuals, id " << MonaLisa::textId(text) << '\n'
                        << GEM_LOGGING;
-            if(not startPopulationFile_.empty() &&
-               not std::filesystem::exists(startPopulationFile_)) {
+            if(not start_population_file_.empty() &&
+               not std::filesystem::exists(start_population_file_)) {
                 Gem::Common::replaceFileAtomically(
-                    startPopulationFile_,
+                    start_population_file_,
                     [&text](std::ostream &os) { os << text; },
                     "GImagePOM (start population)"
                 );
@@ -402,7 +406,7 @@ private:
 
         case Gem::Geneva::infoMode::INFOPROCESSING: {
             // Emit an image only for improved iterations, unless every iteration was requested.
-            if(emitBestOnly_ && not goa->progress()) {
+            if(emit_best_only_ && not goa->progress()) {
                 break;
             }
 
@@ -413,33 +417,33 @@ private:
             // the CPU rasterise (renderToRGB) and the PNG encode/write -- can run off the optimization
             // thread. The genome scalar type is selected at compile time (gimage_fp_t), so read
             // the matching channel -- parameterValues<float>() on a double genome is refused.
-            auto parVec = best_ptr->parameterValues<gimage_fp_t>();
+            auto par_vec = best_ptr->parameterValues<gimage_fp_t>();
             const MonaLisa::Target &tgt = MonaLisa::target();
             const int width = tgt.width;
             const int height = tgt.height;
             const std::uint32_t iteration =
                 goa->Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::getIteration();
             const double fitness = best_ptr->raw_fitness(0);
-            const std::string resultFileName = resultImageDirectory_ + std::to_string(iteration) +
-                                               "_" + std::to_string(fitness) +
-                                               "_bestIndividual.png";
+            const std::string result_file_name = result_image_directory_ +
+                                                 std::to_string(iteration) + "_" +
+                                                 std::to_string(fitness) + "_bestIndividual.png";
 
             if(not writer_) {
                 writer_ = std::make_unique<AsyncImageWriter>();
             }
             // Hand the rasterise + PNG write to a background thread; the optimizer continues at once.
-            // The task is self-contained: parVec is moved in, the rest are copied by value, and it
+            // The task is self-contained: par_vec is moved in, the rest are copied by value, and it
             // writes to a unique per-iteration filename, so concurrent writes never collide.
-            writer_->submit([parVec = std::move(parVec), width, height, resultFileName]() {
+            writer_->submit([par_vec = std::move(par_vec), width, height, result_file_name] {
                 std::vector<unsigned char> rgb;
                 MonaLisa::renderToRGB(
-                    parVec.data(),
-                    static_cast<int>(parVec.size()),
+                    par_vec.data(),
+                    static_cast<int>(par_vec.size()),
                     width,
                     height,
                     rgb
                 );
-                Gem::Common::writeRGBtoPNG(resultFileName, rgb, width, height);
+                Gem::Common::writeRGBtoPNG(result_file_name, rgb, width, height);
             });
         } break;
 
@@ -464,9 +468,10 @@ private:
     /***************************************************************************/
     // Class data
 
-    std::string resultImageDirectory_ = "./results/"; ///< The target directory for results
-    bool emitBestOnly_{true};         ///< Whether images are written only for improved iterations
-    std::string startPopulationFile_; ///< Where a new start population is written (empty: nowhere)
+    std::string result_image_directory_ = "./results/"; ///< The target directory for results
+    bool emit_best_only_{true}; ///< Whether images are written only for improved iterations
+    std::string
+        start_population_file_; ///< Where a new start population is written (empty: nowhere)
 
     /**
      * transient: the off-thread writer for the rasterise + PNG output, runtime state. It is

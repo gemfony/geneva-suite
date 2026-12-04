@@ -54,8 +54,8 @@ constexpr char POST_OPTIMIZER_CONFIG_FILE[] = "./config/GPostEvolutionaryAlgorit
 
 /** The program's own options */
 struct ProgramOptions {
-    std::optional<std::string> monitorTimings; ///< --monitor_timings
-    bool usePostProcessor = false;             ///< --use_post_processor
+    std::optional<std::string> monitor_timings; ///< --monitor_timings
+    bool use_post_processor = false;            ///< --use_post_processor
 };
 
 /**
@@ -66,7 +66,7 @@ struct ProgramOptions {
  * @return The exit code
  */
 int optimize(GOptimizer &go, const ProgramOptions &options) {
-    const auto &[monitorTimings, usePostProcessor] = options;
+    const auto &[monitor_timings, use_post_processor] = options;
 
     //---------------------------------------------------------------------------
     // --update_configs: the post-optimizer's configuration (GPostEvolutionaryAlgorithm.json) is a standard
@@ -91,16 +91,16 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // Register a post-processor, if this was requested by the user
     // clang-format off
     //! [results-postprocessor]
-    if(usePostProcessor) {
-        auto const eaPostOptimizer_ptr = std::make_shared<GEvolutionaryAlgorithmPostOptimizer>(
+    if(use_post_processor) {
+        auto const ea_post_optimizer_ptr = std::make_shared<GEvolutionaryAlgorithmPostOptimizer>(
                 POST_OPTIMIZER_CONFIG_FILE
             );
 
         // Make sure only evolutionary algorithms may perform postprocessing
-        eaPostOptimizer_ptr->allowPostProcessingFor("ea");
+        ea_post_optimizer_ptr->allowPostProcessingFor("ea");
 
         // Make the post-processor known to the factory
-        gfi_ptr->registerPostProcessor(eaPostOptimizer_ptr);
+        gfi_ptr->registerPostProcessor(ea_post_optimizer_ptr);
     }
     //! [results-postprocessor]
     // clang-format on
@@ -109,15 +109,15 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // Register pluggable optimization monitors, if requested by the user
     // See example monitors for more monitors
 
-    if(monitorTimings) {
+    if(monitor_timings) {
         // The times go into the stream named by the option (a CSV file and a plot in the record
         // directory, --record_dir)
-        auto const processingTimesLogger_ptr = std::make_shared<GProcessingTimesLogger>(
+        auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesLogger>(
             100, // nBins in x-direction
             100  // nBins in y-direction
         );
-        processingTimesLogger_ptr->setStreamName(*monitorTimings);
-        go.registerMonitor(processingTimesLogger_ptr);
+        processing_times_logger_ptr->setStreamName(*monitor_timings);
+        go.registerMonitor(processing_times_logger_ptr);
     }
 
     //---------------------------------------------------------------------------
@@ -153,17 +153,17 @@ int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
     // The program's own options, in the launcher's command line and help text
     ProgramOptions options;
-    auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
+    auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter(
             "monitor_timings",
-            options.monitorTimings,
+            options.monitor_timings,
             "Records the times of all processing steps into the stream of this name (files "
             "<name>.csv and <name>.C in the record directory)",
             std::string("processing_times")
         );
         gpb.registerCLParameter<bool>(
             "use_post_processor",
-            options.usePostProcessor,
+            options.use_post_processor,
             false,
             "Whether or not to post-process individuals (using evolutionary algorithms in this "
             "example)",

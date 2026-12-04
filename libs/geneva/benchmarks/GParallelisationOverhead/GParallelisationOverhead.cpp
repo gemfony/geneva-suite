@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     // the parallel measurement would run on the same workers and be no reference at all.
     bool reference_run = false;
     std::string reference_file = "referenceLine.txt";
-    auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
+    auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
             "reference",
             reference_run,
@@ -84,12 +84,12 @@ int main(int argc, char **argv) {
          .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
              //---------------------------------------------------------------------
              // Read the delay-individual configuration for reference measurements ...
-             auto delay_config_ref =
+             auto const delay_config_ref =
                  Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
                      "./config/GDelayIndividual-reference.json"
                  );
              // ... and for parallel measurements
-             auto delay_config_par =
+             auto const delay_config_par =
                  Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
                      Individuals::GDELAYINDIVIDUALCONFIGFILE
                  );

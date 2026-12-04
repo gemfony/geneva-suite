@@ -76,8 +76,8 @@ Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
  */
 std::tuple<double, double> GRandomSearch::cycleLogic_() {
     // Draw a fresh random point for every individual; the change marks it due for evaluation.
-    for(auto it = this->begin(); it != this->end(); ++it) {
-        (*it)->randomInit(activityMode::ALLPARAMETERS);
+    for(auto &it : *this) {
+        it->randomInit(activityMode::ALLPARAMETERS);
     }
 
     // Evaluate the whole population through the process consumer.

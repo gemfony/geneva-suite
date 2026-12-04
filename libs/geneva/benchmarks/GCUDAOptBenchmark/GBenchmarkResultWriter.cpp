@@ -59,9 +59,9 @@ std::string GBenchmarkResultWriter::datestamp() {
 
 std::string GBenchmarkResultWriter::sanitize(const std::string &s) {
     std::string out = s;
-    std::replace_if(
-        out.begin(),
-        out.end(),
+    std::ranges::replace_if(
+        out,
+
         [](char c) { return c == '/' || c == '\\' || c == ' '; },
         '_'
     );
@@ -72,10 +72,10 @@ std::string GBenchmarkResultWriter::sanitize(const std::string &s) {
 
 void GBenchmarkResultWriter::writeRawCSV(
     const GAlgorithmBenchmarkResult &result,
-    const std::string &outputDir
+    const std::string &output_dir
 ) {
-    const std::string filename = outputDir + "/raw_" + sanitize(result.algorithmTag) + "_" +
-                                 sanitize(result.functionName) + "_" + datestamp() + ".csv";
+    const std::string filename = output_dir + "/raw_" + sanitize(result.algorithm_tag) + "_" +
+                                 sanitize(result.function_name) + "_" + datestamp() + ".csv";
 
     std::ofstream ofs(filename);
     if(!ofs) {
@@ -85,31 +85,31 @@ void GBenchmarkResultWriter::writeRawCSV(
     ofs << "run_index,algorithm_tag,function,nDims,final_fitness,"
            "iterations,wall_time_s,termination_reason,target_reached\n";
 
-    for(const auto &r : result.rawRuns) {
+    for(const auto &r : result.raw_runs) {
         ofs << std::format(
             "{},{},{},{},{:.12e},{},{:.6f},{},{}\n",
-            r.runIndex,
-            r.algorithmTag,
-            r.functionName,
-            r.nDimensions,
-            r.finalFitness,
-            r.iterationsConsumed,
-            r.wallTimeSeconds,
-            Gem::Common::enumName(r.terminationReason),
-            r.targetReached ? "1" : "0"
+            r.run_index,
+            r.algorithm_tag,
+            r.function_name,
+            r.n_dimensions,
+            r.final_fitness,
+            r.iterations_consumed,
+            r.wall_time_seconds,
+            Gem::Common::enumName(r.termination_reason),
+            r.target_reached ? "1" : "0"
         );
     }
 
-    std::cout << "Wrote raw CSV: " << filename << std::endl;
+    std::cout << "Wrote raw CSV: " << filename << '\n';
 }
 
 /******************************************************************************/
 
 void GBenchmarkResultWriter::writeSummaryCSV(
     const std::vector<GAlgorithmBenchmarkResult> &results,
-    const std::string &outputDir
+    const std::string &output_dir
 ) {
-    const std::string filename = outputDir + "/summary_" + datestamp() + ".csv";
+    const std::string filename = output_dir + "/summary_" + datestamp() + ".csv";
 
     std::ofstream ofs(filename);
     if(!ofs) {
@@ -125,21 +125,21 @@ void GBenchmarkResultWriter::writeSummaryCSV(
     for(const auto &r : results) {
         ofs << std::format(
             "{},{},{},{},{:.12e},{:.12e},{:.3f},{:.3f},{:.6f},{:.6f},{:.4f}\n",
-            r.algorithmTag,
-            r.functionName,
-            r.nDimensions,
-            r.nRuns,
-            r.meanFinalFitness,
-            r.sigmaFinalFitness,
-            r.meanIterations,
-            r.sigmaIterations,
-            r.meanWallTime,
-            r.sigmaWallTime,
-            r.successRate
+            r.algorithm_tag,
+            r.function_name,
+            r.n_dimensions,
+            r.n_runs,
+            r.mean_final_fitness,
+            r.sigma_final_fitness,
+            r.mean_iterations,
+            r.sigma_iterations,
+            r.mean_wall_time,
+            r.sigma_wall_time,
+            r.success_rate
         );
     }
 
-    std::cout << "Wrote summary CSV: " << filename << std::endl;
+    std::cout << "Wrote summary CSV: " << filename << '\n';
 }
 
 /******************************************************************************/
@@ -157,14 +157,15 @@ void GBenchmarkResultWriter::printSummary(const std::vector<GAlgorithmBenchmarkR
         // padding stays on std::setw, which counts bytes -- matching the previous layout even though
         // these cells contain the multi-byte '±'.
         const std::string fitness =
-            std::format("{:.3e}±{:.3e}", r.meanFinalFitness, r.sigmaFinalFitness);
-        const std::string iter = std::format("{:.1f}±{:.1f}", r.meanIterations, r.sigmaIterations);
-        const std::string wall = std::format("{:.2f}±{:.2f}", r.meanWallTime, r.sigmaWallTime);
+            std::format("{:.3e}±{:.3e}", r.mean_final_fitness, r.sigma_final_fitness);
+        const std::string iter =
+            std::format("{:.1f}±{:.1f}", r.mean_iterations, r.sigma_iterations);
+        const std::string wall = std::format("{:.2f}±{:.2f}", r.mean_wall_time, r.sigma_wall_time);
 
-        std::cout << std::left << std::setw(20) << r.algorithmTag << std::setw(14) << r.functionName
-                  << std::setw(7) << r.nDimensions << std::setw(7) << r.nRuns << std::setw(18)
-                  << fitness << std::setw(18) << iter << std::setw(18) << wall
-                  << std::format("{:.1f}", r.successRate * 100.0) << "%" << '\n';
+        std::cout << std::left << std::setw(20) << r.algorithm_tag << std::setw(14)
+                  << r.function_name << std::setw(7) << r.n_dimensions << std::setw(7) << r.n_runs
+                  << std::setw(18) << fitness << std::setw(18) << iter << std::setw(18) << wall
+                  << std::format("{:.1f}", r.success_rate * 100.0) << "%" << '\n';
     }
     std::cout << std::string(110, '=') << '\n';
 }

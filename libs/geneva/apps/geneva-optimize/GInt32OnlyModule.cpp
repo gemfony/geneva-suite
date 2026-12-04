@@ -66,7 +66,7 @@ public:
     /** @brief Three int32 parameters in [0, 9] @return The genome */
     static Gem::Geneva::Genome::GenomeData buildGenome(const Config &) {
         Gem::Geneva::Genome::GGenomeBuilder b;
-        b.addInt32s(3, Gem::Geneva::Genome::Bounds{0, 9}).init(5);
+        b.addInt32s(3, Gem::Geneva::Genome::Bounds{.lower = 0, .upper = 9}).init(5);
         return b.build();
     }
 

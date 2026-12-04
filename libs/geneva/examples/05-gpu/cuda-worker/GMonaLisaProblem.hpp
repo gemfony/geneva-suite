@@ -100,7 +100,7 @@ constexpr int PART_GROUP = 32;
 
 /** @brief The factor of the rational saturation function. */
 template <typename T>
-constexpr T RSF_FACTOR = T(0.04);
+constexpr T RSF_FACTOR = static_cast<T>(0.04);
 
 /**
  * @brief The relative margin of the tile test: a squared distance computed in T is within a few
@@ -108,7 +108,7 @@ constexpr T RSF_FACTOR = T(0.04);
  * never misses a triangle the per-pixel circle test accepts.
  */
 template <typename T>
-constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
+constexpr T TILE_MARGIN = static_cast<T>(1) + static_cast<T>(1) / static_cast<T>(65536);
 
 /**
  * @brief What the fitness measures: the deviation of the pixels from the target (`pixel`), in
@@ -118,10 +118,10 @@ constexpr T TILE_MARGIN = T(1) + T(1) / T(65536);
  * `ms_ssim` is named but not built yet; it is refused when the target is loaded.
  */
 enum class FitnessMeasure {
-    pixel = 0,
-    multi_resolution = 1,
-    ssim = 2,
-    ms_ssim = 3
+    PIXEL = 0,
+    MULTI_RESOLUTION = 1,
+    SSIM = 2,
+    MS_SSIM = 3
 };
 
 } /* namespace Gem::Geneva::MonaLisa */
@@ -131,10 +131,10 @@ namespace Gem::Common {
 template <>
 inline constexpr auto enum_names_v<Gem::Geneva::MonaLisa::FitnessMeasure> =
     std::to_array<std::pair<Gem::Geneva::MonaLisa::FitnessMeasure, std::string_view>>(
-        {{Gem::Geneva::MonaLisa::FitnessMeasure::pixel, "pixel"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::multi_resolution, "multi_resolution"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::ssim, "ssim"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::ms_ssim, "ms_ssim"}}
+        {{Gem::Geneva::MonaLisa::FitnessMeasure::PIXEL, "pixel"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::MULTI_RESOLUTION, "multi_resolution"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::SSIM, "ssim"},
+         {Gem::Geneva::MonaLisa::FitnessMeasure::MS_SSIM, "ms_ssim"}}
     );
 } /* namespace Gem::Common */
 
@@ -175,17 +175,19 @@ struct Pyramid {
     T weight2 = T(0);      ///< the weight of level 2
 };
 
-/** @brief The Pyramid of the image @p rgb (@p W x @p H, three channels). */
+/** @brief The Pyramid of the image @p rgb (@p w x @p h, three channels). */
 template <typename T>
-Pyramid<T> pyramidOf(int W, int H, const T *rgb) {
-    const int W1 = W / LEVEL1_EDGE, H1 = H / LEVEL1_EDGE;
-    const int W2 = W / LEVEL2_EDGE, H2 = H / LEVEL2_EDGE;
-    std::vector<T> sums1(static_cast<std::size_t>(W1) * H1 * 3);
-    for(int by = 0; by < H1; ++by) {
-        for(int bx = 0; bx < W1; ++bx) {
+Pyramid<T> pyramidOf(int w, int h, const T *rgb) {
+    const int w1 = w / LEVEL1_EDGE;
+    const int h1 = h / LEVEL1_EDGE;
+    const int w2 = w / LEVEL2_EDGE;
+    const int h2 = h / LEVEL2_EDGE;
+    std::vector<T> sums1(static_cast<std::size_t>(w1) * h1 * 3);
+    for(int by = 0; by < h1; ++by) {
+        for(int bx = 0; bx < w1; ++bx) {
             for(int c = 0; c < 3; ++c) {
-                sums1[(static_cast<std::size_t>(by) * W1 + bx) * 3 + c] =
-                    quadSum(rgb, W, 2 * bx, 2 * by, c);
+                sums1[(static_cast<std::size_t>(by) * w1 + bx) * 3 + c] =
+                    quadSum(rgb, w, 2 * bx, 2 * by, c);
             }
         }
     }
@@ -194,18 +196,18 @@ Pyramid<T> pyramidOf(int W, int H, const T *rgb) {
     for(std::size_t i = 0; i < sums1.size(); ++i) {
         p.level1[i] = sums1[i] * T(0.25);
     }
-    p.level2.resize(static_cast<std::size_t>(W2) * H2 * 3);
-    for(int by = 0; by < H2; ++by) {
-        for(int bx = 0; bx < W2; ++bx) {
+    p.level2.resize(static_cast<std::size_t>(w2) * h2 * 3);
+    for(int by = 0; by < h2; ++by) {
+        for(int bx = 0; bx < w2; ++bx) {
             for(int c = 0; c < 3; ++c) {
-                p.level2[(static_cast<std::size_t>(by) * W2 + bx) * 3 + c] =
-                    quadSum(sums1.data(), W1, 2 * bx, 2 * by, c) * T(0.0625);
+                p.level2[(static_cast<std::size_t>(by) * w2 + bx) * 3 + c] =
+                    quadSum(sums1.data(), w1, 2 * bx, 2 * by, c) * T(0.0625);
             }
         }
     }
-    const T pixels = static_cast<T>(static_cast<double>(W) * H);
-    p.weight1 = W1 * H1 > 0 ? pixels / static_cast<T>(W1 * H1) : T(0);
-    p.weight2 = W2 * H2 > 0 ? pixels / static_cast<T>(W2 * H2) : T(0);
+    const T pixels = static_cast<T>(static_cast<double>(w) * h);
+    p.weight1 = w1 * h1 > 0 ? pixels / static_cast<T>(w1 * h1) : T(0);
+    p.weight2 = w2 * h2 > 0 ? pixels / static_cast<T>(w2 * h2) : T(0);
     return p;
 }
 
@@ -215,9 +217,9 @@ constexpr int SSIM_RADIUS = 5;
 constexpr int SSIM_EDGE = 2 * SSIM_RADIUS + 1;
 /** @brief The constants of ssim for values in [0,1]: C1 = (0.01 * 1)^2, C2 = (0.03 * 1)^2 */
 template <typename T>
-constexpr T SSIM_C1 = T(0.0001);
+constexpr T SSIM_C1 = static_cast<T>(0.0001);
 template <typename T>
-constexpr T SSIM_C2 = T(0.0009);
+constexpr T SSIM_C2 = static_cast<T>(0.0009);
 
 /**
  * @brief The weights of the window of ssim along one axis: the one-dimensional Gaussian of standard
@@ -272,17 +274,17 @@ std::array<T, SSIM_MOMENTS> rowMoments(const T *a, const T *b, int c, const T *g
 }
 
 /**
- * @brief The rowMoments() of the image @p a with the target @p b (both @p W x @p H, three
+ * @brief The rowMoments() of the image @p a with the target @p b (both @p w x @p h, three
  * channels) for every row, window column x (0 <= x < W - 10) and channel, into @p rows: the moment
  * q of row y, column x, channel c at ((y * (W - 10) + x) * 3 + c) * SSIM_MOMENTS + q.
  */
 template <typename T>
-void rowMomentsOf(int W, int H, const T *a, const T *b, const T *g, std::vector<T> &rows) {
-    const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
-    rows.resize(static_cast<std::size_t>(CW) * H * 3 * SSIM_MOMENTS);
-    for(int y = 0; y < H; ++y) {
-        for(int x = 0; x < CW; ++x) {
-            const std::size_t at = (static_cast<std::size_t>(y) * W + x) * 3;
+void rowMomentsOf(int w, int h, const T *a, const T *b, const T *g, std::vector<T> &rows) {
+    const int cw = std::max(w - 2 * SSIM_RADIUS, 0);
+    rows.resize(static_cast<std::size_t>(cw) * h * 3 * SSIM_MOMENTS);
+    for(int y = 0; y < h; ++y) {
+        for(int x = 0; x < cw; ++x) {
+            const std::size_t at = (static_cast<std::size_t>(y) * w + x) * 3;
             for(int c = 0; c < 3; ++c) {
                 const auto m = rowMoments(a + at, b + at, c, g);
                 std::copy(
@@ -290,7 +292,7 @@ void rowMomentsOf(int W, int H, const T *a, const T *b, const T *g, std::vector<
                     m.end(),
                     rows.begin() +
                         static_cast<std::ptrdiff_t>(
-                            ((static_cast<std::size_t>(y) * CW + x) * 3 + c) * SSIM_MOMENTS
+                            ((static_cast<std::size_t>(y) * cw + x) * 3 + c) * SSIM_MOMENTS
                         )
                 );
             }
@@ -300,15 +302,15 @@ void rowMomentsOf(int W, int H, const T *a, const T *b, const T *g, std::vector<
 
 /**
  * @brief The weighted moments of channel @p c in the window whose top left pixel is (@p x, @p y),
- * from the row moments @p rows (rowMomentsOf(), @p CW window columns): per moment the sum of g
+ * from the row moments @p rows (rowMomentsOf(), @p cw window columns): per moment the sum of g
  * times the row's moment, running over the window's rows from top to bottom -- the kernel's order.
  */
 template <typename T>
-std::array<T, SSIM_MOMENTS> windowMoments(const T *rows, int CW, int x, int y, int c, const T *g) {
+std::array<T, SSIM_MOMENTS> windowMoments(const T *rows, int cw, int x, int y, int c, const T *g) {
     std::array<T, SSIM_MOMENTS> m{};
     for(int u = 0; u < SSIM_EDGE; ++u) {
         const T *const r =
-            rows + ((static_cast<std::size_t>(y + u) * CW + x) * 3 + c) * SSIM_MOMENTS;
+            rows + ((static_cast<std::size_t>(y + u) * cw + x) * 3 + c) * SSIM_MOMENTS;
         for(int q = 0; q < SSIM_MOMENTS; ++q) {
             m[q] = m[q] + g[u] * r[q];
         }
@@ -358,24 +360,25 @@ struct SsimStatistics {
 };
 
 /**
- * @brief The SsimStatistics of the image @p rgb (@p W x @p H, three channels): per window and
+ * @brief The SsimStatistics of the image @p rgb (@p w x @p h, three channels): per window and
  * channel its mean my and its variance, the sum of g_i g_j (y - my)^2 -- by the definition, in
  * double with the weights in double, and rounded once to T
  */
 template <typename T>
-SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
+// NOLINTNEXTLINE(readability-function-size) -- the window sums of the definition (windows, channels, window rows and columns), once per target
+SsimStatistics<T> ssimStatisticsOf(int w, int h, const T *rgb) {
     SsimStatistics<T> s;
     s.weights = ssimWeights<T>();
     const auto g = ssimWeights<double>();
-    const int CW = std::max(W - 2 * SSIM_RADIUS, 0);
-    const int CH = std::max(H - 2 * SSIM_RADIUS, 0);
-    s.target.resize(static_cast<std::size_t>(CW) * CH * 6);
-    for(int y = 0; y < CH; ++y) {
-        for(int x = 0; x < CW; ++x) {
-            T *const out = s.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
+    const int cw = std::max(w - 2 * SSIM_RADIUS, 0);
+    const int ch = std::max(h - 2 * SSIM_RADIUS, 0);
+    s.target.resize(static_cast<std::size_t>(cw) * ch * 6);
+    for(int y = 0; y < ch; ++y) {
+        for(int x = 0; x < cw; ++x) {
+            T *const out = s.target.data() + (static_cast<std::size_t>(y) * cw + x) * 6;
             for(int c = 0; c < 3; ++c) {
                 const auto at = [&](int i, int j) -> double {
-                    return rgb[(static_cast<std::size_t>(y + j) * W + x + i) * 3 + c];
+                    return rgb[(static_cast<std::size_t>(y + j) * w + x + i) * 3 + c];
                 };
                 double my = 0.;
                 for(int j = 0; j < SSIM_EDGE; ++j) {
@@ -389,8 +392,9 @@ SsimStatistics<T> ssimStatisticsOf(int W, int H, const T *rgb) {
                         vy += g[j] * g[i] * (at(i, j) - my) * (at(i, j) - my);
                     }
                 }
-                out[2 * c] = static_cast<T>(my);
-                out[2 * c + 1] = static_cast<T>(vy);
+                const auto at_c = 2 * static_cast<std::size_t>(c);
+                out[at_c] = static_cast<T>(my);
+                out[at_c + 1] = static_cast<T>(vy);
             }
         }
     }
@@ -405,7 +409,7 @@ struct Target {
     int width = 0;
     int height = 0;
     std::vector<gimage_fp_t> rgb; ///< size width*height*3
-    FitnessMeasure measure = FitnessMeasure::pixel;
+    FitnessMeasure measure = FitnessMeasure::PIXEL;
     Pyramid<gimage_fp_t> pyramid;     ///< filled for multi_resolution only
     SsimStatistics<gimage_fp_t> ssim; ///< filled for ssim only
 };
@@ -421,7 +425,7 @@ inline const Target &target() {
 
 /** @brief Refuses a fitness measure that is named but not built yet (ms_ssim). */
 inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
-    if(measure == FitnessMeasure::ms_ssim) {
+    if(measure == FitnessMeasure::MS_SSIM) {
         throw std::runtime_error(
             "GMonaLisaProblem: the fitness measure '" + Gem::Common::enumName(measure) +
             "' is not built yet; the measures built are pixel, multi_resolution and ssim"
@@ -435,14 +439,14 @@ inline void refuseUnbuiltMeasure(FitnessMeasure measure) {
  * SsimStatistics). Throws on failure, for a measure not built yet, and for ssim on an image
  * without a whole window (smaller than 11 x 11 pixels); a refused load leaves the target as it was.
  */
-inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::pixel) {
+inline void loadTarget(const std::string &path, FitnessMeasure measure = FitnessMeasure::PIXEL) {
     refuseUnbuiltMeasure(measure);
     std::vector<float> rgbf;
     Target t;
     if(not Gem::Common::loadImageToFloat(path, rgbf, t.width, t.height)) {
         throw std::runtime_error("GMonaLisaProblem: could not load target image '" + path + "'");
     }
-    if(measure == FitnessMeasure::ssim && (t.width < SSIM_EDGE || t.height < SSIM_EDGE)) {
+    if(measure == FitnessMeasure::SSIM && (t.width < SSIM_EDGE || t.height < SSIM_EDGE)) {
         throw std::runtime_error(
             "GMonaLisaProblem: the fitness measure 'ssim' needs a target of at least 11 x 11 "
             "pixels; '" +
@@ -452,10 +456,10 @@ inline void loadTarget(const std::string &path, FitnessMeasure measure = Fitness
     // loadImageToFloat yields float, the target's scalar
     t.rgb.assign(rgbf.begin(), rgbf.end());
     t.measure = measure;
-    if(measure == FitnessMeasure::multi_resolution) {
+    if(measure == FitnessMeasure::MULTI_RESOLUTION) {
         t.pyramid = pyramidOf(t.width, t.height, t.rgb.data());
     }
-    if(measure == FitnessMeasure::ssim) {
+    if(measure == FitnessMeasure::SSIM) {
         t.ssim = ssimStatisticsOf(t.width, t.height, t.rgb.data());
     }
     mutableTarget() = std::move(t);
@@ -469,23 +473,23 @@ struct Circle {
     T r2;
 };
 
-/** @brief The circumcircle of the triangle @p tri (10 genome scalars) on a @p W x @p H canvas. */
+/** @brief The circumcircle of the triangle @p tri (10 genome scalars) on a @p w x @p h canvas. */
 template <typename T>
-Circle<T> circleOf(const T *tri, int W, int H) {
-    const T radius = tri[2] * static_cast<T>(W < H ? W : H);
-    return {tri[0] * static_cast<T>(W), tri[1] * static_cast<T>(H), radius * radius};
+Circle<T> circleOf(const T *tri, int w, int h) {
+    const T radius = tri[2] * static_cast<T>(w < h ? w : h);
+    return {tri[0] * static_cast<T>(w), tri[1] * static_cast<T>(h), radius * radius};
 }
 
 /** @brief The three corners (x1, y1, x2, y2, x3, y3) of the triangle @p tri, in pixels. */
 template <typename T>
-std::array<T, 6> cornersOf(const T *tri, int W, int H) {
-    const T cx = tri[0] * static_cast<T>(W);
-    const T cy = tri[1] * static_cast<T>(H);
-    const T radius = tri[2] * static_cast<T>(W < H ? W : H);
-    const T twoPi = T(2) * std::numbers::pi_v<T>;
+std::array<T, 6> cornersOf(const T *tri, int w, int h) {
+    const T cx = tri[0] * static_cast<T>(w);
+    const T cy = tri[1] * static_cast<T>(h);
+    const T radius = tri[2] * static_cast<T>(w < h ? w : h);
+    const T two_pi = T(2) * std::numbers::pi_v<T>;
     std::array<T, 6> c{};
     for(int k = 0; k < 3; ++k) {
-        const T ang = tri[3 + k] * twoPi;
+        const T ang = tri[3 + k] * two_pi;
         c[k * 2 + 0] = cx + radius * std::cos(ang);
         c[k * 2 + 1] = cy + radius * std::sin(ang);
     }
@@ -499,12 +503,12 @@ std::array<T, 6> cornersOf(const T *tri, int W, int H) {
  */
 template <typename T>
 bool circleTouchesTile(int x0, int y0, const Circle<T> &c) {
-    const T loX = static_cast<T>(x0) + T(0.5);
-    const T hiX = static_cast<T>(x0 + TILE) - T(0.5);
-    const T loY = static_cast<T>(y0) + T(0.5);
-    const T hiY = static_cast<T>(y0 + TILE) - T(0.5);
-    const T ex = std::max(T(0), std::max(loX - c.cx, c.cx - hiX));
-    const T ey = std::max(T(0), std::max(loY - c.cy, c.cy - hiY));
+    const T lo_x = static_cast<T>(x0) + T(0.5);
+    const T hi_x = static_cast<T>(x0 + TILE) - T(0.5);
+    const T lo_y = static_cast<T>(y0) + T(0.5);
+    const T hi_y = static_cast<T>(y0 + TILE) - T(0.5);
+    const T ex = std::max(T(0), std::max(lo_x - c.cx, c.cx - hi_x));
+    const T ey = std::max(T(0), std::max(lo_y - c.cy, c.cy - hi_y));
     return ex * ex + ey * ey <= c.r2 * TILE_MARGIN<T>;
 }
 
@@ -522,13 +526,18 @@ bool insideCircle(T px, T py, const Circle<T> &c) {
  */
 template <typename T>
 bool insideTriangle(T px, T py, const T *c) {
-    const T x1 = c[0], y1 = c[1], x2 = c[2], y2 = c[3], x3 = c[4], y3 = c[5];
+    const T x1 = c[0];
+    const T y1 = c[1];
+    const T x2 = c[2];
+    const T y2 = c[3];
+    const T x3 = c[4];
+    const T y3 = c[5];
     const T d1 = (px - x2) * (y1 - y2) - (py - y2) * (x1 - x2);
     const T d2 = (px - x3) * (y2 - y3) - (py - y3) * (x2 - x3);
     const T d3 = (px - x1) * (y3 - y1) - (py - y1) * (x3 - x1);
-    const bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-    const bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-    return not(hasNeg && hasPos);
+    const bool has_neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+    const bool has_pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+    return not(has_neg && has_pos);
 }
 
 /** @brief Blends the colour of the triangle @p tri over the colour (@p r, @p g, @p b). */
@@ -561,7 +570,7 @@ double joinParts(const std::array<T, TILE_PARTS> &parts) {
     constexpr int N_GROUPS = TILE_PARTS / PART_GROUP;
     std::array<double, N_GROUPS> groups{};
     for(int g = 0; g < N_GROUPS; ++g) {
-        double *const w = v.data() + g * PART_GROUP;
+        double *const w = v.data() + static_cast<std::ptrdiff_t>(g) * PART_GROUP;
         for(int s = PART_GROUP / 2; s > 0; s /= 2) {
             for(int i = 0; i < s; ++i) {
                 w[i] += w[i + s];
@@ -582,52 +591,55 @@ template <typename T>
 struct RenderScratch {
     std::vector<Circle<T>> circles;
     std::vector<std::array<T, 6>> corners;
-    std::vector<int> tileList; ///< the triangles of the current tile, in genome order
-    std::vector<T> image;      ///< the rendered image, for ssim
-    std::vector<T> rows;       ///< its row moments (rowMomentsOf()), for ssim
+    std::vector<int> tile_list; ///< the triangles of the current tile, in genome order
+    std::vector<T> image;       ///< the rendered image, for ssim
+    std::vector<T> rows;        ///< its row moments (rowMomentsOf()), for ssim
 };
 
 /**
- * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas, tile by tile,
+ * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h canvas, tile by tile,
  * and hands every pixel to @p pixel as (x, y, index inside the tile, r, g, b); after the pixels of
- * a tile, @p tileDone gets its top left pixel (x0, y0).
+ * a tile, @p tile_done gets its top left pixel (x0, y0).
  */
-template <typename T, typename PixelFunction, typename TileFunction>
+template <typename T, typename pixel_function_type, typename tile_function_type>
+// NOLINTNEXTLINE(readability-function-size) -- the steps of the kernel in its order (tile, pixel, triangle), so the CPU and the GPU sum alike
 void renderTiles(
     const T *params,
     int dim,
-    int W,
-    int H,
+    int w,
+    int h,
     RenderScratch<T> &scratch,
-    PixelFunction &&pixel,
-    TileFunction &&tileDone
+    const pixel_function_type &pixel,
+    const tile_function_type &tile_done
 ) {
-    const int NT = (dim - 3) / 10;
-    const T *const bg = params + 10 * NT;
-    scratch.circles.resize(static_cast<std::size_t>(NT));
-    scratch.corners.resize(static_cast<std::size_t>(NT));
-    for(int t = 0; t < NT; ++t) {
-        scratch.circles[t] = circleOf(params + t * 10, W, H);
-        scratch.corners[t] = cornersOf(params + t * 10, W, H);
+    const int n_triangles = (dim - 3) / 10;
+    const T *const bg = params + 10 * n_triangles;
+    scratch.circles.resize(static_cast<std::size_t>(n_triangles));
+    scratch.corners.resize(static_cast<std::size_t>(n_triangles));
+    for(int t = 0; t < n_triangles; ++t) {
+        scratch.circles[t] = circleOf(params + t * 10, w, h);
+        scratch.corners[t] = cornersOf(params + t * 10, w, h);
     }
-    for(int y0 = 0; y0 < H; y0 += TILE) {
-        for(int x0 = 0; x0 < W; x0 += TILE) {
-            scratch.tileList.clear();
-            for(int t = 0; t < NT; ++t) {
+    for(int y0 = 0; y0 < h; y0 += TILE) {
+        for(int x0 = 0; x0 < w; x0 += TILE) {
+            scratch.tile_list.clear();
+            for(int t = 0; t < n_triangles; ++t) {
                 if(circleTouchesTile(x0, y0, scratch.circles[t])) {
-                    scratch.tileList.push_back(t);
+                    scratch.tile_list.push_back(t);
                 }
             }
             for(int k = 0; k < TILE_PARTS; ++k) {
                 const int x = x0 + k % TILE;
                 const int y = y0 + k / TILE;
-                if(x >= W || y >= H) {
+                if(x >= w || y >= h) {
                     continue;
                 }
                 const T px = static_cast<T>(x) + T(0.5);
                 const T py = static_cast<T>(y) + T(0.5);
-                T r = bg[0], g = bg[1], b = bg[2];
-                for(const int t : scratch.tileList) {
+                T r = bg[0];
+                T g = bg[1];
+                T b = bg[2];
+                for(const int t : scratch.tile_list) {
                     if(insideCircle(px, py, scratch.circles[t]) &&
                        insideTriangle(px, py, scratch.corners[t].data())) {
                         blend(r, g, b, params + t * 10);
@@ -635,37 +647,37 @@ void renderTiles(
                 }
                 pixel(x, y, k, r, g, b);
             }
-            tileDone(x0, y0);
+            tile_done(x0, y0);
         }
     }
 }
 
 /** @brief renderTiles() without a step after each tile. */
-template <typename T, typename PixelFunction>
+template <typename T, typename pixel_function_type>
 void renderTiles(
     const T *params,
     int dim,
-    int W,
-    int H,
+    int w,
+    int h,
     RenderScratch<T> &scratch,
-    PixelFunction &&pixel
+    const pixel_function_type &pixel
 ) {
-    renderTiles(params, dim, W, H, scratch, pixel, [](int, int) {});
+    renderTiles(params, dim, w, h, scratch, pixel, [](int, int) {});
 }
 
 //! [monalisa-score#2]
 /**
- * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H canvas and returns the
- * rational-saturation deviation from @p targetRGB (W*H*3), summed as described above.
+ * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h canvas and returns the
+ * rational-saturation deviation from @p target_rgb (W*H*3), summed as described above.
  */
 template <typename T>
-T score(const T *params, int dim, int W, int H, const T *targetRGB, RenderScratch<T> &scratch) {
+T score(const T *params, int dim, int w, int h, const T *target_rgb, RenderScratch<T> &scratch) {
     std::array<T, TILE_PARTS> parts{};
-    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int k, T r, T g, T b) {
-        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
-        parts[k] += deviation(targetRGB[idx], r);
-        parts[k] += deviation(targetRGB[idx + 1], g);
-        parts[k] += deviation(targetRGB[idx + 2], b);
+    renderTiles(params, dim, w, h, scratch, [&](int x, int y, int k, T r, T g, T b) {
+        const std::size_t idx = (static_cast<std::size_t>(y) * w + x) * 3;
+        parts[k] += deviation(target_rgb[idx], r);
+        parts[k] += deviation(target_rgb[idx + 1], g);
+        parts[k] += deviation(target_rgb[idx + 2], b);
     });
     return static_cast<T>(joinParts(parts));
 }
@@ -687,25 +699,26 @@ T blockDeviation(const T *t, T scale, T r, T g, T b) {
  * the kernel.
  */
 template <typename T>
+// NOLINTNEXTLINE(readability-function-size) -- the steps of the kernel in its order (tile, block, channel), so the CPU and the GPU sum alike
 T scoreMultiResolution(
     const T *params,
     int dim,
-    int W,
-    int H,
-    const T *targetRGB,
+    int w,
+    int h,
+    const T *target_rgb,
     const Pyramid<T> &pyramid,
     RenderScratch<T> &scratch
 ) {
     constexpr int E1 = TILE / LEVEL1_EDGE; // the 2x2 blocks along a tile's edge
     constexpr int E2 = TILE / LEVEL2_EDGE;
     std::array<T, TILE_PARTS> parts{};
-    std::array<T, TILE_PARTS * 3> tile{}; // the tile's colours (0 outside the image)
-    std::array<T, E1 * E1 * 3> sums1{};   // the tile's 2x2 sums
+    std::array<T, std::size_t{TILE_PARTS} * 3> tile{}; // the tile's colours (0 outside the image)
+    std::array<T, std::size_t{E1} * E1 * 3> sums1{};   // the tile's 2x2 sums
     const auto pixel = [&](int x, int y, int k, T r, T g, T b) {
-        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
-        parts[k] += deviation(targetRGB[idx], r);
-        parts[k] += deviation(targetRGB[idx + 1], g);
-        parts[k] += deviation(targetRGB[idx + 2], b);
+        const std::size_t idx = (static_cast<std::size_t>(y) * w + x) * 3;
+        parts[k] += deviation(target_rgb[idx], r);
+        parts[k] += deviation(target_rgb[idx + 1], g);
+        parts[k] += deviation(target_rgb[idx + 2], b);
         tile[k * 3 + 0] = r;
         tile[k * 3 + 1] = g;
         tile[k * 3 + 2] = b;
@@ -719,9 +732,9 @@ T scoreMultiResolution(
                 }
                 const int x = x0 + 2 * bx;
                 const int y = y0 + 2 * by;
-                if(x + 1 < W && y + 1 < H) {
+                if(x + 1 < w && y + 1 < h) {
                     const T *t = pyramid.level1.data() +
-                                 (static_cast<std::size_t>(y / 2) * (W / 2) + x / 2) * 3;
+                                 (static_cast<std::size_t>(y / 2) * (w / 2) + x / 2) * 3;
                     const T weighted =
                         pyramid.weight1 * blockDeviation(t, T(0.25), s[0], s[1], s[2]);
                     parts[(2 * by) * TILE + 2 * bx] += weighted;
@@ -732,13 +745,13 @@ T scoreMultiResolution(
             for(int bx = 0; bx < E2; ++bx) {
                 const int x = x0 + 4 * bx;
                 const int y = y0 + 4 * by;
-                if(x + 3 < W && y + 3 < H) {
+                if(x + 3 < w && y + 3 < h) {
                     std::array<T, 3> s{};
                     for(int c = 0; c < 3; ++c) {
                         s[c] = quadSum(sums1.data(), E1, 2 * bx, 2 * by, c);
                     }
                     const T *t = pyramid.level2.data() +
-                                 (static_cast<std::size_t>(y / 4) * (W / 4) + x / 4) * 3;
+                                 (static_cast<std::size_t>(y / 4) * (w / 4) + x / 4) * 3;
                     const T weighted =
                         pyramid.weight2 * blockDeviation(t, T(0.0625), s[0], s[1], s[2]);
                     parts[(4 * by) * TILE + 4 * bx] += weighted;
@@ -747,13 +760,13 @@ T scoreMultiResolution(
         }
         tile.fill(T(0));
     };
-    renderTiles(params, dim, W, H, scratch, pixel, coarse);
+    renderTiles(params, dim, w, h, scratch, pixel, coarse);
     return static_cast<T>(joinParts(parts));
 }
 
 /**
  * @brief The sum of 1 - SSIM over the windows wholly inside the image and the three channels, of
- * the image @p rendered against the target @p targetRGB (both @p W x @p H) with the target's
+ * the image @p rendered against the target @p target_rgb (both @p w x @p h) with the target's
  * statistics @p stats: a linear function of 1 - the mean SSIM, 0 for identical images. @p rows
  * holds the row moments between calls.
  *
@@ -762,31 +775,31 @@ T scoreMultiResolution(
  */
 template <typename T>
 T dissimilarityOf(
-    int W,
-    int H,
+    int w,
+    int h,
     const T *rendered,
-    const T *targetRGB,
+    const T *target_rgb,
     const SsimStatistics<T> &stats,
     std::vector<T> &rows
 ) {
-    const int CW = W - 2 * SSIM_RADIUS; // the window centres along a row
-    const int CH = H - 2 * SSIM_RADIUS; // and along a column
-    rowMomentsOf(W, H, rendered, targetRGB, stats.weights.data(), rows);
+    const int cw = w - 2 * SSIM_RADIUS; // the window centres along a row
+    const int ch = h - 2 * SSIM_RADIUS; // and along a column
+    rowMomentsOf(w, h, rendered, target_rgb, stats.weights.data(), rows);
     std::array<T, TILE_PARTS> parts{};
-    for(int y0 = 0; y0 < H; y0 += TILE) {
-        for(int x0 = 0; x0 < W; x0 += TILE) {
+    for(int y0 = 0; y0 < h; y0 += TILE) {
+        for(int x0 = 0; x0 < w; x0 += TILE) {
             for(int k = 0; k < TILE_PARTS; ++k) {
                 const int x = x0 + k % TILE - SSIM_RADIUS; // the window's top left pixel
                 const int y = y0 + k / TILE - SSIM_RADIUS;
-                if(x < 0 || y < 0 || x >= CW || y >= CH) {
+                if(x < 0 || y < 0 || x >= cw || y >= ch) {
                     continue;
                 }
-                const T *const s = stats.target.data() + (static_cast<std::size_t>(y) * CW + x) * 6;
+                const T *const s = stats.target.data() + (static_cast<std::size_t>(y) * cw + x) * 6;
                 for(int c = 0; c < 3; ++c) {
                     parts[k] += windowDissimilarity(
-                        windowMoments(rows.data(), CW, x, y, c, stats.weights.data()),
-                        s[2 * c],
-                        s[2 * c + 1]
+                        windowMoments(rows.data(), cw, x, y, c, stats.weights.data()),
+                        s[2 * static_cast<std::ptrdiff_t>(c)],
+                        s[2 * static_cast<std::ptrdiff_t>(c) + 1]
                     );
                 }
             }
@@ -796,27 +809,27 @@ T dissimilarityOf(
 }
 
 /**
- * @brief The measure ssim: renders the flat genome @p params (dim = 10*NT+3) over a @p W x @p H
- * canvas and returns dissimilarityOf() the rendered image and the target @p targetRGB.
+ * @brief The measure ssim: renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h
+ * canvas and returns dissimilarityOf() the rendered image and the target @p target_rgb.
  */
 template <typename T>
 T scoreSsim(
     const T *params,
     int dim,
-    int W,
-    int H,
-    const T *targetRGB,
+    int w,
+    int h,
+    const T *target_rgb,
     const SsimStatistics<T> &stats,
     RenderScratch<T> &scratch
 ) {
-    scratch.image.resize(static_cast<std::size_t>(W) * H * 3);
-    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int, T r, T g, T b) {
-        T *const px = scratch.image.data() + (static_cast<std::size_t>(y) * W + x) * 3;
+    scratch.image.resize(static_cast<std::size_t>(w) * h * 3);
+    renderTiles(params, dim, w, h, scratch, [&](int x, int y, int, T r, T g, T b) {
+        T *const px = scratch.image.data() + (static_cast<std::size_t>(y) * w + x) * 3;
         px[0] = r;
         px[1] = g;
         px[2] = b;
     });
-    return dissimilarityOf(W, H, scratch.image.data(), targetRGB, stats, scratch.rows);
+    return dissimilarityOf(w, h, scratch.image.data(), target_rgb, stats, scratch.rows);
 }
 
 /**
@@ -825,17 +838,17 @@ T scoreSsim(
  * image-output monitor saves to disk so the evolving candidate can be watched as a picture.
  */
 template <typename T>
-void renderToRGB(const T *params, int dim, int W, int H, std::vector<unsigned char> &rgb_out) {
-    rgb_out.resize(static_cast<std::size_t>(W) * H * 3);
-    auto toByte = [](T v) -> unsigned char {
+void renderToRGB(const T *params, int dim, int w, int h, std::vector<unsigned char> &rgb_out) {
+    rgb_out.resize(static_cast<std::size_t>(w) * h * 3);
+    auto to_byte = [](T v) -> unsigned char {
         return static_cast<unsigned char>(std::clamp(v, T(0), T(1)) * T(255) + T(0.5));
     };
     RenderScratch<T> scratch;
-    renderTiles(params, dim, W, H, scratch, [&](int x, int y, int, T r, T g, T b) {
-        const std::size_t idx = (static_cast<std::size_t>(y) * W + x) * 3;
-        rgb_out[idx + 0] = toByte(r);
-        rgb_out[idx + 1] = toByte(g);
-        rgb_out[idx + 2] = toByte(b);
+    renderTiles(params, dim, w, h, scratch, [&](int x, int y, int, T r, T g, T b) {
+        const std::size_t idx = (static_cast<std::size_t>(y) * w + x) * 3;
+        rgb_out[idx + 0] = to_byte(r);
+        rgb_out[idx + 1] = to_byte(g);
+        rgb_out[idx + 2] = to_byte(b);
     });
 }
 
@@ -853,10 +866,10 @@ inline gimage_fp_t scoreAgainstTarget(const gimage_fp_t *params, int dim) {
         );
     }
     static thread_local RenderScratch<gimage_fp_t> scratch;
-    if(t.measure == FitnessMeasure::ssim) {
+    if(t.measure == FitnessMeasure::SSIM) {
         return scoreSsim(params, dim, t.width, t.height, t.rgb.data(), t.ssim, scratch);
     }
-    if(t.measure == FitnessMeasure::multi_resolution) {
+    if(t.measure == FitnessMeasure::MULTI_RESOLUTION) {
         return scoreMultiResolution(
             params,
             dim,

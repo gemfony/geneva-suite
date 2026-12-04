@@ -74,17 +74,17 @@ using namespace Gem::Geneva::Benchmarks;
  * element of each describing one AlgorithmEntry, since GParserBuilder models homogeneous vectors
  * rather than arrays of heterogeneous records.
  *
- * @param configFile The path to the configuration file to read (created with defaults if absent)
+ * @param config_file The path to the configuration file to read (created with defaults if absent)
  * @return A populated BenchmarkConfig
  */
-static BenchmarkConfig loadConfig(const std::string &configFile) {
+static BenchmarkConfig loadConfig(const std::string &config_file) {
     BenchmarkConfig cfg;
 
     // The three parallel vectors describing the algorithm entries. Their defaults reproduce the
     // canonical ea/sa/swarm comparison, so a freshly created config runs a meaningful benchmark.
-    std::vector<std::string> algoTags{"ea_default", "sa_default", "swarm_default"};
-    std::vector<std::string> algoMnemonics{"ea", "sa", "swarm"};
-    std::vector<std::string> algoConfigFiles{
+    std::vector<std::string> algo_tags{"ea_default", "sa_default", "swarm_default"};
+    std::vector<std::string> algo_mnemonics{"ea", "sa", "swarm"};
+    std::vector<std::string> algo_config_files{
         "config/GEvolutionaryAlgorithm.json",
         "config/GSimulatedAnnealing.json",
         "config/GSwarmAlgorithm.json"
@@ -92,45 +92,51 @@ static BenchmarkConfig loadConfig(const std::string &configFile) {
 
     Gem::Common::GParserBuilder gpb;
 
-    gpb.registerFileParameter("benchmark_function", cfg.functionName, cfg.functionName)
+    gpb.registerFileParameter("benchmark_function", cfg.function_name, cfg.function_name)
         << "The GFunctionIndividual demo function to optimize (e.g. PARABOLA)";
-    gpb.registerFileParameter("n_runs", cfg.nRuns, cfg.nRuns)
+    gpb.registerFileParameter("n_runs", cfg.n_runs, cfg.n_runs)
         << "The number of independent runs per algorithm entry";
-    gpb.registerFileParameter("n_dimensions", cfg.nDimensions, cfg.nDimensions)
+    gpb.registerFileParameter("n_dimensions", cfg.n_dimensions, cfg.n_dimensions)
         << "The parameter dimension of the optimization problem";
     gpb.registerFileParameter(
         "individual_config",
-        cfg.individualConfigFile,
-        cfg.individualConfigFile
+        cfg.individual_config_file,
+        cfg.individual_config_file
     ) << "The path to the GFunctionIndividual configuration file";
-    gpb.registerFileParameter("output_dir", cfg.outputDir, cfg.outputDir)
+    gpb.registerFileParameter("output_dir", cfg.output_dir, cfg.output_dir)
         << "The directory into which the output CSV files are written";
-    gpb.registerFileParameter("batch_size", cfg.batchSize, cfg.batchSize)
+    gpb.registerFileParameter("batch_size", cfg.batch_size, cfg.batch_size)
         << "The GPU consumer batch size (0 = flush by timeout)";
-    gpb.registerFileParameter("flush_timeout_ms", cfg.flushTimeoutMs, cfg.flushTimeoutMs)
+    gpb.registerFileParameter("flush_timeout_ms", cfg.flush_timeout_ms, cfg.flush_timeout_ms)
         << "The GPU consumer flush timeout in milliseconds (used when batch_size == 0)";
 
-    gpb.registerFileParameter("algo_tags", algoTags, algoTags)
+    gpb.registerFileParameter("algo_tags", algo_tags, algo_tags)
         << "Free labels for the algorithm entries, one per entry (e.g. ea_pop100)";
-    gpb.registerFileParameter("algo_mnemonics", algoMnemonics, algoMnemonics)
+    gpb.registerFileParameter("algo_mnemonics", algo_mnemonics, algo_mnemonics)
         << "Algorithm mnemonics, one per entry: ea, sa, swarm, gd or cgd";
-    gpb.registerFileParameter("algo_config_files", algoConfigFiles, algoConfigFiles)
+    gpb.registerFileParameter("algo_config_files", algo_config_files, algo_config_files)
         << "Algorithm-specific config file paths, one per entry";
 
-    gpb.parseConfigFile(configFile);
+    gpb.parseConfigFile(config_file);
 
-    if(algoTags.size() != algoMnemonics.size() || algoTags.size() != algoConfigFiles.size()) {
+    if(algo_tags.size() != algo_mnemonics.size() || algo_tags.size() != algo_config_files.size()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
-            << "The algo_tags (" << algoTags.size() << "), algo_mnemonics (" << algoMnemonics.size()
-            << ") and algo_config_files (" << algoConfigFiles.size()
+            << "The algo_tags (" << algo_tags.size() << "), algo_mnemonics ("
+            << algo_mnemonics.size() << ") and algo_config_files (" << algo_config_files.size()
             << ") vectors must all have the same length." << '\n'
         );
     }
 
     cfg.algorithms.clear();
-    for(std::size_t i = 0; i < algoTags.size(); ++i) {
-        cfg.algorithms.push_back(AlgorithmEntry{algoTags[i], algoMnemonics[i], algoConfigFiles[i]});
+    for(std::size_t i = 0; i < algo_tags.size(); ++i) {
+        cfg.algorithms.push_back(
+            AlgorithmEntry{
+                .tag = algo_tags[i],
+                .mnemonic = algo_mnemonics[i],
+                .config_file = algo_config_files[i]
+            }
+        );
     }
 
     return cfg;
@@ -140,7 +146,7 @@ static BenchmarkConfig loadConfig(const std::string &configFile) {
 
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    std::string configFile = "config/GCUDAOptBenchmark.json";
+    std::string config_file = "config/GCUDAOptBenchmark.json";
 
     // --update_configs: materialize every config this benchmark owns -- its own config, each configured
     // algorithm's config, the individual config and the GPU consumer config -- from code defaults, then
@@ -150,10 +156,11 @@ int main(int argc, char **argv) {
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
         Gem::Geneva::GenevaInitializer const gi;
-        BenchmarkConfig const cfg = loadConfig(configFile);
+        BenchmarkConfig const cfg = loadConfig(config_file);
         GAlgorithmBenchmarkRunner(cfg).emitConfigs();
-        auto marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
-        Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>(
+        auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
+        // Built only for its constructor, which writes the consumer's configuration
+        Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome> const config_emitter(
             std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
             marshaller
         );
@@ -164,8 +171,8 @@ int main(int argc, char **argv) {
     Gem::Common::GParserBuilder options;
     options.registerCLParameter<std::string>(
         "config,c",
-        configFile,
-        configFile,
+        config_file,
+        config_file,
         "Path to GCUDAOptBenchmark.json (default: config/GCUDAOptBenchmark.json)"
     );
     if(options.parseCommandLine(argc, argv) == Gem::Common::GCL_HELP_REQUESTED) {
@@ -176,27 +183,27 @@ int main(int argc, char **argv) {
     // no need to guard against its absence here.
     BenchmarkConfig cfg;
     try {
-        cfg = loadConfig(configFile);
+        cfg = loadConfig(config_file);
     }
     catch(const std::exception &e) {
-        std::cerr << "Failed to parse config '" << configFile << "': " << e.what() << std::endl;
+        std::cerr << "Failed to parse config '" << config_file << "': " << e.what() << '\n';
         return 1;
     }
 
     if(cfg.algorithms.empty()) {
-        std::cerr << "No algorithm entries in config. Nothing to do." << std::endl;
+        std::cerr << "No algorithm entries in config. Nothing to do." << '\n';
         return 1;
     }
 
-    std::filesystem::create_directories(cfg.outputDir);
+    std::filesystem::create_directories(cfg.output_dir);
 
     std::cout << "GCUDAOptBenchmark\n"
-              << "  function   : " << cfg.functionName << "\n"
-              << "  dimensions : " << cfg.nDimensions << "\n"
-              << "  runs/algo  : " << cfg.nRuns << "\n"
+              << "  function   : " << cfg.function_name << "\n"
+              << "  dimensions : " << cfg.n_dimensions << "\n"
+              << "  runs/algo  : " << cfg.n_runs << "\n"
               << "  algorithms : " << cfg.algorithms.size() << "\n"
-              << "  output dir : " << cfg.outputDir << "\n"
-              << std::endl;
+              << "  output dir : " << cfg.output_dir << "\n"
+              << '\n';
 
     // Initialize Geneva — must outlive the runner and all optimization.
     Gem::Geneva::GenevaInitializer const gi;
@@ -205,8 +212,8 @@ int main(int argc, char **argv) {
     // it as the process consumer. The whole population is scored in one bulk, runtime-compiled
     // kernel launch; the kernel is selected in config/GGPUConsumer.json (the GPU consumer is
     // device-only).
-    auto marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
-    auto consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
+    auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
+    auto const consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
         std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
         marshaller
     );
@@ -216,9 +223,9 @@ int main(int argc, char **argv) {
     const auto results = runner.run();
 
     for(const auto &r : results) {
-        GBenchmarkResultWriter::writeRawCSV(r, cfg.outputDir);
+        GBenchmarkResultWriter::writeRawCSV(r, cfg.output_dir);
     }
-    GBenchmarkResultWriter::writeSummaryCSV(results, cfg.outputDir);
+    GBenchmarkResultWriter::writeSummaryCSV(results, cfg.output_dir);
     GBenchmarkResultWriter::printSummary(results);
 
     return 0;

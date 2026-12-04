@@ -72,12 +72,12 @@ TEMPLATE_TEST_CASE(
 // inside the bounds, registration; on individuals made with start values and bounds.
 TEST_CASE("checkIndividual -- GStarterIndividual", "[examples][starter][standard]") {
     Gem::Geneva::Testing::checkIndividual<GStarterIndividual>({.make_individual = [] {
-        constexpr std::size_t n_entries = 10;
+        constexpr std::size_t N_ENTRIES = 10;
         return std::make_shared<GStarterIndividual>(
             0, // the first individual
-            std::vector<double>(n_entries, 1.),
-            std::vector<double>(n_entries, -5.),
-            std::vector<double>(n_entries, 5.)
+            std::vector<double>(N_ENTRIES, 1.),
+            std::vector<double>(N_ENTRIES, -5.),
+            std::vector<double>(N_ENTRIES, 5.)
         );
     }});
 }
@@ -86,10 +86,10 @@ TEST_CASE(
     "GStarterIndividual: the genome has one parameter per start value",
     "[examples][starter]"
 ) {
-    constexpr std::size_t n_entries = 100;
-    std::vector<double> const start_values(n_entries, 1.);
-    std::vector<double> const lower_boundaries(n_entries, 0.);
-    std::vector<double> const upper_boundaries(n_entries, 2.);
+    constexpr std::size_t N_ENTRIES = 100;
+    std::vector<double> const start_values(N_ENTRIES, 1.);
+    std::vector<double> const lower_boundaries(N_ENTRIES, 0.);
+    std::vector<double> const upper_boundaries(N_ENTRIES, 2.);
 
     std::shared_ptr<GStarterIndividual> p_test;
     CHECK_NOTHROW(
@@ -101,17 +101,17 @@ TEST_CASE(
         )
     );
     REQUIRE(p_test);
-    CHECK(p_test->countParameters<double>() == n_entries);
+    CHECK(p_test->countParameters<double>() == N_ENTRIES);
 }
 
 TEST_CASE("GStarterIndividual: the target function can be set and read", "[examples][starter]") {
     GStarterIndividual p_test;
 
-    CHECK_NOTHROW(p_test.setTargetFunction(targetFunction::PARABOLA));
-    CHECK(targetFunction::PARABOLA == p_test.getTargetFunction());
+    CHECK_NOTHROW(p_test.setTargetFunction(TargetFunction::PARABOLA));
+    CHECK(TargetFunction::PARABOLA == p_test.getTargetFunction());
 
-    CHECK_NOTHROW(p_test.setTargetFunction(targetFunction::NOISYPARABOLA));
-    CHECK(targetFunction::NOISYPARABOLA == p_test.getTargetFunction());
+    CHECK_NOTHROW(p_test.setTargetFunction(TargetFunction::NOISYPARABOLA));
+    CHECK(TargetFunction::NOISYPARABOLA == p_test.getTargetFunction());
 }
 
 /************************************************************************************************/

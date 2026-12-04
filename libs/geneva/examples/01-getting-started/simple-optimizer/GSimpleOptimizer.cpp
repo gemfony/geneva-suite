@@ -52,7 +52,7 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 // launcher built in main().
 int main(int argc, char **argv) {
     // What the process that submits the work does; a client never runs it
-    auto produce = [](GOptimizer &go, const GOptimizationDescription &) {
+    auto const produce = [](GOptimizer &go, const GOptimizationDescription &) {
         //-----------------------------------------------------------------------
         // Create a factory for GFunctionIndividual objects and perform
         // any necessary initial work.

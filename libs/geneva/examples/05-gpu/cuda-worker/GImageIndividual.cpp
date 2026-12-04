@@ -192,58 +192,54 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
     // so getTriangleData() / getBackGroundColor() / the GPU marshaller read it positionally and the
     // rasteriser matches. Every value is a constrained gimage_fp_t with its own Gauss group; the
     // location params (cx, cy) use the "loc" adaptor config, everything else the main one.
-    const std::size_t nTriangles = c.n_triangles;
+    const std::size_t n_triangles = c.n_triangles;
 
     Genome::GGenomeBuilder bld;
 
     // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
-    auto addParam = [&bld](float init, float lo, float hi) -> Genome::ParamHandle<float> {
-        return bld.addFloat(Genome::Bounds{lo, hi}).init(init);
+    auto add_param = [&bld](float init, float lo, float hi) -> Genome::ParamHandle<float> {
+        return bld.addFloat(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
     // "loc" (centre x/y) -- so the config can author the matching adaptor onto them by label.
-    auto mainGauss = [](Genome::ParamHandle<gimage_fp_t> &h) { h.label("main"); };
-    auto locGauss = [](Genome::ParamHandle<gimage_fp_t> &h) { h.label("loc"); };
+    auto main_gauss = [](Genome::ParamHandle<gimage_fp_t> &h) { h.label("main"); };
 
-    for(std::size_t t_cnt = 0; t_cnt < nTriangles; t_cnt++) {
+    // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label
+    auto const add_unit = [&](const char *label) {
+        auto h = add_param(
+            static_cast<gimage_fp_t>(0),
+            static_cast<gimage_fp_t>(0),
+            static_cast<gimage_fp_t>(1)
+        );
+        h.label(label);
+    };
+
+    for(std::size_t t_cnt = 0; t_cnt < n_triangles; t_cnt++) {
         // middle-x and -y: the location adaptor.
-        auto cx = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        locGauss(cx);
-        auto cy = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        locGauss(cy);
+        add_unit("loc");
+        add_unit("loc");
 
         // radius: drawn by applyConfig(), which then applies start_size; the main adaptor.
-        auto rad = addParam(
+        auto rad = add_param(
             static_cast<gimage_fp_t>(c.min_size),
             static_cast<gimage_fp_t>(c.min_size),
             static_cast<gimage_fp_t>(c.max_size)
         );
-        mainGauss(rad);
+        main_gauss(rad);
 
-        // three angles.
-        auto a1 = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(a1);
-        auto a2 = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(a2);
-        auto a3 = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(a3);
-
-        // three colours.
-        auto cr = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(cr);
-        auto cg = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(cg);
-        auto cb = addParam(gimage_fp_t(0), gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(cb);
+        // three angles, then three colours: the main adaptor.
+        for(int i = 0; i < 6; ++i) {
+            add_unit("main");
+        }
 
         // alpha channel: frozen at maxOpaqueness unless alpha mutation is enabled.
-        auto ca = addParam(
+        auto ca = add_param(
             static_cast<gimage_fp_t>(c.max_opaqueness),
             static_cast<gimage_fp_t>(c.min_opaqueness),
             static_cast<gimage_fp_t>(c.max_opaqueness)
         );
-        mainGauss(ca);
+        main_gauss(ca);
         if(not c.mutate_alpha_channel) {
             ca.adaptionMode(adaptionMode::NEVER);
         }
@@ -253,17 +249,17 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
     // Add the three background colours (the last three values of the genome). A negative bg* means
     // random init; otherwise it seeds the value. When background colours are not adapted, the groups
     // are inactive (NEVER) and keep their seed across the whole population (randomInit skips them).
-    auto addBg = [&](double bgVal) {
-        const gimage_fp_t init = static_cast<gimage_fp_t>(bgVal >= 0. ? bgVal : 0.);
-        auto h = addParam(init, gimage_fp_t(0), gimage_fp_t(1));
-        mainGauss(h);
+    auto const add_bg = [&](double bg_val) {
+        const auto init = static_cast<gimage_fp_t>(bg_val >= 0. ? bg_val : 0.);
+        auto h = add_param(init, static_cast<gimage_fp_t>(0), static_cast<gimage_fp_t>(1));
+        main_gauss(h);
         if(not c.change_bg_color) {
             h.adaptionMode(adaptionMode::NEVER);
         }
     };
-    addBg(c.bg_red);
-    addBg(c.bg_green);
-    addBg(c.bg_blue);
+    add_bg(c.bg_red);
+    add_bg(c.bg_green);
+    add_bg(c.bg_blue);
 
     std::cout << (c.change_bg_color ? "Background colors will be adapted"
                                     : "Background colors will not be adapted")
@@ -282,10 +278,10 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
 	 * optimization algorithm.
 	 */
 void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
-    ind.nTriangles_ = c.n_triangles;
-    ind.alphaSort_ = c.alpha_sort;
-    ind.mutateAlphaChannel_ = c.mutate_alpha_channel;
-    ind.changeBGColor_ = c.change_bg_color;
+    ind.n_triangles_ = c.n_triangles;
+    ind.alpha_sort_ = c.alpha_sort;
+    ind.mutate_alpha_channel_ = c.mutate_alpha_channel;
+    ind.change_bg_color_ = c.change_bg_color;
 
     ind.randomInit(activityMode::ACTIVEONLY);
 
@@ -345,7 +341,7 @@ GImageIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Confi
 	 * Retrieves the number of triangles
 	 */
 std::size_t GImageIndividual::getNTriangles() const {
-    return nTriangles_;
+    return n_triangles_;
 }
 
 /*******************************************************************************************/
@@ -355,7 +351,7 @@ std::size_t GImageIndividual::getNTriangles() const {
 	 * @return A boolean indicating whether background colors shall be changed
 	 */
 bool GImageIndividual::getChangeBGColor() const {
-    return changeBGColor_;
+    return change_bg_color_;
 }
 
 /*******************************************************************************************/
@@ -365,7 +361,7 @@ bool GImageIndividual::getChangeBGColor() const {
 	 * @return A boolean indicating whether the alpha-channel of triangles shall be mutated
 	 */
 bool GImageIndividual::getMutateAlphaChannel() const {
-    return mutateAlphaChannel_;
+    return mutate_alpha_channel_;
 }
 
 /*******************************************************************************************/
@@ -378,38 +374,38 @@ bool GImageIndividual::getMutateAlphaChannel() const {
 	 */
 std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
     // The flat genome stores 10 contiguous values per triangle in the canonical render order, so each
-    // triangle's fields are read positionally from the parameter values (10*nTriangles + 3 bg).
-    auto const parVec = this->parameterValues<gimage_fp_t>();
+    // triangle's fields are read positionally from the parameter values (10*n_triangles + 3 bg).
+    auto const par_vec = this->parameterValues<gimage_fp_t>();
 
     // 10 values per triangle and the background color
     Gem::Common::checkThat(
-        parVec.size() == 10 * nTriangles_ + 3,
+        par_vec.size() == 10 * n_triangles_ + 3,
         "Invalid number of parameters ",
-        parVec.size(),
+        par_vec.size(),
         " / ",
-        10 * nTriangles_ + 3
+        10 * n_triangles_ + 3
     );
 
     std::size_t offset = 0;
-    std::vector<CircleTriangle> circle_cnt(nTriangles_);
-    for(std::size_t i = 0; i < nTriangles_; i++) {
+    std::vector<CircleTriangle> circle_cnt(n_triangles_);
+    for(std::size_t i = 0; i < n_triangles_; i++) {
         offset = i * 10;
 
-        circle_cnt[i].cx = parVec[offset + 0];
-        circle_cnt[i].cy = parVec[offset + 1];
-        circle_cnt[i].radius = parVec[offset + 2];
+        circle_cnt[i].cx = par_vec[offset + 0];
+        circle_cnt[i].cy = par_vec[offset + 1];
+        circle_cnt[i].radius = par_vec[offset + 2];
 
-        circle_cnt[i].angle1 = parVec[offset + 3];
-        circle_cnt[i].angle2 = parVec[offset + 4];
-        circle_cnt[i].angle3 = parVec[offset + 5];
+        circle_cnt[i].angle1 = par_vec[offset + 3];
+        circle_cnt[i].angle2 = par_vec[offset + 4];
+        circle_cnt[i].angle3 = par_vec[offset + 5];
 
-        circle_cnt[i].r = parVec[offset + 6];
-        circle_cnt[i].g = parVec[offset + 7];
-        circle_cnt[i].b = parVec[offset + 8];
-        circle_cnt[i].a = parVec[offset + 9];
+        circle_cnt[i].r = par_vec[offset + 6];
+        circle_cnt[i].g = par_vec[offset + 7];
+        circle_cnt[i].b = par_vec[offset + 8];
+        circle_cnt[i].a = par_vec[offset + 9];
     }
 
-    if(alphaSort_) {
+    if(alpha_sort_) {
         // Sort circle_cnt so that items with higher opacity are in the front position
         // As a result, they will be drawn first
         std::ranges::sort(circle_cnt, std::ranges::greater{}, &CircleTriangle::a);
@@ -431,9 +427,9 @@ std::vector<CircleTriangle> GImageIndividual::getTriangleData() const {
  * @return The raw fitness (deviation from the target image) as a one-element vector
  */
 std::vector<double> GImageIndividual::evaluate() {
-    auto const parVec = this->parameterValues<gimage_fp_t>();
+    auto const par_vec = this->parameterValues<gimage_fp_t>();
     return {
-        Gem::Geneva::MonaLisa::scoreAgainstTarget(parVec.data(), static_cast<int>(parVec.size()))
+        Gem::Geneva::MonaLisa::scoreAgainstTarget(par_vec.data(), static_cast<int>(par_vec.size()))
     };
 }
 

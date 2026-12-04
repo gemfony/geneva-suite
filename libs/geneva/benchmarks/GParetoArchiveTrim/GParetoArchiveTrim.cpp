@@ -157,7 +157,7 @@ struct RunResult {
 /** One run of the EA on a problem, with the archive trimmed as given */
 RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     GParetoBenchmarkIndividual const src(p.problem, p.n_parameters, p.n_criteria);
-    auto ea = std::make_shared<GTimedArchiveEA>();
+    auto const ea = std::make_shared<GTimedArchiveEA>();
     ea->settings().population_size = 150;
     ea->settings().n_parents = 50;
     ea->settings().max_iterations = p.iterations;
@@ -172,6 +172,7 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     std::vector<std::vector<double>> points;
     for(auto const &ind : ea->getBestGlobalIndividuals<Genome::GGenome>()) {
         std::vector<double> f;
+        f.reserve(ind->numberOfResults());
         for(std::size_t c = 0; c < ind->numberOfResults(); ++c) {
             f.push_back(minOnly_transformed_fitness(*ind, c));
         }
@@ -179,9 +180,10 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     }
     std::vector<double> const reference(p.n_criteria, REFERENCE);
     return {
-        OA::hypervolume(points, reference),
-        points.size(),
-        ea->nUpdates() > 0 ? ea->updateTime().count() / static_cast<double>(ea->nUpdates()) : 0.
+        .hypervolume = OA::hypervolume(points, reference),
+        .archive_size = points.size(),
+        .update_seconds_per_iteration =
+            ea->nUpdates() > 0 ? ea->updateTime().count() / static_cast<double>(ea->nUpdates()) : 0.
     };
 }
 
@@ -205,7 +207,7 @@ Stats statsOf(std::vector<double> const &v) {
     }
     double const sd = v.size() > 1 ? std::sqrt(sq / static_cast<double>(v.size() - 1)) : 0.;
     auto const [lo, hi] = std::ranges::minmax(v);
-    return {mean, sd, lo, hi};
+    return {.mean = mean, .sd = sd, .min = lo, .max = hi};
 }
 
 /**
@@ -215,6 +217,7 @@ Stats statsOf(std::vector<double> const &v) {
 double mannWhitneyP(std::vector<double> const &a, std::vector<double> const &b) {
     // The ranks of all values together, ties sharing the mean of their ranks
     std::vector<std::pair<double, bool>> all;
+    all.reserve(a.size());
     for(double const x : a) {
         all.emplace_back(x, true);
     }
@@ -222,7 +225,7 @@ double mannWhitneyP(std::vector<double> const &a, std::vector<double> const &b) 
         all.emplace_back(x, false);
     }
     std::ranges::sort(all);
-    double const n = static_cast<double>(all.size());
+    auto const n = static_cast<double>(all.size());
     double rank_sum_a = 0.;
     double ties = 0.; // the sum of t^3 - t over the groups of t equal values
     for(std::size_t i = 0; i < all.size();) {
@@ -234,12 +237,12 @@ double mannWhitneyP(std::vector<double> const &a, std::vector<double> const &b) 
         for(std::size_t k = i; k < j; ++k) {
             rank_sum_a += all[k].second ? mean_rank : 0.;
         }
-        double const t = static_cast<double>(j - i);
+        auto const t = static_cast<double>(j - i);
         ties += (t * t * t) - t;
         i = j;
     }
-    double const na = static_cast<double>(a.size());
-    double const nb = static_cast<double>(b.size());
+    auto const na = static_cast<double>(a.size());
+    auto const nb = static_cast<double>(b.size());
     double const u = rank_sum_a - (na * (na + 1.) / 2.);
     double const var = na * nb / 12. * ((n + 1.) - ties / (n * (n - 1.)));
     if(var <= 0.) {
@@ -250,7 +253,7 @@ double mannWhitneyP(std::vector<double> const &a, std::vector<double> const &b) 
 }
 
 /** A positive number from the command line, or the default */
-std::size_t argOr(int argc, char **argv, int i, std::size_t def) {
+std::size_t argOr(int argc, char *const *argv, int i, std::size_t def) {
     if(argc <= i) {
         return def;
     }
@@ -260,7 +263,8 @@ std::size_t argOr(int argc, char **argv, int i, std::size_t def) {
 
 } // namespace
 
-int main(int argc, char **argv) {
+// NOLINTNEXTLINE(readability-function-size) -- single benchmark main: the command line, the runs of every archive and the report, read top to bottom
+int main(int argc, char *const *argv) {
     std::size_t const runs = argOr(argc, argv, 1, 20);
     auto const zdt_iterations = static_cast<std::uint32_t>(argOr(argc, argv, 2, 2000));
     auto const dtlz_iterations = static_cast<std::uint32_t>(argOr(argc, argv, 3, 500));
@@ -274,12 +278,27 @@ int main(int argc, char **argv) {
     );
 
     std::vector<Problem> const problems{
-        {paretoBenchmark::ZDT1, 2, 10, zdt_iterations},
-        {paretoBenchmark::ZDT2, 2, 10, zdt_iterations},
-        {paretoBenchmark::DTLZ2, 3, 7, dtlz_iterations},
-        {paretoBenchmark::DTLZ2, 5, 9, dtlz_iterations}
+        {.problem = paretoBenchmark::ZDT1,
+         .n_criteria = 2,
+         .n_parameters = 10,
+         .iterations = zdt_iterations},
+        {.problem = paretoBenchmark::ZDT2,
+         .n_criteria = 2,
+         .n_parameters = 10,
+         .iterations = zdt_iterations},
+        {.problem = paretoBenchmark::DTLZ2,
+         .n_criteria = 3,
+         .n_parameters = 7,
+         .iterations = dtlz_iterations},
+        {.problem = paretoBenchmark::DTLZ2,
+         .n_criteria = 5,
+         .n_parameters = 9,
+         .iterations = dtlz_iterations}
     };
-    std::vector<Trim> const trims{{"hypervolume", true}, {"unbounded", false}};
+    std::vector<Trim> const trims{
+        {.name = "hypervolume", .bounded = true},
+        {.name = "unbounded", .bounded = false}
+    };
 
     std::cout << std::format(
         "{} runs each, {} iterations on ZDT1 and ZDT2, {} on DTLZ2, population 150 with 50 "
@@ -334,7 +353,8 @@ int main(int argc, char **argv) {
     std::cout << '\n';
 
     // Whether two archives differ: a p-value below 0.05 over the pairs (Bonferroni) is marked
-    double const n_pairs = static_cast<double>(trims.size() * (trims.size() - 1) / 2);
+    std::size_t const pairs = trims.size() * (trims.size() - 1) / 2;
+    auto const n_pairs = static_cast<double>(pairs);
     double const level = 0.05 / n_pairs;
     std::cout << std::format(
         "\nMann-Whitney U, two-sided p-value of the hypervolumes per pair of archives "

@@ -187,7 +187,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
         );
     }
 
-    std::cout << "Starting reference measurement" << std::endl;
+    std::cout << "Starting reference measurement" << '\n';
 
     std::vector<std::tuple<double, double>> reference_times;
     OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
@@ -204,7 +204,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
-            std::cout << "Serial measurement " << i << " in iteration " << iter << std::endl;
+            std::cout << "Serial measurement " << i << " in iteration " << iter << '\n';
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
             ea_alg->push_back(individual->clone());
             ea_alg->setAdaptionConfig(ballastAdaption(*individual));
@@ -225,14 +225,14 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // constant), so the slope of the line is the number of evaluations of a run. If the slope is
     // well below that number, the evaluations overlapped and this was no serial reference.
     // The first iteration evaluates the whole population, every later one the children only.
-    const double population = static_cast<double>(ea_alg_master->getDefaultPopulationSize());
-    const double n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
+    const auto population = static_cast<double>(ea_alg_master->getDefaultPopulationSize());
+    const auto n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
     const double n_evaluations =
         population +
         (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;
     const double slope = std::get<2>(ab);
     std::cout << "Reference: " << slope << " s of run time per second of delay; a serial run has "
-              << n_evaluations << " evaluations" << std::endl;
+              << n_evaluations << " evaluations" << '\n';
     if(slope < MINSERIALSLOPEFRACTION * n_evaluations) {
         throw std::runtime_error(
             "the reference measurement did not run serially (its evaluations overlapped), so it "
@@ -240,7 +240,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
         );
     }
 
-    std::cout << "End of reference measurement" << std::endl;
+    std::cout << "End of reference measurement" << '\n';
     return ab;
 }
 
@@ -260,7 +260,7 @@ inline Timings measureParallel(
     const Schedule &schedule,
     const IndividualFactory &make_individual
 ) {
-    std::cout << "Starting parallel measurement" << std::endl;
+    std::cout << "Starting parallel measurement" << '\n';
 
     Timings parallel_times;
     std::size_t iter = 0;
@@ -275,7 +275,7 @@ inline Timings measureParallel(
         // launcher waited for them) receive the genome's layout, so that the first measurement
         // does not carry that start-up time.
         if(iter == 0) {
-            std::cout << "Warm-up run" << std::endl;
+            std::cout << "Warm-up run" << '\n';
             go.push_back(individual);
             go.optimize();
             go.clear();
@@ -283,7 +283,7 @@ inline Timings measureParallel(
 
         std::vector<double> durations;
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
-            std::cout << "Parallel measurement " << i << " in iteration " << iter << std::endl;
+            std::cout << "Parallel measurement " << i << " in iteration " << iter << '\n';
             go.push_back(individual);
 
             // Every run starts at iteration 0: the iteration limit is absolute, so a run that
@@ -303,7 +303,7 @@ inline Timings measureParallel(
         iter++;
     }
 
-    std::cout << "End of parallel measurement" << std::endl;
+    std::cout << "End of parallel measurement" << '\n';
     return parallel_times;
 }
 
@@ -392,7 +392,7 @@ run(GOptimizer &go,
     const std::string &short_result_file) {
     if(reference_run) {
         writeReferenceLine(reference_file, measureReference(reference, make_individual));
-        std::cout << "The serial reference is in " << reference_file << std::endl;
+        std::cout << "The serial reference is in " << reference_file << '\n';
         return;
     }
     const Line ab = readReferenceLine(reference_file);

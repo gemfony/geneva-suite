@@ -50,16 +50,16 @@ int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
     // We want to add additional command line options
 
-    bool printValid = false;
-    bool useRawFitness = false;
-    std::optional<std::string> monitorSpec;
-    bool observeBoundaries = false;
+    bool print_valid = false;
+    bool use_raw_fitness = false;
+    std::optional<std::string> monitor_spec;
+    bool observe_boundaries = false;
 
     // The program's own options, in the launcher's command line and help text
-    auto user_options = [&](Gem::Common::GParserBuilder &gpb) {
+    auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
         gpb.registerCLParameter<bool>(
             "valid_only",
-            printValid,
+            print_valid,
             false,
             "Enforces output of valid solutions only",
             Gem::Common::GCL_IMPLICIT_ALLOWED,
@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         );
         gpb.registerCLParameter<bool>(
             "use_raw_fitness",
-            useRawFitness,
+            use_raw_fitness,
             false,
             "Plot untransformed fitness value, even if a transformation takes place for the "
             "purpose of optimization",
@@ -76,13 +76,13 @@ int main(int argc, char **argv) {
         );
         gpb.registerCLParameter(
             "monitor_spec",
-            monitorSpec,
+            monitor_spec,
             "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
             "double, by its index)"
         );
         gpb.registerCLParameter<bool>(
             "observe_boundaries",
-            observeBoundaries,
+            observe_boundaries,
             false,
             "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
             "set)",
@@ -113,16 +113,16 @@ int main(int argc, char **argv) {
 
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
-             if(monitorSpec) {
+             if(monitor_spec) {
                  auto const progplot_ptr = std::make_shared<GProgressPlotter>();
 
-                 progplot_ptr->setProfileSpec(*monitorSpec);
-                 progplot_ptr->setObserveBoundaries(observeBoundaries);
+                 progplot_ptr->setProfileSpec(*monitor_spec);
+                 progplot_ptr->setObserveBoundaries(observe_boundaries);
                  progplot_ptr->setMonitorValidOnly(
-                     printValid
-                 ); // Only record valid parameters, when printValid is set to true
+                     print_valid
+                 ); // Only record valid parameters, when print_valid is set to true
                  progplot_ptr->setUseRawEvaluation(
-                     useRawFitness
+                     use_raw_fitness
                  ); // Use untransformed evaluation values for logging
 
                  go.registerMonitor(progplot_ptr);

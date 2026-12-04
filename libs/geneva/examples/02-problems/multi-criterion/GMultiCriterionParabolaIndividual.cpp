@@ -37,6 +37,8 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 
+#include <utility>
+
 //! [problem-store#1]
 namespace {
 /**
@@ -68,11 +70,11 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
     const std::vector<double> &minima = minimaStore().get();
     //! [problem-store#3]
 
-    auto const parVec = this->parameterValues<double>(); // Retrieve the (external) parameters
+    auto const par_vec = this->parameterValues<double>(); // Retrieve the (external) parameters
 
-    std::vector<double> results(parVec.size());
-    for(std::size_t i = 0; i < parVec.size(); i++) {
-        results[i] = Gem::Common::gsquared(parVec[i] - minima[i]);
+    std::vector<double> results(par_vec.size());
+    for(std::size_t i = 0; i < par_vec.size(); i++) {
+        results[i] = Gem::Common::gsquared(par_vec[i] - minima[i]);
     }
     return results;
 }
@@ -94,7 +96,7 @@ Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < minima.size(); npar++) {
         // structure only; the adaptor lives on the OA config (see getAdaptionConfig())
-        b.addDouble(Genome::Bounds{c.par_min, c.par_max});
+        b.addDouble(Genome::Bounds{.lower = c.par_min, .upper = c.par_max});
     }
     return b.build();
 }
@@ -110,13 +112,13 @@ void GMultiCriterionParabolaIndividual::applyConfig(
     const Config &c
 ) {
     //! [problem-multicriterion#1]
-    const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
+    std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
     ind.setNumberOfResults(minima.size());
     //! [problem-multicriterion#1]
     // Load the minima once into the module's store; the free evaluator reads them from there. The
     // number of results is genome structure (per-instance), so it stays on the individual.
     //! [problem-store#2]
-    minimaStore().ensureLoaded([&minima]() { return minima; });
+    minimaStore().ensureLoaded([&minima] { return std::move(minima); });
     //! [problem-store#2]
 }
 

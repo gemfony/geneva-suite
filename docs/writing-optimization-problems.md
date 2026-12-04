@@ -26,7 +26,6 @@ public:
     using genome_only = void;                                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
-    MyProblem(const MyProblem &) = default;
 
 protected:
     std::vector<double> evaluate() override {

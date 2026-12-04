@@ -90,10 +90,10 @@ namespace {
 /******************************************************************************/
 /** What this process is, as far as it must be known before any Geneva object exists */
 struct Role {
-    std::string consumer;       ///< --consumer
-    bool client = false;        ///< --client
-    bool updateConfigs = false; ///< --update_configs
-    unsigned int group = 1;     ///< --group: the processes of a client's group
+    std::string consumer;        ///< --consumer
+    bool client = false;         ///< --client
+    bool update_configs = false; ///< --update_configs
+    unsigned int group = 1;      ///< --group: the processes of a client's group
 };
 
 /**
@@ -110,7 +110,7 @@ Role readRole(int argc, char **argv) {
     Gem::Common::GParserBuilder gpb;
     gpb.registerCLParameter<std::string>("consumer,c", role.consumer, std::string());
     gpb.registerCLFlag("client", role.client);
-    gpb.registerCLFlag("update_configs", role.updateConfigs);
+    gpb.registerCLFlag("update_configs", role.update_configs);
     gpb.registerCLParameter<unsigned int>("group", role.group, role.group);
     gpb.parseKnownOptions(argc, argv);
     if(role.group == 0) {
@@ -122,8 +122,8 @@ Role readRole(int argc, char **argv) {
 /******************************************************************************/
 /** What the options of the benchmark set (the launcher's parse) */
 struct Settings {
-    bool referenceRun = false;                       ///< --reference
-    std::string referenceFile = "referenceLine.txt"; ///< --reference_file
+    bool reference_run = false;                       ///< --reference
+    std::string reference_file = "referenceLine.txt"; ///< --reference_file
     unsigned int group = Role{}.group; ///< --group (read by readRole(); here for the help text)
 };
 
@@ -136,7 +136,7 @@ struct Settings {
 void benchmarkOptions(Gem::Common::GParserBuilder &gpb, Settings &settings) {
     gpb.registerCLParameter<bool>(
         "reference",
-        settings.referenceRun,
+        settings.reference_run,
         false,
         "Measure the serial reference (on one local worker, in a group of one) and store its line "
         "in --reference_file, instead of measuring the parallel times",
@@ -145,8 +145,8 @@ void benchmarkOptions(Gem::Common::GParserBuilder &gpb, Settings &settings) {
     );
     gpb.registerCLParameter<std::string>(
         "reference_file",
-        settings.referenceFile,
-        settings.referenceFile,
+        settings.reference_file,
+        settings.reference_file,
         "The file that holds the line of the serial reference"
     );
     gpb.registerCLParameter<unsigned int>(
@@ -191,11 +191,11 @@ int measure(GOptimizer &go, const Settings &settings) {
             .inter_measurement_delay = c.inter_measurement_delay
         };
     };
-    const auto &config = settings.referenceRun ? config_ref : config_par;
+    const auto &config = settings.reference_run ? config_ref : config_par;
     SpeedupMeasurement::run(
         go,
-        settings.referenceRun,
-        settings.referenceFile,
+        settings.reference_run,
+        settings.reference_file,
         to_schedule(config_ref),
         to_schedule(config_par),
         [&config](const std::chrono::duration<double> &delay) -> std::shared_ptr<Genome::GGenome> {
@@ -372,7 +372,7 @@ int main(int argc, char **argv) {
     // would start MPI
     GOptimizationDescription geneva;
     Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
-    if(not role.updateConfigs and not launcher.helpRequested() and role.group > 1) {
+    if(not role.update_configs and not launcher.helpRequested() and role.group > 1) {
         if(role.consumer == "mpi") {
             return runGroupProcess(
                 launcher,
