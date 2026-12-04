@@ -504,14 +504,10 @@ TEST_CASE("GParserBuilder::registerCLParameter + parseCommandLine", "[common][pa
     gpb.registerCLParameter<double>("dblopt", dblval, 0.5, "a double");
     CHECK(gpb.numberOfCLOptions() == 2);
 
-    // Build an argv that supplies both options.
-    char prog[] = "prog";
-    char opt1[] = "--intopt=42";
-    char opt2[] = "--dblopt=7.25";
-    char *argv[] = {prog, opt1, opt2, nullptr};
     // parseCommandLine returns GCL_HELP_REQUESTED (true) only when --help is
     // present; success returns GCL_NO_HELP_REQUESTED (false).
-    CHECK_FALSE(gpb.parseCommandLine(3, argv, /*verbose*/ false));
+    CommandLine both({"--intopt=42", "--dblopt=7.25"});
+    CHECK_FALSE(gpb.parseCommandLine(both.argc(), both.argv(), /*verbose*/ false));
 
     CHECK(intval == 42);
     CHECK(dblval == 7.25);
@@ -524,9 +520,8 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = -1;
     gpb.registerCLParameter<int>("k", v, 999);
-    char prog[] = "prog";
-    char *argv[] = {prog, nullptr};
-    CHECK_FALSE(gpb.parseCommandLine(1, argv, false));
+    CommandLine none({});
+    CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), false));
     CHECK(v == 999);
 }
 
@@ -538,10 +533,8 @@ TEST_CASE(
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 1);
 
-    char prog[] = "prog";
-    char help[] = "--help";
-    char *argv[] = {prog, help, nullptr};
-    CHECK(gpb.parseCommandLine(2, argv, false));
+    CommandLine help({"--help"});
+    CHECK(gpb.parseCommandLine(help.argc(), help.argv(), false));
 }
 
 // ---------------------------------------------------------------------------
@@ -816,9 +809,8 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 7);
-    char prog[] = "prog";
-    char *argv[] = {prog, nullptr};
-    CHECK_FALSE(gpb.parseCommandLine(1, argv, /*verbose*/ true));
+    CommandLine none({});
+    CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), /*verbose*/ true));
     CHECK(v == 7);
 }
 
