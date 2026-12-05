@@ -94,7 +94,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
  *    fresh parser and a fresh Config, whose initializers are the defaults), and optionally a
  *    @c void @c check() @c const that refuses values that do not fit (run after every read);
- *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
+ *  - @c static GGenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
  *
  * The shared layout is built exactly once (a structural guarantee, not a hand-managed optimisation):
@@ -125,7 +125,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *               );
  *           }
  *       };
- *       static GenomeData buildGenome(const Config& c) {
+ *       static GGenomeData buildGenome(const Config& c) {
  *           GGenomeBuilder b;
  *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
  *           return b.build();
@@ -268,7 +268,7 @@ protected:
 
         // Build the shared genome exactly once (the cell serialises the first build; later produces read it
         // lock-free) and reuse it for every produced individual.
-        const GenomeData &genome =
+        const GGenomeData &genome =
             genome_cell_.getOrCompute([this] { return derived_type::buildGenome(config_); });
 
         auto *fg = dynamic_cast<GGenome *>(p.get());
@@ -338,7 +338,7 @@ private:
      * load-once cell serialises the single build and lets every later produce read it lock-free; a copied
      * factory leaves it cold and rebuilds its own genome lazily; configurationLoaded_() drops it.
      */
-    mutable Gem::Common::Concurrency::GLoadOnceCellT<GenomeData> genome_cell_;
+    mutable Gem::Common::Concurrency::GLoadOnceCellT<GGenomeData> genome_cell_;
 };
 
 /******************************************************************************/

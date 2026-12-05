@@ -572,7 +572,7 @@ static bool randomStartOf(const boost::json::array &vars, const std::string &ini
  * @param c The Config, mutated in place with the discovered run-id and expected result count
  * @return The flat genome structure describing the discovered variables
  */
-static Genome::GenomeData authorFlatGenomeFromSetup(
+static Genome::GGenomeData authorFlatGenomeFromSetup(
     const boost::json::value &setup_doc,
     GExternalEvaluatorIndividual::Config &c
 ) {
@@ -674,9 +674,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
  * individual.
  *
  * @param c The Config supplying the program name / custom options / init mode; mutated in place with the discovered run-id and expected result count
- * @return The flat genome structure (GenomeData) describing the discovered variables
+ * @return The flat genome structure (GGenomeData) describing the discovered variables
  */
-Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
+Genome::GGenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
     if(c.program_name.empty()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << "Program name was empty" << '\n'

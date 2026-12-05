@@ -1001,7 +1001,7 @@ public:
     /**
      * @brief Builds the flat weight genome (structure only) for the geometry in the global data store.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) transfer function to a produced individual.
      */

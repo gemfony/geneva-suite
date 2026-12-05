@@ -265,7 +265,7 @@ public:
      * @brief Builds the flat genome's labelled structure (per triangle: cx,cy,radius,3 angles,r,g,b,a,
      * then 3 background colours), after checking the Config (Config::check())
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: sets the local members and random-inits the active parameters */
     static void applyConfig(GImageIndividual &ind, const Config &c);
 

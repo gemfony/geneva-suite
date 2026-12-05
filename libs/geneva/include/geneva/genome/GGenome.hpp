@@ -318,7 +318,7 @@ public:
     using Gem::Common::GCommonInterfaceT<GGenome>::load;
 
     /** @brief Installs the value arrays + shared layout produced by a GGenomeBuilder. */
-    void setGenome(GenomeData const &g);
+    void setGenome(GGenomeData const &g);
 
     /**
      * @brief Direct, shared access to the structural layout (problem metadata).

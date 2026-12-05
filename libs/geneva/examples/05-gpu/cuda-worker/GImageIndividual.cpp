@@ -121,7 +121,7 @@ void GImageIndividual::Config::check() const {
 	 * and everything else "main", so applyConfig() can author the matching OA-owned Gauss adaptor by label.
 	 * The configured values are checked first (Config::check()).
 	 */
-Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     c.check();
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////

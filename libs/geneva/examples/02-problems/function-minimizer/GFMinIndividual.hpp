@@ -175,7 +175,7 @@ public:
     };
 
     /** @brief Builds the flat genome's structure: one shared constrained-double group of par_dim values */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: the target function */
     static void applyConfig(GFMinIndividual &ind, const Config &c);
 

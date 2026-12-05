@@ -262,7 +262,7 @@ public:
     };
 
     /** @brief Builds the value arrays + the shared, immutable layout from the parsed config */
-    static Genome::GenomeData buildGenome(const Config &c) {
+    static Genome::GGenomeData buildGenome(const Config &c) {
         GGenomeBuilder b;
         b.addDoubles(
             c.par_dim,
@@ -297,10 +297,10 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     GGenomeBuilder b;
     b.addDoubles(5, Genome::Bounds{-10., 10.})
         .init(1.0); // structure only -- adaptors are authored on the OA config
-    Genome::GenomeData g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    REQUIRE(g.layout);
-    const ChannelLayout<double> &ch = g.layout->d;
+    REQUIRE(g.layout());
+    const ChannelLayout<double> &ch = g.layout()->d;
     REQUIRE(ch.size() == 5);
     REQUIRE(ch.groups.size() == 1);
 
@@ -335,7 +335,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
         CHECK(ch.lower[k] == -10.);
         CHECK(ch.upper[k] == 10.);
         CHECK(ch.fold[k]); // bounded
-        CHECK(g.dv[k] == 1.0);
+        CHECK(g.doubles()[k] == 1.0);
     }
 }
 
@@ -345,7 +345,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
         b.addDoubles(n, Genome::Bounds{lo, hi});
-        return b.build().layout;
+        return b.build().layout();
     };
 
     // Identical structure -> identical id, and sameStructure() agrees.
@@ -368,7 +368,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
         GGenomeBuilder b;
         b.addDoubles(5, Genome::Bounds{-10., 10.})
             .separateGroups(); // 5 groups of 1 instead of one group of 5
-        auto const grouped_differently = b.build().layout;
+        auto const grouped_differently = b.build().layout();
         CHECK(a->layoutId() != grouped_differently->layoutId());
         CHECK_FALSE(a->sameStructure(*grouped_differently));
     }
@@ -377,7 +377,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     {
         GGenomeBuilder lb;
         lb.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
-        auto const labelled = lb.build().layout;
+        auto const labelled = lb.build().layout();
         CHECK(a->layoutId() != labelled->layoutId());
     }
 
@@ -391,7 +391,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
         GGenomeBuilder mb;
         mb.addDoubles(5, Genome::Bounds{-10., 10.});
         mb.addInt32s(2, Genome::Bounds{-5, 5});
-        CHECK(a->layoutId() != mb.build().layout->layoutId());
+        CHECK(a->layoutId() != mb.build().layout()->layoutId());
     }
 }
 
@@ -405,7 +405,7 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
     b.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
     b.addInt32s(2, Genome::Bounds{-5, 5});
     b.addBools(3).separateGroups();
-    const LayoutId id = b.build().layout->layoutId();
+    const LayoutId id = b.build().layout()->layoutId();
     CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
     CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
 }
@@ -427,7 +427,7 @@ TEST_CASE(
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
         b.addDoubles(n, Genome::Bounds{lo, hi});
-        return b.build().layout;
+        return b.build().layout();
     };
 
     const auto structure_a = build_layout(5, -10., 10.);
@@ -849,9 +849,9 @@ TEST_CASE("GGenomeBuilder: groups vs arrays vs single parameters", "[flat]") {
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.);             // group of 1
     b.addDoubles(4, Genome::Bounds{-2., 2.});                  // ONE group of 4 (shared sigma)
     b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups(); // 3 groups of 1
-    Genome::GenomeData const g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    const ChannelLayout<double> &ch = g.layout->d;
+    const ChannelLayout<double> &ch = g.layout()->d;
     CHECK(ch.size() == 1 + 4 + 3);
     CHECK(ch.groups.size() == 1 + 1 + 3); // single + grouped + array
 }
@@ -865,9 +865,9 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position");   // group 1
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.).label("scale"); // group 2
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.);                // group 3 (unlabeled)
-    Genome::GenomeData const g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    std::shared_ptr<const GGenomeLayout> layout = g.layout;
+    std::shared_ptr<const GGenomeLayout> layout = g.layout();
     REQUIRE(layout);
     REQUIRE(layout->d.groups.size() == 4);
 

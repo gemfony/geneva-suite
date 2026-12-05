@@ -609,8 +609,9 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParamet
 Gem::Geneva::Genome::GGenome: public transformedFitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GConstraint>&)
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
-Gem::Geneva::Genome::GGenome: public void setGenome(GenomeData const&)
+Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
+Gem::Geneva::Genome::GGenomeBuilder: public GGenomeData build() const
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBool()
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBools(ParameterCount auto)
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<double> addDouble(const ParameterSpec<double> auto&)
@@ -619,8 +620,12 @@ Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<float> addFloat(con
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<float> addFloats(ParameterCount auto, const ParameterSpec<float> auto&)
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto&)
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<std::int32_t> addInt32s(ParameterCount auto, const ParameterSpec<std::int32_t> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GenomeData build() const
 Gem::Geneva::Genome::GGenomeBuilder: public std::shared_ptr<const GGenomeLayout> buildLayout() const
+Gem::Geneva::Genome::GGenomeData: public const std::shared_ptr<const GGenomeLayout>& layout() const noexcept
+Gem::Geneva::Genome::GGenomeData: public const std::vector<double>& doubles() const noexcept
+Gem::Geneva::Genome::GGenomeData: public const std::vector<float>& floats() const noexcept
+Gem::Geneva::Genome::GGenomeData: public const std::vector<std::int32_t>& int32s() const noexcept
+Gem::Geneva::Genome::GGenomeData: public std::vector<bool> bools() const
 Gem::Geneva::Genome::GGenomeSettings: public bool operator==(const GGenomeSettings&) const =default
 Gem::Geneva::Genome::GGenomeSettings: public static auto settings()
 Gem::Geneva::Genome::GGenomeSettings: public template<typename archive_type> void serialize(archive_type&, const unsigned int)
@@ -678,11 +683,6 @@ Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& init(const std::
 Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& initRange(T, T)
 Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& label(const std::string&)
 Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& separateGroups()
-Gem::Geneva::Genome::GenomeData: public variable std::shared_ptr<const GGenomeLayout> layout
-Gem::Geneva::Genome::GenomeData: public variable std::vector<double> dv
-Gem::Geneva::Genome::GenomeData: public variable std::vector<float> fv
-Gem::Geneva::Genome::GenomeData: public variable std::vector<std::int32_t> iv
-Gem::Geneva::Genome::GenomeData: public variable std::vector<std::uint8_t> bv
 Gem::Geneva::Genome::Unbounded: public variable T init_range
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_(std::uint32_t) =0
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::string getAlgorithmName_() const =0

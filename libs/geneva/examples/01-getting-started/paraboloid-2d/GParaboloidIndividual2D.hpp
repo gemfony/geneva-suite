@@ -110,7 +110,7 @@ public:
         }
     };
     /** @brief Builds the flat genome structure: two constrained doubles in [par_min, par_max]. */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
 
     //! [problem-declaration#3]
 protected:

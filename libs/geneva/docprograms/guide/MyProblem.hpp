@@ -78,7 +78,7 @@ public:
     };
 
     /** @brief Builds the structure of the genome */
-    static Gem::Geneva::Genome::GenomeData buildGenome(const Config &config);
+    static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &config);
 
 protected:
     /** @brief The sum of the squares of the parameters */

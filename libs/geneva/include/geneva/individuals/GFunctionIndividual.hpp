@@ -602,7 +602,7 @@ public:
     /**
      * @brief Builds the flat genome's structure for the configured parameter-type mode.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
      */

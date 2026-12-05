@@ -178,7 +178,7 @@ public:
     };
 
     /** @brief One labelled group per knob of the tuning description */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /** @brief Takes over the tuning description and the settings */
     static void applyConfig(GMetaOptimizerProgramIndividual &ind, const Config &c);
 

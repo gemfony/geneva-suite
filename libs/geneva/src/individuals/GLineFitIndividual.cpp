@@ -79,7 +79,7 @@ GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, doub
  * @param c The configuration (unused for the genome structure; the data path drives applyConfig instead)
  * @return The structure-only genome data
  */
-Genome::GenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config &c) {
+Genome::GGenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t i = 0; i < 2; i++) {
         b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);

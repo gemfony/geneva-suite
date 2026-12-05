@@ -132,6 +132,15 @@ using Gem::Tests::populationOf;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
+namespace Gem::Geneva::Genome {
+/** @brief Gives genome data a layout of the test's making (one the builder refuses) */
+struct GGenomeDataTestAccess {
+    static void setLayout(GGenomeData &data, std::shared_ptr<const GGenomeLayout> layout) {
+        data.layout_ = std::move(layout);
+    }
+};
+} /* namespace Gem::Geneva::Genome */
+
 using Gem::Common::Testing::GCapturedLog;
 using Gem::Geneva::ActivityMode;
 
@@ -601,7 +610,8 @@ protected:
 /**
  * @brief A flat individual with INVERTED bounds (lower > upper): three constrained doubles declared as
  * [5, -5]. The genome builder refuses such a range itself, so the bounds are swapped in a copy of the
- * layout it built: a layout need not come from the builder, and setGenome() has to refuse it as well.
+ * layout it built, and the copy is put into the genome data through the test access: setGenome() has to
+ * refuse it as well.
  */
 class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
@@ -612,10 +622,10 @@ public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.});
-        Genome::GenomeData g = b.build();
-        auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout);
+        Genome::GGenomeData g = b.build();
+        auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout());
         std::swap(inverted->d.lower, inverted->d.upper); // lower = 5 > upper = -5
-        g.layout = inverted;
+        Genome::GGenomeDataTestAccess::setLayout(g, inverted);
         this->setGenome(g);
     }
 

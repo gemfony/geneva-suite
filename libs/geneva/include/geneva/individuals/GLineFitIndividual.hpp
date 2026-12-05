@@ -138,7 +138,7 @@ public:
      * @brief Builds the flat genome's structure: two unbounded doubles (the line's offset a and slope b),
      * each its own Gauss group. Independent of the data points.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: opens the config-named data file at runtime and loads the (x,y)
      * points into the produced individual. An empty path leaves the point set empty.

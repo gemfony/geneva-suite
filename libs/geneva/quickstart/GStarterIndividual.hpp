@@ -259,7 +259,7 @@ public:
 
     //! [problem-factory-hooks#2]
     /** @brief Builds the flat genome's structure: one constrained double per start value */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: stamps the (non-genome) target function */
     static void applyConfig(GStarterIndividual &ind, const Config &c);
     //! [problem-factory-hooks#2]

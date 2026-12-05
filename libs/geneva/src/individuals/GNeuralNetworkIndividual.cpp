@@ -998,9 +998,9 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
  * adapting algorithm's (the adaption file GNeuralNetworkIndividual.json).
  *
  * @param c The Config providing the [min_var, max_var) init range for each weight
- * @return The built flat genome (GenomeData) holding one double per network weight, layer-concatenated
+ * @return The built flat genome (GGenomeData) holding one double per network weight, layer-concatenated
  */
-Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     using namespace Gem::Hap;
 
     const auto n_d = nnTrainingDataStore();

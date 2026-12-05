@@ -111,7 +111,7 @@ public:
     };
 
     /** @brief Builds the flat genome's structure: one constrained double per minimum, in [par_min, par_max] */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: sets the number of results and loads the minima once
      * into the module's load-once store (from which the free evaluator reads them)

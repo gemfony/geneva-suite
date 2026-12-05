@@ -44,7 +44,7 @@
  * @param config The values of the configuration file
  * @return The structure of the genome
  */
-Gem::Geneva::Genome::GenomeData MyProblem::buildGenome(const Config &config) {
+Gem::Geneva::Genome::GGenomeData MyProblem::buildGenome(const Config &config) {
     Gem::Geneva::Genome::GGenomeBuilder b;
     b.addDoubles(config.n_parameters, Gem::Geneva::Genome::Bounds{.lower = -10., .upper = 10.})
         .init(1.0);

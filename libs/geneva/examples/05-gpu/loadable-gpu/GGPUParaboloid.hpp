@@ -97,7 +97,7 @@ public:
     };
 
     /** @brief Builds the (structure-only) genome + its shared, immutable layout from the parsed config. */
-    static Gem::Geneva::Genome::GenomeData buildGenome(const Config &c) {
+    static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &c) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         b.addDoubles(
             c.par_dim,

@@ -124,7 +124,7 @@ double GFMinIndividual::noisyParabola(const std::vector<double> &par_vec) {
  * Builds the flat genome's STRUCTURE only: one constrained-double group of par_dim values sharing a
  * single sigma. How the values change is the adapting algorithm's, not the genome's.
  */
-Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GFMinIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     b.addDoubles(
         c.par_dim,

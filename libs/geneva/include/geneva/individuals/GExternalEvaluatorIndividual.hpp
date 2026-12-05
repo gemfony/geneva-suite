@@ -279,7 +279,7 @@ public:
      * @brief Queries the external evaluator for the individual structure and builds the flat genome;
      *  also records the discovered run_id / n_results_expected back into @p c.
      */
-    static Genome::GenomeData buildGenome(Config &c);
+    static Genome::GGenomeData buildGenome(Config &c);
     /**
      * @brief Per-object post-config hook: applies the external-program parameters + discovered metadata
      */

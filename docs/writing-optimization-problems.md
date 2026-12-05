@@ -285,7 +285,7 @@ of `GIndividualFactoryT.hpp` and the `GFunctionIndividual` / `GLineFitIndividual
 - a nested `struct Config` holding the configurable values, whose `static auto settings()` names
   each key once (`Gem::Common::setting(key, &Config::member, comment)`, common/GSettings.hpp) and
   whose optional `check()` refuses values that do not fit,
-- `static GenomeData buildGenome(const Config&)` — builds the structure-only genome,
+- `static GGenomeData buildGenome(const Config&)` — builds the structure-only genome,
 - optionally `static void applyConfig(derived_type&, const Config&)`.
 
 How the parameters change is no part of the individual: it ships an adaption file beside it, which

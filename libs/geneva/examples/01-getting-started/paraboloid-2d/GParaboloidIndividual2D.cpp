@@ -68,7 +68,7 @@ GParaboloidIndividual2D::GParaboloidIndividual2D() {
  * @param c The configuration providing the parameter bounds
  * @return The structure-only genome data
  */
-Genome::GenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
+Genome::GGenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
         b.addDouble(

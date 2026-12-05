@@ -213,7 +213,7 @@ public:
     static constexpr std::string_view class_name = "NgErgoIndividual";
 
     NgErgoIndividual() = default;
-    explicit NgErgoIndividual(const GenomeData &g) {
+    explicit NgErgoIndividual(const GGenomeData &g) {
         this->setGenome(g);
     }
 
@@ -585,10 +585,10 @@ TEST_CASE(
 
     GGenomeBuilder b;
     b.addInt32s(1, Genome::Bounds{-2'000'000'000, 2'000'000'000});
-    auto g = b.build();
-    REQUIRE(g.layout);
-    CHECK(ngScale(g.layout->i, 0) == 4'000'000'000LL);
-    CHECK(ngAnchor(g.layout->i, 0) == 0);
+    auto const g = b.build();
+    REQUIRE(g.layout());
+    CHECK(ngScale(g.layout()->i, 0) == 4'000'000'000LL);
+    CHECK(ngAnchor(g.layout()->i, 0) == 0);
 }
 
 /******************************************************************************/
@@ -602,9 +602,9 @@ TEST_CASE(
         2,
         Genome::Unbounded{.init_range = {-10., 10.}}
     ); // plain: scale = 20, anchor = 0 (from the init range)
-    auto g = b.build();
-    REQUIRE(g.layout);
-    const ChannelLayout<double> &ch = g.layout->d;
+    auto const g = b.build();
+    REQUIRE(g.layout());
+    const ChannelLayout<double> &ch = g.layout()->d;
     REQUIRE(ch.size() == 4);
 
     // The single `scale` concept is computed on demand from the bounds -- there is no stored `range`

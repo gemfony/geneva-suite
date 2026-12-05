@@ -229,7 +229,7 @@ ENTRIES = {
              "validityCheckCombinerPolicy", "GProgressPlotMonitor"),
     f"{GENEVA}::Fitness": None,
     f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterHandle": None, f"{GENOME}::Bounds": None,
-    f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
+    f"{GENOME}::Unbounded": None, f"{GENOME}::GGenomeData": None, f"{GENOME}::GGenomeT": None,
     f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactoryT": None,
     f"{GENOME}::GGenome": ("setGenome", "parameterValues", "fpParameterValues",
                            "countParameters", "setParameterValues", "bounds", "randomInit",

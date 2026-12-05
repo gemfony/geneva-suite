@@ -308,9 +308,9 @@ std::vector<double> GFunctionIndividual::evaluate() {
  * range; the optimization algorithm random-initialises within [min, max].
  *
  * @param c The Config supplying the parameter dimension (par_dim), the init range (min_var, max_var) and the parameter-object type (p_t)
- * @return The flat genome structure (GenomeData) for the selected parameter type
+ * @return The flat genome structure (GGenomeData) for the selected parameter type
  */
-Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GFunctionIndividual::buildGenome(const Config &c) {
     const std::size_t n_data = c.par_dim;
     const double min_v = c.min_var;
     const double max_v = c.max_var;

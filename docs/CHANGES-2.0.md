@@ -2068,6 +2068,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `Genome::ParamHandle`, `OA::GroupConfigHandle`, `OA::StandaloneAdapter` | `Genome::GParameterHandle`, `OA::GGroupConfigHandle`, `OA::GStandaloneAdaptor` (classes with behaviour carry G, CODING-STYLE 4.3) |
   | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
   | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
+  | `Genome::GenomeData` with the public members `dv`, `fv`, `iv`, `bv` (bytes) and `layout` | `Genome::GGenomeData`, written only by the builder; read with `doubles()`, `floats()`, `int32s()`, `bools()` (a `std::vector<bool>`) and `layout()` |
 
 ## 8. Checkpointing
 

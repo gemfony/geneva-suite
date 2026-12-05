@@ -53,20 +53,51 @@
 
 namespace Gem::Geneva::Genome {
 
+class GGenome;
+class GGenomeBuilder;
+
 /******************************************************************************/
 /**
- * The product of GGenomeBuilder::build(): the per-individual value arrays plus a handle to the
- * shared, immutable adaption layout. A flat individual is set up by handing this to
- * GGenome::setGenome(). The layout is shared (std::shared_ptr<const>) -- a factory builds it
- * once and every produced individual binds to the same instance, so per-individual cost is only the
- * value-array copy.
+ * The product of GGenomeBuilder::build(): the start values of the parameters plus a handle to the
+ * shared, immutable layout. A flat individual is set up by handing this to GGenome::setGenome().
+ * The layout is shared (std::shared_ptr<const>) -- a factory builds it once and every produced
+ * individual binds to the same instance, so per-individual cost is only the copy of the values.
+ * Only the builder writes it; a default-constructed one is the empty genome.
  */
-struct GenomeData {
-    std::vector<double> dv;                      ///< the double channel start values
-    std::vector<float> fv;                       ///< the float channel start values
-    std::vector<std::int32_t> iv;                ///< the int32 channel start values
-    std::vector<std::uint8_t> bv;                ///< the bool channel start values (1/0)
-    std::shared_ptr<const GGenomeLayout> layout; ///< the shared structural descriptor
+class GGenomeData {
+    friend class GGenomeBuilder;
+    friend class GGenome;
+    // A test gives it a layout the builder refuses, to check that setGenome() refuses it as well
+    friend struct GGenomeDataTestAccess;
+
+public:
+    /** @brief The start values of the double parameters @return They */
+    [[nodiscard]] const std::vector<double> &doubles() const noexcept {
+        return doubles_;
+    }
+    /** @brief The start values of the float parameters @return They */
+    [[nodiscard]] const std::vector<float> &floats() const noexcept {
+        return floats_;
+    }
+    /** @brief The start values of the int32 parameters @return They */
+    [[nodiscard]] const std::vector<std::int32_t> &int32s() const noexcept {
+        return int32s_;
+    }
+    /** @brief The start values of the bool parameters @return A copy of them */
+    [[nodiscard]] std::vector<bool> bools() const {
+        return {bools_.begin(), bools_.end()};
+    }
+    /** @brief The shared layout (empty for the empty genome) @return It */
+    [[nodiscard]] const std::shared_ptr<const GGenomeLayout> &layout() const noexcept {
+        return layout_;
+    }
+
+private:
+    std::vector<double> doubles_;      ///< the double start values
+    std::vector<float> floats_;        ///< the float start values
+    std::vector<std::int32_t> int32s_; ///< the int32 start values
+    std::vector<std::uint8_t> bools_;  ///< the bool start values (1/0, as GGenome stores them)
+    std::shared_ptr<const GGenomeLayout> layout_; ///< the shared structural descriptor
 };
 
 /******************************************************************************/
@@ -390,7 +421,7 @@ private:
 /******************************************************************************/
 /**
  * The imperative authoring API for a flat genome: the user declares the parameters once and calls build()
- * to obtain a GenomeData (value arrays + shared layout).
+ * to obtain a GGenomeData (value arrays + shared layout).
  *
  * Every type has the same calls, and each says what its numbers are:
  *
@@ -494,19 +525,19 @@ public:
     /***************************************************************************/
     /**
      * @brief Produces the value arrays + an interned, shared adaption layout.
-     * @return A GenomeData carrying copies of the four channels' start-value arrays plus a
+     * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
-    GenomeData build() const {
-        GenomeData g;
-        g.dv = startValues(layout_.d, dv_, given_[0]);
-        g.fv = startValues(layout_.f, fv_, given_[1]);
-        g.iv = startValues(layout_.i, iv_, given_[2]);
-        g.bv.reserve(bv_bool_.size());
+    GGenomeData build() const {
+        GGenomeData g;
+        g.doubles_ = startValues(layout_.d, dv_, given_[0]);
+        g.floats_ = startValues(layout_.f, fv_, given_[1]);
+        g.int32s_ = startValues(layout_.i, iv_, given_[2]);
+        g.bools_.reserve(bv_bool_.size());
         for(bool const v : bv_bool_) {
-            g.bv.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
+            g.bools_.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
         }
-        g.layout = std::make_shared<const GGenomeLayout>(layout_);
+        g.layout_ = std::make_shared<const GGenomeLayout>(layout_);
         return g;
     }
 
