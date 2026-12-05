@@ -1026,10 +1026,6 @@ public:
         return this->numberOfResults() > 1;
     }
     /**
-     * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
-     */
-    [[nodiscard]] std::tuple<double, double> getFitnessTuple(std::uint32_t id = 0) const;
-    /**
      * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
      */
     bool isGoodEnough(std::vector<double> const &boundaries);
@@ -1626,17 +1622,17 @@ private:
     // GRateableI surface (read the stored results).
 
     /** @brief @param id The criterion index. @return The stored raw fitness for that criterion */
-    [[nodiscard]] double raw_fitness_(std::size_t id) const final {
+    [[nodiscard]] double rawFitness_(std::size_t id) const final {
         return this->getStoredResult(id).rawFitness();
     }
     /** @brief @param id The criterion index. @return The stored transformed fitness for that criterion */
-    [[nodiscard]] double transformed_fitness_(std::size_t id) const final {
+    [[nodiscard]] double transformedFitness_(std::size_t id) const final {
         return this->getStoredResult(id).transformedFitness();
     }
     /** @brief @return A vector of all stored raw fitness results */
-    [[nodiscard]] std::vector<double> raw_fitness_vec_() const final;
+    [[nodiscard]] std::vector<double> rawFitnesses_() const final;
     /** @brief @return A vector of all stored transformed fitness results */
-    [[nodiscard]] std::vector<double> transformed_fitness_vec_() const final;
+    [[nodiscard]] std::vector<double> transformedFitnesses_() const final;
 
     /***************************************************************************/
     /**

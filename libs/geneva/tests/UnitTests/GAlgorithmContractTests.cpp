@@ -115,7 +115,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode m
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
     auto const [x, y] = best->parameterValues<double, 2>();
-    return {.x = x, .y = y, .f = best->raw_fitness(0)};
+    return {.x = x, .y = y, .f = best->rawFitness(0)};
 }
 
 } /* anonymous namespace */

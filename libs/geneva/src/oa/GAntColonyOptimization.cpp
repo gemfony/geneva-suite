@@ -409,7 +409,7 @@ void GAntColonyOptimization::evaluatePopulation_() {
  *
  * @return The best fitness found in this iteration
  */
-std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
+Fitness GAntColonyOptimization::cycleLogic_() {
     const std::size_t n_eval = this->getNProcessableItems_(); // before the seeds fill the archive
 
     if(not archive_.empty()) {

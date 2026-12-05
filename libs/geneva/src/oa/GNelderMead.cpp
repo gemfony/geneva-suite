@@ -136,7 +136,7 @@ void GNelderMead::resetToOptimizationStart_() {
  *
  * @return A tuple holding the best achieved fitness (raw, transformed) of this iteration
  */
-std::tuple<double, double> GNelderMead::cycleLogic_() {
+Fitness GNelderMead::cycleLogic_() {
     // Oriented restart on stagnation (opt-in). Fires once every settings_.restart_threshold
     // stalled iterations: rebuild each simplex around its best vertex so a degenerate
     // collapse can be escaped. The restarted vertices invalidate any pending trials, so

@@ -136,7 +136,7 @@ private:
         }
 
         final_iteration = goa->getIteration();
-        final_fitness = std::get<0>(goa->getBestKnownPrimaryFitness());
+        final_fitness = goa->getBestKnownPrimaryFitness().raw;
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
         // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run

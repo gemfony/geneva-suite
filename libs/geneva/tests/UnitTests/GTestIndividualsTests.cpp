@@ -138,7 +138,7 @@ TEST_CASE(
         CHECK(p_test.is_processed());
         CHECK(p_test.getProcessingStatus() == Gem::Courtier::processingStatus::PROCESSED);
         double current_fitness = 0.;
-        CHECK_NOTHROW(current_fitness = p_test.transformed_fitness(0));
+        CHECK_NOTHROW(current_fitness = p_test.transformedFitness(0));
 
         if(i > 0) {
             INFO("current_fitness = " << current_fitness << ", old_fitness = " << old_fitness);
@@ -194,7 +194,7 @@ TEST_CASE(
         CHECK(p->is_processed());
     }
     double fitness1_old = 0.;
-    CHECK_NOTHROW(fitness1_old = p_test1->transformed_fitness(0));
+    CHECK_NOTHROW(fitness1_old = p_test1->transformedFitness(0));
 
     std::vector<double> values_old;
     CHECK_NOTHROW(values_old = p_test1->parameterValues<double>());
@@ -204,7 +204,7 @@ TEST_CASE(
 
     double fitness1_new = 0.;
     CHECK_NOTHROW(p_test1->process());
-    CHECK_NOTHROW(fitness1_new = p_test1->transformed_fitness(0));
+    CHECK_NOTHROW(fitness1_new = p_test1->transformedFitness(0));
     CHECK(fitness1_new != fitness1_old);
     CHECK(*p_test1 != *p_test2);
 
@@ -270,7 +270,7 @@ TEST_CASE(
 ) {
     Individuals::GTestIndividual1 p_test;
     CHECK_NOTHROW(p_test.mark_as_due_for_processing());
-    CHECK_THROWS_AS(p_test.transformed_fitness(0), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(p_test.transformedFitness(0), Gem::Common::gem_exception);
 }
 
 TEST_CASE(

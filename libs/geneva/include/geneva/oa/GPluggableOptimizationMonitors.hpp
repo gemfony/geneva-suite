@@ -986,8 +986,8 @@ private:
                 probe->template setParameterValues<fp_type>(values);
                 probe->process();
                 const double f = OA::GBasePluggableOM::use_raw_evaluation_
-                                   ? probe->raw_fitness(0)
-                                   : probe->transformed_fitness(0);
+                                   ? probe->rawFitness(0)
+                                   : probe->transformedFitness(0);
                 grid.push_back({x, y, f});
             }
         }
@@ -1019,8 +1019,8 @@ private:
             row.emplace_back(static_cast<double>(v));
         }
         row.emplace_back(
-            OA::GBasePluggableOM::use_raw_evaluation_ ? ind.raw_fitness(0)
-                                                      : ind.transformed_fitness(0)
+            OA::GBasePluggableOM::use_raw_evaluation_ ? ind.rawFitness(0)
+                                                      : ind.transformedFitness(0)
         );
         stream_.append(std::move(row));
     }
@@ -1662,7 +1662,7 @@ private:
     void recordProperty_(OA::GOptimizationAlgorithmBase const &goa) {
         std::optional<double> best_fitness;
         goa.visitBestGlobalIndividuals([&best_fitness](Genome::GGenome const &best) {
-            best_fitness = best.raw_fitness(0);
+            best_fitness = best.rawFitness(0);
             return false; // the best only
         });
         std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = goa.getAdaptionConfig();

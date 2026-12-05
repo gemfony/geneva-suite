@@ -403,7 +403,7 @@ void GStandardPSO2011::updatePositions() {
  * Returns the best (raw, transformed) fitness tuple of this iteration and sets the global_best_improved_
  * flag for the next iteration's topology decision.
  */
-std::tuple<double, double> GStandardPSO2011::updateBests() {
+Fitness GStandardPSO2011::updateBests() {
     global_best_improved_ = false;
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
@@ -440,7 +440,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
  * @return The best fitness found in this iteration
  */
 //! [spso-cycle]
-std::tuple<double, double> GStandardPSO2011::cycleLogic_() {
+Fitness GStandardPSO2011::cycleLogic_() {
     if(not global_best_improved_) {
         buildTopology();
     }

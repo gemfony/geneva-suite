@@ -95,7 +95,7 @@ int optimize(GOptimizer &go) {
     );
 
     // The best result, which a group computed in parts, against the same sum in this process alone
-    const double by_group = best->raw_fitness(0);
+    const double by_group = best->rawFitness(0);
     const double by_one =
         sumOfSquares(best->parameterValues<double>(), std::chrono::milliseconds{0});
     if(std::abs(by_group - by_one) > 1e-9 * std::max(1., std::abs(by_one))) {

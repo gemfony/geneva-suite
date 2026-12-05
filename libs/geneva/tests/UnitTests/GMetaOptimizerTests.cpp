@@ -188,7 +188,7 @@ public:
     static constexpr std::string_view oa_algorithm_name = "An EA that stops before it evaluates";
 
 protected:
-    std::tuple<double, double> cycleLogic_() override {
+    Fitness cycleLogic_() override {
         Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
         double const worst = this->population().at(0)->getWorstCase();
         return {worst, worst};
@@ -216,7 +216,7 @@ TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[g
         R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
     );
     umbrella->process();
-    CHECK(umbrella->raw_fitness(0) == 21.);
+    CHECK(umbrella->rawFitness(0) == 21.);
 }
 
 /******************************************************************************/
@@ -360,7 +360,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
         CHECK(ind->is_processed());
         CHECK(not ind->has_errors());
     }
-    CHECK(populationOf(*meta).at(0)->getFitnessTuple() == meta->getBestKnownPrimaryFitness());
+    CHECK(populationOf(*meta).at(0)->fitness() == meta->getBestKnownPrimaryFitness());
 }
 
 /******************************************************************************/
@@ -517,7 +517,7 @@ TEST_CASE(
     // over ordered by fitness, so these stand first.
     std::vector<double> fitness;
     for(auto const &ind : *meta) {
-        fitness.push_back(ind->raw_fitness(0));
+        fitness.push_back(ind->rawFitness(0));
     }
     CHECK(fitness == std::vector<double>{2., 2., 4., 4.});
 }

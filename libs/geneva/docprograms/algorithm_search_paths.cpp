@@ -179,7 +179,7 @@ private:
                 continue; // an individual without results says nothing about the search yet
             }
             auto const [x, y] = ind_ptr->parameterValues<double, 2>();
-            const double fitness = ind_ptr->raw_fitness(0);
+            const double fitness = ind_ptr->rawFitness(0);
             log_->append(points_, x, y, map_z_);
             ++n_recorded_;
 

@@ -422,7 +422,7 @@ GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path cons
 std::ostream &operator<<(std::ostream &s, const Gem::Geneva::Individuals::GFunctionIndividual &f) {
     auto const par_vec = f.parameterValues<double>();
 
-    s << '\n' << "Raw fitness: " << f.raw_fitness(0) << '\n' << '\n';
+    s << '\n' << "Raw fitness: " << f.rawFitness(0) << '\n' << '\n';
     s << "Parameter values of best individual:" << '\n';
     for(const auto &[pos, val] : par_vec | std::views::enumerate) {
         s << pos << ": " << val << '\n';

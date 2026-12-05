@@ -282,7 +282,7 @@ void GParameterScan::resetToOptimizationStart_() {
  *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
-std::tuple<double, double> GParameterScan::cycleLogic_() {
+Fitness GParameterScan::cycleLogic_() {
     // Apply all necessary modifications to individuals
     if(0 == simple_scan_items_) { // We have been asked to deal with specific parameters
         updateSelectedParameters();

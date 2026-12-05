@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
         auto best = go.optimize().getBestGlobalIndividual<GParaboloidIndividual2D>();
 
         // Do something with the best result
-        std::cout << "Best fitness found: " << best->raw_fitness(0) << '\n';
+        std::cout << "Best fitness found: " << best->rawFitness(0) << '\n';
         return 0;
     };
     return launcher.run(geneva, {.produce = produce});

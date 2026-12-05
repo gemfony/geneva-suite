@@ -119,7 +119,7 @@ int optimizeProgram(GOptimizer &go) {
         return 0;
     }
     auto const best = go.getBestGlobalIndividual<Individuals::GMetaOptimizerProgramIndividual>();
-    std::cout << "Best result was " << best->raw_fitness(0) << ", with" << '\n' << best->print();
+    std::cout << "Best result was " << best->rawFitness(0) << ", with" << '\n' << best->print();
     return 0;
 }
 

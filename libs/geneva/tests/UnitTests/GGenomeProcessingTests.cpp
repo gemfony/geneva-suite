@@ -220,8 +220,8 @@ TEST_CASE("GGenome: a fresh flat individual evaluates and reaches PROCESSED", "[
     CHECK(ind.is_processed());
     // sum of squares of three 1.0 values == 3.0
     CHECK(first.rawFitness() == Approx(3.0));
-    CHECK(ind.raw_fitness(0) == Approx(3.0));
-    CHECK(ind.transformed_fitness(0) == Approx(3.0)); // USESIMPLEEVALUATION: transformed == raw
+    CHECK(ind.rawFitness(0) == Approx(3.0));
+    CHECK(ind.transformedFitness(0) == Approx(3.0)); // USESIMPLEEVALUATION: transformed == raw
 }
 
 /******************************************************************************/
@@ -291,8 +291,8 @@ TEST_CASE("GGenome: an external evaluation result is accepted verbatim", "[candi
     ind.process(std::vector<individual_processing_result>{individual_processing_result(injected)});
 
     CHECK(ind.is_processed());
-    CHECK(ind.raw_fitness(0) == Approx(injected));
-    CHECK(ind.transformed_fitness(0) == Approx(injected)); // USESIMPLEEVALUATION
+    CHECK(ind.rawFitness(0) == Approx(injected));
+    CHECK(ind.transformedFitness(0) == Approx(injected)); // USESIMPLEEVALUATION
 }
 
 /******************************************************************************/
@@ -317,7 +317,7 @@ TEST_CASE(
         CHECK(restored.countParameters<bool>() == ind.countParameters<bool>());
         // Results preserved
         REQUIRE(restored.is_processed());
-        CHECK(restored.raw_fitness(0) == Approx(ind.raw_fitness(0)));
+        CHECK(restored.rawFitness(0) == Approx(ind.rawFitness(0)));
         // Values preserved
         auto const a = ind.parameterValues<double>();
         auto const b = restored.parameterValues<double>();
@@ -435,9 +435,9 @@ TEST_CASE(
     REQUIRE(ind.numberOfResults() == 3u);
     ind.process();
 
-    CHECK(ind.raw_fitness(0) == Approx(4.0));
-    CHECK(ind.raw_fitness(1) == Approx(18.0));
-    CHECK(ind.raw_fitness(2) == Approx(48.0));
+    CHECK(ind.rawFitness(0) == Approx(4.0));
+    CHECK(ind.rawFitness(1) == Approx(18.0));
+    CHECK(ind.rawFitness(2) == Approx(48.0));
 }
 
 /******************************************************************************/
@@ -568,7 +568,7 @@ TEST_CASE("GGenome: a result that is not a number is an evaluation error", "[can
     CHECK(ind.has_errors());
     CHECK_FALSE(ind.is_processed());
     // The NaN is not readable as a result: an individual that is not processed has none
-    CHECK_THROWS(ind.raw_fitness(0));
+    CHECK_THROWS(ind.rawFitness(0));
 
     // The same holds for a result computed elsewhere and handed in
     Gem::Tests::NaNSphere external;
@@ -601,11 +601,11 @@ TEST_CASE(
                 REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
                     return std::vector<double>{raw};
                 }));
-                CHECK(ind.raw_fitness(0) == raw);
+                CHECK(ind.rawFitness(0) == raw);
                 double const expected = (policy == evaluationPolicy::USESIGMOID)
                                           ? std::copysign(ind.settings().barrier, raw)
                                           : raw;
-                CHECK(ind.transformed_fitness(0) == expected);
+                CHECK(ind.transformedFitness(0) == expected);
                 CHECK_FALSE(std::isnan(minOnly_transformed_fitness(ind)));
             }
         }
@@ -754,7 +754,7 @@ TEST_CASE(
             return std::vector<double>{42.};
         });
         CHECK(ind.getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK(ind.raw_fitness(0) == 42.);
+        CHECK(ind.rawFitness(0) == 42.);
         CHECK(evaluation_calls == 1);
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
@@ -780,7 +780,7 @@ TEST_CASE(
             return std::vector<double>{1.};
         }));
         CHECK(evaluation_calls == 0);
-        CHECK(ind.raw_fitness(0) == ind.getWorstCase());
+        CHECK(ind.rawFitness(0) == ind.getWorstCase());
     }
 
     SECTION("the timing") {
@@ -1077,7 +1077,7 @@ TEST_CASE(
         );
         for(const auto &item : batch) {
             CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
-            CHECK(item->raw_fitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
+            CHECK(item->rawFitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
             CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // covers the device evaluation
         }
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
@@ -1196,7 +1196,7 @@ TEST_CASE(
         CHECK(batch[1]->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
         CHECK(batch[1]->getStoredErrorDescriptions().contains("processor failed"));
         CHECK(batch[2]->getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK(batch[2]->raw_fitness(0) == 3.);
+        CHECK(batch[2]->rawFitness(0) == 3.);
     }
 
     SECTION("a completion needs a beginning and results") {

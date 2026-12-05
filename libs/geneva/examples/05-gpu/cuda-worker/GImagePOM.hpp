@@ -208,7 +208,7 @@ private:
  * picture is reconstructed purely from the candidate's parameters.
  *
  * It reads the best candidate through the flat-genome base (Genome::GGenome): only parameterValues() and
- * raw_fitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
+ * rawFitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
  * that loads the concrete image individual from a runtime module (it never names GImageIndividual).
  */
 class GImagePOM final : public OA::GBasePluggableOM {
@@ -464,7 +464,7 @@ private:
     bestOfIteration_(OA::GOptimizationAlgorithmBase const &goa) {
         std::pair<std::vector<gimage_fp_t>, double> snapshot{{}, 0.};
         goa.visitBestIterationIndividuals([&snapshot](Genome::GGenome const &best) {
-            snapshot = {best.parameterValues<gimage_fp_t>(), best.raw_fitness(0)};
+            snapshot = {best.parameterValues<gimage_fp_t>(), best.rawFitness(0)};
             return false; // the best only
         });
         return snapshot;

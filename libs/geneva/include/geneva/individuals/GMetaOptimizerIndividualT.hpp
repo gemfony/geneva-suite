@@ -480,7 +480,7 @@ public:
 
         bool const unprocessed = (not this->is_processed() || this->has_errors());
         double const transformed_primary_fitness =
-            unprocessed ? this->getWorstCase() : this->transformed_fitness(0);
+            unprocessed ? this->getWorstCase() : this->transformedFitness(0);
 
         result << "================================================================================"
                   "============"
@@ -651,7 +651,7 @@ protected:
         );
         measurements.iterations.push_back(static_cast<double>(iterations_consumed + 1));
         measurements.best_evaluations.push_back(
-            best_individual->transformed_fitness(0)
+            best_individual->transformedFitness(0)
         ); // We use the transformed fitness to avoid MAX_DOUBLE
     }
 

@@ -193,7 +193,7 @@ private:
 
         for(const auto &ind_ptr : *goa) {
             auto const [x, y] = ind_ptr->parameterValues<double, 2>(); // the genome's two doubles
-            const double fitness = ind_ptr->raw_fitness(0);
+            const double fitness = ind_ptr->rawFitness(0);
 
             path_log_->append(path_, x, y, fitness);
             progress_log_
@@ -205,7 +205,7 @@ private:
         progress_log_->append(
             best_,
             static_cast<double>(goa->getIteration()),
-            logFitness(std::get<0>(goa->getBestKnownPrimaryFitness()))
+            logFitness(goa->getBestKnownPrimaryFitness().raw)
         );
     }
     //! [dietrich-search-monitor]
@@ -367,7 +367,7 @@ int main() {
     scan_log.writeToFile("noisy-parabola-scan.C", plotBackend::ROOT);
     progress_log.writeToFile("noisy-parabola-progress.C", plotBackend::ROOT);
 
-    const double best = std::get<0>(pop->getBestKnownPrimaryFitness());
+    const double best = pop->getBestKnownPrimaryFitness().raw;
     const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);
 
     std::cout << "noisy_parabola_scan: scanned " << (SCAN_NODES * SCAN_NODES)

@@ -157,7 +157,7 @@ inline std::vector<double> evaluatedRawResults(Genome::GGenome &candidate) {
     );
     REQUIRE_NOTHROW(candidate.process());
     REQUIRE(candidate.is_processed());
-    return candidate.raw_fitness_vec();
+    return candidate.rawFitnesses();
 }
 
 /******************************************************************************/
@@ -261,7 +261,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
         );
         REQUIRE(restored);
         CHECK(restored->is_processed());
-        CHECK(restored->raw_fitness_vec() == results);
+        CHECK(restored->rawFitnesses() == results);
     }
 }
 

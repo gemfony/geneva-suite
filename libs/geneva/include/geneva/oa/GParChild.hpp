@@ -432,7 +432,7 @@ protected:
      * protected so that a derived algorithm can wrap it (GMetaEvolutionaryAlgorithm drops an
      * interrupted iteration)
      */
-    std::tuple<double, double> cycleLogic_() override;
+    Fitness cycleLogic_() override;
 
 private:
     /***************************************************************************/

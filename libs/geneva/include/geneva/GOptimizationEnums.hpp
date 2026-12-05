@@ -100,13 +100,6 @@ constexpr std::size_t DEFMAXUNSUCCESSFULADAPTIONS = 1000;
 
 /******************************************************************************/
 /**
- * Helps to better identify raw and transformed fitness
- */
-constexpr std::size_t G_RAW_FITNESS = 0;
-constexpr std::size_t G_TRANSFORMED_FITNESS = 1;
-
-/******************************************************************************/
-/**
  * The number of individuals to be recorded in each iteration
  */
 constexpr std::size_t DEFNRECORDBESTINDIVIDUALS = 10;

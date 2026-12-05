@@ -266,8 +266,8 @@ TEST_CASE(
 
     REQUIRE_NOTHROW(ind->process());
     REQUIRE(ind->numberOfResults() == 2);
-    CHECK(ind->raw_fitness(0) == 1.5);
-    CHECK(ind->raw_fitness(1) == 2.5);
+    CHECK(ind->rawFitness(0) == 1.5);
+    CHECK(ind->rawFitness(1) == 2.5);
 }
 
 /******************************************************************************/

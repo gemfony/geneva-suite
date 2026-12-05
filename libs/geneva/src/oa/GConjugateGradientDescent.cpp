@@ -145,7 +145,7 @@ void GConjugateGradientDescent::resetToOptimizationStart_() {
  *
  * @return A tuple holding the best achieved fitness (raw and transformed)
  */
-std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
+Fitness GConjugateGradientDescent::cycleLogic_() {
     if(afterFirstIteration()) {
         // Perform a conjugate-gradient step for every starting point. This
         // only makes sense once the difference quotients have been evaluated.

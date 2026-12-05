@@ -134,7 +134,7 @@ int solve(Geneva::GOptimizer &go) {
         go.push_back(problem);
     }
     auto const best = go.optimize().getBestGlobalIndividual<GMistakenProblem>();
-    std::cout << "best: f = " << best->raw_fitness(0) << '\n';
+    std::cout << "best: f = " << best->rawFitness(0) << '\n';
     return 0;
 }
 

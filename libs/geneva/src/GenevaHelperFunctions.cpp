@@ -58,8 +58,8 @@ double minOnly_transformed_fitness(
     const Genome::GGenome &item,
     const std::size_t id // NOLINT(misc-unused-parameters)
 ) {
-    const double f = item.transformed_fitness(id); // NOLINT(cppcoreguidelines-init-variables)
-    const maxMode m = item.settings().max_mode;    // NOLINT(cppcoreguidelines-init-variables)
+    const double f = item.transformedFitness(id); // NOLINT(cppcoreguidelines-init-variables)
+    const maxMode m = item.settings().max_mode;   // NOLINT(cppcoreguidelines-init-variables)
 
     if(maxMode::MINIMIZE == m) {
         return f;

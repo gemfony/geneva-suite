@@ -2015,6 +2015,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `boundaries<T>(lower, upper)` / `boundariesFP(lower, upper)` | `bounds<T>()` / `fpBounds()`: one `std::optional<Genome::Bounds<T>>` per parameter, empty for one without bounds (no more type limits for it); none for bool |
   | `copyParameterValuesTo(ptr)` | `copyParameterValuesTo(std::span(ptr, n))`, refused when too short |
   | -- | `parameterValues<T>("label")`: the values of the parameters of a label |
+  | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
+  | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
+  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | they return `Fitness` |
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).

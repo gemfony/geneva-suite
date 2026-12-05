@@ -1101,6 +1101,21 @@ TEST_CASE("GGenome: bounds<T>() and fpBounds() say which parameters have bounds"
 }
 
 /******************************************************************************/
+// fitness() is the pair of rawFitness() and transformedFitness() of one criterion, and it reads into a
+// structured binding.
+TEST_CASE("GGenome: fitness() holds the raw and the transformed fitness of a criterion", "[flat]") {
+    Sphere ind(2);
+    ind.setParameterValues<double>(std::vector<double>{1., 2.});
+    ind.process();
+    auto const [raw, transformed] = ind.fitness();
+    CHECK(raw == 5.);
+    CHECK(raw == ind.rawFitness(0));
+    CHECK(transformed == ind.transformedFitness(0));
+    CHECK(ind.fitness(0) == Gem::Geneva::Fitness{.raw = 5., .transformed = transformed});
+    CHECK(ind.rawFitnesses() == std::vector<double>{5.});
+}
+
+/******************************************************************************/
 // A buffer too short for the values is refused before anything is written into it.
 TEST_CASE("GGenome: copyParameterValuesTo() refuses a buffer that is too short", "[flat]") {
     Sphere ind(4);

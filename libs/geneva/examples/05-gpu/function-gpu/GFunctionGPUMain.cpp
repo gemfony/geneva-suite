@@ -174,7 +174,7 @@ int runParityCheck(int n, const std::string &consumer_config) {
     for(int i = 0; i < n; ++i) {
         cpu_inds[i]->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
         cpu_inds[i]->process();
-        fitness_cpu[i] = cpu_inds[i]->raw_fitness(0);
+        fitness_cpu[i] = cpu_inds[i]->rawFitness(0);
     }
 
     // GPU: build the device marshaller + consumer directly (the same GGPUConsumerT the "gpu" mnemonic
@@ -189,7 +189,7 @@ int runParityCheck(int n, const std::string &consumer_config) {
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        fitness_gpu[i] = gpu_batch[i]->raw_fitness(0);
+        fitness_gpu[i] = gpu_batch[i]->rawFitness(0);
     }
 
     // Per-item relative error, plus a per-item report for the first few.

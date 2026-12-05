@@ -1088,7 +1088,7 @@ private:
     // Virtual or overridden private functions
 
     /** @brief The actual business logic to be performed during each iteration. */
-    std::tuple<double, double> cycleLogic_() override;
+    Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
 

@@ -242,8 +242,8 @@ private:
             iterations.back().push_back(
                 Member{
                     .parameters = ind->parameterValues<double>(),
-                    .fitness = ind->raw_fitness(0),
-                    .personal_best = std::get<0>(traits.getPersonalBestQuality()),
+                    .fitness = ind->rawFitness(0),
+                    .personal_best = traits.getPersonalBestQuality().raw,
                     .neighborhood = traits.getNeighborhood(),
                 }
             );
@@ -368,8 +368,8 @@ TEST_CASE("sep-CMA-ES keeps its lambda offspring when evaluations fail", "[fault
     auto best = pop->getBestGlobalIndividual<FISphere>();
     REQUIRE(best);
     CHECK(best->is_processed());
-    CHECK(std::isfinite(best->raw_fitness(0)));
-    CHECK(best->raw_fitness(0) < 2.); // not worse than the start (1, 1)
+    CHECK(std::isfinite(best->rawFitness(0)));
+    CHECK(best->rawFitness(0) < 2.); // not worse than the start (1, 1)
 }
 
 TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][oa]") {
@@ -398,7 +398,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         CHECK(pop->size() == 12);
         auto best = pop->getBestGlobalIndividual<FISphere>();
         REQUIRE(best);
-        CHECK(std::isfinite(best->raw_fitness(0)));
+        CHECK(std::isfinite(best->rawFitness(0)));
     }
 
     SECTION("the members it lost are copies of its best, each a particle of its own") {

@@ -301,14 +301,13 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
 void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
     // Determine a suitable name for the checkpoint file
     std::filesystem::path output_file;
-    output_file =
-        std::filesystem::path(this->settings().cp_directory) /
-        std::filesystem::path(
-            "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
-            (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
-            Gem::Common::to_string(std::get<G_TRANSFORMED_FITNESS>(getBestKnownPrimaryFitness())) +
-            "-" + this->settings().cp_base_name
-        );
+    output_file = std::filesystem::path(this->settings().cp_directory) /
+                  std::filesystem::path(
+                      "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
+                      (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
+                      Gem::Common::to_string(getBestKnownPrimaryFitness().transformed) + "-" +
+                      this->settings().cp_base_name
+                  );
 
     // Save checkpoints if required by the user: only when a better solution was found (negative
     // interval), in regular intervals (positive interval), and the final result whenever the user
@@ -529,12 +528,8 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
     best_iteration_individuals_pq_
         .clear(); // A priority queue with the best individuals of a given iteration
 
-    best_known_primary_fitness_ =
-        std::tuple<double, double>(0., 0.); // Records the best primary fitness found so far
-    best_current_primary_fitness_ = std::tuple<double, double>(
-        0.,
-        0.
-    ); // Records the best fitness found in the current iteration
+    best_known_primary_fitness_ = Fitness{};   // The best primary fitness found so far
+    best_current_primary_fitness_ = Fitness{}; // The best primary fitness of the current iteration
 
     stall_counter_ = 0; // Counts the number of iterations without improvement
     n_evaluations_ = 0; // The evaluations of the run
@@ -639,8 +634,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // belong to the state of the run, which started before this job.
     if(not resumed_from_checkpoint_) {
         double const worst_case = population_.at(0)->getWorstCase();
-        best_known_primary_fitness_ = std::make_tuple(worst_case, worst_case);
-        best_current_primary_fitness_ = std::make_tuple(worst_case, worst_case);
+        best_known_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
+        best_current_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
 
         stall_counter_ = 0;
         n_evaluations_ = 0;
@@ -1036,7 +1031,7 @@ std::uint32_t GOptimizationAlgorithmBase::getStallCounter() const {
  *
  * @return The best raw and transformed fitness found so far
  */
-std::tuple<double, double> GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
     // The single source of the best-known fitness: the same member the stall counter and the
     // quality-threshold halt use (serialized, initialized to the worst case at optimization
     // start). Reading the best-individuals priority queue here instead would create a second
@@ -1051,7 +1046,7 @@ std::tuple<double, double> GOptimizationAlgorithmBase::getBestKnownPrimaryFitnes
  *
  * @return The best raw and transformed fitness found in the current iteration
  */
-std::tuple<double, double> GOptimizationAlgorithmBase::getBestCurrentPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::getBestCurrentPrimaryFitness() const {
     return best_current_primary_fitness_;
 }
 
@@ -1617,14 +1612,10 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  *
  * @param best_eval The best raw and transformed fitness tuple found in the current iteration; the transformed value is compared against the best known so far
  */
-void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
+void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
     // We assume the same maxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
-    if(isStrictlyBetter(
-           std::get<G_TRANSFORMED_FITNESS>(best_eval),
-           std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
-           m
-       )) {
+    if(isStrictlyBetter(best_eval.transformed, best_known_primary_fitness_.transformed, m)) {
         best_known_primary_fitness_ = best_eval;
         stall_counter_ = 0;
     }
@@ -1683,9 +1674,8 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
     // We assume the same maxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
     if(isBetterOrEqual(
-           std::get<G_RAW_FITNESS>(
-               best_known_primary_fitness_
-           ) // note: we use the raw fitness so users do not have to specify "transformed" thresholds
+           best_known_primary_fitness_
+               .raw // note: we use the raw fitness so users do not have to specify "transformed" thresholds
            ,
            *threshold,
            m
@@ -1693,8 +1683,8 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
         if(this->settings().emit_termination_reason) {
             GEM_LOGGER << "Terminating optimization run because" << '\n'
                        << "quality threshold " << *threshold << " has been reached." << '\n'
-                       << "Best untransformed quality found was "
-                       << std::get<G_RAW_FITNESS>(best_known_primary_fitness_) << '\n'
+                       << "Best untransformed quality found was " << best_known_primary_fitness_.raw
+                       << '\n'
                        << "with termination in iteration " << iteration_ << '\n'
                        << GEM_LOGGING;
         }

@@ -506,7 +506,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
  * The actual business logic performed during each iteration.
  */
 //! [algo-ea:sepcma-cycle]
-std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
+Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
     // 1) Sample lambda offspring from the current distribution.
     sampleOffspring();
 

@@ -195,7 +195,7 @@ private:
      * iteration's best.
      * @return A tuple holding the best raw and transformed fitness achieved this iteration
      */
-    std::tuple<double, double> cycleLogic_() override;
+    Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of the whole population through the process consumer. */
     void evaluatePopulation_() override;
     /**

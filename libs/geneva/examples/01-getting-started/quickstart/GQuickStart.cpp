@@ -115,7 +115,7 @@ int solve(Geneva::GOptimizer &go) {
     auto best = go.optimize().getBestGlobalIndividual<First::GFirstProblem>();
     auto const [x, y] = best->parameterValues<double, 2>();
     std::cout << "best solution: x = " << x << ", y = " << y
-              << ", f = " << best->raw_fitness(0) << '\n';
+              << ", f = " << best->rawFitness(0) << '\n';
 
     // Check the answer against the known minimum at (1, -2) -- with a tolerance, as
     // the search is stochastic.

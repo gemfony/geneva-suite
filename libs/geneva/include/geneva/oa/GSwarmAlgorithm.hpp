@@ -349,7 +349,7 @@ protected:
     /**
      * @brief Updates the best individuals found.
      */
-    virtual std::tuple<double, double> findBests();
+    virtual Fitness findBests();
     /** @brief findBests() phase 1: (re)computes every individual's personal best. */
     void updateAllPersonalBests();
     /** @brief findBests() phase 2: sorts each neighborhood by fitness and refreshes its neighborhood best. */
@@ -444,7 +444,7 @@ private:
     /**
      * @brief The actual business logic to be performed during each iteration.
      */
-    std::tuple<double, double> cycleLogic_() override;
+    Fitness cycleLogic_() override;
     /** @brief Updates the fitness of all individuals */
     void evaluatePopulation_() override;
 

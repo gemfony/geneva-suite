@@ -700,7 +700,7 @@ private:
         OA::GOptimizationAlgorithmBase const *const goa
     ) override {
         if(im == Gem::Geneva::infoMode::INFOPROCESSING) {
-            best_of_iteration.push_back(std::get<0>(goa->getBestCurrentPrimaryFitness()));
+            best_of_iteration.push_back(goa->getBestCurrentPrimaryFitness().raw);
         }
     }
 };
@@ -772,10 +772,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         double const iteration_best = Gem::Geneva::minOnly_transformed_fitness(
             *p->getBestIterationIndividual<Genome::GGenome>()
         );
-        CHECK(
-            iteration_best ==
-            std::get<Gem::Geneva::G_TRANSFORMED_FITNESS>(p->getBestCurrentPrimaryFitness())
-        );
+        CHECK(iteration_best == p->getBestCurrentPrimaryFitness().transformed);
         if(iteration_best > Gem::Geneva::minOnly_transformed_fitness(
                                 *p->getBestGlobalIndividual<Genome::GGenome>()
                             )) {
@@ -874,7 +871,7 @@ public:
 std::set<std::pair<double, double>> pointsOf(Genome::GGenomeFixedSizePriorityQueue const &archive) {
     std::set<std::pair<double, double>> points;
     for(auto const &ind : archive) {
-        points.emplace(ind.raw_fitness(0), ind.raw_fitness(1));
+        points.emplace(ind.rawFitness(0), ind.rawFitness(1));
     }
     return points;
 }
@@ -1134,7 +1131,7 @@ TEST_CASE(
 
     auto const bests = p->getBestGlobalIndividuals<ParetoPoint>();
     CHECK(std::ranges::any_of(bests, [](auto const &ind) {
-        return ind->raw_fitness(0) == 0. && ind->raw_fitness(1) == 0.;
+        return ind->rawFitness(0) == 0. && ind->rawFitness(1) == 0.;
     }));
     for(auto const &a : bests) {
         for(auto const &b : bests) {

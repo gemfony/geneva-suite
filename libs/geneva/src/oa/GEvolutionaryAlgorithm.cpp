@@ -991,7 +991,7 @@ bool GType::modifyForTest() {
 std::ostream &operator<<(std::ostream &os, const GEvolutionaryAlgorithm &pop) {
     os << '\n' << '\n';
     for(auto it = pop.begin(); it != pop.begin() + pop.getNParents(); ++it) {
-        os << (*it)->raw_fitness() << " " << (*it)->transformed_fitness() << '\n';
+        os << (*it)->rawFitness() << " " << (*it)->transformedFitness() << '\n';
     }
     os << "***************************************" << '\n';
 

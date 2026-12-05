@@ -346,7 +346,7 @@ void GGenome::cannibalize(GGenome &cp_base) {
     cp.iv_.clear();
     cp.bv_.clear();
 
-    this->setFitness_(cp.raw_fitness_vec());
+    this->setFitness_(cp.rawFitnesses());
 }
 
 /******************************************************************************/
@@ -404,9 +404,9 @@ boost::json::object GGenome::toJSON() const {
     Json::array results;
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         const double raw_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->raw_fitness(i);
+            (dirty_flag || has_errors) ? this->getWorstCase() : this->rawFitness(i);
         const double transformed_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformed_fitness(i);
+            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformedFitness(i);
         Json::object result;
         result["result"] = transformed_fitness;
         result["rawResult"] = raw_fitness;
@@ -823,16 +823,6 @@ void GGenome::setResult(const std::size_t id, const double value) {
 
 /******************************************************************************/
 /**
- * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
- * @param id The evaluation position (fitness criterion index); defaults to 0
- * @return A (raw, transformed) fitness tuple at the requested position
- */
-std::tuple<double, double> GGenome::getFitnessTuple(const std::uint32_t id) const {
-    return std::make_tuple<double, double>(this->raw_fitness(id), this->transformed_fitness(id));
-}
-
-/******************************************************************************/
-/**
  * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
  * @param boundaries One boundary value per fitness criterion
  * @return true if every raw fitness is at least as good as its boundary, false otherwise
@@ -849,14 +839,14 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
 
     if(maxMode::MAXIMIZE == this->settings().max_mode) {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->raw_fitness(i) < boundaries.at(i)) {
+            if(this->rawFitness(i) < boundaries.at(i)) {
                 return false;
             }
         }
     }
     else {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->raw_fitness(i) > boundaries.at(i)) {
+            if(this->rawFitness(i) > boundaries.at(i)) {
                 return false;
             }
         }
@@ -899,9 +889,9 @@ bool GGenome::randomInit(ActivityMode am) {
  * @brief Returns all raw fitness results in a std::vector.
  * @return A vector of all stored raw fitness results
  */
-std::vector<double> GGenome::raw_fitness_vec_() const {
+std::vector<double> GGenome::rawFitnesses_() const {
     return std::views::iota(std::size_t{0}, this->numberOfResults()) |
-           std::views::transform([this](std::size_t const i) { return this->raw_fitness(i); }) |
+           std::views::transform([this](std::size_t const i) { return this->rawFitness(i); }) |
            std::ranges::to<std::vector<double>>();
 }
 
@@ -910,10 +900,10 @@ std::vector<double> GGenome::raw_fitness_vec_() const {
  * @brief Returns all transformed fitness results in a std::vector.
  * @return A vector of all stored transformed fitness results
  */
-std::vector<double> GGenome::transformed_fitness_vec_() const {
+std::vector<double> GGenome::transformedFitnesses_() const {
     return std::views::iota(std::size_t{0}, this->numberOfResults()) |
            std::views::transform([this](std::size_t const i) {
-               return this->transformed_fitness(i);
+               return this->transformedFitness(i);
            }) |
            std::ranges::to<std::vector<double>>();
 }
@@ -938,7 +928,7 @@ void GGenome::setAllFitnessTo(const double raw_value, const double transformed_v
 double GGenome::sumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += this->transformed_fitness(id);
+        result += this->transformedFitness(id);
     }
     return result;
 }
@@ -950,7 +940,7 @@ double GGenome::sumCombiner() const {
 double GGenome::fabsSumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += std::abs(this->transformed_fitness(id));
+        result += std::abs(this->transformedFitness(id));
     }
     return result;
 }
@@ -962,7 +952,7 @@ double GGenome::fabsSumCombiner() const {
 double GGenome::squaredSumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += Gem::Common::gsquared(this->transformed_fitness(id));
+        result += Gem::Common::gsquared(this->transformedFitness(id));
     }
     return sqrt(result);
 }
@@ -986,7 +976,7 @@ double GGenome::weighedSquaredSumCombiner(std::vector<double> const &weights) co
     double result = 0.;
     for(auto const &[id, weight] : weights | std::views::enumerate) {
         result +=
-            Gem::Common::gsquared(weight * this->transformed_fitness(static_cast<std::size_t>(id)));
+            Gem::Common::gsquared(weight * this->transformedFitness(static_cast<std::size_t>(id)));
     }
     return sqrt(result);
 }

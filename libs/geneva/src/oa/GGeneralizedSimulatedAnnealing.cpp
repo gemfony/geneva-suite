@@ -445,7 +445,7 @@ void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
  */
 // clang-format off
 //! [gsa-cycle-logic]
-std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
+Fitness GGeneralizedSimulatedAnnealing::cycleLogic_() {
     if(this->afterFirstIteration()) {
         this->applyAcceptance();
     }

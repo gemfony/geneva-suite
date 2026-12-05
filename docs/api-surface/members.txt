@@ -53,6 +53,9 @@ Gem::Geneva: public enum Gem::Common::ENUMBASETYPE validityCheckCombinerPolicy {
 Gem::Geneva: public int runOptimization(int, char**, GOptimizationProgram)
 Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
 Gem::Geneva: public typedef GProgressPlotterT<double> GProgressPlotter
+Gem::Geneva::Fitness: public bool operator==(const Fitness&) const =default
+Gem::Geneva::Fitness: public variable double raw = 0.
+Gem::Geneva::Fitness: public variable double transformed = 0.
 Gem::Geneva::GAdaptorPropertyLoggerT: base public Gem::Common::GReflectiveInterfaceT<GAdaptorPropertyLoggerT<num_type>, OA::GBasePluggableOM>
 Gem::Geneva::GAdaptorPropertyLoggerT: public GAdaptorPropertyLoggerT() =default
 Gem::Geneva::GAdaptorPropertyLoggerT: public GAdaptorPropertyLoggerT(const GAdaptorPropertyLoggerT<num_type>&) =default
@@ -570,9 +573,9 @@ Gem::Geneva::Genome::GGenome: protected setNumberOfResults (from Gem::Courtier::
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
 Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
+Gem::Geneva::Genome::GGenome: public fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public numberOfResults (from Gem::Courtier::GTypedProcessableT)
-Gem::Geneva::Genome::GGenome: public raw_fitness (from Gem::Geneva::Interface::GRateableI)
-Gem::Geneva::Genome::GGenome: public std::tuple<double, double> getFitnessTuple(std::uint32_t = 0) const
+Gem::Geneva::Genome::GGenome: public rawFitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<RangedParameter> std::vector<std::optional<Bounds<par_type>>> bounds(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameterValues(ActivityMode = ActivityMode::ALL) const
@@ -580,7 +583,7 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t cou
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(std::string_view, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
-Gem::Geneva::Genome::GGenome: public transformed_fitness (from Gem::Geneva::Interface::GRateableI)
+Gem::Geneva::Genome::GGenome: public transformedFitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GConstraint>&)
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GenomeData const&)
@@ -988,9 +991,9 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::u
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual Fitness cycleLogic_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::string getAlgorithmMnemonic_() const =0
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::tuple<double, double> cycleLogic_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void adjustPopulation_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void checkSettings_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const
@@ -1041,6 +1044,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCom
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness getBestCurrentPrimaryFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness getBestKnownPrimaryFitness() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase() =default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
@@ -1078,8 +1083,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::siz
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestCurrentPrimaryFitness() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestKnownPrimaryFitness() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getChainOffset() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStallCounter() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStartIteration() const

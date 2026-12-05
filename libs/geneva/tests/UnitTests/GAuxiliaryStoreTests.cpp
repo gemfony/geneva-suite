@@ -415,6 +415,6 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));
     CHECK(std::ranges::equal(best->internalInt32Values(), particle.internalInt32Values()));
     CHECK(std::ranges::equal(best->internalBoolValues(), particle.internalBoolValues()));
-    CHECK(traits.getPersonalBestQuality() == particle.getFitnessTuple());
+    CHECK(traits.getPersonalBestQuality() == particle.fitness());
     CHECK(&particle.getPersonalityTraits<Swarm>() == &traits); // the particle keeps its personality
 }
