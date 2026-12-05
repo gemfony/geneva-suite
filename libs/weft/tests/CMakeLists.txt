@@ -29,5 +29,6 @@
 
 ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
+ADD_SUBDIRECTORY ( Fuzz )
 
 GEM_AGGREGATE_TARGET( "tests-weft" )

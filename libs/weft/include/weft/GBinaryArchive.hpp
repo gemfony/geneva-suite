@@ -289,9 +289,18 @@ public:
 
     // --- framing hooks ----------------------------------------------------
 
+    /** @brief Enters a nested object; one nested deeper than Detail::MAX_ARCHIVE_DEPTH throws. */
     void enter_object() {
+        if(++depth_ > Detail::MAX_ARCHIVE_DEPTH) {
+            throw weft_exception(
+                weft_error_streamer() << "In GBinaryIArchive: the archive is nested deeper than "
+                                      << Detail::MAX_ARCHIVE_DEPTH << " objects (cursor at " << pos_
+                                      << "). Malformed archive." << '\n'
+            );
+        }
     }
     void leave_object() {
+        --depth_;
     }
     void member(const char * /*name*/) {
     }
@@ -347,6 +356,7 @@ private:
 
     std::string_view data_;
     std::size_t pos_ = 0;
+    std::size_t depth_ = 0; // the number of objects entered and not yet left
 };
 
 /******************************************************************************/

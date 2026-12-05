@@ -24,6 +24,7 @@
         "GEM_FORCE_CUDA":                  { "type": "BOOL",     "value": "0" },
         "HAP_RANDOM_SOURCE":               { "type": "STRING",   "value": "queue" },
         "GEM_BUILD_WITH_COVERAGE":         { "type": "BOOL",     "value": "0" },
+        "GEM_BUILD_FUZZ_TESTS":            { "type": "BOOL",     "value": "0" },
         "GEM_SANITIZER":                   { "type": "STRING",   "value": "none" },
         "CMAKE_C_COMPILER":                { "type": "STRING",   "value": "clang" },
         "CMAKE_CXX_COMPILER":              { "type": "STRING",   "value": "clang++" }

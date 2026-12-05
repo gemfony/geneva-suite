@@ -72,8 +72,11 @@ gem_weft_test(GAllocationHookTests         S  GAllocationHookTests.cpp)
 gem_weft_test(GBinaryArchiveTests          S  GBinaryArchiveTests.cpp)
 gem_weft_test(GByteOrderTests              S  GByteOrderTests.cpp)
 gem_weft_test(GArchiveCoverageTests        S  GArchiveCoverageTests.cpp)
+gem_weft_test(GArchiveMalformedInputTests  S  GArchiveMalformedInputTests.cpp)
+gem_weft_test(GArchiveTypeCatalogueTests   S  GArchiveTypeCatalogueTests.cpp)
 gem_weft_test(GJsonArchiveTests            S  GJsonArchiveTests.cpp)
 gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)
+gem_weft_test(GWeftErrorTests              S  GWeftErrorTests.cpp)
 
 # One case of the registry tests registers and reads types on several threads
 FIND_PACKAGE ( Threads REQUIRED )

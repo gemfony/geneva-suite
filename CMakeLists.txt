@@ -582,6 +582,22 @@ ELSE()
     MESSAGE(STATUS "Sanitizer: none (default)")
 ENDIF()
 
+# Fuzz tests: ON builds the libFuzzer programs of the tree (GEM_ADD_FUZZ_TEST,
+# CMakeModules/GemFuzzTest.cmake) and registers a short run of each as a test with the label "fuzz".
+# They use clang's libFuzzer and AddressSanitizer, which ThreadSanitizer does not combine with.
+option(GEM_BUILD_FUZZ_TESTS "Build the libFuzzer programs and register a short run of each as a test" OFF)
+IF(GEM_BUILD_FUZZ_TESTS)
+    IF(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        MESSAGE(FATAL_ERROR "GEM_BUILD_FUZZ_TESTS needs clang (libFuzzer); the C++ compiler is "
+            "${CMAKE_CXX_COMPILER_ID}. Choose COMPILER=\"clang\" in genevaConfig.gcfg.")
+    ENDIF()
+    IF(GEM_SANITIZER STREQUAL "thread")
+        MESSAGE(FATAL_ERROR "GEM_BUILD_FUZZ_TESTS does not combine with GEM_SANITIZER=thread: the "
+            "fuzz programs use AddressSanitizer.")
+    ENDIF()
+    MESSAGE(STATUS "Fuzz tests ENABLED (label fuzz)")
+ENDIF()
+
 ################################################################################
 # The commit of the sources (CMakeModules/GemCommit.cmake): taken here once, so that a tree that
 # does not say which commit it is does not configure, and again at every build, before the common

@@ -117,6 +117,13 @@ BUILDMQTTCONSUMER="1"
 # <build>/coverage/. Costs noticeable runtime; leave OFF for production builds.
 WITHCOVERAGE="0"
 
+# Whether to build the fuzz tests (needs COMPILER="clang", whose libFuzzer they
+# use): a libFuzzer program for the readers of weft's archives and one for the
+# messages of courtier's networked transports, each built with AddressSanitizer
+# and UndefinedBehaviorSanitizer, and a short run of each registered as a test
+# with the label "fuzz". Not with SANITIZER="thread". Off for normal builds.
+WITHFUZZTESTS="0"
+
 # Build with a code sanitizer (developer diagnostics). One of:
 #   none       (default) — no sanitizer, normal/production build
 #   thread     — ThreadSanitizer: detects data races
