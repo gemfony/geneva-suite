@@ -75,7 +75,7 @@ inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.js
 
 /******************************************************************************/
 /**
- * @brief One entry of the option -a (or of the key algorithms): an algorithm by its mnemonic, with
+ * @brief One entry of the option -a (or of the key optimization_algorithms): an algorithm by its mnemonic, with
  * the files named for it in parentheses. GOptimizer adds it as addAlgorithm(mnemonic, files) does.
  */
 struct GAlgorithmEntry {
@@ -91,7 +91,7 @@ struct GAlgorithmEntry {
  * entries separated by commas, each a mnemonic, optionally followed by files in parentheses, each
  * as name=path. Which names an algorithm takes is its factory's (GOAFactoryT::fileNames()).
  * @param value The value of -a; an empty one names no algorithm
- * @param source Where the value was given, named in a message ("-a" or "the key algorithms")
+ * @param source Where the value was given, named in a message ("-a" or "the key optimization_algorithms")
  * @return The entries, in their order
  * @throws gem_exception naming the entry: one that is not a mnemonic with optional named files in
  * parentheses (an empty entry, an unbalanced parenthesis, text after it, empty parentheses, a path
@@ -107,11 +107,12 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
- *    individual_module_path, algorithms, record_best_fitness, gpu_random_numbers) and the option --individual,
+ *    individual, optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and
+ *    the option --individual,
  *    read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, GPU marshallers)
  *    and the module of the individual; the consumer modules of GGenome (consumerModules());
- *  - the options -a, --cp_file and --gpu_random_numbers;
+ *  - the options -a, --checkpoint and --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
  *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
@@ -138,14 +139,14 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --cp_file and --gpu_random_numbers
+     * @brief -a, --checkpoint and --gpu_random_numbers
      * @param gpb The launcher's parser
      * @throws gem_exception if the module named by --individual carries no individual
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
     /**
      * @brief Random numbers and the archive check, by role; on the submitter the check of the
-     * chain (-a, the key algorithms)
+     * chain (-a, the key optimization_algorithms)
      * @param role The role of the process
      * @throws gem_exception for a malformed entry of -a
      */
@@ -153,17 +154,20 @@ public:
 
     /**
      * @brief The chain of the run, in its order (parseAlgorithmList()): the one of -a, else the
-     * one of the key algorithms
+     * one of the key optimization_algorithms
      * @return Its entries; empty if neither names one
      * @throws gem_exception for a malformed entry
      */
     [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
     /**
-     * @brief Where the chain of algorithms() was given @return "-a", "the key algorithms", or
+     * @brief Where the chain of algorithms() was given @return "-a", "the key optimization_algorithms", or
      * empty if neither names one
      */
     [[nodiscard]] std::string algorithmsSource() const;
-    /** @brief The checkpoint named with --cp_file @return Its path; not set if none is named */
+    /**
+     * @brief The checkpoint named with --checkpoint, else by the key checkpoint
+     * @return Its path; not set if none is named
+     */
     [[nodiscard]] const std::optional<std::filesystem::path> &checkpointFile() const;
     /**
      * @brief Whether only the best individuals pass from one algorithm to the next
@@ -189,13 +193,13 @@ private:
     std::uint16_t n_producer_threads_ = 0;       ///< The key n_producer_threads
     bool copy_best_individuals_only_ = true;     ///< The key copy_best_individuals_only
     bool record_best_fitness_ = false;           ///< The key record_best_fitness
-    std::optional<std::string> file_individual_; ///< The key individual_module_path
+    std::optional<std::string> file_individual_; ///< The key individual
     bool gpu_random_numbers_ = false;          ///< The key gpu_random_numbers, --gpu_random_numbers
     std::optional<std::string> cl_individual_; ///< --individual
     std::optional<std::string> cl_algorithms_; ///< -a, as given
-    std::optional<std::string> file_algorithms_;   ///< The key algorithms, as given
-    std::optional<std::filesystem::path> cp_file_; ///< --cp_file
-    LoadedModule taken_;                           ///< What the modules contributed
+    std::optional<std::string> file_algorithms_;      ///< The key optimization_algorithms, as given
+    std::optional<std::filesystem::path> checkpoint_; ///< The key checkpoint, --checkpoint
+    LoadedModule taken_;                              ///< What the modules contributed
 };
 
 /******************************************************************************/

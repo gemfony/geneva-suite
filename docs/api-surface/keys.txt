@@ -147,13 +147,14 @@ GNelderMead.json: stall_counter_threshold integer
 GNelderMead.json: termination_file null
 GNetworkedConsumer.json: give_up_window_ms integer
 GNetworkedConsumer.json: reclaim_lease_ms integer
-GOptimizer.json: algorithms null
+GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
 GOptimizer.json: copy_best_individuals_only bool
 GOptimizer.json: gpu_random_numbers bool
-GOptimizer.json: individual_module_path null
-GOptimizer.json: module_paths array
+GOptimizer.json: individual null
+GOptimizer.json: modules array
 GOptimizer.json: n_producer_threads integer
+GOptimizer.json: optimization_algorithms null
 GOptimizer.json: record_best_fitness bool
 GParameterScan.json: checkpoint.base_name string
 GParameterScan.json: checkpoint.directory string

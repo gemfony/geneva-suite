@@ -167,7 +167,7 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
         'if grep -q "does not" /tmp/cp_restore.log; then\n'
         '  echo "CHECKPOINT RESTORE REJECTED:"; tail -20 /tmp/cp_restore.log; exit 1\n'
         "fi\n"
-        'echo "checkpoint save/restore OK (cp_file accepted, restored run completed)"\n'
+        'echo "checkpoint save/restore OK (--checkpoint accepted, restored run completed)"\n'
     )
     res = ctx.exec_in_guest(["bash", "-lc", script],
                             workdir=GUEST_BUILD, timeout=1200)

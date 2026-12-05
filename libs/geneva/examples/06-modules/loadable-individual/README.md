@@ -15,7 +15,7 @@ geneva-optimize --individual /path/to/libGLoadableParaboloid.so
 ```
 
 You can also point at the module from the config file instead of the command line — set
-`individual_module_path` in `config/GOptimizer.json` (the `--individual` option overrides it).
+`individual` in `config/GOptimizer.json` (the `--individual` option overrides it).
 
 Because a Geneva server and client are the **same program** launched with different options, a networked run
 just needs the same `.so` present on every node (already there on a shared HPC filesystem; staged next to

@@ -308,7 +308,7 @@ public:
  *     process is the submitter (no role is asked for); --ignore_unknown_keys: a key of a
  *     configuration file that no parameter reads is warned about and ignored instead of ending
  *     the program (Gem::Common::GParserBuilder::setUnknownKeyIsError());
- *  2. the configuration file (keys "consumer", "module_paths", the description's);
+ *  2. the configuration file (keys "consumer", "modules", the description's);
  *  3. an early parse of --consumer, --module and the description's early options; the modules
  *     are loaded (configuration, addModulePath(), --module, the description's), each with the
  *     consumer handler and the description's handlers; then, if none of them provides the chosen
@@ -533,7 +533,7 @@ private:
     Gem::Common::GParserBuilder gpb_;       ///< The one parser of the command line and the file
     bool refresh_ = false;                  ///< --update_configs
     std::string file_consumer_;             ///< The key "consumer" of the configuration file
-    std::vector<std::string> file_modules_; ///< The key "module_paths"
+    std::vector<std::string> file_modules_; ///< The key "modules"
     std::string cl_consumer_;               ///< --consumer
     std::vector<std::string> cl_modules_;   ///< --module
     bool cl_client_ = false;                ///< --client
@@ -707,7 +707,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         [this](const std::string &c) { file_consumer_ = c; }
     ) << "The consumer used when none is given on the command line (--consumer).";
     gpb_.registerFileParameter<std::string>(
-        "module_paths",
+        "modules",
         file_modules_,
         std::vector<std::string>(),
         Gem::Common::VAR_IS_SECONDARY,

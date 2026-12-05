@@ -2,7 +2,7 @@
     "GOptimizer.json": {
         "consumer": "gpu",
         // The EA with the adaption file of this example (GImageAdaption.json, placed in config/)
-        "algorithms": "ea(adaption=config/GImageAdaption.json)"
+        "optimization_algorithms": "ea(adaption=config/GImageAdaption.json)"
     },
     "GEvolutionaryAlgorithm.json": {
         // The threads that vary the candidates while the GPU waits for them. Measured on a host with

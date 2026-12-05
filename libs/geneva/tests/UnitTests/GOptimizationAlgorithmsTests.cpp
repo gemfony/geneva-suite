@@ -1094,7 +1094,7 @@ TEST_CASE(
 
     // Job 2: a higher limit, and no checkpoints of its own
     Gem::Common::Testing::CommandLine command_line(
-        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
     );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
@@ -1223,7 +1223,7 @@ TEST_CASE(
     // per iteration
     resume_monitor_calls = 0;
     Gem::Common::Testing::CommandLine command_line(
-        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
     );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
@@ -1322,7 +1322,7 @@ TEST_CASE(
 
     // Job 2 resumes from it and runs iterations 3 and 4 again; job 1's rows of 3 and 4 are dropped
     Gem::Common::Testing::CommandLine command_line(
-        {"--consumer", "stc", "--cp_file", older_checkpoint.string()}
+        {"--consumer", "stc", "--checkpoint", older_checkpoint.string()}
     );
     {
         Gem::Geneva::GOptimizationDescription geneva;
@@ -1493,7 +1493,7 @@ TEST_CASE(
             std::string const &cp_file) {
             std::vector<std::string> args{"--consumer", "stc"};
             if(not cp_file.empty()) {
-                args.insert(args.end(), {"--cp_file", cp_file});
+                args.insert(args.end(), {"--checkpoint", cp_file});
             }
             Gem::Common::Testing::CommandLine command_line(std::move(args));
             Gem::Geneva::GOptimizationDescription geneva;
@@ -2466,7 +2466,7 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     // A program that registers its individual with GOptimizer::push_back() (instead of a content
-    // creator) and is started again with --cp_file: the checkpoint brings the whole population.
+    // creator) and is started again with --checkpoint: the checkpoint brings the whole population.
     // GOptimizer does not add its own individuals to the restored population as well, where the
     // algorithm would stop with "Size of data vector (5) should be 4".
     namespace Fs = std::filesystem;
@@ -2498,9 +2498,9 @@ TEST_CASE(
     }
     REQUIRE(not final_checkpoint.empty());
 
-    // Job 2: GOptimizer with --cp_file and an individual of its own
+    // Job 2: GOptimizer with --checkpoint and an individual of its own
     Gem::Common::Testing::CommandLine command_line(
-        {"--consumer", "stc", "--cp_file", final_checkpoint.string()}
+        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
     );
     {
         Gem::Geneva::GOptimizationDescription geneva;
@@ -6058,14 +6058,14 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     CHECK_THROWS(go.optimize()); // no individual
     CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
     CHECK(
-        GParsedDescription({"--cp_file", "some/checkpoint.json"}).geneva.checkpointFile() ==
+        GParsedDescription({"--checkpoint", "some/checkpoint.json"}).geneva.checkpointFile() ==
         "some/checkpoint.json"
     );
     Fs::remove(dir / "ea.json");
 }
 
 TEST_CASE(
-    "The key algorithms of the configuration file names the chain below -a",
+    "The key optimization_algorithms of the configuration file names the chain below -a",
     "[oa][goptimizer][config]"
 ) {
     // The chain can be kept in GOptimizer.json; precedence -a > file > code > default algorithm
@@ -6077,11 +6077,13 @@ TEST_CASE(
     const std::string file_chain = "ea(settings=" + (dir / "ea.json").string() + "),sa";
     const auto write_config = [&dir](std::string const &chain) {
         const Fs::path config = dir / "GOptimizer.json";
-        std::ofstream(config)
-            << boost::json::serialize(
-                   boost::json::object{{"algorithms", boost::json::object{{"value", chain}}}}
-               )
-            << '\n';
+        std::ofstream(config) << boost::json::serialize(
+                                     boost::json::object{
+                                         {"optimization_algorithms",
+                                          boost::json::object{{"value", chain}}}
+                                     }
+                                 )
+                              << '\n';
         return config;
     };
 
@@ -6103,7 +6105,7 @@ TEST_CASE(
         CHECK_THAT(
             lines.front(),
             ContainsSubstring(
-                "the key algorithms names the chain of this run (ea(settings=" +
+                "the key optimization_algorithms names the chain of this run (ea(settings=" +
                 (dir / "ea.json").string() +
                 "), sa); it replaces the algorithms set in code: sa, "
                 "the default algorithm nm"
@@ -6120,20 +6122,20 @@ TEST_CASE(
 
     SECTION("null names no chain: the one in code runs; an empty string is refused") {
         const std::filesystem::path config = dir / "GOptimizer.json";
-        std::ofstream(config) << R"({ "algorithms": { "value": null } })" << '\n';
+        std::ofstream(config) << R"({ "optimization_algorithms": { "value": null } })" << '\n';
         const GParsedDescription parsed({}, config);
         CHECK(parsed.geneva.algorithms().empty());
         CHECK(parsed.geneva.algorithmsSource().empty());
         CHECK_THROWS_WITH(
             GParsedDescription({}, write_config("")),
-            ContainsSubstring("\"algorithms\" is the empty string")
+            ContainsSubstring("\"optimization_algorithms\" is the empty string")
         );
     }
 
-    SECTION("--cp_file and -a refuse an empty value") {
+    SECTION("--checkpoint and -a refuse an empty value") {
         CHECK_THROWS_WITH(
-            GParsedDescription({"--cp_file", ""}),
-            ContainsSubstring("--cp_file was given an empty value")
+            GParsedDescription({"--checkpoint", ""}),
+            ContainsSubstring("--checkpoint was given an empty value")
         );
         CHECK_THROWS_WITH(
             GParsedDescription({"-a", ""}),
@@ -6141,12 +6143,33 @@ TEST_CASE(
         );
     }
 
+    SECTION("the key checkpoint names the checkpoint to resume from; --checkpoint wins") {
+        const std::filesystem::path config = dir / "GOptimizer.json";
+        std::ofstream(config) << R"({ "checkpoint": { "value": "from/file.json" } })" << '\n';
+        CHECK(GParsedDescription({}, config).geneva.checkpointFile() == "from/file.json");
+        CHECK(
+            GParsedDescription({"-f", "from/option.json"}, config).geneva.checkpointFile() ==
+            "from/option.json"
+        );
+    }
+
+    SECTION("an old key of the file is refused") {
+        const std::filesystem::path config = dir / "GOptimizer.json";
+        for(std::string const old_key : {"algorithms", "individual_module_path"}) {
+            std::ofstream(config) << "{ \"" << old_key << "\": { \"value\": null } }\n";
+            CHECK_THROWS_WITH(
+                GParsedDescription({}, config),
+                ContainsSubstring("the unknown key \"" + old_key + "\"")
+            );
+        }
+    }
+
     SECTION("the same checks and messages as -a, naming the key") {
         const GParsedDescription parsed({}, write_config("ea,foo"));
         CHECK_THROWS_WITH(
             parsed.geneva.algorithms(),
             ContainsSubstring(
-                "the key algorithms \"ea,foo\": the entry \"foo\" names no available "
+                "the key optimization_algorithms \"ea,foo\": the entry \"foo\" names no available "
                 "algorithm"
             )
         );
@@ -7023,7 +7046,7 @@ TEST_CASE(
     const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
         std::vector<std::string> args{"--consumer", "stc"};
         if(not cp_file.empty()) {
-            args.insert(args.end(), {"--cp_file", cp_file});
+            args.insert(args.end(), {"--checkpoint", cp_file});
         }
         Gem::Common::Testing::CommandLine command_line(std::move(args));
         Gem::Geneva::GOptimizationDescription geneva;

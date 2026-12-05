@@ -89,7 +89,7 @@ GEM_TEST_SIZE(GMetaOptimizerBestTitle S)
 
 # A meta-run is a batch job like any other: job 1 ends by its iteration limit (limit) or on the batch
 # warning SIGUSR1 (an interrupted meta-iteration is dropped, the final checkpoint holds the state
-# before it), job 2 goes on from the final checkpoint with --cp_file (checkpointRestart.sh says what it
+# before it), job 2 goes on from the final checkpoint with --checkpoint (checkpointRestart.sh says what it
 # requires). The meta level is the program's default algorithm, built from the configured EA, so the
 # script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
 SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )

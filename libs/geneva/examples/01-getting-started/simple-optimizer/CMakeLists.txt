@@ -124,7 +124,7 @@ FOREACH ( _signal IN ITEMS USR1 HUP )
 ENDFOREACH ()
 
 # A run of every algorithm is resumed from its checkpoint, as a batch job is started again: job 1
-# ends by its iteration limit, job 2 starts with --cp_file from job 1's final checkpoint and goes on
+# ends by its iteration limit, job 2 starts with --checkpoint from job 1's final checkpoint and goes on
 # (checkpointRestart.sh says what it requires), once with checkpoints in the format json and once in
 # binary; about 0.3 s per algorithm in a Debug build, so size S. Each entry of the list is
 # <mnemonic>:<class_name> -- the algorithm's configuration file is config/<class_name>.json;

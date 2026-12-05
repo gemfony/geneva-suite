@@ -288,6 +288,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
+- **An option and the key of the same setting have one name** (a breaking change for
+  configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
+  `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and
+  `algorithms` is `optimization_algorithms` (`--optimization_algorithms`, `-a`); `--cp_file` is
+  `--checkpoint` (`-f`), and the new key `checkpoint` (null: none) names the checkpoint to resume from
+  in the file, the option winning over it. An old key or option is refused, naming the nearest
+  known one.
 - **The checkpoint keys of an algorithm form one group** (a breaking change for configuration files):
   `"checkpoint": {"interval", "directory", "base_name", "overwrite", "format"}` replaces `cp_interval`,
   `checkpoint_location.cp_directory`, `checkpoint_location.cp_base_name`, `cp_overwrite` and

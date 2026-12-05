@@ -105,7 +105,7 @@ ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
 	--module $<TARGET_FILE:GImageIndividual> )
 # The adaption file joins the materialized configuration (after it, as POST_BUILD steps run in
-# order), so that the key algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
+# order), so that the key optimization_algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
 # the meta-optimization's sub-runs get it with the other files
 ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
