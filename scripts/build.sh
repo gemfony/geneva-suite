@@ -311,6 +311,7 @@ _check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
 _check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
 _check_bool FORCECUDA        "${FORCECUDA}"
 _check_bool WITHCOVERAGE     "${WITHCOVERAGE}"
+_check_bool WITHFUZZTESTS    "${WITHFUZZTESTS}"
 
 case "${RANDOMSOURCE}" in
 	queue|local|staged|quarantine) ;;
@@ -416,6 +417,7 @@ _print_preset() {
 	_preset_add "GEM_FORCE_CUDA"               "BOOL"   "${FORCECUDA}"
 	_preset_add "HAP_RANDOM_SOURCE"            "STRING" "${RANDOMSOURCE}"
 	_preset_add "GEM_BUILD_WITH_COVERAGE"      "BOOL"   "${WITHCOVERAGE}"
+	_preset_add "GEM_BUILD_FUZZ_TESTS"         "BOOL"   "${WITHFUZZTESTS}"
 	_preset_add "GEM_SANITIZER"                "STRING" "${SANITIZER}"
 	[ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CMAKE_CUDA_COMPILER" "FILEPATH" "${CUDA_NVCC}"
 	[ -n "${CUDA_ROOT}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CUDAToolkit_ROOT"   "PATH"     "${CUDA_ROOT}"
@@ -497,6 +499,7 @@ cmake_args+=(
 	"-DGEM_FORCE_CUDA=${FORCECUDA}"
 	"-DHAP_RANDOM_SOURCE=${RANDOMSOURCE}"
 	"-DGEM_BUILD_WITH_COVERAGE=${WITHCOVERAGE}"
+	"-DGEM_BUILD_FUZZ_TESTS=${WITHFUZZTESTS}"
 	"-DGEM_SANITIZER=${SANITIZER}"
 )
 [ -n "${MPIROOT}" ]          && cmake_args+=("-DMPI_HOME=${MPIROOT}")
