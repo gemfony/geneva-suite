@@ -88,7 +88,7 @@ public:
                     .name = "GWebsocketClientT<> client",
                     .mode = config.serializationMode,
                     .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = config.pingInterval
+                    .pingInterval = config.pingInterval.value
                 }
             ),
             GPeerClientOptions{
@@ -96,8 +96,8 @@ public:
                 .mode = config.serializationMode,
                 .prefetchDepth = config.clientPrefetchDepth,
                 .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit,
-                .reconnectLimit = config.clientReconnectLimit
+                .firstContactLimit = config.clientFirstContactLimit.value,
+                .reconnectLimit = config.clientReconnectLimit.value
             }
         ) { /* nothing */
     }

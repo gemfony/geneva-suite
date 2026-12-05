@@ -88,10 +88,10 @@ TEST_CASE("The library individuals' Configs round-trip through their files", "[g
     }
     {
         Individuals::GExternalEvaluatorIndividual::Config c;
-        c.evaluation_time_limit = std::chrono::seconds(90);
+        c.evaluation_time_limit.value = std::chrono::seconds(90);
         c.program_name = "./other.py";
         const auto r = roundTrip("external", c);
-        CHECK(r.evaluation_time_limit == std::chrono::seconds(90));
+        CHECK(r.evaluation_time_limit.value == std::chrono::seconds(90));
         CHECK(r.program_name == "./other.py");
     }
     {

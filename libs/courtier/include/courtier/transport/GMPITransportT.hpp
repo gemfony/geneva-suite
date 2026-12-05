@@ -102,7 +102,7 @@ public:
                 .mode = config.serializationMode,
                 .prefetchDepth = config.clientPrefetchDepth,
                 .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit
+                .firstContactLimit = config.clientFirstContactLimit.value
             }
         ) { /* nothing */
     }

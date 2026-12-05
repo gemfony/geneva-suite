@@ -168,10 +168,12 @@ public:
         double upper_rand_sleep_boundary = 1.; ///< Upper boundary for random sleeps (seconds)
         std::filesystem::path result_file = "fullResults.C"; ///< File for the full results
         std::filesystem::path short_result_file =
-            "shortDelayResults.txt";               ///< File for the short results
-        std::uint32_t n_measurements = 10;         ///< Number of measurements per delay
-        std::uint32_t inter_measurement_delay = 1; ///< Seconds to wait between two measurements
-        bool may_crash = false;                    ///< Whether the fitness function may throw
+            "shortDelayResults.txt";       ///< File for the short results
+        std::uint32_t n_measurements = 10; ///< Number of measurements per delay
+        Gem::Common::GHmsDuration inter_measurement_delay{
+            std::chrono::seconds(1)
+        }; ///< The wait between two measurements
+        bool may_crash = false;           ///< Whether the fitness function may throw
         double throw_probability = 0.001; ///< Likelihood of a throw from the fitness function
 
         /**
@@ -224,7 +226,7 @@ public:
                 setting(
                     "inter_measurement_delay",
                     &Config::inter_measurement_delay,
-                    "The amount of seconds to wait between two measurements"
+                    "The wait between two measurements, as hh:mm:ss, mm:ss or seconds"
                 ),
                 Gem::Common::settingGroup(
                     "throw_behaviour",

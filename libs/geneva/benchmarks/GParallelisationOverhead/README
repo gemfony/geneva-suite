@@ -30,7 +30,7 @@ launcher, which every program on it has) the server waits, before its first
 (unmeasured) run, until its consumer reports N connected clients, so that the
 measurement starts when all clients run, not when the server starts; it prints
 how long it waited, and ends with an error if fewer than N have come within
---client_wait_limit seconds (600 by default). A consumer that cannot tell how
+--client_wait_limit (hh:mm:ss, mm:ss or seconds; 600 s by default). A consumer that cannot tell how
 many clients it has is not waited for; the log says so. A consumer without
 clients (stc, the default) refuses the option. The reference and the measurement must use the same
 config/GEvolutionaryAlgorithm.json. The two halves run in separate processes:

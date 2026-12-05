@@ -96,7 +96,7 @@ using IndividualFactory =
 struct Schedule {
     std::vector<std::chrono::duration<double>> delays; ///< The evaluation times, one after another
     std::uint32_t n_measurements = 1;                  ///< Measurements per evaluation time
-    std::uint32_t inter_measurement_delay = 1;         ///< Seconds to wait after an evaluation time
+    std::chrono::seconds inter_measurement_delay{1};   ///< The wait after an evaluation time
 };
 
 /******************************************************************************/
@@ -198,7 +198,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
             reference_times.emplace_back(delay.count(), duration.count());
         }
         // Wait for late arrivals
-        std::this_thread::sleep_for(std::chrono::seconds(schedule.inter_measurement_delay));
+        std::this_thread::sleep_for(schedule.inter_measurement_delay);
         iter++;
     }
 
@@ -278,7 +278,7 @@ inline Timings measureParallel(
         parallel_times.emplace_back(delay.count(), 0., mean, sigma);
 
         // Wait for late arrivals
-        std::this_thread::sleep_for(std::chrono::seconds(schedule.inter_measurement_delay));
+        std::this_thread::sleep_for(schedule.inter_measurement_delay);
         iter++;
     }
 

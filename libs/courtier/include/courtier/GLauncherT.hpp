@@ -91,7 +91,7 @@ namespace Gem::Courtier {
 void claimItemType(const std::type_info &item_type);
 
 /// How long the submitter waits at most for the clients of --wait_for_clients (--client_wait_limit)
-inline constexpr std::size_t GDEFAULTCLIENTWAITLIMIT = 600;
+inline constexpr std::chrono::seconds GDEFAULTCLIENTWAITLIMIT{600};
 /// How often the submitter asks its consumer how many clients are connected, while it waits
 inline constexpr std::chrono::milliseconds GCLIENTGATEPOLL{100};
 
@@ -539,12 +539,14 @@ private:
     bool cl_client_ = false;                ///< --client
     bool cl_update_configs_ = false;      ///< --update_configs (read by configEmissionRequested())
     bool cl_ignore_unknown_keys_ = false; ///< --ignore_unknown_keys (read by commandLineHasFlag())
-    std::string cl_max_client_duration_;  ///< --max_client_duration
-    std::size_t cl_wait_for_clients_ = 0; ///< --wait_for_clients
-    std::size_t cl_client_wait_limit_ = GDEFAULTCLIENTWAITLIMIT; ///< --client_wait_limit
-    std::string cl_record_dir_;                                  ///< --record_dir
-    std::string mnemonic_;                                       ///< The chosen consumer
-    processRole role_ = processRole::SUBMITTER;                  ///< The role of this process
+    Gem::Common::GHmsDuration cl_max_client_duration_; ///< --max_client_duration
+    std::size_t cl_wait_for_clients_ = 0;              ///< --wait_for_clients
+    Gem::Common::GHmsDuration cl_client_wait_limit_{
+        GDEFAULTCLIENTWAITLIMIT
+    }; ///< --client_wait_limit
+    std::string cl_record_dir_;                 ///< --record_dir
+    std::string mnemonic_;                      ///< The chosen consumer
+    processRole role_ = processRole::SUBMITTER; ///< The role of this process
 };
 
 /******************************************************************************/
@@ -585,11 +587,13 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
         "Run as a client of a networked consumer. The MPI consumer ignores it: the role of a "
         "process follows its rank"
     );
-    gpb_.registerCLParameter<std::string>(
+    gpb_.registerCLParameter<Gem::Common::GHmsDuration>(
         "max_client_duration",
         cl_max_client_duration_,
-        std::string("00:00:00"),
-        R"(The maximum run time of a client, as "hh:mm:ss"; "00:00:00": no limit)"
+        Gem::Common::GHmsDuration{},
+        "0: none. The maximum run time of a client, as hh:mm:ss, mm:ss or seconds",
+        Gem::Common::GCL_IMPLICIT_NOT_ALLOWED,
+        Gem::Common::GHmsDuration{}
     );
     gpb_.registerCLParameter<std::size_t>(
         "wait_for_clients",
@@ -602,12 +606,14 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
         "for its old connection too until then. A consumer that cannot tell how many clients it "
         "has is not waited for; the output says so. Refused for a consumer without clients"
     );
-    gpb_.registerCLParameter<std::size_t>(
+    gpb_.registerCLParameter<Gem::Common::GHmsDuration>(
         "client_wait_limit",
         cl_client_wait_limit_,
-        GDEFAULTCLIENTWAITLIMIT,
-        "Seconds the submitter waits for the clients of --wait_for_clients; the program ends with "
-        "an error if fewer have connected by then"
+        Gem::Common::GHmsDuration{GDEFAULTCLIENTWAITLIMIT},
+        "How long the submitter waits for the clients of --wait_for_clients, as hh:mm:ss, mm:ss or "
+        "seconds; the program ends with an error if fewer have connected by then",
+        Gem::Common::GCL_IMPLICIT_NOT_ALLOWED,
+        Gem::Common::GHmsDuration{}
     );
     gpb_.registerCLParameter<std::string>(
         "record_dir",
@@ -817,7 +823,7 @@ int GLauncherT<processable_type>::runClient_(
     }
     client->setMaxTime(
         gpb_.givenExplicitly("max_client_duration") || not max_client_time_
-            ? Gem::Common::duration_from_string(cl_max_client_duration_)
+            ? std::chrono::duration<double>(cl_max_client_duration_.value)
             : *max_client_time_
     );
     client->run();
@@ -920,8 +926,7 @@ bool GLauncherT<processable_type>::waitForClients_(
                   << std::flush;
         return true;
     }
-    std::cout << "Waiting for " << wanted << " clients (at most " << cl_client_wait_limit_
-              << " s)\n"
+    std::cout << "Waiting for " << wanted << " clients (at most " << cl_client_wait_limit_ << ")\n"
               << std::flush;
     while(*connected < wanted) {
         if(Gem::Common::stopRequested()) {
@@ -930,11 +935,11 @@ bool GLauncherT<processable_type>::waitForClients_(
                       << std::flush;
             return false;
         }
-        if(waiting.elapsed() >= std::chrono::seconds(cl_client_wait_limit_)) {
+        if(waiting.elapsed() >= cl_client_wait_limit_.value) {
             throw refusal_(
                 "only " + std::to_string(*connected) + " of " + std::to_string(wanted) +
-                " clients connected within the limit of " + std::to_string(cl_client_wait_limit_) +
-                " s (--client_wait_limit)"
+                " clients connected within the limit of " +
+                std::to_string(cl_client_wait_limit_.value.count()) + " s (--client_wait_limit)"
             );
         }
         std::this_thread::sleep_for(GCLIENTGATEPOLL);

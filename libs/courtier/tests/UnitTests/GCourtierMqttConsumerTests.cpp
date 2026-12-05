@@ -85,7 +85,7 @@ GMqttConsumerConfig testConfig() {
         .port = options.port,
         .topic = options.topic,
         .nThreads = 2,
-        .pingInterval = std::chrono::seconds(1)
+        .pingInterval = {std::chrono::seconds(1)}
     };
 }
 

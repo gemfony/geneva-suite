@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
              const auto to_schedule = [](const Individuals::GDelayIndividual::Config &c) {
                  SpeedupMeasurement::Schedule schedule{
                      .n_measurements = c.n_measurements,
-                     .inter_measurement_delay = c.inter_measurement_delay
+                     .inter_measurement_delay = c.inter_measurement_delay.value
                  };
                  for(const auto &delay : Individuals::GDelayIndividual::parseSleepTimes(c)) {
                      schedule.delays.push_back(Individuals::GDelayIndividual::tupleToTime(delay));

@@ -288,6 +288,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
+- **A time is written as hh:mm:ss, mm:ss or seconds wherever it is configured** (a `GHmsDuration`;
+  "600", "10:00" and "00:10:00" are the same): the consumers' ping interval, first-contact limit and
+  reconnect limit (members `pingInterval`, `clientFirstContactLimit`, `clientReconnectLimit` are
+  `Gem::Common::GHmsDuration`), `--client_wait_limit` and `--max_client_duration` of the launcher, the
+  external evaluator's `evaluation_time_limit` and the `inter_measurement_delay` of GDelayIndividual
+  and the sub-client benchmark. A plain number of seconds is read as before; `--help` shows the
+  defaults as hh:mm:ss.
 - **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
   (EA, SA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
   (the members follow), the meta-optimizer's keys of the EA's knobs spell `adaption_probability`
