@@ -312,10 +312,12 @@ The suite runs in parallel; give CTest as many jobs as you have cores:
 
 ctest -j$(nproc)
 
-Every test is always registered; none is hidden behind a switch. What decides
-whether a given run includes a test is its SIZE -- one label per test, chosen
-from its measured runtime (with the one exception named below), so the choice
-is made when the tests are run rather than when the tree is configured:
+Every test is always registered; none is hidden behind a switch, except the
+short runs of the libFuzzer programs, which need a clang build with
+WITHFUZZTESTS (scripts/README). What decides whether a given run includes a
+test is its SIZE -- one label per test, chosen from its measured runtime (with
+the one exception named below), so the choice is made when the tests are run
+rather than when the tree is configured:
 
   S    under 1 second
   M    1 to 10 seconds
@@ -335,8 +337,9 @@ decide whether a test runs: the owner -- the library a test belongs to (common,
 hap, weft, dietrich, courtier, geneva), or "conventions", "install" or
 "harness" for a test of the tree as a whole; every test carries one, and the
 test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/examples/,
-and "benchmark" for the runs of the programs whose whole purpose is a
-convergence- or throughput-scale measurement and for the checks of their tools.
+"benchmark" for the runs of the programs whose whole purpose is a
+convergence- or throughput-scale measurement and for the checks of their tools,
+and "fuzz" for the short runs of the libFuzzer programs.
 The longest of them (GParallelisationOverhead with its reference run and, in a
 GPU-consumer build, GCUDAOptBenchmark) are XL, but it
 is their size that keeps them out of a commit gate, not their name -- a

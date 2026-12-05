@@ -31,6 +31,7 @@
 ADD_SUBDIRECTORY ( support )
 ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
+ADD_SUBDIRECTORY ( Fuzz )
 ADD_SUBDIRECTORY ( ManualTests )
 
 # courtier builds on common only: neither the library nor courtier's MPI library needs a library of

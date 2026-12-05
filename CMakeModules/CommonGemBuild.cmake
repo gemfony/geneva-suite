@@ -356,6 +356,11 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemMpiTest.cmake)
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemCompileFailTest.cmake)
 
 ###############################################################################
+# The registration of a libFuzzer program and a short run of it (GEM_ADD_FUZZ_TEST). In-tree only,
+# like the size labels.
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemFuzzTest.cmake)
+
+###############################################################################
 # The check that a library's programs link only the library's own closure
 # (gem_check_link_closure). In-tree only, like the size labels.
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLinkClosure.cmake)
