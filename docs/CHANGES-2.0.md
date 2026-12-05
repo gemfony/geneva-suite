@@ -363,7 +363,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
   the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
   well, its help shows the default by name and lists the names. A program's own enumeration in a
-  configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
+  configuration file or on the command line needs a name table (`gem_enum_names()`, see
   `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
   `Gem::Common::serializationModeChoices()` (the generic `enumNameList<E>()` gives the names) and
   `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
@@ -1401,16 +1401,16 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 - **A custom optimization algorithm no longer has to override `actOnStalls_()`.** The
   hook now has an empty default on `GOptimizationAlgorithmBase`; override it only when
   the algorithm actually reacts to a stall (as the parent-child EA base does).
-- **Geneva's enums stream through one shared, opt-in operator template**
-  (`Gem::Common::numeric_enum_values_v` in `GCommonEnums.hpp`) instead of per-enum
-  hand-written `operator<<`/`operator>>` pairs. The textual form (the underlying
-  number) is unchanged, so configuration files and archives are unaffected; only code
-  that took the address of one of the old operator functions needs adjusting. A
-  user-defined enum opts into the same machinery by specializing `numeric_enum_values_v`
-  with the list of its values (`numeric_enum_range<FIRST, LAST>()` for a contiguous enum);
-  the reader fails on a number that is none of them.
-- **The names of an enum's values are written once, in a table next to the enum**
-  (`Gem::Common::enum_names_v` in `GCommonEnums.hpp`), and read by `enumName(value)` and
+- **Geneva's enums stream through one shared operator template** (`GCommonEnums.hpp`)
+  instead of per-enum hand-written `operator<<`/`operator>>` pairs. The textual form (the
+  underlying number) is unchanged, so configuration files and archives are unaffected; only
+  code that took the address of one of the old operator functions needs adjusting. Every enum
+  with a name table (below) streams this way; its values are those of the table, and the
+  reader fails on a number that is none of them. courtier's own `operator>>` for
+  `processingStatus`, which took any number, is gone.
+- **The names of an enum's values are written once, in a table next to the enum**: a
+  `constexpr` function `gem_enum_names(E)` in the enum's own namespace, found by
+  argument-dependent lookup (`GCommonEnums.hpp`), read by `enumName(value)` and
   `enumFromName<E>(text)`; the per-enum functions that spelled the names out again are gone.
   The printed names are unchanged. Removed: `Gem::Common::serModeToString()`,
   `Gem::Common::Record::to_string(columnType)`, courtier's `psToStr()`, `fkToStr()` and
@@ -1418,8 +1418,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   and the meta-optimizer's protected `getClearTextMOT()` -- call `Gem::Common::enumName()`
   instead. A number cast to an
   enum that is none of its values prints as `<invalid value N>`. A user-defined enum gets names
-  by specializing `enum_names_v` with its value/name pairs; where it also lists its values in
-  `numeric_enum_values_v`, a table that misses one does not compile. A test pins the names with
+  by a `gem_enum_names()` that returns its value/name pairs; a table that names a value or uses a
+  name twice does not compile. The table is the enum's value range: the separate value list
+  `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
 - **dietrich: `project<I>()`/`projectX..W()` on a non-all-double collector is now a
   compile-time error** (it used to compile and throw at run time), and the projections
@@ -2103,6 +2104,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `individualManifest<Factory, "./config/MyProblem.json", "MyProblem">()` | `individualManifest<Factory>()`: file and module name from the `class_name`; both may still be given |
   | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
+  | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
 
 ## 8. Checkpointing
 

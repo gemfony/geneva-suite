@@ -83,9 +83,8 @@ class GOptimizer; // a friend of the algorithm base (checkpointFits(), the popul
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-// Re-export the shared numeric enum stream operators (see numeric_enum_values_v in
-// GCommonEnums.hpp) into this namespace, so that argument-dependent lookup
-// finds them for the algorithm-specific enums (e.g. the CGD gradientMethod).
+// Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
+// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD gradientMethod).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 

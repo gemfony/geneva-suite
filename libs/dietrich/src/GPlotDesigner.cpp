@@ -97,8 +97,9 @@ using namespace Gem::Common;
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-// The plotting enums' stream operators are supplied by the shared
-// numeric_enum_values_v machinery declared in GCommonEnums.hpp / GPlotEnums.hpp.
+// The plotting enums' stream operators are supplied by the shared machinery
+// declared in GCommonEnums.hpp, which takes their values from their name tables
+// in GPlotEnums.hpp.
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

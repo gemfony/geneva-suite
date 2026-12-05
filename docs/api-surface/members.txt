@@ -1,5 +1,4 @@
 Gem::Common: public template<typename T> member_t<T> make_member(const char*, T&)
-Gem::Common: public template<typename enum_type> variable auto enum_names_v = std::array<std::pair<enum_type, std::string_view>, 0>{}
 Gem::Common: public template<typename first_type, typename second_type> GSettingPairT<first_type, second_type> settingPair(std::string, first_type, second_type)
 Gem::Common: public template<typename struct_type, typename value_type> GSettingT<struct_type, value_type> setting(std::string, value_type struct_type::*, std::string)
 Gem::Common: public variable GNumberOrAuto automatic {}

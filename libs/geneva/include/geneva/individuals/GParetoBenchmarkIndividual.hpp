@@ -77,25 +77,14 @@ enum class paretoBenchmark : Gem::Common::ENUMBASETYPE {
     DTLZ2 = 2
 };
 
-} /* namespace Gem::Geneva::Individuals */
-
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::paretoBenchmark> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::paretoBenchmark::ZDT1,
-        Gem::Geneva::Individuals::paretoBenchmark::DTLZ2>();
-/** @brief The names of the multi-criterion benchmark problems (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::paretoBenchmark> =
-    std::to_array<std::pair<Gem::Geneva::Individuals::paretoBenchmark, std::string_view>>(
-        {{Gem::Geneva::Individuals::paretoBenchmark::ZDT1, "ZDT1"},
-         {Gem::Geneva::Individuals::paretoBenchmark::ZDT2, "ZDT2"},
-         {Gem::Geneva::Individuals::paretoBenchmark::DTLZ2, "DTLZ2"}}
+/** @brief The names of the multi-criterion benchmark problems */
+constexpr auto gem_enum_names(paretoBenchmark) {
+    return std::to_array<std::pair<paretoBenchmark, std::string_view>>(
+        {{paretoBenchmark::ZDT1, "ZDT1"},
+         {paretoBenchmark::ZDT2, "ZDT2"},
+         {paretoBenchmark::DTLZ2, "DTLZ2"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Geneva::Individuals {
+}
 
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;

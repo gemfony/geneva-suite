@@ -1427,7 +1427,7 @@ TEST_CASE(
 }
 
 // ============================================================================
-// The names of geneva's enums (enum_names_v): every name is pinned, as reports and benchmark
+// The names of geneva's enums (gem_enum_names()): every name is pinned, as reports and benchmark
 // configurations quote them, and each name leads back to its value.
 // ============================================================================
 

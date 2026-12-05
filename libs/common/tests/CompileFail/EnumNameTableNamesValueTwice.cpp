@@ -40,9 +40,8 @@ enum class Shape {
     SQUARE
 };
 
-template <>
-inline constexpr auto Gem::Common::enum_names_v<Shape> =
-    std::to_array<std::pair<Shape, std::string_view>>({
+constexpr auto gem_enum_names(Shape) {
+    return std::to_array<std::pair<Shape, std::string_view>>({
         {Shape::ROUND, "ROUND"},
 #ifdef GEM_COMPILE_FAIL_CONTROL
         {Shape::SQUARE, "SQUARE"},
@@ -50,6 +49,7 @@ inline constexpr auto Gem::Common::enum_names_v<Shape> =
         {Shape::ROUND, "SQUARE"},
 #endif
     });
+}
 
 int main() {
     return Gem::Common::enumName(Shape::SQUARE).empty() ? 1 : 0;

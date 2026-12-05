@@ -83,16 +83,15 @@ enum class BenchFn : int {
     ROSENBROCK = 2
 };
 
-} // namespace
+constexpr auto gem_enum_names(BenchFn) {
+    return std::to_array<std::pair<BenchFn, std::string_view>>(
+        {{BenchFn::SPHERE, "Sphere"},
+         {BenchFn::RASTRIGIN, "Rastrigin"},
+         {BenchFn::ROSENBROCK, "Rosenbrock"}}
+    );
+}
 
-namespace Gem::Common {
-template <>
-inline constexpr auto enum_names_v<BenchFn> = std::to_array<std::pair<BenchFn, std::string_view>>(
-    {{BenchFn::SPHERE, "Sphere"},
-     {BenchFn::RASTRIGIN, "Rastrigin"},
-     {BenchFn::ROSENBROCK, "Rosenbrock"}}
-);
-} /* namespace Gem::Common */
+} // namespace
 
 namespace {
 

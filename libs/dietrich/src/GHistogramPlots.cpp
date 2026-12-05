@@ -332,7 +332,7 @@ GHistogram2D::GHistogram2D(const std::size_t &n_bins_x, const std::size_t &n_bin
 
 /******************************************************************************/
 /**
- * The 2-d drawing option whose ROOT draw option is @p name: the inverse of its name (enum_names_v), for a
+ * The 2-d drawing option whose ROOT draw option is @p name: the inverse of its name (gem_enum_names()), for a
  * plot spec that reports a set2DOpt() choice as its drawing arguments.
  *
  * @param name A ROOT draw option

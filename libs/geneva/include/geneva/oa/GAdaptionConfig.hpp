@@ -119,35 +119,22 @@ enum class stepControl : std::uint8_t {
     CSA = 3
 };
 
-// Numeric streaming opt-in for stepControl; must precede its first streaming
-// use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Gem::Geneva::OptimizationAlgorithms */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms::stepControl> =
-    numeric_enum_range<
-        Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT,
-        Gem::Geneva::OptimizationAlgorithms::stepControl::CSA>();
-
 /**
- * @brief The names of the step-size controls, as a configuration file holds them (see
- * enum_names_v in GCommonEnums.hpp)
+ * @brief The names of the step-size controls, as a configuration file holds them
  */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::stepControl> =
-    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::stepControl, std::string_view>>(
-        {{Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT, "SELF_ADAPT"},
-         {Gem::Geneva::OptimizationAlgorithms::stepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
-         {Gem::Geneva::OptimizationAlgorithms::stepControl::ONE_FIFTH, "ONE_FIFTH"},
-         {Gem::Geneva::OptimizationAlgorithms::stepControl::CSA, "CSA"}}
+constexpr auto gem_enum_names(stepControl) {
+    return std::to_array<std::pair<stepControl, std::string_view>>(
+        {{stepControl::SELF_ADAPT, "SELF_ADAPT"},
+         {stepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
+         {stepControl::ONE_FIFTH, "ONE_FIFTH"},
+         {stepControl::CSA, "CSA"}}
     );
-} /* namespace Gem::Common */
-namespace Gem::Geneva::OptimizationAlgorithms {
+}
 
-// stepControl streams as its integer code through the shared numeric_enum_values_v
-// machinery of GCommonEnums.hpp (marker specialization at the end of this
-// header). Re-export the operators so ADL finds them in this namespace even
-// when this header is included on its own.
+// stepControl streams as its integer code through the shared machinery of
+// GCommonEnums.hpp (its values are those of its name table). Re-export the
+// operators so ADL finds them in this namespace even when this header is
+// included on its own.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 

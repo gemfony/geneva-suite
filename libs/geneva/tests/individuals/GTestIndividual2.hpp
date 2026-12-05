@@ -70,17 +70,16 @@ enum class PERFOBJECTTYPE : Gem::Common::ENUMBASETYPE {
     PERFGCONSTRAINEDDOUBLECOLLECTION = 4
 };
 
-// Numeric streaming opt-in for PERFOBJECTTYPE; must precede its first streaming
-// use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::PERFOBJECTTYPE> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::PERFOBJECTTYPE::PERFGDOUBLEOBJECT,
-        Gem::Geneva::Individuals::PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLECOLLECTION>();
-} /* namespace Gem::Common */
-namespace Gem::Geneva::Individuals {
+constexpr auto gem_enum_names(PERFOBJECTTYPE) {
+    return std::to_array<std::pair<PERFOBJECTTYPE, std::string_view>>(
+        {{PERFOBJECTTYPE::PERFGDOUBLEOBJECT, "PERFGDOUBLEOBJECT"},
+         {PERFOBJECTTYPE::PERFGCONSTRDOUBLEOBJECT, "PERFGCONSTRDOUBLEOBJECT"},
+         {PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION,
+          "PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION"},
+         {PERFOBJECTTYPE::PERFGDOUBLECOLLECTION, "PERFGDOUBLECOLLECTION"},
+         {PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLECOLLECTION, "PERFGCONSTRAINEDDOUBLECOLLECTION"}}
+    );
+}
 
 const PERFOBJECTTYPE POTMIN = PERFOBJECTTYPE::PERFGDOUBLEOBJECT;
 const PERFOBJECTTYPE POTMAX = PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION;
@@ -88,8 +87,8 @@ constexpr std::size_t NPERFOBJECTTYPES = 5;
 
 /******************************************************************************/
 // PERFOBJECTTYPE streams as its underlying numeric value through the shared
-// machinery in GCommonEnums.hpp (marker specialization at the end of this
-// header). Re-export the operators so ADL finds them in this namespace.
+// machinery in GCommonEnums.hpp (its values are those of its name table).
+// Re-export the operators so ADL finds them in this namespace.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 

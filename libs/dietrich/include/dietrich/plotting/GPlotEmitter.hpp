@@ -57,22 +57,16 @@ enum class plotBackend {
     DATA    ///< Emit the raw series data (NOT a rendered plot); CSV text or a numpy .npz archive
 };
 
-} /* namespace Gem::Dietrich */
-
-namespace Gem::Common {
-/** @brief The names of the backends (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::plotBackend> =
-    std::to_array<std::pair<Gem::Dietrich::plotBackend, std::string_view>>(
-        {{Gem::Dietrich::plotBackend::ROOT, "root"},
-         {Gem::Dietrich::plotBackend::GNUPLOT, "gnuplot"},
-         {Gem::Dietrich::plotBackend::MATPLOTLIB, "matplotlib"},
-         {Gem::Dietrich::plotBackend::OCTAVE, "octave"},
-         {Gem::Dietrich::plotBackend::DATA, "data"}}
+/** @brief The names of the backends */
+constexpr auto gem_enum_names(plotBackend) {
+    return std::to_array<std::pair<plotBackend, std::string_view>>(
+        {{plotBackend::ROOT, "root"},
+         {plotBackend::GNUPLOT, "gnuplot"},
+         {plotBackend::MATPLOTLIB, "matplotlib"},
+         {plotBackend::OCTAVE, "octave"},
+         {plotBackend::DATA, "data"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Dietrich {
+}
 
 /******************************************************************************/
 /**

@@ -597,7 +597,7 @@ void checkMisuse() {
 
 /******************************************************************************/
 /**
- * @brief Checks that an enum's name table (Gem::Common::enum_names_v) holds exactly the expected
+ * @brief Checks that an enum's name table (its gem_enum_names(), see common/GCommonEnums.hpp) holds exactly the expected
  * names: as many entries, each value printing as its name and each name leading back to its value.
  * Names are quoted by files, scripts and manuals, so a test pins every one with this check.
  *
@@ -607,7 +607,7 @@ void checkMisuse() {
 template <typename enum_type>
 void checkEnumNames(std::initializer_list<std::pair<enum_type, std::string_view>> expected) {
     INFO("Tested enum: " << Gem::Common::typeName<enum_type>());
-    REQUIRE(Gem::Common::enum_names_v<enum_type>.size() == expected.size());
+    REQUIRE(Gem::Common::Detail::enum_names_v<enum_type>.size() == expected.size());
     for(auto const &[value, name] : expected) {
         CHECK(Gem::Common::enumName(value) == name);
         CHECK(Gem::Common::enumFromName<enum_type>(name) == value);

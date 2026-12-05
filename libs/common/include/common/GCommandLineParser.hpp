@@ -172,7 +172,7 @@ public:
         static_assert(
             not std::is_enum_v<parameter_type> || named_enum<parameter_type>,
             "An enumeration on the command line is read by name: give it a name table "
-            "(enum_names_v in common/GCommonEnums.hpp)"
+            "(gem_enum_names(), see common/GCommonEnums.hpp)"
         );
     }
 
@@ -537,7 +537,7 @@ namespace boost {
 /******************************************************************************/
 /**
  * Reads the value of a command-line option that is an enumeration with names (see
- * Gem::Common::enum_names_v): its name, or the number of one of its values, as a configuration
+ * gem_enum_names() in common/GCommonEnums.hpp): its name, or the number of one of its values, as a configuration
  * file holds them. Boost.ProgramOptions finds this overload through the argument boost::any (it
  * looks for validate() by argument-dependent lookup), which is why it lives in namespace boost;
  * it is preferred to the library's generic one, which reads a value through operator>>.
@@ -564,7 +564,7 @@ void validate(
         return;
     }
     if(auto const number = Gem::Common::parseWhole<std::int64_t>(text)) {
-        for(auto const &entry : Gem::Common::enum_names_v<enum_type>) {
+        for(auto const &entry : Gem::Common::Detail::enum_names_v<enum_type>) {
             if(std::cmp_equal(*number, std::to_underlying(entry.first))) {
                 v = boost::any(entry.first);
                 return;
@@ -572,8 +572,8 @@ void validate(
         }
     }
     std::vector<std::string> names;
-    names.reserve(std::size(Gem::Common::enum_names_v<enum_type>));
-    for(auto const &entry : Gem::Common::enum_names_v<enum_type>) {
+    names.reserve(std::size(Gem::Common::Detail::enum_names_v<enum_type>));
+    for(auto const &entry : Gem::Common::Detail::enum_names_v<enum_type>) {
         names.emplace_back(entry.second);
     }
     const std::optional<std::string> nearest = Gem::Common::nearestName(text, names);

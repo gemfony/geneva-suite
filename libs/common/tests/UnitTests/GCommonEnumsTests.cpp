@@ -97,7 +97,7 @@ TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") 
 }
 
 // ---------------------------------------------------------------------------
-// The names of the enums (enum_names_v): every name is pinned, since files, scripts and the
+// The names of the enums (gem_enum_names()): every name is pinned, since files, scripts and the
 // manual quote them, and each name leads back to its value.
 
 TEST_CASE("enum names: common's enums", "[common][enums][names]") {
@@ -151,39 +151,30 @@ TEST_CASE(
 }
 
 namespace {
-/** @brief An enum whose name table misses a value */
+/** @brief An enum whose name table names a value twice */
 enum class ThreeValues : std::uint8_t {
     A,
     B,
     C
 };
+constexpr auto gem_enum_names(ThreeValues) {
+    return std::to_array<std::pair<ThreeValues, std::string_view>>(
+        {{ThreeValues::A, "A"}, {ThreeValues::B, "B"}, {ThreeValues::A, "C"}}
+    );
+}
 /** @brief An enum whose name table uses a name twice */
 enum class TwoValues : std::uint8_t {
     A,
     B
 };
-} // namespace
-
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<ThreeValues> =
-    numeric_enum_range<ThreeValues::A, ThreeValues::C>();
-template <>
-inline constexpr auto enum_names_v<ThreeValues> =
-    std::to_array<std::pair<ThreeValues, std::string_view>>(
-        {{ThreeValues::A, "A"}, {ThreeValues::B, "B"}}
-    );
-template <>
-inline constexpr auto enum_names_v<TwoValues> =
-    std::to_array<std::pair<TwoValues, std::string_view>>(
+constexpr auto gem_enum_names(TwoValues) {
+    return std::to_array<std::pair<TwoValues, std::string_view>>(
         {{TwoValues::A, "X"}, {TwoValues::B, "X"}}
     );
-} /* namespace Gem::Common */
+}
+} // namespace
 
-TEST_CASE(
-    "enum names: an incomplete or ambiguous table is found at compile time",
-    "[common][enums][names]"
-) {
+TEST_CASE("enum names: an ambiguous table is found at compile time", "[common][enums][names]") {
     // enumName() and enumFromName() assert this; a table like these two does not compile with them
     static_assert(not enumNamesAreComplete<ThreeValues>());
     static_assert(not enumNamesAreComplete<TwoValues>());
@@ -211,4 +202,52 @@ TEST_CASE("enum stream operators: round-trip through string<->enum", "[common][e
     check(logType::WARNING);
     check(serializationMode::GEM_JSON);
     check(expectation::FP_SIMILARITY);
+}
+
+// ---------------------------------------------------------------------------
+// An enum of a user's namespace that names itself with gem_enum_names() alone, in its own
+// namespace: the collection finds the table by argument-dependent lookup, and the table is its
+// value range.
+
+namespace UserProblem {
+/** @brief An enum of a user's own namespace, with values that do not start at 0 */
+enum class Shape : std::uint8_t {
+    SQUARE = 2,
+    CIRCLE = 5
+};
+constexpr auto gem_enum_names(Shape) {
+    return std::to_array<std::pair<Shape, std::string_view>>(
+        {{Shape::SQUARE, "SQUARE"}, {Shape::CIRCLE, "CIRCLE"}}
+    );
+}
+} // namespace UserProblem
+
+TEST_CASE(
+    "enum names: an enum of a user's namespace is named by its gem_enum_names() alone",
+    "[common][enums][names][streaming]"
+) {
+    using UserProblem::Shape;
+    static_assert(named_enum<Shape>);
+    static_assert(not named_enum<std::uint8_t>);
+    checkEnumNames<Shape>({{Shape::SQUARE, "SQUARE"}, {Shape::CIRCLE, "CIRCLE"}});
+    CHECK(enumNameList<Shape>() == "SQUARE or CIRCLE");
+    CHECK(numericEnumValueList<Shape>() == "2 or 5");
+
+    // It streams as its number and is read back from it
+    std::ostringstream os;
+    os << Shape::CIRCLE;
+    CHECK(os.str() == "5");
+    std::istringstream is("2");
+    Shape read = Shape::CIRCLE;
+    CHECK(static_cast<bool>(is >> read));
+    CHECK(read == Shape::SQUARE);
+
+    // A number outside its table fails the stream and leaves the value unchanged
+    for(std::string_view const outside : {"0", "3", "6", "-1"}) {
+        INFO(outside);
+        std::istringstream refused{std::string(outside)};
+        Shape unchanged = Shape::CIRCLE;
+        CHECK_FALSE(static_cast<bool>(refused >> unchanged));
+        CHECK(unchanged == Shape::CIRCLE);
+    }
 }

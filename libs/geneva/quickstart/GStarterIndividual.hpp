@@ -68,29 +68,19 @@ enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     NOISYPARABOLA = 1
 };
 
-// Numeric streaming opt-in for TargetFunction; must precede its first streaming
-// use (see numeric_enum_values_v in GCommonEnums.hpp).
-} // namespace Gem::Geneva
-
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::TargetFunction> = numeric_enum_range<
-    Gem::Geneva::TargetFunction::PARABOLA,
-    Gem::Geneva::TargetFunction::NOISYPARABOLA>();
-/** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::TargetFunction> =
-    std::to_array<std::pair<Gem::Geneva::TargetFunction, std::string_view>>(
-        {{Gem::Geneva::TargetFunction::PARABOLA, "PARABOLA"},
-         {Gem::Geneva::TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+/**
+ * @brief The names of the target functions, as the configuration file holds them. The collection
+ * finds this function by argument-dependent lookup, so it stays in the enum's namespace.
+ */
+constexpr auto gem_enum_names(TargetFunction) {
+    return std::to_array<std::pair<TargetFunction, std::string_view>>(
+        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
     );
-} /* namespace Gem::Common */
+}
 
-namespace Gem::Geneva {
-
-// TargetFunction streams through the shared machinery in GCommonEnums.hpp (the
-// specializations above); the operators are already re-exported into
-// Gem::Geneva by GOptimizationEnums.hpp.
+// TargetFunction streams through the shared machinery in GCommonEnums.hpp (its
+// values are those of its name table); the operators are already re-exported
+// into Gem::Geneva by GOptimizationEnums.hpp.
 
 /******************************************************************************/
 // A default setting for the factory

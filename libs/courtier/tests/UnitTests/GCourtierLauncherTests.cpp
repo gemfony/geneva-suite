@@ -720,7 +720,8 @@ TEST_CASE(
         INFO(stale);
         CHECK_FALSE(help.contains(stale));
     }
-    for(const auto mode : Gem::Common::SERIALIZATIONMODES) {
+    for(const auto mode :
+        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
         CHECK(
             parsedConfig<GWebsocketConfig>(
                 provider,

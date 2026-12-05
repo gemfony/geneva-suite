@@ -43,11 +43,11 @@ enum class Shape {
 };
 
 #ifdef GEM_COMPILE_FAIL_CONTROL
-template <>
-inline constexpr auto Gem::Common::enum_names_v<Shape> =
-    std::to_array<std::pair<Shape, std::string_view>>(
+constexpr auto gem_enum_names(Shape) {
+    return std::to_array<std::pair<Shape, std::string_view>>(
         {{Shape::ROUND, "ROUND"}, {Shape::SQUARE, "SQUARE"}}
     );
+}
 #endif
 
 int main() {

@@ -150,6 +150,16 @@ enum class GPeerEnd : Gem::Common::ENUMBASETYPE {
     FAILED = 3        ///< The transport failed, or a message could not be sent
 };
 
+/** @brief The names of the ends of a connection */
+constexpr auto gem_enum_names(GPeerEnd) {
+    return std::to_array<std::pair<GPeerEnd, std::string_view>>(
+        {{GPeerEnd::CLOSED_HERE, "CLOSED_HERE"},
+         {GPeerEnd::CLOSED_THERE, "CLOSED_THERE"},
+         {GPeerEnd::SILENT, "SILENT"},
+         {GPeerEnd::FAILED, "FAILED"}}
+    );
+}
+
 /** @brief What a regular close says; each transport maps it to what it can carry. */
 enum class GPeerClose : Gem::Common::ENUMBASETYPE {
     NORMAL = 0,   ///< This end has nothing more to say
@@ -157,29 +167,14 @@ enum class GPeerClose : Gem::Common::ENUMBASETYPE {
     RUN_ENDED = 2 ///< The run has ended; the other end need not come back
 };
 
-} /* namespace Gem::Courtier::Consumers */
-
-namespace Gem::Common {
-/** @brief The names of the ends of a connection (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::Consumers::GPeerEnd> =
-    std::to_array<std::pair<Gem::Courtier::Consumers::GPeerEnd, std::string_view>>(
-        {{Gem::Courtier::Consumers::GPeerEnd::CLOSED_HERE, "CLOSED_HERE"},
-         {Gem::Courtier::Consumers::GPeerEnd::CLOSED_THERE, "CLOSED_THERE"},
-         {Gem::Courtier::Consumers::GPeerEnd::SILENT, "SILENT"},
-         {Gem::Courtier::Consumers::GPeerEnd::FAILED, "FAILED"}}
+/** @brief The names of what a close says */
+constexpr auto gem_enum_names(GPeerClose) {
+    return std::to_array<std::pair<GPeerClose, std::string_view>>(
+        {{GPeerClose::NORMAL, "NORMAL"},
+         {GPeerClose::ERROR, "ERROR"},
+         {GPeerClose::RUN_ENDED, "RUN_ENDED"}}
     );
-/** @brief The names of what a close says (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::Consumers::GPeerClose> =
-    std::to_array<std::pair<Gem::Courtier::Consumers::GPeerClose, std::string_view>>(
-        {{Gem::Courtier::Consumers::GPeerClose::NORMAL, "NORMAL"},
-         {Gem::Courtier::Consumers::GPeerClose::ERROR, "ERROR"},
-         {Gem::Courtier::Consumers::GPeerClose::RUN_ENDED, "RUN_ENDED"}}
-    );
-} /* namespace Gem::Common */
-
-namespace Gem::Courtier::Consumers {
+}
 
 /******************************************************************************/
 /**

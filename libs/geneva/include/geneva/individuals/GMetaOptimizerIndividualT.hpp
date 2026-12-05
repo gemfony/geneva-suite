@@ -78,35 +78,23 @@ enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
         2 // Multi-criterion optimization with least number of solver calls and best average fitness as targets
 };
 
-// Numeric streaming opt-in for metaOptimizationTarget; must precede its first
-// streaming use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::metaOptimizationTarget> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::metaOptimizationTarget::BESTFITNESS,
-        Gem::Geneva::Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS>();
 /**
  * @brief The names of the meta-optimization targets, in words, as the report of the best
- * settings names them (see enum_names_v in GCommonEnums.hpp)
+ * settings names them
  */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::metaOptimizationTarget> =
-    std::to_array<std::pair<Gem::Geneva::Individuals::metaOptimizationTarget, std::string_view>>(
-        {{Gem::Geneva::Individuals::metaOptimizationTarget::BESTFITNESS, "best fitness"},
-         {Gem::Geneva::Individuals::metaOptimizationTarget::MINSOLVERCALLS,
-          "minimum number of solver calls"},
-         {Gem::Geneva::Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS,
+constexpr auto gem_enum_names(metaOptimizationTarget) {
+    return std::to_array<std::pair<metaOptimizationTarget, std::string_view>>(
+        {{metaOptimizationTarget::BESTFITNESS, "best fitness"},
+         {metaOptimizationTarget::MINSOLVERCALLS, "minimum number of solver calls"},
+         {metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS,
           "multi-criterion target with best fitness, minimum number of solver calls"}}
     );
-} /* namespace Gem::Common */
-namespace Gem::Geneva::Individuals {
+}
 
 /******************************************************************************/
 // metaOptimizationTarget streams as its underlying numeric value through the
-// shared machinery in GCommonEnums.hpp (marker specialization at the end of
-// this header). Re-export the operators so ADL finds them in this namespace.
+// shared machinery in GCommonEnums.hpp (its values are those of its name
+// table). Re-export the operators so ADL finds them in this namespace.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 

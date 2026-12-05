@@ -100,7 +100,7 @@ struct GCLCallBackOptionT; // below
  * Internal helpers shared by the file-parameter proxies for reading and writing the JSON
  * configuration format. A parameter node is a JSON object `{ "comment": [ ... ], "default": ...,
  * "value": ... }`; scalars are stored natively (arithmetic types as JSON numbers, an enumeration
- * as the JSON string of its name (enum_names_v), booleans as JSON bools, strings as JSON strings,
+ * as the JSON string of its name (gem_enum_names()), booleans as JSON bools, strings as JSON strings,
  * a duration with an integral count (IntegralDuration) as the JSON number of its count, in its
  * unit, a GNumberOrAuto as a JSON number or the string "auto", and other custom types as strings
  * via Gem::Common::to_string), and vectors / arrays
@@ -156,7 +156,7 @@ std::string cfgScalarToString(T const &v) {
  * @tparam T The type of the value
  * @return "a boolean (true, false, 1 or 0)", "an integer from 0 to 255" (an 8-bit integer), "an
  * integer", "an integer >= 0", "a number", "one of the names A, B or C" (an enum, see
- * enum_names_v), the rule of a time limit (a duration, see checkedDuration()) or "a value of its
+ * gem_enum_names()), the rule of a time limit (a duration, see checkedDuration()) or "a value of its
  * type"
  */
 template <typename T>
@@ -203,7 +203,7 @@ std::string cfgExpectedValue() {
  * cfgScalarToString), with the collection's strict reader Gem::Common::parseWhole(): a value that
  * does not read as a whole as its type is refused, never read as far as it goes or wrapped around.
  * Besides parseWhole()'s cases, refused is a value the type's own reader fails on (a number that is
- * none of an enum's values, see numeric_enum_values_v).
+ * none of an enum's values, see gem_enum_names()).
  * @tparam T The scalar parameter type
  * @param s The string to parse
  * @param key The configuration key the value belongs to (named in the error text)
@@ -231,7 +231,7 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
  *
  * Plain arithmetic types and booleans are stored as native JSON numbers / bools, an enumeration
  * as the JSON string of its name (every enumeration of a configuration file has a name table,
- * enum_names_v; this is checked at compile time); strings are stored as JSON strings, a
+ * gem_enum_names(); this is checked at compile time); strings are stored as JSON strings, a
  * duration as the JSON number of its count; everything else is stored as a JSON string produced
  * by cfgScalarToString, preserving that type's to_string/from_string round-trip. A std::optional
  * that is not set is JSON null. The read path is cfgScalarFromJson().
@@ -244,7 +244,7 @@ boost::json::value cfgScalarToJson(T const &v) {
     static_assert(
         not std::is_enum_v<T> || named_enum<T>,
         "An enumeration in a configuration file is written by name: give it a name table "
-        "(enum_names_v in common/GCommonEnums.hpp)"
+        "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
     if constexpr(is_optional_v<T>) {
         // A value that is not set is JSON null
@@ -384,7 +384,7 @@ inline std::string cfgValueToString(boost::json::value const &v) {
 /******************************************************************************/
 /**
  * @brief Reads the JSON value of a configuration entry as an enumeration with a name table: a
- * string is the name of a value (see enum_names_v), a number without quotes the number of a value
+ * string is the name of a value (see gem_enum_names()), a number without quotes the number of a value
  * (the numeric form). A number in quotes is no name and
  * is refused, as for every other number (the error says so).
  * @tparam T The enumeration
@@ -453,7 +453,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
     static_assert(
         not std::is_enum_v<T> || named_enum<T>,
         "An enumeration in a configuration file is read by name: give it a name table "
-        "(enum_names_v in common/GCommonEnums.hpp)"
+        "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
     if constexpr(is_optional_v<T>) {
         // JSON null is "not set"; an empty string is no value either and is refused, so that a
@@ -556,7 +556,7 @@ inline void cfgWriteComments(boost::json::object &target, std::vector<std::strin
 /**
  * @brief Writes the names of an enumeration's values as a "names" array into @p target, so that a
  * reader of the file sees every value the entry takes (nothing for a type that is no enumeration).
- * The read path ignores the array; the code's name table (enum_names_v) stays the one source.
+ * The read path ignores the array; the code's name table (gem_enum_names()) stays the one source.
  * @tparam T The parameter type (an enumeration, a std::optional of one, or another type)
  * @param target The JSON object of the entry
  */

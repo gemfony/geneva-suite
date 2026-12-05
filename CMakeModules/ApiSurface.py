@@ -236,7 +236,7 @@ ENTRIES = {
                            "fitness", "rawFitness", "transformedFitness", "settings",
                            "setSettings", "setNumberOfResults", "numberOfResults",
                            "addConstraint", "clearConstraints", "evaluate"),
-    "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
+    "Gem::Common": ("setting", "settingPair", "make_member", "automatic",
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "automatic", "stepControl"),
