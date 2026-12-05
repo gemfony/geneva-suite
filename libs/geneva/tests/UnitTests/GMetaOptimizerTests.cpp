@@ -778,3 +778,27 @@ TEST_CASE(
     const auto doc = Gem::Common::parseJsonFile(fresh);
     CHECK(doc.at("init_n_children").at("default").to_number<double>() == manifest_children);
 }
+
+/******************************************************************************/
+// Every concrete factory supplies clone(); the meta factory's clone carries a factory of the
+// sub-individuals of its own, so a change of the clone's sub-factory leaves the original alone
+TEST_CASE(
+    "Meta-optimizer: a clone of the factory produces with a sub-factory of its own",
+    "[geneva][meta]"
+) {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-clone");
+    REQUIRE(inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 1 } })"));
+    auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
+        dir.path() / "GFunctionIndividual.json"
+    );
+    Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
+        dir.path() / "GMetaOptimizerIndividual.json"
+    );
+    factory.registerIndividualFactory(sub_factory);
+
+    auto const copy = factory.clone();
+    REQUIRE(copy);
+    CHECK(copy.get() != &factory);
+    CHECK(copy->configFile() == factory.configFile());
+    CHECK(copy->get_as<meta_type>() != nullptr);
+}

@@ -1019,6 +1019,21 @@ public:
             typename ind_type::FACTORYTYPE>(factory->clone());
     }
 
+    /***************************************************************************/
+    /**
+     * Creates a deep clone of this factory: its knobs, and a clone of the factory of the
+     * sub-individuals
+     *
+     * @return A shared pointer to the clone
+     */
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        auto copy = std::make_shared<GMetaOptimizerIndividualFactoryT<ind_type>>(*this);
+        if(ind_factory_) {
+            copy->registerIndividualFactory(ind_factory_);
+        }
+        return copy;
+    }
+
 protected:
     /***************************************************************************/
     /**

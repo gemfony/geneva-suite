@@ -253,18 +253,12 @@ public:
 
     /***************************************************************************/
     /**
-	  * Creates a deep clone of this object. A factory that is to be cloned overrides this
-	  * function; the base throws gem_exception, naming the factory's class.
+	  * Creates a deep clone of this object. Every concrete factory supplies it, so a factory
+	  * that cannot be cloned fails to compile where it is made, not at run time where it is cloned.
 	  *
-	  * @return A deep clone of this factory (from an override; the base throws)
+	  * @return A deep clone of this factory
 	  */
-    virtual std::shared_ptr<GFactoryT<prod_type>> clone() const {
-        throw gem_exception(
-            g_error_streamer() << "GFactoryT::clone(): the factory " << typeName(typeid(*this))
-                               << " cannot be cloned; a factory that is to be cloned must "
-                               << "override clone()" << '\n'
-        );
-    }
+    [[nodiscard]] virtual std::shared_ptr<GFactoryT<prod_type>> clone() const = 0;
 
     /***************************************************************************/
     /**

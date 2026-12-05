@@ -62,6 +62,10 @@ struct Product {
 
 class TestFactory : public GFactoryT<Product> {
 public:
+    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_shared<TestFactory>(*this);
+    }
+
     explicit TestFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
@@ -99,8 +103,7 @@ private:
     }
 };
 
-// Concrete-clone factory — overrides clone() so the "trap" path is no longer
-// in play. Used to exercise the clone() success path of the base.
+// A factory derived from a cloneable one, with a clone() of its own: its clone is of its own type.
 class ClonableFactory : public TestFactory {
 public:
     explicit ClonableFactory(std::filesystem::path const &p)
@@ -219,6 +222,10 @@ struct DerivedProduct : PolyProduct {
 
 class DerivedFactory : public GFactoryT<PolyProduct> {
 public:
+    [[nodiscard]] std::shared_ptr<GFactoryT<PolyProduct>> clone() const override {
+        return std::make_shared<DerivedFactory>(*this);
+    }
+
     explicit DerivedFactory(std::filesystem::path const &p)
       : GFactoryT<PolyProduct>(p) {
     }
@@ -245,25 +252,31 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// clone(): default impl is a "trap"; an overriding subclass succeeds.
+// clone(): every concrete factory supplies it.
 
-TEST_CASE("GFactoryT::clone() in the base throws (intentional trap)", "[common][factory]") {
-    auto const p = makeConfig("clone_trap");
-    TestFactory const f(p);
-    CHECK_THROWS_AS(f.clone(), gem_exception);
+namespace {
 
-    // The message names the factory whose clone() was called and says what a derived factory has to
-    // do.
-    try {
-        (void)f.clone();
-        FAIL("clone() of a factory without its own clone() must throw");
+/** @brief A factory without clone(): it cannot be made */
+class FactoryWithoutClone : public GFactoryT<Product> {
+public:
+    using GFactoryT<Product>::GFactoryT;
+
+protected:
+    void configureProduct_([[maybe_unused]] std::unique_ptr<Product> &p) override {
     }
-    catch(gem_exception const &e) {
-        std::string const what = e.what();
-        CHECK(what.contains("TestFactory"));
-        CHECK(what.contains("override clone()"));
+
+private:
+    std::unique_ptr<Product> getObject_([[maybe_unused]] GParserBuilder &gpb) override {
+        return std::make_unique<Product>();
     }
-}
+};
+
+// A factory that does not supply clone() is abstract: it fails to compile where it is made, not at
+// run time where it is cloned
+static_assert(std::is_abstract_v<FactoryWithoutClone>);
+static_assert(not std::is_abstract_v<TestFactory>);
+
+} // namespace
 
 TEST_CASE(
     "GFactoryT::clone() in a subclass that overrides it returns a copy",
@@ -349,6 +362,10 @@ namespace {
 /** @brief A factory that reads one integer option, so the applied configuration is observable. */
 class ValueReadingFactory : public GFactoryT<Product> {
 public:
+    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_shared<ValueReadingFactory>(*this);
+    }
+
     explicit ValueReadingFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
@@ -487,6 +504,12 @@ namespace {
 
 class CountedInitFactory : public GFactoryT<Product> {
 public:
+    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_shared<CountedInitFactory>(
+            this->configFile()
+        ); // the counter is not copied
+    }
+
     explicit CountedInitFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
@@ -548,6 +571,10 @@ namespace {
 /** @brief A factory whose getObject_() produces nothing and whose configureProduct_() dereferences. */
 class EmptyProductFactory : public GFactoryT<Product> {
 public:
+    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_shared<EmptyProductFactory>(*this);
+    }
+
     explicit EmptyProductFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }

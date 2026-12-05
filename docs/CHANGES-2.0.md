@@ -2077,6 +2077,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `Gem::Geneva::GOABase` (an alias in GOptimizer's header) | `OA::GOptimizationAlgorithmBase` |
   | the include directory `geneva/Interface/` | `geneva/interface/`, beside `genome/`, `oa/`, `individuals/` |
   | `GFactoryT::operator()()` | `get()` (one way to produce) |
+  | `GFactoryT::clone()` threw in the base for a factory that did not override it | pure virtual: every concrete factory supplies it, so an uncloneable factory fails to compile where it is made |
   | `GFactoryT::getConfigFileName()` / `getConfigFilePath()`, `setConfigFile(std::string)` | `configFile()` (a `const std::filesystem::path &`), `setConfigFile(std::filesystem::path)` |
   | the factory hook `postProcess_(std::unique_ptr<prod_type> &)` | `configureProduct_(...)`, apart from the post-processor that runs after an evaluation (`registerPostProcessor()`); `GGenomeFactory`'s `pre_processor_` / `post_processor_` are private |
   | a settings struct's `static auto settings()` (its description; `settings()` of an algorithm or an individual is the values) | `static auto keys()` |

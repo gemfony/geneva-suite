@@ -5317,6 +5317,10 @@ public:
       : OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>(config_file) { /* nothing */
     }
 
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<OA::GOptimizationAlgorithmBase>>
+    clone() const override {
+        return std::make_shared<EmptyProductFactory>(*this);
+    }
     [[nodiscard]] std::string getMnemonic() const override {
         return "empty";
     }
@@ -5607,6 +5611,9 @@ class CountingSphereFactory final : public Genome::GGenomeFactory {
 public:
     explicit CountingSphereFactory(std::filesystem::path const &config_file)
       : Genome::GGenomeFactory(config_file) { /* nothing */
+    }
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        return std::make_shared<CountingSphereFactory>(*this);
     }
     /** @return The number of individuals made so far */
     [[nodiscard]] std::size_t made() const {
