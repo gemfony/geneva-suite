@@ -1895,6 +1895,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
     functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
     `Detail::GGenome` (the same type).
+  - The handles are made only by what hands them out: the constructors of `Genome::ParamHandle`
+    (the add calls of `GGenomeBuilder`), `OA::GroupConfigHandle` and `OA::GLabelConfigHandle`
+    (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
+    take in the layout types they were made of. The member type `adfp` of both handle templates is
+    gone.
 
 ## 8. Checkpointing
 

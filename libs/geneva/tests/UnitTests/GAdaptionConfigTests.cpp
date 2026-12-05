@@ -39,6 +39,7 @@
 #include <limits>
 #include <ranges>
 #include <string_view>
+#include <type_traits>
 #include <variant>
 #include <vector>
 
@@ -812,4 +813,23 @@ TEST_CASE(
         label.resolve(ind),
         ContainsSubstring("under \"labels/count\"") and ContainsSubstring("flip(): ")
     );
+}
+
+/******************************************************************************/
+TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adaptcfg]") {
+    // A handle points into the groups of a configuration; only groupDouble() etc. and forLabel()
+    // hand one out
+    STATIC_REQUIRE_FALSE(
+        std::is_constructible_v<OA::GroupConfigHandle<double>, std::vector<GroupSpec<double> *>>
+    );
+    STATIC_REQUIRE_FALSE(
+        std::is_constructible_v<
+            OA::GLabelConfigHandle,
+            OA::GroupConfigHandle<double>,
+            OA::GroupConfigHandle<float>,
+            OA::GroupConfigHandle<std::int32_t>,
+            OA::GroupConfigHandle<bool>>
+    );
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GroupConfigHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GLabelConfigHandle>);
 }

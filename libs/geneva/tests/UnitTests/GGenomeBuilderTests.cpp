@@ -35,6 +35,7 @@
 #include <cstdint>
 #include <limits>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -579,4 +580,26 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddInt32<int, int, int>);
     STATIC_REQUIRE_FALSE(CallsAddInt32<int>);
     STATIC_REQUIRE_FALSE(CallsAddBool<bool>);
+}
+
+/******************************************************************************/
+TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") {
+    // A handle refers to a channel and the layout of a builder; a handle made by hand over other
+    // storage could not intern its labels, so its constructor is the builder's alone
+    STATIC_REQUIRE_FALSE(
+        std::is_constructible_v<
+            ParamHandle<double>,
+            ChannelLayout<double> *,
+            std::vector<double> *,
+            std::size_t,
+            GGenomeLayout *>
+    );
+    STATIC_REQUIRE_FALSE(
+        std::is_constructible_v<
+            ParamHandle<double>,
+            ChannelLayout<double> *,
+            std::vector<double> *,
+            std::size_t>
+    );
+    STATIC_REQUIRE(std::is_copy_constructible_v<ParamHandle<double>>);
 }

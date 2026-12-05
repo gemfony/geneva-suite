@@ -156,33 +156,30 @@ concept ParameterSpec = std::same_as<spec_type, Bounds<T>> || std::same_as<spec_
  */
 template <typename T>
 class ParamHandle {
-public:
-    using adfp = adaption_fp_t<T>;
+    // Only the builder hands out handles (its add calls)
+    friend class GGenomeBuilder;
 
     /**
-     * @brief Constructs a fluent handle onto a freshly added group (or run of groups) of a builder channel.
-     * @param ch The channel the group(s) live in (owned by the builder; not owned by the handle).
+     * @brief Constructs a fluent handle onto a freshly added group of a builder channel.
+     * @param ch The channel the group lives in (owned by the builder; not owned by the handle).
      * @param values The builder's start-value array for that channel (not owned by the handle).
-     * @param group_index Index of the first group this handle refers to, within the channel's group list.
-     * @param group_count Number of consecutive groups this handle spans (1 after an add call; one per
-     * parameter after separateGroups()).
-     * @param owner The owning layout, used to intern labels; may be nullptr (no label support).
+     * @param group_index Index of the group this handle refers to, within the channel's group list.
+     * @param owner The layout under construction, which interns the labels.
      */
     ParamHandle(
         ChannelLayout<T> *ch,
         std::vector<T> *values,
         std::size_t group_index,
-        std::size_t group_count = 1,
-        GGenomeLayout *owner = nullptr
+        GGenomeLayout *owner
     )
       : ch_(ch)
       , values_(values)
       , gi_(group_index)
-      , count_(group_count)
       , owner_(owner) {
         /* nothing */
     }
 
+public:
     // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
     // authored on the OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) /
     // groupInt32(i).intGauss(...) / groupBool(i).flip({...}) / forLabel(...)), built from the finished
@@ -334,14 +331,12 @@ public:
      * @brief Stamps an interned label onto every group this handle spans. The label string is
      * deduplicated into the shared layout's label table; many handles may share one label (one-to-many).
      * The OA-owned adaption config can then address these groups by name (forLabel) rather than by index.
-     * @param name The label string to intern and stamp onto every spanned group (a no-op if owner is null).
+     * @param name The label string to intern and stamp onto every spanned group.
      * @return *this, for fluent chaining.
      */
     ParamHandle &label(const std::string &name) {
-        if(owner_ != nullptr) {
-            const std::int32_t id = owner_->internLabel(name);
-            this->forEachGroup([&](GroupStructure<T> &g) { g.label_id = id; });
-        }
+        const std::int32_t id = owner_->internLabel(name);
+        this->forEachGroup([&](GroupStructure<T> &g) { g.label_id = id; });
         return *this;
     }
 
@@ -373,8 +368,9 @@ private:
     ChannelLayout<T> *ch_;   ///< the channel this group lives in (owned by the builder)
     std::vector<T> *values_; ///< the builder's start-value array for this channel
     std::size_t gi_;         ///< the index of the first group within the channel
-    std::size_t count_;      ///< number of consecutive groups this handle spans
-    GGenomeLayout *owner_;   ///< the owning layout (for interning labels); may be null
+    std::size_t count_ =
+        1; ///< number of consecutive groups this handle spans (more after separateGroups())
+    GGenomeLayout *owner_; ///< the layout under construction (it interns the labels)
 };
 
 /******************************************************************************/
@@ -602,7 +598,7 @@ private:
             values.push_back(lower);
         }
         ch.groups.push_back(group);
-        return ParamHandle<T>(&ch, &values, ch.groups.size() - 1, 1, &layout_);
+        return ParamHandle<T>(&ch, &values, ch.groups.size() - 1, &layout_);
     }
 
     /***************************************************************************/

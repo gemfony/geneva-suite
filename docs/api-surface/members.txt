@@ -188,8 +188,6 @@ Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(const std::vector<T>&
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& label(const std::string&)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& perimeter(T, T)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& separateGroups()
-Gem::Geneva::Genome::ParamHandle: public ParamHandle(ChannelLayout<T>*, std::vector<T>*, std::size_t, std::size_t = 1, GGenomeLayout* = nullptr)
-Gem::Geneva::Genome::ParamHandle: public typedef adaption_fp_t<T> adfp
 Gem::Geneva::Genome::Unbounded: public variable T init_range
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT() =default
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT(GOptimizerIT<optimizer_type> const&) =default
@@ -433,7 +431,6 @@ Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHand
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(const FlipSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(const GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(const Int32GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle(GroupConfigHandle<double>, GroupConfigHandle<float>, GroupConfigHandle<std::int32_t>, GroupConfigHandle<bool>)
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GNelderMead>
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view class_name = "GNelderMead"
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view oa_algorithm_name = "Nelder-Mead Simplex"
@@ -907,8 +904,6 @@ Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(const FlipSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(const GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(const Int32GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle(std::vector<GroupSpec<T>*>)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public typedef adaption_fp_t<T> adfp
 Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public StandaloneAdapter(const Genome::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
 Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public std::size_t adapt(Genome::GGenome&)

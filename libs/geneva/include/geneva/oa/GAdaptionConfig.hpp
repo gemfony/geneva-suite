@@ -465,8 +465,11 @@ struct FlipSettings {
  */
 template <typename T>
 class GroupConfigHandle {
-public:
-    using adfp = adaption_fp_t<T>;
+    // Only the configuration hands out handles (groupDouble() etc., forLabel())
+    friend class GAdaptionConfig;
+
+    /// The floating-point type of the adaption numbers of this channel
+    using adaption_value_type = adaption_fp_t<T>;
 
     /**
      * @brief Constructs a handle spanning the given group spec pointers.
@@ -478,6 +481,7 @@ public:
         /* nothing */
     }
 
+public:
     /**
      * @brief Attaches a Gauss adaptor to the spanned group(s) (floating-point channels only), e.g.
      * gauss({.sigma = 0.1}); a float group takes the numbers narrowed
@@ -507,22 +511,23 @@ public:
         b.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_bigauss = true;
-            g->start_sigma1 = static_cast<adfp>(b.sigma1);
-            g->start_sigma2 = static_cast<adfp>(b.sigma2);
-            g->start_delta = static_cast<adfp>(b.delta);
-            g->start_ad_prob = static_cast<adfp>(b.adaption_probability);
+            g->start_sigma1 = static_cast<adaption_value_type>(b.sigma1);
+            g->start_sigma2 = static_cast<adaption_value_type>(b.sigma2);
+            g->start_delta = static_cast<adaption_value_type>(b.delta);
+            g->start_ad_prob = static_cast<adaption_value_type>(b.adaption_probability);
             setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, b.sigma_sigma1);
             setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, b.sigma_sigma2);
             setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, b.sigma_delta);
-            g->bigauss.min_sigma1 = static_cast<adfp>(b.min_sigma1);
-            g->bigauss.max_sigma1 = static_cast<adfp>(b.max_sigma1);
-            g->bigauss.min_sigma2 = static_cast<adfp>(b.min_sigma2);
-            g->bigauss.max_sigma2 = static_cast<adfp>(b.max_sigma2);
-            g->bigauss.min_delta = static_cast<adfp>(b.min_delta);
-            g->bigauss.max_delta = static_cast<adfp>(b.max_delta);
-            g->bigauss.min_ad_prob = static_cast<adfp>(b.min_adaption_probability);
-            g->bigauss.max_ad_prob = static_cast<adfp>(b.max_adaption_probability);
-            g->bigauss.adapt_ad_prob = static_cast<adfp>(b.adapt_adaption_probability);
+            g->bigauss.min_sigma1 = static_cast<adaption_value_type>(b.min_sigma1);
+            g->bigauss.max_sigma1 = static_cast<adaption_value_type>(b.max_sigma1);
+            g->bigauss.min_sigma2 = static_cast<adaption_value_type>(b.min_sigma2);
+            g->bigauss.max_sigma2 = static_cast<adaption_value_type>(b.max_sigma2);
+            g->bigauss.min_delta = static_cast<adaption_value_type>(b.min_delta);
+            g->bigauss.max_delta = static_cast<adaption_value_type>(b.max_delta);
+            g->bigauss.min_ad_prob = static_cast<adaption_value_type>(b.min_adaption_probability);
+            g->bigauss.max_ad_prob = static_cast<adaption_value_type>(b.max_adaption_probability);
+            g->bigauss.adapt_ad_prob =
+                static_cast<adaption_value_type>(b.adapt_adaption_probability);
             g->bigauss.adaption_threshold = b.adaption_threshold;
             g->bigauss.use_symmetric_sigmas = b.use_symmetric_sigmas;
             g->bigauss.mode = b.mode;
@@ -601,14 +606,14 @@ private:
     void setGauss(const GaussSettings &s) {
         for(GroupSpec<T> *g : groups_) {
             g->has_gauss = true;
-            g->start_sigma = static_cast<adfp>(s.sigma);
-            g->start_ad_prob = static_cast<adfp>(s.adaption_probability);
+            g->start_sigma = static_cast<adaption_value_type>(s.sigma);
+            g->start_ad_prob = static_cast<adaption_value_type>(s.adaption_probability);
             setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, s.sigma_sigma);
-            g->gauss.min_sigma = static_cast<adfp>(s.min_sigma);
-            g->gauss.max_sigma = static_cast<adfp>(s.max_sigma);
-            g->gauss.min_ad_prob = static_cast<adfp>(s.min_adaption_probability);
-            g->gauss.max_ad_prob = static_cast<adfp>(s.max_adaption_probability);
-            g->gauss.adapt_ad_prob = static_cast<adfp>(s.adapt_adaption_probability);
+            g->gauss.min_sigma = static_cast<adaption_value_type>(s.min_sigma);
+            g->gauss.max_sigma = static_cast<adaption_value_type>(s.max_sigma);
+            g->gauss.min_ad_prob = static_cast<adaption_value_type>(s.min_adaption_probability);
+            g->gauss.max_ad_prob = static_cast<adaption_value_type>(s.max_adaption_probability);
+            g->gauss.adapt_ad_prob = static_cast<adaption_value_type>(s.adapt_adaption_probability);
             g->gauss.adaption_threshold = s.adaption_threshold;
             g->gauss.mode = s.mode;
         }
@@ -621,9 +626,9 @@ private:
      * @param is_automatic The group's mark for that rate
      * @param rate The rate as authored
      */
-    static void setRate(adfp &field, bool &is_automatic, GNumberOrAuto rate) {
+    static void setRate(adaption_value_type &field, bool &is_automatic, GNumberOrAuto rate) {
         is_automatic = rate.isAutomatic();
-        field = static_cast<adfp>(rate.valueOr(DEFAULTSIGMASIGMA));
+        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULTSIGMASIGMA));
     }
 
     std::vector<GroupSpec<T> *> groups_;
@@ -637,7 +642,9 @@ private:
  * tags a single channel (e.g. "position" → the FP cx/cy groups), but the aggregation is general.
  */
 class GLabelConfigHandle {
-public:
+    // Only the configuration hands out handles (forLabel())
+    friend class GAdaptionConfig;
+
     /**
      * @brief Constructs a label handle aggregating the per-channel group handles tagged with one label.
      *
@@ -659,6 +666,7 @@ public:
         /* nothing */
     }
 
+public:
     /**
      * @brief Applies a Gauss adaptor to the labelled floating-point groups
      * @param g The numbers @return A reference to this handle, for fluent chaining
