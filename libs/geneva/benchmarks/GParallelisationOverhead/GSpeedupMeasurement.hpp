@@ -208,7 +208,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // constant), so the slope of the line is the number of evaluations of a run. If the slope is
     // well below that number, the evaluations overlapped and this was no serial reference.
     // The first iteration evaluates the whole population, every later one the children only.
-    const auto population = static_cast<double>(ea_alg_master->getDefaultPopulationSize());
+    const auto population = static_cast<double>(ea_alg_master->configuredPopulationSize());
     const auto n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
     const double n_evaluations =
         population +

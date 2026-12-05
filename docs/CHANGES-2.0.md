@@ -2017,7 +2017,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | -- | `parameterValues<T>("label")`: the values of the parameters of a label |
   | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
   | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
-  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | they return `Fitness` |
+  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | `bestGlobalFitness()` / `bestIterationFitness()` and `cycleLogic_()` return `Fitness` |
   | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `validityLevel()` (what the last evaluation stored) |
   | `fulfillsConstraints(double &level)` | `double checkConstraints()` (the level of the current values, not stored; feasible when <= 1) |
   | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
@@ -2069,6 +2069,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
   | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
   | `Genome::GenomeData` with the public members `dv`, `fv`, `iv`, `bv` (bytes) and `layout` | `Genome::GGenomeData`, written only by the builder; read with `doubles()`, `floats()`, `int32s()`, `bools()` (a `std::vector<bool>`) and `layout()` |
+  | `GOptimizer::onlyBestIndividualsAreCopied()` | `copyBestIndividualsOnly()`, as on `GOptimizationDescription` and the key |
+  | an algorithm's `getDefaultPopulationSize()`, the protected `setDefaultPopulationSize()` and the hook `defaultPopulationSize_()` | `configuredPopulationSize()`, `setConfiguredPopulationSize()`, `configuredPopulationSize_()` |
+  | an algorithm's `getPopulationSize()` | `size()` |
+  | the deleted constructors `GGenome(float)` / `GGenome(double)` | gone (they guarded a constructor that no longer exists) |
 
 ## 8. Checkpointing
 

@@ -342,9 +342,9 @@ Gem::Geneva::GOptimizer: public GOptimizer()
 Gem::Geneva::GOptimizer: public GOptimizer(GOptimizer const&) =delete
 Gem::Geneva::GOptimizer: public GOptimizer(const GOptimizationDescription&)
 Gem::Geneva::GOptimizer: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::GOptimizer: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
-Gem::Geneva::GOptimizer: public bool onlyBestIndividualsAreCopied() const
 Gem::Geneva::GOptimizer: public getAlgorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
@@ -1028,7 +1028,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool customHalt_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t defaultPopulationSize_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t configuredPopulationSize_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t getNProcessableItems_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual void actOnStalls_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
@@ -1067,14 +1067,14 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetIndividualPersonalities()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setDefaultPopulationSize(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setIndividualPersonalities()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness getBestCurrentPrimaryFitness() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness getBestKnownPrimaryFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness bestGlobalFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness bestIterationFitness() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase() =default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
@@ -1108,8 +1108,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-vir
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getDefaultPopulationSize() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getPopulationSize() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getChainOffset() const

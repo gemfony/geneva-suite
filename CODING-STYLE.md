@@ -290,7 +290,7 @@ which follows §4.4.
 class GOptimizer {
 public:
     void setCopyBestIndividualsOnly(bool copy_best_individuals_only);
-    [[nodiscard]] bool onlyBestIndividualsAreCopied() const;
+    [[nodiscard]] bool copyBestIndividualsOnly() const;
     // ...
 
 private:

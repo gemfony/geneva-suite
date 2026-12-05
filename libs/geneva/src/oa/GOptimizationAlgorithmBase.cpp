@@ -305,7 +305,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
                   std::filesystem::path(
                       "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
                       (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
-                      Gem::Common::to_string(getBestKnownPrimaryFitness().transformed) + "-" +
+                      Gem::Common::to_string(bestGlobalFitness().transformed) + "-" +
                       this->settings().cp_base_name
                   );
 
@@ -820,8 +820,8 @@ void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
     case Gem::Geneva::InfoMode::ITERATION: {
         // We output raw values here, as this is likely what the user is interested in. Each value
         // has six significant digits ({:g}, the default of a stream).
-        auto const [current_raw, current_transformed] = this->getBestCurrentPrimaryFitness();
-        auto const [known_raw, known_transformed] = this->getBestKnownPrimaryFitness();
+        auto const [current_raw, current_transformed] = this->bestIterationFitness();
+        auto const [known_raw, known_transformed] = this->bestGlobalFitness();
         std::cout << std::format(
                          "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
                          this->getIteration(),
@@ -898,22 +898,12 @@ bool GOptimizationAlgorithmBase::hasMonitors() const {
 
 /******************************************************************************/
 /**
- * Retrieves the default population size
+ * Retrieves the configured size of the population
  *
- * @return The default population size
+ * @return The configured size of the population
  */
-std::size_t GOptimizationAlgorithmBase::getDefaultPopulationSize() const {
-    return this->defaultPopulationSize_();
-}
-
-/******************************************************************************/
-/**
- * Retrieve the current population size
- *
- * @return The current population size
- */
-std::size_t GOptimizationAlgorithmBase::getPopulationSize() const {
-    return this->size();
+std::size_t GOptimizationAlgorithmBase::configuredPopulationSize() const {
+    return this->configuredPopulationSize_();
 }
 
 /******************************************************************************/
@@ -1031,7 +1021,7 @@ std::uint32_t GOptimizationAlgorithmBase::getStallCounter() const {
  *
  * @return The best raw and transformed fitness found so far
  */
-Fitness GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::bestGlobalFitness() const {
     // The single source of the best-known fitness: the same member the stall counter and the
     // quality-threshold halt use (serialized, initialized to the worst case at optimization
     // start). Reading the best-individuals priority queue here instead would create a second
@@ -1046,7 +1036,7 @@ Fitness GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
  *
  * @return The best raw and transformed fitness found in the current iteration
  */
-Fitness GOptimizationAlgorithmBase::getBestCurrentPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::bestIterationFitness() const {
     return best_current_primary_fitness_;
 }
 
@@ -1528,11 +1518,11 @@ void GOptimizationAlgorithmBase::resetIndividualPersonalities() {
 
 /******************************************************************************/
 /**
- * Sets the default size of the population
+ * Sets the configured size of the population
  *
  * @param def_pop_size The desired size of the population
  */
-void GOptimizationAlgorithmBase::setDefaultPopulationSize(std::size_t def_pop_size) {
+void GOptimizationAlgorithmBase::setConfiguredPopulationSize(std::size_t def_pop_size) {
     default_population_size_ = def_pop_size;
 }
 

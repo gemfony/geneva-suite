@@ -464,7 +464,7 @@ private:
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: neighborhoods times their members @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
     /***************************************************************************/
 

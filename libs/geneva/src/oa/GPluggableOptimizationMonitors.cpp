@@ -95,8 +95,8 @@ void GStandardMonitor::observe_(
     } break;
 
     case Gem::Geneva::InfoMode::ITERATION: {
-        auto const [current_raw, current_transformed] = algorithm.getBestCurrentPrimaryFitness();
-        auto const [known_raw, known_transformed] = algorithm.getBestKnownPrimaryFitness();
+        auto const [current_raw, current_transformed] = algorithm.bestIterationFitness();
+        auto const [known_raw, known_transformed] = algorithm.bestGlobalFitness();
         GEM_LOGGER << std::format(
                           "{}: ({:g}, {:g}) // best past: ({:g}, {:g})",
                           algorithm.getIteration(),

@@ -447,9 +447,9 @@ void GNelderMead::init() {
     GOptimizationAlgorithmBase::init();
 
     checkThat(
-        this->size() == this->getDefaultPopulationSize(),
+        this->size() == this->configuredPopulationSize(),
         "The population held does not fit the population of the simplices: expected ",
-        this->getDefaultPopulationSize(),
+        this->configuredPopulationSize(),
         " individuals (the simplices and their trial slots), found ",
         this->size()
     );
@@ -474,7 +474,7 @@ void GNelderMead::init() {
 void GNelderMead::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
-    const std::size_t block_size = this->getDefaultPopulationSize() / settings_.n_simplices;
+    const std::size_t block_size = this->configuredPopulationSize() / settings_.n_simplices;
 
     // Make sure we have one (randomized) seed individual per simplex first.
     this->resizePopulation_(settings_.n_simplices, SlotFill::RANDOM);
@@ -647,7 +647,7 @@ void GNelderMead::adjustPopulation_() {
     // Non-empty population + at least one active FP parameter; logs a note for int/bool riders
     // (the shared precondition of the floating-point-only algorithms).
     n_fp_parms_first_ = this->requireFloatingPointGenome_("GNelderMead");
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(
+    GOptimizationAlgorithmBase::setConfiguredPopulationSize(
         settings_.n_simplices * (n_fp_parms_first_ + 1 + NM_NTRIALS)
     );
 }

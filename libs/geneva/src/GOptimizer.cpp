@@ -195,7 +195,7 @@ void GOptimizer::setCopyBestIndividualsOnly(bool copy_best_individuals_only) {
  *
  * @return true if only the best individuals are carried over between algorithms, false otherwise
  */
-bool GOptimizer::onlyBestIndividualsAreCopied() const {
+bool GOptimizer::copyBestIndividualsOnly() const {
     return copy_best_individuals_only_;
 }
 
@@ -619,7 +619,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
  * throwing if there is not a single individual).
  */
 void GOptimizer::createIndividualsFromContentCreator() {
-    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->getDefaultPopulationSize();
+    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
         std::shared_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
         if(p_ind) {

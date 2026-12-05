@@ -85,7 +85,7 @@ void GStandardPSO2011Settings::check() const {
  *
  * @return The swarm size
  */
-std::size_t GStandardPSO2011::defaultPopulationSize_() const {
+std::size_t GStandardPSO2011::configuredPopulationSize_() const {
     return settings_.swarm_size;
 }
 

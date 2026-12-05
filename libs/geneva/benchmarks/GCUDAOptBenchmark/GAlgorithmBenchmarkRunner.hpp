@@ -135,7 +135,7 @@ private:
         }
 
         final_iteration = algorithm.getIteration();
-        final_fitness = algorithm.getBestKnownPrimaryFitness().raw;
+        final_fitness = algorithm.bestGlobalFitness().raw;
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
         // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run

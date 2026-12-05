@@ -205,7 +205,7 @@ private:
         progress_log_->append(
             best_,
             static_cast<double>(algorithm.getIteration()),
-            logFitness(algorithm.getBestKnownPrimaryFitness().raw)
+            logFitness(algorithm.bestGlobalFitness().raw)
         );
     }
     //! [dietrich-search-monitor]
@@ -367,7 +367,7 @@ int main() {
     scan_log.writeToFile("noisy-parabola-scan.C", plotBackend::ROOT);
     progress_log.writeToFile("noisy-parabola-progress.C", plotBackend::ROOT);
 
-    const double best = pop->getBestKnownPrimaryFitness().raw;
+    const double best = pop->bestGlobalFitness().raw;
     const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);
 
     std::cout << "noisy_parabola_scan: scanned " << (SCAN_NODES * SCAN_NODES)

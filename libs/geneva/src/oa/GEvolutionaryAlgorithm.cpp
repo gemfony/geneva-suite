@@ -440,7 +440,7 @@ void GType::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
 
 void GType::populationSanityChecks_() const {
     // The population the run holds (check() applied the rule to the setting)
-    checkPopulationFits(settings_, this->getPopulationSize());
+    checkPopulationFits(settings_, this->size());
 }
 
 /******************************************************************************/
@@ -452,11 +452,11 @@ void GType::evaluatePopulation_() {
     // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces
     // it.
     checkThat(
-        this->size() >= this->getDefaultPopulationSize(),
+        this->size() >= this->configuredPopulationSize(),
         "population size ",
         this->size(),
         " is smaller than ",
-        this->getDefaultPopulationSize()
+        this->configuredPopulationSize()
     );
 
     // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
@@ -530,11 +530,11 @@ void GType::selectBest_() {
     this->markParents();
 
     checkThat(
-        this->size() >= this->getDefaultPopulationSize(),
+        this->size() >= this->configuredPopulationSize(),
         "population size ",
         this->size(),
         " is smaller than ",
-        this->getDefaultPopulationSize()
+        this->configuredPopulationSize()
     );
 
     population().resize(this->getNParents() + this->getDefaultNChildren());

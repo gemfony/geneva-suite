@@ -145,7 +145,7 @@ public:
      * @brief Checks whether only the best individuals are copied.
      */
     //! [coding-naming-example#1]
-    [[nodiscard]] bool onlyBestIndividualsAreCopied() const;
+    [[nodiscard]] bool copyBestIndividualsOnly() const;
     //! [coding-naming-example#1]
 
     /**

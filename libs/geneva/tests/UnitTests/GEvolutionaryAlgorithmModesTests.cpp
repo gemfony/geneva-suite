@@ -698,7 +698,7 @@ private:
     void
     observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
         if(when == Gem::Geneva::InfoMode::ITERATION) {
-            best_of_iteration.push_back(algorithm.getBestCurrentPrimaryFitness().raw);
+            best_of_iteration.push_back(algorithm.bestIterationFitness().raw);
         }
     }
 };
@@ -741,7 +741,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
 
 TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // The iteration archive is replaced in every iteration, so getBestIterationIndividual() returns
-    // the best of the last iteration -- the fitness the EA reports as getBestCurrentPrimaryFitness().
+    // the best of the last iteration -- the fitness the EA reports as bestIterationFitness().
     // With comma selection and a large fixed step the last iteration is often worse than an earlier
     // one. In the single-criterion modes the EA replaces the iteration archive, so it does not
     // accumulate like the global archive and hand out the best of all iterations.
@@ -770,7 +770,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         double const iteration_best = Gem::Geneva::minOnly_transformed_fitness(
             *p->getBestIterationIndividual<Genome::GGenome>()
         );
-        CHECK(iteration_best == p->getBestCurrentPrimaryFitness().transformed);
+        CHECK(iteration_best == p->bestIterationFitness().transformed);
         if(iteration_best > Gem::Geneva::minOnly_transformed_fitness(
                                 *p->getBestGlobalIndividual<Genome::GGenome>()
                             )) {

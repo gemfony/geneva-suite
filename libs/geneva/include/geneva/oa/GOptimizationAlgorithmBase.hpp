@@ -684,14 +684,11 @@ public:
     bool hasMonitors() const;
 
     /**
-     * @brief Retrieves the default population size: the size the settings of the algorithm ask
-     * for (or, for an algorithm whose size follows from the genome, the one its last run had).
+     * @brief The configured size of the population: the size the settings of the algorithm ask
+     * for (or, for an algorithm whose size follows from the genome, the one its last run had); the
+     * current size is size().
      */
-    std::size_t getDefaultPopulationSize() const;
-    /**
-     * @brief Retrieve the current population size.
-     */
-    std::size_t getPopulationSize() const;
+    [[nodiscard]] std::size_t configuredPopulationSize() const;
 
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
@@ -716,11 +713,11 @@ public:
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
      */
-    Fitness getBestKnownPrimaryFitness() const;
+    Fitness bestGlobalFitness() const;
     /**
      * @brief Retrieves the best value found in the current iteration.
      */
-    Fitness getBestCurrentPrimaryFitness() const;
+    Fitness bestIterationFitness() const;
 
     /******************************************************************************/
     /**
@@ -955,9 +952,9 @@ protected:
     void resetIndividualPersonalities();
 
     /**
-     * @brief Sets the default size of the population.
+     * @brief Sets the configured size of the population (of an algorithm whose size follows from the genome).
      */
-    void setDefaultPopulationSize(std::size_t def_pop_size);
+    void setConfiguredPopulationSize(std::size_t def_pop_size);
 
     // NB: protected, as a derived function may fall back to this function, cmp EA in non-pareto mode
     /**
@@ -1121,13 +1118,13 @@ private:
     virtual void adjustPopulation_() = 0;
 
     /**
-     * @brief The nominal size of the population (getDefaultPopulationSize()). An algorithm whose
+     * @brief The nominal size of the population (configuredPopulationSize()). An algorithm whose
      * size follows from its settings computes it from them; the default returns the size an
      * algorithm whose size follows from the genome set at the start of its run
-     * (setDefaultPopulationSize()).
+     * (setConfiguredPopulationSize()).
      * @return The nominal size of the population
      */
-    [[nodiscard]] virtual std::size_t defaultPopulationSize_() const {
+    [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
         return default_population_size_;
     }
 
@@ -1315,7 +1312,7 @@ private:
 
     /**
      * The nominal size of the population of an algorithm whose size follows from the genome, set
-     * by its run (see defaultPopulationSize_())
+     * by its run (see configuredPopulationSize_())
      */
     std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far

@@ -337,7 +337,7 @@ private:
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the swarm size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
     /***************************************************************************/
     // Algorithm-internal helpers

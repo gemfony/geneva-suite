@@ -462,7 +462,7 @@ private:
      * @brief The nominal size of the population: the setting population_size
      * @return The nominal size
      */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;

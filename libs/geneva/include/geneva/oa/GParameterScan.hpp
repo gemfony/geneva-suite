@@ -1098,7 +1098,7 @@ private:
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the setting population_size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 

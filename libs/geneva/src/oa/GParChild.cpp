@@ -125,7 +125,7 @@ std::size_t GParChild::getNChildren() const {
  *
  * @return The nominal size of the population
  */
-std::size_t GParChild::defaultPopulationSize_() const {
+std::size_t GParChild::configuredPopulationSize_() const {
     return this->settings().population_size;
 }
 
@@ -529,8 +529,8 @@ void GParChild::fixAfterJobSubmission() {
 
     // Add missing individuals, as clones of the last item. A submission through courtier returns a
     // full range; only an evaluation outside it (the meta-EA's) erases failed individuals.
-    if(this->size() < this->getDefaultPopulationSize()) {
-        const std::size_t fix_size = this->getDefaultPopulationSize() - this->size();
+    if(this->size() < this->configuredPopulationSize()) {
+        const std::size_t fix_size = this->configuredPopulationSize() - this->size();
         for(std::size_t i = 0; i < fix_size; i++) {
             // This function will create a clone of its argument
             population().push_back(population().back()->clone());
@@ -735,7 +735,7 @@ void GParChild::finalize() {
  */
 void GParChild::adjustPopulation_() {
     // Has the population size been set at all ?
-    if(GOptimizationAlgorithmBase::getDefaultPopulationSize() == 0) {
+    if(GOptimizationAlgorithmBase::configuredPopulationSize() == 0) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "The population size is 0." << '\n'
@@ -744,9 +744,9 @@ void GParChild::adjustPopulation_() {
     }
 
     // Fill up with random individuals; more than the population size are cut by the selection
-    if(this->size() < GOptimizationAlgorithmBase::getDefaultPopulationSize()) {
+    if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize()) {
         this->resizePopulation_(
-            GOptimizationAlgorithmBase::getDefaultPopulationSize(),
+            GOptimizationAlgorithmBase::configuredPopulationSize(),
             SlotFill::RANDOM
         );
     }
@@ -870,7 +870,7 @@ void GParChild::logAutomaticRates_(
  */
 bool GParChild::populationGrowthDue_() const {
     return this->settings().growth_rate != 0 &&
-           (this->getDefaultPopulationSize() + this->settings().growth_rate <=
+           (this->configuredPopulationSize() + this->settings().growth_rate <=
             this->settings().max_population_size) &&
            (this->size() < this->settings().max_population_size);
 }
@@ -889,7 +889,7 @@ std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
     auto const [start, end] = this->getEvaluationRange_();
     std::size_t const next_end =
         (this->afterFirstIteration() && this->populationGrowthDue_())
-            ? this->getDefaultPopulationSize() + this->settings().growth_rate // grown to this size
+            ? this->configuredPopulationSize() + this->settings().growth_rate // grown to this size
             : end;
     return static_cast<std::uint64_t>(next_end - start);
 }
@@ -910,7 +910,7 @@ void GParChild::performScheduledPopulationGrowth() {
 
         // Add missing items as copies of the first individual
         auto &individuals = population();
-        while(individuals.size() < GOptimizationAlgorithmBase::getDefaultPopulationSize()) {
+        while(individuals.size() < GOptimizationAlgorithmBase::configuredPopulationSize()) {
             individuals.push_back(individuals.front()->clone());
         }
     }

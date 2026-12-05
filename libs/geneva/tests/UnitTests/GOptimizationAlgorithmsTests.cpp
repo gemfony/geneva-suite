@@ -1607,7 +1607,7 @@ TEST_CASE(
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
-    CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->getDefaultPopulationSize());
+    CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->configuredPopulationSize());
     CHECK(ea->getIteration() == 2);
 }
 
@@ -1995,7 +1995,7 @@ TEST_CASE(
 
     CHECK(
         fitnessOf(*go.getBestIterationIndividual<SphereOA>()) ==
-        second->getBestCurrentPrimaryFitness().transformed
+        second->bestIterationFitness().transformed
     );
     auto const go_bests = go.getBestIterationIndividuals<SphereOA>();
     auto const second_bests = second->getBestIterationIndividuals<SphereOA>();
@@ -2119,8 +2119,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job2.setAdaptionConfig(adaption_config);
     job2.optimize(job2.getIteration() + 1);
 
-    CHECK(job2.getBestKnownPrimaryFitness().raw == -1.); // the record went on
-    CHECK(job2.getStallCounter() == 8);                  // and so did the stall count
+    CHECK(job2.bestGlobalFitness().raw == -1.); // the record went on
+    CHECK(job2.getStallCounter() == 8);         // and so did the stall count
 }
 
 /******************************************************************************/
@@ -2175,7 +2175,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     job2.setAdaptionConfig(adaption_config);
     job2.optimize();
 
-    const double record = job2.getBestKnownPrimaryFitness().raw;
+    const double record = job2.bestGlobalFitness().raw;
     CHECK(record > 0.); // a fitness of this run, not the reset value
     const auto best = job2.getBestGlobalIndividual<Individuals::GLineFitIndividual>();
     REQUIRE(best);
@@ -4954,7 +4954,7 @@ TEST_CASE(
         for(auto const &ind : *pop) {
             best_f1 = std::min(best_f1, ind->rawFitness(0));
         }
-        CHECK(pop->getBestCurrentPrimaryFitness().raw == best_f1);
+        CHECK(pop->bestIterationFitness().raw == best_f1);
     }
 }
 
@@ -5834,7 +5834,7 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     REQUIRE(algs.size() == 2);
     CHECK(algs[0]->settings().max_iterations == 2);
     CHECK(algs[1]->settings().max_iterations == 3);
-    CHECK(algs[0]->getDefaultPopulationSize() == 4);
+    CHECK(algs[0]->configuredPopulationSize() == 4);
     Fs::remove(dir / "ea1.json");
     Fs::remove(dir / "ea2.json");
 }
@@ -6866,7 +6866,7 @@ TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
         REQUIRE(ind->is_processed());
         CHECK(ind->rawFitness(0) >= 0.); // the sphere; -1 would be the value set by hand
     }
-    CHECK(ea->getBestKnownPrimaryFitness().raw >= 0.);
+    CHECK(ea->bestGlobalFitness().raw >= 0.);
 }
 
 TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due][seed]") {
@@ -6892,7 +6892,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
         CHECK(repeat_probe_repeats == 0);
-        CHECK(ea->getBestKnownPrimaryFitness().raw <= N_DIM * 9.);
+        CHECK(ea->bestGlobalFitness().raw <= N_DIM * 9.);
     }
     SECTION("its known raw result handed over with process(results)") {
         // A known solution whose value the user has: process(results) applies the evaluation
@@ -6902,7 +6902,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         auto const ea = oneIterationOn(seed);
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5);
-        CHECK(ea->getBestKnownPrimaryFitness().raw <= 0.5);
+        CHECK(ea->bestGlobalFitness().raw <= 0.5);
     }
 }
 

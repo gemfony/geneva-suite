@@ -754,9 +754,9 @@ void GConjugateGradientDescent::init() {
 
     updateDerivedQuantities();
     checkThat(
-        this->size() == this->getDefaultPopulationSize(),
+        this->size() == this->configuredPopulationSize(),
         "The population held does not fit the population of the starting points: expected ",
-        this->getDefaultPopulationSize(),
+        this->configuredPopulationSize(),
         " individuals, found ",
         this->size()
     );
@@ -772,7 +772,7 @@ void GConjugateGradientDescent::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
     const std::size_t children_per_sp =
-        this->getDefaultPopulationSize() / settings_.n_starting_points - 1;
+        this->configuredPopulationSize() / settings_.n_starting_points - 1;
 
     // Create the requested number of (randomized) starting points
     this->resizePopulation_(settings_.n_starting_points, SlotFill::RANDOM);
@@ -987,7 +987,7 @@ void GConjugateGradientDescent::adjustPopulation_() {
     // Each starting point needs one perturbed child per probe per direction: 1 (forward difference) or
     // 2 (central difference, forward + backward) probes. Population = starting points + their children.
     const std::size_t children_per_sp = n_fp_parms_first_ * (settings_.central_differences ? 2 : 1);
-    GOptimizationAlgorithmBase::setDefaultPopulationSize(
+    GOptimizationAlgorithmBase::setConfiguredPopulationSize(
         settings_.n_starting_points * (children_per_sp + 1)
     );
 }

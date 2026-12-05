@@ -100,7 +100,7 @@ void GSwarmAlgorithmSettings::check() const {
  *
  * @return The nominal size of the population
  */
-std::size_t GSwarmAlgorithm::defaultPopulationSize_() const {
+std::size_t GSwarmAlgorithm::configuredPopulationSize_() const {
     return settings_.n_neighborhoods * settings_.n_neighborhood_members;
 }
 
@@ -977,7 +977,7 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
 // NOLINTNEXTLINE(readability-function-size) -- dispatcher over the initial-population-size cases (up to n_neighborhoods / exactly default_pop_size / under or over capacity), each branch already delegating to fillUpNeighborhood1() or a short local loop; the case selection itself is the coherent unit
 void GSwarmAlgorithm::adjustPopulation_() {
     const std::size_t current_size = this->size();
-    const std::size_t default_pop_size = getDefaultPopulationSize();
+    const std::size_t default_pop_size = configuredPopulationSize();
     const std::size_t n_neighborhoods = settings_.n_neighborhoods;
 
     // The per-neighborhood bookkeeping follows the number of neighborhoods of the settings, which

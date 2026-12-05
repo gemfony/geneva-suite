@@ -360,7 +360,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
         CHECK(ind->is_processed());
         CHECK(not ind->has_errors());
     }
-    CHECK(populationOf(*meta).at(0)->fitness() == meta->getBestKnownPrimaryFitness());
+    CHECK(populationOf(*meta).at(0)->fitness() == meta->bestGlobalFitness());
 }
 
 /******************************************************************************/

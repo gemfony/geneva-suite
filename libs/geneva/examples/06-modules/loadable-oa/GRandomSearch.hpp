@@ -220,7 +220,7 @@ private:
     }
 
     /** @brief The nominal size of the population: the setting population_size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override {
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override {
         return settings_.population_size;
     }
     /** @brief Checks the settings (settings_type::check()) */
