@@ -91,7 +91,7 @@ namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 using Catch::Matchers::ContainsSubstring;
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 using OA::stepControl;
 
 namespace {
@@ -1158,7 +1158,7 @@ TEST_CASE(
             ea.push_back(std::make_unique<Gem::Geneva::Individuals::GTestIndividual1>());
         }
         for(auto const &ind_ptr : ea) {
-            ind_ptr->randomInit(activityMode::ALLPARAMETERS);
+            ind_ptr->randomInit(ActivityMode::ALL);
         }
     };
 

@@ -77,7 +77,7 @@
 #include "courtier/gpu/GGPUConsumer.hpp" // the GPU path, on a host stand-in backend
 #include "geneva/genome/GBaseGPUMarshallerT.hpp"
 
-using namespace Gem::Geneva; // activityMode, serializationMode helpers
+using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
 using Catch::Approx;
 
@@ -340,7 +340,7 @@ TEST_CASE("GGenome: clone is independent of the original", "[candidate]") {
     REQUIRE(clone);
 
     // Mutating the clone must not touch the original.
-    clone->randomInit(activityMode::ALLPARAMETERS);
+    clone->randomInit(ActivityMode::ALL);
 
     auto const orig_v = ind.parameterValues<double>();
     auto const clone_v = clone->parameterValues<double>();
@@ -1319,7 +1319,7 @@ inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < n_items; ++i) {
         auto item = std::make_unique<MixedGenome>(n);
-        item->randomInit(activityMode::ALLPARAMETERS);
+        item->randomInit(ActivityMode::ALL);
         item->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
     }

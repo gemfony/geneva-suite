@@ -386,9 +386,7 @@ private:
             // can be checked to start alike; written to start_population_file_ if that is new
             std::vector<std::vector<gimage_fp_t>> individuals;
             for(auto const &ind : *goa) {
-                individuals.push_back(
-                    ind->parameterValues<gimage_fp_t>(activityMode::ALLPARAMETERS)
-                );
+                individuals.push_back(ind->parameterValues<gimage_fp_t>(ActivityMode::ALL));
             }
             std::string const text = MonaLisa::startPopulationText(individuals);
             GEM_LOGGER << "GImagePOM: start population of " << individuals.size()

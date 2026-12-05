@@ -992,12 +992,12 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
 /******************************************************************************/
 /**
  * @brief Builds the flat weight genome (structure only) for the network geometry held in the global training-
- * data store. Each weight is an unbounded double, random-initialised in [min_var, max_var) with that
- * perimeter (the OA re-randomises every population member within it). The per-layer / per-weight meaning
+ * data store. Each weight is an unbounded double, random-initialised in [min_var, max_var), its init
+ * range (the OA re-randomises every population member within it). The per-layer / per-weight meaning
  * is provided by GNeuralNetworkArchitecture, not by the genome layout. How the weights change is the
  * adapting algorithm's (the adaption file GNeuralNetworkIndividual.json).
  *
- * @param c The Config providing the [min_var, max_var) init range / perimeter for each weight
+ * @param c The Config providing the [min_var, max_var) init range for each weight
  * @return The built flat genome (GenomeData) holding one double per network weight, layer-concatenated
  */
 Genome::GenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {

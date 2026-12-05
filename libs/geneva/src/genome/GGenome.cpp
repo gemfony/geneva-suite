@@ -121,7 +121,7 @@ void GGenome::setGenome(GenomeData const &g) {
  * @param am The activity mode that selects which parameters are initialized
  * @return true if at least one parameter value was modified, false otherwise
  */
-bool GGenome::randomInit_(activityMode const &am) {
+bool GGenome::randomInit_(ActivityMode am) {
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this initialization.
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
@@ -156,7 +156,7 @@ template <typename T>
 bool GGenome::randomInitFP(
     std::vector<T> &store,
     ChannelLayout<T> const &ch,
-    activityMode const &am,
+    ActivityMode am,
     Gem::Hap::GRandomBase &gr
 ) {
     bool modified = false;
@@ -186,13 +186,13 @@ bool GGenome::randomInitFP(
 
 /******************************************************************************/
 /**
- * @brief Randomly (re-)initializes the active entries of the int32 value channel, each from the closed
- * range of its init perimeter.
+ * @brief Randomly (re-)initializes the active entries of the int32 value channel, each from its init
+ * range (closed).
  * @param am The activity mode that selects which entries are initialized
  * @param gr The leased random proxy to draw from
  * @return true if at least one entry was modified, false otherwise
  */
-bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
+bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
     bool modified = false;
     std::uniform_int_distribution<std::int32_t> dist;
     const ChannelLayout<std::int32_t> &ch = layout_->i;
@@ -201,7 +201,7 @@ bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
             continue;
         }
         // The region of the random start, as for the floating-point channels: the bounds of a bounded
-        // parameter unless its perimeter was narrowed, the init range of one without bounds
+        // parameter unless initRange() narrowed it, the init range of one without bounds
         std::int32_t lo = ch.init_lower[k];
         std::int32_t hi = ch.init_upper[k];
         if(hi < lo) {
@@ -220,7 +220,7 @@ bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
  * @param gr The leased random proxy to draw from
  * @return true if at least one entry was modified, false otherwise
  */
-bool GGenome::randomInitBool(activityMode const &am, Gem::Hap::GRandomBase &gr) {
+bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
     bool modified = false;
     std::bernoulli_distribution dist(0.5);
     const ChannelLayout<bool> &ch = layout_->b;
@@ -423,7 +423,7 @@ boost::json::object GGenome::toJSON() const {
  * @return Whether the genome was changed (always true)
  */
 bool GGenome::modifyForTest() {
-    this->randomInit(activityMode::ALLPARAMETERS);
+    this->randomInit(ActivityMode::ALL);
 
     // Guarantee an observable change to a compared member even for individuals with no randomisable
     // parameters (e.g. GDelayIndividual), so the clone-independence / serialize-round-trip tests remain
@@ -881,11 +881,12 @@ bool GGenome::isValid() const {
 
 /******************************************************************************/
 /**
- * @brief Randomly initializes the parameters (marking the item for reprocessing on change).
- * @param am The activity mode selecting which parameters are (re-)initialized
- * @return true if at least one parameter was changed
+ * @brief Draws new values for the parameters @p am selects, each inside its init range (marking the item
+ * for reprocessing on change).
+ * @param am The activity mode selecting the parameters to draw (default: all of them)
+ * @return Whether a value was drawn (false for a genome without such parameters)
  */
-bool GGenome::randomInit(activityMode const &am) {
+bool GGenome::randomInit(ActivityMode am) {
     bool const modifications_made = this->randomInit_(am);
     if(modifications_made) {
         this->mark_as_due_for_processing();

@@ -71,7 +71,7 @@
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 
 namespace {
 

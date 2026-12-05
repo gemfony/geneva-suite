@@ -275,7 +275,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * \par Reuse of Geneva facilities
  * Candidate parameters are read and written through the standard flat genome FP
  * channels (internalFPValues, assignFPValueVectorInternal) with
- * activityMode::ACTIVEONLY, and the population is submitted to the one
+ * ActivityMode::ADAPTED, and the population is submitted to the one
  * process consumer via workOnPopulation(), mirroring the other from-scratch
  * flat-genome optimizers (e.g. GSepCmaEvolutionStrategy, GStandardPSO2011,
  * GAntColonyOptimization). Ranking uses the min-only transformed fitness helper

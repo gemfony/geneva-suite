@@ -84,7 +84,7 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
 /******************************************************************************/
 /**
  * Builds the flat genome's STRUCTURE only: one constrained double per minimum, in
- * [par_min, par_max]. The start value is the lower perimeter; the optimization algorithm
+ * [par_min, par_max]. The start value is the middle of the range; the optimization algorithm
  * random-initialises within bounds. How the values change is the adapting algorithm's.
  */
 Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &c) {

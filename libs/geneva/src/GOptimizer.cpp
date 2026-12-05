@@ -521,7 +521,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
  */
 void GOptimizer::checkIndividualHasParameters() const {
     const Genome::GGenome &first = *seeds_.front();
-    const auto all = activityMode::ALLPARAMETERS;
+    const auto all = ActivityMode::ALL;
     if(first.countParameters<double>(all) + first.countParameters<float>(all) +
            first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
        0) {

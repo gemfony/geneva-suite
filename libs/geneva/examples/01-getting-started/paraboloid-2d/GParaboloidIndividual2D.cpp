@@ -56,7 +56,7 @@ GParaboloidIndividual2D::GParaboloidIndividual2D() {
     this->setGenome(b.build());
 
     // Per-parameter random initialization within bounds.
-    this->randomInit(activityMode::ALLPARAMETERS);
+    this->randomInit(ActivityMode::ALL);
 }
 //! [problem-constructor]
 

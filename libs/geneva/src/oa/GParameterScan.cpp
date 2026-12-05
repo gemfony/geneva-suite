@@ -454,7 +454,7 @@ void GParameterScan::randomInitPopulation() {
 
     while(true) {
         // Randomly (re-)initialize the current individual, which marks it due for evaluation.
-        population().at(ind_pos)->randomInit(activityMode::ACTIVEONLY);
+        population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
 
         // Count this initialized work item.
         ++scans_performed_;

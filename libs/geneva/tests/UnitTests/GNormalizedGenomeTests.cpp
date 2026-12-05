@@ -31,7 +31,7 @@
  *
  * Tests of the normalized genome: a bounded parameter is held internally in
  * normalized coordinates, [-0.5, 0.5), and mapped to its external range [lower, upper)
- * on access; an unbounded one takes its scale from its initialisation perimeter. The
+ * on access; an unbounded one takes its scale from its init range. The
  * cases cover:
  *
  *   - the reflecting fold contract;
@@ -196,7 +196,7 @@ private:
         b.addDoubles(
             2,
             Genome::Unbounded{.init_range = {-10., 10.}}
-        ); // unbounded (the [min,max] is only the init perimeter)
+        ); // unbounded (the [min,max] is only the init range)
         this->setGenome(b.build());
     }
 };
@@ -322,7 +322,7 @@ TEST_CASE("normalized-genome: bounded and unbounded coexist on one genome", "[no
     REQUIRE(ind.countParameters<double>() == 4);
 
     // First two are bounded [-1,1); next two unbounded -- an unbounded value beyond its
-    // init perimeter is legal (NN-weight reachability) and round-trips.
+    // init range is legal (NN-weight reachability) and round-trips.
     const std::vector<double> vals{0.5, -0.5, 42.0, -100.0};
     ind.assignValueVector<double>(vals);
     auto const out = ind.parameterValues<double>();
@@ -338,7 +338,7 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     NgBoxIndividual ind(64, -3., 7.);
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 64);
     for(double const x : out) {
@@ -443,8 +443,8 @@ TEST_CASE(
     "normalized-genome: an unbounded EXTERNAL write never throws (no wall to violate)",
     "[normalized-genome]"
 ) {
-    NgMixedIndividual ind; // params 0,1 bounded [-1,1); params 2,3 unbounded (perimeter [-10,10])
-    // A value far outside the unbounded params' init perimeter is legal; the bounded ones stay in range.
+    NgMixedIndividual ind; // params 0,1 bounded [-1,1); params 2,3 unbounded (init range [-10,10])
+    // A value far outside the unbounded params' init range is legal; the bounded ones stay in range.
     CHECK_NOTHROW(ind.assignValueVector<double>(std::vector<double>{0.5, -0.5, 500.0, -500.0}));
     // But a bounded param out of range still throws, even mixed with legal unbounded values.
     CHECK_THROWS(ind.assignValueVector<double>(std::vector<double>{1.0, -0.5, 500.0, -500.0}));
@@ -464,7 +464,7 @@ TEST_CASE(
         CHECK(u >= -0.5);
         CHECK(u < 0.5);
     }
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     for(double const u : ind.internalDoubleValues()) {
         CHECK(u >= -0.5);
         CHECK(u < 0.5);
@@ -543,13 +543,13 @@ TEST_CASE(
     b.addDouble(Genome::Bounds{-3., 7.});                    // bounded single, no start value
     b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}}); // unbounded single, init range [-2, 2)
     NgErgoIndividual ind(b.build());
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 2);
     CHECK(out[0] >= -3.);
     CHECK(out[0] < 7.); // a bounded parameter stays within its range
     CHECK(out[1] >= -2.);
-    CHECK(out[1] < 2.); // an unbounded parameter random-inits within its perimeter
+    CHECK(out[1] < 2.); // an unbounded parameter random-inits within its init range
 }
 
 /******************************************************************************/
@@ -593,7 +593,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE(
-    "normalized-genome: ngScale/ngAnchor derive from bounds (constrained) and perimeter (plain)",
+    "normalized-genome: ngScale/ngAnchor derive from bounds (constrained) and init range (plain)",
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
@@ -601,7 +601,7 @@ TEST_CASE(
     b.addDoubles(
         2,
         Genome::Unbounded{.init_range = {-10., 10.}}
-    ); // plain: scale = 20, anchor = 0 (from the init perimeter)
+    ); // plain: scale = 20, anchor = 0 (from the init range)
     auto g = b.build();
     REQUIRE(g.layout);
     const ChannelLayout<double> &ch = g.layout->d;

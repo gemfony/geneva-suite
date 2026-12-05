@@ -133,7 +133,7 @@ namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 using Gem::Common::Testing::GCapturedLog;
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 
 namespace {
 
@@ -678,9 +678,7 @@ public:
         b.addFloats(2, Genome::Bounds{-1.f, 1.f});
         b.addInt32s(2, Genome::Bounds{0, 9});
         b.addBools(2).separateGroups();
-        b.addDouble(Genome::Bounds{-1., 1.})
-            .init(0.)
-            .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+        b.addDouble(Genome::Bounds{-1., 1.}).init(0.).fixed();
         this->setGenome(b.build());
     }
 
@@ -3136,7 +3134,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        auto const v = this->internalFPValues(activityMode::ACTIVEONLY);
+        auto const v = this->internalFPValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
 };
@@ -3166,7 +3164,7 @@ public:
     }
 
     void place(std::size_t pos, double x, double y) {
-        this->population().at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
+        this->population().at(pos)->assignFPValueVectorInternal({x, y}, ActivityMode::ADAPTED);
     }
 
     /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
@@ -3179,7 +3177,7 @@ public:
     }
 
     std::vector<double> vertex(std::size_t v) const {
-        return this->population().at(v)->internalFPValues(activityMode::ACTIVEONLY);
+        return this->population().at(v)->internalFPValues(ActivityMode::ADAPTED);
     }
 };
 
@@ -3878,9 +3876,7 @@ public:
             b.addBool().init(false);
         }
         else {
-            b.addDouble(Genome::Bounds{-4., 4.})
-                .init(2.5)
-                .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+            b.addDouble(Genome::Bounds{-4., 4.}).init(2.5).fixed();
             b.addFloat(Genome::Bounds{-1.F, 1.F}).init(0.F);
             b.addInt32(Genome::Unbounded<std::int32_t>{.init_range = {2, 4}}).init(3);
             b.addBool();
@@ -5643,7 +5639,7 @@ TEST_CASE(
     seed_test_start_population.clear();
 
     SphereOA seed;
-    seed.assignValueVector<double>(std::vector<double>(N_DIM, 1.), activityMode::ALLPARAMETERS);
+    seed.assignValueVector<double>(std::vector<double>(N_DIM, 1.), ActivityMode::ALL);
     auto const creator = std::make_shared<CountingSphereFactory>(config_file);
     Gem::Geneva::GOptimizer go;
     go.push_back(seed.clone());
@@ -6728,13 +6724,13 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
-        auto const parent = populationOf(*cgd).at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto const parent = populationOf(*cgd).at(i)->internalFPValues(ActivityMode::ADAPTED);
         for(std::size_t j = 0; j < N_DIM; ++j) {
             auto expected = parent;
             expected[j] += h;
             auto const child = populationOf(*cgd)
                                    .at(STARTING_POINTS + (i * N_DIM) + j)
-                                   ->internalFPValues(activityMode::ACTIVEONLY);
+                                   ->internalFPValues(ActivityMode::ADAPTED);
             REQUIRE(child.size() == expected.size());
             for(std::size_t k = 0; k < N_DIM; ++k) {
                 CHECK(std::abs(child[k] - expected[k]) < 1e-12);

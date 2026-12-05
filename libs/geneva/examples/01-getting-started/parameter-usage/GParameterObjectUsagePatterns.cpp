@@ -84,7 +84,7 @@ public:
         ); // two doubles in [-10, 10), one adaption group
         b.addInt32(Genome::Bounds{.lower = 0, .upper = 5}); // one int32 in [0, 5]
         this->setGenome(b.build());
-        this->randomInit(activityMode::ALLPARAMETERS);
+        this->randomInit(ActivityMode::ALL);
     }
 
 protected:
@@ -194,7 +194,7 @@ int main(int argc, char *const *argv) {
     // 2) Authoring patterns: STRUCTURE with the GGenomeBuilder, ADAPTORS on the config.
     //
     // The genome carries only structure. The GGenomeBuilder declares the parameter groups and tunes
-    // the init policy (.init / .perimeter / .adaptionMode); the *adaptors* live on an OA-owned
+    // the init policy (.init / .initRange / .fixed); the *adaptors* live on an OA-owned
     // GAdaptionConfig built from the finished genome and authored through a fluent API that mirrors the
     // builder one-to-one (groupDouble(i).gauss(...) / groupInt32(i).flip({...}) / forLabel(...)). The
     // optimization algorithm is then handed that config: setAdaptionConfig() on a typed algorithm, or
@@ -309,21 +309,19 @@ int main(int argc, char *const *argv) {
         printGenome("Booleans (single + group):", genome);
     }
 
-    { // Per-group tuning: the structural policy (.init / .perimeter / adaptionMode(NEVER) -- a frozen,
-        // "inactive" group) stays on the builder; the adaptor is authored on the config for the active groups.
+    { // Per-group tuning: the structural policy (.init / .initRange / .fixed -- a fixed group) stays
+        // on the builder; the adaptor is authored on the config for the adapted groups.
         //! [problem-handle-tuning#1]
         Genome::GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).init(3.);
-        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).perimeter(-1., 1.);
-        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.})
-            .adaptionMode(adaptionMode::NEVER); // frozen
+        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).initRange(-1., 1.);
+        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).fixed();
         //! [problem-handle-tuning#1]
         //! [problem-handle-tuning#3]
         auto const genome = b.build();
         //! [problem-handle-tuning#3]
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        // Author the Gauss adaptor on every group; the frozen group (built adaptionMode::NEVER) is
-        // inactive, so the adaption kernel skips it regardless.
+        // Author the Gauss adaptor on every group; the adaption kernel skips the fixed group regardless.
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(
                 {.sigma = 0.5,
@@ -333,7 +331,7 @@ int main(int argc, char *const *argv) {
                  .adaption_probability = 1.}
             );
         }
-        printGenome("Per-group init / perimeter / frozen:", genome);
+        printGenome("Per-group init / initRange / fixed:", genome);
     }
 
     //===========================================================================

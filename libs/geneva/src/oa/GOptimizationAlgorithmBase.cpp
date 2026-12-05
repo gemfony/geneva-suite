@@ -418,7 +418,7 @@ std::size_t
 GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algorithm_name) const {
     requireIndividuals_();
 
-    const std::size_t n_fp_parms = population_.at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    const std::size_t n_fp_parms = population_.at(0)->countFPParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms == 0) {
         throw Gem::Common::gem_exception(
@@ -431,8 +431,8 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     // A floating-point-only algorithm leaves any integer / boolean parameters unchanged -- this is
     // normal, user-expected behaviour, so it is merely logged (not warned about).
     auto const &ind0 = (*population_.at(0));
-    const std::size_t n_int_parms = ind0.countParameters<std::int32_t>(activityMode::ACTIVEONLY);
-    const std::size_t n_bool_parms = ind0.countParameters<bool>(activityMode::ACTIVEONLY);
+    const std::size_t n_int_parms = ind0.countParameters<std::int32_t>(ActivityMode::ADAPTED);
+    const std::size_t n_bool_parms = ind0.countParameters<bool>(ActivityMode::ADAPTED);
     if(n_int_parms + n_bool_parms > 0) {
         GEM_LOGGER << "In " << algorithm_name << "::adjustPopulation_(): Note:" << '\n'
                    << "The individual carries " << n_int_parms << " integer and " << n_bool_parms
@@ -494,7 +494,7 @@ void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill
     }
     for(auto const &slot : population_ | std::views::drop(n_before)) {
         if(fill == SlotFill::RANDOM) {
-            slot->randomInit(activityMode::ACTIVEONLY);
+            slot->randomInit(ActivityMode::ADAPTED);
         }
         slot->mark_as_due_for_processing();
     }

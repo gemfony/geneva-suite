@@ -231,7 +231,7 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
     auto ind = std::make_unique<Individuals::GFunctionIndividual>();
     ind->setGenome(Individuals::GFunctionIndividual::buildGenome(c));
     Individuals::GFunctionIndividual::applyConfig(*ind, c);
-    ind->randomInit(activityMode::ALLPARAMETERS);
+    ind->randomInit(ActivityMode::ALL);
     return ind;
 }
 

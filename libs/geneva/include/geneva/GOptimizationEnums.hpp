@@ -81,17 +81,14 @@ constexpr std::size_t DEFMAXRETRIESUNTILVALID = 10;
 
 /******************************************************************************/
 /**
- * Indicates whether only active, inactive or all parameters should be extracted
+ * Which parameters of a genome a call that reads or writes values selects: all of them (the default of
+ * every such call), those the algorithms adapt, or those fixed at their start value with the builder's
+ * ParamHandle::fixed().
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class activityMode : Gem::Common::ENUMBASETYPE {
-    ACTIVEONLY = 0 // Extract only active parameters
-        ,
-    ALLPARAMETERS = 1 // Extract all parameters
-        ,
-    INACTIVEONLY = 2 // Only extract inactive parameters
-        ,
-    DEFAULTACTIVITYMODE = 1 // The default extraction mode
+enum class ActivityMode : Gem::Common::ENUMBASETYPE {
+    ALL = 0,     ///< every parameter
+    ADAPTED = 1, ///< the parameters the algorithms adapt
+    FIXED = 2    ///< the parameters fixed with ParamHandle::fixed()
 };
 
 /******************************************************************************/
@@ -428,9 +425,8 @@ template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::maxMode> =
     numeric_enum_range<Gem::Geneva::maxMode::MINIMIZE, Gem::Geneva::maxMode::MAXIMIZE>();
 template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::activityMode> = numeric_enum_range<
-    Gem::Geneva::activityMode::ACTIVEONLY,
-    Gem::Geneva::activityMode::INACTIVEONLY>();
+inline constexpr auto numeric_enum_values_v<Gem::Geneva::ActivityMode> =
+    numeric_enum_range<Gem::Geneva::ActivityMode::ALL, Gem::Geneva::ActivityMode::FIXED>();
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::validityCheckCombinerPolicy> =
     numeric_enum_range<

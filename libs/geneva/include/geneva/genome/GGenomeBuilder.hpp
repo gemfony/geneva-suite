@@ -33,12 +33,14 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <array>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -96,8 +98,9 @@ concept ParameterCount =
  * A double or float parameter stays in the half-open range [lower, upper): an algorithm's step beyond it
  * is folded back, and a value assigned from outside the range is refused. An int32 parameter stays in the
  * closed range [lower, upper], so both numbers are values it takes. Equal numbers fix the parameter at
- * that value. Without a start value (ParamHandle::init()) a parameter starts at `lower`; randomInit()
- * draws it inside the range.
+ * that value. Without a start value (ParamHandle::init()) a parameter starts in the middle of its init
+ * range -- the range itself, unless ParamHandle::initRange() narrows it; randomInit() draws it inside the
+ * init range.
  *
  * The two numbers have the type of the parameter -- doubles for addDoubles(), floats for addFloats()
  * (`Genome::Bounds{-5.f, 5.f}`), ints for addInt32s() (`Genome::Bounds{0, 9}`). Numbers of another type
@@ -119,7 +122,7 @@ struct Bounds {
  *
  * The parameters may take any value. The range only says where randomInit() draws their start (double
  * and float: from [lo, hi), int32: from [lo, hi]) and how wide a step of an adaptor is: its sigma is a
- * fraction of hi - lo. Without a start value (ParamHandle::init()) a parameter starts at the lower end.
+ * fraction of hi - lo. Without a start value (ParamHandle::init()) a parameter starts in the middle of it.
  * The numbers have the type of the parameter, as for Genome::Bounds.
  *
  * @tparam T The type of the parameters: double, float or std::int32_t (deduced from the two numbers)
@@ -144,7 +147,7 @@ concept ParameterSpec = std::same_as<spec_type, Bounds<T>> || std::same_as<spec_
 /******************************************************************************/
 /**
  * A fluent handle to the parameters just added to a GGenomeBuilder. It lets the user tune them (start
- * values, one adaption group per parameter, the range of the random start, adaption mode, label) without
+ * values, one adaption group per parameter, the range of the random start, fixed parameters, label) without
  * knowing the storage layout; adaptors are set on the OA-owned GAdaptionConfig. The handle is a thin view
  * onto the builder's channel + value array; it must not outlive the builder. Returned by the add calls and
  * meant to be used immediately, e.g.
@@ -163,17 +166,20 @@ class ParamHandle {
      * @brief Constructs a fluent handle onto a freshly added group of a builder channel.
      * @param ch The channel the group lives in (owned by the builder; not owned by the handle).
      * @param values The builder's start-value array for that channel (not owned by the handle).
+     * @param given The builder's flags of the start values given with init() (not owned by the handle).
      * @param group_index Index of the group this handle refers to, within the channel's group list.
      * @param owner The layout under construction, which interns the labels.
      */
     ParamHandle(
         ChannelLayout<T> *ch,
         std::vector<T> *values,
+        std::vector<std::uint8_t> *given,
         std::size_t group_index,
         GGenomeLayout *owner
     )
       : ch_(ch)
       , values_(values)
+      , given_(given)
       , gi_(group_index)
       , owner_(owner) {
         /* nothing */
@@ -183,20 +189,19 @@ public:
     // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
     // authored on the OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) /
     // groupInt32(i).intGauss(...) / groupBool(i).flip({...}) / forLabel(...)), built from the finished
-    // genome. Only the structural tuning (init / separateGroups / perimeter / adaptionMode / label) is
-    // on the builder handle.
+    // genome. Only the structural tuning (init / separateGroups / initRange / fixed / label) is on the
+    // builder handle.
 
     /**
-     * @brief Sets the adaption mode for this group; NEVER marks it inactive (never mutated). Structural --
-     * the adaptor mode itself is set on the OA config.
-     * @param mode The adaption mode; any value other than adaptionMode::NEVER marks the group(s) active.
+     * @brief Fixes the parameters of this handle at their start value: no algorithm adapts them, and
+     * randomInit() leaves them alone. ActivityMode::FIXED selects them, ActivityMode::ADAPTED the others.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
+    ParamHandle &fixed() {
         this->forEachGroup([&](GroupStructure<T> &g) {
-            g.active = (mode != adaptionMode::NEVER);
+            g.active = false;
             for(std::uint32_t k = 0; k < g.len; ++k) {
-                ch_->active.at(g.start + k) = g.active ? 1 : 0;
+                ch_->active.at(g.start + k) = 0;
             }
         });
         return *this;
@@ -211,6 +216,7 @@ public:
         this->forEachGroup([&](GroupStructure<T> &g) {
             for(std::uint32_t k = 0; k < g.len; ++k) {
                 values_->at(g.start + k) = v;
+                given_->at(g.start + k) = 1;
             }
         });
         return *this;
@@ -235,6 +241,7 @@ public:
         this->forEachGroup([&](GroupStructure<T> &g) {
             for(std::uint32_t k = 0; k < g.len; ++k) {
                 values_->at(g.start + k) = starts[pos++];
+                given_->at(g.start + k) = 1;
             }
         });
         return *this;
@@ -244,7 +251,7 @@ public:
      * @brief Gives every parameter of this handle an adaption group of its own (default: the parameters of
      * one add call share one group, so an adaptor has one step width for all of them).
      *
-     * A label and an adaption mode given before stay on every new group; start values are not touched.
+     * A label and fixed() given before stay on every new group; start values are not touched.
      * The call changes the number of groups of its channel. It is therefore made before further
      * parameters of the same type are added, and throws otherwise.
      *
@@ -277,20 +284,21 @@ public:
     }
 
     /**
-     * @brief Narrows the region from which randomInit() draws the parameters of this handle: a start
-     * near a known region, inside bounds that stay wide.
+     * @brief Narrows the init range of the parameters of this handle -- the region from which
+     * randomInit() draws them and in whose middle they start without init(): a start near a known
+     * region, inside bounds that stay wide.
      *
-     * For bounded parameters only. A parameter without bounds says the range of its random start in
+     * For bounded parameters only. A parameter without bounds says its init range in
      * `Genome::Unbounded{.init_range = {lo, hi}}`; for it, and for a bool, the call throws.
      *
-     * @param lo The lower end of the region; not below the lower bound.
-     * @param hi The upper end of the region; not below lo and not above the upper bound.
+     * @param lo The lower end of the init range; not below the lower bound.
+     * @param hi The upper end of the init range; not below lo and not above the upper bound.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &perimeter(T lo, T hi) {
+    ParamHandle &initRange(T lo, T hi) {
         Gem::Common::checkThat(
             not(hi < lo),
-            "ParamHandle::perimeter(): the region [",
+            "ParamHandle::initRange(): the range [",
             lo,
             ", ",
             hi,
@@ -300,13 +308,13 @@ public:
             for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
                 Gem::Common::checkThat(
                     ch_->fold.at(k) != 0,
-                    "ParamHandle::perimeter() narrows the random start of a bounded parameter; a "
+                    "ParamHandle::initRange() narrows the init range of a bounded parameter; a "
                     "parameter",
-                    " without bounds says that range in Genome::Unbounded{.init_range = {lo, hi}}"
+                    " without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
                 );
                 Gem::Common::checkThat(
                     not(lo < ch_->lower.at(k)) && not(ch_->upper.at(k) < hi),
-                    "ParamHandle::perimeter(): the region [",
+                    "ParamHandle::initRange(): the range [",
                     lo,
                     ", ",
                     hi,
@@ -365,9 +373,10 @@ private:
         return n;
     }
 
-    ChannelLayout<T> *ch_;   ///< the channel this group lives in (owned by the builder)
-    std::vector<T> *values_; ///< the builder's start-value array for this channel
-    std::size_t gi_;         ///< the index of the first group within the channel
+    ChannelLayout<T> *ch_;             ///< the channel this group lives in (owned by the builder)
+    std::vector<T> *values_;           ///< the builder's start-value array for this channel
+    std::vector<std::uint8_t> *given_; ///< per value: 1 if init() gave its start value
+    std::size_t gi_;                   ///< the index of the first group within the channel
     std::size_t count_ =
         1; ///< number of consecutive groups this handle spans (more after separateGroups())
     GGenomeLayout *owner_; ///< the layout under construction (it interns the labels)
@@ -388,7 +397,7 @@ private:
  *
  * addDoubles(), addFloats(), addInt32s() and addBools() add n parameters that share one adaption group;
  * addDouble(), addFloat(), addInt32() and addBool() add one. The handle they return gives start values
- * (init()), an adaption group per parameter (separateGroups()), a label and the adaption mode.
+ * (init()), an adaption group per parameter (separateGroups()), a label and fixed().
  */
 class GGenomeBuilder {
 public:
@@ -401,7 +410,7 @@ public:
      * so a start value cannot be taken for a count.
      * @param spec `Genome::Bounds{lower, upper}` for parameters in [lower, upper), or
      * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are doubles.
-     * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
+     * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
     ParamHandle<double> addDoubles(ParameterCount auto n, const ParameterSpec<double> auto &spec) {
         return this->add<double>(n, spec);
@@ -422,7 +431,7 @@ public:
      * @param spec `Genome::Bounds{lower, upper}` for parameters in [lower, upper), or
      * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are floats
      * (`Genome::Bounds{-5.f, 5.f}`).
-     * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
+     * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
     ParamHandle<float> addFloats(ParameterCount auto n, const ParameterSpec<float> auto &spec) {
         return this->add<float>(n, spec);
@@ -443,7 +452,7 @@ public:
      * @param spec `Genome::Bounds{lower, upper}` for parameters in the closed range [lower, upper], or
      * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are ints
      * (`Genome::Bounds{0, 9}`).
-     * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
+     * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
     ParamHandle<std::int32_t>
     addInt32s(ParameterCount auto n, const ParameterSpec<std::int32_t> auto &spec) {
@@ -462,7 +471,7 @@ public:
     /**
      * @brief Adds n bool parameters that share one adaption group; they start as false.
      * @param n The number of parameters, at least 1 (an integer, as for addDoubles()).
-     * @return A handle to the new parameters, for init(), separateGroups(), label() and adaptionMode().
+     * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
     ParamHandle<bool> addBools(ParameterCount auto n) {
         return this->add<bool>(n, false, true, /*fold=*/false);
@@ -483,9 +492,9 @@ public:
      */
     GenomeData build() const {
         GenomeData g;
-        g.dv = dv_;
-        g.fv = fv_;
-        g.iv = iv_;
+        g.dv = startValues(layout_.d, dv_, given_[0]);
+        g.fv = startValues(layout_.f, fv_, given_[1]);
+        g.iv = startValues(layout_.i, iv_, given_[2]);
         g.bv.reserve(bv_bool_.size());
         for(bool const v : bv_bool_) {
             g.bv.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
@@ -504,6 +513,54 @@ public:
 
 private:
     /***************************************************************************/
+    /**
+     * @brief The start values of a channel: the value init() gave, or else the middle of the init range.
+     * @tparam T The type of the parameters (double, float or std::int32_t).
+     * @param ch The channel. @param values The values init() gave. @param given Which values it gave.
+     * @return The start values, one per parameter
+     */
+    template <typename T>
+    static std::vector<T> startValues(
+        ChannelLayout<T> const &ch,
+        std::vector<T> values,
+        std::vector<std::uint8_t> const &given
+    ) {
+        for(std::size_t k = 0; k < values.size(); ++k) {
+            if(given[k] != 0) {
+                continue;
+            }
+            const T lo = ch.init_lower[k];
+            const T hi = ch.init_upper[k];
+            values[k] = std::midpoint(lo, hi); // without overflow; an int32 rounds towards lo
+            if constexpr(std::floating_point<T>) {
+                if(not(values[k] < hi) && lo < hi) [[unlikely]] {
+                    values[k] = lo; // two neighbouring numbers: hi is outside the half-open range
+                }
+            }
+        }
+        return values;
+    }
+
+    /**
+     * @brief The index of the channel of T in given_.
+     * @tparam T The type of the parameters. @return 0 double, 1 float, 2 int32, 3 bool
+     */
+    template <typename T>
+    static constexpr std::size_t channelIndex() {
+        if constexpr(std::is_same_v<T, double>) {
+            return 0;
+        }
+        else if constexpr(std::is_same_v<T, float>) {
+            return 1;
+        }
+        else if constexpr(std::is_same_v<T, std::int32_t>) {
+            return 2;
+        }
+        else {
+            return 3;
+        }
+    }
+
     /**
      * @brief The one template under the add calls: n bounded parameters of type T in one group.
      * @tparam T The type of the parameters (double, float or std::int32_t).
@@ -540,7 +597,8 @@ private:
 
     /**
      * @brief Checks the count and the range and appends one group of n parameters to the channel of T,
-     * extending its per-value arrays; every parameter starts at `lower`.
+     * extending its per-value arrays; without init() a parameter starts in the middle of its init range
+     * (build()), a bool as false.
      * @tparam T The type of the parameters (double, float, std::int32_t or bool).
      * @param n The number of parameters; 0 or a negative number throws.
      * @param lower The lower end of the range; a range with lower > upper throws, and so does a
@@ -581,6 +639,7 @@ private:
         auto &ch =
             std::get<ChannelLayout<T> &>(std::tie(layout_.d, layout_.f, layout_.i, layout_.b));
         auto &values = std::get<std::vector<T> &>(std::tie(dv_, fv_, iv_, bv_bool_));
+        auto &given = given_.at(channelIndex<T>());
 
         GroupStructure<T> group;
         group.start = static_cast<std::uint32_t>(ch.size());
@@ -588,7 +647,7 @@ private:
         for(std::uint32_t k = 0; k < group.len; ++k) {
             // [lower, upper] is the hard bound when folding. For a parameter without bounds it is only
             // the range of the random start and the scale of an adaptor's step. The region of the random
-            // start is the whole range, until the handle's perimeter() narrows it for a bounded parameter.
+            // start is the whole range, until the handle's initRange() narrows it for a bounded parameter.
             ch.lower.push_back(lower);
             ch.upper.push_back(upper);
             ch.init_lower.push_back(lower);
@@ -596,9 +655,10 @@ private:
             ch.fold.push_back(fold ? std::uint8_t{1} : std::uint8_t{0});
             ch.active.push_back(1);
             values.push_back(lower);
+            given.push_back(0);
         }
         ch.groups.push_back(group);
-        return ParamHandle<T>(&ch, &values, ch.groups.size() - 1, &layout_);
+        return ParamHandle<T>(&ch, &values, &given, ch.groups.size() - 1, &layout_);
     }
 
     /***************************************************************************/
@@ -608,6 +668,8 @@ private:
     std::vector<float> fv_;
     std::vector<std::int32_t> iv_;
     std::vector<bool> bv_bool_;
+    /** Per channel (double, float, int32, bool) and value: 1 if init() gave its start value */
+    std::array<std::vector<std::uint8_t>, 4> given_;
 };
 
 /******************************************************************************/

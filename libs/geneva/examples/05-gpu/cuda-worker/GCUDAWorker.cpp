@@ -410,7 +410,7 @@ int main(int argc, char **argv) {
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
                      std::shared_ptr<Genome::GGenome> const seed = (*factory)();
-                     seed->assignValueVector<gimage_fp_t>(values, activityMode::ALLPARAMETERS);
+                     seed->assignValueVector<gimage_fp_t>(values, ActivityMode::ALL);
                      go.push_back(seed);
                  }
                  GEM_LOGGER << "cuda-worker: " << individuals.size()

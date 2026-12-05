@@ -41,7 +41,7 @@ Gem::Courtier::GLauncherT: public int run(Program)
 Gem::Courtier::GLauncherT: public processRole role() const
 Gem::Courtier::GLauncherT: public template<ConsumerConfig> GLauncherT& setConsumer(const config_type&)
 Gem::Courtier::GLauncherT: public typedef std::shared_ptr<GBaseConsumerT<processable_type>> consumer_ptr
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE activityMode {ACTIVEONLY, ALLPARAMETERS, INACTIVEONLY, DEFAULTACTIVITYMODE}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE ActivityMode {ALL, ADAPTED, FIXED}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE adaptionMode {ALWAYS, WITHPROBABILITY, NEVER}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE duplicationScheme {RANDOMDUPLICATIONSCHEME, VALUEDUPLICATIONSCHEME}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE evaluationPolicy {USESIMPLEEVALUATION, USEWORSTCASEFORINVALID, USESIGMOID}
@@ -567,17 +567,17 @@ Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
 Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
 Gem::Geneva::Genome::GGenome: protected setNumberOfResults (from Gem::Courtier::GTypedProcessableT)
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
-Gem::Geneva::Genome::GGenome: public bool randomInit(activityMode const&)
+Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
 Gem::Geneva::Genome::GGenome: public numberOfResults (from Gem::Courtier::GTypedProcessableT)
 Gem::Geneva::Genome::GGenome: public raw_fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public std::tuple<double, double> getFitnessTuple(std::uint32_t = 0) const
-Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameters(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type> void assignValueVector(std::vector<par_type> const&, activityMode const& = activityMode::DEFAULTACTIVITYMODE)
-Gem::Geneva::Genome::GGenome: public template<typename par_type> void boundaries(std::vector<par_type>&, std::vector<par_type>&, activityMode const& = activityMode::DEFAULTACTIVITYMODE) const
+Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameters(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> void assignValueVector(std::vector<par_type> const&, ActivityMode = ActivityMode::ALL)
+Gem::Geneva::Genome::GGenome: public template<typename par_type> void boundaries(std::vector<par_type>&, std::vector<par_type>&, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public transformed_fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GConstraint>&)
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
@@ -649,11 +649,11 @@ Gem::Geneva::Genome::GenomeData: public variable std::vector<double> dv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<float> fv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<std::int32_t> iv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<std::uint8_t> bv
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& adaptionMode(Gem::Geneva::adaptionMode)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& fixed()
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(T)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(const std::vector<T>&)
+Gem::Geneva::Genome::ParamHandle: public ParamHandle& initRange(T, T)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& label(const std::string&)
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& perimeter(T, T)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& separateGroups()
 Gem::Geneva::Genome::Unbounded: public variable T init_range
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_(std::uint32_t) =0

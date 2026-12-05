@@ -55,7 +55,7 @@ namespace Gem::Geneva::Individuals {
 GTestIndividual1::GTestIndividual1() {
     using namespace Gem::Geneva;
 
-    // 100 unbounded doubles (init perimeter [-10, 10]) sharing one Gauss adaptor. The builder's
+    // 100 unbounded doubles (init range [-10, 10]) sharing one Gauss adaptor. The builder's
     // default adapt_ad_prob == 0 prevents changes to adProb_. A small positive min_sigma (1e-3)
     // floors the self-adapting sigma so every adaption step stays well above ULP magnitude; this keeps
     // the "fitness changes after every customAdaptions()" unit test below reliable. With
@@ -69,7 +69,7 @@ GTestIndividual1::GTestIndividual1() {
     this->setGenome(b.build());
 
     // Random per-parameter initialisation.
-    this->randomInit(activityMode::ACTIVEONLY);
+    this->randomInit(ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/

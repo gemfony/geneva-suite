@@ -313,7 +313,7 @@ public:
         // The first individual (prod_id == 0) keeps the supplied start values; all others start
         // randomly within bounds.
         if(prod_id != 0) {
-            p.randomInit(Gem::Geneva::activityMode::ALLPARAMETERS);
+            p.randomInit(Gem::Geneva::ActivityMode::ALL);
         }
     }
 

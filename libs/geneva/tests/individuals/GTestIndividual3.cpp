@@ -80,7 +80,7 @@ GTestIndividual3::GTestIndividual3() {
     this->setGenome(bld.build());
 
     // Per-parameter random initialization within bounds.
-    this->randomInit(activityMode::ALLPARAMETERS);
+    this->randomInit(ActivityMode::ALL);
 }
 
 /******************************************************************************/

@@ -331,7 +331,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  *       randomness;</li>
  *   <li>candidate parameters are read and written through the standard flat
  *       genome FP channels (internalFPValues, assignFPValueVectorInternal) with
- *       activityMode::ACTIVEONLY, and the population is evaluated through the one
+ *       ActivityMode::ADAPTED, and the population is evaluated through the one
  *       process consumer via workOnPopulation(), mirroring the other from-scratch
  *       flat-genome optimizers (e.g. GSepCmaEvolutionStrategy, GStandardPSO2011).</li>
  * </ul>

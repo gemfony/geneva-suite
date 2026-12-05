@@ -1127,8 +1127,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
     fixed at that value);
   - `.separateGroups()` is called before further parameters of the same type are added;
-  - `.perimeter(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
-    without bounds it is refused: `addDouble(x).perimeter(lo, hi)` is written
+  - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
+    without bounds it is refused: `addDouble(x).initRange(lo, hi)` is written
     `addDouble(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
 
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
@@ -2000,6 +2000,17 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
     functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
     `Detail::GGenome` (the same type).
+- **Reading and writing a genome: one name per thing** (source-breaking):
+
+  | Before | Now |
+  |---|---|
+  | `activityMode::ALLPARAMETERS` / `ACTIVEONLY` / `INACTIVEONLY` / `DEFAULTACTIVITYMODE` | `ActivityMode::ALL` / `ADAPTED` / `FIXED` (the default `ALL`; passed by value) |
+  | builder `.adaptionMode(adaptionMode::NEVER)` | `.fixed()` (`.adaptionMode()` stays on the adaption configuration) |
+  | builder `.perimeter(lo, hi)` | `.initRange(lo, hi)` |
+  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit()` |
+
+  A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
+  lower end (behaviour change: an individual given as a seed no longer sits in a corner).
   - The handles are made only by what hands them out: the constructors of `Genome::ParamHandle`
     (the add calls of `GGenomeBuilder`), `OA::GroupConfigHandle` and `OA::GLabelConfigHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not

@@ -162,11 +162,9 @@ int runParityCheck(int n, const std::string &consumer_config) {
     gpu_batch.reserve(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
         auto ind = f.get_as<Individuals::GFunctionIndividual>();
-        ind->randomInit(
-            activityMode::ALLPARAMETERS
-        );                                 // spread the genome across its range (the factory
-                                           // hands back the init value, not a random point)
-        gpu_batch.push_back(ind->clone()); // identical-genome copy for the device path
+        ind->randomInit(ActivityMode::ALL); // spread the genome across its range (the factory
+                                            // hands back the init value, not a random point)
+        gpu_batch.push_back(ind->clone());  // identical-genome copy for the device path
         cpu_inds.push_back(std::move(ind));
     }
 
