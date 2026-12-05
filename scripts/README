@@ -24,6 +24,17 @@ refuse to configure inside it):
          ~/build/geneva-clang ~/build/geneva-gcc
    Merge only when it says "verify: GREEN".
 
+A build directory with WITHFUZZTESTS="1" (clang; CMake option GEM_BUILD_FUZZ_TESTS)
+also builds the libFuzzer programs of the readers of weft's archives and of
+courtier's messages, and registers a short run of each as a test with the
+label "fuzz" (size M, so its gate runs them; -L fuzz selects them). Give such
+a directory to verify.sh as well. A run reads the seeds in the corpus/ beside
+the program's source, keeps the inputs it finds in <build-dir>/fuzz/<name>/
+and an input that failed there too; it prints the seed of its random
+generator ("INFO: Seed:"), with which -seed=<n> repeats its inputs. With
+GEM_FUZZ_WRITE_SEEDS=<directory> in the environment a fuzz program writes its
+seeds anew into that directory and ends.
+
 gate.sh and verify.sh build incrementally; the commits of a series are not
 rebuilt one by one. Configure again from scratch (step 1 with --clean) only when
 a build directory is suspect or its .gcfg changed. A CI calls the same scripts.
@@ -59,7 +70,7 @@ build.sh
 genevaConfig.gcfg
    The one documented place of the default build settings (compiler, build
    type, Boost location, tests/examples/benchmarks, MPI/GPU/MQTT/CUDA,
-   sanitizer, coverage). build.sh reads it before the .gcfg of a build
+   sanitizer, coverage, fuzz tests). build.sh reads it before the .gcfg of a build
    directory; copy it there and adapt it, or write a .gcfg with only the
    settings that differ. The tracked CMakePresets.json at the top of the sources
    is generated from this file (see build.sh above).

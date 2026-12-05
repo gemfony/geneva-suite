@@ -582,6 +582,22 @@ ELSE()
     MESSAGE(STATUS "Sanitizer: none (default)")
 ENDIF()
 
+# Fuzz tests: ON builds the libFuzzer programs of the tree (GEM_ADD_FUZZ_TEST,
+# CMakeModules/GemFuzzTest.cmake) and registers a short run of each as a test with the label "fuzz".
+# They use clang's libFuzzer and AddressSanitizer, which ThreadSanitizer does not combine with.
+option(GEM_BUILD_FUZZ_TESTS "Build the libFuzzer programs and register a short run of each as a test" OFF)
+IF(GEM_BUILD_FUZZ_TESTS)
+    IF(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        MESSAGE(FATAL_ERROR "GEM_BUILD_FUZZ_TESTS needs clang (libFuzzer); the C++ compiler is "
+            "${CMAKE_CXX_COMPILER_ID}. Choose COMPILER=\"clang\" in genevaConfig.gcfg.")
+    ENDIF()
+    IF(GEM_SANITIZER STREQUAL "thread")
+        MESSAGE(FATAL_ERROR "GEM_BUILD_FUZZ_TESTS does not combine with GEM_SANITIZER=thread: the "
+            "fuzz programs use AddressSanitizer.")
+    ENDIF()
+    MESSAGE(STATUS "Fuzz tests ENABLED (label fuzz)")
+ENDIF()
+
 ################################################################################
 # The commit of the sources (CMakeModules/GemCommit.cmake): taken here once, so that a tree that
 # does not say which commit it is does not configure, and again at every build, before the common
@@ -749,7 +765,7 @@ INSTALL(
 
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
-# directory, the installation is moved, and the project template, the MPI module probe and small
+# directory, the installation is moved, and the project template, the MPI module probe, the delay probe and small
 # projects that use find_package(Geneva) are built against the moved installation, at the same time, and
 # run, without LD_LIBRARY_PATH (CMakeModules/CheckInstalledPackage.cmake says how). Not registered in a
 # sanitizer build: a program built without -fsanitize cannot run against instrumented libraries.
@@ -766,14 +782,19 @@ IF (GEM_BUILD_TESTS)
 			-DBOOST_DIR=${Boost_DIR}
 			-DCATCH2_DIR=${Catch2_DIR}
 			-DWITH_MPI=${GEM_MPI_CONSUMER_ENABLED}
+			-DMPIEXEC_EXECUTABLE=${MPIEXEC_EXECUTABLE}
+			-DMPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}
+			-DMPIEXEC_PREFLAGS=${MPIEXEC_PREFLAGS}
 			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
 			-DJOBS=4
 			-DBINDIR=${CMAKE_INSTALL_BINDIR}
 			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
-		ADD_TEST(
+		# (Registered as an MPI test: the delay probe runs an MPI job under the build's launcher.)
+		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledPackageProbes
+			TIMEOUT 180
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
@@ -781,19 +802,20 @@ IF (GEM_BUILD_TESTS)
 		# label. The test takes about 10 s on an idle host (gcc Release and clang Debug alike), up
 		# to 25 s under the load of a full "ctest -j16", and once reached 52 s on a host loaded by
 		# other compilations; 180 s leave room for such load without letting a hang wait long.
-		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install" TIMEOUT 180)
+		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
 
 		# The installation with the four INSTALL_PREFIX_* locations set: the sources are configured
 		# once more with them, as a library-only build, which is built, installed and served to the
 		# same probes (CheckInstalledPackage.cmake, LAYOUT=absolute). It takes about 130 s on an idle
 		# host (clang Debug), most of it the second build; the timeout guards against a hang only.
-		ADD_TEST(
+		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledAbsoluteLayout
+			TIMEOUT 1200
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args} -DLAYOUT=absolute
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
-		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install" TIMEOUT 1200)
+		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledAbsoluteLayout XL)
 	ELSE ()
 		MESSAGE(STATUS "GenevaInstalledPackageProbes and GenevaInstalledAbsoluteLayout not "
@@ -1141,6 +1163,17 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(FrozenNameMarkersCapped S)
 
+	# What a class derived from GGenomeT sees on this-> (docs/api-surface/genome-this.txt, one member
+	# per line): the number of members is at most this ceiling. A change that takes members away
+	# lowers the ceiling to the new count.
+	ADD_TEST(
+		NAME GenomeThisMembersCapped
+		COMMAND ${CMAKE_COMMAND} -DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt
+			-DCEILING=220 -P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
+	)
+	SET_TESTS_PROPERTIES(GenomeThisMembersCapped PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(GenomeThisMembersCapped S)
+
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc
 	# targets.
@@ -1176,9 +1209,13 @@ IF (GEM_BUILD_TESTS)
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules}
 			--package-config ${CMAKE_BINARY_DIR}/GenevaConfig.cmake
 			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export)
-		# The guide's code blocks are compared with the programs of libs/geneva/docprograms/guide/
+		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
+		# of libs/geneva/docprograms/guide/
 		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
-			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
+			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md
+			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GGenomeT.hpp
+			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GIndividualFactoryT.hpp
+			${PROJECT_SOURCE_DIR}/libs/common/include/common/GSettings.hpp --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
 		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
 		# The driver's own unit tests (CMakeModules/tests): how it reads the help texts

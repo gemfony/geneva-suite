@@ -72,7 +72,8 @@ namespace Gem::Geneva::Genome {
  * returns, countParameters<T>(), the architecture view), never from a constant of its own: the structure
  * belongs to the genome. parameterValues<T, N>() checks N on every call and throws when it differs.
  *
- * Usage (genome-only):
+ * Usage (genome-only; the names of Gem::Geneva::Genome are written unqualified):
+ * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-genome-only] -->
  * @code
  *   class MyIndividual : public GGenomeT<MyIndividual> {
  *   public:
@@ -85,12 +86,13 @@ namespace Gem::Geneva::Genome {
  *       static constexpr std::string_view class_name = "MyIndividual";
  *
  *   protected:
- *       std::vector<double> evaluate() override { ... }
+ *       std::vector<double> evaluate() override { return {this->parameterValues<double>().at(0)}; }
  *   };
  * @endcode
  *
  * Usage (with extra state): declare localMembers_() listing the extra members (do NOT declare the marker),
  * e.g.
+ * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-extra-state] -->
  * @code
  *   friend struct Gem::Common::GReflectiveInterfaceAccess;
  *   template <typename self_type> auto localMembers_(this self_type &self) {

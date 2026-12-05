@@ -175,6 +175,104 @@ class Hooks(unittest.TestCase):
                          "public void observe_(InfoMode)")
 
 
+def compound(name, bases=(), members=(), parameters=()):
+    """The Doxygen XML of a class: its template parameters, its bases (text, resolved or not) and its
+    members as (name, protection, kind)."""
+    return (f'<doxygen><compounddef id="{name}" kind="class"><compoundname>{name}</compoundname>'
+            + ("<templateparamlist>" + "".join(f"<param><type>typename {p}</type></param>"
+                                               for p in parameters) + "</templateparamlist>"
+               if parameters else "")
+            + "".join(f'<basecompoundref prot="public">{b}</basecompoundref>' for b in bases)
+            + "<sectiondef>" + "".join(
+                f'<memberdef kind="{kind}" prot="{prot}" static="no"><type>int</type><name>{n}</name>'
+                '<argsstring>()</argsstring></memberdef>' for n, prot, kind in members)
+            + "</sectiondef></compounddef></doxygen>")
+
+
+class ThisMembers(unittest.TestCase):
+    """A class derived from the root sees the public and protected members of the root and of all its
+    bases, also of a base that is a template parameter; guards against the members of the class a
+    template passes as its parent (GGenome) being missing from the list."""
+
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.xml = pathlib.Path(self.directory.name)
+        files = {
+            "N::Root": compound("N::Root", ["Lib::Mid&lt; derived_type, Parent &gt;"],
+                                [("own", "public", "function")], ["derived_type"]),
+            "Lib::Mid": compound("Lib::Mid", ["Lib::Base&lt; derived_type, parent_type &gt;"],
+                                 [], ["derived_type", "parent_type"]),
+            "Lib::Base": compound("Lib::Base", ["parent_type"],
+                                  [("viaBase", "protected", "function"), ("hidden", "private", "function")],
+                                  ["derived_type", "parent_type"]),
+            "N::Parent": compound("N::Parent", ["Lib::Plain"],
+                                  [("fromParent", "public", "function"), ("pal", "public", "friend")]),
+            "Lib::Plain": compound("Lib::Plain", [], [("fromPlain", "public", "function")]),
+        }
+        for name, content in files.items():
+            (self.xml / f"{name}.xml").write_text(content)
+        self.refids = {name: name for name in files}
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def test_the_members_of_every_base_are_listed_with_their_declaring_class(self) -> None:
+        found = ApiSurface.this_members("N::Root", self.xml, self.refids)
+        self.assertEqual(sorted((cls, name) for cls, name, _ in found),
+                         [("Lib::Base", "viaBase"), ("Lib::Plain", "fromPlain"),
+                          ("N::Parent", "fromParent"), ("N::Root", "own")])
+
+    def test_template_arguments_are_split_at_the_top_level(self) -> None:
+        self.assertEqual(ApiSurface.template_arguments("A< b, C<d, e>, f >"), ["b", "C<d, e>", "f"])
+        self.assertEqual(ApiSurface.template_arguments("A"), [])
+
+
+class WhoCallsWhat(unittest.TestCase):
+    """Each listed member lands under the role ROLES gives its class (or its name, for a namespace);
+    what no role names is counted as unassigned; guards against a member being dropped or listed under
+    two roles."""
+
+    def test_members_are_grouped_by_role_and_the_rest_is_unassigned(self) -> None:
+        listed = [("Gem::Geneva::GOptimizer", "go", "Gem::Geneva::GOptimizer: public void go()"),
+                  ("Gem::Geneva", "InfoMode", "Gem::Geneva: public enum InfoMode {INIT}"),
+                  ("Gem::Common", "automatic", "Gem::Common: public variable automatic {}")]
+        this = [(ApiSurface.THIS_ROOT, "class_name", f"{ApiSurface.THIS_ROOT}: public x class_name"),
+                ("Gem::Courtier::GProcessable", "process", "Gem::Courtier::GProcessable: public void process()"),
+                ("Gem::Geneva::Interface::GRateableI", "fitness", "x: public double fitness()")]
+        page, unassigned = ApiSurface.who_calls_what(listed, this)
+        text = "\n".join(page)
+        self.assertEqual(unassigned, 1)
+        self.assertLess(text.index("## Program author (1 members)"), text.index("## Monitor author (1 members)"))
+        self.assertIn("## Algorithm author (1 members)", text)
+        self.assertIn("### this-> of a problem class, from Gem::Courtier::GProcessable", text)
+        self.assertNotIn("class_name`", text.split("## Algorithm author")[1])
+        self.assertNotIn("fitness()`", text.split("## Algorithm author")[1])
+
+
+class ClassCommentBlocks(unittest.TestCase):
+    """An @code block of a header's comment is compared with the region of the program named before
+    it; guards against an example in a class comment that no program compiles."""
+
+    def check(self, header, program):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "p.cpp").write_text(program)
+            (root / "H.hpp").write_text(header)
+            return ApiSurface.guide_blocks(root / "H.hpp", root)
+
+    HEADER = ("/**\n * Usage:\n * <!-- compiled: p.cpp [ex] -->\n * @code\n *   int x = 1;\n"
+              " *   int y = 2;\n * @endcode\n */\n")
+
+    def test_a_block_equal_to_its_region_passes(self) -> None:
+        self.assertEqual(self.check(self.HEADER, "//! [ex]\n    int x = 1;\n    int y = 2;\n//! [ex]\n"), [])
+
+    def test_a_block_that_differs_from_its_region_is_reported(self) -> None:
+        self.assertTrue(self.check(self.HEADER, "//! [ex]\nint x = 1;\nint y = 3;\n//! [ex]\n"))
+
+    def test_a_block_without_a_marker_is_reported(self) -> None:
+        self.assertTrue(self.check("/**\n * @code\n *   int x;\n * @endcode\n */\n", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -62,6 +62,7 @@
  * (readSettings(), writeSettings()), and the struct's serialization (serializeSettings(): each
  * member under its key).
  *
+ * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-settings] -->
  * @code
  *   struct MySettings {
  *       std::size_t par_dim = 2;                  // the default, stated once
@@ -77,7 +78,7 @@
  *       }
  *       void check() const;                        // optional: refuses values that do not fit
  *   };
- *   const auto s = Gem::Common::readSettings<MySettings>("./config/MySettings.json");
+ *   MySettings load() { return Gem::Common::readSettings<MySettings>("./config/MySettings.json"); }
  * @endcode
  *
  * The key is a string of the entry, never derived from the member's name: a key is a format
@@ -961,6 +962,7 @@ void writeSettings(
  * operator==) and reading its file cannot drift apart. A struct calls it from a one-line
  * serialize() member:
  *
+ * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-serialize] -->
  * @code
  *   template <typename archive_type>
  *   void serialize(archive_type &ar, unsigned int) { Gem::Common::serializeSettings(ar, *this); }

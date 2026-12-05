@@ -61,7 +61,7 @@
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GenevaInitializer.hpp"
-#include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 // The individual that should be optimized
@@ -280,9 +280,20 @@ int main(int argc, char **argv) {
         pop_ptr->push_back(ind->clone());
     }
 
-    // The genome carries only structure; how the EA changes it is the adaption file shipped
-    // for GFunctionIndividual, which the build places beside the program.
-    pop_ptr->setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json"));
+    // The genome carries only structure; how the EA changes it is assembled here, in code: a Gauss
+    // adaptor per group of double parameters, with the numbers of the adaption file shipped for
+    // GFunctionIndividual (the example direct-sa reads that file instead).
+    auto adaption_config = OA::makeAdaptionConfig(*parent_individuals.front());
+    for(std::size_t g = 0; g < adaption_config.doubleGroups().size(); ++g) {
+        adaption_config.groupDouble(g).gauss(
+            {.sigma = 0.025,
+             .min_sigma = 0.001,
+             .max_sigma = 1.,
+             .adapt_adaption_probability = 0.1,
+             .min_adaption_probability = 0.05}
+        );
+    }
+    pop_ptr->setAdaptionConfig(adaption_config);
     //! [algo-ea:direct-setup]
     // clang-format on
 

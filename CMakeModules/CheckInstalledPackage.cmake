@@ -61,6 +61,14 @@
 #     (libs/geneva/tests/OutOfTree/MpiModuleProbe) is configured, built and run,
 #     without LD_LIBRARY_PATH, so the run paths of the installed libraries and of
 #     the module have to suffice;
+#  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
+#     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
+#     configured, built and run for two iterations with the local consumer and, when Geneva has the
+#     MPI consumer, with "mpirun -np 3 ... -c mpi", without LD_LIBRARY_PATH;
+#  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
+#     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
+#     configured, built and run for two iterations with the local consumer and, when Geneva has the
+#     MPI consumer, in an MPI job of three processes (-c mpi), without LD_LIBRARY_PATH;
 #  5. the config package says whether the installation has the MPI consumer
 #     (GENEVA_MPI) and the GPU consumer (GENEVA_GPU), as the build was configured,
 #     gives Geneva::hap the compile definition the libraries were compiled with (the
@@ -97,6 +105,7 @@
 #   BOOST_DIR        Boost's CMake package directory, as the build found it
 #   CATCH2_DIR       Catch2's CMake package directory (the project template's unit test needs it)
 #   WITH_MPI         ON if the build has the MPI consumer
+#   MPIEXEC_EXECUTABLE, MPIEXEC_NUMPROC_FLAG, MPIEXEC_PREFLAGS   the MPI launcher of the build (empty without MPI)
 #   WITH_GPU         TRUE if the build has the GPU consumer
 #   HAP_DEFINE       hap's public compile definition (empty for the default source)
 #   GIT              the git executable (may be empty: the project template is then not stamped)
@@ -428,6 +437,38 @@ FUNCTION(gip_lane_mpi_probe)
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/mpi-probe/GenevaMpiModuleProbe")
 ENDFUNCTION()
 
+# 4b. The delay probe: GDelayIndividual from the installation, two iterations with the local
+#     consumer and, with the MPI consumer, in an MPI job of three processes.
+FUNCTION(gip_lane_delay_probe)
+	gip_common_args(_args)
+	gip_run("configure the delay probe" "${ROOT}/delay-probe-cmake.log"
+		"${CMAKE_COMMAND}" -S "${SOURCE_DIR}/libs/geneva/tests/OutOfTree/DelayProbe"
+		-B "${ROOT}/delay-probe" ${_args})
+	gip_no_warnings("configure the delay probe" "${ROOT}/delay-probe-cmake.log")
+	gip_run("build the delay probe" "${ROOT}/delay-probe-build.log"
+		"${CMAKE_COMMAND}" --build "${ROOT}/delay-probe" -j ${JOBS})
+	# From a directory of its own: a run writes ./config where it starts.
+	FILE(MAKE_DIRECTORY "${ROOT}/delay-probe-run")
+	SET(_probe "${ROOT}/delay-probe/GenevaDelayProbe")
+	gip_run("run the delay probe with the local consumer" "${ROOT}/delay-probe-run.log"
+		"${CMAKE_COMMAND}" -E chdir "${ROOT}/delay-probe-run"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${_probe}")
+	FILE(READ "${ROOT}/delay-probe-run.log" _out)
+	IF(NOT _out MATCHES "GenevaDelayProbe: 2 iterations")
+		MESSAGE(FATAL_ERROR "The delay probe did not run two iterations:\n${_out}")
+	ENDIF()
+	IF(WITH_MPI)
+		gip_run("run the delay probe in an MPI job" "${ROOT}/delay-probe-mpi.log"
+			"${CMAKE_COMMAND}" -E chdir "${ROOT}/delay-probe-run"
+			"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+			"${MPIEXEC_EXECUTABLE}" ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS} "${_probe}" -c mpi)
+		FILE(READ "${ROOT}/delay-probe-mpi.log" _out)
+		IF(NOT _out MATCHES "GenevaDelayProbe: 2 iterations")
+			MESSAGE(FATAL_ERROR "The delay probe did not run two iterations in the MPI job:\n${_out}")
+		ENDIF()
+	ENDIF()
+ENDFUNCTION()
+
 # 5. What the installation has: GENEVA_MPI and GENEVA_GPU, from the config package, must say
 #    what the build was configured with; and
 #    Geneva::courtier must not link Geneva::hap, while Geneva::geneva must (a substring check: the
@@ -498,6 +539,8 @@ IF(DEFINED LANE)
 		gip_lane_handlinked()
 	ELSEIF(LANE STREQUAL "mpi-probe")
 		gip_lane_mpi_probe()
+	ELSEIF(LANE STREQUAL "delay-probe")
+		gip_lane_delay_probe()
 	ELSEIF(LANE STREQUAL "flags")
 		gip_lane_flags()
 	ELSE()
@@ -566,7 +609,7 @@ ELSE()
 
 	# 2. Move.
 	FILE(RENAME "${ROOT}/installed" "${GIP_PREFIX}")
-	SET(_lanes ldd project-template programs handlinked flags)
+	SET(_lanes ldd project-template programs handlinked flags delay-probe)
 	IF(WITH_MPI)
 		LIST(APPEND _lanes mpi-probe)
 	ENDIF()
@@ -584,7 +627,7 @@ ENDIF()
 # The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
+		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

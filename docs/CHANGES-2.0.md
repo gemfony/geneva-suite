@@ -922,10 +922,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its
   version (`1.99.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
   "c) Binary packages").
-- **The Geneva library ships no concrete optimization individual.** The reusable sample
+- **The Geneva library ships almost no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate
-  `geneva-individuals` library.
+  `geneva-individuals` library. The exception is `GDelayIndividual`, a benchmark individual
+  that only sleeps: it is part of `gemfony-geneva`, so a program of yours that finds Geneva with
+  `find_package(Geneva)` can measure the overhead of a consumer with it.
 - **Individuals, optimization algorithms and GPU marshallers can be shipped as
   runtime-loadable `.so` modules** (`GENEVA_DECLARE_MODULE` /
   `GENEVA_ADD_INDIVIDUAL_MODULE`, `individualManifest<>` / `oaManifest<>` /
@@ -1992,6 +1994,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
     enumerations `InfoMode` and `validityCheckCombinerPolicy`.
+  - Three more generated lists in `docs/api-surface/`: `genome-this.txt` (every member a class derived from
+    `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
+    `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of
+    the class comments of `GGenomeT`, `GIndividualFactoryT` and `GSettings` are compiled (`class_comments.cpp`).
 - **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
   does not load):
 

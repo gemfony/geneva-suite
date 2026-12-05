@@ -123,7 +123,7 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
     therefore: (1) lets the example regenerate its default config, (2) flips
     checkpoint/interval to 1 in the EA config so a checkpoint is written every iteration,
     (3) runs the example so checkpoint files accumulate under ./checkpoints/, (4)
-    picks the most recent one, (5) re-runs with ``-f <cp_file>`` which makes GOptimizer
+    picks the most recent one, (5) re-runs with ``-f <checkpoint file>`` which makes GOptimizer
     load that checkpoint before the run (see GOptimizer::cp_personality_fits +
     loadCheckpoint in geneva/src/GOptimizer.cpp). PASS requires both runs to exit 0 and
     the restore-side run NOT to print Geneva's "Checkpoint file ... does not fit"

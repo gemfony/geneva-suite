@@ -417,6 +417,13 @@ struct is_forward_list : std::false_type {};
 template <typename T, typename... R>
 struct is_forward_list<std::forward_list<T, R...>> : std::true_type {};
 
+/**
+ * The deepest nesting of objects a loading archive follows. An archive nests as deep as the object
+ * graph that wrote it (a swarm's checkpoint about 43 levels); a deeper one is refused, as the reader
+ * would otherwise follow a forged archive of nested pointers until the stack ends.
+ */
+inline constexpr std::size_t MAX_ARCHIVE_DEPTH = 1024;
+
 template <typename T>
 inline constexpr bool is_string_v = std::is_same_v<T, std::string>;
 
@@ -947,6 +954,23 @@ private:
         else if constexpr(Detail::is_bitset<U>::value) {
             std::string bits;
             process(bits);
+            // The characters come from the archive. std::bitset would fill or drop bits for a string
+            // of another length and throw its own exception for a character that is no bit.
+            if(bits.size() != v.size()) {
+                throw weft_exception(
+                    weft_error_streamer()
+                    << "In GIArchiveT: the archive holds a bitset of " << bits.size()
+                    << " characters where a bitset of " << v.size()
+                    << " bits is loaded. Malformed archive." << '\n'
+                );
+            }
+            if(const auto at = bits.find_first_not_of("01"); at != std::string::npos) {
+                throw weft_exception(
+                    weft_error_streamer() << "In GIArchiveT: the character '" << bits[at]
+                                          << "' of a bitset in the archive is no bit. "
+                                          << "Malformed archive." << '\n'
+                );
+            }
             v = U{bits};
         }
         else if constexpr(std::is_same_v<U, std::monostate>) {
