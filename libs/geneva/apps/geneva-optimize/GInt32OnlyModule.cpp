@@ -49,7 +49,7 @@
 /** @brief Three int32 parameters in [0, 9]; the fitness is their sum (minimized) */
 class GInt32OnlyProblem : public Gem::Geneva::Genome::GGenomeT<GInt32OnlyProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GInt32OnlyProblem";
 
     /** @brief The factory installs the genome */

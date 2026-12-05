@@ -212,7 +212,7 @@ public:
 	  *         pointer if a derived get_() yielded nothing
 	  */
     template <typename target_type>
-    std::unique_ptr<target_type> get_as() {
+    [[nodiscard]] std::unique_ptr<target_type> get_as() {
         // An empty product (only a derived get_() can yield one) passes through as an empty pointer
         return Gem::Common::g_ptr_conversion<prod_type, target_type>(this->get());
     }
@@ -280,7 +280,7 @@ public:
 	 *
 	 * @return A newly produced object of type prod_type, owned by the caller alone
 	 */
-    std::unique_ptr<prod_type> get() {
+    [[nodiscard]] std::unique_ptr<prod_type> get() {
         return this->get_();
     }
 

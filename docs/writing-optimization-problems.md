@@ -24,7 +24,7 @@ using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
-    using genome_only = void;                                      // no data members beyond the genome
+    static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
@@ -337,14 +337,14 @@ target types and **never modifies or generates any C++**:
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
-    MODULE  MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
+    GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 ```
 
 - `MODE compile` / `both` builds an **object library** `MyProblem-obj` that a compile-in consumer
   links (so the individual's registration for checkpoints and the network is never stripped).
-- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `MODULE` glue), linking
+- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `GLUE` translation unit), linking
   **no** Geneva libraries — their symbols resolve from the host at load time.
-- `MODULE` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
+- `GLUE` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
   links two individuals must not contain two copies of it.
 
 **The one hard rule:** a single *process* must never both compile-in and load the same individual — Geneva

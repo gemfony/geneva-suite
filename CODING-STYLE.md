@@ -311,7 +311,7 @@ purpose). clang-tidy cannot tell the second kind from a constant, so its declara
 Gem::Geneva::OptimizationAlgorithms`) and a namespace for implementation details (`Detail`) as well.
 
 **Names fixed by a contract** keep the form the contract gives them: the members a class supplies to a
-Geneva concept (`class_name`, `oa_mnemonic`, `oa_algorithm_name`), the traits of an archive (`is_saving`,
+Geneva concept (`class_name`, `genome_only`, `oa_mnemonic`, `oa_algorithm_name`), the traits of an archive (`is_saving`,
 `is_loading`), and the names that mirror the standard library (`param_type`, `is_...` traits, `..._v`
 variable templates, the free functions `to_string` and `from_string`, the `default_seed` of a random
 engine). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point

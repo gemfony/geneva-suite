@@ -82,17 +82,17 @@ set(GENEVA_GPU @GEM_INSTALLED_WITH_GPU@)
 # Pull in the exported Geneva::* imported targets.
 include("${CMAKE_CURRENT_LIST_DIR}/GenevaTargets.cmake")
 
-# Individual-packaging helpers (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL) for a downstream
+# Individual-packaging helpers (GENEVA_DECLARE_INDIVIDUAL) for a downstream
 # project that packages its own optimization individuals as a compiled-in object library and/or a
 # runtime-loadable module (like the GLoadableIndividual example / the project template). The targets they make
 # compile with the compile requirements of Geneva::geneva (its include directories, its C++ standard,
 # hap's definition of the default random source, Boost's include directories) and link none of its
 # libraries. This is the same GenevaIndividualModule.cmake the in-tree build uses.
-set(GENEVA_INDIVIDUAL_TARGET Geneva::geneva)
+set(_GENEVA_INDIVIDUAL_TARGET Geneva::geneva)
 # The ABI-affecting compile options Geneva was built with (e.g. -DNDEBUG, which controls _GLIBCXX_ASSERTIONS).
 # A loadable module inherits none of Geneva's flags, so applying these makes its module-compat fingerprint
 # (abi_flags) match this Geneva regardless of the consumer's own build type / toolchain defaults.
-set(GENEVA_INDIVIDUAL_ABI_OPTIONS @GENEVA_INDIVIDUAL_ABI_OPTIONS@)
+set(_GENEVA_INDIVIDUAL_ABI_OPTIONS @_GENEVA_INDIVIDUAL_ABI_OPTIONS@)
 include("${CMAKE_CURRENT_LIST_DIR}/GenevaIndividualModule.cmake")
 
 # Build-time config materialization (GEM_MATERIALIZE_CONFIGS): a downstream project materializes a

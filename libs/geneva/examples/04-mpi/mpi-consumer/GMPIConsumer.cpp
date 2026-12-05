@@ -188,7 +188,7 @@ int main(int argc, char **argv) {
     // (mpirun) is required to refresh the configuration.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory().get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }

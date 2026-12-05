@@ -39,7 +39,7 @@
 GENEVA_DECLARE_INDIVIDUAL(GFMinIndividual
 	MODE    load
 	SOURCES GFMinIndividual.cpp
-	MODULE  GFMinIndividualModule.cpp)
+	GLUE    GFMinIndividualModule.cpp)
 
 # End-to-end test: the generic optimizer loads this problem module and optimizes it (configs auto-create in
 # the build directory). geneva-optimize is built in libs/geneva/apps.

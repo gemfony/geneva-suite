@@ -31,6 +31,7 @@ members of the classes it lists."""
 
 import pathlib
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
 
@@ -176,3 +177,17 @@ class Hooks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuildInterface(unittest.TestCase):
+    """A function of a module whose name begins with an underscore is internal and not listed;
+    guards against a helper of the package entering the build interface."""
+
+    def test_an_internal_function_is_not_listed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            module = pathlib.Path(directory) / "Probe.cmake"
+            module.write_text("FUNCTION(_probe_helper _a)\nENDFUNCTION()\n"
+                              "FUNCTION(PROBE_PUBLIC _a)\n\tCMAKE_PARSE_ARGUMENTS(P \"\" \"GLUE\" \"\" ${ARGN})\n"
+                              "ENDFUNCTION()\n")
+            self.assertEqual(ApiSurface.build_interface([str(module)], None, None, None),
+                             ["Probe.cmake: PROBE_PUBLIC(1 arguments) GLUE"])

@@ -608,7 +608,7 @@ public:
      *
      * @return The OA-owned adaption configuration in effect for this run, or null if there is none
      */
-    virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
+    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
         return {};
     }
 
@@ -667,7 +667,7 @@ public:
     /**
      * @brief Checks whether the optimization process has been halted.
      */
-    bool halted() const;
+    [[nodiscard]] bool halted() const;
 
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
@@ -677,7 +677,7 @@ public:
     /**
      * @brief Checks whether a better solution was found.
      */
-    bool progress() const;
+    [[nodiscard]] bool progress() const;
 
     /**
      * @brief Allows to register a pluggable optimization monitor.
@@ -688,7 +688,7 @@ public:
     /**
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */
-    bool hasMonitors() const;
+    [[nodiscard]] bool hasMonitors() const;
 
     /**
      * @brief The configured size of the population: the size the settings of the algorithm ask
@@ -705,7 +705,7 @@ public:
     /**
      * @brief Returns the current offset used to calculate the current iteration.
      */
-    std::uint32_t getStartIteration() const;
+    [[nodiscard]] std::uint32_t getStartIteration() const;
 
     /** @brief Sets the number of iterations of a GOptimizer chain that ran before this algorithm */
     void setChainOffset(std::uint32_t chain_offset);
@@ -715,16 +715,16 @@ public:
     /**
      * @brief Retrieves the current number of failed optimization attempts.
      */
-    std::uint32_t getStallCounter() const;
+    [[nodiscard]] std::uint32_t getStallCounter() const;
 
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
      */
-    Fitness bestGlobalFitness() const;
+    [[nodiscard]] Fitness bestGlobalFitness() const;
     /**
      * @brief Retrieves the best value found in the current iteration.
      */
-    Fitness bestIterationFitness() const;
+    [[nodiscard]] Fitness bestIterationFitness() const;
 
     /******************************************************************************/
     /**
@@ -757,12 +757,12 @@ public:
      * @brief Whether this is the first iteration of the run as a whole (never in a run resumed from
      * a checkpoint).
      */
-    bool inFirstIteration() const;
+    [[nodiscard]] bool inFirstIteration() const;
     /**
      * @brief Whether the run as a whole is past its first iteration (always in a run resumed from a
      * checkpoint).
      */
-    bool afterFirstIteration() const;
+    [[nodiscard]] bool afterFirstIteration() const;
 
     /**
      * @brief Changes this algorithm for the standard tests (common/testing/GStandardTests.hpp): its
@@ -902,7 +902,7 @@ protected:
      * the virtual lateReturnMaxAge() (default: no window). The remaining reaping policy (personality
      * re-stamping, neighborhood handling) stays in the calling algorithm.
      */
-    std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
 
     /**
      * @brief Whether this algorithm reuses late returns -- results that arrived after their submission
@@ -914,7 +914,7 @@ protected:
      *  an ordered grid (parameter scan) leave it false, so they neither buffer nor reap.
      * @return true if the algorithm reaps and integrates late returns; false to disable late-return buffering
      */
-    virtual bool reapsLateReturns() const {
+    [[nodiscard]] virtual bool reapsLateReturns() const {
         return false;
     }
 
@@ -927,7 +927,7 @@ protected:
      *  returns and drops staler ones. Only consulted for reaping algorithms (reapsLateReturns() == true).
      * @return The maximum admissible late-return age in iterations (max() disables the age window)
      */
-    virtual std::uint32_t lateReturnMaxAge() const {
+    [[nodiscard]] virtual std::uint32_t lateReturnMaxAge() const {
         return std::numeric_limits<std::uint32_t>::max();
     }
 
@@ -937,7 +937,7 @@ protected:
      *  GParChild) can mint the correct concrete personality for slots they build themselves.
      * @return A shared pointer to a freshly created personality-traits object for this algorithm
      */
-    std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const {
+    [[nodiscard]] std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const {
         return getPersonalityTraits_();
     }
 
@@ -1022,7 +1022,7 @@ private:
     /**
      * @brief Retrieve the number of processable items in the current iteration.
      */
-    std::size_t getNProcessableItems() const;
+    [[nodiscard]] std::size_t getNProcessableItems() const;
 
     /**
      * @brief If individuals have been stored in this population, they are added to the priority queue.
@@ -1033,7 +1033,7 @@ private:
      * @brief Checks whether a checkpoint file was written by an algorithm with our own mnemonic
      * (read from the file, not from its name); GOptimizer asks it before it loads a checkpoint.
      */
-    bool checkpointFits(const std::filesystem::path &p) const;
+    [[nodiscard]] bool checkpointFits(const std::filesystem::path &p) const;
 
     bool resumed_from_checkpoint_ =
         false; ///< transient: set by the loading of a checkpoint (see resumedFromCheckpoint())
@@ -1177,50 +1177,50 @@ private:
     /**
      * @brief This function returns true once a given time has passed.
      */
-    bool timedHalt() const;
+    [[nodiscard]] bool timedHalt() const;
     /**
      * @brief This function checks whether a minimum amount of time has passed.
      */
-    bool minTimePassed() const;
+    [[nodiscard]] bool minTimePassed() const;
 
     /**
      * @brief This function returns true once the quality has passed a given threshold.
      */
-    bool qualityHalt() const;
+    [[nodiscard]] bool qualityHalt() const;
 
     /**
      * @brief This function returns true once a given number of stalls has been exceeded in a row.
      */
-    bool stallHalt() const;
+    [[nodiscard]] bool stallHalt() const;
 
     /**
      * @brief This function returns true once a maximum number of iterations has been exceeded.
      */
-    bool iterationHalt() const;
+    [[nodiscard]] bool iterationHalt() const;
     /**
      * @brief This function returns true when the next iteration could exceed the maximum number of
      * evaluations.
      */
-    bool evaluationHalt() const;
+    [[nodiscard]] bool evaluationHalt() const;
     /**
      * @brief This function returns true when the minimum number of iterations has been passed.
      */
-    bool minIterationPassed() const;
+    [[nodiscard]] bool minIterationPassed() const;
 
     /**
      * @brief This function returns true if a stop was requested (Gem::Common::stopRequested()).
      */
-    bool stopRequestHalt() const;
+    [[nodiscard]] bool stopRequestHalt() const;
 
     /**
      * @brief Triggers termination of the optimization run when a user-defined file is modified.
      */
-    bool touchHalt() const;
+    [[nodiscard]] bool touchHalt() const;
 
     /**
      * @brief A wrapper for customHalt_ that allows to emit the termination reason.
      */
-    bool customHalt() const;
+    [[nodiscard]] bool customHalt() const;
     /**
      * @brief Custom setting of halt criteria.
      */
@@ -1229,35 +1229,35 @@ private:
     /**
      * @brief This function checks whether a halt criterion has been reached.
      */
-    bool halt() const;
+    [[nodiscard]] bool halt() const;
 
     /**
      * @brief Check whether the max-iteration halt is set.
      */
-    bool maxIterationHaltset() const;
+    [[nodiscard]] bool maxIterationHaltset() const;
     /**
      * @brief Check whether a halt criterion based on the number of stalls has been set.
      */
-    bool stallHaltSet() const;
+    [[nodiscard]] bool stallHaltSet() const;
     /**
      * @brief Check whether a limit on the number of evaluations has been set.
      */
-    bool maxEvaluationsHaltSet() const;
+    [[nodiscard]] bool maxEvaluationsHaltSet() const;
 
     /**
      * @brief Check whether the max_duration-halt criterion has been set.
      */
-    bool maxDurationHaltSet() const;
+    [[nodiscard]] bool maxDurationHaltSet() const;
 
     /**
      * @brief Check whether the quality-threshold halt-criterion has been set.
      */
-    bool qualityThresholdHaltSet() const;
+    [[nodiscard]] bool qualityThresholdHaltSet() const;
 
     /**
      * @brief Indicates whether the stall counter has reached stall_counter_threshold.
      */
-    bool stallCounterThresholdReached() const;
+    [[nodiscard]] bool stallCounterThresholdReached() const;
 
     /**
      * @brief Lets all individuals know about their position in the population, once when the

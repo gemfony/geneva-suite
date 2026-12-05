@@ -32,7 +32,7 @@
 GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
-	MODULE  GMultiCriterionParabolaIndividualModule.cpp)
+	GLUE    GMultiCriterionParabolaIndividualModule.cpp)
 
 # This problem exposes several conflicting evaluation criteria, so it must be optimized with a Pareto
 # sorting scheme -- the generic optimizer's default EA config uses single-objective selection, which would

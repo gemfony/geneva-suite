@@ -69,7 +69,7 @@ IF ( GEM_BUILD_TESTS )
 	GEM_TEST_SIZE ( GenevaOptimizeUnknownModule S )
 
 	# A problem without double parameters: the program prints the parameters it has and ends with 0
-	GENEVA_ADD_INDIVIDUAL_MODULE ( GInt32OnlyModule GInt32OnlyModule.cpp )
+	GENEVA_DECLARE_INDIVIDUAL(GInt32OnlyModule MODE load GLUE GInt32OnlyModule.cpp)
 	ADD_TEST ( NAME GenevaOptimizeInt32OnlyProblem
 		COMMAND ${CMAKE_COMMAND}
 			-DPROGRAM=$<TARGET_FILE:geneva-optimize>

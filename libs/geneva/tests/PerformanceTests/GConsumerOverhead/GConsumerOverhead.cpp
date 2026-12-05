@@ -301,7 +301,7 @@ int main(int argc, char **argv) {
     // factory's) from code defaults, then exit without running the benchmark.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory().get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }

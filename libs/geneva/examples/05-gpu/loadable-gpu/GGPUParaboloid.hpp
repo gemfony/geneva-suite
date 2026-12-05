@@ -69,8 +69,8 @@
  */
 class GGPUParaboloid : public Gem::Geneva::Genome::GGenomeT<GGPUParaboloid> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only =
+        true; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GGPUParaboloid";
 
     /** @brief The factory installs the genome via setGenome(), so the default constructor leaves it empty. */

@@ -109,7 +109,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * @code
  *   class MyIndividual : public GGenomeT<MyIndividual> {
  *   public:
- *       using genome_only = void;   // the genome is all its state
+ *       static constexpr bool genome_only = true;   // the genome is all its state
  *       static constexpr std::string_view class_name = "MyIndividual";
  *
  *       MyIndividual() = default;   // genome is installed by the factory
@@ -234,7 +234,7 @@ public:
      *
      * @return A shared pointer to a deep copy of this factory
      */
-    std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
         return std::make_shared<GIndividualFactoryT<derived_type>>(*this);
     }
 

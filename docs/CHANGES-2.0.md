@@ -1184,9 +1184,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
   `GScanParInterface::getVarIndex()` replaces `getVarAddress()`.
 
-- **The genome-only marker is `using genome_only = void;`** (was
-  `using gemfony_flat_individual = void;`). A leaf individual whose state is its genome
-  declares it to opt into the generated empty member list; the meaning is unchanged.
+- **The genome-only marker is `static constexpr bool genome_only = true;`** (was
+  `using gemfony_flat_individual = void;`, then `using genome_only = void;`, which stays valid
+  during the beta). A leaf individual whose state is its genome declares it to opt into the
+  generated empty member list; the meaning is unchanged.
 
 - **The best-individual accessors hand out sole ownership** (source-breaking; the return type
   changed, the semantics did not — these accessors always returned a fresh clone). On every
@@ -2110,6 +2111,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `libs/geneva/quickstart/` (the downstream template; two things were called "quickstart") | `libs/geneva/project-template/`; `01-getting-started/quickstart` stays the first example |
   | `examples/01-getting-started/direct-ea`, `direct-sa`, `direct-swarm` | `examples/07-without-goptimizer/` (an algorithm driven without GOptimizer) |
   | the template's `GStarterIndividual(prod_id, start, lower, upper)` and `addContent()` | gone: the individual is made by its factory (`buildGenome()`, `applyConfig()`) |
+  | the marker `using genome_only = void;` | `static constexpr bool genome_only = true;` (the alias stays valid during the beta) |
+  | `GGenomeT::archiveTag()` public | private (the registration's call; the tag is the `class_name`) |
+  | CMake: `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <sources>)`; `GENEVA_DECLARE_INDIVIDUAL(... MODULE <glue.cpp>)`; the variables `GENEVA_INDIVIDUAL_TARGET`, `GENEVA_INDIVIDUAL_ABI_OPTIONS` | `GENEVA_DECLARE_INDIVIDUAL(<name> MODE load [SOURCES ...] GLUE <glue.cpp>)` only (`SOURCES` may be left out for `MODE load`); `_GENEVA_INDIVIDUAL_TARGET`, `_GENEVA_INDIVIDUAL_ABI_OPTIONS` are internal |
+  | side-effect-free queries without `[[nodiscard]]` (`GGenomeBuilder::build()`, `GFactoryT::get()`, an algorithm's `halted()`, ...) | `[[nodiscard]]`: a dropped result is a compiler warning |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
   | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
 

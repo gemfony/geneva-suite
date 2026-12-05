@@ -146,7 +146,9 @@ std::vector<std::vector<double>> sortedParameters(OA::GEvolutionaryAlgorithm con
 
 /******************************************************************************/
 TEST_CASE("A GGenomeT class with a class_name registers itself under it", "[selfreg]") {
-    static_assert(GSelfRegisteredProblem::archiveTag() == "GSelfRegisteredProblem");
+    static_assert(
+        Gem::Weft::Detail::macroTag<GSelfRegisteredProblem>("ignored") == "GSelfRegisteredProblem"
+    );
 
     CHECK(registry::registered(std::type_index(typeid(GSelfRegisteredProblem))));
     CHECK(registry::tagOf(GSelfRegisteredProblem{}) == "GSelfRegisteredProblem");

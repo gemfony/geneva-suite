@@ -428,6 +428,8 @@ def build_interface(modules, package, exported, program):
         source = pathlib.Path(module).read_text()
         for match in re.finditer(r"^\s*(?:FUNCTION|MACRO)\s*\(\s*(\w+)([^)]*)\)(.*?)^\s*END(?:FUNCTION|MACRO)",
                                  source, re.IGNORECASE | re.MULTILINE | re.DOTALL):
+            if match.group(1).startswith("_"):
+                continue  # an internal helper of the module
             words = set()
             for call in re.finditer(r"CMAKE_PARSE_ARGUMENTS\s*\(([^)]*)\)", match.group(3), re.I):
                 for quoted in re.findall(r'"([^"]*)"', call.group(1)):

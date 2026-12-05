@@ -63,9 +63,8 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
    `GGenomeT`), as a compiled-in one does. The `GEM_REGISTER_ARCHIVABLE` line a module's glue may carry
    registers the same tag; it is meant for modules only.
 
-3. **Package it** with `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <glue.cpp>)` (see `CMakeLists.txt`; use
-   `GENEVA_DECLARE_INDIVIDUAL(... MODE both ...)` instead when the same individual is also to be
-   compiled in). The module
+3. **Package it** with `GENEVA_DECLARE_INDIVIDUAL(<target> MODE load GLUE <glue.cpp>)` (see
+   `CMakeLists.txt`; `MODE both` with `SOURCES` when the same individual is also to be compiled in). The module
    links **none** of the Geneva libraries — it needs only their headers, and resolves their symbols from the
    host process at load time.
 

@@ -160,7 +160,7 @@ int optimize(GOptimizer &go) {
     // actually runs (not during a config refresh), so materialize them directly here -- the sub-problem
     // individual config and the (sub-)evolutionary-algorithm config the umbrella individuals run.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
-        gfi_ptr->get();
+        (void)gfi_ptr->get();
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(
             Individuals::GMETAOPT_DEF_SUBEACONFIG
         )

@@ -69,8 +69,8 @@ using namespace Gem::Geneva;
  */
 class GDemoIndividual : public Genome::GGenomeT<GDemoIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only =
+        true; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GDemoIndividual";
 
     GDemoIndividual() {
@@ -162,7 +162,7 @@ int main(int argc, char *const *argv) {
     // creates/rewrites ./config/GFunctionIndividual.json from code defaults.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory().get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }

@@ -678,7 +678,6 @@ Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT() =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default
-Gem::Geneva::Genome::GGenomeT: public static std::string_view archiveTag()
 Gem::Geneva::Genome::GGenomeT: public ~GGenomeT() override
 Gem::Geneva::Genome::GIndividualFactoryT: base public Gem::Geneva::Genome::GGenomeFactory
 Gem::Geneva::Genome::GIndividualFactoryT: protected configureProduct_ (from Gem::Common::GFactoryT)

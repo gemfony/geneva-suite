@@ -213,7 +213,8 @@ public:
     /**
      * @brief Retrieves the algorithms that were registered with this class.
      */
-    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms();
+    [[nodiscard]] std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>>
+    getRegisteredAlgorithms();
 
 private:
     /***************************************************************************/

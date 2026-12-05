@@ -50,7 +50,7 @@ using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
-    using genome_only = void;                                      // no data members beyond the genome
+    static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
@@ -84,7 +84,7 @@ private:
  */
 class BuilderTour : public Genome::GGenomeT<BuilderTour> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "BuilderTour";
 
     BuilderTour() {
