@@ -2106,6 +2106,11 @@ public:
     /**
 	  * Adds a reference to a configurable type to the command line parameters.
 	  *
+	  * This and the overloads below (an option without a default, with a call-back, given several
+	  * times) are the parser's own entry for command-line options, on which registerCLSettings()
+	  * (common/GSettings.hpp) is built. A program declares its own options as a settings struct
+	  * with keys() and registers them with registerCLSettings(gpb, options).
+	  *
 	  * @tparam parameter_type The type of the command-line parameter
 	  * @param option_name The name of the option
 	  * @param parameter The variable to which the parsed value will be assigned

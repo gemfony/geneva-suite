@@ -303,7 +303,7 @@ private:
             }
         };
         if constexpr(Detail::is_optional_v<value_type>) {
-            hide(gpb.registerCLParameter(name, member, comment_));
+            hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
         else if constexpr(Detail::is_vector_v<value_type>) {
             hide(gpb.registerCLRepeatableParameter(

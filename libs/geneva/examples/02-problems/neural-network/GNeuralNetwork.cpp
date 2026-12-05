@@ -42,6 +42,8 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
 // The individual that should be optimized
@@ -51,9 +53,38 @@ using namespace Gem::Geneva;
 using namespace Gem::Courtier;
 using namespace Gem::Common;
 using namespace Gem::Hap;
+// clang-format off
 //! [goptimizer-user-options#1]
 using Gem::Common::GParserBuilder; // the program's options join the launcher's parser
+
+/** The program's own options, in the launcher's command line and help text */
+struct ProgramOptions {
+    Individuals::trainingDataType tdt = Individuals::trainingDataType::TDTNONE;
+    std::string training_data_file = "./DataSets/hyper_sphere.dat";
+    // two input nodes, one output node, two hidden layers with 4 nodes each
+    std::string architecture = "2-4-4-1";
+    std::size_t n_data_sets = 2000;
+    std::string result_program = "trainedNetwork.hpp";
+    std::string visualization_file = "visualization.C";
+
+    /** @brief The options: key, member, help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        using S = ProgramOptions;
+        return std::make_tuple(
+            setting("training_data_type", &S::tdt, "Specify training data to be produced"),
+            setting("training_data_file", &S::training_data_file,
+                    "The name of the file to which training data should be written"),
+            setting("architecture", &S::architecture, "The architecture of the network"),
+            setting("n_data_sets", &S::n_data_sets, "The number of data sets to be produced"),
+            setting("result_program", &S::result_program, "The name of the result program"),
+            setting("visualization_file", &S::visualization_file,
+                    "The name of the visualization file")
+        );
+    }
+};
 //! [goptimizer-user-options#1]
+// clang-format on
 
 /******************************************************************************/
 /**
@@ -63,55 +94,24 @@ using Gem::Common::GParserBuilder; // the program's options join the launcher's 
 int main(int argc, char **argv) {
     //---------------------------------------------------------------------------
     // The program's own options, in the launcher's command line and help text
-    // clang-format off
     //! [goptimizer-user-options#2]
-    Individuals::trainingDataType tdt = Individuals::trainingDataType::TDTNONE;
-    std::string training_data_file = "./DataSets/hyper_sphere.dat";
-    // two input nodes, one output node, two hidden layers with 4 nodes each
-    std::string architecture = "2-4-4-1";
-    std::size_t n_data_sets = 2000;
-    std::string result_program = "trainedNetwork.hpp";
-    std::string visualization_file = "visualization.C";
-
+    ProgramOptions options;
     auto const user_options = [&](GParserBuilder &gpb) {
-        gpb.registerCLParameter<Individuals::trainingDataType>(
-            "training_data_type", tdt, Individuals::trainingDataType::TDTNONE,
-            "Specify training data to be produced"
-        );
-        gpb.registerCLParameter<std::string>(
-            "training_data_file", training_data_file, training_data_file,
-            "The name of the file to which training data should be written"
-        );
-        gpb.registerCLParameter<std::string>(
-            "architecture", architecture, architecture,
-            "The architecture of the network"
-        );
-        gpb.registerCLParameter<std::size_t>(
-            "n_data_sets", n_data_sets, n_data_sets, "The number of data sets to be produced"
-        );
-        gpb.registerCLParameter<std::string>(
-            "result_program", result_program, result_program,
-            "The name of the result program"
-        );
-        gpb.registerCLParameter<std::string>(
-            "visualization_file", visualization_file, visualization_file,
-            "The name of the visualization file"
-        );
+        Gem::Common::registerCLSettings(gpb, options);
     };
     //! [goptimizer-user-options#2]
-    // clang-format on
 
     //---------------------------------------------------------------------------
     // Every process, once the command line is read: the data sets, if we have been asked to
     // produce them (then the program ends), and the global options the individuals read --
     // a client evaluates individuals too
     auto const prepare = [&](Gem::Courtier::processRole) -> std::optional<int> {
-        if(tdt != Individuals::trainingDataType::TDTNONE) {
+        if(options.tdt != Individuals::trainingDataType::TDTNONE) {
             Individuals::GNeuralNetworkIndividual::createNetworkData(
-                tdt,
-                training_data_file,
-                architecture,
-                n_data_sets
+                options.tdt,
+                options.training_data_file,
+                options.architecture,
+                options.n_data_sets
             );
             return 0;
         }
@@ -127,14 +127,14 @@ int main(int argc, char **argv) {
             Individuals::GNeuralNetworkIndividual::createNetworkData(
                 Individuals::trainingDataType::HYPERSPHERE,
                 tmp_data.string(),
-                architecture,
+                options.architecture,
                 20
             );
-            training_data_file = tmp_data.string();
+            options.training_data_file = tmp_data.string();
         }
 
         // Store the training_data_file in the global options, so the individuals can access it
-        neuralNetworkOptions()->set("training_data_file", training_data_file);
+        neuralNetworkOptions()->set("training_data_file", options.training_data_file);
         return std::nullopt;
     };
 
@@ -158,8 +158,8 @@ int main(int argc, char **argv) {
         //-----------------------------------------------------------------------
         // Write the trained network as a C++ header, and the figure of its output over the
         // input space as a ROOT macro (for a network with two input nodes)
-        p->writeTrainedNetwork(result_program);
-        p->writeVisualizationFile(visualization_file);
+        p->writeTrainedNetwork(options.result_program);
+        p->writeVisualizationFile(options.visualization_file);
         return 0;
     };
 

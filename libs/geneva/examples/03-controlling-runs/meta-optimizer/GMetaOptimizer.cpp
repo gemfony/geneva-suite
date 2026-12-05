@@ -38,6 +38,8 @@
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
 // The individuals that should be optimized: the umbrellas of the in-process and of the process mode
@@ -202,26 +204,33 @@ int optimize(GOptimizer &go) {
 
 /******************************************************************************/
 
+/** The program's own options, in the launcher's command line and help text */
+struct ProgramOptions {
+    bool tune_program = false; ///< --tune_program
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        return std::make_tuple(
+            Gem::Common::setting(
+                "tune_program",
+                &ProgramOptions::tune_program,
+                "Tune a finished program, which config/GMetaOptimizerTuning.json names, "
+                "instead of an EA in this process"
+            )
+        );
+    }
+};
+
 int main(int argc, char **argv) {
-    bool tune_program = false;
+    ProgramOptions options;
     return runOptimization(
         argc,
         argv,
-        {.user_options =
-             [&tune_program](Gem::Common::GParserBuilder &gpb) {
-                 gpb.registerCLParameter<bool>(
-                     "tune_program",
-                     tune_program,
-                     false,
-                     "Tune a finished program, which config/GMetaOptimizerTuning.json names, "
-                     "instead "
-                     "of an EA in this process",
-                     Gem::Common::GCL_IMPLICIT_ALLOWED,
-                     true
-                 );
-             },
-         .optimize = [&tune_program](
+        {.user_options = [&options](
+                             Gem::Common::GParserBuilder &gpb
+                         ) { Gem::Common::registerCLSettings(gpb, options); },
+         .optimize = [&options](
                          GOptimizer &go
-                     ) { return tune_program ? optimizeProgram(go) : optimize(go); }}
+                     ) { return options.tune_program ? optimizeProgram(go) : optimize(go); }}
     );
 }

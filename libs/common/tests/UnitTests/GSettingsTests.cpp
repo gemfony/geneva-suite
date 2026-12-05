@@ -358,6 +358,32 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK_THAT(help, not ContainsSubstring("--file arg (="));
 }
 
+TEST_CASE(
+    "A std::optional member takes its implicit value when its option is given alone",
+    "[common][settings]"
+) {
+    // Guards against implicitValue() being dropped for a std::optional member, where --log alone is refused
+    struct WithImplicit {
+        std::optional<std::string> log;
+        static auto keys() {
+            return std::make_tuple(
+                setting("log", &WithImplicit::log, "A log").implicitValue("all")
+            );
+        }
+    };
+    const auto parse = [](std::vector<std::string> args) {
+        GParserBuilder gpb;
+        WithImplicit bound;
+        registerCLSettings(gpb, bound);
+        CommandLine argv(std::move(args));
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        return bound;
+    };
+    CHECK_FALSE(parse({}).log.has_value());
+    CHECK(parse({"--log"}).log == "all");
+    CHECK(parse({"--log=mine"}).log == "mine");
+}
+
 TEST_CASE("A std::optional member is null in a file when it is not set", "[common][settings]") {
     // A value that is not set is JSON null; written and read back it stays as it was
     const auto path = scratchPath("optional.json");

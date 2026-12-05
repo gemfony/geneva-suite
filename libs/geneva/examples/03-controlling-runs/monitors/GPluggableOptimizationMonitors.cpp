@@ -37,7 +37,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommandLineParser.hpp" // the options without a default
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
@@ -59,6 +60,87 @@ struct ProgramOptions {
     std::optional<std::string> monitor_timings;     ///< --monitor_timings
     bool add_one_only = false;                      ///< --add_one_individual_only
     bool record_initial = false;                    ///< --record_initial
+
+    /** @brief The options, in the launcher's command line and help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "valid_only",
+                &ProgramOptions::print_valid,
+                "Enforces output of valid solutions only"
+            ),
+            setting(
+                "use_raw_fitness",
+                &ProgramOptions::use_raw_fitness,
+                "Plot untransformed fitness value, even if a transformation takes place for the "
+                "purpose of optimization"
+            ),
+            setting(
+                "monitor_spec",
+                &ProgramOptions::monitor_spec,
+                "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
+                "double, by its index)"
+            ),
+            setting(
+                "best_only",
+                &ProgramOptions::best_only,
+                "Allows you to specify whether only the best solutions should be monitored. This "
+                "option only has an effect when --monitor_spec is set."
+            ),
+            setting(
+                "observe_boundaries",
+                &ProgramOptions::observe_boundaries,
+                "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't "
+                "been "
+                "set)"
+            ),
+            setting(
+                "log_all",
+                &ProgramOptions::log_all,
+                "Records all solutions into the stream of the name given (a CSV file in the record "
+                "directory)"
+            )
+                .implicitValue("all_solutions"),
+            setting(
+                "monitor_adaptions",
+                &ProgramOptions::monitor_n_adaptions,
+                "Records the number of adaptions of all individuals over the course of the "
+                "optimization into the stream of the name given (a CSV file and a plot in the "
+                "record "
+                "directory). Useful for evolutionary algorithms only."
+            )
+                .implicitValue("n_adaptions"),
+            setting(
+                "log_sigma",
+                &ProgramOptions::log_sigma,
+                "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being "
+                "used, "
+                "into the stream of the name given (a CSV file and a plot in the record directory)"
+            )
+                .implicitValue("adaptor_properties"),
+            setting(
+                "monitor_timings",
+                &ProgramOptions::monitor_timings,
+                "Records the times of all processing steps into the stream of this name (files "
+                "<name>.csv and <name>.C in the record directory)"
+            )
+                .implicitValue("processing_times"),
+            setting(
+                "add_one_individual_only",
+                &ProgramOptions::add_one_only,
+                "When set, results in a single individual being added to the collection. This may "
+                "be "
+                "useful for debugging"
+            ),
+            setting(
+                "record_initial",
+                &ProgramOptions::record_initial,
+                "[with --log_all] When set, the initial population is recorded as well, before the "
+                "optimization"
+            )
+        );
+    }
 };
 
 /**
@@ -202,110 +284,12 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
 /******************************************************************************/
 /**
- * Registers the program's own options, in the launcher's command line and help text
- *
- * @param gpb The parser the launcher fills
- * @param options Where the values of the options go
- */
-void registerOptions(Gem::Common::GParserBuilder &gpb, ProgramOptions &options) {
-    gpb.registerCLParameter<bool>(
-        "valid_only",
-        options.print_valid,
-        false,
-        "Enforces output of valid solutions only",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-    gpb.registerCLParameter<bool>(
-        "use_raw_fitness",
-        options.use_raw_fitness,
-        false,
-        "Plot untransformed fitness value, even if a transformation takes place for the "
-        "purpose of optimization",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-    gpb.registerCLParameter(
-        "monitor_spec",
-        options.monitor_spec,
-        "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
-        "double, by its index)"
-    );
-    gpb.registerCLParameter<bool>(
-        "best_only",
-        options.best_only,
-        false,
-        "Allows you to specify whether only the best solutions should be monitored. This "
-        "option only has an effect when --monitor_spec is set.",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-    gpb.registerCLParameter<bool>(
-        "observe_boundaries",
-        options.observe_boundaries,
-        false,
-        "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
-        "set)",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-    gpb.registerCLParameter(
-        "log_all",
-        options.log_all,
-        "Records all solutions into the stream of the name given (a CSV file in the record "
-        "directory)",
-        std::string("all_solutions")
-    );
-    gpb.registerCLParameter(
-        "monitor_adaptions",
-        options.monitor_n_adaptions,
-        "Records the number of adaptions of all individuals over the course of the "
-        "optimization into the stream of the name given (a CSV file and a plot in the record "
-        "directory). Useful for evolutionary algorithms only.",
-        std::string("n_adaptions")
-    );
-    gpb.registerCLParameter(
-        "log_sigma",
-        options.log_sigma,
-        "Records the value of sigma of all adaptors, if GDoubleGaussAdaptors are being used, "
-        "into the stream of the name given (a CSV file and a plot in the record directory)",
-        std::string("adaptor_properties")
-    );
-    gpb.registerCLParameter(
-        "monitor_timings",
-        options.monitor_timings,
-        "Records the times of all processing steps into the stream of this name (files "
-        "<name>.csv and <name>.C in the record directory)",
-        std::string("processing_times")
-    );
-    gpb.registerCLParameter<bool>(
-        "add_one_individual_only",
-        options.add_one_only,
-        false,
-        "When set, results in a single individual being added to the collection. This may be "
-        "useful for debugging",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-    gpb.registerCLParameter<bool>(
-        "record_initial",
-        options.record_initial,
-        false,
-        "[with --log_all] When set, the initial population is recorded as well, before the "
-        "optimization",
-        Gem::Common::GCL_IMPLICIT_ALLOWED,
-        true
-    );
-}
-
-/******************************************************************************/
-/**
  * The main function
  */
 int main(int argc, char **argv) {
     ProgramOptions options;
     auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
-        registerOptions(gpb, options);
+        Gem::Common::registerCLSettings(gpb, options);
     };
 
     return runOptimization(

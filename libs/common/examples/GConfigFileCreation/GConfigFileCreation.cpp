@@ -43,10 +43,11 @@
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
-#include "common/GCommandLineParser.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 
 using namespace Gem::Common;
 
@@ -80,6 +81,35 @@ constexpr char DEFAULT_FILE_NAME[] = "./config/configFile.json";
 // The size of the std::array parameters
 const std::size_t ARRAYSIZE = 5;
 
+/** The demo's command-line options */
+struct DemoOptions {
+    int creation_switcher = 0;                 ///< 0: create the file, 1: parse it
+    bool use_operator = false;                 ///< Comments given with operator<<
+    std::string file_name = DEFAULT_FILE_NAME; ///< The file written or read
+
+    /** @brief The options, on the command line and in its help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "creation_switcher",
+                &DemoOptions::creation_switcher,
+                "Allows to switch between configuration file creation (0) and file parsing (1)"
+            ),
+            setting(
+                "use_operator",
+                &DemoOptions::use_operator,
+                "Allows to enforce usage of gpb.registerFileParameter() << comment"
+            ),
+            setting(
+                "file_name",
+                &DemoOptions::file_name,
+                "The name of the file information should be written to or read from"
+            )
+        );
+    }
+};
+
 /************************************************************************
  * This example illustrates the usage options of the GParserBuilder class
  */
@@ -87,9 +117,7 @@ const std::size_t ARRAYSIZE = 5;
 int main(int argc, char **argv) {
     // An error nobody handles ends the program with a message and the exit code 1
     Gem::Common::installFatalReport();
-    int creation_switcher = 0;
-    bool use_operator = false;
-    std::string file_name;
+    DemoOptions options;
 
     // Create the parser builder
     Gem::Common::GParserBuilder gpb;
@@ -108,33 +136,15 @@ int main(int argc, char **argv) {
     };
 
     //----------------------------------------------------------------
-    // Register some command line options
-    gpb.registerCLParameter<int>(
-        "creation_switcher,c",
-        creation_switcher,
-        0,
-        "Allows to switch between configuration file creation (0) and file parsing (1)"
-    );
-
-    // Information may be streamed!
-    gpb.registerCLParameter<bool>("use_operator,o", use_operator, false)
-        << "Allows to enforce usage of gpb.registerFileParameter() << comment";
-
-    gpb.registerCLParameter<std::string>(
-        "file_name,f",
-        file_name,
-        DEFAULT_FILE_NAME,
-        "The name of the file information should be written to or read from"
-    );
+    // Register the command line options
+    Gem::Common::registerCLSettings(gpb, options);
 
     // --update_configs: this demo's whole purpose is to write a configuration file, so emitting its
     // config is simply its file-creation path. Skip the command line, force the creation defaults, and
     // (below) exit after the file has been written.
     bool const emit_configs = Gem::Common::configEmissionRequested(argc, argv);
     if(emit_configs) {
-        creation_switcher = 0; // file-creation mode
-        use_operator = false;  // the non-operator registration path
-        file_name = DEFAULT_FILE_NAME;
+        options = DemoOptions{}; // file-creation mode, the non-operator registration path
     }
     // Parse the command line and leave if the help flag was given
     else if(Gem::Common::GCL_HELP_REQUESTED == gpb.parseCommandLine(argc, argv, true /*verbose*/)) {
@@ -144,7 +154,7 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
     // Example 1: Registering a call-back (which in this
     // case sets an integer variable of main())
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<int>("i_option2", SOMEGLOBALINTDEFAULT, set_int)
             << "This is a comment for a call-back option" << '\n';
     }
@@ -170,7 +180,7 @@ int main(int argc, char **argv) {
     const int i3_default = 3;
     const double d3_default = 3.;
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<int, double>(
             "i_option3",
             "d_option1",
@@ -202,7 +212,7 @@ int main(int argc, char **argv) {
     int i = 0;
     const int idefault = 0;
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<int>("i_option", i, idefault)
             << "This is a comment\nThis is the second line of the comment";
     }
@@ -224,7 +234,7 @@ int main(int argc, char **argv) {
     default_double_vec4.push_back(0.);
     default_double_vec4.push_back(1.);
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<double>(
             "vector_options_with_callback",
             default_double_vec4,
@@ -253,7 +263,7 @@ int main(int argc, char **argv) {
     default_double_vec5.push_back(0.);
     default_double_vec5.push_back(1.);
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<double>(
             "vector_options_reference",
             target_double_vector,
@@ -280,7 +290,7 @@ int main(int argc, char **argv) {
         x = Gem::Common::narrow<int>(i++);
     }
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<int, ARRAYSIZE>(
             "std_array_with_callback",
             def_val_array,
@@ -305,7 +315,7 @@ int main(int argc, char **argv) {
 
     std::array<int, ARRAYSIZE> target_array{};
 
-    if(use_operator) {
+    if(options.use_operator) {
         gpb.registerFileParameter<int, ARRAYSIZE>(
             "std_array_reference",
             target_array,
@@ -331,15 +341,15 @@ int main(int argc, char **argv) {
     std::cout << "Got " << gpb.numberOfFileOptions() << " options." << '\n';
 
     // Create a suitable path for the config file
-    std::filesystem::path const file_path(file_name);
+    std::filesystem::path const file_path(options.file_name);
 
     // Depending on the command line argument, write or read a configuration file
     Gem::Common::checkThat(
-        creation_switcher == 0 || creation_switcher == 1,
+        options.creation_switcher == 0 || options.creation_switcher == 1,
         "--creation_switcher is 0 (create the file) or 1 (parse it), not ",
-        creation_switcher
+        options.creation_switcher
     );
-    if(creation_switcher == 0) {
+    if(options.creation_switcher == 0) {
         // writeConfigFile will fail if the config file already exists. Check for the existance of the file
         // and erase it, if necessary
         if(std::filesystem::exists(file_path)) {

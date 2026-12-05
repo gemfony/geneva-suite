@@ -60,8 +60,8 @@
 /**
  * @file
  * The command-line part of GParserBuilder: the proxies of command-line options and the
- * registration that needs them. A program that registers command-line options includes this
- * header; it brings in Boost.ProgramOptions, which the configuration files of a class do not need,
+ * registration that needs them. A program that registers command-line options (its settings
+ * struct with registerCLSettings()) includes this header; it brings in Boost.ProgramOptions, which the configuration files of a class do not need,
  * so GParserBuilder.hpp leaves it out.
  */
 

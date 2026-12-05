@@ -37,7 +37,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommandLineParser.hpp" // the options without a default
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
 // The individual that should be optimized
@@ -45,50 +46,51 @@
 
 using namespace Gem::Geneva;
 
+/** The program's own options, in the launcher's command line and help text */
+struct ProgramOptions {
+    bool print_valid = false;                ///< --valid_only
+    bool use_raw_fitness = false;            ///< --use_raw_fitness
+    std::optional<std::string> monitor_spec; ///< --monitor_spec
+    bool observe_boundaries = false;         ///< --observe_boundaries
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "valid_only",
+                &ProgramOptions::print_valid,
+                "Enforces output of valid solutions only"
+            ),
+            setting(
+                "use_raw_fitness",
+                &ProgramOptions::use_raw_fitness,
+                "Plot untransformed fitness value, even if a transformation takes place for the "
+                "purpose of optimization"
+            ),
+            setting(
+                "monitor_spec",
+                &ProgramOptions::monitor_spec,
+                "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
+                "double, by its index)"
+            ),
+            setting(
+                "observe_boundaries",
+                &ProgramOptions::observe_boundaries,
+                "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't "
+                "been "
+                "set)"
+            )
+        );
+    }
+};
+
 // NOLINTNEXTLINE(readability-function-size) -- example dependent-constraints' main(): a single linear setup script (CLI options, GOptimizer construction, constraint-combiner wiring, adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
-    //---------------------------------------------------------------------------
-    // We want to add additional command line options
-
-    bool print_valid = false;
-    bool use_raw_fitness = false;
-    std::optional<std::string> monitor_spec;
-    bool observe_boundaries = false;
-
-    // The program's own options, in the launcher's command line and help text
+    ProgramOptions options;
+    auto &[print_valid, use_raw_fitness, monitor_spec, observe_boundaries] = options;
     auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
-        gpb.registerCLParameter<bool>(
-            "valid_only",
-            print_valid,
-            false,
-            "Enforces output of valid solutions only",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
-        gpb.registerCLParameter<bool>(
-            "use_raw_fitness",
-            use_raw_fitness,
-            false,
-            "Plot untransformed fitness value, even if a transformation takes place for the "
-            "purpose of optimization",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
-        gpb.registerCLParameter(
-            "monitor_spec",
-            monitor_spec,
-            "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
-            "double, by its index)"
-        );
-        gpb.registerCLParameter<bool>(
-            "observe_boundaries",
-            observe_boundaries,
-            false,
-            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
-            "set)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
+        Gem::Common::registerCLSettings(gpb, options);
     };
 
     return runOptimization(
