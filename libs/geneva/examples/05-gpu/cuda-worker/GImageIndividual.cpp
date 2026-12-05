@@ -77,7 +77,7 @@ std::ostream &operator<<(std::ostream &os, const CircleTriangle &ct) {
 /******************************************************************************/
 /**
  * Checks the values as the factory parsed them from the configuration file, before buildGenome() uses
- * them; the allowed ranges are those the comments of Config::settings() state.
+ * them; the allowed ranges are those the comments of Config::keys() state.
  *
  * @throw gem_exception naming the first value out of range
  */
@@ -121,7 +121,7 @@ void GImageIndividual::Config::check() const {
 	 * and everything else "main", so applyConfig() can author the matching OA-owned Gauss adaptor by label.
 	 * The configured values are checked first (Config::check()).
 	 */
-Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     c.check();
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -135,13 +135,13 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder bld;
 
     // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
-    auto add_param = [&bld](float init, float lo, float hi) -> Genome::ParamHandle<float> {
+    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandle<float> {
         return bld.addFloat(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
     // "loc" (centre x/y) -- so the config can author the matching adaptor onto them by label.
-    auto main_gauss = [](Genome::ParamHandle<gimage_fp_t> &h) { h.label("main"); };
+    auto main_gauss = [](Genome::GParameterHandle<gimage_fp_t> &h) { h.label("main"); };
 
     // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label
     auto const add_unit = [&](const char *label) {

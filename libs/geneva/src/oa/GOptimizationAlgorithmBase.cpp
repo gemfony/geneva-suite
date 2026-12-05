@@ -305,7 +305,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
                   std::filesystem::path(
                       "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
                       (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
-                      Gem::Common::to_string(getBestKnownPrimaryFitness().transformed) + "-" +
+                      Gem::Common::to_string(bestGlobalFitness().transformed) + "-" +
                       this->settings().cp_base_name
                   );
 
@@ -552,7 +552,7 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
  * @return This object, after the optimization run has completed
  */
 // NOLINTNEXTLINE(readability-function-size) -- the single top-level optimization lifecycle driver (setup, the init/cycle/checkpoint/halt loop, teardown) shared by every optimization algorithm; splitting the sequenced setup->loop->teardown would scatter one coherent control-flow entry point
-GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t offset) {
+GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t offset) {
     // A setting changed through settings() since the last check is checked now
     this->checkSettings();
 
@@ -625,7 +625,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // complete set of individuals available.
     //! [monitors:info-cycle#1]
     if(this->settings().report_interval) {
-        informationUpdate(infoMode::INFOINIT);
+        informationUpdate(InfoMode::INIT);
     }
     //! [monitors:info-cycle#1]
 
@@ -720,7 +720,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         //! [monitors:info-cycle#2]
         if(this->settings().report_interval &&
            (iteration_ % this->settings().report_interval == 0)) {
-            informationUpdate(infoMode::INFOPROCESSING);
+            informationUpdate(InfoMode::ITERATION);
         }
         //! [monitors:info-cycle#2]
 
@@ -751,7 +751,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Finalize the info output
     //! [monitors:info-cycle#3]
     if(this->settings().report_interval) {
-        informationUpdate(infoMode::INFOEND);
+        informationUpdate(InfoMode::END);
     }
     //! [monitors:info-cycle#3]
 
@@ -759,6 +759,15 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief The run of optimize() without an offset
+ * @return This object, after the optimization run has completed
+ */
+GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_() {
+    return this->optimize(0);
 }
 
 /******************************************************************************/
@@ -805,23 +814,23 @@ void GOptimizationAlgorithmBase::handOver_() {
  * Emits information specific to this class (basic information in each iteration
  * plus some user-defined information via pluggable optimization monitors)
  *
- * @param im The information mode (INFOINIT, INFOPROCESSING or INFOEND)
+ * @param im The information mode (INIT, ITERATION or END)
  */
-void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
+void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
     // Each line is flushed: in a file that holds stdout and stderr (a batch job's output), a line
     // left in stdout's buffer would be torn by a message the logger writes after it
     switch(im) {
-    case Gem::Geneva::infoMode::INFOINIT:
+    case Gem::Geneva::InfoMode::INIT:
         std::cout << "Starting an optimization run with algorithm \"" << this->getAlgorithmName()
                   << "\"" << '\n'
                   << std::flush;
         break;
 
-    case Gem::Geneva::infoMode::INFOPROCESSING: {
+    case Gem::Geneva::InfoMode::ITERATION: {
         // We output raw values here, as this is likely what the user is interested in. Each value
         // has six significant digits ({:g}, the default of a stream).
-        auto const [current_raw, current_transformed] = this->getBestCurrentPrimaryFitness();
-        auto const [known_raw, known_transformed] = this->getBestKnownPrimaryFitness();
+        auto const [current_raw, current_transformed] = this->bestIterationFitness();
+        auto const [known_raw, known_transformed] = this->bestGlobalFitness();
         std::cout << std::format(
                          "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
                          this->getIteration(),
@@ -833,7 +842,7 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
                   << std::flush;
     } break;
 
-    case Gem::Geneva::infoMode::INFOEND:
+    case Gem::Geneva::InfoMode::END:
         std::cout << "End of optimization reached in algorithm \"" << this->getAlgorithmName()
                   << "\"" << '\n'
                   << std::flush;
@@ -842,7 +851,7 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
 
     // Perform any action defined by the user through pluggable monitor objects
     for(auto const &pm_ptr : pluggable_monitors_cnt_) {
-        pm_ptr->informationFunction(im, this);
+        pm_ptr->observe(im, *this);
     }
 }
 
@@ -865,7 +874,7 @@ bool GOptimizationAlgorithmBase::progress() const {
  * @param pluggable_om A shared pointer to the pluggable optimization monitor to be registered (must not be empty)
  */
 void GOptimizationAlgorithmBase::registerMonitor(
-    const std::shared_ptr<GBasePluggableOM> &pluggable_om
+    const std::shared_ptr<GMonitorBase> &pluggable_om
 ) {
     if(pluggable_om) {
         pluggable_monitors_cnt_.push_back(pluggable_om);
@@ -898,22 +907,12 @@ bool GOptimizationAlgorithmBase::hasMonitors() const {
 
 /******************************************************************************/
 /**
- * Retrieves the default population size
+ * Retrieves the configured size of the population
  *
- * @return The default population size
+ * @return The configured size of the population
  */
-std::size_t GOptimizationAlgorithmBase::getDefaultPopulationSize() const {
-    return this->defaultPopulationSize_();
-}
-
-/******************************************************************************/
-/**
- * Retrieve the current population size
- *
- * @return The current population size
- */
-std::size_t GOptimizationAlgorithmBase::getPopulationSize() const {
-    return this->size();
+std::size_t GOptimizationAlgorithmBase::configuredPopulationSize() const {
+    return this->configuredPopulationSize_();
 }
 
 /******************************************************************************/
@@ -1031,7 +1030,7 @@ std::uint32_t GOptimizationAlgorithmBase::getStallCounter() const {
  *
  * @return The best raw and transformed fitness found so far
  */
-Fitness GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::bestGlobalFitness() const {
     // The single source of the best-known fitness: the same member the stall counter and the
     // quality-threshold halt use (serialized, initialized to the worst case at optimization
     // start). Reading the best-individuals priority queue here instead would create a second
@@ -1046,7 +1045,7 @@ Fitness GOptimizationAlgorithmBase::getBestKnownPrimaryFitness() const {
  *
  * @return The best raw and transformed fitness found in the current iteration
  */
-Fitness GOptimizationAlgorithmBase::getBestCurrentPrimaryFitness() const {
+Fitness GOptimizationAlgorithmBase::bestIterationFitness() const {
     return best_current_primary_fitness_;
 }
 
@@ -1528,11 +1527,11 @@ void GOptimizationAlgorithmBase::resetIndividualPersonalities() {
 
 /******************************************************************************/
 /**
- * Sets the default size of the population
+ * Sets the configured size of the population
  *
  * @param def_pop_size The desired size of the population
  */
-void GOptimizationAlgorithmBase::setDefaultPopulationSize(std::size_t def_pop_size) {
+void GOptimizationAlgorithmBase::setConfiguredPopulationSize(std::size_t def_pop_size) {
     default_population_size_ = def_pop_size;
 }
 

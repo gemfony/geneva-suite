@@ -73,7 +73,7 @@ std::shared_ptr<OA::GAdaptionConfig> metaAdaptionConfig(const Genome::GGenome &s
             cfg->groupInt32(i).flip({.adaption_probability = 1.});
         }
         else {
-            cfg->groupInt32(i).intGauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
+            cfg->groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
         }
     }
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {

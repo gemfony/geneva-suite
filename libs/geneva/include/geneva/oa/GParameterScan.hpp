@@ -804,11 +804,11 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GParameterScanSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting("size", &S::population_size, "The total size of the population"),
                 setting(
@@ -1098,7 +1098,7 @@ private:
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the setting population_size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
     /** @brief Retrieve a GPersonalityTraits object belonging to this algorithm */
     std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const override;
 

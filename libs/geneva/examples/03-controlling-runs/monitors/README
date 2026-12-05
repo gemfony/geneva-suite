@@ -4,18 +4,18 @@ config/GFunctionIndividual.json) with an evolutionary algorithm and
 registers, with GOptimizer::registerMonitor(), the monitors its command-line
 options ask for:
 
-  --monitor_spec "d(0, -10, 10)"  GProgressPlotter: the chosen parameters and
+  --monitor_spec "d(0, -10, 10)"  GProgressPlotMonitor: the chosen parameters and
                                   the fitness over the run (with --best_only,
                                   --valid_only, --use_raw_fitness and
                                   --observe_boundaries to narrow it)
-  --log_all [name]                GAllSolutionFileLogger: every evaluated
-                                  solution (--print_initial adds the start
+  --log_all [name]                GAllSolutionsMonitor: every evaluated
+                                  solution (--record_initial adds the start
                                   population)
-  --monitor_adaptions [name]      GNAdpationsLogger: the number of adaptions of
+  --monitor_adaptions [name]      GNAdaptionsMonitor: the number of adaptions of
                                   every individual
-  --log_sigma [name]              GAdaptorPropertyLogger: the step width sigma
+  --log_sigma [name]              GAdaptorPropertyMonitorT: the step width sigma
                                   of the Gauss adaptors
-  --monitor_timings [name]        GProcessingTimesLogger: the times of the
+  --monitor_timings [name]        GProcessingTimesMonitor: the times of the
                                   processing steps
 
 Each monitor records into a stream of its own, named by the option's value

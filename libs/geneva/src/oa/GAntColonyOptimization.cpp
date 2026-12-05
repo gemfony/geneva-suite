@@ -89,7 +89,7 @@ void GAntColonyOptimizationSettings::check() const {
  *
  * @return The archive size
  */
-std::size_t GAntColonyOptimization::defaultPopulationSize_() const {
+std::size_t GAntColonyOptimization::configuredPopulationSize_() const {
     return settings_.archive_size;
 }
 

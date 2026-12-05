@@ -49,8 +49,8 @@
 #include "common/GBuildFingerprint.hpp" // GEM_BUILD_FINGERPRINT
 #include "common/GModuleManifest.hpp"   // GemContribution / GemModuleManifest / version string
 #include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr, its kind
-#include "geneva/genome/GIndividualFactory.hpp" // Gem::Geneva::Genome::GIndividualFactory<>
-#include "geneva/genome/GIndividualModule.hpp"  // GIndividualFactoryPtr, its kind
+#include "geneva/genome/GIndividualFactoryT.hpp" // Gem::Geneva::Genome::GIndividualFactoryT<>
+#include "geneva/genome/GIndividualModule.hpp"   // GIndividualFactoryPtr, its kind
 
 #include "GGPUParaboloid.hpp"
 #include "GGPUParaboloidMarshaller.hpp"
@@ -72,7 +72,7 @@ namespace {
  */
 void *makeIndividual() {
     return new Gem::Geneva::GIndividualFactoryPtr(
-        std::make_shared<Gem::Geneva::Genome::GIndividualFactory<GGPUParaboloid>>(
+        std::make_shared<Gem::Geneva::Genome::GIndividualFactoryT<GGPUParaboloid>>(
             "./config/GGPUParaboloid.json"
         )
     );

@@ -90,34 +90,34 @@ struct BenchmarkConfig {
  * @brief Minimal pluggable monitor that captures termination reason and result.
  *
  * Registered per optimization run via algorithm->registerMonitor().
- * At INFOEND, extracts the algorithm's final state into public members.
+ * At END, extracts the algorithm's final state into public members.
  */
-class GBenchmarkTerminationMonitor final : public OA::GBasePluggableOM {
+class GBenchmarkTerminationMonitor final : public OA::GMonitorBase {
     ///////////////////////////////////////////////////////////////////////
 
     friend struct Gem::Weft::access;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<OA::GBasePluggableOM>(ar, "GBasePluggableOM", *this);
+        Gem::Common::archive_named_base<OA::GMonitorBase>(ar, "GMonitorBase", *this);
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
     GBenchmarkTerminationMonitor() = default;
 
-    // Results populated at INFOEND
+    // Results populated at END
     double final_fitness{0.0};
     std::uint32_t final_iteration{0};
     TerminationReason termination_reason{TerminationReason::UNKNOWN};
     bool target_reached{false};
 
 protected:
-    void load_(const OA::GBasePluggableOM *cp) override {
+    void load_(const OA::GMonitorBase *cp) override {
         const auto *p = dynamic_cast<const GBenchmarkTerminationMonitor *>(cp);
         if(!p) {
             throw std::bad_cast{};
         }
-        OA::GBasePluggableOM::load_(cp);
+        OA::GMonitorBase::load_(cp);
         final_fitness = p->final_fitness;
         final_iteration = p->final_iteration;
         termination_reason = p->termination_reason;
@@ -125,33 +125,32 @@ protected:
     }
 
 private:
-    [[nodiscard]] OA::GBasePluggableOM *clone_() const override {
+    [[nodiscard]] OA::GMonitorBase *clone_() const override {
         return new GBenchmarkTerminationMonitor(*this);
     }
 
-    void
-    informationFunction_(infoMode mode, OA::GOptimizationAlgorithmBase const *const goa) override {
-        if(mode != infoMode::INFOEND) {
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != InfoMode::END) {
             return;
         }
 
-        final_iteration = goa->getIteration();
-        final_fitness = goa->getBestKnownPrimaryFitness().raw;
+        final_iteration = algorithm.getIteration();
+        final_fitness = algorithm.bestGlobalFitness().raw;
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
         // settings().max_stall_iterations != 0 guards whether the criterion is active, and the run
         // halts as soon as the counter reaches the maximum. (No unit test: this monitor belongs to the
         // GPU benchmark program, which has no unit-test target and runs only with a GPU.)
         const bool stall_exceeded =
-            (goa->settings().max_stall_iterations != 0u) &&
-            (goa->getStallCounter() >= goa->settings().max_stall_iterations);
+            (algorithm.settings().max_stall_iterations != 0u) &&
+            (algorithm.getStallCounter() >= algorithm.settings().max_stall_iterations);
 
         if(stall_exceeded) {
             termination_reason = TerminationReason::STALL_THRESHOLD;
         }
         else if(
-            goa->settings().quality_threshold.has_value() &&
-            goa->getIteration() < goa->settings().max_iterations
+            algorithm.settings().quality_threshold.has_value() &&
+            algorithm.getIteration() < algorithm.settings().max_iterations
         ) {
             // Ended early with quality threshold active → target was reached
             termination_reason = TerminationReason::QUALITY_THRESHOLD;

@@ -187,7 +187,7 @@ void readInto(
     const std::string &where
 ) {
     Gem::Common::GParserBuilder gpb;
-    Gem::Common::registerFileSettings(gpb, settings, settings_type::settings());
+    Gem::Common::registerFileSettings(gpb, settings, settings_type::keys());
     gpb.registerFileParameter<std::optional<std::string>>(
         "adaptor",
         std::nullopt,
@@ -385,7 +385,7 @@ void author(
                     handle_of(i).gauss(s);
                 }
                 else if constexpr(std::is_same_v<T, std::int32_t>) {
-                    handle_of(i).intGauss(s);
+                    handle_of(i).int32Gauss(s);
                 }
             },
             settings_of(groups[i].label_id)

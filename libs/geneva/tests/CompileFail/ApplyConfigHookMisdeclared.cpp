@@ -38,7 +38,7 @@
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 using namespace Gem::Geneva::Genome;
 
@@ -49,14 +49,14 @@ public:
 
     struct Config {
         std::size_t n = 2;
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple(
                 Gem::Common::setting("n", &Config::n, "The number of parameters")
             );
         }
     };
 
-    static GenomeData buildGenome(const Config &c) {
+    static GGenomeData buildGenome(const Config &c) {
         GGenomeBuilder b;
         b.addDoubles(c.n, Bounds{-1., 1.});
         return b.build();
@@ -77,5 +77,5 @@ protected:
 };
 
 int main() {
-    GIndividualFactory<Problem> const factory("./config/CompileFailApplyConfigProblem.json");
+    GIndividualFactoryT<Problem> const factory("./config/CompileFailApplyConfigProblem.json");
 }

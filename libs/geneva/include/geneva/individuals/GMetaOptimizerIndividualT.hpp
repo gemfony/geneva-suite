@@ -147,7 +147,7 @@ struct GMetaOptimizerSettings {
      * @brief The description of the settings (the keys of the configuration file)
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GMetaOptimizerSettings;
         using Gem::Common::setting;
         return std::make_tuple(
@@ -553,7 +553,7 @@ public:
                this->template countParameters<double>() >
            0) {
             // The genome is structure-only; adapt it with the configuration derived from it.
-            Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(
+            Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor(
                 *this,
                 OA::defaultAdaptionConfig(*this)
             )
@@ -758,7 +758,7 @@ protected:
      * knobs. The genome carries RAW knobs (min + range + start percentage) so it always holds valid values;
      * the gauss bounds are derived here (max = min + range; start = min + percentage * range).
      *
-     * The config is built from a sample genome rather than via the factory because GIndividualFactory
+     * The config is built from a sample genome rather than via the factory because GIndividualFactoryT
      * re-applies its config file on every get_(), so programmatic setters on the factory would not stick.
      *
      * @param v The meta-optimised tunable parameters (by name; see readTuned())
@@ -971,7 +971,7 @@ tunableSettings(std::vector<OA::TunableParam> const &manifest) {
  * A factory for GMetaOptimizerIndividualT<ind_type> objects.
  *
  * This is intentionally a hand-written factory rather than the generic
- * Gem::Geneva::Genome::GIndividualFactory used by every other individual: a meta-optimizer
+ * Gem::Geneva::Genome::GIndividualFactoryT used by every other individual: a meta-optimizer
  * COMPOSES a sub-individual's own factory (registerIndividualFactory() clones and stores an
  * ind_type::FACTORYTYPE, which is then injected into each produced meta-individual so it can spawn the
  * inner population it optimises). That is per-factory-instance state handed to each product -- a capability
@@ -1019,6 +1019,21 @@ public:
             typename ind_type::FACTORYTYPE>(factory->clone());
     }
 
+    /***************************************************************************/
+    /**
+     * Creates a deep clone of this factory: its knobs, and a clone of the factory of the
+     * sub-individuals
+     *
+     * @return A shared pointer to the clone
+     */
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        auto copy = std::make_shared<GMetaOptimizerIndividualFactoryT<ind_type>>(*this);
+        if(ind_factory_) {
+            copy->registerIndividualFactory(ind_factory_);
+        }
+        return copy;
+    }
+
 protected:
     /***************************************************************************/
     /**
@@ -1045,7 +1060,7 @@ protected:
      *
      * @param p_base A smart-pointer to be acted on during post-processing
      */
-    void postProcess_(std::unique_ptr<Genome::GGenome> &p_base) override {
+    void configureProduct_(std::unique_ptr<Genome::GGenome> &p_base) override {
         // Convert the base pointer to our local type
         GMetaOptimizerIndividualT<ind_type> *const p =
             Gem::Common::g_ptr_conversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(

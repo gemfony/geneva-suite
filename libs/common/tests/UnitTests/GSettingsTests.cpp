@@ -74,7 +74,7 @@ struct Sample {
     std::chrono::seconds ping{15};
     unsigned short port = 0;
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("count", &Sample::count, "A count"),
             setting("factor", &Sample::factor, "A factor"),
@@ -95,7 +95,7 @@ struct Checked {
     std::size_t low = 1;
     std::size_t high = 2;
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("low", &Checked::low, "The lower value"),
             setting("high", &Checked::high, "The upper value")
@@ -112,7 +112,7 @@ struct WithOptional {
     std::optional<std::chrono::seconds> max_seconds;
     std::optional<std::string> file;
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("max_iterations", &WithOptional::max_iterations, "The iterations"),
             setting("max_seconds", &WithOptional::max_seconds, "The seconds"),
@@ -403,7 +403,7 @@ struct Lists {
     std::uint32_t level = 0;
     std::string log_images = "none";
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("start", &Lists::start, "The start values"),
             setting("modes", &Lists::modes, "The modes"),
@@ -434,7 +434,7 @@ struct BaseSettings {
     std::uint32_t max_iterations = 1000;
     GHmsDuration max_duration{};
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("max_iterations", &BaseSettings::max_iterations, "The iterations"),
             setting("max_duration", &BaseSettings::max_duration, "The time limit")
@@ -445,9 +445,9 @@ struct BaseSettings {
 struct DerivedSettings : BaseSettings {
     std::size_t population = 100;
 
-    static auto settings() {
+    static auto keys() {
         return std::tuple_cat(
-            BaseSettings::settings(),
+            BaseSettings::keys(),
             std::make_tuple(setting("population", &DerivedSettings::population, "The size"))
         );
     }
@@ -695,9 +695,9 @@ struct Archived : BaseSettings {
     serializationMode mode = serializationMode::GEM_BINARY;
     std::vector<double> start{1., 2.};
 
-    static auto settings() {
+    static auto keys() {
         return std::tuple_cat(
-            BaseSettings::settings(),
+            BaseSettings::keys(),
             std::make_tuple(
                 settingPair(
                     "termination",
@@ -766,7 +766,7 @@ struct Rated {
     GNumberOrAuto rate = automatic;
     GNumberOrAuto given = 0.3;
 
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("rate", &Rated::rate, "A rate (a number, or \"auto\")"),
             setting("given", &Rated::given, "A given rate")

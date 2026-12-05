@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
 
              // We want the GFunctionIndividual objects to always use bounded parameters. This is expressed in the
              // config file (config/GFunctionIndividual.json: "parameter_type": "BOUNDED_PER_PARAMETER") rather
-             // than through a factory setter -- the generic GIndividualFactory re-applies its config file on
+             // than through a factory setter -- the generic GIndividualFactoryT re-applies its config file on
              // every produced object, so a programmatic setter would not stick. The same file chooses how
              // invalid individuals are evaluated: this example ships "eval_policy": "USESIGMOID"
              // (config/config-overrides.json in its source directory); with the default,
@@ -114,7 +114,7 @@ int main(int argc, char **argv) {
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
              if(monitor_spec) {
-                 auto const progplot_ptr = std::make_shared<GProgressPlotter>();
+                 auto const progplot_ptr = std::make_shared<GProgressPlotMonitor>();
 
                  progplot_ptr->setProfileSpec(*monitor_spec);
                  progplot_ptr->setObserveBoundaries(observe_boundaries);

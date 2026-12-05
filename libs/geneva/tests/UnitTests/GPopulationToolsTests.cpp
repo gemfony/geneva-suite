@@ -67,10 +67,10 @@
 #include "geneva/oa/GAdaptionConfig.hpp" // stepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GParetoTools.hpp"
@@ -863,7 +863,7 @@ protected:
  * parameters of its evaluated individuals when it ends, the latter in hand-over order.
  */
 class HandOverMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<HandOverMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<HandOverMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -879,19 +879,17 @@ public:
     std::vector<std::vector<std::vector<double>>> ends;
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOINIT) {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::INIT) {
             starts.emplace_back();
-            for(auto const &ind : *goa) {
+            for(auto const &ind : algorithm) {
                 starts.back().push_back(ind->parameterValues<double>());
             }
         }
-        else if(im == Gem::Geneva::infoMode::INFOEND) {
+        else if(when == Gem::Geneva::InfoMode::END) {
             Population copies;
-            for(auto const &ind : *goa) {
+            for(auto const &ind : algorithm) {
                 copies.push_back(ind->clone());
             }
             OA::orderForHandOver(copies);
@@ -919,7 +917,7 @@ std::shared_ptr<algorithm_type> shortRun(std::uint32_t iterations) {
  * records the personality types it sees
  */
 class PositionMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<PositionMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -936,17 +934,15 @@ public:
     std::set<std::string> personalities; ///< The personality types of the individuals
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOEND) {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::END) {
             return; // the hand-over has reordered the population and cleared the personalities
         }
         ++n_reports;
-        for(std::size_t i = 0; i < goa->size(); ++i) {
-            personalities.insert(populationOf(*goa).at(i)->getPersonality());
-            if(populationOf(*goa)
+        for(std::size_t i = 0; i < algorithm.size(); ++i) {
+            personalities.insert(populationOf(algorithm).at(i)->getPersonality());
+            if(populationOf(algorithm)
                    .at(i)
                    ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
                    .getPopulationPosition() != i) {

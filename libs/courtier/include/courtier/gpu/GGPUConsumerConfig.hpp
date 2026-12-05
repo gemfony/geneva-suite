@@ -61,7 +61,7 @@ struct GGPUConsumerConfig {
      * writes the file with the current values as its defaults if it is absent)
      * @return The description (common/GSettings.hpp)
      */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         return std::make_tuple(
             setting(

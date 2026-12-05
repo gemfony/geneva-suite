@@ -143,7 +143,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
 
     // We need at least as many children as parents: sortSAMode() pairs each parent with one of the
     // n_parents best children
-    std::size_t const pop_size = this->getPopulationSize();
+    std::size_t const pop_size = this->size();
     if(pop_size < 2 * settings_.n_parents) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -190,11 +190,11 @@ void GSimulatedAnnealing::selectBest_() {
     // Make sure our population is not smaller than its nominal size -- this
     // should have been taken care of in fixAfterJobSubmission() .
     checkThat(
-        this->size() >= this->getDefaultPopulationSize(),
+        this->size() >= this->configuredPopulationSize(),
         "population size ",
         this->size(),
         " is smaller than ",
-        this->getDefaultPopulationSize()
+        this->configuredPopulationSize()
     );
 
     ////////////////////////////////////////////////////////////

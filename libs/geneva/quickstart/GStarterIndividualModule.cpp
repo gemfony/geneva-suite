@@ -44,7 +44,7 @@
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
 #include "common/GModuleManifest.hpp" // GemModuleManifest
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
 #include "GStarterIndividual.hpp"
@@ -52,7 +52,7 @@
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<Gem::Geneva::GStarterIndividual>,
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::GStarterIndividual>,
         Gem::Geneva::GSTARTERINDIVIDUALCONFIGFILE,
         "GStarterIndividual">();
 }

@@ -57,7 +57,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "hap/GRandomT.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -138,7 +138,7 @@ public:
     static constexpr std::string_view class_name = "GExternalEvaluatorIndividual";
 
     /***************************************************************************/
-    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactory<GExternalEvaluatorIndividual>;
+    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactoryT<GExternalEvaluatorIndividual>;
 
     /** @brief The default constructor */
     GExternalEvaluatorIndividual();
@@ -208,7 +208,7 @@ public:
 
     /***************************************************************************/
     /**
-     * The configuration read from the config file by GIndividualFactory<GExternalEvaluatorIndividual>.
+     * The configuration read from the config file by GIndividualFactoryT<GExternalEvaluatorIndividual>.
      * Besides the Gauss / bi-Gauss adaptor settings and the external-program parameters, three fields
      * (run_id, n_results_expected, random_start) are not parsed from the file but DISCOVERED by
      * buildGenome() when it queries the external evaluator; buildGenome writes them back so
@@ -231,7 +231,7 @@ public:
          * @return The description
          */
         // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -279,7 +279,7 @@ public:
      * @brief Queries the external evaluator for the individual structure and builds the flat genome;
      *  also records the discovered run_id / n_results_expected back into @p c.
      */
-    static Genome::GenomeData buildGenome(Config &c);
+    static Genome::GGenomeData buildGenome(Config &c);
     /**
      * @brief Per-object post-config hook: applies the external-program parameters + discovered metadata
      */
@@ -329,12 +329,12 @@ private:
 /******************************************************************************/
 /**
  * A factory for GExternalEvaluatorIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GExternalEvaluatorIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GExternalEvaluatorIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig / finalize hooks (plus the static archive() helper).
  * Call sites use ctor(path), get_as<>() and registerContentCreator().
  */
 using GExternalEvaluatorIndividualFactory =
-    Gem::Geneva::Genome::GIndividualFactory<GExternalEvaluatorIndividual>;
+    Gem::Geneva::Genome::GIndividualFactoryT<GExternalEvaluatorIndividual>;
 
 /**
  * The configuration file of GExternalEvaluatorIndividual, relative to the working directory, for

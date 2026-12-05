@@ -78,7 +78,7 @@ public:
     //! [problem-declaration#2]
 
     //---------------------------------------------------------------------------
-    // The config-driven hooks enabling GIndividualFactory<GParaboloidIndividual2D>, so the SAME
+    // The config-driven hooks enabling GIndividualFactoryT<GParaboloidIndividual2D>, so the SAME
     // individual can also be packaged as a runtime-loadable module (the GParaboloid2D-module artifact) and
     // optimized by the generic optimizer. The compiled-in driver (the GParaboloid2D-fixed artifact) keeps
     // using the constructor; the example builds both. Both run with the adaption configuration the
@@ -93,7 +93,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -110,7 +110,7 @@ public:
         }
     };
     /** @brief Builds the flat genome structure: two constrained doubles in [par_min, par_max]. */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
 
     //! [problem-declaration#3]
 protected:

@@ -60,11 +60,11 @@ struct GSimulatedAnnealingSettings : GParChildSettings {
      * @brief The description of the settings: GParChild's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GSimulatedAnnealingSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GParChildSettings::settings(),
+            GParChildSettings::keys(),
             std::make_tuple(
                 setting("t0", &S::t0, "The start temperature used in simulated annealing"),
                 setting(

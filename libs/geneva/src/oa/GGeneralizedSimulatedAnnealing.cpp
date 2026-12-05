@@ -85,7 +85,7 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
  *
  * @return The nominal size of the population
  */
-std::size_t GGeneralizedSimulatedAnnealing::defaultPopulationSize_() const {
+std::size_t GGeneralizedSimulatedAnnealing::configuredPopulationSize_() const {
     return settings_.n_chains * GSA_SLOTS_PER_CHAIN;
 }
 

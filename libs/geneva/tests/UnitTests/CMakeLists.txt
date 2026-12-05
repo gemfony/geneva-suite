@@ -50,7 +50,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GEvolutionaryAlgorithmModesTests.cpp
 	GAdaptionConfigTests.cpp
 	GSharedConsumerTests.cpp
-	GProgressPlotterTests.cpp
+	GProgressPlotMonitorTests.cpp
 	GConstraintTests.cpp
 	GLateReturnIntegrationTests.cpp
 	GLostReturnTests.cpp

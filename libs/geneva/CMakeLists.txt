@@ -44,7 +44,7 @@
 #                                        (GPluggableOptimizationMonitors) and the
 #                                        nested-EA refiner (GPostProcessorT)
 #     individuals/*.hpp                  reusable problem definitions
-#     Interface/*.hpp                    abstract interfaces
+#     interface/*.hpp                    abstract interfaces
 #   geneva/src/*.cpp                   implementation (flat, mirrors the
 #                                        top-level header set); 73 sources
 #   geneva/tests/                      UnitTests + ManualTests

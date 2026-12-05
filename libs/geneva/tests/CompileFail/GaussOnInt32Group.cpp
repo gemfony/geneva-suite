@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// The gauss adaptor changes floating-point parameters: an int32 group takes intGauss.
+// The gauss adaptor changes floating-point parameters: an int32 group takes int32Gauss.
 
 #include "geneva/oa/GAdaptionConfig.hpp"
 

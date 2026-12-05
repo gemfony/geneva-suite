@@ -78,7 +78,7 @@ int main(int argc, char **argv) {
             std::tuple<double, double> var_boundaries;
 
             // Read the GFunctionIndividual configuration once. GFunctionIndividual is a flat individual driven by
-            // the generic GIndividualFactory; this benchmark needs a different genome DIMENSION per row, so it
+            // the generic GIndividualFactoryT; this benchmark needs a different genome DIMENSION per row, so it
             // builds individuals directly through the static hooks (buildGenome / applyConfig)
             // rather than through the factory (whose par_dim comes fixed from the config file).
             // The file also holds the base GGenome options, which buildConfigured() reads; they are

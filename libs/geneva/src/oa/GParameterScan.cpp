@@ -237,7 +237,7 @@ GParameterScan::GParameterScan() {
  *
  * @return The nominal size of the population
  */
-std::size_t GParameterScan::defaultPopulationSize_() const {
+std::size_t GParameterScan::configuredPopulationSize_() const {
     return settings_.population_size;
 }
 
@@ -328,7 +328,7 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
     else {
         left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
     }
-    return static_cast<std::uint64_t>(std::min(this->getDefaultPopulationSize(), left));
+    return static_cast<std::uint64_t>(std::min(this->configuredPopulationSize(), left));
 }
 
 /******************************************************************************/
@@ -427,7 +427,7 @@ void GParameterScan::updateSelectedParameters() {
 
         //------------------------------------------------------------------------
         // We do not want to exceed the boundaries of the population
-        if(++ind_pos >= this->getDefaultPopulationSize()) {
+        if(++ind_pos >= this->configuredPopulationSize()) {
             break;
         }
     }
@@ -476,7 +476,7 @@ void GParameterScan::randomInitPopulation() {
         //------------------------------------------------------------------------
         // We do not want to exceed the boundaries of the population -- stop if we have reached the end
         // of the population (the next iteration fills the rest).
-        if(++ind_pos >= this->getDefaultPopulationSize()) {
+        if(++ind_pos >= this->configuredPopulationSize()) {
             break;
         }
     }
@@ -1042,7 +1042,7 @@ void GParameterScan::adjustPopulation_() {
     // Every slot starts as a copy of the first individual, so that the scan changes only the
     // parameters it scans; all other individuals given are discarded.
     this->resizePopulation_(1, SlotFill::CLONE);
-    this->resizePopulation_(this->getDefaultPopulationSize(), SlotFill::CLONE);
+    this->resizePopulation_(this->configuredPopulationSize(), SlotFill::CLONE);
 }
 
 /******************************************************************************/

@@ -105,7 +105,7 @@ int solve(Geneva::GOptimizer &go) {
     go.push_back(std::make_shared<First::GFirstProblem>());
 
     // Record every evaluated candidate over x and y, above a heat map of f.
-    auto const plotter = std::make_shared<Geneva::GProgressPlotter>();
+    auto const plotter = std::make_shared<Geneva::GProgressPlotMonitor>();
     plotter->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     plotter->setVariableNames({"x", "y"});
     plotter->setLandscapeResolution(40);

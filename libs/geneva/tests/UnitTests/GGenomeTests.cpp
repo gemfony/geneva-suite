@@ -76,7 +76,7 @@
 #include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/genome/GGenomeLayoutSerialization.hpp" // ChannelLayout (de)serialisation (layout interning)
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // individualManifest
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
@@ -230,8 +230,8 @@ private:
 /******************************************************************************/
 /**
  * A config-driven flat individual: the same sphere, but its genome is built by the generic
- * GIndividualFactory from a Config that the factory reads from a configuration file. The default
- * constructor leaves the genome empty -- the factory installs it via setGenome() in postProcess_.
+ * GIndividualFactoryT from a Config that the factory reads from a configuration file. The default
+ * constructor leaves the genome empty -- the factory installs it via setGenome() in configureProduct_.
  */
 class FactorySphere : public GGenomeT<FactorySphere> {
 public:
@@ -251,7 +251,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
@@ -262,7 +262,7 @@ public:
     };
 
     /** @brief Builds the value arrays + the shared, immutable layout from the parsed config */
-    static Genome::GenomeData buildGenome(const Config &c) {
+    static Genome::GGenomeData buildGenome(const Config &c) {
         GGenomeBuilder b;
         b.addDoubles(
             c.par_dim,
@@ -297,10 +297,10 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     GGenomeBuilder b;
     b.addDoubles(5, Genome::Bounds{-10., 10.})
         .init(1.0); // structure only -- adaptors are authored on the OA config
-    Genome::GenomeData g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    REQUIRE(g.layout);
-    const ChannelLayout<double> &ch = g.layout->d;
+    REQUIRE(g.layout());
+    const ChannelLayout<double> &ch = g.layout()->d;
     REQUIRE(ch.size() == 5);
     REQUIRE(ch.groups.size() == 1);
 
@@ -335,7 +335,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
         CHECK(ch.lower[k] == -10.);
         CHECK(ch.upper[k] == 10.);
         CHECK(ch.fold[k]); // bounded
-        CHECK(g.dv[k] == 1.0);
+        CHECK(g.doubles()[k] == 1.0);
     }
 }
 
@@ -345,7 +345,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
         b.addDoubles(n, Genome::Bounds{lo, hi});
-        return b.build().layout;
+        return b.build().layout();
     };
 
     // Identical structure -> identical id, and sameStructure() agrees.
@@ -368,7 +368,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
         GGenomeBuilder b;
         b.addDoubles(5, Genome::Bounds{-10., 10.})
             .separateGroups(); // 5 groups of 1 instead of one group of 5
-        auto const grouped_differently = b.build().layout;
+        auto const grouped_differently = b.build().layout();
         CHECK(a->layoutId() != grouped_differently->layoutId());
         CHECK_FALSE(a->sameStructure(*grouped_differently));
     }
@@ -377,7 +377,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     {
         GGenomeBuilder lb;
         lb.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
-        auto const labelled = lb.build().layout;
+        auto const labelled = lb.build().layout();
         CHECK(a->layoutId() != labelled->layoutId());
     }
 
@@ -391,7 +391,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
         GGenomeBuilder mb;
         mb.addDoubles(5, Genome::Bounds{-10., 10.});
         mb.addInt32s(2, Genome::Bounds{-5, 5});
-        CHECK(a->layoutId() != mb.build().layout->layoutId());
+        CHECK(a->layoutId() != mb.build().layout()->layoutId());
     }
 }
 
@@ -405,7 +405,7 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
     b.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
     b.addInt32s(2, Genome::Bounds{-5, 5});
     b.addBools(3).separateGroups();
-    const LayoutId id = b.build().layout->layoutId();
+    const LayoutId id = b.build().layout()->layoutId();
     CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
     CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
 }
@@ -427,7 +427,7 @@ TEST_CASE(
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
         b.addDoubles(n, Genome::Bounds{lo, hi});
-        return b.build().layout;
+        return b.build().layout();
     };
 
     const auto structure_a = build_layout(5, -10., 10.);
@@ -849,9 +849,9 @@ TEST_CASE("GGenomeBuilder: groups vs arrays vs single parameters", "[flat]") {
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.);             // group of 1
     b.addDoubles(4, Genome::Bounds{-2., 2.});                  // ONE group of 4 (shared sigma)
     b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups(); // 3 groups of 1
-    Genome::GenomeData const g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    const ChannelLayout<double> &ch = g.layout->d;
+    const ChannelLayout<double> &ch = g.layout()->d;
     CHECK(ch.size() == 1 + 4 + 3);
     CHECK(ch.groups.size() == 1 + 1 + 3); // single + grouped + array
 }
@@ -865,9 +865,9 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position");   // group 1
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.).label("scale"); // group 2
     b.addDouble(Genome::Bounds{-1., 1.}).init(0.);                // group 3 (unlabeled)
-    Genome::GenomeData const g = b.build();
+    Genome::GGenomeData const g = b.build();
 
-    std::shared_ptr<const GGenomeLayout> layout = g.layout;
+    std::shared_ptr<const GGenomeLayout> layout = g.layout();
     REQUIRE(layout);
     REQUIRE(layout->d.groups.size() == 4);
 
@@ -1493,10 +1493,10 @@ TEST_CASE(
 TEST_CASE("GGenome: adapt() mutates within bounds", "[flat]") {
     Sphere ind(8);
 
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     std::size_t total = 0;
     for(int round = 0; round < 20; ++round) {
-        total += adapter.adapt(ind);
+        total += adaptor.adapt(ind);
 
         auto const v = ind.parameterValues<double>();
         REQUIRE(v.size() == 8);
@@ -1611,13 +1611,13 @@ protected:
  * groups: three (groups 0–2) driven by the integer Gauss kernel and one (group 3) by the flip kernel, so the
  * test confirms both int adaptor kinds coexist on the same channel.
  */
-class IntGauss : public GGenomeT<IntGauss> {
+class Int32Gauss : public GGenomeT<Int32Gauss> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "IntGauss";
+    static constexpr std::string_view class_name = "Int32Gauss";
 
-    IntGauss() {
+    Int32Gauss() {
         GGenomeBuilder b;
         // Gauss-adapted constrained ints in [-50, 50], own state each (groups 0..2).
         b.addInt32s(3, Genome::Bounds{-50, 50}).separateGroups().init(0);
@@ -1629,21 +1629,21 @@ public:
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).intGauss(
+        cfg->groupInt32(0).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(1).intGauss(
+        cfg->groupInt32(1).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(2).intGauss(
+        cfg->groupInt32(2).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
@@ -1782,9 +1782,9 @@ TEST_CASE("GGenome: flip adaptor mutates int32 and bool channels", "[flat][flip]
 
     bool int_changed = false;
     bool bool_changed = false;
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int round = 0; round < 20; ++round) {
-        adapter.adapt(ind);
+        adaptor.adapt(ind);
 
         auto const i_now = ind.parameterValues<std::int32_t>();
         auto const b_now = ind.parameterValues<bool>();
@@ -1811,9 +1811,9 @@ TEST_CASE("GGenome: bi-gaussian adaptor mutates the FP channel within bounds", "
     REQUIRE(before.size() == 3);
 
     std::size_t total = 0;
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int round = 0; round < 20; ++round) {
-        total += adapter.adapt(ind);
+        total += adaptor.adapt(ind);
         auto const v = ind.parameterValues<double>();
         for(double const x : v) {
             CHECK(x >= -5.);
@@ -1826,9 +1826,9 @@ TEST_CASE("GGenome: bi-gaussian adaptor mutates the FP channel within bounds", "
 /******************************************************************************/
 TEST_CASE("GGenome: mixed flip/bigauss genome serialises round-trip", "[flat][flip][bigauss]") {
     Mixed ind;
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int i = 0; i < 5; ++i) {
-        adapter.adapt(ind);
+        adaptor.adapt(ind);
     }
 
     const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
@@ -1842,20 +1842,20 @@ TEST_CASE("GGenome: mixed flip/bigauss genome serialises round-trip", "[flat][fl
     ));
 }
 
-using Gem::Tests::IntGauss;
+using Gem::Tests::Int32Gauss;
 
 /******************************************************************************/
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent stochastic robustness test: the 30-round mutation loop checks Gauss- and flip-group bounds together against the SAME evolving state
 TEST_CASE("GGenome: integer Gauss adaptor mutates int32 within bounds", "[flat][intgauss]") {
-    IntGauss ind;
+    Int32Gauss ind;
 
     auto const before = ind.parameterValues<std::int32_t>();
     REQUIRE(before.size() == 5); // 3 Gauss + 2 flip
 
     bool changed = false;
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int round = 0; round < 30; ++round) {
-        adapter.adapt(ind);
+        adaptor.adapt(ind);
         auto const now = ind.parameterValues<std::int32_t>();
         REQUIRE(now.size() == 5);
         for(std::size_t k = 0; k < 3; ++k) { // Gauss group bounds
@@ -1875,14 +1875,14 @@ TEST_CASE("GGenome: integer Gauss adaptor mutates int32 within bounds", "[flat][
 
 /******************************************************************************/
 TEST_CASE("GGenome: integer Gauss genome serialises round-trip", "[flat][intgauss]") {
-    IntGauss ind;
-    OA::StandaloneAdapter adapter(ind, ind.getAdaptionConfig());
+    Int32Gauss ind;
+    OA::GStandaloneAdaptor adaptor(ind, ind.getAdaptionConfig());
     for(int i = 0; i < 5; ++i) {
-        adapter.adapt(ind);
+        adaptor.adapt(ind);
     }
 
     const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
-    IntGauss restored;
+    Int32Gauss restored;
     restored.fromString(json, Gem::Common::serializationMode::GEM_JSON);
 
     CHECK_NOTHROW(restored.compare(
@@ -1915,7 +1915,7 @@ TEST_CASE("GGridArchitecture reads any genome through the §2 seam (flat)", "[fl
 
 /******************************************************************************/
 TEST_CASE(
-    "GIndividualFactory: one shared layout across N produced individuals",
+    "GIndividualFactoryT: one shared layout across N produced individuals",
     "[flat][factory]"
 ) {
     // A temporary config file. writeConfigFile() generates it from the Config's settings()
@@ -1925,7 +1925,7 @@ TEST_CASE(
     Fs::create_directories(base);
     const Fs::path cfg = base / "FactorySphere.json";
 
-    GIndividualFactory<FactorySphere> f(cfg);
+    GIndividualFactoryT<FactorySphere> f(cfg);
     f.writeConfigFile("FactorySphere test configuration");
 
     constexpr std::size_t N = 4;
@@ -3169,7 +3169,7 @@ constexpr char PROBE_GPU_CONFIG_FILE[] = "config/ProbeGPU.json";
 } // anonymous namespace
 
 // A runtime module may contribute a GPU marshaller (manifest kind "geneva.marshaller"): the device
-// adapter that makes --consumer gpu work for a loaded problem. This pins the author helper (marshallerManifest)
+// adaptor that makes --consumer gpu work for a loaded problem. This pins the author helper (marshallerManifest)
 // and the registration mechanics the loader uses -- the whole marshaller (device target, GPU-config path and,
 // via the produced handle, the scalar kind) travels inside the provider with no manifest ABI change.
 TEST_CASE(
@@ -3235,7 +3235,7 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     using oa_factory_t = OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>;
     using ea_factory_t = OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>;
 
-    // (a) What the built-in path put into the store is the factory itself, not an adapter around it.
+    // (a) What the built-in path put into the store is the factory itself, not an adaptor around it.
     std::shared_ptr<oa_provider_t> stored;
     REQUIRE(oaFactoryStore()->get("ea", stored));
     REQUIRE(stored);
@@ -3518,7 +3518,7 @@ TEST_CASE(
 
 TEST_CASE("The individual's author helper writes its manifest", "[flat][module]") {
     const GemModuleManifest *manifest = Gem::Geneva::individualManifest<
-        GIndividualFactory<FactorySphere>,
+        GIndividualFactoryT<FactorySphere>,
         "./config/ManifestProbe.json",
         "ManifestProbe">();
     REQUIRE(manifest != nullptr);
@@ -3546,8 +3546,8 @@ TEST_CASE(
 
     GOptimizer go;
 
-    auto const f1 = std::make_shared<GIndividualFactory<FactorySphere>>(base / "claimonce1.json");
-    auto const f2 = std::make_shared<GIndividualFactory<FactorySphere>>(base / "claimonce2.json");
+    auto const f1 = std::make_shared<GIndividualFactoryT<FactorySphere>>(base / "claimonce1.json");
+    auto const f2 = std::make_shared<GIndividualFactoryT<FactorySphere>>(base / "claimonce2.json");
 
     go.registerContentCreator(f1); // first claim succeeds
     REQUIRE(go.getContentCreator());
@@ -3592,7 +3592,7 @@ TEST_CASE(
 
 /******************************************************************************/
 // The GGenomeFactory copy constructor copies the PRE-processor and the POST-processor, each once
-// (deep-cloned), so no factory copy (GIndividualFactory::clone(), the GOAFactoryT content-creator
+// (deep-cloned), so no factory copy (GIndividualFactoryT::clone(), the GOAFactoryT content-creator
 // copy, the meta-optimizer's factory->clone()) silently drops a registered pre-processor. This
 // exercises the copy ctor directly and asserts both processors survive as independent deep clones.
 namespace Gem::Tests {
@@ -3614,18 +3614,8 @@ private:
     }
 };
 
-/** @brief Exposes the protected pre-/post-processor slots so a factory copy is observable in a test. */
-class ProbeFactory : public GIndividualFactory<FactorySphere> {
-public:
-    using GIndividualFactory<FactorySphere>::GIndividualFactory;
-
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> pre() const {
-        return this->pre_processor_;
-    }
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post() const {
-        return this->post_processor_;
-    }
-};
+/** @brief The factory whose copy is checked */
+using ProbeFactory = GIndividualFactoryT<FactorySphere>;
 
 } // namespace Gem::Tests
 
@@ -3639,19 +3629,21 @@ TEST_CASE(
     );
     orig.registerPreProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
     orig.registerPostProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
-    REQUIRE(orig.pre());
-    REQUIRE(orig.post());
+    REQUIRE(orig.preProcessor());
+    REQUIRE(orig.postProcessor());
 
     // The buggy path: GGenomeFactory's copy ctor (reached via the derived copy ctor).
     Gem::Tests::ProbeFactory const copy(orig);
 
-    CHECK(copy.pre()); // regressed to null on the unfixed code (pre_processor_ was never copied)
-    CHECK(copy.post());
+    CHECK(
+        copy.preProcessor()
+    ); // regressed to null on the unfixed code (pre_processor_ was never copied)
+    CHECK(copy.postProcessor());
     // Deep-cloned, not aliased to the source's processors...
-    CHECK(copy.pre().get() != orig.pre().get());
-    CHECK(copy.post().get() != orig.post().get());
+    CHECK(copy.preProcessor().get() != orig.preProcessor().get());
+    CHECK(copy.postProcessor().get() != orig.postProcessor().get());
     // ...and the pre slot must not have been aliased to the (double-copied) post processor.
-    CHECK(copy.pre().get() != copy.post().get());
+    CHECK(copy.preProcessor().get() != copy.postProcessor().get());
 }
 
 /******************************************************************************/
@@ -3860,7 +3852,7 @@ TEST_CASE(
     CHECK_THROWS_WITH(ea->optimize(), ContainsSubstring("barrier"));
 }
 
-TEST_CASE("GIndividualFactory: a genome setting that does not fit is refused", "[flat][factory]") {
+TEST_CASE("GIndividualFactoryT: a genome setting that does not fit is refused", "[flat][factory]") {
     namespace Fs = std::filesystem;
     const Fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
     Fs::create_directories(base);
@@ -3869,7 +3861,7 @@ TEST_CASE("GIndividualFactory: a genome setting that does not fit is refused", "
         std::ofstream out(cfg);
         out << R"({ "steepness": { "value": -2.0 } })";
     }
-    GIndividualFactory<FactorySphere> f(cfg);
+    GIndividualFactoryT<FactorySphere> f(cfg);
     CHECK_THROWS_WITH(f.get_as<FactorySphere>(), Catch::Matchers::ContainsSubstring("steepness"));
     Fs::remove(cfg);
 }

@@ -43,7 +43,7 @@
 #include "common/GModuleManifest.hpp" // GemModuleManifest
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // Gem::Geneva::individualManifest<>
 
 /** @brief Three int32 parameters in [0, 9]; the fitness is their sum (minimized) */
@@ -58,13 +58,13 @@ public:
     /** @brief The problem has no keys */
     struct Config {
         /** @brief No keys @return An empty tuple */
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple();
         }
     };
 
     /** @brief Three int32 parameters in [0, 9] @return The genome */
-    static Gem::Geneva::Genome::GenomeData buildGenome(const Config &) {
+    static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         b.addInt32s(3, Gem::Geneva::Genome::Bounds{.lower = 0, .upper = 9}).init(5);
         return b.build();
@@ -85,7 +85,7 @@ protected:
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<GInt32OnlyProblem>,
+        Gem::Geneva::Genome::GIndividualFactoryT<GInt32OnlyProblem>,
         "./config/GInt32OnlyProblem.json",
         "GInt32OnlyProblem">();
 }

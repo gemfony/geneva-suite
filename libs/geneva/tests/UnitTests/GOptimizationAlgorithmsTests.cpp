@@ -102,12 +102,12 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
@@ -131,6 +131,15 @@ using Gem::Tests::populationOf;
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+
+namespace Gem::Geneva::Genome {
+/** @brief Gives genome data a layout of the test's making (one the builder refuses) */
+struct GGenomeDataTestAccess {
+    static void setLayout(GGenomeData &data, std::shared_ptr<const GGenomeLayout> layout) {
+        data.layout_ = std::move(layout);
+    }
+};
+} /* namespace Gem::Geneva::Genome */
 
 using Gem::Common::Testing::GCapturedLog;
 using Gem::Geneva::ActivityMode;
@@ -601,7 +610,8 @@ protected:
 /**
  * @brief A flat individual with INVERTED bounds (lower > upper): three constrained doubles declared as
  * [5, -5]. The genome builder refuses such a range itself, so the bounds are swapped in a copy of the
- * layout it built: a layout need not come from the builder, and setGenome() has to refuse it as well.
+ * layout it built, and the copy is put into the genome data through the test access: setGenome() has to
+ * refuse it as well.
  */
 class InvertedBoundsOA : public Genome::GGenomeT<InvertedBoundsOA> {
 public:
@@ -612,10 +622,10 @@ public:
     InvertedBoundsOA() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.});
-        Genome::GenomeData g = b.build();
-        auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout);
+        Genome::GGenomeData g = b.build();
+        auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout());
         std::swap(inverted->d.lower, inverted->d.upper); // lower = 5 > upper = -5
-        g.layout = inverted;
+        Genome::GGenomeDataTestAccess::setLayout(g, inverted);
         this->setGenome(g);
     }
 
@@ -1125,7 +1135,7 @@ std::size_t resume_monitor_calls = 0;
 
 /** A pluggable monitor that counts the iterations it is called for. */
 class GResumeCountingMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GResumeCountingMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GResumeCountingMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1138,11 +1148,11 @@ public:
     static constexpr std::string_view class_name = "GResumeCountingMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const /*goa*/
+    void observe_(
+        Gem::Geneva::InfoMode when,
+        OA::GOptimizationAlgorithmBase const & /*algorithm*/
     ) override {
-        if(im == Gem::Geneva::infoMode::INFOPROCESSING) {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
             ++resume_monitor_calls;
         }
     }
@@ -1362,7 +1372,7 @@ TEST_CASE(
 
 TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa][goptimizer]") {
     // GOptimizer registers the same monitor with every algorithm of a chain. Its stream is declared
-    // at the first INFOINIT and ends with the run, so it holds the rows of both algorithms and the
+    // at the first INIT and ends with the run, so it holds the rows of both algorithms and the
     // plot shows them all, not only the last algorithm's data.
     namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
@@ -1387,7 +1397,8 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
                              go.push_back(proto.clone());
-                             auto const plotter = std::make_shared<Gem::Geneva::GProgressPlotter>();
+                             auto const plotter =
+                                 std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
                              plotter->setProfileSpec("d(0, -10, 10)");
                              go.registerMonitor(plotter);
                              auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -1596,7 +1607,7 @@ TEST_CASE(
     go.addAlgorithm(ea);
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
-    CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->getDefaultPopulationSize());
+    CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->configuredPopulationSize());
     CHECK(ea->getIteration() == 2);
 }
 
@@ -1984,7 +1995,7 @@ TEST_CASE(
 
     CHECK(
         fitnessOf(*go.getBestIterationIndividual<SphereOA>()) ==
-        second->getBestCurrentPrimaryFitness().transformed
+        second->bestIterationFitness().transformed
     );
     auto const go_bests = go.getBestIterationIndividuals<SphereOA>();
     auto const second_bests = second->getBestIterationIndividuals<SphereOA>();
@@ -2108,8 +2119,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job2.setAdaptionConfig(adaption_config);
     job2.optimize(job2.getIteration() + 1);
 
-    CHECK(job2.getBestKnownPrimaryFitness().raw == -1.); // the record went on
-    CHECK(job2.getStallCounter() == 8);                  // and so did the stall count
+    CHECK(job2.bestGlobalFitness().raw == -1.); // the record went on
+    CHECK(job2.getStallCounter() == 8);         // and so did the stall count
 }
 
 /******************************************************************************/
@@ -2164,7 +2175,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     job2.setAdaptionConfig(adaption_config);
     job2.optimize();
 
-    const double record = job2.getBestKnownPrimaryFitness().raw;
+    const double record = job2.bestGlobalFitness().raw;
     CHECK(record > 0.); // a fitness of this run, not the reset value
     const auto best = job2.getBestGlobalIndividual<Individuals::GLineFitIndividual>();
     REQUIRE(best);
@@ -4943,7 +4954,7 @@ TEST_CASE(
         for(auto const &ind : *pop) {
             best_f1 = std::min(best_f1, ind->rawFitness(0));
         }
-        CHECK(pop->getBestCurrentPrimaryFitness().raw == best_f1);
+        CHECK(pop->bestIterationFitness().raw == best_f1);
     }
 }
 
@@ -5306,6 +5317,10 @@ public:
       : OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>(config_file) { /* nothing */
     }
 
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<OA::GOptimizationAlgorithmBase>>
+    clone() const override {
+        return std::make_shared<EmptyProductFactory>(*this);
+    }
     [[nodiscard]] std::string getMnemonic() const override {
         return "empty";
     }
@@ -5566,9 +5581,9 @@ namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
 std::vector<std::vector<double>> seed_test_start_population;
 
-/** A pluggable monitor that records the start population at the first INFOINIT */
+/** A pluggable monitor that records the start population at the first INIT */
 class GStartPopulationMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GStartPopulationMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GStartPopulationMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -5581,12 +5596,10 @@ public:
     static constexpr std::string_view class_name = "GStartPopulationMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOINIT and seed_test_start_population.empty()) {
-            for(auto const &ind : *goa) {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::INIT and seed_test_start_population.empty()) {
+            for(auto const &ind : algorithm) {
                 seed_test_start_population.push_back(ind->parameterValues<double>());
             }
         }
@@ -5598,6 +5611,9 @@ class CountingSphereFactory final : public Genome::GGenomeFactory {
 public:
     explicit CountingSphereFactory(std::filesystem::path const &config_file)
       : Genome::GGenomeFactory(config_file) { /* nothing */
+    }
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> clone() const override {
+        return std::make_shared<CountingSphereFactory>(*this);
     }
     /** @return The number of individuals made so far */
     [[nodiscard]] std::size_t made() const {
@@ -5619,7 +5635,7 @@ protected:
         ++made_;
         return std::make_unique<SphereOA>(); // every parameter at 3
     }
-    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
+    void configureProduct_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
     }
 
 private:
@@ -5716,7 +5732,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
-    CHECK(factory->getConfigFilePath() != settings);
+    CHECK(factory->configFile() != settings);
 
     CHECK_THROWS_AS(
         go.addAlgorithm("no-such-algorithm", OA::GAlgorithmFiles{{"settings", settings}}),
@@ -5825,7 +5841,7 @@ TEST_CASE("The option -a runs two EAs with their own settings files", "[oa][gopt
     REQUIRE(algs.size() == 2);
     CHECK(algs[0]->settings().max_iterations == 2);
     CHECK(algs[1]->settings().max_iterations == 3);
-    CHECK(algs[0]->getDefaultPopulationSize() == 4);
+    CHECK(algs[0]->configuredPopulationSize() == 4);
     Fs::remove(dir / "ea1.json");
     Fs::remove(dir / "ea2.json");
 }
@@ -6857,7 +6873,7 @@ TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
         REQUIRE(ind->is_processed());
         CHECK(ind->rawFitness(0) >= 0.); // the sphere; -1 would be the value set by hand
     }
-    CHECK(ea->getBestKnownPrimaryFitness().raw >= 0.);
+    CHECK(ea->bestGlobalFitness().raw >= 0.);
 }
 
 TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due][seed]") {
@@ -6883,7 +6899,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
         CHECK(repeat_probe_repeats == 0);
-        CHECK(ea->getBestKnownPrimaryFitness().raw <= N_DIM * 9.);
+        CHECK(ea->bestGlobalFitness().raw <= N_DIM * 9.);
     }
     SECTION("its known raw result handed over with process(results)") {
         // A known solution whose value the user has: process(results) applies the evaluation
@@ -6893,7 +6909,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         auto const ea = oneIterationOn(seed);
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5);
-        CHECK(ea->getBestKnownPrimaryFitness().raw <= 0.5);
+        CHECK(ea->bestGlobalFitness().raw <= 0.5);
     }
 }
 
@@ -6931,7 +6947,7 @@ std::vector<chain_member> chainMembers(range_type const &individuals) {
 
 /** A pluggable monitor that records the end of the EA of a chain in chain_end */
 class GChainEndMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -6944,17 +6960,15 @@ public:
     static constexpr std::string_view class_name = "GChainEndMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im != Gem::Geneva::infoMode::INFOEND or goa->getAlgorithmMnemonic() != "ea") {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::END or algorithm.getAlgorithmMnemonic() != "ea") {
             return;
         }
-        chain_end.population = chainMembers(*goa);
-        chain_end.bests = chainMembers(goa->getBestGlobalIndividuals<Genome::GGenome>());
+        chain_end.population = chainMembers(algorithm);
+        chain_end.bests = chainMembers(algorithm.getBestGlobalIndividuals<Genome::GGenome>());
         chain_end.evaluations = repeat_probe_evaluations;
-        chain_end.iteration = goa->getIteration();
+        chain_end.iteration = algorithm.getIteration();
     }
 };
 
@@ -7058,7 +7072,7 @@ TEST_CASE(
 namespace {
 template <typename alg_type>
 concept CallsInformationUpdate =
-    requires(alg_type &alg) { alg.informationUpdate(Gem::Geneva::infoMode::INFOEND); };
+    requires(alg_type &alg) { alg.informationUpdate(Gem::Geneva::InfoMode::END); };
 template <typename alg_type>
 concept CallsCheckpoint = requires(const alg_type &alg) { alg.checkpoint(true); };
 template <typename alg_type>

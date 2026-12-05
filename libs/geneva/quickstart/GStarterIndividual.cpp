@@ -216,7 +216,7 @@ std::ostream &operator<<(std::ostream &stream, const std::unique_ptr<GStarterInd
  * algorithm's (its adaption file, GStarterAdaption.json).
  */
 //! [quickstart-buildgenome#1]
-Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GStarterIndividual::buildGenome(const Config &c) {
     //! [quickstart-buildgenome#1]
     c.check(); // the Config of a caller that did not read it from a file
 

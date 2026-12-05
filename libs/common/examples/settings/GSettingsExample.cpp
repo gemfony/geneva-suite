@@ -81,7 +81,7 @@ struct GBackupJob {
     std::optional<std::uint32_t> only_first;                 ///< First n files only; null: all
 
     /** @brief The keys, in the order of the file; each is a format contract @return The description */
-    static auto settings() {
+    static auto keys() {
         return std::make_tuple(
             setting("sources", &GBackupJob::sources, "The directories that are backed up"),
             setting("target", &GBackupJob::target, "The directory the backups go to"),

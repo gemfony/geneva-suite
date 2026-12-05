@@ -33,7 +33,7 @@
 
 /**
  * The problem of section 6 of docs/writing-optimization-problems.md: a config-driven problem, built by
- * GIndividualFactory from ./config/MyProblem.json, compiled into MyOptimizer and loaded as
+ * GIndividualFactoryT from ./config/MyProblem.json, compiled into MyOptimizer and loaded as
  * libMyProblem.so. Its evaluate() is the one of section 1.
  */
 
@@ -66,7 +66,7 @@ public:
          * @brief The keys of the configuration file
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple(
                 Gem::Common::setting(
                     "n_parameters",
@@ -78,7 +78,7 @@ public:
     };
 
     /** @brief Builds the structure of the genome */
-    static Gem::Geneva::Genome::GenomeData buildGenome(const Config &config);
+    static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &config);
 
 protected:
     /** @brief The sum of the squares of the parameters */

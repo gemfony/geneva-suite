@@ -58,7 +58,7 @@ struct ProgramOptions {
     std::optional<std::string> log_sigma;           ///< --log_sigma
     std::optional<std::string> monitor_timings;     ///< --monitor_timings
     bool add_one_only = false;                      ///< --add_one_individual_only
-    bool print_initial = false;                     ///< --print_initial
+    bool record_initial = false;                    ///< --record_initial
 };
 
 /**
@@ -81,7 +81,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
           log_sigma,
           monitor_timings,
           add_one_only,
-          print_initial] = options;
+          record_initial] = options;
 
     //---------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
@@ -98,7 +98,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // Register a progress plotter with the global optimization algorithm factory
     //! [monitors:register-plotter]
     if(monitor_spec) {
-        auto const progplot_ptr = std::make_shared<GProgressPlotter>();
+        auto const progplot_ptr = std::make_shared<GProgressPlotMonitor>();
 
         progplot_ptr->setProfileSpec(*monitor_spec);
         progplot_ptr->setObserveBoundaries(observe_boundaries);
@@ -120,24 +120,24 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //! [monitors:register-plotter]
 
     if(log_all) {
-        auto const all_solution_logger_ptr = std::make_shared<GAllSolutionFileLogger>();
+        auto const all_solution_logger_ptr = std::make_shared<GAllSolutionsMonitor>();
         all_solution_logger_ptr->setStreamName(*log_all);
-        all_solution_logger_ptr->setUseTrueFitness(
+        all_solution_logger_ptr->setUseRawFitness(
             false
-        ); // Record the "transformed" fitness, not the "true" value
+        ); // Record the "transformed" fitness, not the raw value
         all_solution_logger_ptr->setShowValidity(
             true
         ); // Indicate, whether this is a valid solution
 
-        if(print_initial) {
-            all_solution_logger_ptr->setPrintInitial();
+        if(record_initial) {
+            all_solution_logger_ptr->setRecordInitial();
         }
 
         go.registerMonitor(all_solution_logger_ptr);
     }
 
     if(monitor_n_adaptions) {
-        auto const n_adaptions_logger_ptr = std::make_shared<GNAdpationsLogger>();
+        auto const n_adaptions_logger_ptr = std::make_shared<GNAdaptionsMonitor>();
         n_adaptions_logger_ptr->setStreamName(*monitor_n_adaptions);
         n_adaptions_logger_ptr->setMonitorBestOnly(false); // Output information for all individuals
         n_adaptions_logger_ptr->setAddPrintCommand(
@@ -149,7 +149,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
 
     if(log_sigma) {
         auto const sigma_logger_ptr =
-            std::make_shared<GAdaptorPropertyLogger<double>>("GDoubleGaussAdaptor", "sigma");
+            std::make_shared<GAdaptorPropertyMonitorT<double>>("GDoubleGaussAdaptor", "sigma");
         sigma_logger_ptr->setStreamName(*log_sigma);
 
         sigma_logger_ptr->setMonitorBestOnly(false); // Output information for all individuals
@@ -159,7 +159,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     }
 
     if(monitor_timings) {
-        auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesLogger>(
+        auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesMonitor>(
             100, // nBins in x-direction
             100  // nBins in y-direction
         );
@@ -290,10 +290,10 @@ void registerOptions(Gem::Common::GParserBuilder &gpb, ProgramOptions &options) 
         true
     );
     gpb.registerCLParameter<bool>(
-        "print_initial",
-        options.print_initial,
+        "record_initial",
+        options.record_initial,
         false,
-        "[with --log_all] When set, forces the printout of the initial population prior to the "
+        "[with --log_all] When set, the initial population is recorded as well, before the "
         "optimization",
         Gem::Common::GCL_IMPLICIT_ALLOWED,
         true

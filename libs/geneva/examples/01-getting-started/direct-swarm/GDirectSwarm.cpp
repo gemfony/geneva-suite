@@ -394,7 +394,7 @@ int main(int argc, char **argv) {
 
     // Create initial individuals for the population
     if(all_random_init) { // Random initialization of all individuals in the population
-        for(std::size_t p = 0; p < pop_ptr->getDefaultPopulationSize(); p++) {
+        for(std::size_t p = 0; p < pop_ptr->configuredPopulationSize(); p++) {
             parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
         }
     }

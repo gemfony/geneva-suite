@@ -120,22 +120,39 @@ class VariableDefaults(unittest.TestCase):
                          "public variable double steepness = 1.5")
 
 
+class Bases(unittest.TestCase):
+    """A base class whose qualified name the source splits after "::" is refused; guards against a
+    class listed without its inherited members, which Doxygen then does not resolve."""
+
+    @staticmethod
+    def base(name):
+        return ElementTree.fromstring(f'<basecompoundref prot="public">{name}</basecompoundref>')
+
+    def test_a_base_in_one_piece_is_listed(self) -> None:
+        self.assertEqual(ApiSurface.base_entry("Gem::X", self.base("Gem::Common::GBaseT&lt;X&gt;")),
+                         "Gem::X: base public Gem::Common::GBaseT<X>")
+
+    def test_a_base_split_after_the_scope_operator_is_refused(self) -> None:
+        with self.assertRaises(SystemExit):
+            ApiSurface.base_entry("Gem::X", self.base("Gem::Common::\n        GBaseT&lt;X&gt;"))
+
+
 class Hooks(unittest.TestCase):
     """A private virtual function a class declares is a hook a user's class overrides, and is listed
-    as one; guards against the hook of a monitor (informationFunction_()) being outside the list."""
+    as one; guards against the hook of a monitor (observe_()) being outside the list."""
 
     @staticmethod
     def function(prot, virt, reimplements=False):
         return ElementTree.fromstring(
             f'<memberdef kind="function" prot="{prot}" static="no" virt="{virt}"><type>void</type>'
-            '<name>informationFunction_</name><argsstring>(infoMode im)</argsstring>'
-            '<param><type>infoMode</type></param>'
-            + ('<reimplements refid="x">informationFunction_</reimplements>' if reimplements else '')
+            '<name>observe_</name><argsstring>(InfoMode when)</argsstring>'
+            '<param><type>InfoMode</type></param>'
+            + ('<reimplements refid="x">observe_</reimplements>' if reimplements else '')
             + '</memberdef>')
 
     def test_a_private_pure_virtual_declaration_is_listed_as_a_hook(self) -> None:
         self.assertEqual(ApiSurface.entry(self.function("private", "pure-virtual")),
-                         "hook private pure-virtual void informationFunction_(infoMode)")
+                         "hook private pure-virtual void observe_(InfoMode)")
 
     def test_a_private_override_and_a_private_function_are_not_listed(self) -> None:
         self.assertIsNone(ApiSurface.entry(self.function("private", "virtual", reimplements=True)))
@@ -143,7 +160,7 @@ class Hooks(unittest.TestCase):
 
     def test_a_public_function_is_listed_as_before(self) -> None:
         self.assertEqual(ApiSurface.entry(self.function("public", "non-virtual")),
-                         "public void informationFunction_(infoMode)")
+                         "public void observe_(InfoMode)")
 
 
 if __name__ == "__main__":

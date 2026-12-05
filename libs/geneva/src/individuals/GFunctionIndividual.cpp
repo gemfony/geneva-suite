@@ -60,7 +60,7 @@
 #include <vector>
 
 // Every concrete type this translation unit defines is GArchive-registered, EXCEPT the factory:
-// GFunctionIndividualFactory (= GIndividualFactory<...>) is a config object, not a
+// GFunctionIndividualFactory (= GIndividualFactoryT<...>) is a config object, not a
 // GCommonInterfaceT-hierarchy type (no gemfony_common_root_t) and is never serialized through a
 // hierarchy-root pointer, so it takes no GArchive polymorphic registration.
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GDoubleSumConstraint)    // NOLINT
@@ -238,8 +238,8 @@ GFunctionIndividual::GFunctionIndividual(const solverFunction &d_f)
  */
 void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function. The demo_function option (and all other configurable values)
-    // is registered by Config::settings() and applied via applyConfig(), so the generic
-    // GIndividualFactory<GFunctionIndividual> handles all of this individual's configuration.
+    // is registered by Config::keys() and applied via applyConfig(), so the generic
+    // GIndividualFactoryT<GFunctionIndividual> handles all of this individual's configuration.
     Genome::GGenome::addConfigurationOptions_(gpb);
 }
 
@@ -308,9 +308,9 @@ std::vector<double> GFunctionIndividual::evaluate() {
  * range; the optimization algorithm random-initialises within [min, max].
  *
  * @param c The Config supplying the parameter dimension (par_dim), the init range (min_var, max_var) and the parameter-object type (p_t)
- * @return The flat genome structure (GenomeData) for the selected parameter type
+ * @return The flat genome structure (GGenomeData) for the selected parameter type
  */
-Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GFunctionIndividual::buildGenome(const Config &c) {
     const std::size_t n_data = c.par_dim;
     const double min_v = c.min_var;
     const double max_v = c.max_var;
@@ -363,7 +363,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
     // functions are only defined for at least two dimensions (with fewer, e.g. Rosenbrock's sum has no
     // terms and would silently return 0). This is a configuration invariant, not a per-evaluation
     // concern, so it is enforced here for every build (release included), off the hot evaluate() path.
-    // The genome has already been installed on ind (postProcess_ / buildConfigured set it before this).
+    // The genome has already been installed on ind (configureProduct_ / buildConfigured set it before this).
     if(ind.getParameterSize() < 2 && (c.demo_function == solverFunction::ROSENBROCK ||
                                       c.demo_function == solverFunction::ACKLEY)) {
         throw Gem::Common::gem_exception(
@@ -380,7 +380,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  * @brief Builds an individual fully configured the way the factory's get_as<>() would, but with a caller-supplied genome dimension.
  *
  * The genome dimension is taken from @p c (which the caller may have overridden) rather than from the
- * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + postProcess_
+ * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + configureProduct_
  * sequence: the base GGenome options (eval_policy, max_mode, validity thresholds, ...) are
  * registered and applied from @p config_file, the genome structure comes from buildGenome(c), and the
  * demo function from applyConfig(). The Config-shaping keys are bound to a throwaway Config so they

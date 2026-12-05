@@ -32,14 +32,14 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
 
 1. **Write an ordinary Geneva flat individual** (`GLoadableParaboloid.hpp` here). Nothing about it is
    module-specific — the same class could be compiled in. It supplies the usual config-driven hooks
-   (`Config` with its `settings()`, `buildGenome`, `evaluate`, `serialize`). How its parameters change
+   (`Config` with its `keys()`, `buildGenome`, `evaluate`, `serialize`). How its parameters change
    is no part of it: the algorithm takes that from an adaption file, here
    `-a "ea(adaption=GLoadableParaboloidAdaption.json)"`.
 
 2. **Add one translation unit** (`GLoadableParaboloidModule.cpp`) with exactly two registrations:
 
    ```cpp
-   #include "geneva/genome/GIndividualFactory.hpp"
+   #include "geneva/genome/GIndividualFactoryT.hpp"
    #include "geneva/genome/GIndividualModule.hpp"
    #include "weft/GArchivePolymorphic.hpp"
    #include "MyProblem.hpp"
@@ -48,7 +48,7 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
 
    extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
        return Gem::Geneva::individualManifest<
-           Gem::Geneva::Genome::GIndividualFactory<MyProblem>,
+           Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
            "./config/MyProblem.json", "MyProblem">();               // factory / config file / name
    }
    ```

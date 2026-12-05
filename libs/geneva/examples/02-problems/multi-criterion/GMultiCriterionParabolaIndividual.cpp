@@ -87,7 +87,7 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
  * [par_min, par_max]. The start value is the middle of the range; the optimization algorithm
  * random-initialises within bounds. How the values change is the adapting algorithm's.
  */
-Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &c) {
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
 
     Genome::GGenomeBuilder b;

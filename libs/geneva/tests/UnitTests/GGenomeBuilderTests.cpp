@@ -62,7 +62,7 @@ public:
     static constexpr std::string_view class_name = "GBuilderFormsIndividual";
 
     GBuilderFormsIndividual() = default;
-    explicit GBuilderFormsIndividual(const GenomeData &g) {
+    explicit GBuilderFormsIndividual(const GGenomeData &g) {
         this->setGenome(g);
     }
 
@@ -84,18 +84,18 @@ namespace {
  * and the content id of the layout
  */
 void checkSameGenome(const GGenomeBuilder &one, const GGenomeBuilder &other) {
-    const GenomeData was = one.build();
-    const GenomeData is = other.build();
-    CHECK(is.dv == was.dv);
-    CHECK(is.fv == was.fv);
-    CHECK(is.iv == was.iv);
-    CHECK(is.bv == was.bv);
-    CHECK(is.layout->d.groups == was.layout->d.groups);
-    CHECK(is.layout->f.groups == was.layout->f.groups);
-    CHECK(is.layout->i.groups == was.layout->i.groups);
-    CHECK(is.layout->b.groups == was.layout->b.groups);
-    CHECK(is.layout->sameStructure(*was.layout));
-    CHECK(is.layout->layoutId() == was.layout->layoutId());
+    const GGenomeData was = one.build();
+    const GGenomeData is = other.build();
+    CHECK(is.doubles() == was.doubles());
+    CHECK(is.floats() == was.floats());
+    CHECK(is.int32s() == was.int32s());
+    CHECK(is.bools() == was.bools());
+    CHECK(is.layout()->d.groups == was.layout()->d.groups);
+    CHECK(is.layout()->f.groups == was.layout()->f.groups);
+    CHECK(is.layout()->i.groups == was.layout()->i.groups);
+    CHECK(is.layout()->b.groups == was.layout()->b.groups);
+    CHECK(is.layout()->sameStructure(*was.layout()));
+    CHECK(is.layout()->layoutId() == was.layout()->layoutId());
 }
 
 /******************************************************************************/
@@ -144,17 +144,19 @@ TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
     b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
     b.addBools(3).init(std::vector<bool>{true, false, true});
     b.addDouble(Genome::Bounds{4., 4.}); // equal bounds: a parameter fixed at 4
-    const GenomeData g = b.build();
+    const GGenomeData g = b.build();
 
-    const ChannelLayout<float> &f = g.layout->f;
+    const ChannelLayout<float> &f = g.layout()->f;
     REQUIRE(f.size() == 2);
     CHECK(f.groups.size() == 2);
     CHECK(f.fold == std::vector<std::uint8_t>{0, 0});
     CHECK(f.init_lower == std::vector<float>{-1.f, -1.f});
     CHECK(f.init_upper == std::vector<float>{1.f, 1.f});
-    CHECK(g.fv == std::vector<float>{0.f, 0.f}); // without init(): the middle of the init range
+    CHECK(
+        g.floats() == std::vector<float>{0.f, 0.f}
+    ); // without init(): the middle of the init range
 
-    const ChannelLayout<std::int32_t> &i = g.layout->i;
+    const ChannelLayout<std::int32_t> &i = g.layout()->i;
     REQUIRE(i.size() == 5);
     REQUIRE(i.groups.size() == 2);
     CHECK(i.groups[0].len == 3);
@@ -163,11 +165,11 @@ TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
     CHECK(i.lower == std::vector<std::int32_t>{-4, -4, -4, 0, 0});
     CHECK(i.upper == std::vector<std::int32_t>{4, 4, 4, 9, 9});
     CHECK(
-        g.iv == std::vector<std::int32_t>{1, 2, 3, 8, 9}
+        g.int32s() == std::vector<std::int32_t>{1, 2, 3, 8, 9}
     ); // 9: the upper bound of an int is a value
 
-    CHECK(g.layout->b.groups.size() == 1);
-    CHECK(g.bv == std::vector<std::uint8_t>{1, 0, 1});
+    CHECK(g.layout()->b.groups.size() == 1);
+    CHECK(g.bools() == std::vector<bool>{true, false, true});
 
     // What the genome makes of it
     GBuilderFormsIndividual ind(g);
@@ -196,20 +198,20 @@ TEST_CASE("GGenomeBuilder: the forms for one parameter add one parameter", "[fla
     b.addInt32(Genome::Bounds{0, 9});
     b.addInt32(Genome::Unbounded{.init_range = {0, 9}});
     b.addBool();
-    const GenomeData g = b.build();
+    const GGenomeData g = b.build();
 
-    CHECK(g.dv == std::vector<double>{0., 0.});
-    CHECK(g.fv == std::vector<float>{0.f, 0.f});
-    CHECK(g.iv == std::vector<std::int32_t>{4, 4}); // the middle of [0, 9], rounded down
-    CHECK(g.bv == std::vector<std::uint8_t>{0});
-    CHECK(g.layout->d.groups.size() == 2);
-    CHECK(g.layout->f.groups.size() == 2);
-    CHECK(g.layout->i.groups.size() == 2);
-    CHECK(g.layout->b.groups.size() == 1);
-    CHECK(g.layout->d.fold == std::vector<std::uint8_t>{1, 0});
-    CHECK(g.layout->f.fold == std::vector<std::uint8_t>{1, 0});
-    CHECK(g.layout->i.fold == std::vector<std::uint8_t>{1, 0});
-    CHECK(g.layout->b.fold == std::vector<std::uint8_t>{0});
+    CHECK(g.doubles() == std::vector<double>{0., 0.});
+    CHECK(g.floats() == std::vector<float>{0.f, 0.f});
+    CHECK(g.int32s() == std::vector<std::int32_t>{4, 4}); // the middle of [0, 9], rounded down
+    CHECK(g.bools() == std::vector<bool>{false});
+    CHECK(g.layout()->d.groups.size() == 2);
+    CHECK(g.layout()->f.groups.size() == 2);
+    CHECK(g.layout()->i.groups.size() == 2);
+    CHECK(g.layout()->b.groups.size() == 1);
+    CHECK(g.layout()->d.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout()->f.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout()->i.fold == std::vector<std::uint8_t>{1, 0});
+    CHECK(g.layout()->b.fold == std::vector<std::uint8_t>{0});
 }
 
 /******************************************************************************/
@@ -298,17 +300,17 @@ TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat]
 
     checkSameGenome(one, other);
 
-    const GenomeData g = one.build();
-    CHECK(g.dv == starts);
-    REQUIRE(g.layout->d.groups.size() == 3);
+    const GGenomeData g = one.build();
+    CHECK(g.doubles() == starts);
+    REQUIRE(g.layout()->d.groups.size() == 3);
     for(std::uint32_t k = 0; k < 3; ++k) {
-        const GroupStructure<double> &group = g.layout->d.groups[k];
+        const GroupStructure<double> &group = g.layout()->d.groups[k];
         CHECK(group.start == k);
         CHECK(group.len == 1);
-        CHECK(g.layout->labelName(group.label_id) == "x");
+        CHECK(g.layout()->labelName(group.label_id) == "x");
         CHECK_FALSE(group.active);
     }
-    CHECK(g.layout->d.active == std::vector<std::uint8_t>{0, 0, 0});
+    CHECK(g.layout()->d.active == std::vector<std::uint8_t>{0, 0, 0});
 }
 
 /******************************************************************************/
@@ -321,20 +323,20 @@ TEST_CASE("GGenomeBuilder: a handle stays usable after further add calls", "[fla
     first.init(0.5).label("first").fixed();
     ints.separateGroups(); // no further int32 parameters were added: allowed
 
-    const GenomeData g = b.build();
-    CHECK(g.dv == std::vector<double>{0.5, 0.5, 0., 0., 0.});
-    REQUIRE(g.layout->d.groups.size() == 2);
-    CHECK(g.layout->labelName(g.layout->d.groups[0].label_id) == "first");
-    CHECK(g.layout->d.groups[1].label_id == -1);
-    CHECK(g.layout->d.active == std::vector<std::uint8_t>{0, 0, 1, 1, 1});
-    CHECK(g.layout->i.groups.size() == 2);
+    const GGenomeData g = b.build();
+    CHECK(g.doubles() == std::vector<double>{0.5, 0.5, 0., 0., 0.});
+    REQUIRE(g.layout()->d.groups.size() == 2);
+    CHECK(g.layout()->labelName(g.layout()->d.groups[0].label_id) == "first");
+    CHECK(g.layout()->d.groups[1].label_id == -1);
+    CHECK(g.layout()->d.active == std::vector<std::uint8_t>{0, 0, 1, 1, 1});
+    CHECK(g.layout()->i.groups.size() == 2);
 
     // separateGroups() would change the indices of the groups added after it
     CHECK_THROWS_WITH(
         first.separateGroups(),
         Catch::Matchers::ContainsSubstring("before the next one")
     );
-    CHECK(b.build().layout->sameStructure(*g.layout)); // the refused call changed nothing
+    CHECK(b.build().layout()->sameStructure(*g.layout())); // the refused call changed nothing
 }
 
 /******************************************************************************/
@@ -345,16 +347,16 @@ TEST_CASE(
     GGenomeBuilder b;
     b.addDoubles(20, Genome::Bounds{-10., 10.}).initRange(-1., 1.);
     b.addFloats(20, Genome::Bounds{0.f, 100.f}).initRange(40.f, 50.f).separateGroups();
-    const GenomeData g = b.build();
+    const GGenomeData g = b.build();
 
     // The bounds stay; the region of the random start is the init range
-    CHECK(g.layout->d.lower == std::vector<double>(20, -10.));
-    CHECK(g.layout->d.upper == std::vector<double>(20, 10.));
-    CHECK(g.layout->d.init_lower == std::vector<double>(20, -1.));
-    CHECK(g.layout->d.init_upper == std::vector<double>(20, 1.));
-    CHECK(g.layout->f.init_lower == std::vector<float>(20, 40.f));
-    CHECK(g.layout->f.init_upper == std::vector<float>(20, 50.f));
-    CHECK(g.dv == std::vector<double>(20, 0.)); // the start: the middle of the init range
+    CHECK(g.layout()->d.lower == std::vector<double>(20, -10.));
+    CHECK(g.layout()->d.upper == std::vector<double>(20, 10.));
+    CHECK(g.layout()->d.init_lower == std::vector<double>(20, -1.));
+    CHECK(g.layout()->d.init_upper == std::vector<double>(20, 1.));
+    CHECK(g.layout()->f.init_lower == std::vector<float>(20, 40.f));
+    CHECK(g.layout()->f.init_upper == std::vector<float>(20, 50.f));
+    CHECK(g.doubles() == std::vector<double>(20, 0.)); // the start: the middle of the init range
 
     GBuilderFormsIndividual ind(g);
     ind.randomInit(ActivityMode::ALL);
@@ -411,7 +413,7 @@ TEST_CASE("GGenomeBuilder: initRange() refuses what it cannot mean", "[flat][bui
     auto bounded = b.addDoubles(2, Genome::Bounds{-10., 10.});
     auto unbounded = b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}});
     auto switches = b.addBools(2);
-    const GenomeData before = b.build();
+    const GGenomeData before = b.build();
 
     // A parameter without bounds says the range of its random start in one place, its init_range
     CHECK_THROWS_WITH(unbounded.initRange(-0.5, 0.5), ContainsSubstring("Unbounded{.init_range"));
@@ -420,11 +422,11 @@ TEST_CASE("GGenomeBuilder: initRange() refuses what it cannot mean", "[flat][bui
     CHECK_THROWS_WITH(bounded.initRange(1., -1.), ContainsSubstring("inverted"));
     CHECK_THROWS_WITH(bounded.initRange(-11., 1.), ContainsSubstring("not inside the bounds"));
     CHECK_THROWS_WITH(bounded.initRange(-1., 10.5), ContainsSubstring("not inside the bounds"));
-    CHECK(b.build().layout->sameStructure(*before.layout)); // the refused calls changed nothing
+    CHECK(b.build().layout()->sameStructure(*before.layout())); // the refused calls changed nothing
 
     CHECK_NOTHROW(bounded.initRange(-10., 10.)); // the whole range is inside the bounds
     CHECK_NOTHROW(bounded.initRange(2., 2.));    // a single point: every random start is 2
-    CHECK(b.build().layout->d.init_lower == std::vector<double>{2., 2., -1., -1.});
+    CHECK(b.build().layout()->d.init_lower == std::vector<double>{2., 2., -1., -1.});
 }
 
 /******************************************************************************/
@@ -439,7 +441,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         );
         CHECK_THROWS_WITH(b.addInt32s(-2, Genome::Bounds{0, 9}), ContainsSubstring("asked for -2"));
         CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::gem_exception);
-        CHECK(b.build().layout->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout()->d.groups.empty()); // nothing was added
     }
 
     SECTION("an inverted range") {
@@ -462,8 +464,8 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
             b.addInt32(Genome::Unbounded{.init_range = {5, 5}}),
             ContainsSubstring("width 0")
         );
-        CHECK(b.build().layout->d.groups.empty()); // nothing was added
-        CHECK(b.build().layout->i.groups.empty());
+        CHECK(b.build().layout()->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout()->i.groups.empty());
     }
 
     SECTION("a floating-point range that is not finite, or whose width is not") {
@@ -482,8 +484,8 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
             b.addDouble(Genome::Unbounded{.init_range = {-INF, 0.}}),
             names_unbounded
         );
-        CHECK(b.build().layout->d.groups.empty()); // nothing was added
-        CHECK(b.build().layout->f.groups.empty());
+        CHECK(b.build().layout()->d.groups.empty()); // nothing was added
+        CHECK(b.build().layout()->f.groups.empty());
         CHECK_NOTHROW(b.addDouble(Genome::Bounds{-MAX / 2., MAX / 2.})); // wide, but finite
     }
 
@@ -497,7 +499,9 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
             handle.separateGroups().init(std::vector<double>{1., 2., 3., 4.}),
             Gem::Common::gem_exception
         );
-        CHECK(b.build().dv == std::vector<double>{0., 0., 0.}); // the refused calls set nothing
+        CHECK(
+            b.build().doubles() == std::vector<double>{0., 0., 0.}
+        ); // the refused calls set nothing
     }
 
     SECTION("a start value outside the bounds, when the genome is set") {
@@ -596,7 +600,7 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     // storage could not intern its labels, so its constructor is the builder's alone
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            ParamHandle<double>,
+            GParameterHandle<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t,
@@ -604,10 +608,10 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            ParamHandle<double>,
+            GParameterHandle<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t>
     );
-    STATIC_REQUIRE(std::is_copy_constructible_v<ParamHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<GParameterHandle<double>>);
 }

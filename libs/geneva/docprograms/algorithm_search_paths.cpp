@@ -79,10 +79,10 @@
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
@@ -113,7 +113,7 @@ constexpr surfaceProjection MAP_PLANE = surfaceProjection::FLOOR;
  * population and the individuals' first two parameters, so it works unchanged for every algorithm.
  */
 class GSearchTraceMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GSearchTraceMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GSearchTraceMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -165,16 +165,15 @@ private:
     /**
      * @brief Records the population of every iteration and the best position found so far.
      *
-     * @param im The information mode (initialization, per-iteration cycle, or finalization)
-     * @param goa A non-owning pointer to the algorithm being monitored
+     * @param when The information mode (initialization, per-iteration cycle, or finalization)
+     * @param algorithm The algorithm being monitored
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override {
-        if(im != infoMode::INFOPROCESSING) {
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != InfoMode::ITERATION) {
             return;
         }
 
-        for(const auto &ind_ptr : *goa) {
+        for(const auto &ind_ptr : algorithm) {
             if(not ind_ptr->is_processed()) {
                 continue; // an individual without results says nothing about the search yet
             }

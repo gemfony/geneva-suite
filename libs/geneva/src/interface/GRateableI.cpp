@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-#include "geneva/Interface/GRateableI.hpp"
+#include "geneva/interface/GRateableI.hpp"
 #include <cstddef>
 #include <vector>
 

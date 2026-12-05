@@ -62,7 +62,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  *   GOptimizationAlgorithmFactoryT<GFoo>
  *
- * in src/oa/GBuiltinAlgorithms.cpp. An algorithm that needs more -- a postProcess_() step, say --
+ * in src/oa/GBuiltinAlgorithms.cpp. An algorithm that needs more -- a configureProduct_() step, say --
  * derives from the instantiation instead:
  *
  *   class GFooFactory : public GOptimizationAlgorithmFactoryT<GFoo> { ... };

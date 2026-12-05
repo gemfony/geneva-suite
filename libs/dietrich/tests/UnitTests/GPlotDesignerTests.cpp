@@ -1242,8 +1242,8 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
 
     SECTION("sortX + setAddPrintCommand + canvas dimensions round-trip") {
         // Unsorted x data exercises sortByFirstColumn; print command + canvas dims
-        // exercise the forwarded designer settings. (These are exactly the GProgressPlotterT
-        // INFOEND touchpoints.)
+        // exercise the forwarded designer settings. (These are exactly the GProgressPlotMonitorT
+        // END touchpoints.)
         auto const g = std::make_shared<GGraph2D>();
         g->setPlotLabel("progress");
         g->setXAxisLabel("Iteration");

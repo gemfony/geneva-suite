@@ -68,7 +68,7 @@
 #include "geneva/genome/GGenomeArchitecture.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "hap/GRandomT.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -963,7 +963,7 @@ public:
 
     /***************************************************************************/
     /**
-     * The configuration read from the config file by GIndividualFactory<GNeuralNetworkIndividual>.
+     * The configuration read from the config file by GIndividualFactoryT<GNeuralNetworkIndividual>.
      * The genome geometry itself comes from the global training-data store (see buildGenome); these are
      * the per-weight Gauss-adaptor settings plus the parameter init range and transfer function.
      */
@@ -976,7 +976,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -1001,7 +1001,7 @@ public:
     /**
      * @brief Builds the flat weight genome (structure only) for the geometry in the global data store.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) transfer function to a produced individual.
      */
@@ -1069,12 +1069,12 @@ private:
 /******************************************************************************/
 /**
  * A factory for GNeuralNetworkIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GNeuralNetworkIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GNeuralNetworkIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
  * registerContentCreator().
  */
 using GNeuralNetworkIndividualFactory =
-    Gem::Geneva::Genome::GIndividualFactory<GNeuralNetworkIndividual>;
+    Gem::Geneva::Genome::GIndividualFactoryT<GNeuralNetworkIndividual>;
 
 /**
  * The configuration file of GNeuralNetworkIndividual, relative to the working directory, for the

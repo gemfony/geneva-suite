@@ -1,5 +1,5 @@
 /**
- * @file GImagePOM.hpp
+ * @file GImageMonitor.hpp
  */
 
 /********************************************************************************
@@ -211,7 +211,7 @@ private:
  * rawFitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
  * that loads the concrete image individual from a runtime module (it never names GImageIndividual).
  */
-class GImagePOM final : public OA::GBasePluggableOM {
+class GImageMonitor final : public OA::GMonitorBase {
     ///////////////////////////////////////////////////////////////////////
 
     /**
@@ -233,7 +233,7 @@ class GImagePOM final : public OA::GBasePluggableOM {
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         // The member list is derived from the single localMembers() declaration
         // so serialize()/load_()/compare_() stay in sync (no silently-dropped member).
-        Gem::Common::archive_named_base<OA::GBasePluggableOM>(ar, "GBasePluggableOM", *this);
+        Gem::Common::archive_named_base<OA::GMonitorBase>(ar, "GMonitorBase", *this);
         Gem::Common::serialize_members(ar, this->localMembers_());
     }
 
@@ -249,12 +249,12 @@ public:
      * @param start_population_file Where the start population is written if no such file exists
      *        yet (empty: nowhere)
      */
-    GImagePOM(
+    GImageMonitor(
         const std::string &result_directory,
         bool emit_best_only,
         std::string start_population_file = {}
     )
-      : result_image_directory_(GImagePOM::trailingSlash(result_directory))
+      : result_image_directory_(GImageMonitor::trailingSlash(result_directory))
       , emit_best_only_(emit_best_only)
       , start_population_file_(std::move(start_population_file)) {
         /* nothing */
@@ -266,8 +266,8 @@ public:
      * in-flight output queue is per-instance runtime state, so a clone starts with its own
      * (lazily created) writer rather than sharing the original's queue.
      */
-    GImagePOM(const GImagePOM &cp)
-      : OA::GBasePluggableOM(cp)
+    GImageMonitor(const GImageMonitor &cp)
+      : OA::GMonitorBase(cp)
       , result_image_directory_(cp.result_image_directory_)
       , emit_best_only_(cp.emit_best_only_)
       , start_population_file_(cp.start_population_file_) {
@@ -276,10 +276,10 @@ public:
 
     /***************************************************************************/
     /** @brief The destructor */
-    ~GImagePOM() override = default;
+    ~GImageMonitor() override = default;
 
     /** @brief Not assignable: the async writer belongs to the instance that created it */
-    GImagePOM &operator=(const GImagePOM &) = delete;
+    GImageMonitor &operator=(const GImageMonitor &) = delete;
 
     /***************************************************************************/
     /** @brief Allows to specify whether only images for improved iterations should be emitted */
@@ -296,12 +296,12 @@ public:
 protected:
     /************************************************************************/
     /** @brief Loads the data of another object */
-    void load_(const OA::GBasePluggableOM *cp) override {
-        // Check that we are dealing with a GImagePOM reference independent of this object
-        const GImagePOM *p_load = Gem::Common::g_convert_and_compare(cp, this);
+    void load_(const OA::GMonitorBase *cp) override {
+        // Check that we are dealing with a GImageMonitor reference independent of this object
+        const GImageMonitor *p_load = Gem::Common::g_convert_and_compare(cp, this);
 
         // Load the parent classes' data ...
-        OA::GBasePluggableOM::load_(cp);
+        OA::GMonitorBase::load_(cp);
 
         // ... and then our local data
         Gem::Common::g_load_members(this->localMembers_(), p_load->localMembers_());
@@ -309,27 +309,27 @@ protected:
 
     /** @brief Allow access to this classes compare_ function */
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void Gem::Common::compare_base_t<GImagePOM>(
-        GImagePOM const &,
-        GImagePOM const &,
+    friend void Gem::Common::compare_base_t<GImageMonitor>(
+        GImageMonitor const &,
+        GImageMonitor const &,
         Gem::Common::GToken &
     );
 
     /** @brief Searches for compliance with expectations with respect to another object of the same type */
     void compare_(
-        const OA::GBasePluggableOM &cp,
+        const OA::GMonitorBase &cp,
         const Gem::Common::expectation &e,
         const double &limit
     ) const final {
         using namespace Gem::Common;
 
-        // Check that we are dealing with a GImagePOM reference independent of this object
-        const GImagePOM *p_load = Gem::Common::g_convert_and_compare(cp, this);
+        // Check that we are dealing with a GImageMonitor reference independent of this object
+        const GImageMonitor *p_load = Gem::Common::g_convert_and_compare(cp, this);
 
-        GToken token("GImagePOM", e, limit);
+        GToken token("GImageMonitor", e, limit);
 
         // Compare our parent data ...
-        Gem::Common::compare_base_t<OA::GBasePluggableOM>(*this, *p_load, token);
+        Gem::Common::compare_base_t<OA::GMonitorBase>(*this, *p_load, token);
 
         // ... and then our local data
         g_compare_members(this->localMembers_(), p_load->localMembers_(), token);
@@ -344,52 +344,52 @@ private:
     /***************************************************************************/
     /** @brief Emits a name for this class / object */
     [[nodiscard]] std::string name_() const override {
-        return {"GImagePOM"};
+        return {"GImageMonitor"};
     }
 
     /************************************************************************/
     /** @brief Creates a deep clone of this object */
-    [[nodiscard]] OA::GBasePluggableOM *clone_() const override {
-        return new GImagePOM(*this);
+    [[nodiscard]] OA::GMonitorBase *clone_() const override {
+        return new GImageMonitor(*this);
     }
 
     /***************************************************************************/
     /** @brief The default constructor. Intentionally private; only needed for (de-)serialization. */
-    GImagePOM() = default;
+    GImageMonitor() = default;
 
     /***************************************************************************/
     /**
      * Emits information at the various stages of the information cycle (initialization, during each
      * iteration, and during finalization).
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override {
-        switch(im) {
-        case Gem::Geneva::infoMode::INFOINIT: {
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        switch(when) {
+        case Gem::Geneva::InfoMode::INIT: {
             // Make sure the target directory for result images exists.
             const std::filesystem::path dir(result_image_directory_);
             if(not std::filesystem::exists(dir)) {
                 if(not std::filesystem::create_directories(dir)) {
                     throw Gem::Common::gem_exception(
-                        Gem::Common::g_error_streamer() << "GImagePOM: could not create directory "
-                                                        << result_image_directory_ << '\n'
+                        Gem::Common::g_error_streamer()
+                        << "GImageMonitor: could not create directory " << result_image_directory_
+                        << '\n'
                     );
                 }
             }
             else if(not std::filesystem::is_directory(dir)) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
-                    << "GImagePOM: " << result_image_directory_ << " is not a directory" << '\n'
+                    << "GImageMonitor: " << result_image_directory_ << " is not a directory" << '\n'
                 );
             }
             // The start population, before its first evaluation: its id in the log, so that runs
             // can be checked to start alike; written to start_population_file_ if that is new
             std::vector<std::vector<gimage_fp_t>> individuals;
-            for(auto const &ind : *goa) {
+            for(auto const &ind : algorithm) {
                 individuals.push_back(ind->parameterValues<gimage_fp_t>(ActivityMode::ALL));
             }
             std::string const text = MonaLisa::startPopulationText(individuals);
-            GEM_LOGGER << "GImagePOM: start population of " << individuals.size()
+            GEM_LOGGER << "GImageMonitor: start population of " << individuals.size()
                        << " individuals, id " << MonaLisa::textId(text) << '\n'
                        << GEM_LOGGING;
             if(not start_population_file_.empty() &&
@@ -397,14 +397,14 @@ private:
                 Gem::Common::replaceFileAtomically(
                     start_population_file_,
                     [&text](std::ostream &os) { os << text; },
-                    "GImagePOM (start population)"
+                    "GImageMonitor (start population)"
                 );
             }
         } break;
 
-        case Gem::Geneva::infoMode::INFOPROCESSING: {
+        case Gem::Geneva::InfoMode::ITERATION: {
             // Emit an image only for improved iterations, unless every iteration was requested.
-            if(emit_best_only_ && not goa->progress()) {
+            if(emit_best_only_ && not algorithm.progress()) {
                 break;
             }
 
@@ -412,7 +412,7 @@ private:
             // the CPU rasterise (renderToRGB) and the PNG encode/write -- can run off the optimization
             // thread. The genome scalar type is selected at compile time (gimage_fp_t), so read
             // the matching channel -- parameterValues<float>() on a double genome is refused.
-            auto [par_vec, fitness] = bestOfIteration_(*goa);
+            auto [par_vec, fitness] = bestOfIteration_(algorithm);
             if(par_vec.empty()) {
                 break; // nothing was recorded in this iteration
             }
@@ -420,7 +420,7 @@ private:
             const int width = tgt.width;
             const int height = tgt.height;
             const std::uint32_t iteration =
-                goa->Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::getIteration();
+                algorithm.Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::getIteration();
             const std::string result_file_name = result_image_directory_ +
                                                  std::to_string(iteration) + "_" +
                                                  std::to_string(fitness) + "_bestIndividual.png";
@@ -444,7 +444,7 @@ private:
             });
         } break;
 
-        case Gem::Geneva::infoMode::INFOEND: {
+        case Gem::Geneva::InfoMode::END: {
             // Make sure every queued image has been written before the run returns.
             if(writer_) {
                 writer_->waitAll();
@@ -457,13 +457,13 @@ private:
     /**
      * @brief The parameters and the fitness of the best individual of the iteration, read from the
      * algorithm's archive in place
-     * @param goa The algorithm
+     * @param algorithm The algorithm
      * @return The parameters (none if nothing was recorded) and the raw fitness
      */
     static std::pair<std::vector<gimage_fp_t>, double>
-    bestOfIteration_(OA::GOptimizationAlgorithmBase const &goa) {
+    bestOfIteration_(OA::GOptimizationAlgorithmBase const &algorithm) {
         std::pair<std::vector<gimage_fp_t>, double> snapshot{{}, 0.};
-        goa.visitBestIterationIndividuals([&snapshot](Genome::GGenome const &best) {
+        algorithm.visitBestIterationIndividuals([&snapshot](Genome::GGenome const &best) {
             snapshot = {best.parameterValues<gimage_fp_t>(), best.rawFitness(0)};
             return false; // the best only
         });

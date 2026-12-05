@@ -73,7 +73,7 @@ using Gem::Common::GFixedString;
  * @code
  *   extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
  *       return Gem::Geneva::individualManifest<
- *           Gem::Geneva::Genome::GIndividualFactory<MyProblem>,
+ *           Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
  *           "./config/MyProblem.json", "MyProblem">();
  *   }
  * @endcode
@@ -89,7 +89,7 @@ using Gem::Common::GFixedString;
  * nothing to that.
  *
  * @tparam factory_type The content-creator factory (a GFactoryT<GGenome>, e.g.
- *         GIndividualFactory<MyProblem>)
+ *         GIndividualFactoryT<MyProblem>)
  * @tparam CONFIG The factory's configuration-file path (a string literal), passed to its constructor
  * @tparam NAME   The module/contribution name, for diagnostics (a string literal)
  * @return A pointer to this module's process-lifetime manifest

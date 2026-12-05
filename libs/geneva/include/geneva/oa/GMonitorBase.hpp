@@ -40,20 +40,20 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
-#include "geneva/GOptimizationEnums.hpp" // infoMode
+#include "geneva/GOptimizationEnums.hpp" // InfoMode
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-// Forward declaration -- GBasePluggableOM only takes a pointer to the algorithm base, so it needs no
+// Forward declaration -- GMonitorBase only takes a reference to the algorithm base, so it needs no
 // definition. This is the seam that keeps the (large) GOptimizationAlgorithmBase definition out of
 // the include set of monitor-only consumers.
 class GOptimizationAlgorithmBase;
 
 /*
- * This is a collection of simple pluggable modules suitable for emitting certain specialized
- * information from within optimization algorithms. They can be plugged into GOptimizationAlgorithmBase
- * derivatives. A requirement is that they implement a private function "informationFunction_"
- * according to the API of GBasePluggableOM .
+ * A monitor watches an optimization algorithm: registered with GOptimizer, an algorithm or its
+ * factory, it is called at the start of each algorithm, after every iteration and at its end, and
+ * emits what it is made for. A monitor derives from GMonitorBase and implements its private hook
+ * observe_().
  */
 
 /*******************************************************************************/
@@ -64,15 +64,19 @@ class GOptimizationAlgorithmBase;
  * monitors.
  *
  * The pluggable-monitor hierarchy is its own category root: it derives directly from
- * Gem::Common::GCommonInterfaceT<GBasePluggableOM>, so its pointers are unrelated to
+ * Gem::Common::GCommonInterfaceT<GMonitorBase>, so its pointers are unrelated to
  * those of any other category. The common infrastructure
  * (clone/load/compare/name/IO/serialize) is supplied by the CRTP base, instantiated for
  * this root.
  */
-class GBasePluggableOM
+// The qualified name of the base stays in one piece: Doxygen does not resolve a base split after
+// "::", and the list of the public API (docs/api-surface) would miss the inherited members.
+// clang-format off
+class GMonitorBase
   : public Gem::Common::GReflectiveInterfaceBaseT<
-        GBasePluggableOM,
-        Gem::Common::GCommonInterfaceT<GBasePluggableOM>> {
+        GMonitorBase,
+        Gem::Common::GCommonInterfaceT<GMonitorBase>> {
+    // clang-format on
     ///////////////////////////////////////////////////////////////////////
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceBaseT base reach this class's
     // localMembers_(); this abstract root is never reconstructed on load.
@@ -80,26 +84,26 @@ class GBasePluggableOM
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GBasePluggableOM";
+    static constexpr std::string_view class_name = "GMonitorBase";
 
     /***************************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
-    GBasePluggableOM() = default;
-    GBasePluggableOM(GBasePluggableOM const &cp) = default;
-    GBasePluggableOM(GBasePluggableOM &&cp) = default;
+    GMonitorBase() = default;
+    GMonitorBase(GMonitorBase const &cp) = default;
+    GMonitorBase(GMonitorBase &&cp) = default;
 
-    ~GBasePluggableOM() override = default;
+    ~GMonitorBase() override = default;
 
-    GBasePluggableOM &operator=(GBasePluggableOM const &) = default;
-    GBasePluggableOM &operator=(GBasePluggableOM &&) = default;
+    GMonitorBase &operator=(GMonitorBase const &) = default;
+    GMonitorBase &operator=(GMonitorBase &&) = default;
 
     /***************************************************************************/
     /**
-     * @brief Public entry point that forwards to the derived-class hook for emitting
-     * information about the current iteration.
+     * @brief Calls the hook observe_() of the monitor: the algorithm calls it at the start, after
+     * each iteration and at the end.
      */
-    void informationFunction(infoMode im, GOptimizationAlgorithmBase const *goa);
+    void observe(InfoMode when, GOptimizationAlgorithmBase const &algorithm);
 
     /**
      * @brief Allows to set the use_raw_evaluation_ variable.
@@ -141,19 +145,17 @@ protected:
     /***************************************************************************/
     // Data
 
-    bool use_raw_evaluation_ =
-        false; ///< Specifies whether the true (unmodified) evaluation should be used
+    bool use_raw_evaluation_ = false; ///< Whether the raw (untransformed) evaluation is reported
 
 private:
     /**
-     * @brief Overload this function in derived classes, specifying actions for initialization,
-     * the optimization cycles and finalization (pure virtual).
+     * @brief The hook a monitor implements: what it does at the start of an algorithm, after each
+     * iteration and at the end (pure virtual).
      *
-     * The first argument indicates which optimization phase is active (initialization, the
-     * per-iteration cycle, or finalization); the second is a non-owning pointer to the algorithm
-     * currently being monitored.
+     * @param when The stage: InfoMode::INIT, InfoMode::ITERATION or InfoMode::END
+     * @param algorithm The algorithm being monitored; valid during the call only
      */
-    virtual void informationFunction_(infoMode, GOptimizationAlgorithmBase const *) = 0;
+    virtual void observe_(InfoMode when, GOptimizationAlgorithmBase const &algorithm) = 0;
 };
 
 /*******************************************************************************/

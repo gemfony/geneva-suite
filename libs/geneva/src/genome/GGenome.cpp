@@ -65,11 +65,11 @@ using Gem::Common::checkThat;
 /******************************************************************************/
 /**
  * @brief Installs the value arrays and shared structural layout produced by a GGenomeBuilder.
- * @param g The GenomeData bundle (double/float/int/bool value arrays plus the shared layout) to install
+ * @param g The GGenomeData bundle (double/float/int/bool value arrays plus the shared layout) to install
  */
-void GGenome::setGenome(GenomeData const &g) {
+void GGenome::setGenome(GGenomeData const &g) {
     // Install the new layout (re-keys the parameter-count cache).
-    this->setLayout(g.layout ? g.layout : std::make_shared<const GGenomeLayout>());
+    this->setLayout(g.layout_ ? g.layout_ : std::make_shared<const GGenomeLayout>());
 
     // Reject inverted bounds up front with a clear message (lower == upper is a valid frozen parameter).
     const auto check_bounds = [](const auto &ch, const char *type_name) {
@@ -89,28 +89,36 @@ void GGenome::setGenome(GenomeData const &g) {
     // The builder's floating-point start values are EXTERNAL; convert each to the normalized internal
     // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
     // bounded int32 start value is refused outside [lower, upper], as a double one is.
-    dv_.resize(g.dv.size());
-    for(std::size_t k = 0; k < g.dv.size(); ++k) {
-        dv_[k] =
-            externalToInternalChecked<double>(layout_->d, g.dv[k], k, /*allow_upper_bound=*/true);
+    dv_.resize(g.doubles_.size());
+    for(std::size_t k = 0; k < g.doubles_.size(); ++k) {
+        dv_[k] = externalToInternalChecked<double>(
+            layout_->d,
+            g.doubles_[k],
+            k,
+            /*allow_upper_bound=*/true
+        );
     }
-    fv_.resize(g.fv.size());
-    for(std::size_t k = 0; k < g.fv.size(); ++k) {
-        fv_[k] =
-            externalToInternalChecked<float>(layout_->f, g.fv[k], k, /*allow_upper_bound=*/true);
+    fv_.resize(g.floats_.size());
+    for(std::size_t k = 0; k < g.floats_.size(); ++k) {
+        fv_[k] = externalToInternalChecked<float>(
+            layout_->f,
+            g.floats_[k],
+            k,
+            /*allow_upper_bound=*/true
+        );
     }
-    for(std::size_t k = 0; k < g.iv.size(); ++k) {
+    for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
-        if(ch.fold[k] and (g.iv[k] < ch.lower[k] or g.iv[k] > ch.upper[k])) {
+        if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
             throw Gem::Common::gem_exception(
                 Gem::Common::g_error_streamer()
-                << "External value " << g.iv[k] << " is outside the range [" << ch.lower[k] << ", "
-                << ch.upper[k] << "] of bounded parameter " << k << '\n'
+                << "External value " << g.int32s_[k] << " is outside the range [" << ch.lower[k]
+                << ", " << ch.upper[k] << "] of bounded parameter " << k << '\n'
             );
         }
     }
-    iv_ = g.iv;
-    bv_ = g.bv;
+    iv_ = g.int32s_;
+    bv_ = g.bools_;
 
     this->mark_as_due_for_processing();
 }

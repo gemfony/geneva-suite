@@ -64,9 +64,14 @@ class GGenome;
  * constraint_combiner_policy combines several of them. A GConstraintCombiner combines a group of
  * constraints by a policy of its own and is a constraint itself.
  */
+// The qualified name of the base stays in one piece: Doxygen does not resolve a base split after
+// "::", and the list of the public API (docs/api-surface) would miss the inherited members.
+// clang-format off
 class GConstraint // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::
-        GReflectiveInterfaceBaseT<GConstraint, Gem::Common::GCommonInterfaceT<GConstraint>> {
+  : public Gem::Common::GReflectiveInterfaceBaseT<
+        GConstraint,
+        Gem::Common::GCommonInterfaceT<GConstraint>> {
+    // clang-format on
     ///////////////////////////////////////////////////////////////////////
     // GReflectiveInterfaceAccess lets the mixin reach localMembers_(); this abstract root is
     // never reconstructed on load.

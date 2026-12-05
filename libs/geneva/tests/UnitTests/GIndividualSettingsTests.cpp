@@ -149,13 +149,13 @@ TEST_CASE(
         factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() == 7
     );
 
-    factory.setConfigFile(second.string());
+    factory.setConfigFile(second);
     CHECK(
         factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() ==
         def_dim
     );
 
-    factory.setConfigFile(third.string());
+    factory.setConfigFile(third);
     CHECK(
         factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>().size() ==
         def_dim

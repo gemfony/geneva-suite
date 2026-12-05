@@ -572,7 +572,7 @@ static bool randomStartOf(const boost::json::array &vars, const std::string &ini
  * @param c The Config, mutated in place with the discovered run-id and expected result count
  * @return The flat genome structure describing the discovered variables
  */
-static Genome::GenomeData authorFlatGenomeFromSetup(
+static Genome::GGenomeData authorFlatGenomeFromSetup(
     const boost::json::value &setup_doc,
     GExternalEvaluatorIndividual::Config &c
 ) {
@@ -674,9 +674,9 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
  * individual.
  *
  * @param c The Config supplying the program name / custom options / init mode; mutated in place with the discovered run-id and expected result count
- * @return The flat genome structure (GenomeData) describing the discovered variables
+ * @return The flat genome structure (GGenomeData) describing the discovered variables
  */
-Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
+Genome::GGenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
     if(c.program_name.empty()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer() << "Program name was empty" << '\n'
@@ -697,7 +697,7 @@ Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
 /**
  * @brief Per-object post-config hook applying the external-program parameters and discovered metadata.
  *
- * Called by GIndividualFactory::postProcess_ after the genome is installed; applies the
+ * Called by GIndividualFactoryT::configureProduct_ after the genome is installed; applies the
  * external-program parameters and the metadata discovered by buildGenome (run-id, expected result
  * count), and draws random start values within the bounds if the setup asked for them.
  *
@@ -721,7 +721,7 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
 /**
  * @brief Teardown hook giving the external evaluator program a chance to perform final work (--finalize).
  *
- * Called by GIndividualFactory's destructor once a genome has been produced. A failure is reported
+ * Called by GIndividualFactoryT's destructor once a genome has been produced. A failure is reported
  * (GEM_ERROR) and does not end the program: the caller's remaining work still runs.
  *
  * @param c The Config supplying the program name and custom options used to invoke the external program with --finalize

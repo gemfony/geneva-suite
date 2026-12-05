@@ -133,7 +133,7 @@ static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
          .max_sigma = 2.,
          .adaption_probability = 1.}
     );
-    cfg.groupInt32(0).intGauss(
+    cfg.groupInt32(0).int32Gauss(
         {.sigma = 0.5,
          .sigma_sigma = 0.8,
          .min_sigma = 1e-3,
@@ -343,7 +343,7 @@ TEST_CASE("GAdaptionConfig: seedAdaptionState seeds the per-group state", "[flat
 
 /******************************************************************************/
 // A labelled bi-Gauss group can be authored by name: the label handle forwards biGauss as it
-// forwards gauss/intGauss/flip/adaptionMode. biGauss through forLabel() must author every FP
+// forwards gauss/int32Gauss/flip/adaptionMode. biGauss through forLabel() must author every FP
 // group carrying the label.
 TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]") {
     AdaptCfgIndividual const ind;
@@ -677,7 +677,7 @@ TEST_CASE(
     // The label switches the adaptor: its entry starts from the bi-Gauss defaults
     in_code.forLabel("position").biGauss({.delta = 0.2, .use_symmetric_sigmas = true});
     in_code.groupDouble(2).gauss({.sigma = 0.3});
-    in_code.forLabel("count").intGauss({.sigma = 0.4});
+    in_code.forLabel("count").int32Gauss({.sigma = 0.4});
     in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
     CHECK(*rules.resolve(ind) == in_code);
 
@@ -790,7 +790,7 @@ TEST_CASE(
         [&] { cfg.groupDouble(0).biGauss({.sigma_delta = -1.}); },
         "biGauss(): sigma_delta is -1"
     );
-    refused([&] { cfg.groupInt32(0).intGauss({.sigma = 0.}); }, "intGauss(): sigma is 0");
+    refused([&] { cfg.groupInt32(0).int32Gauss({.sigma = 0.}); }, "int32Gauss(): sigma is 0");
     refused(
         [&] { cfg.groupBool(0).flip({.adaption_probability = 1.2}); },
         "flip(): adaption_probability is 1.2"
@@ -821,16 +821,16 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
     // A handle points into the groups of a configuration; only groupDouble() etc. and forLabel()
     // hand one out
     STATIC_REQUIRE_FALSE(
-        std::is_constructible_v<OA::GroupConfigHandle<double>, std::vector<GroupSpec<double> *>>
+        std::is_constructible_v<OA::GGroupConfigHandle<double>, std::vector<GroupSpec<double> *>>
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
             OA::GLabelConfigHandle,
-            OA::GroupConfigHandle<double>,
-            OA::GroupConfigHandle<float>,
-            OA::GroupConfigHandle<std::int32_t>,
-            OA::GroupConfigHandle<bool>>
+            OA::GGroupConfigHandle<double>,
+            OA::GGroupConfigHandle<float>,
+            OA::GGroupConfigHandle<std::int32_t>,
+            OA::GGroupConfigHandle<bool>>
     );
-    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GroupConfigHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandle<double>>);
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GLabelConfigHandle>);
 }

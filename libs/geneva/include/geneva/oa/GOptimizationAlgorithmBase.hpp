@@ -72,10 +72,10 @@
 #include "courtier/GSubmissionPolicy.hpp"
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
-#include "geneva/Interface/GOptimizerIT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp" // the pluggable-monitor CRTP root (extracted from this header)
+#include "geneva/interface/GOptimizerIT.hpp"
+#include "geneva/oa/GMonitorBase.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
 namespace Gem::Geneva {
 class GOptimizer; // a friend of the algorithm base (checkpointFits(), the population)
@@ -90,8 +90,8 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
-// GBasePluggableOM -- the CRTP category root of all pluggable optimization monitors -- lives in
-// its own header (geneva/oa/GBasePluggableOM.hpp, included at the top of this file) so that
+// GMonitorBase -- the CRTP category root of all pluggable optimization monitors -- lives in
+// its own header (geneva/oa/GMonitorBase.hpp, included at the top of this file) so that
 // monitor-only consumers do not drag in the large GOptimizationAlgorithmBase definition, and changes
 // to the algorithm base do not force the monitor hierarchy to recompile.
 
@@ -102,7 +102,7 @@ class GAdaptionConfig;
 /**
  * @brief The settings every optimization algorithm has: its halt criteria, its checkpoints, its
  * reports and the threads of its organizational work. The settings struct of each algorithm derives
- * from it and joins its description (settings()); the algorithm holds the most derived struct and
+ * from it and joins its description (keys()); the algorithm holds the most derived struct and
  * hands it out through GOptimizationAlgorithmBase::settings().
  *
  * The values are the defaults of the configuration file as well (the description registers each
@@ -185,7 +185,7 @@ struct GOptimizationAlgorithmSettings {
      * @return A tuple of the entries
      */
     // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
-    static auto settings() {
+    static auto keys() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;
         using Gem::Common::settingPair;
@@ -517,6 +517,14 @@ public:
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
+    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
+    /**
+     * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
+     * and a run resumed from a checkpoint start past 0.
+     */
+    GOptimizationAlgorithmBase &optimize(std::uint32_t offset);
+
     /***************************************************************************/
     // The population. The algorithm holds it; a program gives it its start individuals and reads
     // the results with getBest...(), as from GOptimizer; a monitor reads the individuals of an
@@ -675,7 +683,7 @@ public:
     /**
      * @brief Allows to register a pluggable optimization monitor.
      */
-    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om);
+    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
     void resetMonitors();
     /**
@@ -684,14 +692,11 @@ public:
     bool hasMonitors() const;
 
     /**
-     * @brief Retrieves the default population size: the size the settings of the algorithm ask
-     * for (or, for an algorithm whose size follows from the genome, the one its last run had).
+     * @brief The configured size of the population: the size the settings of the algorithm ask
+     * for (or, for an algorithm whose size follows from the genome, the one its last run had); the
+     * current size is size().
      */
-    std::size_t getDefaultPopulationSize() const;
-    /**
-     * @brief Retrieve the current population size.
-     */
-    std::size_t getPopulationSize() const;
+    [[nodiscard]] std::size_t configuredPopulationSize() const;
 
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
@@ -716,11 +721,11 @@ public:
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
      */
-    Fitness getBestKnownPrimaryFitness() const;
+    Fitness bestGlobalFitness() const;
     /**
      * @brief Retrieves the best value found in the current iteration.
      */
-    Fitness getBestCurrentPrimaryFitness() const;
+    Fitness bestIterationFitness() const;
 
     /******************************************************************************/
     /**
@@ -955,9 +960,9 @@ protected:
     void resetIndividualPersonalities();
 
     /**
-     * @brief Sets the default size of the population.
+     * @brief Sets the configured size of the population (of an algorithm whose size follows from the genome).
      */
-    void setDefaultPopulationSize(std::size_t def_pop_size);
+    void setConfiguredPopulationSize(std::size_t def_pop_size);
 
     // NB: protected, as a derived function may fall back to this function, cmp EA in non-pareto mode
     /**
@@ -984,7 +989,7 @@ public:
      * instead of re-seeding it, so a resumed algorithm keeps its evolved state. It is deliberately NOT
      * serialized (it is a transient resume marker, and loadCheckpoint sets it AFTER load_() anyway).
      *
-     * A pluggable monitor reads it at INFOINIT, which comes before it is cleared: a resumed run
+     * A pluggable monitor reads it at INIT, which comes before it is cleared: a resumed run
      * appends to the streams of its monitors (GMonitorStream::declare()). An algorithm does not ask
      * it: it builds the state of a new run in initRunState_(), which the setup of a resumed run does
      * not call.
@@ -1007,7 +1012,7 @@ private:
     /**
      * @brief Emits information specific to this class.
      */
-    void informationUpdate(const infoMode &im);
+    void informationUpdate(const InfoMode &im);
 
     /**
      * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), static so that it
@@ -1049,9 +1054,10 @@ private:
     // Overloaded or virtual base functions
 
     /**
-     * @brief This function encapsulates some common functionality of iteration-based optimization algorithms.
+     * @brief The run of optimize(): optimize(0)
+     * @return This algorithm, once the run has completed
      */
-    GOptimizationAlgorithmBase &optimize_(std::uint32_t offset) final;
+    GOptimizationAlgorithmBase &optimize_() final;
     /**
      * @brief Creates a deep clone of this object.
      * @return A newly allocated deep copy of this object
@@ -1121,13 +1127,13 @@ private:
     virtual void adjustPopulation_() = 0;
 
     /**
-     * @brief The nominal size of the population (getDefaultPopulationSize()). An algorithm whose
+     * @brief The nominal size of the population (configuredPopulationSize()). An algorithm whose
      * size follows from its settings computes it from them; the default returns the size an
      * algorithm whose size follows from the genome set at the start of its run
-     * (setDefaultPopulationSize()).
+     * (setConfiguredPopulationSize()).
      * @return The nominal size of the population
      */
-    [[nodiscard]] virtual std::size_t defaultPopulationSize_() const {
+    [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
         return default_population_size_;
     }
 
@@ -1315,7 +1321,7 @@ private:
 
     /**
      * The nominal size of the population of an algorithm whose size follows from the genome, set
-     * by its run (see defaultPopulationSize_())
+     * by its run (see configuredPopulationSize_())
      */
     std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
@@ -1343,7 +1349,7 @@ private:
      * from another, which is a different object and must not share the original's monitors. Not
      * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
      */
-    std::vector<std::shared_ptr<GBasePluggableOM>> pluggable_monitors_cnt_;
+    std::vector<std::shared_ptr<GMonitorBase>> pluggable_monitors_cnt_;
 
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items through the one process-wide

@@ -53,20 +53,51 @@
 
 namespace Gem::Geneva::Genome {
 
+class GGenome;
+class GGenomeBuilder;
+
 /******************************************************************************/
 /**
- * The product of GGenomeBuilder::build(): the per-individual value arrays plus a handle to the
- * shared, immutable adaption layout. A flat individual is set up by handing this to
- * GGenome::setGenome(). The layout is shared (std::shared_ptr<const>) -- a factory builds it
- * once and every produced individual binds to the same instance, so per-individual cost is only the
- * value-array copy.
+ * The product of GGenomeBuilder::build(): the start values of the parameters plus a handle to the
+ * shared, immutable layout. A flat individual is set up by handing this to GGenome::setGenome().
+ * The layout is shared (std::shared_ptr<const>) -- a factory builds it once and every produced
+ * individual binds to the same instance, so per-individual cost is only the copy of the values.
+ * Only the builder writes it; a default-constructed one is the empty genome.
  */
-struct GenomeData {
-    std::vector<double> dv;                      ///< the double channel start values
-    std::vector<float> fv;                       ///< the float channel start values
-    std::vector<std::int32_t> iv;                ///< the int32 channel start values
-    std::vector<std::uint8_t> bv;                ///< the bool channel start values (1/0)
-    std::shared_ptr<const GGenomeLayout> layout; ///< the shared structural descriptor
+class GGenomeData {
+    friend class GGenomeBuilder;
+    friend class GGenome;
+    // A test gives it a layout the builder refuses, to check that setGenome() refuses it as well
+    friend struct GGenomeDataTestAccess;
+
+public:
+    /** @brief The start values of the double parameters @return They */
+    [[nodiscard]] const std::vector<double> &doubles() const noexcept {
+        return doubles_;
+    }
+    /** @brief The start values of the float parameters @return They */
+    [[nodiscard]] const std::vector<float> &floats() const noexcept {
+        return floats_;
+    }
+    /** @brief The start values of the int32 parameters @return They */
+    [[nodiscard]] const std::vector<std::int32_t> &int32s() const noexcept {
+        return int32s_;
+    }
+    /** @brief The start values of the bool parameters @return A copy of them */
+    [[nodiscard]] std::vector<bool> bools() const {
+        return {bools_.begin(), bools_.end()};
+    }
+    /** @brief The shared layout (empty for the empty genome) @return It */
+    [[nodiscard]] const std::shared_ptr<const GGenomeLayout> &layout() const noexcept {
+        return layout_;
+    }
+
+private:
+    std::vector<double> doubles_;      ///< the double start values
+    std::vector<float> floats_;        ///< the float start values
+    std::vector<std::int32_t> int32s_; ///< the int32 start values
+    std::vector<std::uint8_t> bools_;  ///< the bool start values (1/0, as GGenome stores them)
+    std::shared_ptr<const GGenomeLayout> layout_; ///< the shared structural descriptor
 };
 
 /******************************************************************************/
@@ -98,8 +129,8 @@ concept ParameterCount =
  * A double or float parameter stays in the half-open range [lower, upper): an algorithm's step beyond it
  * is folded back, and a value assigned from outside the range is refused. An int32 parameter stays in the
  * closed range [lower, upper], so both numbers are values it takes. Equal numbers fix the parameter at
- * that value. Without a start value (ParamHandle::init()) a parameter starts in the middle of its init
- * range -- the range itself, unless ParamHandle::initRange() narrows it; randomInit() draws it inside the
+ * that value. Without a start value (GParameterHandle::init()) a parameter starts in the middle of its init
+ * range -- the range itself, unless GParameterHandle::initRange() narrows it; randomInit() draws it inside the
  * init range.
  *
  * The two numbers have the type of the parameter -- doubles for addDoubles(), floats for addFloats()
@@ -125,7 +156,7 @@ struct Bounds {
  *
  * The parameters may take any value. The range only says where randomInit() draws their start (double
  * and float: from [lo, hi), int32: from [lo, hi]) and how wide a step of an adaptor is: its sigma is a
- * fraction of hi - lo. Without a start value (ParamHandle::init()) a parameter starts in the middle of it.
+ * fraction of hi - lo. Without a start value (GParameterHandle::init()) a parameter starts in the middle of it.
  * The numbers have the type of the parameter, as for Genome::Bounds.
  *
  * @tparam T The type of the parameters: double, float or std::int32_t (deduced from the two numbers)
@@ -161,7 +192,7 @@ concept ParameterSpec = std::same_as<spec_type, Bounds<T>> || std::same_as<spec_
  * condition: it is called before further parameters of the same type are added.
  */
 template <typename T>
-class ParamHandle {
+class GParameterHandle {
     // Only the builder hands out handles (its add calls)
     friend class GGenomeBuilder;
 
@@ -173,7 +204,7 @@ class ParamHandle {
      * @param group_index Index of the group this handle refers to, within the channel's group list.
      * @param owner The layout under construction, which interns the labels.
      */
-    ParamHandle(
+    GParameterHandle(
         ChannelLayout<T> *ch,
         std::vector<T> *values,
         std::vector<std::uint8_t> *given,
@@ -191,7 +222,7 @@ class ParamHandle {
 public:
     // NOTE: the builder attaches no adaptors: the genome layout carries only STRUCTURE. Adaptors are
     // authored on the OA-owned GAdaptionConfig via its fluent API (groupDouble(i).gauss(...) /
-    // groupInt32(i).intGauss(...) / groupBool(i).flip({...}) / forLabel(...)), built from the finished
+    // groupInt32(i).int32Gauss(...) / groupBool(i).flip({...}) / forLabel(...)), built from the finished
     // genome. Only the structural tuning (init / separateGroups / initRange / fixed / label) is on the
     // builder handle.
 
@@ -200,7 +231,7 @@ public:
      * randomInit() leaves them alone. ActivityMode::FIXED selects them, ActivityMode::ADAPTED the others.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &fixed() {
+    GParameterHandle &fixed() {
         this->forEachGroup([&](GroupStructure<T> &g) {
             g.active = false;
             for(std::uint32_t k = 0; k < g.len; ++k) {
@@ -215,7 +246,7 @@ public:
      * @param v The start value to write into every member of every spanned group.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &init(T v) {
+    GParameterHandle &init(T v) {
         this->forEachGroup([&](GroupStructure<T> &g) {
             for(std::uint32_t k = 0; k < g.len; ++k) {
                 values_->at(g.start + k) = v;
@@ -231,10 +262,10 @@ public:
      * bounded parameter a value outside its range is refused when the genome is set.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &init(const std::vector<T> &starts) {
+    GParameterHandle &init(const std::vector<T> &starts) {
         Gem::Common::checkThat(
             starts.size() == this->parameterCount(),
-            "ParamHandle::init(): ",
+            "GParameterHandle::init(): ",
             starts.size(),
             " start value(s) were given for ",
             this->parameterCount(),
@@ -260,10 +291,11 @@ public:
      *
      * @return *this, for fluent chaining; the handle then spans one group per parameter.
      */
-    ParamHandle &separateGroups() {
+    GParameterHandle &separateGroups() {
         Gem::Common::checkThat(
             gi_ + count_ == ch_->groups.size(),
-            "ParamHandle::separateGroups() came after further parameters of the same type were ",
+            "GParameterHandle::separateGroups() came after further parameters of the same type "
+            "were ",
             "added to the builder; it is called on the handle of an add call, before the next one"
         );
         std::vector<GroupStructure<T>> separate;
@@ -298,10 +330,10 @@ public:
      * @param hi The upper end of the init range; not below lo and not above the upper bound.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &initRange(T lo, T hi) {
+    GParameterHandle &initRange(T lo, T hi) {
         Gem::Common::checkThat(
             not(hi < lo),
-            "ParamHandle::initRange(): the range [",
+            "GParameterHandle::initRange(): the range [",
             lo,
             ", ",
             hi,
@@ -311,13 +343,14 @@ public:
             for(std::uint32_t k = g.start; k < g.start + g.len; ++k) {
                 Gem::Common::checkThat(
                     ch_->fold.at(k) != 0,
-                    "ParamHandle::initRange() narrows the init range of a bounded parameter; a "
+                    "GParameterHandle::initRange() narrows the init range of a bounded parameter; "
+                    "a "
                     "parameter",
                     " without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
                 );
                 Gem::Common::checkThat(
                     not(lo < ch_->lower.at(k)) && not(ch_->upper.at(k) < hi),
-                    "ParamHandle::initRange(): the range [",
+                    "GParameterHandle::initRange(): the range [",
                     lo,
                     ", ",
                     hi,
@@ -345,7 +378,7 @@ public:
      * @param name The label string to intern and stamp onto every spanned group.
      * @return *this, for fluent chaining.
      */
-    ParamHandle &label(const std::string &name) {
+    GParameterHandle &label(const std::string &name) {
         const std::int32_t id = owner_->internLabel(name);
         this->forEachGroup([&](GroupStructure<T> &g) { g.label_id = id; });
         return *this;
@@ -388,7 +421,7 @@ private:
 /******************************************************************************/
 /**
  * The imperative authoring API for a flat genome: the user declares the parameters once and calls build()
- * to obtain a GenomeData (value arrays + shared layout).
+ * to obtain a GGenomeData (value arrays + shared layout).
  *
  * Every type has the same calls, and each says what its numbers are:
  *
@@ -415,7 +448,8 @@ public:
      * `Genome::Unbounded{.init_range = {lo, hi}}` for parameters without bounds; the numbers are doubles.
      * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
-    ParamHandle<double> addDoubles(ParameterCount auto n, const ParameterSpec<double> auto &spec) {
+    GParameterHandle<double>
+    addDoubles(ParameterCount auto n, const ParameterSpec<double> auto &spec) {
         return this->add<double>(n, spec);
     }
     /**
@@ -424,7 +458,7 @@ public:
      * addDoubles().
      * @return A handle to the new parameter.
      */
-    ParamHandle<double> addDouble(const ParameterSpec<double> auto &spec) {
+    GParameterHandle<double> addDouble(const ParameterSpec<double> auto &spec) {
         return this->add<double>(1, spec);
     }
 
@@ -436,7 +470,8 @@ public:
      * (`Genome::Bounds{-5.f, 5.f}`).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
-    ParamHandle<float> addFloats(ParameterCount auto n, const ParameterSpec<float> auto &spec) {
+    GParameterHandle<float>
+    addFloats(ParameterCount auto n, const ParameterSpec<float> auto &spec) {
         return this->add<float>(n, spec);
     }
     /**
@@ -445,7 +480,7 @@ public:
      * addFloats().
      * @return A handle to the new parameter.
      */
-    ParamHandle<float> addFloat(const ParameterSpec<float> auto &spec) {
+    GParameterHandle<float> addFloat(const ParameterSpec<float> auto &spec) {
         return this->add<float>(1, spec);
     }
 
@@ -457,7 +492,7 @@ public:
      * (`Genome::Bounds{0, 9}`).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
-    ParamHandle<std::int32_t>
+    GParameterHandle<std::int32_t>
     addInt32s(ParameterCount auto n, const ParameterSpec<std::int32_t> auto &spec) {
         return this->add<std::int32_t>(n, spec);
     }
@@ -467,7 +502,7 @@ public:
      * addInt32s().
      * @return A handle to the new parameter.
      */
-    ParamHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto &spec) {
+    GParameterHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto &spec) {
         return this->add<std::int32_t>(1, spec);
     }
 
@@ -476,33 +511,33 @@ public:
      * @param n The number of parameters, at least 1 (an integer, as for addDoubles()).
      * @return A handle to the new parameters, for init(), separateGroups(), label() and fixed().
      */
-    ParamHandle<bool> addBools(ParameterCount auto n) {
+    GParameterHandle<bool> addBools(ParameterCount auto n) {
         return this->add<bool>(n, false, true, /*fold=*/false);
     }
     /**
      * @brief Adds one bool parameter; it starts as false.
      * @return A handle to the new parameter.
      */
-    ParamHandle<bool> addBool() {
+    GParameterHandle<bool> addBool() {
         return this->add<bool>(1, false, true, /*fold=*/false);
     }
 
     /***************************************************************************/
     /**
      * @brief Produces the value arrays + an interned, shared adaption layout.
-     * @return A GenomeData carrying copies of the four channels' start-value arrays plus a
+     * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
-    GenomeData build() const {
-        GenomeData g;
-        g.dv = startValues(layout_.d, dv_, given_[0]);
-        g.fv = startValues(layout_.f, fv_, given_[1]);
-        g.iv = startValues(layout_.i, iv_, given_[2]);
-        g.bv.reserve(bv_bool_.size());
+    GGenomeData build() const {
+        GGenomeData g;
+        g.doubles_ = startValues(layout_.d, dv_, given_[0]);
+        g.floats_ = startValues(layout_.f, fv_, given_[1]);
+        g.int32s_ = startValues(layout_.i, iv_, given_[2]);
+        g.bools_.reserve(bv_bool_.size());
         for(bool const v : bv_bool_) {
-            g.bv.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
+            g.bools_.push_back(v ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0));
         }
-        g.layout = std::make_shared<const GGenomeLayout>(layout_);
+        g.layout_ = std::make_shared<const GGenomeLayout>(layout_);
         return g;
     }
 
@@ -572,7 +607,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(ParameterCount auto n, const Bounds<T> &spec) {
+    GParameterHandle<T> add(ParameterCount auto n, const Bounds<T> &spec) {
         return this->add<T>(n, spec.lower, spec.upper, /*fold=*/true);
     }
 
@@ -584,7 +619,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(ParameterCount auto n, const Unbounded<T> &spec) {
+    GParameterHandle<T> add(ParameterCount auto n, const Unbounded<T> &spec) {
         Gem::Common::checkThat(
             not(spec.init_range[0] == spec.init_range[1]),
             "GGenomeBuilder: the range {",
@@ -611,7 +646,7 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    ParamHandle<T> add(ParameterCount auto n, T lower, T upper, bool fold) {
+    GParameterHandle<T> add(ParameterCount auto n, T lower, T upper, bool fold) {
         Gem::Common::checkThat(
             n > 0,
             "GGenomeBuilder: an add call was asked for ",
@@ -661,7 +696,7 @@ private:
             given.push_back(0);
         }
         ch.groups.push_back(group);
-        return ParamHandle<T>(&ch, &values, &given, ch.groups.size() - 1, &layout_);
+        return GParameterHandle<T>(&ch, &values, &given, ch.groups.size() - 1, &layout_);
     }
 
     /***************************************************************************/

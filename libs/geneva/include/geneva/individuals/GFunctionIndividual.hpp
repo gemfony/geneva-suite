@@ -53,7 +53,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 namespace Gem::Geneva::Individuals {
 
@@ -357,7 +357,7 @@ public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GFunctionIndividual";
 
-    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactory<GFunctionIndividual>;
+    using FACTORYTYPE = Gem::Geneva::Genome::GIndividualFactoryT<GFunctionIndividual>;
 
     /** @brief The default constructor */
     GFunctionIndividual() = default;
@@ -540,9 +540,9 @@ public:
     }
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GFunctionIndividual> hooks. GFunctionIndividual is a
+    // GIndividualFactoryT<GFunctionIndividual> hooks. GFunctionIndividual is a
     // config-driven flat individual: it supplies the static hooks the generic factory needs --
-    // Config::settings() (the configurable values), buildGenome (the genome structure for the five
+    // Config::keys() (the configurable values), buildGenome (the genome structure for the five
     // parameter-type modes) and applyConfig (the demo function, a per-object non-genome setting).
     // How the parameters change is the adapting algorithm's: the adaption file
     // GFunctionIndividual.json of Geneva's adaption directory carries the numbers tuned for it.
@@ -560,7 +560,7 @@ public:
          * @return The description
          */
         // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -602,7 +602,7 @@ public:
     /**
      * @brief Builds the flat genome's structure for the configured parameter-type mode.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
      */
@@ -663,11 +663,11 @@ std::ostream &operator<<(
 /******************************************************************************/
 /**
  * A factory for GFunctionIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GFunctionIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GFunctionIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig hooks. Call sites use ctor(path), get()/get_as<>(),
  * registerContentCreator() and serialization via GMetaOptimizer.
  */
-using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GFunctionIndividual>;
+using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFunctionIndividual>;
 
 /**
  * The configuration file of GFunctionIndividual, relative to the working directory, for the

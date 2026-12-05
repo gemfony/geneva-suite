@@ -118,7 +118,7 @@ struct GAdaptionConfigAccess {
  *
  * @param cfg The configuration
  * @param user Who refuses the configuration, for the message: an algorithm's mnemonic, or
- *        "StandaloneAdapter"
+ *        "GStandaloneAdaptor"
  */
 inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::string_view user) {
     const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
@@ -160,7 +160,7 @@ inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::strin
         refuse(cfg.floatGroups(), gi, "float", "groupFloat", "gauss");
     }
     if(const auto gi = first_bare(cfg.int32Groups(), int_adaptor); gi >= 0) {
-        refuse(cfg.int32Groups(), gi, "int32", "groupInt32", "intGauss");
+        refuse(cfg.int32Groups(), gi, "int32", "groupInt32", "int32Gauss");
     }
     if(const auto gi = first_bare(cfg.boolGroups(), bool_adaptor); gi >= 0) {
         refuse(cfg.boolGroups(), gi, "bool", "groupBool", "flip");

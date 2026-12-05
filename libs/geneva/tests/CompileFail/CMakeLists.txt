@@ -67,9 +67,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FlipOnDoubleGroup SOURCE FlipOnDouble
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-GaussOnInt32Group SOURCE GaussOnInt32Group.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT ": gauss\\(\\) is only available for floating point groups")
-GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-IntGaussOnDoubleGroup SOURCE IntGaussOnDoubleGroup.cpp
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-Int32GaussOnDoubleGroup SOURCE Int32GaussOnDoubleGroup.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT ": intGauss\\(\\) is only available for int32 groups")
+	EXPECT ": int32Gauss\\(\\) is only available for int32 groups")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-OAManifestOfAlgorithm SOURCE OAManifestOfAlgorithm.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "oaManifest\\(\\): factory_type must derive from GOAFactoryT")

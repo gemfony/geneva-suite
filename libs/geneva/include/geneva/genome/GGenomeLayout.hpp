@@ -253,7 +253,7 @@ T ngClampHalfOpen(T x, const T &lo, const T &hi) {
  * a longer group a collection). This is structure ONLY -- the adaptor configuration (Gauss / bi-Gauss /
  * flip rates and seeds) is NOT here; it lives on the OA-owned GAdaptionConfig (a GroupSpec, below). The
  * layout therefore carries no adaption intent at all, staying a pure, shared, immutable structural
- * descriptor. `active` is structural (whether the group is mutable at all -- false for ParamHandle::fixed()), so it
+ * descriptor. `active` is structural (whether the group is mutable at all -- false for GParameterHandle::fixed()), so it
  * stays here and is copied into the config when one is built from the genome. A parameter's natural scale
  * is NOT stored: it is the single `scale` concept of the normalized model, computed on demand from the
  * channel's bounds (ngScale) wherever it is needed -- there is no redundant `range` field.
@@ -263,8 +263,9 @@ struct GroupStructure {
     std::uint32_t start = 0; ///< index of the first value of this group within the channel
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
-        -1;             ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true; ///< false ⇔ ParamHandle::fixed() (the group is never adapted / mutated)
+        -1; ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
+    bool active =
+        true; ///< false ⇔ GParameterHandle::fixed() (the group is never adapted / mutated)
 
     /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
     bool operator==(const GroupStructure &) const = default;

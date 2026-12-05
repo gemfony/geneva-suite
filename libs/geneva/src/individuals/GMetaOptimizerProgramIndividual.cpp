@@ -278,7 +278,7 @@ double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
  * @return The genome
  * @throws gem_exception if the tuning description is incomplete or wrong
  */
-Genome::GenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
+Genome::GGenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
     Json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
     static_cast<void>(budgetOf(t));
     Genome::GGenomeBuilder b;

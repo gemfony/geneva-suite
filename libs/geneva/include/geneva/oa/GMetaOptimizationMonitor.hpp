@@ -41,7 +41,7 @@
 
 // Geneva headers go here
 #include "common/GReflectiveInterfaceT.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
@@ -56,11 +56,11 @@ namespace Gem::Geneva {
  * points, else as curves). The columns of the knobs come from the first candidate it sees; it serves
  * every umbrella that implements OA::GMetaUmbrellaI (GMetaOptimizerIndividualT and
  * GMetaOptimizerProgramIndividual) and refuses another individual. Its stream (default
- * "meta_optimization") is declared at the first INFOINIT, ends with the run, and a run resumed from a
+ * "meta_optimization") is declared at the first INIT, ends with the run, and a run resumed from a
  * checkpoint appends to it.
  */
 class GMetaOptimizationMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -95,8 +95,8 @@ public:
     [[nodiscard]] std::size_t getNBest() const;
 
 private:
-    /** @brief Declares the stream at the first INFOINIT and records the best at INFOPROCESSING */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    /** @brief Declares the stream at the first INIT and records the best at ITERATION */
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
     std::size_t n_best_ = 3;                        ///< The candidates recorded per iteration
     std::string stream_name_ = "meta_optimization"; ///< The name of the stream

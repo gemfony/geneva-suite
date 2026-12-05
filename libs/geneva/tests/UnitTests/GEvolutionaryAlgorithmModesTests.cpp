@@ -77,9 +77,9 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
@@ -682,7 +682,7 @@ std::vector<double> best_of_iteration; // NOLINT(cppcoreguidelines-avoid-non-con
 
 /** A pluggable monitor that records the best fitness of each iteration. */
 class GBestOfIterationMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GBestOfIterationMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GBestOfIterationMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -695,12 +695,10 @@ public:
     static constexpr std::string_view class_name = "GBestOfIterationMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOPROCESSING) {
-            best_of_iteration.push_back(goa->getBestCurrentPrimaryFitness().raw);
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
+            best_of_iteration.push_back(algorithm.bestIterationFitness().raw);
         }
     }
 };
@@ -743,7 +741,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
 
 TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // The iteration archive is replaced in every iteration, so getBestIterationIndividual() returns
-    // the best of the last iteration -- the fitness the EA reports as getBestCurrentPrimaryFitness().
+    // the best of the last iteration -- the fitness the EA reports as bestIterationFitness().
     // With comma selection and a large fixed step the last iteration is often worse than an earlier
     // one. In the single-criterion modes the EA replaces the iteration archive, so it does not
     // accumulate like the global archive and hand out the best of all iterations.
@@ -772,7 +770,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         double const iteration_best = Gem::Geneva::minOnly_transformed_fitness(
             *p->getBestIterationIndividual<Genome::GGenome>()
         );
-        CHECK(iteration_best == p->getBestCurrentPrimaryFitness().transformed);
+        CHECK(iteration_best == p->bestIterationFitness().transformed);
         if(iteration_best > Gem::Geneva::minOnly_transformed_fitness(
                                 *p->getBestGlobalIndividual<Genome::GGenome>()
                             )) {
@@ -1303,7 +1301,7 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
              .adaption_probability = 1.}
         );
     }
-    cfg->groupInt32(0).intGauss(
+    cfg->groupInt32(0).int32Gauss(
         {.sigma = 0.1,
          .sigma_sigma = integer,
          .min_sigma = 1e-3,

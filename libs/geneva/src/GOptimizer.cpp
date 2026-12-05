@@ -109,7 +109,9 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
  *
  * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
  */
-void GOptimizer::registerDefaultAlgorithm(const std::shared_ptr<GOABase> &default_algorithm) {
+void GOptimizer::registerDefaultAlgorithm(
+    const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm
+) {
     // Check that the pointer isn't empty
     if(not default_algorithm) {
         throw Gem::Common::gem_exception(
@@ -129,7 +131,7 @@ void GOptimizer::registerDefaultAlgorithm(const std::shared_ptr<GOABase> &defaul
  *
  * @param alg The algorithm object a program hands to GOptimizer
  */
-void GOptimizer::refuseIndividualsIn_(GOABase const &alg) {
+void GOptimizer::refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg) {
     Gem::Common::checkThat(
         alg.empty(),
         "The algorithm object \"",
@@ -147,7 +149,7 @@ void GOptimizer::refuseIndividualsIn_(GOABase const &alg) {
  *
  * @param pluggable_om A smart pointer to the pluggable optimization monitor to register (must not be empty)
  */
-void GOptimizer::registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om) {
+void GOptimizer::registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om) {
     if(pluggable_om) {
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }
@@ -195,7 +197,7 @@ void GOptimizer::setCopyBestIndividualsOnly(bool copy_best_individuals_only) {
  *
  * @return true if only the best individuals are carried over between algorithms, false otherwise
  */
-bool GOptimizer::onlyBestIndividualsAreCopied() const {
+bool GOptimizer::copyBestIndividualsOnly() const {
     return copy_best_individuals_only_;
 }
 
@@ -256,7 +258,7 @@ std::size_t GOptimizer::getNAlgorithms() const {
  *
  * @param alg A base pointer to another optimization algorithm
  */
-void GOptimizer::addAlgorithm(const std::shared_ptr<GOABase> &alg) {
+void GOptimizer::addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg) {
     // Check that the pointer is not empty
     if(not alg) {
         throw Gem::Common::gem_exception(
@@ -277,7 +279,7 @@ void GOptimizer::addAlgorithm(const std::shared_ptr<GOABase> &alg) {
  *
  * @return The algorithms that were registered with this class
  */
-std::vector<std::shared_ptr<GOABase>> GOptimizer::getRegisteredAlgorithms() {
+std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> GOptimizer::getRegisteredAlgorithms() {
     return algorithms_cnt_;
 }
 
@@ -301,7 +303,8 @@ void GOptimizer::addAlgorithm(std::string const &mn) {
  */
 void GOptimizer::addAlgorithm(std::string const &mnemonic, OA::GAlgorithmFiles const &files) {
     auto const provider = provider_(mnemonic);
-    auto const factory = std::dynamic_pointer_cast<OA::GOAFactoryT<GOABase>>(provider);
+    auto const factory =
+        std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(provider);
     Gem::Common::checkThat(
         factory != nullptr or files.empty(),
         "the provider of algorithm \"",
@@ -388,12 +391,12 @@ void GOptimizer::claimContentCreator_(
  * by the user. A chain given with -a or the key algorithms replaces every algorithm set
  * in code, the default algorithm included (takeCommandLineChain_()).
  *
- * @param offset An iteration offset at which the first algorithm should start
- *               (e.g. for checkpoint resume); subsequent algorithms in the chain
- *               always start at 0. Defaults to 0 through optimize().
+ * The first algorithm starts at iteration 0, or, when it resumes from a checkpoint, right after
+ * the checkpoint's iteration; the later algorithms of the chain start at 0.
+ *
  * @return This object (after the optimization has run), as GOptimizerIT requires
  */
-GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
+GOptimizer &GOptimizer::optimize_() {
     // The chain of -a (else of the key algorithms) replaces the one set in code, once
     if(not chain_resolved_) {
         chain_resolved_ = true;
@@ -415,7 +418,7 @@ GOptimizer &GOptimizer::optimize_(std::uint32_t offset) {
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
-    std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation(offset);
+    std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
     this->runAlgorithmChain(first_algorithm_offset);
     return *this;
 }
@@ -447,7 +450,7 @@ void GOptimizer::refreshAllConfigs_() {
     // The individual (content-creator) config, if an individual is available.
     if(content_creator_ptr_) {
         try {
-            (void)(*content_creator_ptr_)();
+            (void)content_creator_ptr_->get();
         }
         catch(std::exception const &e) {
             GEM_LOGGER << "could not refresh the individual config: " << e.what() << '\n'
@@ -474,7 +477,7 @@ void GOptimizer::ensureAlgorithmPresent() {
                        << GEM_LOGGING;
         }
 
-        algorithms_cnt_.push_back(default_algorithm_->clone<GOABase>());
+        algorithms_cnt_.push_back(default_algorithm_->clone<OA::GOptimizationAlgorithmBase>());
     }
 }
 
@@ -485,16 +488,15 @@ void GOptimizer::ensureAlgorithmPresent() {
  * A checkpoint brings the whole population: the individuals registered with this object are then
  * dropped, as they belong to the start of a new run.
  *
- * Returns the iteration offset for the FIRST algorithm only (a checkpoint resume overrides the
- * passed-in offset); every subsequent algorithm in the chain starts at iteration 0 so it gets its
+ * Returns the iteration offset for the FIRST algorithm only (0, or the one a checkpoint resume
+ * gives); every subsequent algorithm in the chain starts at iteration 0 so it gets its
  * full iteration budget -- otherwise a chained algorithm would inherit the previous one's end
  * iteration and, with an absolute max-iteration halt criterion, stop immediately.
  *
- * @param offset The iteration offset requested for the first algorithm
- * @return The iteration offset the first algorithm should actually start at (offset, or one past the
+ * @return The iteration offset the first algorithm should start at (0, or one past the
  *         checkpoint's last iteration when resuming from a checkpoint)
  */
-std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
+std::uint32_t GOptimizer::prepareInitialPopulation() {
     this->validateCheckpointFitsFirstAlgorithm();
 
     // Load the checkpoint file or create individuals from the content creator
@@ -511,7 +513,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation(std::uint32_t offset) {
     this->fillPopulationFromContentCreator();
     this->checkIndividualRegistered();
     this->checkIndividualHasParameters();
-    return offset;
+    return 0;
 }
 
 /******************************************************************************/
@@ -619,9 +621,9 @@ void GOptimizer::fillPopulationFromContentCreator() {
  * throwing if there is not a single individual).
  */
 void GOptimizer::createIndividualsFromContentCreator() {
-    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->getDefaultPopulationSize();
+    for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
-        std::shared_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
+        std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();
         if(p_ind) {
             seeds_.push_back(p_ind);
         }
@@ -735,9 +737,9 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
  * @param mnemonic The mnemonic of the algorithm (e.g. "ea")
  * @return The provider; an unknown mnemonic throws
  */
-std::shared_ptr<Gem::Common::GProviderT<GOABase>>
+std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
 GOptimizer::provider_(std::string const &mnemonic) {
-    std::shared_ptr<Gem::Common::GProviderT<GOABase>> p;
+    std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -790,7 +792,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
  *
  * @return The algorithm that ran last
  */
-GOABase const &GOptimizer::lastAlgorithm_() const {
+OA::GOptimizationAlgorithmBase const &GOptimizer::lastAlgorithm_() const {
     Gem::Common::checkThat(
         total_iterations_ > 0,
         "No optimization has run yet: optimize() comes first"

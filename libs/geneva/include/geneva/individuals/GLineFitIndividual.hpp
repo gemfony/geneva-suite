@@ -89,7 +89,7 @@ public:
 
     /**
      * @brief The default constructor. Produces a genome-less shell; it is only meaningful after a genome is
-     * installed -- either by GIndividualFactory (the loadable / config-driven path, which then reads the
+     * installed -- either by GIndividualFactoryT (the loadable / config-driven path, which then reads the
      * data points from the config-named file via applyConfig) or by (de-)serialization. Public because the
      * generic factory default-constructs the individual before installing its genome.
      */
@@ -106,7 +106,7 @@ public:
     std::tuple<double, double> getLine() const;
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GLineFitIndividual> hooks. These make GLineFitIndividual a
+    // GIndividualFactoryT<GLineFitIndividual> hooks. These make GLineFitIndividual a
     // config-driven flat individual, hence packageable as a runtime-loadable module: the generic factory
     // default-constructs the individual, installs the genome from buildGenome(), and hands the parsed Config
     // to applyConfig(), which opens the config-named data file at runtime and loads the (x,y) points. A
@@ -122,7 +122,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(setting(
                 "data_file",
@@ -138,7 +138,7 @@ public:
      * @brief Builds the flat genome's structure: two unbounded doubles (the line's offset a and slope b),
      * each its own Gauss group. Independent of the data points.
      */
-    static Genome::GenomeData buildGenome(const Config &c);
+    static Genome::GGenomeData buildGenome(const Config &c);
     /**
      * @brief Per-object post-config hook: opens the config-named data file at runtime and loads the (x,y)
      * points into the produced individual. An empty path leaves the point set empty.

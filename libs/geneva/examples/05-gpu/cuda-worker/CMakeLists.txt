@@ -44,7 +44,7 @@ ENDIF ()
 SET ( MONALISAINCLUDES
 	GImageIndividual.hpp
 	GImageHelperFunctions.hpp
-	GImagePOM.hpp
+	GImageMonitor.hpp
 	GImageScalar.hpp
 	GMonaLisaProblem.hpp
 	GMonaLisaGPUMarshaller.hpp
@@ -62,7 +62,7 @@ GENEVA_ADD_INDIVIDUAL_MODULE ( GImageIndividual GImageIndividual.cpp GImageIndiv
 
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
 # loaded factory; the image I/O (target load + PNG output via GImageHelperFunctions.cpp) and the host-side
-# render math stay here (a generic optimizer cannot provide the image POM / target). ENABLE_EXPORTS so a
+# render math stay here (a generic optimizer cannot provide the image monitor / target). ENABLE_EXPORTS so a
 # module loaded RTLD_GLOBAL resolves against one symbol namespace (single archive registry +
 # single Geneva singletons, incl. the shared MonaLisa target store).
 SET ( EXECUTABLENAME GCUDAWorker )

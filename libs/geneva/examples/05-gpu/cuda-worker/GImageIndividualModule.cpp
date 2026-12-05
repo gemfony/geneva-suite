@@ -56,8 +56,8 @@
 #include "common/GBuildFingerprint.hpp" // GEM_BUILD_FINGERPRINT
 #include "common/GModuleManifest.hpp"   // GemContribution / GemModuleManifest / version string
 #include "geneva/GMarshallerModule.hpp" // GMarshallerProviderPtr, its kind
-#include "geneva/genome/GIndividualFactory.hpp" // Gem::Geneva::Genome::GIndividualFactory<>
-#include "geneva/genome/GIndividualModule.hpp"  // GIndividualFactoryPtr, its kind
+#include "geneva/genome/GIndividualFactoryT.hpp" // Gem::Geneva::Genome::GIndividualFactoryT<>
+#include "geneva/genome/GIndividualModule.hpp"   // GIndividualFactoryPtr, its kind
 
 // Example-local headers
 #include "GImageIndividual.hpp"       // the problem individual + GImageIndividualFactory alias

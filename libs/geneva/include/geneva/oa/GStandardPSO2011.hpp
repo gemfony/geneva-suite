@@ -73,11 +73,11 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GStandardPSO2011Settings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting(
                     "swarm_size",
@@ -337,7 +337,7 @@ private:
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the swarm size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
     /***************************************************************************/
     // Algorithm-internal helpers

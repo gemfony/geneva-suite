@@ -2,7 +2,7 @@ GSettingsExample: the recommended way to give a struct of settings a configurati
 options (common/GSettings.hpp). Nothing here is about optimization: the settings are those of a small
 backup job.
 
-- The struct states each key once, in a static settings() that returns a tuple of setting() entries:
+- The struct states each key once, in a static keys() that returns a tuple of setting() entries:
   the key, the member and the comment. The struct's initializers are the defaults. A vector is a JSON
   array and an option that is repeated (--sources a --sources b), a std::chrono duration is the count of
   its unit, a GHmsDuration the text "hh:mm:ss"; settingPair() puts two members under one group key,
@@ -20,4 +20,4 @@ options (--help, --show_all).
 
 GConfigFileCreation, beside this example, shows the parser underneath (GParserBuilder): registering each
 parameter by hand, with call-backs. Use it where no struct of settings fits; for a struct, use
-settings().
+its keys().

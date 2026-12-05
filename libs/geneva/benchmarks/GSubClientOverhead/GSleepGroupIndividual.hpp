@@ -99,7 +99,7 @@ public:
         std::chrono::microseconds poll_pause_max = Gem::Courtier::GMPIPEERPOLLPAUSEMAX;
 
         /** @brief The keys of the configuration file (common/GSettings.hpp) @return The description */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(

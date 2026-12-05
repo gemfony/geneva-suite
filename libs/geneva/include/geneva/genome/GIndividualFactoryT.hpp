@@ -94,7 +94,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *    Gem::Common::setting() entries (common/GSettings.hpp; registered once per produced object on a
  *    fresh parser and a fresh Config, whose initializers are the defaults), and optionally a
  *    @c void @c check() @c const that refuses values that do not fit (run after every read);
- *  - @c static GenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
+ *  - @c static GGenomeData buildGenome(const Config&) -- builds the value arrays + the shared, immutable
  *    GGenomeLayout from the parsed config (typically via a GGenomeBuilder).
  *
  * The shared layout is built exactly once (a structural guarantee, not a hand-managed optimisation):
@@ -117,7 +117,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       struct Config {
  *           std::size_t par_dim = 5;
  *           double min = -10., max = 10., sigma = 0.5;
- *           static auto settings() {
+ *           static auto keys() {
  *               using Gem::Common::setting;
  *               return std::make_tuple(
  *                   setting("par_dim", &Config::par_dim, "Number of parameters"),
@@ -125,7 +125,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *               );
  *           }
  *       };
- *       static GenomeData buildGenome(const Config& c) {
+ *       static GGenomeData buildGenome(const Config& c) {
  *           GGenomeBuilder b;
  *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
  *           return b.build();
@@ -135,16 +135,16 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       std::vector<double> evaluate() override { ... }
  *   };
  *
- *   GIndividualFactory<MyIndividual> f("config/MyIndividual.json");
+ *   GIndividualFactoryT<MyIndividual> f("config/MyIndividual.json");
  *   auto ind = f.get_as<MyIndividual>();
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
  *
- * @tparam derived_type The concrete flat individual type, supplying the Config (with its settings()) and
+ * @tparam derived_type The concrete flat individual type, supplying the Config (with its keys()) and
  *         buildGenome hooks
  */
 template <class derived_type>
-class GIndividualFactory // NOLINT(cppcoreguidelines-special-member-functions)
+class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
   : public GGenomeFactory {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -172,7 +172,7 @@ public:
      *
      * @param config_file The path of the configuration file holding the genome parameters
      */
-    explicit GIndividualFactory(std::filesystem::path const &config_file)
+    explicit GIndividualFactoryT(std::filesystem::path const &config_file)
       : GGenomeFactory(config_file) { /* nothing */
     }
 
@@ -183,7 +183,7 @@ public:
      *
      * @param cp The factory to copy from (base state and parsed Config are copied)
      */
-    GIndividualFactory(const GIndividualFactory<derived_type> &cp)
+    GIndividualFactoryT(const GIndividualFactoryT<derived_type> &cp)
       : GGenomeFactory(cp)
       , config_(cp.config_) { /* nothing */
     }
@@ -195,10 +195,10 @@ public:
      * telling an external evaluator program to finalise). An individual without the hook gets the default
      * (trivial) teardown. A destructor must never propagate an exception, so the hook is shielded.
      */
-    ~GIndividualFactory() override {
+    ~GIndividualFactoryT() override {
         static_assert(
             not HasMemberNamedFinalize<derived_type> || HasFinalizeHook<derived_type>,
-            "GIndividualFactory: the problem's hook finalize must be declared as "
+            "GIndividualFactoryT: the problem's hook finalize must be declared as "
             "static void finalize(const Config &)"
         );
         if constexpr(HasFinalizeHook<derived_type>) {
@@ -220,14 +220,14 @@ public:
      * @return A shared pointer to a deep copy of this factory
      */
     std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
-        return std::make_shared<GIndividualFactory<derived_type>>(*this);
+        return std::make_shared<GIndividualFactoryT<derived_type>>(*this);
     }
 
 protected:
     /***************************************************************************/
     /**
      * Describes the local configuration options, bound to this factory's Config instance: the Config's
-     * description (settings()).
+     * description (keys()).
      *
      * @param gpb The parser builder the config-file options are registered on
      */
@@ -259,7 +259,7 @@ protected:
      *
      * @param p The freshly produced individual to install the shared genome on (must be a GGenome)
      */
-    void postProcess_(std::unique_ptr<GGenome> &p) override {
+    void configureProduct_(std::unique_ptr<GGenome> &p) override {
         // The values just read must fit together: the Config's check(), if it has one, refuses
         // them (it does not correct them)
         if constexpr(requires { config_.check(); }) {
@@ -268,7 +268,7 @@ protected:
 
         // Build the shared genome exactly once (the cell serialises the first build; later produces read it
         // lock-free) and reuse it for every produced individual.
-        const GenomeData &genome =
+        const GGenomeData &genome =
             genome_cell_.getOrCompute([this] { return derived_type::buildGenome(config_); });
 
         auto *fg = dynamic_cast<GGenome *>(p.get());
@@ -288,7 +288,7 @@ protected:
         // individual without the hook is simply left unconfigured.
         static_assert(
             not HasMemberNamedApplyConfig<derived_type> || HasApplyConfigHook<derived_type>,
-            "GIndividualFactory: the problem's hook applyConfig must be declared as "
+            "GIndividualFactoryT: the problem's hook applyConfig must be declared as "
             "static void applyConfig(<problem> &, const Config &)"
         );
         if constexpr(HasApplyConfigHook<derived_type>) {
@@ -304,7 +304,7 @@ private:
      * parser via target->addConfigurationOptions(gpb).
      * Bound to this freshly produced object, those options are applied to it when GFactoryT parses (or
      * re-applies the cached) configuration. Derived-specific options are registered separately by
-     * describeLocalOptions_(); the genome itself is installed in postProcess_ once the config has been parsed.
+     * describeLocalOptions_(); the genome itself is installed in configureProduct_ once the config has been parsed.
      *
      * @param gpb The parser builder the individual's base configuration options are registered on
      * @return The freshly produced (empty-genome) individual
@@ -323,7 +323,7 @@ private:
      * GFunctionIndividualFactory, serialized as part of a network-transported GMetaOptimizerIndividualT)
      * be reconstructed.
      */
-    GIndividualFactory()
+    GIndividualFactoryT()
       : GGenomeFactory("empty") { /* nothing */
     }
 
@@ -338,7 +338,7 @@ private:
      * load-once cell serialises the single build and lets every later produce read it lock-free; a copied
      * factory leaves it cold and rebuilds its own genome lazily; configurationLoaded_() drops it.
      */
-    mutable Gem::Common::Concurrency::GLoadOnceCellT<GenomeData> genome_cell_;
+    mutable Gem::Common::Concurrency::GLoadOnceCellT<GGenomeData> genome_cell_;
 };
 
 /******************************************************************************/

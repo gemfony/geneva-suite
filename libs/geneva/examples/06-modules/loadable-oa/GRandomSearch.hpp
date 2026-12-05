@@ -69,9 +69,9 @@ struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 Gem::Common::setting(
                     "size",
@@ -220,7 +220,7 @@ private:
     }
 
     /** @brief The nominal size of the population: the setting population_size @return It */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override {
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override {
         return settings_.population_size;
     }
     /** @brief Checks the settings (settings_type::check()) */

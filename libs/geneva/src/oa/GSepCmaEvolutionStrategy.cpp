@@ -66,7 +66,7 @@ using Gem::Geneva::ActivityMode;
 GSepCmaEvolutionStrategy::GSepCmaEvolutionStrategy() {
     // A sep-CMA-ES is not a parent/child population: there is just a search distribution sampled into
     // lambda offspring. We start small; adjustPopulation_() grows the population to lambda at setup.
-    this->setDefaultPopulationSize(1);
+    this->setConfiguredPopulationSize(1);
 }
 
 /******************************************************************************/
@@ -241,7 +241,7 @@ void GSepCmaEvolutionStrategy::adjustPopulation_() {
 
     // Grow the population to lambda offspring, all clones of the prototype.
     this->resizePopulation_(lambda_, SlotFill::CLONE);
-    this->setDefaultPopulationSize(lambda_);
+    this->setConfiguredPopulationSize(lambda_);
 }
 
 /******************************************************************************/

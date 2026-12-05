@@ -124,28 +124,29 @@ std::shared_ptr<OA::GAdaptionConfig> demoAdaptionConfig(const GDemoIndividual &i
  * Prints the shape of a freshly built genome: the per-channel value arrays and
  * the number of adaption groups registered for each channel.
  */
-void printGenome(const std::string &title, const Genome::GenomeData &g) {
+void printGenome(const std::string &title, const Genome::GGenomeData &g) {
     std::cout << title << '\n';
-    std::cout << "  double values (" << g.dv.size() << "): ";
-    for(double const v : g.dv) {
+    std::cout << "  double values (" << g.doubles().size() << "): ";
+    for(double const v : g.doubles()) {
         std::cout << v << ' ';
     }
-    std::cout << "\n  float  values (" << g.fv.size() << "): ";
-    for(float const v : g.fv) {
+    std::cout << "\n  float  values (" << g.floats().size() << "): ";
+    for(float const v : g.floats()) {
         std::cout << v << ' ';
     }
-    std::cout << "\n  int32  values (" << g.iv.size() << "): ";
-    for(std::int32_t const v : g.iv) {
+    std::cout << "\n  int32  values (" << g.int32s().size() << "): ";
+    for(std::int32_t const v : g.int32s()) {
         std::cout << v << ' ';
     }
-    std::cout << "\n  bool   values (" << g.bv.size() << "): ";
-    for(std::uint8_t const v : g.bv) {
+    std::vector<bool> const bools = g.bools();
+    std::cout << "\n  bool   values (" << bools.size() << "): ";
+    for(bool const v : bools) {
         std::cout << static_cast<int>(v) << ' ';
     }
-    std::cout << "\n  adaption groups -> double: " << g.layout->d.groups.size()
-              << ", float: " << g.layout->f.groups.size()
-              << ", int32: " << g.layout->i.groups.size() << ", bool: " << g.layout->b.groups.size()
-              << "\n\n";
+    std::cout << "\n  adaption groups -> double: " << g.layout()->d.groups.size()
+              << ", float: " << g.layout()->f.groups.size()
+              << ", int32: " << g.layout()->i.groups.size()
+              << ", bool: " << g.layout()->b.groups.size() << "\n\n";
 }
 
 /******************************************************************************/
@@ -213,7 +214,7 @@ int main(int argc, char *const *argv) {
         b.addDoubles(3, Genome::Bounds{.lower = -5., .upper = 5.});
         b.addDoubles(2, Genome::Bounds{.lower = -1., .upper = 1.}).separateGroups();
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(
                 {.sigma = 0.5,
@@ -232,7 +233,7 @@ int main(int argc, char *const *argv) {
         b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
         b.addDoubles(4, Genome::Unbounded{.init_range = {-10., 10.}});
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         cfg->groupDouble(1).gauss(
             {.sigma = 0.025,
              .sigma_sigma = 0.1,
@@ -247,7 +248,7 @@ int main(int argc, char *const *argv) {
         Genome::GGenomeBuilder b;
         b.addFloat(Genome::Bounds{.lower = -2.f, .upper = 2.f}).init(0.f);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         cfg->groupFloat(0).gauss(
             {.sigma = 0.5f,
              .sigma_sigma = 0.8f,
@@ -262,7 +263,7 @@ int main(int argc, char *const *argv) {
         Genome::GGenomeBuilder b;
         b.addDouble(Genome::Bounds{.lower = -10., .upper = 10.}).init(0.);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         cfg->groupDouble(0).biGauss(
             {.sigma1 = 0.5,
              .sigma_sigma1 = 0.8,
@@ -286,8 +287,8 @@ int main(int argc, char *const *argv) {
         b.addInt32(Genome::Bounds{.lower = -100, .upper = 100}).init(0);
         b.addInt32s(3, Genome::Bounds{.lower = 0, .upper = 9});
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupInt32(0).intGauss(
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
+        cfg->groupInt32(0).int32Gauss(
             {.sigma = 2.,
              .sigma_sigma = 0.8,
              .min_sigma = 1.,
@@ -303,7 +304,7 @@ int main(int argc, char *const *argv) {
         b.addBool().init(true);
         b.addBools(4);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         cfg->groupBool(0).flip({.adaption_probability = 1.});
         cfg->groupBool(1).flip({.adaption_probability = 0.5});
         printGenome("Booleans (single + group):", genome);
@@ -320,7 +321,7 @@ int main(int argc, char *const *argv) {
         //! [problem-handle-tuning#3]
         auto const genome = b.build();
         //! [problem-handle-tuning#3]
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
+        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
         // Author the Gauss adaptor on every group; the adaption kernel skips the fixed group regardless.
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
             cfg->groupDouble(i).gauss(
@@ -366,9 +367,9 @@ int main(int argc, char *const *argv) {
         std::cout << '\n';
 
         // Mutate the parameters. The adaption state + logic are OA-owned; a standalone
-        // individual drives them via a self-owned scratch + the config it authors (StandaloneAdapter).
+        // individual drives them via a self-owned scratch + the config it authors (GStandaloneAdaptor).
         // We expect changes.
-        OA::StandaloneAdapter(ind, demoAdaptionConfig(ind)).adapt(ind);
+        OA::GStandaloneAdaptor(ind, demoAdaptionConfig(ind)).adapt(ind);
         auto const after = ind.parameterValues<double>();
         std::cout << "GDemoIndividual double values after adapt(): ";
         for(double const v : after) {

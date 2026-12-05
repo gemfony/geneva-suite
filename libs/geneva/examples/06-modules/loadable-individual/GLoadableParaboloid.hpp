@@ -62,7 +62,7 @@
  *
  * The problem is an @f$ n @f$-dimensional paraboloid @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin.
  *
- * It follows the config-driven flat-individual pattern that GIndividualFactory<Derived> drives:
+ * It follows the config-driven flat-individual pattern that GIndividualFactoryT<Derived> drives:
  *  - a @c Config struct of tunables, which binds them to the config file by its @c settings();
  *  - @c buildGenome() turning the config into the (structure-only) genome (how it changes is the
  *    adapting algorithm's: the adaption file GLoadableParaboloidAdaption.json, given with -a);
@@ -92,7 +92,7 @@ public:
         double max = 10.;        ///< the upper boundary of each parameter
 
         /** @brief The keys of this problem's configuration file, each bound to its member. */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
@@ -103,7 +103,7 @@ public:
     };
 
     /** @brief Builds the structure-only genome + its shared, immutable layout from @p c. */
-    static Gem::Geneva::Genome::GenomeData buildGenome(const Config &c) {
+    static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &c) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         // Structure only; the adaptor lives on the OA config.
         b.addDoubles(c.par_dim, Genome::Bounds{.lower = c.min, .upper = c.max});

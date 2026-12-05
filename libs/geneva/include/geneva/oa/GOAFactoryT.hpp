@@ -164,7 +164,7 @@ public:
 	  *
 	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
 	  */
-    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
+    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om) {
         if(pluggable_om) {
             pluggable_om_ = pluggable_om;
         }
@@ -237,7 +237,7 @@ public:
 	  */
     std::shared_ptr<oa_type> provideFrom(std::filesystem::path const &settings_file) const {
         auto const copy = this->clone();
-        copy->setConfigFile(settings_file.string());
+        copy->setConfigFile(settings_file);
         return copy->get();
     }
 
@@ -317,7 +317,7 @@ protected:
     std::unique_ptr<oa_type> get_() override {
         // Retrieve a work item using the methods implemented in our parent class
         std::unique_ptr<oa_type> p_alg = Gem::Common::GFactoryT<oa_type>::get_();
-        // Not empty: GFactoryT::get_() refuses an empty product before postProcess_() sees it
+        // Not empty: GFactoryT::get_() refuses an empty product before configureProduct_() sees it
 
         // Check if any pluggable optimization monitor was registered. If so,
         // load it into the optimization algorithm
@@ -345,14 +345,13 @@ protected:
 	  *
 	  * @param p The freshly produced algorithm
 	  */
-    void postProcess_(std::unique_ptr<oa_type> &p) override {
+    void configureProduct_(std::unique_ptr<oa_type> &p) override {
         p->checkSettings();
     }
 
     /***************************************************************************/
 
-    std::shared_ptr<GBasePluggableOM>
-        pluggable_om_; // A user-defined means for information retrieval
+    std::shared_ptr<GMonitorBase> pluggable_om_; // A user-defined means for information retrieval
 
 private:
     /***************************************************************************/

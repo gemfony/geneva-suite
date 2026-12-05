@@ -80,16 +80,15 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Triggers the optimization cycle, starting to count iterations at a given offset.
+	  * @brief Triggers the optimization cycle.
 	  *
 	  * The optimizer is handed back, so that a result is read in the same expression:
 	  * alg.optimize().getBestGlobalIndividual<T>()
 	  *
-	  * @param offset The iteration number at which to start counting (default 0)
 	  * @return This optimization algorithm, once the cycle has completed
 	  */
-    optimizer_type &optimize(std::uint32_t offset = 0) {
-        return this->optimize_(offset);
+    optimizer_type &optimize() {
+        return this->optimize_();
     }
 
     /***************************************************************************/
@@ -251,12 +250,11 @@ protected:
 
 private:
     /**
-     * @brief Performs the actual optimization cycle, starting to count iterations at a given offset.
+     * @brief Performs the actual optimization cycle.
      *
-     * @param offset The iteration number at which to start counting
      * @return This optimization algorithm, once the cycle has completed
      */
-    virtual optimizer_type &optimize_(std::uint32_t offset) = 0;
+    virtual optimizer_type &optimize_() = 0;
 
     /** @brief Calculates the fitness of all required individuals; to be re-implemented in derived classes */
     virtual void evaluatePopulation_() = 0;

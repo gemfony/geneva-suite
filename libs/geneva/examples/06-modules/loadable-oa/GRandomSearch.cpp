@@ -113,7 +113,7 @@ std::size_t GRandomSearch::getNProcessableItems_() const {
  * of the first one (each iteration draws every individual anew).
  */
 void GRandomSearch::adjustPopulation_() {
-    this->resizePopulation_(this->getDefaultPopulationSize(), SlotFill::CLONE);
+    this->resizePopulation_(this->configuredPopulationSize(), SlotFill::CLONE);
 }
 
 /******************************************************************************/

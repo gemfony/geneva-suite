@@ -93,12 +93,12 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GParChildSettings;
         using Gem::Common::setting;
         using Gem::Common::settingPair;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting(
                     "amalgamation_likelihood",
@@ -462,7 +462,7 @@ private:
      * @brief The nominal size of the population: the setting population_size
      * @return The nominal size
      */
-    [[nodiscard]] std::size_t defaultPopulationSize_() const override;
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;

@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// The intGauss adaptor changes int32 parameters: a double group takes gauss.
+// The int32Gauss adaptor changes int32 parameters: a double group takes gauss.
 
 #include "geneva/oa/GAdaptionConfig.hpp"
 
@@ -35,7 +35,7 @@ using namespace Gem::Geneva::OptimizationAlgorithms;
 
 void configure(GAdaptionConfig &cfg) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    cfg.groupInt32(0).intGauss(
+    cfg.groupInt32(0).int32Gauss(
         {.sigma = 1.,
          .sigma_sigma = 0.8,
          .min_sigma = 1.,
@@ -43,7 +43,7 @@ void configure(GAdaptionConfig &cfg) {
          .adaption_probability = 1.}
     );
 #else
-    cfg.groupDouble(0).intGauss(
+    cfg.groupDouble(0).int32Gauss(
         {.sigma = 1.,
          .sigma_sigma = 0.8,
          .min_sigma = 1.,

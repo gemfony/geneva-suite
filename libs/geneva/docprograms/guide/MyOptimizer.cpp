@@ -38,7 +38,7 @@
  */
 
 #include "geneva/GOptimizer.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 #include "MyProblem.hpp"
 
@@ -49,7 +49,7 @@ using namespace Gem::Geneva;
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactory<MyProblem>>("./config/MyProblem.json");
+            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>("./config/MyProblem.json");
         go.registerContentCreator(factory);
         auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;

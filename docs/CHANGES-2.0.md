@@ -159,7 +159,7 @@ the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.-
            **A factory hook with the wrong signature does not compile.*
                *A problem's `applyConfig` or
-  `finalize` that `GIndividualFactory` cannot call as `static void
+  `finalize` that `GIndividualFactoryT` cannot call as `static void
                applyConfig(<problem> &, const Config &)` or `static void finalize(
        const Config &
    )` (a forgotten parameter, a missing `static`)is refused with the expected signature; before, it was taken for a hook left out and never called.
@@ -222,7 +222,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   (`OA::GAdaptionRules`), resolved for the genome when the run starts. In code a typed algorithm
   object takes a `GAdaptionConfig` (`OA::makeAdaptionConfig(genome)` and the fluent API) with
   `setAdaptionConfig()`, or the rules of a file with `setAdaptionRules()`;
-  `OA::StandaloneAdapter` adapts a genome without an algorithm.An adapting algorithm with * * no *
+  `OA::GStandaloneAdaptor` adapts a genome without an algorithm.An adapting algorithm with * * no *
           *configuration derives the default from the genome(`OA::defaultAdaptionConfig()`) and
       logs that it does;
   a configuration that leaves an active group without an adaptor is refused at the start.Gone,
@@ -243,7 +243,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
   in `libs/geneva/adaption/`, installed into `adaption/` below the data prefix) and name it with
   the algorithm;
-  a program with an algorithm object sets the configuration on it.- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `intGauss()` and
+  a program with an algorithm object sets the configuration on it.- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `int32Gauss()` and
   `flip()` take one aggregate each, `GaussSettings`, `BiGaussSettings`, `Int32GaussSettings`,
   `FlipSettings`,
       whose fields carry the library defaults
@@ -270,13 +270,13 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
           *A rate(`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number
       or automatic : `OA::automatic` in place of the number in `gauss()`
     , `biGauss()`
-    , `intGauss()` (a
+    , `int32Gauss()` (a
   `Gem::Common::GNumberOrAuto`)
     , `"auto"` in a configuration file.Under the EA's default
   `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate;
   it is now used as written by every algorithm that self -
       adapts per group(EA under `SELF_ADAPT` and
-  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `StandaloneAdapter`)
+  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `GStandaloneAdaptor`)
           .An automatic rate gets the number used before : the dimension
       - scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on it only)
     , 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
@@ -374,11 +374,11 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
 - **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
-  authors): a struct's `static auto settings()` returns its entries (`setting(key, &S::member,
+  authors): a struct's `static auto keys()` returns its entries (`setting(key, &S::member,
   comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
   `registerCLSettings()` (with a prefix per instance), `mergeGivenSettings()`, `readSettings()` and
   `writeSettings()` follow from it; its optional `check()` refuses values that do not fit and never
-  corrects them. An individual's `Config::settings()` replaces `describeConfig()`, and
+  corrects them. An individual's `Config::keys()` replaces `describeConfig()`, and
   `readSettings<X::Config>(path)` the `readConfig()` of GFunctionIndividual and GDelayIndividual; every
   courtier configuration struct describes its keys, and the consumers' durations are
   `std::chrono::seconds`. The parser reads `std::chrono` durations (the count of their unit, as before),
@@ -1385,7 +1385,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   not depend on Catch2. To port a class:
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
-    `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GBasePluggableOM`,
+    `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GMonitorBase`,
     `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
@@ -1644,11 +1644,11 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   an algorithm; `provide()` stays as the algorithm store's interface.
 - **common: a `GFactoryT` refuses an empty product.** When `getObject_()` returns an empty pointer,
   `get()` (and with it every algorithm factory's `get()`, `get<T>()` and `provide()`) and
-  `writeConfigFile()` throw `gem_exception` before `postProcess_()` sees the pointer; before,
-  `postProcess_()` received it and a dereference there crashed.
+  `writeConfigFile()` throw `gem_exception` before `configureProduct_()` sees the pointer; before,
+  `configureProduct_()` received it and a dereference there crashed.
 - **common: a `GFactoryT`'s product has one owner.** `get()`, `operator()()`, `get_as<T>()` and an
   algorithm factory's `get<T>()` return `std::unique_ptr` (was `std::shared_ptr`); a derived
-  factory's `getObject_()`, `get_()` and `postProcess_(std::unique_ptr<prod_type> &)` follow.
+  factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
   before; where a named product is to be shared, write `std::shared_ptr<T>{
     std::move(p)}`.
@@ -1997,7 +1997,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 - **What the API freeze covers is cleaned up first** (source-breaking):
   - The enumerators `EVALUATIONPOLICY_LAST`, `DUPLICATIONSCHEME_LAST`, `INFOMODE_LAST`,
     `SORTINGMODE_LAST` and `UPDATERULE_LAST` are gone: aliases of the last value, used nowhere.
-  - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
+  - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `GStandaloneAdaptor` and the adaption
     functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
     `Detail::GGenome` (the same type).
 - **Reading and writing a genome: one name per thing** (source-breaking):
@@ -2017,15 +2017,15 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | -- | `parameterValues<T>("label")`: the values of the parameters of a label |
   | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
   | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
-  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | they return `Fitness` |
+  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | `bestGlobalFitness()` / `bestIterationFitness()` and `cycleLogic_()` return `Fitness` |
   | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `validityLevel()` (what the last evaluation stored) |
   | `fulfillsConstraints(double &level)` | `double checkConstraints()` (the level of the current values, not stored; feasible when <= 1) |
   | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).
-  - The handles are made only by what hands them out: the constructors of `Genome::ParamHandle`
-    (the add calls of `GGenomeBuilder`), `OA::GroupConfigHandle` and `OA::GLabelConfigHandle`
+  - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandle`
+    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandle` and `OA::GLabelConfigHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.
@@ -2035,7 +2035,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     `AdaptionRateCounts` are internal to the library (a call of `suppressPerGroupSigmaSelfAdaption()`
     set every rate to 0 without a word); `adaptedDimension()` and `scaledSelfAdaptionRate()` are
     private. `applyScaledSelfAdaptionRate(c)`, which writes the scaled rates as given numbers,
-    stays. `StandaloneAdapter` seeds its own state as before.
+    stays. `GStandaloneAdaptor` seeds its own state as before.
   - The calls of an algorithm's run loop are private: `checkpoint()`, `informationUpdate()`,
     `addCleanStoredBests()`, `getNProcessableItems()` and `retainIntegrableLateReturns()`; a program
     or a monitor that called them ran the monitors or wrote a checkpoint out of turn.
@@ -2049,9 +2049,39 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     calls are gone; *migration*: read the results with `getBest...()`, add a clone with
     `push_back(ind.clone())` instead of a `std::shared_ptr`.
   - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
-    the monitors (`OA::GBasePluggableOM` and the monitors of Geneva), the constraint classes
+    the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
-    enumerations `infoMode` and `validityCheckCombinerPolicy`.
+    enumerations `InfoMode` and `validityCheckCombinerPolicy`.
+- **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
+  does not load):
+
+  | Before | Now |
+  |---|---|
+  | `OA::GBasePluggableOM`, header `geneva/oa/GBasePluggableOM.hpp` | `OA::GMonitorBase`, `geneva/oa/GMonitorBase.hpp` |
+  | hook `informationFunction_(infoMode, const GOptimizationAlgorithmBase *)`, public `informationFunction()` | `observe_(InfoMode when, const GOptimizationAlgorithmBase &algorithm)`, public `observe()` |
+  | `infoMode::INFOINIT` / `INFOPROCESSING` / `INFOEND` | `InfoMode::INIT` / `ITERATION` / `END` |
+  | `GNAdpationsLogger`, `GAllSolutionFileLogger`, `GProcessingTimesLogger` | `GNAdaptionsMonitor`, `GAllSolutionsMonitor`, `GProcessingTimesMonitor` |
+  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitorT` / `GProgressPlotMonitor`, `GAdaptorPropertyMonitorT` (the alias that added nothing is gone) |
+  | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
+  | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
+  | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
+  | `Genome::ParamHandle`, `OA::GroupConfigHandle`, `OA::StandaloneAdapter` | `Genome::GParameterHandle`, `OA::GGroupConfigHandle`, `OA::GStandaloneAdaptor` (classes with behaviour carry G, CODING-STYLE 4.3) |
+  | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
+  | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
+  | `Genome::GenomeData` with the public members `dv`, `fv`, `iv`, `bv` (bytes) and `layout` | `Genome::GGenomeData`, written only by the builder; read with `doubles()`, `floats()`, `int32s()`, `bools()` (a `std::vector<bool>`) and `layout()` |
+  | `GOptimizer::onlyBestIndividualsAreCopied()` | `copyBestIndividualsOnly()`, as on `GOptimizationDescription` and the key |
+  | an algorithm's `getDefaultPopulationSize()`, the protected `setDefaultPopulationSize()` and the hook `defaultPopulationSize_()` | `configuredPopulationSize()`, `setConfiguredPopulationSize()`, `configuredPopulationSize_()` |
+  | an algorithm's `getPopulationSize()` | `size()` |
+  | the deleted constructors `GGenome(float)` / `GGenome(double)` | gone (they guarded a constructor that no longer exists) |
+  | `GOptimizer::optimize(offset)` (an offset that shifted every iteration number of the run) | `optimize()`; an algorithm keeps `optimize(offset)` beside `optimize()`, for a chain and a resumed run; the hook of `GOptimizerIT` is `optimize_()` |
+  | `Gem::Geneva::GOABase` (an alias in GOptimizer's header) | `OA::GOptimizationAlgorithmBase` |
+  | the include directory `geneva/Interface/` | `geneva/interface/`, beside `genome/`, `oa/`, `individuals/` |
+  | `GFactoryT::operator()()` | `get()` (one way to produce) |
+  | `GFactoryT::clone()` threw in the base for a factory that did not override it | pure virtual: every concrete factory supplies it, so an uncloneable factory fails to compile where it is made |
+  | `GFactoryT::getConfigFileName()` / `getConfigFilePath()`, `setConfigFile(std::string)` | `configFile()` (a `const std::filesystem::path &`), `setConfigFile(std::filesystem::path)` |
+  | the factory hook `postProcess_(std::unique_ptr<prod_type> &)` | `configureProduct_(...)`, apart from the post-processor that runs after an evaluation (`registerPostProcessor()`); `GGenomeFactory`'s `pre_processor_` / `post_processor_` are private |
+  | a settings struct's `static auto settings()` (its description; `settings()` of an algorithm or an individual is the values) | `static auto keys()` |
+  | `GSettingT::registerFile()` / `registerCL()` / `merge()` / `serialize()`, `isEssential()` | private (the functions of `GSettings.hpp` reach them); `isSecondary()` |
 
 ## 8. Checkpointing
 
@@ -2174,40 +2204,40 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   by a comma and a tab, without quoting, with the words "dirty" and "has_errors" in place of a
   fitness -- a second way to what the recorder does. A program records an individual as a stream
   with one typed column per parameter (`recorder().stream<double, double>("best", {"var0",
-  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionFileLogger` does for
+  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionsMonitor` does for
   every individual of a run; example parameter-usage shows it. `toJSON()` stays.
 - **The shipped monitors record streams instead of writing files of their own.** Each declares
-  its stream at the first INFOINIT and appends at INFOPROCESSING; every row begins with
+  its stream at the first INIT and appends at ITERATION; every row begins with
   `algorithm`, `iteration` (the algorithm's own) and `chain_iteration` (`GMonitorStream`). In a
   GOptimizer chain one stream (and one plot) holds every algorithm of the chain; the plots run over
   `chain_iteration`, which counts on through the chain, so they do not jump back when the next
   algorithm starts at 0. GOptimizer tells every algorithm how many iterations of the chain ran before
   it (`setChainOffset()`); a checkpoint carries that number, so a run resumed from a checkpoint
   of a later algorithm goes on counting where it stood. A copy of a monitor has no stream of its own. The default stream
-  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotterT`
-  "progress", `GAllSolutionFileLogger` "all_solutions", `GNAdpationsLogger` "n_adaptions",
-  `GAdaptorPropertyLoggerT` "adaptor_properties", `GProcessingTimesLogger` "processing_times",
+  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitorT`
+  "progress", `GAllSolutionsMonitor` "all_solutions", `GNAdaptionsMonitor` "n_adaptions",
+  `GAdaptorPropertyMonitorT` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
   in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
-- **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionFileLogger`
-  records. `GAllSolutionFileLogger::setFitnessOnly()` records what it did: the individual and its
-  fitness values (raw or transformed, `setUseTrueFitness()`), without parameters and validity.
+- **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`
+  records. `GAllSolutionsMonitor::setFitnessOnly()` records what it did: the individual and its
+  fitness values (raw or transformed, `setUseRawFitness()`), without parameters and validity.
 - **What leaves the monitors.** The file names, their setters and the constructor arguments that
   took them (`setFileName()`, `GFitnessMonitor::setResultFileName()`, `setFileName_pth()`,
   `setFileName_pth2()`, `setFileName_txt()`);
   the canvas of `GFitnessMonitor`, which drew nothing (`setDims()`, `getDims()`, `getXDim()`,
-  `getYDim()`); the text layout of `GAllSolutionFileLogger` (`setPrintWithNameAndType()`,
+  `getYDim()`); the text layout of `GAllSolutionsMonitor` (`setPrintWithNameAndType()`,
   `setPrintWithCommas()`, `setShowIterationBoundaries()` -- a CSV file has a header line and
-  commas); `GProcessingTimesLogger`'s two canvases (one plot now:
-  `setCanvasDimensions()`). Constructors: `GAllSolutionFileLogger(boundaries)`,
-  `GAdaptorPropertyLoggerT(adaptor_name, property)`, `GProcessingTimesLogger(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
+  commas); `GProcessingTimesMonitor`'s two canvases (one plot now:
+  `setCanvasDimensions()`). Constructors: `GAllSolutionsMonitor(fitness_thresholds)`,
+  `GAdaptorPropertyMonitorT(adaptor_name, property)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
   `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
-  data; `GNAdpationsLogger` and `GAdaptorPropertyLoggerT` shared the default file `NAdaptions.C`.
-  `GAdaptorPropertyLoggerT` with `setMonitorBestOnly()` records the sigma the best individual
+  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitorT` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyMonitorT` with `setMonitorBestOnly()` records the sigma the best individual
   carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the

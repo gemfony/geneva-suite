@@ -53,7 +53,7 @@ packaged into ONE runtime-loadable shared object, libGImageIndividual.so (built 
 GImageIndividualModule.cpp, a two-contribution manifest -- the same GPU-problem-as-a-module shape as
 example loadable-gpu). GCUDAWorker is a thin program: it loads that module with `--module`, names
 only the flat-genome base and the loaded factory, and adds the two pieces a generic optimizer cannot
--- it loads the target image (the fitness reference + canvas) and registers GImagePOM (the
+-- it loads the target image (the fitness reference + canvas) and registers GImageMonitor (the
 per-iteration PNG output).
 
 Building
@@ -176,12 +176,12 @@ Configuration files (config/)
 
 Files
 -----
-  GCUDAWorker.cpp              the thin program: loads the module, the target image and GImagePOM
+  GCUDAWorker.cpp              the thin program: loads the module, the target image and GImageMonitor
   GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
   GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
   GMonaLisaGPUMarshaller.hpp   flattens a generation for the device kernel
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
-  GImagePOM.hpp                the monitor that writes the best image of each iteration
+  GImageMonitor.hpp                the monitor that writes the best image of each iteration
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)
   GImageScalar.hpp             the scalar of the whole example (float)
   kernels/                     the CUDA kernel, compiled at run time (NVRTC)

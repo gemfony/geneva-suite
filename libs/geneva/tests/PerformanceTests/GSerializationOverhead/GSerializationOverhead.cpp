@@ -140,10 +140,10 @@ int main() {
             // Create a GTestIndividual2 object of the desired size
             auto const gti_ptr = std::make_shared<GTestIndividual2>(s, PERFOBJECTTYPE(o));
 
-            // One adapter held across the measurement loop (the adaption state + logic are OA-owned;
+            // One adaptor held across the measurement loop (the adaption state + logic are OA-owned;
             // a standalone individual drives them via a self-owned scratch + the config the
             // individual authors -- its genome carries only structure).
-            OptimizationAlgorithms::StandaloneAdapter adapter(
+            OptimizationAlgorithms::GStandaloneAdaptor adaptor(
                 *gti_ptr,
                 gti_ptr->testAdaptionConfig()
             );
@@ -153,7 +153,7 @@ int main() {
             std::chrono::system_clock::time_point const pre_adapt =
                 std::chrono::system_clock::now();
             for(std::size_t i = 1; i <= NMEASUREMENTS; i++) {
-                adapter.adapt(*gti_ptr);
+                adaptor.adapt(*gti_ptr);
             }
             std::chrono::system_clock::time_point const post_adapt =
                 std::chrono::system_clock::now();
