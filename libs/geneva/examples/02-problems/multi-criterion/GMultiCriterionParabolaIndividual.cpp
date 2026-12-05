@@ -34,8 +34,6 @@
 #include "GMultiCriterionParabolaIndividual.hpp"
 
 #include "geneva/genome/GProblemStoreT.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 
 #include <utility>
 
@@ -87,15 +85,13 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() {
 /**
  * Builds the flat genome's STRUCTURE only: one constrained double per minimum, in
  * [par_min, par_max]. The start value is the lower perimeter; the optimization algorithm
- * random-initialises within bounds. The Gauss adaptor settings live on the OA-owned config (see
- * getAdaptionConfig()), not in the structure-only genome layout.
+ * random-initialises within bounds. How the values change is the adapting algorithm's.
  */
 Genome::GenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &c) {
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
 
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < minima.size(); npar++) {
-        // structure only; the adaptor lives on the OA config (see getAdaptionConfig())
         b.addDouble(Genome::Bounds{.lower = c.par_min, .upper = c.par_max});
     }
     return b.build();
@@ -120,34 +116,6 @@ void GMultiCriterionParabolaIndividual::applyConfig(
     //! [problem-store#2]
     minimaStore().ensureLoaded([&minima] { return std::move(minima); });
     //! [problem-store#2]
-}
-
-/******************************************************************************/
-/**
- * Builds the OA-owned adaption configuration for a genome produced by this factory: each double
- * parameter is its own Gauss group, configured with the default GDoubleGaussAdaptor settings. The
- * adaptor settings live solely on the returned (OA-owned) config -- none reside on the individual.
- *
- * @param sample A sample flat genome whose group structure the config mirrors
- * @param c The Config (unused: the adaptor settings are fixed defaults)
- * @return A shared pointer to the populated OA-owned adaption config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GMultiCriterionParabolaIndividual::buildAdaptionConfig(
-    const Genome::GGenome &sample,
-    [[maybe_unused]] const Config &c
-) {
-    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(sample);
-    for(std::size_t npar = 0; npar < cfg->doubleGroups().size(); npar++) {
-        cfg->groupDouble(npar).gauss(
-            DEFAULTSIGMA,
-            OptimizationAlgorithms::automatic,
-            DEFAULTMINSIGMA,
-            DEFAULTMAXSIGMA,
-            DEFAULTADPROB
-        );
-    }
-    return cfg;
 }
 
 /******************************************************************************/

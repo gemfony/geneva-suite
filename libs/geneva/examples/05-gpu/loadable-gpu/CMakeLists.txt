@@ -89,9 +89,14 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # (a sandbox, a CI container) still gates the module ABI instead of reporting a device problem as an
 # ABI failure. The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a
 # parabola with its minimum 0).
+# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
+# the range, given with the algorithm, -a "ea(adaption=GGPUParaboloidAdaption.json)"
+CONFIGURE_FILE ( GGPUParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GGPUParaboloidAdaption.json COPYONLY )
+
 GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc)
+	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc
+		-a "ea(adaption=GGPUParaboloidAdaption.json)")
 SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableGPU_CPU S)
 
@@ -102,7 +107,8 @@ IF(GEM_CUDA_DEVICE_FOUND)
 	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 		EXPECT "GGPUConsumer using the 'cuda' backend"
-		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer gpu)
+		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer gpu
+			-a "ea(adaption=GGPUParaboloidAdaption.json)")
 	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 	GEM_TEST_SIZE(GLoadableGPU_GPU S)
 ELSE()

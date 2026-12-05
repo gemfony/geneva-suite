@@ -145,7 +145,7 @@ int main() {
             // individual authors -- its genome carries only structure).
             OptimizationAlgorithms::StandaloneAdapter adapter(
                 *gti_ptr,
-                gti_ptr->getAdaptionConfig()
+                gti_ptr->testAdaptionConfig()
             );
 
             // First test the time needed for NMEASUREMENTS

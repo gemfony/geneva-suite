@@ -71,6 +71,9 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 # (config/config-overrides.json: consumer=gpu and the GPU-consumer kernel path), then install it.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFunctionGPU/config )
 
+# The adaption file shipped for GFunctionIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
+
 # End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
 # (GEM_CUDA_DEVICE_FOUND), as the example evaluates on it. The result is checked: one of 3 runs ends
 # with a best result of at most 1e-2 on a parabola with its minimum 0, on the cuda backend.
@@ -78,7 +81,7 @@ IF ( GEM_CUDA_DEVICE_FOUND )
 	GEM_ADD_BEST_OF_TEST ( NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 		EXPECT "using the 'cuda' backend"
-		COMMAND ${EXECUTABLENAME} )
+		COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)" )
 	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME} S )
 ELSE ()

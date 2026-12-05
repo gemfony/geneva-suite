@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <mutex>
 #include <regex>
 
@@ -92,13 +93,57 @@ std::filesystem::path individualModule(const std::string &named) {
     );
     return shipped;
 }
+
+/**
+ * The files of an entry of -a, "name=path, name=path": a file without its name, an empty place
+ * and a name given twice are refused.
+ *
+ * @param text The text between the parentheses (empty: no files)
+ * @param mnemonic The mnemonic of the entry, for the named form in a message
+ * @param refuse Makes the exception that names the entry, from the reason
+ * @return The files, by name
+ */
+OA::GAlgorithmFiles namedFiles(
+    const std::string &text,
+    const std::string &mnemonic,
+    const std::function<Gem::Common::gem_exception(const std::string &)> &refuse
+) {
+    OA::GAlgorithmFiles files;
+    if(text.empty()) {
+        return files;
+    }
+    for(const std::string &item : Gem::Common::splitFields(text, ",")) {
+        if(item.empty()) {
+            throw refuse("has an empty place between the commas of its files");
+        }
+        const auto equals = item.find('=');
+        if(equals == std::string::npos) {
+            throw refuse(
+                std::format(
+                    "gives the file {0} without its name. Name it, e.g. {1}(settings={0})",
+                    item,
+                    mnemonic
+                )
+            );
+        }
+        const std::string name = Gem::Common::trimWhitespace(item.substr(0, equals));
+        const std::string path = Gem::Common::trimWhitespace(item.substr(equals + 1));
+        if(name.empty() or path.empty()) {
+            throw refuse(std::format("has \"{}\", which is no name=path", item));
+        }
+        if(not files.emplace(name, path).second) {
+            throw refuse(std::format("names the file \"{}\" twice", name));
+        }
+    }
+    return files;
+}
 } // namespace
 
 /******************************************************************************/
 /**
- * The entries are separated by the commas outside parentheses, so that a comma inside them stays
- * in its entry and is refused as a part of a path. Every entry is checked before the first
- * algorithm is made: a run does not start with a part of its chain.
+ * The entries are separated by the commas outside parentheses, the named files of an entry by
+ * those inside them. Every entry is checked before the first algorithm is made: a run does not
+ * start with a part of its chain.
  */
 std::vector<GAlgorithmEntry>
 parseAlgorithmList(const std::string &value, const std::string &source) {
@@ -116,8 +161,8 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
         return {};
     }
 
-    // A mnemonic, optionally a path in parentheses; neither holds a comma or a parenthesis
-    static const std::regex ENTRY(R"(\s*([^(),\s]+)\s*(?:\(\s*([^(),]*[^(),\s])\s*\))?\s*)");
+    // A mnemonic, optionally named files in parentheses; neither holds a parenthesis
+    static const std::regex ENTRY(R"(\s*([^(),\s]+)\s*(?:\(([^()]*[^()\s][^()]*)\))?\s*)");
     std::vector<GAlgorithmEntry> entries;
     for(const std::string &text : texts) {
         const auto refuse = [&](const std::string &why) {
@@ -130,25 +175,43 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
         std::smatch match;
         if(not std::regex_match(text, match, ENTRY)) {
             throw refuse(
-                "is not a mnemonic, optionally followed by a settings file in parentheses, e.g. "
-                "-a \"ea(/some/dir/ea1.json),nm\" (an empty entry, an unbalanced parenthesis, text "
-                "after it, empty parentheses). A path that contains a comma or a parenthesis "
-                "cannot be given with -a; addAlgorithm(mnemonic, settings_file) in code takes it."
+                "is not a mnemonic, optionally followed by named files in parentheses, e.g. "
+                "-a \"ea(adaption=/some/dir/mut.json, settings=/some/dir/ea1.json),nm\" (an empty "
+                "entry, an unbalanced parenthesis, text after it, empty parentheses). A path that "
+                "contains a comma or a parenthesis cannot be given with -a; addAlgorithm(mnemonic, "
+                "files) in code takes it."
             );
         }
-        GAlgorithmEntry entry{.mnemonic = match[1].str(), .settings_file = match[2].str()};
-        if(std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
-           not oaFactoryStore()->get(entry.mnemonic, p)) {
+        GAlgorithmEntry entry{.mnemonic = match[1].str(), .files = {}};
+        std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
+        if(not oaFactoryStore()->get(entry.mnemonic, p)) {
             throw refuse("names no available algorithm.\n" + availableAlgorithms());
         }
-        if(not entry.settings_file.empty() and
-           not std::filesystem::is_regular_file(entry.settings_file)) {
-            throw refuse(
-                "names the settings file " + entry.settings_file.string() +
-                ", which does not exist or is not a file. -a reads a settings file and does not "
-                "write one; a copy of the algorithm's standard file (--update_configs writes it) "
-                "is a start."
+        entry.files =
+            namedFiles(match[2].matched ? match[2].str() : std::string(), entry.mnemonic, refuse);
+        const auto factory =
+            std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
+        try {
+            Gem::Common::checkThat(
+                factory != nullptr or entry.files.empty(),
+                "The provider of the algorithm takes no files"
             );
+            if(factory) {
+                factory->checkFileNames(entry.files);
+            }
+        }
+        catch(const Gem::Common::gem_exception &e) {
+            throw refuse("is refused: " + Gem::Common::trimWhitespace(e.what()));
+        }
+        for(auto const &[name, path] : entry.files) {
+            if(not std::filesystem::is_regular_file(path)) {
+                throw refuse(
+                    "names the file " + path.string() + " (" + name +
+                    "), which does not exist or is not a file. -a reads files and does not write "
+                    "them; for the settings, a copy of the algorithm's standard file "
+                    "(--update_configs writes it) is a start."
+                );
+            }
         }
         entries.push_back(std::move(entry));
     }
@@ -206,10 +269,11 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         [this](std::optional<std::string> const &chain) { file_algorithms_ = chain; }
     ) << "The chain of algorithms of a run, written as the value of -a, e.g."
       << '\n'
-      << "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in"
+      << "\"ea(adaption=./mut.json, settings=./ea1.json),nm,cgd\": a mnemonic per entry, optionally"
       << '\n'
-      << "parentheses. null (the default) names none here. -a on the command line wins over it."
+      << "with named files in parentheses. null (the default) names none here. -a on the command"
       << '\n'
+      << "line wins over it." << '\n'
       << "Given, it replaces the algorithms the program sets in code.";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
@@ -301,9 +365,11 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         cl_algorithms_,
         std::format(
             "The chain of algorithms of this run, e.g. "
-            "\"ea(/some/dir/ea1.json),nm,ea(/some/dir/ea2.json),cgd\" (quoted in the shell): a "
-            "mnemonic per entry, optionally with a settings file in parentheses (without one, the "
-            "algorithm's standard file); a path with a comma or a parenthesis cannot be given. "
+            "\"ea(adaption=/some/dir/mut.json, settings=/some/dir/ea1.json),nm,cgd\" (quoted in "
+            "the shell): a mnemonic per entry, optionally with files in parentheses, each as "
+            "name=path: settings= the algorithm's settings file (without it, its standard file), "
+            "adaption= an adapting algorithm's adaption file (without it, the default derived from "
+            "the genome); a path with a comma or a parenthesis cannot be given. "
             "-a replaces every algorithm the program set in code (addAlgorithm(), "
             "registerDefaultAlgorithm()), an algorithm object included; a "
             "log line names what it replaced. The key algorithms of the configuration file takes a "

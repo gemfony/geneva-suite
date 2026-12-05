@@ -48,7 +48,6 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GNumberOrAuto.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -59,10 +58,6 @@
 #include <string>
 
 namespace Gem::Geneva {
-
-namespace OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace OptimizationAlgorithms
 
 /******************************************************************************/
 /**
@@ -98,11 +93,7 @@ namespace Gem::Geneva {
 // Gem::Geneva by GOptimizationEnums.hpp.
 
 /******************************************************************************/
-// A number of default settings for the factory
-const double GSI_DEF_ADPROB = 1.0;
-const double GSI_DEF_SIGMA = 0.025;
-const double GSI_DEF_MINSIGMA = 0.001;
-const double GSI_DEF_MAXSIGMA = 1;
+// A default setting for the factory
 const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::PARABOLA;
 
 /******************************************************************************/
@@ -175,20 +166,16 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactory<GStarterIndividual> hooks. The individual supplies the static hooks the
-    // generic factory needs: Config::settings() (the configurable values,
-    // including the target function), buildGenome (one constrained double per start value), applyConfig
-    // (the per-object, non-genome target function) and buildAdaptionConfig (the OA-owned Gauss adaption
-    // config, authored from the Config -- NOT stored on the individual). The full ctor + addContent()
-    // below remain as a standalone (factory-less) construction path, used by the unit tests.
+    // generic factory needs: Config::settings() (the configurable values, including the target
+    // function), buildGenome (one constrained double per start value) and applyConfig (the
+    // per-object, non-genome target function). How the parameters change is no part of the
+    // problem: an adapting algorithm reads it from an adaption file (GStarterAdaption.json, given
+    // with -a "ea(adaption=...)"). The full ctor + addContent() below remain as a standalone
+    // (factory-less) construction path, used by the unit tests.
 
     //! [problem-factory-hooks#1]
     /** @brief The configurable values parsed from the config file. */
     struct Config {
-        double ad_prob = GSI_DEF_ADPROB;
-        double sigma = GSI_DEF_SIGMA;
-        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
-        double min_sigma = GSI_DEF_MINSIGMA;
-        double max_sigma = GSI_DEF_MAXSIGMA;
         std::vector<double> start_values{1., 1., 1.};
         std::vector<double> lower_boundaries{0., 0., 0.};
         std::vector<double> upper_boundaries{2., 2., 2.};
@@ -201,22 +188,6 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms"
-                ),
-                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
-                setting(
-                    "sigma_sigma",
-                    &Config::sigma_sigma,
-                    "The self-adaption rate of sigma: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
-                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
                 setting(
                     "start_values",
                     &Config::start_values,
@@ -291,13 +262,6 @@ public:
     static Genome::GenomeData buildGenome(const Config &c);
     /** @brief Per-object post-config hook: stamps the (non-genome) target function */
     static void applyConfig(GStarterIndividual &ind, const Config &c);
-    /**
-     * @brief The OA-owned Gauss adaption config: every parameter group gets the
-     * configured adaptor. Authored from the Config -- no adaptor data resides on the
-     * individual.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     //! [problem-factory-hooks#2]
 
     /***************************************************************************/
@@ -335,8 +299,8 @@ public:
 			 );
         }
 
-        // Build the flat genome's STRUCTURE: one constrained double per parameter. The Gauss adaptor lives
-        // solely on the OA-owned config (buildAdaptionConfig()); none of its parameters reside here.
+        // Build the flat genome's STRUCTURE: one constrained double per parameter. How the values
+        // change is the adapting algorithm's (its adaption file); nothing of it resides here.
         Genome::GGenomeBuilder b;
         for(std::size_t i = 0; i < start_values.size(); i++) {
             b.addDouble(
@@ -387,8 +351,8 @@ std::ostream &operator<<(std::ostream &, const std::unique_ptr<GStarterIndividua
 /**
  * A factory for GStarterIndividual objects: an alias for the generic, config-driven
  * GIndividualFactory, for which GStarterIndividual supplies Config::settings() and the static
- * buildGenome / applyConfig / buildAdaptionConfig hooks. Call sites use ctor(path), get_as<>(),
- * registerContentCreator() and the factory's getAdaptionConfig(sample).
+ * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
+ * registerContentCreator().
  */
 // clang-format off
 //! [problem-factory-hooks#3]

@@ -42,8 +42,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include "hap/GRandomT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 #include <algorithm>
@@ -305,8 +303,8 @@ std::vector<double> GFunctionIndividual::evaluate() {
  *
  * The five parameter-type modes differ in constrained-vs-unbounded and
  * whether the parameters share one adaption group (a *collection*) or each carry their own (a collection
- * of *objects* / individual objects). The configured Gauss / bi-Gauss adaptor settings live on the
- * OA-owned config (see buildAdaptionConfig()), not in the genome layout. The start value is the lower
+ * of *objects* / individual objects). How the values change is the adapting algorithm's (its
+ * adaption file), not the genome's. The start value is the lower
  * perimeter; the optimization algorithm random-initialises within [min, max].
  *
  * @param c The Config supplying the parameter dimension (par_dim), the init range (min_var, max_var) and the parameter-object type (p_t)
@@ -351,66 +349,9 @@ Genome::GenomeData GFunctionIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * @brief Builds the OA-owned adaption configuration for a genome produced by this factory.
- *
- * Every double group (one shared group for the collection modes, one per parameter for the object
- * modes) receives the configured single-Gauss or bi-Gauss adaptor.
- *
- * @param sample A sample flat genome whose group structure the adaption config is built against
- * @param c The Config supplying the adaptor parameters (sigmas, ad_prob, bi-gaussian flag, ...)
- * @return A shared pointer to the populated OA-owned adaption configuration
- */
-//! [adaptors-build-config]
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GFunctionIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        if(c.use_bi_gaussian) {
-            cfg->groupDouble(i).biGauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.sigma2,
-                c.sigma_sigma2,
-                c.min_sigma2,
-                c.max_sigma2,
-                c.delta,
-                c.sigma_delta,
-                c.min_delta,
-                c.max_delta,
-                c.ad_prob,
-                /* use_symmetric_sigmas = */ false,
-                c.adapt_ad_prob,
-                c.adaption_threshold
-            );
-        }
-        else {
-            cfg->groupDouble(i).gauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.ad_prob,
-                c.adapt_ad_prob,
-                c.adaption_threshold,
-                Gem::Geneva::adaptionMode::WITHPROBABILITY,
-                c.min_ad_prob,
-                c.max_ad_prob
-            );
-        }
-    }
-    return cfg;
-}
-//! [adaptors-build-config]
-
-/******************************************************************************/
-/**
  * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
  *
- * The demo function lives in the Config and is applied here, the symmetric companion to
- * buildAdaptionConfig().
+ * The demo function lives in the Config and is applied here.
  *
  * @param ind The individual to configure (mutated in place)
  * @param c The Config supplying the demo (benchmark) function to apply

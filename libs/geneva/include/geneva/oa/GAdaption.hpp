@@ -415,7 +415,7 @@ inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaption
  * store (the slot's scratch — one entry per Gauss group), for the pluggable monitors and the in-fitness
  * sigma logging. Recognised names: "GDoubleGaussAdaptor",
  * "GFloatGaussAdaptor", "GInt32GaussAdaptor". Sigmas are returned as double (the float sigma widened).
- * For an individual that is detached from its slot (an archived best, a transport copy, or a standalone
+ * For an individual that is detached from its slot (a transport copy or a standalone
  * individual), pass a scratch freshly seeded from the OA config (cfg.installInto(scratch)) to obtain the
  * configured seed sigma.
  */
@@ -475,66 +475,35 @@ inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome
 
 /******************************************************************************/
 /**
- * @brief The numbers of the adaptors defaultAdaptionConfig() attaches. The defaults are the library
- * defaults of GOptimizationEnums.hpp; a caller with a recipe of its own (the post-optimizer) passes
- * other numbers. A sigma is a fraction of its parameter's range (the normalized coordinate of a
- * floating-point parameter, the integer range of an int32 one), so one number suits every group
- * whatever its bounds.
- */
-struct AdaptionDefaults {
-    double sigma = DEFAULTSIGMA; ///< start sigma of the Gauss adaptors
-    /// strength of sigma's self-adaption: automatic unless a number is given (resolveAutomaticRates())
-    GNumberOrAuto sigma_sigma = automatic;
-    double min_sigma = DEFAULTMINSIGMA;      ///< lower bound of sigma
-    double max_sigma = DEFAULTMAXSIGMA;      ///< upper bound of sigma
-    double ad_prob = DEFAULTADPROB;          ///< probability that a Gauss adaptor changes one value
-    double flip_ad_prob = DEFAULTFLIPADPROB; ///< probability that a flip adaptor flips one value
-};
-
-/******************************************************************************/
-/**
  * @brief The adaption configuration an adapting algorithm derives from a genome when it was given
  * none: a Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group
- * and a flip adaptor on every bool group, each with the given numbers. A group the genome marks
- * adaptionMode::NEVER keeps its mark and is not adapted. This is the one recipe of a configuration
- * derived from the genome alone.
+ * and a flip adaptor on every bool group, with the given numbers (the library defaults unless
+ * given; a caller with a recipe of its own, the post-optimizer, passes others). A group the genome
+ * marks adaptionMode::NEVER keeps its mark and is not adapted. This is the one recipe of a
+ * configuration derived from the genome alone.
  *
  * @param genome The genome whose groups the configuration describes
- * @param numbers The numbers of the adaptors (the library defaults unless given)
+ * @param gauss The numbers of the Gauss adaptors (floating-point and int32 groups)
+ * @param flip The numbers of the flip adaptors (bool groups)
  * @return A configuration with an adaptor on every group
  */
-inline std::shared_ptr<GAdaptionConfig>
-defaultAdaptionConfig(const Detail::GGenome &genome, const AdaptionDefaults &numbers = {}) {
+inline std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(
+    const Detail::GGenome &genome,
+    const GaussSettings &gauss = {},
+    const FlipSettings &flip = {}
+) {
     auto cfg = makeAdaptionConfig(genome);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss(
-            numbers.sigma,
-            numbers.sigma_sigma,
-            numbers.min_sigma,
-            numbers.max_sigma,
-            numbers.ad_prob
-        );
+        cfg->groupDouble(i).gauss(gauss);
     }
     for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
-        cfg->groupFloat(i).gauss(
-            static_cast<float>(numbers.sigma),
-            numbers.sigma_sigma,
-            static_cast<float>(numbers.min_sigma),
-            static_cast<float>(numbers.max_sigma),
-            static_cast<float>(numbers.ad_prob)
-        );
+        cfg->groupFloat(i).gauss(gauss);
     }
     for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-        cfg->groupInt32(i).intGauss(
-            numbers.sigma,
-            numbers.sigma_sigma,
-            numbers.min_sigma,
-            numbers.max_sigma,
-            numbers.ad_prob
-        );
+        cfg->groupInt32(i).intGauss(gauss);
     }
     for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
-        cfg->groupBool(i).flip(numbers.flip_ad_prob);
+        cfg->groupBool(i).flip(flip);
     }
     return cfg;
 }

@@ -33,9 +33,6 @@
 
 #include "GFMinIndividual.hpp"
 
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
-
 #include <algorithm>
 #include <any>
 #include <functional>
@@ -62,22 +59,6 @@ void GFMinIndividual::setTargetFunction(TargetFunction target_function) {
  */
 TargetFunction GFMinIndividual::getTargetFunction() const {
     return target_function_;
-}
-
-/*******************************************************************************************/
-/**
- * Retrieves the average value of sigma used in Gauss adaptors. Note: This function is highly
- * dependent on the parameter object loaded into this class. It is not meant for general
- * consumption; it lets an optimization monitor demo extract further information.
- *
- * @return The average value of sigma used in Gauss adaptors
- */
-double GFMinIndividual::getAverageSigma() const {
-    // The Gauss adaptor configuration is part of the OA-owned config (the genome is
-    // structure-only), and the live evolving sigma is OA-owned scratch carried on the individual
-    // itself (its GAuxiliaryStore). An individual queried in isolation (as here) is detached from
-    // its slot, so this reports the configured SEED sigma the factory stamped at construction.
-    return seed_sigma_;
 }
 
 /******************************************************************************/
@@ -141,8 +122,7 @@ double GFMinIndividual::noisyParabola(const std::vector<double> &par_vec) {
 /******************************************************************************/
 /**
  * Builds the flat genome's STRUCTURE only: one constrained-double group of par_dim values sharing a
- * single sigma. The adaptor settings live on the OA-owned config (see buildAdaptionConfig()), not in
- * the structure-only genome.
+ * single sigma. How the values change is the adapting algorithm's, not the genome's.
  */
 Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
@@ -155,27 +135,10 @@ Genome::GenomeData GFMinIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * Builds the OA-owned adaption configuration for a genome produced by this factory: the single shared
- * double group gets a Gauss adaptor with the configured parameters.
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GFMinIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob);
-    }
-    return cfg;
-}
-
-/******************************************************************************/
-/**
- * Per-object post-config hook: applies the target function and stamps the seed sigma for the
- * getAverageSigma() telemetry hook.
+ * Per-object post-config hook: applies the target function.
  */
 void GFMinIndividual::applyConfig(GFMinIndividual &ind, const Config &c) {
     ind.setTargetFunction(c.target_function);
-    ind.seed_sigma_ = c.sigma;
 }
 
 /******************************************************************************/

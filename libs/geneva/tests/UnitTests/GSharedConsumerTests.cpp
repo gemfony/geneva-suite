@@ -75,9 +75,15 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -109,9 +115,15 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -124,7 +136,7 @@ protected:
         inner->settings().report_interval = 100000;
         InnerSphere const src;
         inner->push_back(src.clone());
-        inner->setAdaptionConfig(src.buildAdaptionConfig());
+        inner->setAdaptionConfig(src.testAdaptionConfig());
         // Deliberately NO setLocalConsumer(): init() defaults to the thread-pool consumer, which is the
         // un-injected path the registry must funnel into the single shared consumer.
         inner->optimize();
@@ -205,7 +217,7 @@ TEST_CASE(
             ea->settings().report_interval = 100000;
             InnerSphere const src;
             ea->push_back(src.clone());
-            ea->setAdaptionConfig(src.buildAdaptionConfig());
+            ea->setAdaptionConfig(src.testAdaptionConfig());
             // No setLocalConsumer(): the default thread-pool consumer is resolved (and shared) via the registry.
             ea->optimize();
 
@@ -256,7 +268,7 @@ TEST_CASE(
     meta->setNOrchestrationThreads(2);
     MetaSphere const src;
     meta->push_back(src.clone());
-    meta->setAdaptionConfig(src.buildAdaptionConfig());
+    meta->setAdaptionConfig(src.testAdaptionConfig());
     meta->optimize();
 
     auto best = meta->getBestGlobalIndividual<MetaSphere>();

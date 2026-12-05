@@ -35,9 +35,21 @@ using namespace Gem::Geneva::OptimizationAlgorithms;
 
 void configure(GAdaptionConfig &cfg) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    cfg.groupInt32(0).intGauss(1., 0.8, 1., 5., 1.);
+    cfg.groupInt32(0).intGauss(
+        {.sigma = 1.,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1.,
+         .max_sigma = 5.,
+         .adaption_probability = 1.}
+    );
 #else
-    cfg.groupDouble(0).intGauss(1., 0.8, 1., 5., 1.);
+    cfg.groupDouble(0).intGauss(
+        {.sigma = 1.,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1.,
+         .max_sigma = 5.,
+         .adaption_probability = 1.}
+    );
 #endif
 }
 

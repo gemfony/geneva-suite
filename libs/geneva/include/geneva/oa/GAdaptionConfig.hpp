@@ -34,6 +34,7 @@
 
 // Standard header files go here
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <istream>
@@ -47,9 +48,11 @@
 #include <vector>
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GNumberOrAuto.hpp"
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionAuxKeys.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -150,13 +153,313 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief Refuses a value of an adaptor's settings outside [lower, upper], naming the field
+ * @param adaptor The adaptor, e.g. "gauss()" @param field The field @param value Its value
+ * @param lower The smallest value it may have @param upper The largest
+ */
+inline void checkSetting(
+    std::string_view adaptor,
+    std::string_view field,
+    double value,
+    double lower,
+    double upper
+) {
+    Gem::Common::checkThat(
+        lower <= value and value <= upper,
+        adaptor,
+        ": ",
+        field,
+        " is ",
+        value,
+        ", but must lie in [",
+        lower,
+        ", ",
+        upper,
+        "]"
+    );
+}
+
+/**
+ * @brief Refuses a step width outside its bounds, a lower bound below 0 or above the upper one,
+ * or a negative self-adaption rate
+ * @param adaptor The adaptor @param name The step width's field, e.g. "sigma"
+ * @param value Its start value @param lower Its lower bound @param upper Its upper bound
+ * @param rate Its self-adaption rate
+ */
+inline void checkStepWidth(
+    std::string_view adaptor,
+    std::string_view name,
+    double value,
+    double lower,
+    double upper,
+    GNumberOrAuto rate
+) {
+    const std::string n(name);
+    checkSetting(adaptor, "min_" + n, lower, 0., upper);
+    checkSetting(adaptor, n, value, lower, upper);
+    if(const auto number = rate.number()) {
+        checkSetting(adaptor, "sigma_" + n, *number, 0., HUGE_VAL);
+    }
+}
+
+/**
+ * @brief Refuses an adaption probability outside its bounds, bounds outside [0, 1] or inverted, or
+ * a negative self-adaption rate of it
+ * @param adaptor The adaptor @param p The probability @param min_p Its lower bound
+ * @param max_p Its upper bound @param adapt_p Its self-adaption rate
+ */
+inline void
+checkProbability(std::string_view adaptor, double p, double min_p, double max_p, double adapt_p) {
+    checkSetting(adaptor, "max_adaption_probability", max_p, 0., 1.);
+    checkSetting(adaptor, "min_adaption_probability", min_p, 0., max_p);
+    checkSetting(adaptor, "adaption_probability", p, min_p, max_p);
+    checkSetting(adaptor, "adapt_adaption_probability", adapt_p, 0., HUGE_VAL);
+}
+} // namespace Detail
+
+/******************************************************************************/
+/**
+ * @brief The numbers of a Gauss adaptor of a floating-point group, by name, each with the library
+ * default as its initializer: gauss({.sigma = 0.1, .adaption_probability = 0.5}) sets those two and leaves the
+ * others at their defaults. A sigma is a fraction of the parameter's range (the normalized
+ * coordinate, whose interval has width 1), so one number suits every group whatever its bounds. An
+ * adaption file (GAdaptionRules) gives the same fields under the same names (settings()).
+ */
+struct GaussSettings {
+    double sigma = DEFAULTSIGMA;           ///< the start sigma, a fraction of the parameter's range
+    GNumberOrAuto sigma_sigma = automatic; ///< the self-adaption rate of sigma, or automatic
+    double min_sigma = DEFAULTMINSIGMA;    ///< the lower bound of sigma (fraction of the range)
+    double max_sigma = DEFAULTMAXSIGMA;    ///< the upper bound of sigma (fraction of the range)
+    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
+    double adapt_adaption_probability =
+        0.; ///< the self-adaption rate of the adaption probability (0: fixed)
+    std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD; ///< sigma adapts every that many
+    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
+    double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
+
+    /**
+     * @brief Refuses numbers that do not fit together: a sigma that is not positive or lies outside
+     * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
+     * their bounds, negative self-adaption rates
+     * @param adaptor The adaptor, for the message: gauss() or intGauss()
+     * @throws gem_exception naming the field
+     */
+    void check(std::string_view adaptor = "gauss()") const {
+        Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
+        Detail::checkStepWidth(adaptor, "sigma", sigma, min_sigma, max_sigma, sigma_sigma);
+        Detail::checkProbability(
+            adaptor,
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
+
+    /** @brief The fields as the keys of an adaption file @return The description */
+    static auto settings() {
+        using Gem::Common::setting;
+        using S = GaussSettings;
+        return std::make_tuple(
+            setting("sigma", &S::sigma, "The start sigma, a fraction of the parameter's range"),
+            setting("sigma_sigma", &S::sigma_sigma, "The self-adaption rate of sigma, or \"auto\""),
+            setting("min_sigma", &S::min_sigma, "The lower bound of sigma"),
+            setting("max_sigma", &S::max_sigma, "The upper bound of sigma"),
+            setting(
+                "adaption_probability",
+                &S::adaption_probability,
+                "The probability that a value is changed"
+            ),
+            setting(
+                "adapt_adaption_probability",
+                &S::adapt_adaption_probability,
+                "The self-adaption rate of adaption_probability"
+            ),
+            setting("adaption_threshold", &S::adaption_threshold, "Sigma adapts every that many"),
+            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting(
+                "min_adaption_probability",
+                &S::min_adaption_probability,
+                "The lower bound of adaption_probability"
+            ),
+            setting(
+                "max_adaption_probability",
+                &S::max_adaption_probability,
+                "The upper bound of adaption_probability"
+            )
+        );
+    }
+};
+
+/**
+ * @brief The numbers of the Gauss adaptor of an int32 group (intGauss()): the fields of
+ * GaussSettings. A sigma is a fraction of the parameter's integer range; the step is drawn in
+ * double precision and rounded.
+ */
+using Int32GaussSettings = GaussSettings;
+
+/**
+ * @brief The numbers of a bi-Gauss adaptor of a floating-point group, by name, each with the library
+ * default as its initializer (see GaussSettings): two Gaussians at a distance delta. The sigmas and
+ * delta are fractions of the parameter's range.
+ */
+struct BiGaussSettings {
+    double sigma1 = DEFAULTSIGMA;                ///< the start sigma of the first Gaussian
+    GNumberOrAuto sigma_sigma1 = automatic;      ///< the self-adaption rate of sigma1, or automatic
+    double min_sigma1 = DEFAULTMINSIGMA;         ///< the lower bound of sigma1
+    double max_sigma1 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma1
+    double sigma2 = DEFAULTSIGMA;                ///< the start sigma of the second Gaussian
+    GNumberOrAuto sigma_sigma2 = automatic;      ///< the self-adaption rate of sigma2, or automatic
+    double min_sigma2 = DEFAULTMINSIGMA;         ///< the lower bound of sigma2
+    double max_sigma2 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma2
+    double delta = DEFAULTDELTA;                 ///< the start distance of the two peaks
+    GNumberOrAuto sigma_delta = automatic;       ///< the self-adaption rate of delta, or automatic
+    double min_delta = 0.;                       ///< the lower bound of delta
+    double max_delta = DEFAULTMAXSIGMA;          ///< the upper bound of delta
+    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
+    bool use_symmetric_sigmas = false;           ///< whether both Gaussians use sigma1
+    double adapt_adaption_probability =
+        0.; ///< the self-adaption rate of the adaption probability (0: fixed)
+    std::uint32_t adaption_threshold =
+        DEFAULTADAPTIONTHRESHOLD;                      ///< the sigmas adapt every that many
+    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
+    double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
+
+    /**
+     * @brief Refuses numbers that do not fit together (see GaussSettings::check()), for sigma1,
+     * sigma2 and delta alike
+     * @throws gem_exception naming the field
+     */
+    void check() const {
+        Detail::checkSetting("biGauss()", "sigma1", sigma1, DBL_MIN, HUGE_VAL);
+        Detail::checkSetting("biGauss()", "sigma2", sigma2, DBL_MIN, HUGE_VAL);
+        Detail::checkStepWidth("biGauss()", "sigma1", sigma1, min_sigma1, max_sigma1, sigma_sigma1);
+        Detail::checkStepWidth("biGauss()", "sigma2", sigma2, min_sigma2, max_sigma2, sigma_sigma2);
+        Detail::checkStepWidth("biGauss()", "delta", delta, min_delta, max_delta, sigma_delta);
+        Detail::checkProbability(
+            "biGauss()",
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
+
+    /** @brief The fields as the keys of an adaption file @return The description */
+    static auto settings() {
+        using Gem::Common::setting;
+        using S = BiGaussSettings;
+        return std::make_tuple(
+            setting("sigma1", &S::sigma1, "The start sigma of the first Gaussian"),
+            setting("sigma_sigma1", &S::sigma_sigma1, "The self-adaption rate of sigma1"),
+            setting("min_sigma1", &S::min_sigma1, "The lower bound of sigma1"),
+            setting("max_sigma1", &S::max_sigma1, "The upper bound of sigma1"),
+            setting("sigma2", &S::sigma2, "The start sigma of the second Gaussian"),
+            setting("sigma_sigma2", &S::sigma_sigma2, "The self-adaption rate of sigma2"),
+            setting("min_sigma2", &S::min_sigma2, "The lower bound of sigma2"),
+            setting("max_sigma2", &S::max_sigma2, "The upper bound of sigma2"),
+            setting("delta", &S::delta, "The start distance of the two peaks"),
+            setting("sigma_delta", &S::sigma_delta, "The self-adaption rate of delta"),
+            setting("min_delta", &S::min_delta, "The lower bound of delta"),
+            setting("max_delta", &S::max_delta, "The upper bound of delta"),
+            setting(
+                "adaption_probability",
+                &S::adaption_probability,
+                "The probability that a value is changed"
+            ),
+            setting("use_symmetric_sigmas", &S::use_symmetric_sigmas, "Both Gaussians use sigma1"),
+            setting(
+                "adapt_adaption_probability",
+                &S::adapt_adaption_probability,
+                "The self-adaption rate of adaption_probability"
+            ),
+            setting(
+                "adaption_threshold",
+                &S::adaption_threshold,
+                "The sigmas adapt every that many"
+            ),
+            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting(
+                "min_adaption_probability",
+                &S::min_adaption_probability,
+                "The lower bound of adaption_probability"
+            ),
+            setting(
+                "max_adaption_probability",
+                &S::max_adaption_probability,
+                "The upper bound of adaption_probability"
+            )
+        );
+    }
+};
+
+/**
+ * @brief The numbers of a flip adaptor of an int32 or bool group, by name, each with the library
+ * default as its initializer (see GaussSettings): flip({.adaption_probability = 0.1})
+ */
+struct FlipSettings {
+    double adaption_probability = DEFAULTFLIPADPROB; ///< the probability that a value is flipped
+    double adapt_adaption_probability =
+        0.; ///< the self-adaption rate of the adaption probability (0: fixed)
+    double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
+    double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
+    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+
+    /**
+     * @brief Refuses probabilities outside [0, 1] or outside their bounds, and a negative
+     * self-adaption rate
+     * @throws gem_exception naming the field
+     */
+    void check() const {
+        Detail::checkProbability(
+            "flip()",
+            adaption_probability,
+            min_adaption_probability,
+            max_adaption_probability,
+            adapt_adaption_probability
+        );
+    }
+
+    /** @brief The fields as the keys of an adaption file @return The description */
+    static auto settings() {
+        using Gem::Common::setting;
+        using S = FlipSettings;
+        return std::make_tuple(
+            setting(
+                "adaption_probability",
+                &S::adaption_probability,
+                "The probability that a value is flipped"
+            ),
+            setting(
+                "adapt_adaption_probability",
+                &S::adapt_adaption_probability,
+                "The self-adaption rate of adaption_probability"
+            ),
+            setting(
+                "min_adaption_probability",
+                &S::min_adaption_probability,
+                "The lower bound of adaption_probability"
+            ),
+            setting(
+                "max_adaption_probability",
+                &S::max_adaption_probability,
+                "The upper bound of adaption_probability"
+            ),
+            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER")
+        );
+    }
+};
+
+/******************************************************************************/
 /**
  * A fluent handle to one or more adaption groups of a single channel held by a GAdaptionConfig. It
- * applies an adaptor setting (Gauss / bi-Gauss / integer-Gauss / flip / mode) to every group it spans
- * -- one group for a per-index handle, many for a label handle. The setters mirror the GGenomeBuilder's
- * ParamHandle exactly, so an adaption config authored here is bit-for-bit the same configuration the
- * builder would have baked into the (soon structure-only) layout. The handle is a thin view onto the
- * config's group vector; it must not outlive the config.
+ * attaches an adaptor (Gauss / bi-Gauss / integer-Gauss / flip, each with its settings aggregate) or
+ * sets the mode of every group it spans -- one group for a per-index handle, many for a label
+ * handle. The handle is a thin view onto the config's group vector; it must not outlive the config.
  *
  * @tparam T The channel's parameter type (double, float, std::int32_t or bool)
  */
@@ -176,208 +479,91 @@ public:
     }
 
     /**
-     * @brief Attaches a Gauss adaptor to the spanned group(s) (FP channels only).
-     *
-     * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number,
-     *        which every algorithm uses as written, or OA::automatic (see resolveAutomaticRates())
-     * @param min_sigma The lower clamp for sigma during self-adaption
-     * @param max_sigma The upper clamp for sigma during self-adaption
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigma is self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
+     * @brief Attaches a Gauss adaptor to the spanned group(s) (floating-point channels only), e.g.
+     * gauss({.sigma = 0.1}); a float group takes the numbers narrowed
+     * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::gauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
-    GroupConfigHandle &gauss(
-        adfp sigma,
-        GNumberOrAuto sigma_sigma,
-        adfp min_sigma,
-        adfp max_sigma,
-        adfp ad_prob,
-        adfp adapt_ad_prob = static_cast<adfp>(0),
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        adfp min_ad_prob = static_cast<adfp>(0),
-        adfp max_ad_prob = static_cast<adfp>(1)
-    ) {
+    GroupConfigHandle &gauss(const GaussSettings &g) {
         static_assert(
             std::is_floating_point_v<T>,
             "gauss() is only available for floating point groups"
         );
-        for(GroupSpec<T> *g : groups_) {
-            g->has_gauss = true;
-            g->start_sigma = sigma;
-            g->start_ad_prob = ad_prob;
-            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
-            g->gauss.min_sigma = min_sigma;
-            g->gauss.max_sigma = max_sigma;
-            g->gauss.min_ad_prob = min_ad_prob;
-            g->gauss.max_ad_prob = max_ad_prob;
-            g->gauss.adapt_ad_prob = adapt_ad_prob;
-            g->gauss.adaption_threshold = adaption_threshold;
-            g->gauss.mode = mode;
-        }
+        g.check();
+        setGauss(g);
         return *this;
     }
 
     /**
-     * @brief Attaches a bi-gaussian adaptor to the spanned group(s) (FP channels only).
-     *
-     * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
-     * @param min_sigma1 The lower clamp for sigma1
-     * @param max_sigma1 The upper clamp for sigma1
-     * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
-     * @param min_sigma2 The lower clamp for sigma2
-     * @param max_sigma2 The upper clamp for sigma2
-     * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
-     * @param min_delta The lower clamp for delta
-     * @param max_delta The upper clamp for delta
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param use_symmetric_sigmas If true, both Gaussians share a single sigma (default false)
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigmas are self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
+     * @brief Attaches a bi-Gauss adaptor to the spanned group(s) (floating-point channels only)
+     * @param b The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::biGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
-    GroupConfigHandle &biGauss(
-        adfp sigma1,
-        GNumberOrAuto sigma_sigma1,
-        adfp min_sigma1,
-        adfp max_sigma1,
-        adfp sigma2,
-        GNumberOrAuto sigma_sigma2,
-        adfp min_sigma2,
-        adfp max_sigma2,
-        adfp delta,
-        GNumberOrAuto sigma_delta,
-        adfp min_delta,
-        adfp max_delta,
-        adfp ad_prob,
-        bool use_symmetric_sigmas = false,
-        adfp adapt_ad_prob = static_cast<adfp>(0),
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        adfp min_ad_prob = static_cast<adfp>(0),
-        adfp max_ad_prob = static_cast<adfp>(1)
-    ) {
+    GroupConfigHandle &biGauss(const BiGaussSettings &b) {
         static_assert(
             std::is_floating_point_v<T>,
             "biGauss() is only available for floating point groups"
         );
+        b.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_bigauss = true;
-            g->start_sigma1 = sigma1;
-            g->start_sigma2 = sigma2;
-            g->start_delta = delta;
-            g->start_ad_prob = ad_prob;
-            setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, sigma_sigma1);
-            setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, sigma_sigma2);
-            setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, sigma_delta);
-            g->bigauss.min_sigma1 = min_sigma1;
-            g->bigauss.max_sigma1 = max_sigma1;
-            g->bigauss.min_sigma2 = min_sigma2;
-            g->bigauss.max_sigma2 = max_sigma2;
-            g->bigauss.min_delta = min_delta;
-            g->bigauss.max_delta = max_delta;
-            g->bigauss.min_ad_prob = min_ad_prob;
-            g->bigauss.max_ad_prob = max_ad_prob;
-            g->bigauss.adapt_ad_prob = adapt_ad_prob;
-            g->bigauss.adaption_threshold = adaption_threshold;
-            g->bigauss.use_symmetric_sigmas = use_symmetric_sigmas;
-            g->bigauss.mode = mode;
+            g->start_sigma1 = static_cast<adfp>(b.sigma1);
+            g->start_sigma2 = static_cast<adfp>(b.sigma2);
+            g->start_delta = static_cast<adfp>(b.delta);
+            g->start_ad_prob = static_cast<adfp>(b.adaption_probability);
+            setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, b.sigma_sigma1);
+            setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, b.sigma_sigma2);
+            setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, b.sigma_delta);
+            g->bigauss.min_sigma1 = static_cast<adfp>(b.min_sigma1);
+            g->bigauss.max_sigma1 = static_cast<adfp>(b.max_sigma1);
+            g->bigauss.min_sigma2 = static_cast<adfp>(b.min_sigma2);
+            g->bigauss.max_sigma2 = static_cast<adfp>(b.max_sigma2);
+            g->bigauss.min_delta = static_cast<adfp>(b.min_delta);
+            g->bigauss.max_delta = static_cast<adfp>(b.max_delta);
+            g->bigauss.min_ad_prob = static_cast<adfp>(b.min_adaption_probability);
+            g->bigauss.max_ad_prob = static_cast<adfp>(b.max_adaption_probability);
+            g->bigauss.adapt_ad_prob = static_cast<adfp>(b.adapt_adaption_probability);
+            g->bigauss.adaption_threshold = b.adaption_threshold;
+            g->bigauss.use_symmetric_sigmas = b.use_symmetric_sigmas;
+            g->bigauss.mode = b.mode;
         }
         return *this;
     }
 
     /**
-     * @brief Attaches an integer Gauss adaptor to the spanned group(s) (int32 channel only).
-     *
-     * The Gaussian is drawn in double precision and cast to int32; sigma is therefore a double.
-     *
-     * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation: a number, or
-     *        OA::automatic (DEFAULTSIGMASIGMA in every algorithm and step control)
-     * @param min_sigma The lower clamp for sigma during self-adaption
-     * @param max_sigma The upper clamp for sigma during self-adaption
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigma is self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
+     * @brief Attaches an integer Gauss adaptor to the spanned group(s) (int32 channel only)
+     * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat field-assignment sweep whose parameter list deliberately mirrors GGenomeBuilder's ParamHandle::intGauss() one-for-one; splitting would just relocate the same assignment list without shrinking the mirrored interface
-    GroupConfigHandle &intGauss(
-        double sigma,
-        GNumberOrAuto sigma_sigma,
-        double min_sigma,
-        double max_sigma,
-        double ad_prob,
-        double adapt_ad_prob = 0.,
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.
-    ) {
+    GroupConfigHandle &intGauss(const Int32GaussSettings &g) {
         static_assert(
             std::is_same_v<T, std::int32_t>,
             "intGauss() is only available for int32 groups"
         );
-        for(GroupSpec<T> *g : groups_) {
-            g->has_gauss = true;
-            g->start_sigma = sigma;
-            g->start_ad_prob = ad_prob;
-            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, sigma_sigma);
-            g->gauss.min_sigma = min_sigma;
-            g->gauss.max_sigma = max_sigma;
-            g->gauss.min_ad_prob = min_ad_prob;
-            g->gauss.max_ad_prob = max_ad_prob;
-            g->gauss.adapt_ad_prob = adapt_ad_prob;
-            g->gauss.adaption_threshold = adaption_threshold;
-            g->gauss.mode = mode;
-        }
+        g.check("intGauss()");
+        setGauss(g);
         return *this;
     }
 
     /**
-     * @brief Attaches a flip adaptor to the spanned group(s) (int32 / bool channels only).
-     *
-     * @param ad_prob The probability that a given parameter is flipped
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
+     * @brief Attaches a flip adaptor to the spanned group(s) (int32 / bool channels only), e.g.
+     * flip({.adaption_probability = 0.1})
+     * @param f The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GroupConfigHandle &flip(
-        double ad_prob,
-        double adapt_ad_prob = 0.,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY
-    ) {
+    GroupConfigHandle &flip(const FlipSettings &f) {
         static_assert(
             std::is_integral_v<T>,
             "flip() is only available for integer / boolean groups"
         );
+        f.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_flip = true;
-            g->start_ad_prob = ad_prob;
-            g->flip.min_ad_prob = min_ad_prob;
-            g->flip.max_ad_prob = max_ad_prob;
-            g->flip.adapt_ad_prob = adapt_ad_prob;
-            g->flip.mode = mode;
+            g->start_ad_prob = f.adaption_probability;
+            g->flip.min_ad_prob = f.min_adaption_probability;
+            g->flip.max_ad_prob = f.max_adaption_probability;
+            g->flip.adapt_ad_prob = f.adapt_adaption_probability;
+            g->flip.mode = f.mode;
         }
         return *this;
     }
@@ -409,6 +595,26 @@ public:
 
 private:
     /**
+     * @brief Writes a (floating-point or integer) Gauss adaptor into the spanned groups
+     * @param s The numbers
+     */
+    void setGauss(const GaussSettings &s) {
+        for(GroupSpec<T> *g : groups_) {
+            g->has_gauss = true;
+            g->start_sigma = static_cast<adfp>(s.sigma);
+            g->start_ad_prob = static_cast<adfp>(s.adaption_probability);
+            setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, s.sigma_sigma);
+            g->gauss.min_sigma = static_cast<adfp>(s.min_sigma);
+            g->gauss.max_sigma = static_cast<adfp>(s.max_sigma);
+            g->gauss.min_ad_prob = static_cast<adfp>(s.min_adaption_probability);
+            g->gauss.max_ad_prob = static_cast<adfp>(s.max_adaption_probability);
+            g->gauss.adapt_ad_prob = static_cast<adfp>(s.adapt_adaption_probability);
+            g->gauss.adaption_threshold = s.adaption_threshold;
+            g->gauss.mode = s.mode;
+        }
+    }
+
+    /**
      * @brief Stores one self-adaption rate of a group: a given number as written, an automatic one
      * as the unscaled automatic rate until the algorithm resolves it (resolveAutomaticRates())
      * @param field The rate of the group's adaptor configuration
@@ -426,9 +632,9 @@ private:
 /******************************************************************************/
 /**
  * A fluent handle aggregating, by channel, every group that carries one interned label. It forwards an
- * adaptor setting to the groups of the channels for which that setting is valid (gauss / biGauss → the
- * FP groups; intGauss → the int32 groups; flip → the int32 + bool groups; adaptionMode → all). A label
- * usually tags a single channel (e.g. "position" → the FP cx/cy groups), but the aggregation is general.
+ * adaptor to the groups of the channels for which it is valid (gauss / biGauss → the FP groups;
+ * intGauss → the int32 groups; flip → the int32 + bool groups; adaptionMode → all). A label usually
+ * tags a single channel (e.g. "position" → the FP cx/cy groups), but the aggregation is general.
  */
 class GLabelConfigHandle {
 public:
@@ -454,230 +660,41 @@ public:
     }
 
     /**
-     * @brief Applies a Gauss adaptor to the labelled FP groups (passed in double width; the float groups are narrowed).
-     *
-     * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
-     *        OA::automatic)
-     * @param min_sigma The lower clamp for sigma during self-adaption
-     * @param max_sigma The upper clamp for sigma during self-adaption
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigma is self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
-     * @return A reference to this handle, for fluent chaining
+     * @brief Applies a Gauss adaptor to the labelled floating-point groups
+     * @param g The numbers @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::gauss() one-for-one; splitting would just relocate the same forwarding list
-    GLabelConfigHandle &gauss(
-        double sigma,
-        GNumberOrAuto sigma_sigma,
-        double min_sigma,
-        double max_sigma,
-        double ad_prob,
-        double adapt_ad_prob = 0.,
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.
-    ) {
-        if(d_.size() > 0) {
-            d_.gauss(
-                sigma,
-                sigma_sigma,
-                min_sigma,
-                max_sigma,
-                ad_prob,
-                adapt_ad_prob,
-                adaption_threshold,
-                mode,
-                min_ad_prob,
-                max_ad_prob
-            );
-        }
-        if(f_.size() > 0) {
-            f_.gauss(
-                static_cast<float>(sigma),
-                sigma_sigma,
-                static_cast<float>(min_sigma),
-                static_cast<float>(max_sigma),
-                static_cast<float>(ad_prob),
-                static_cast<float>(adapt_ad_prob),
-                adaption_threshold,
-                mode,
-                static_cast<float>(min_ad_prob),
-                static_cast<float>(max_ad_prob)
-            );
-        }
+    GLabelConfigHandle &gauss(const GaussSettings &g) {
+        d_.gauss(g);
+        f_.gauss(g);
         return *this;
     }
 
     /**
-     * @brief Applies a bi-Gauss adaptor to the labelled floating-point (double + float) groups,
-     * mirroring the per-index handle's biGauss() so a labelled bi-Gauss group is authorable by name.
-     *
-     * @param sigma1 The initial step width of the first Gaussian
-     * @param sigma_sigma1 The self-adaption strength applied to sigma1 (a number, or OA::automatic)
-     * @param min_sigma1 The lower clamp for sigma1
-     * @param max_sigma1 The upper clamp for sigma1
-     * @param sigma2 The initial step width of the second Gaussian
-     * @param sigma_sigma2 The self-adaption strength applied to sigma2 (a number, or OA::automatic)
-     * @param min_sigma2 The lower clamp for sigma2
-     * @param max_sigma2 The upper clamp for sigma2
-     * @param delta The initial distance between the two Gaussian peaks
-     * @param sigma_delta The self-adaption strength applied to delta (a number, or OA::automatic)
-     * @param min_delta The lower clamp for delta
-     * @param max_delta The upper clamp for delta
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param use_symmetric_sigmas If true, both Gaussians share a single sigma (default false)
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigmas are self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
-     * @return A reference to this handle, for fluent chaining
+     * @brief Applies a bi-Gauss adaptor to the labelled floating-point groups
+     * @param b The numbers @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep over the labelled FP channels (double + float), whose parameter list mirrors GroupConfigHandle::biGauss() one-for-one; splitting would just relocate the same forwarding list
-    GLabelConfigHandle &biGauss(
-        double sigma1,
-        GNumberOrAuto sigma_sigma1,
-        double min_sigma1,
-        double max_sigma1,
-        double sigma2,
-        GNumberOrAuto sigma_sigma2,
-        double min_sigma2,
-        double max_sigma2,
-        double delta,
-        GNumberOrAuto sigma_delta,
-        double min_delta,
-        double max_delta,
-        double ad_prob,
-        bool use_symmetric_sigmas = false,
-        double adapt_ad_prob = 0.,
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.
-    ) {
-        if(d_.size() > 0) {
-            d_.biGauss(
-                sigma1,
-                sigma_sigma1,
-                min_sigma1,
-                max_sigma1,
-                sigma2,
-                sigma_sigma2,
-                min_sigma2,
-                max_sigma2,
-                delta,
-                sigma_delta,
-                min_delta,
-                max_delta,
-                ad_prob,
-                use_symmetric_sigmas,
-                adapt_ad_prob,
-                adaption_threshold,
-                mode,
-                min_ad_prob,
-                max_ad_prob
-            );
-        }
-        if(f_.size() > 0) {
-            f_.biGauss(
-                static_cast<float>(sigma1),
-                sigma_sigma1,
-                static_cast<float>(min_sigma1),
-                static_cast<float>(max_sigma1),
-                static_cast<float>(sigma2),
-                sigma_sigma2,
-                static_cast<float>(min_sigma2),
-                static_cast<float>(max_sigma2),
-                static_cast<float>(delta),
-                sigma_delta,
-                static_cast<float>(min_delta),
-                static_cast<float>(max_delta),
-                static_cast<float>(ad_prob),
-                use_symmetric_sigmas,
-                static_cast<float>(adapt_ad_prob),
-                adaption_threshold,
-                mode,
-                static_cast<float>(min_ad_prob),
-                static_cast<float>(max_ad_prob)
-            );
-        }
+    GLabelConfigHandle &biGauss(const BiGaussSettings &b) {
+        d_.biGauss(b);
+        f_.biGauss(b);
         return *this;
     }
 
     /**
-     * @brief Applies an integer Gauss adaptor to the labelled int32 groups.
-     *
-     * @param sigma The initial step width (standard deviation) of the Gaussian
-     * @param sigma_sigma The self-adaption strength applied to sigma each generation (a number, or
-     *        OA::automatic)
-     * @param min_sigma The lower clamp for sigma during self-adaption
-     * @param max_sigma The upper clamp for sigma during self-adaption
-     * @param ad_prob The probability that a given parameter is adapted
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param adaption_threshold The number of calls after which sigma is self-adapted (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
-     * @return A reference to this handle, for fluent chaining
+     * @brief Applies an integer Gauss adaptor to the labelled int32 groups
+     * @param g The numbers @return A reference to this handle, for fluent chaining
      */
-    // NOLINTNEXTLINE(readability-function-size) -- flat forwarding sweep to the labelled int32 channel, whose parameter list mirrors GroupConfigHandle::intGauss() one-for-one; splitting would just relocate the same forwarding list
-    GLabelConfigHandle &intGauss(
-        double sigma,
-        GNumberOrAuto sigma_sigma,
-        double min_sigma,
-        double max_sigma,
-        double ad_prob,
-        double adapt_ad_prob = 0.,
-        std::uint32_t adaption_threshold = 1,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.
-    ) {
-        if(i_.size() > 0) {
-            i_.intGauss(
-                sigma,
-                sigma_sigma,
-                min_sigma,
-                max_sigma,
-                ad_prob,
-                adapt_ad_prob,
-                adaption_threshold,
-                mode,
-                min_ad_prob,
-                max_ad_prob
-            );
-        }
+    GLabelConfigHandle &intGauss(const Int32GaussSettings &g) {
+        i_.intGauss(g);
         return *this;
     }
 
     /**
-     * @brief Applies a flip adaptor to the labelled int32 + bool groups.
-     *
-     * @param ad_prob The probability that a given parameter is flipped
-     * @param adapt_ad_prob The self-adaption strength applied to ad_prob (default 0, i.e. fixed)
-     * @param min_ad_prob The lower clamp for ad_prob during self-adaption (default 0)
-     * @param max_ad_prob The upper clamp for ad_prob during self-adaption (default 1)
-     * @param mode The adaption mode (default WITHPROBABILITY)
-     * @return A reference to this handle, for fluent chaining
+     * @brief Applies a flip adaptor to the labelled int32 + bool groups
+     * @param f The numbers @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &flip(
-        double ad_prob,
-        double adapt_ad_prob = 0.,
-        double min_ad_prob = 0.,
-        double max_ad_prob = 1.,
-        adaptionMode mode = adaptionMode::WITHPROBABILITY
-    ) {
-        if(i_.size() > 0) {
-            i_.flip(ad_prob, adapt_ad_prob, min_ad_prob, max_ad_prob, mode);
-        }
-        if(b_.size() > 0) {
-            b_.flip(ad_prob, adapt_ad_prob, min_ad_prob, max_ad_prob, mode);
-        }
+    GLabelConfigHandle &flip(const FlipSettings &f) {
+        i_.flip(f);
+        b_.flip(f);
         return *this;
     }
 
@@ -688,18 +705,10 @@ public:
      * @return A reference to this handle, for fluent chaining
      */
     GLabelConfigHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
-        if(d_.size() > 0) {
-            d_.adaptionMode(mode);
-        }
-        if(f_.size() > 0) {
-            f_.adaptionMode(mode);
-        }
-        if(i_.size() > 0) {
-            i_.adaptionMode(mode);
-        }
-        if(b_.size() > 0) {
-            b_.adaptionMode(mode);
-        }
+        d_.adaptionMode(mode);
+        f_.adaptionMode(mode);
+        i_.adaptionMode(mode);
+        b_.adaptionMode(mode);
         return *this;
     }
 
@@ -767,6 +776,11 @@ public:
     GAdaptionConfig &operator=(GAdaptionConfig &&) = default;
     /** @brief The virtual destructor. */
     virtual ~GAdaptionConfig() = default;
+    /**
+     * @brief Field-wise equality: the groups of every channel, the labels and the two numbers
+     * @return Whether both configurations are equal
+     */
+    bool operator==(const GAdaptionConfig &) const = default;
 
     /***************************************************************************/
     // Authoring -- per channel + index (throws on an out-of-range index).

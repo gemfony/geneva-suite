@@ -154,7 +154,13 @@ public:
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.5, 0.8, 1e-3, 2., 1.);
+            cfg->groupDouble(i).gauss(
+                {.sigma = 0.5,
+                 .sigma_sigma = 0.8,
+                 .min_sigma = 1e-3,
+                 .max_sigma = 2.,
+                 .adaption_probability = 1.}
+            );
         }
         return cfg;
     }
@@ -234,7 +240,6 @@ public:
         std::size_t par_dim = 5;
         double min = -10.;
         double max = 10.;
-        double sigma = 0.5;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -245,8 +250,7 @@ public:
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
                 setting("min", &Config::min, "Lower bound"),
-                setting("max", &Config::max, "Upper bound"),
-                setting("sigma", &Config::sigma, "Gauss sigma")
+                setting("max", &Config::max, "Upper bound")
             );
         }
     };
@@ -259,19 +263,6 @@ public:
             Genome::Bounds{c.min, c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
-    }
-
-    /**
-     * @brief Optional hook: the OA-owned Gauss adaption config for a genome this individual produces.
-     * Exercised through GIndividualFactory::getAdaptionConfig().
-     */
-    static std::shared_ptr<OA::GAdaptionConfig>
-    buildAdaptionConfig(const Gem::Geneva::Genome::GGenome &sample, const Config &c) {
-        auto cfg = OA::makeAdaptionConfig(sample);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(c.sigma, 0.8, 1e-3, 2., 1.);
-        }
-        return cfg;
     }
 
 protected:
@@ -320,7 +311,13 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     Sphere ind;
     ind.setGenome(g);
     auto const cfg = OA::makeAdaptionConfig(ind);
-    cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+    cfg->groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
     const GroupSpec<double> &cgrp = cfg->doubleGroups()[0];
     CHECK(cgrp.has_gauss);
     CHECK(cgrp.start_sigma == 0.5);
@@ -1484,9 +1481,23 @@ public:
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).biGauss(0.5, 0.8, 1e-3, 2., 0.5, 0.8, 1e-3, 2., 0.5, 0.8, 0., 2., 1.);
-        cfg->groupInt32(0).flip(1.0);
-        cfg->groupBool(0).flip(1.0);
+        cfg->groupDouble(0).biGauss(
+            {.sigma1 = 0.5,
+             .sigma_sigma1 = 0.8,
+             .min_sigma1 = 1e-3,
+             .max_sigma1 = 2.,
+             .sigma2 = 0.5,
+             .sigma_sigma2 = 0.8,
+             .min_sigma2 = 1e-3,
+             .max_sigma2 = 2.,
+             .delta = 0.5,
+             .sigma_delta = 0.8,
+             .min_delta = 0.,
+             .max_delta = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(0).flip({.adaption_probability = 1.0});
+        cfg->groupBool(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -1520,10 +1531,28 @@ public:
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
     std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(1).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(2).intGauss(0.2, 0.8, 1e-3, 2., 1.);
-        cfg->groupInt32(3).flip(1.0);
+        cfg->groupInt32(0).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(1).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(2).intGauss(
+            {.sigma = 0.2,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        cfg->groupInt32(3).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -1831,31 +1860,6 @@ TEST_CASE(
     auto const v1_after = inds[1]->parameterValues<double>();
     CHECK(v0_after != v0_before); // inds[0] changed
     CHECK(v1_after == v1_before); // inds[1] untouched -> independent value storage
-
-    Fs::remove(cfg);
-}
-
-/******************************************************************************/
-TEST_CASE(
-    "GIndividualFactory::getAdaptionConfig delegates to buildAdaptionConfig",
-    "[flat][factory]"
-) {
-    // The factory's getAdaptionConfig() forwards to the individual's optional buildAdaptionConfig hook
-    // and returns the OA-owned config matching the produced genome (used with registerAdaptionConfig).
-    namespace Fs = std::filesystem;
-    const Fs::path base = Gem::Common::Testing::processScratchPath("geneva_flat_factory_tests");
-    Fs::create_directories(base);
-    const Fs::path cfg = base / "FactorySphereAdaption.json";
-
-    GIndividualFactory<FactorySphere> f(cfg);
-    f.writeConfigFile("FactorySphere adaption-config test");
-
-    auto sample = f.get_as<FactorySphere>();
-    REQUIRE(sample);
-
-    auto ac = f.getAdaptionConfig(*sample);
-    REQUIRE(ac);                           // the hook is present -> a real config (not null)
-    CHECK(ac->doubleGroups().size() == 1); // one double group, matching the par_dim==5 genome
 
     Fs::remove(cfg);
 }

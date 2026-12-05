@@ -359,7 +359,7 @@ FUNCTION(gip_lane_quickstart)
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${ROOT}/quickstart-installed/bin/GStarter" --help)
 	# The quickstart's module, run by the installed generic optimizer from a directory of its own
-	# (it writes ./config there), for two iterations.
+	# (it writes ./config there), for two iterations, with the adaption file the quickstart ships.
 	SET(_qs_run "${ROOT}/quickstart-module-run")
 	FILE(WRITE "${_qs_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iterations\": { \"value\": 2 } }\n")
 	gip_run("run the quickstart's module with the installed geneva-optimize" "${ROOT}/quickstart-module.log"
@@ -367,7 +367,13 @@ FUNCTION(gip_lane_quickstart)
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${GIP_PREFIX}/${BINDIR}/geneva-optimize"
 		--individual "${ROOT}/quickstart-installed/lib/libGStarterIndividual.so"
-		-a ea)
+		-a "ea(adaption=${_qs_src}/GStarterAdaption.json)")
+	FILE(READ "${ROOT}/quickstart-module.log" _out)
+	FILE(READ "${ROOT}/quickstart-module.log.err" _err)
+	STRING(APPEND _out "${_err}")
+	IF(NOT _out MATCHES "the adaption configuration comes from the adaption file")
+		MESSAGE(FATAL_ERROR "The quickstart's run did not take its adaption file:\n${_out}")
+	ENDIF()
 ENDFUNCTION()
 
 # 3c. The installed programs and the modules shipped with Geneva: geneva-optimize lies in

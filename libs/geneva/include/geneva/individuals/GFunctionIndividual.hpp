@@ -55,10 +55,6 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactory.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -325,22 +321,6 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::parameterT
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
-// A number of default settings for the factory
-constexpr double GFI_DEF_ADPROB = 1.0;
-constexpr double GFI_DEF_ADAPTADPROB = 0.1;
-constexpr double GFI_DEF_MINADPROB = 0.05;
-constexpr double GFI_DEF_MAXADPROB = 1.;
-constexpr std::uint32_t GFI_DEF_ADAPTIONTHRESHOLD = 1;
-constexpr bool GFI_DEF_USEBIGAUSSIAN = false;
-constexpr double GFI_DEF_SIGMA1 = 0.025;
-constexpr double GFI_DEF_MINSIGMA1 = 0.001;
-constexpr double GFI_DEF_MAXSIGMA1 = 1;
-constexpr double GFI_DEF_SIGMA2 = 0.025;
-constexpr double GFI_DEF_MINSIGMA2 = 0.001;
-constexpr double GFI_DEF_MAXSIGMA2 = 1;
-constexpr double GFI_DEF_DELTA = 0.05;
-constexpr double GFI_DEF_MINDELTA = 0.001;
-constexpr double GFI_DEF_MAXDELTA = 1.;
 constexpr std::size_t GFI_DEF_PARDIM = 2;
 constexpr double GFI_DEF_MINVAR = -10.;
 constexpr double GFI_DEF_MAXVAR = 10.;
@@ -563,29 +543,12 @@ public:
     // GIndividualFactory<GFunctionIndividual> hooks. GFunctionIndividual is a
     // config-driven flat individual: it supplies the static hooks the generic factory needs --
     // Config::settings() (the configurable values), buildGenome (the genome structure for the five
-    // parameter-type modes), buildAdaptionConfig (the OA-owned Gauss / bi-Gauss adaption config) and
-    // applyConfig (the demo function, a per-object non-genome setting).
+    // parameter-type modes) and applyConfig (the demo function, a per-object non-genome setting).
+    // How the parameters change is the adapting algorithm's: the adaption file
+    // GFunctionIndividual.json of Geneva's adaption directory carries the numbers tuned for it.
 
     /** @brief The configurable values parsed from the config file. */
     struct Config {
-        double ad_prob = GFI_DEF_ADPROB;
-        double adapt_ad_prob = GFI_DEF_ADAPTADPROB;
-        double min_ad_prob = GFI_DEF_MINADPROB;
-        double max_ad_prob = GFI_DEF_MAXADPROB;
-        std::uint32_t adaption_threshold = GFI_DEF_ADAPTIONTHRESHOLD;
-        bool use_bi_gaussian = GFI_DEF_USEBIGAUSSIAN;
-        double sigma1 = GFI_DEF_SIGMA1;
-        Gem::Common::GNumberOrAuto sigma_sigma1 = Gem::Common::automatic;
-        double min_sigma1 = GFI_DEF_MINSIGMA1;
-        double max_sigma1 = GFI_DEF_MAXSIGMA1;
-        double sigma2 = GFI_DEF_SIGMA2;
-        Gem::Common::GNumberOrAuto sigma_sigma2 = Gem::Common::automatic;
-        double min_sigma2 = GFI_DEF_MINSIGMA2;
-        double max_sigma2 = GFI_DEF_MAXSIGMA2;
-        double delta = GFI_DEF_DELTA;
-        Gem::Common::GNumberOrAuto sigma_delta = Gem::Common::automatic;
-        double min_delta = GFI_DEF_MINDELTA;
-        double max_delta = GFI_DEF_MAXDELTA;
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
@@ -600,85 +563,6 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaption of values in evolutionary algorithms"
-                ),
-                setting(
-                    "adapt_ad_prob",
-                    &Config::adapt_ad_prob,
-                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
-                    "feature"
-                ),
-                setting(
-                    "min_ad_prob",
-                    &Config::min_ad_prob,
-                    "The lower allowed boundary for ad_prob-variation"
-                ),
-                setting(
-                    "max_ad_prob",
-                    &Config::max_ad_prob,
-                    "The upper allowed boundary for ad_prob-variation"
-                ),
-                setting(
-                    "adaption_threshold",
-                    &Config::adaption_threshold,
-                    "The number of successful calls to an adaptor after which adaption\n"
-                    "of mutation parameters takes place (e.g sigma-variation in gauss mutation)"
-                ),
-                setting(
-                    "use_bi_gaussian",
-                    &Config::use_bi_gaussian,
-                    "Whether to use a double gaussion for the adaption of parmeters in ES"
-                ),
-                setting(
-                    "sigma1",
-                    &Config::sigma1,
-                    "The sigma for gauss-adaption in ES\n(or the sigma of the left peak of a "
-                    "double "
-                    "gaussian)"
-                ),
-                setting(
-                    "sigma_sigma1",
-                    &Config::sigma_sigma1,
-                    "The self-adaption rate of sigma1: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1"),
-                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1"),
-                setting(
-                    "sigma2",
-                    &Config::sigma2,
-                    "The sigma of the right peak of a double gaussian (if any)"
-                ),
-                setting(
-                    "sigma_sigma2",
-                    &Config::sigma_sigma2,
-                    "The self-adaption rate of sigma2: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2"),
-                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2"),
-                setting(
-                    "delta",
-                    &Config::delta,
-                    "The start distance between both peaks used for bi-gaussian mutations in ES"
-                ),
-                setting(
-                    "sigma_delta",
-                    &Config::sigma_delta,
-                    "The self-adaption rate of delta: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta"),
-                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta"),
                 setting(
                     "par_dim",
                     &Config::par_dim,
@@ -719,11 +603,6 @@ public:
      * @brief Builds the flat genome's structure for the configured parameter-type mode.
      */
     static Genome::GenomeData buildGenome(const Config &c);
-    /**
-     * @brief The OA-owned adaption config: every double group gets the configured Gauss / bi-Gauss adaptor.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
      */
@@ -785,8 +664,8 @@ std::ostream &operator<<(
 /**
  * A factory for GFunctionIndividual objects: an alias for the generic, config-driven
  * GIndividualFactory, for which GFunctionIndividual supplies Config::settings() and the static
- * buildGenome / buildAdaptionConfig / applyConfig hooks. Call sites use ctor(path), get()/get_as<>(),
- * getAdaptionConfig(), registerContentCreator() and serialization via GMetaOptimizer.
+ * buildGenome / applyConfig hooks. Call sites use ctor(path), get()/get_as<>(),
+ * registerContentCreator() and serialization via GMetaOptimizer.
  */
 using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GFunctionIndividual>;
 

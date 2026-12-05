@@ -60,30 +60,10 @@
 #include "geneva/genome/GIndividualFactory.hpp"
 #include "hap/GRandomT.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
-// A number of default settings for the factory
-constexpr double GEEI_DEF_ADPROB = 1.0;
-constexpr double GEEI_DEF_ADAPTADPROB = 0.1;
-constexpr double GEEI_DEF_MINADPROB = 0.05;
 
-constexpr double GEEI_DEF_MAXADPROB = 1.;
-constexpr std::uint32_t GEEI_DEF_ADAPTIONTHRESHOLD = 1;
-constexpr bool GEEI_DEF_USEBIGAUSSIAN = false;
-constexpr double GEEI_DEF_SIGMA1 = 0.025;
-constexpr double GEEI_DEF_MINSIGMA1 = 0.001;
-constexpr double GEEI_DEF_MAXSIGMA1 = 1;
-constexpr double GEEI_DEF_SIGMA2 = 0.025;
-constexpr double GEEI_DEF_MINSIGMA2 = 0.001;
-constexpr double GEEI_DEF_MAXSIGMA2 = 1;
-constexpr double GEEI_DEF_DELTA = 0.2;
-constexpr double GEEI_DEF_MINDELTA = 0.001;
-constexpr double GEEI_DEF_MAXDELTA = 1.;
 constexpr std::size_t GEEI_DEF_PARDIM = 2;
 constexpr double GEEI_DEF_MINVAR = -10.;
 constexpr double GEEI_DEF_MAXVAR = 10.;
@@ -235,24 +215,6 @@ public:
      * applyConfig() can hand them to each produced individual.
      */
     struct Config {
-        double ad_prob = GEEI_DEF_ADPROB;
-        double adapt_ad_prob = GEEI_DEF_ADAPTADPROB;
-        double min_ad_prob = GEEI_DEF_MINADPROB;
-        double max_ad_prob = GEEI_DEF_MAXADPROB;
-        std::uint32_t adaption_threshold = GEEI_DEF_ADAPTIONTHRESHOLD;
-        bool use_bi_gaussian = GEEI_DEF_USEBIGAUSSIAN;
-        double sigma1 = GEEI_DEF_SIGMA1;
-        Gem::Common::GNumberOrAuto sigma_sigma1 = Gem::Common::automatic;
-        double min_sigma1 = GEEI_DEF_MINSIGMA1;
-        double max_sigma1 = GEEI_DEF_MAXSIGMA1;
-        double sigma2 = GEEI_DEF_SIGMA2;
-        Gem::Common::GNumberOrAuto sigma_sigma2 = Gem::Common::automatic;
-        double min_sigma2 = GEEI_DEF_MINSIGMA2;
-        double max_sigma2 = GEEI_DEF_MAXSIGMA2;
-        double delta = GEEI_DEF_DELTA;
-        Gem::Common::GNumberOrAuto sigma_delta = Gem::Common::automatic;
-        double min_delta = GEEI_DEF_MINDELTA;
-        double max_delta = GEEI_DEF_MAXDELTA;
         std::string program_name = GEEI_DEF_PROGNAME;
         std::optional<std::string> custom_options; ///< null: no custom options
         std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
@@ -272,83 +234,6 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaption of values in evolutionary algorithms"
-                ),
-                setting(
-                    "adapt_ad_prob",
-                    &Config::adapt_ad_prob,
-                    "Determines the rate of adaption of ad_prob. Set to 0, if you do not need this "
-                    "feature"
-                ),
-                setting(
-                    "min_ad_prob",
-                    &Config::min_ad_prob,
-                    "The lower allowed boundary for ad_prob-variation"
-                ),
-                setting(
-                    "max_ad_prob",
-                    &Config::max_ad_prob,
-                    "The upper allowed boundary for ad_prob-variation"
-                ),
-                setting(
-                    "adaption_threshold",
-                    &Config::adaption_threshold,
-                    "The number of calls to an adaptor after which adaption takes place"
-                ),
-                setting(
-                    "use_bi_gaussian",
-                    &Config::use_bi_gaussian,
-                    "Whether to use a double gaussion for the adaption of parmeters in ES"
-                ),
-                setting(
-                    "sigma1",
-                    &Config::sigma1,
-                    "The sigma for gauss-adaption in ES\n"
-                    "(or the sigma of the left peak of a double gaussian)"
-                ),
-                setting(
-                    "sigma_sigma1",
-                    &Config::sigma_sigma1,
-                    "The self-adaption rate of sigma1: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma1", &Config::min_sigma1, "The minimum value of sigma1"),
-                setting("max_sigma1", &Config::max_sigma1, "The maximum value of sigma1"),
-                setting(
-                    "sigma2",
-                    &Config::sigma2,
-                    "The sigma of the right peak of a double gaussian (if any)"
-                ),
-                setting(
-                    "sigma_sigma2",
-                    &Config::sigma_sigma2,
-                    "The self-adaption rate of sigma2: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma2", &Config::min_sigma2, "The minimum value of sigma2"),
-                setting("max_sigma2", &Config::max_sigma2, "The maximum value of sigma2"),
-                setting(
-                    "delta",
-                    &Config::delta,
-                    "The start distance between both peaks used for bi-gaussian mutations in ES"
-                ),
-                setting(
-                    "sigma_delta",
-                    &Config::sigma_delta,
-                    "The self-adaption rate of delta: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run\n(the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_delta", &Config::min_delta, "The minimum allowed value of delta"),
-                setting("max_delta", &Config::max_delta, "The maximum allowed value of delta"),
                 setting(
                     "program_name",
                     &Config::program_name,
@@ -395,11 +280,6 @@ public:
      *  also records the discovered run_id / n_results_expected back into @p c.
      */
     static Genome::GenomeData buildGenome(Config &c);
-    /**
-     * @brief The OA-owned adaption config: the configured Gauss/bi-Gauss adaptor on every ACTIVE group
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /**
      * @brief Per-object post-config hook: applies the external-program parameters + discovered metadata
      */
@@ -450,8 +330,8 @@ private:
 /**
  * A factory for GExternalEvaluatorIndividual objects: an alias for the generic, config-driven
  * GIndividualFactory, for which GExternalEvaluatorIndividual supplies Config::settings() and the static
- * buildGenome / buildAdaptionConfig / applyConfig / finalize hooks (plus the static archive() helper).
- * Call sites use ctor(path), get_as<>(), getAdaptionConfig() and registerContentCreator().
+ * buildGenome / applyConfig / finalize hooks (plus the static archive() helper).
+ * Call sites use ctor(path), get_as<>() and registerContentCreator().
  */
 using GExternalEvaluatorIndividualFactory =
     Gem::Geneva::Genome::GIndividualFactory<GExternalEvaluatorIndividual>;

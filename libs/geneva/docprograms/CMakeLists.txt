@@ -51,6 +51,8 @@ SET ( _GENEVA_DOCPROGRAM_LIBS
 	${Boost_LIBRARIES} )
 
 
+# The adaption file shipped for GFunctionIndividual, which two of the programs read beside them
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/docprograms/geneva )
 FOREACH ( _dp ${_GENEVA_DOCPROGRAMS} )
 	ADD_EXECUTABLE ( geneva_${_dp} ${_dp}.cpp )
 	TARGET_LINK_LIBRARIES ( geneva_${_dp} ${_GENEVA_DOCPROGRAM_LIBS} )

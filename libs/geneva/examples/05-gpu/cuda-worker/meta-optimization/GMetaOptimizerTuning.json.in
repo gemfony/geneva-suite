@@ -35,33 +35,34 @@
             "step_control": "SELF_ADAPT"
         }
     },
-    // The floors (min_ad_prob, min_sigma) lie below the starts they bound, so that no candidate is
-    // refused by GImageIndividual (ad_prob >= min_ad_prob). The adaption rates of the step widths
-    // (sigma_sigma, loc_sigma_sigma) are searched as given numbers, which both self-adaptive step
+    // The knobs of the adaption file name its keys, labels/<label>/<field>. The floors
+    // (min_adaption_probability, min_sigma) lie below the starts they bound, so that no start lies
+    // below its floor. The adaption rates of the step widths (sigma_sigma of "main" and of "loc")
+    // are searched as given numbers, which both self-adaptive step
     // controls use as written; step_control is fixed above so that no sub-run depends on the EA's
     // default or on a stale GEvolutionaryAlgorithm.json (ONE_FIFTH or CSA would not use the rates).
     "knobs": [
-        { "file": "GImageIndividual.json", "key": "ad_prob", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/main/adaption_probability", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.025, "init": 0.003 },
-        { "file": "GImageIndividual.json", "key": "min_ad_prob", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/main/min_adaption_probability", "type": "double", "scale": "log",
           "lower": 0.00002, "upper": 0.0005, "init": 0.0005 },
-        { "file": "GImageIndividual.json", "key": "adapt_ad_prob", "type": "double",
+        { "file": "GImageAdaption.json", "key": "labels/main/adapt_adaption_probability", "type": "double",
           "lower": 0.0, "upper": 0.5, "init": 0.1 },
-        { "file": "GImageIndividual.json", "key": "loc_ad_prob", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/loc/adaption_probability", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.033, "init": 0.003 },
-        { "file": "GImageIndividual.json", "key": "loc_min_ad_prob", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/loc/min_adaption_probability", "type": "double", "scale": "log",
           "lower": 0.00002, "upper": 0.0005, "init": 0.0005 },
-        { "file": "GImageIndividual.json", "key": "sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/main/sigma", "type": "double", "scale": "log",
           "lower": 0.005, "upper": 0.2, "init": 0.05 },
-        { "file": "GImageIndividual.json", "key": "min_sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/main/min_sigma", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.005, "init": 0.002 },
-        { "file": "GImageIndividual.json", "key": "loc_sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/loc/sigma", "type": "double", "scale": "log",
           "lower": 0.005, "upper": 0.3, "init": 0.05 },
-        { "file": "GImageIndividual.json", "key": "loc_min_sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/loc/min_sigma", "type": "double", "scale": "log",
           "lower": 0.0005, "upper": 0.005, "init": 0.002 },
-        { "file": "GImageIndividual.json", "key": "sigma_sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/main/sigma_sigma", "type": "double", "scale": "log",
           "lower": 0.02, "upper": 1.0, "init": 0.1 },
-        { "file": "GImageIndividual.json", "key": "loc_sigma_sigma", "type": "double", "scale": "log",
+        { "file": "GImageAdaption.json", "key": "labels/loc/sigma_sigma", "type": "double", "scale": "log",
           "lower": 0.02, "upper": 1.0, "init": 0.1 },
         { "file": "GEvolutionaryAlgorithm.json", "key": "population/n_parents", "type": "int",
           "lower": 1, "upper": 8, "init": 2 },

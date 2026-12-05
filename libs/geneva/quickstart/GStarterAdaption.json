@@ -1,0 +1,17 @@
+// The adaption file of GStarterIndividual: how an adapting algorithm (EA, SA) changes the parameters.
+// It belongs to the algorithm, not to the problem, and is given with the algorithm, e.g.
+//   ./GStarter -a "ea(adaption=../GStarterAdaption.json)"
+// Every double parameter gets a Gauss adaptor with these numbers; a key left out takes the library
+// default. "labels" would give the parameters of one label numbers of their own.
+{
+  "defaults": {
+    "double": {
+      "adaptor": { "value": "gauss" },
+      "sigma": { "value": 0.025 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 1.0 },
+      "adaption_probability": { "value": 1.0 }
+    }
+  }
+}

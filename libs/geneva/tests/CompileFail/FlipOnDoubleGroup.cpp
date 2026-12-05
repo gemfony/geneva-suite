@@ -35,9 +35,9 @@ using namespace Gem::Geneva::OptimizationAlgorithms;
 
 void configure(GAdaptionConfig &cfg) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    cfg.groupBool(0).flip(0.1);
+    cfg.groupBool(0).flip({.adaption_probability = 0.1});
 #else
-    cfg.groupDouble(0).flip(0.1);
+    cfg.groupDouble(0).flip({.adaption_probability = 0.1});
 #endif
 }
 

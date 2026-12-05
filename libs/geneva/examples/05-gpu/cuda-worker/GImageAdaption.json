@@ -1,0 +1,32 @@
+// The adaption file of the Mona Lisa: how the evolutionary algorithm changes the triangles. The
+// centres of the circles (label "loc") and everything else (label "main") get Gauss adaptors of
+// their own; the frozen alpha and background groups carry "main" too but are never adapted. The
+// numbers are those the meta-optimization of this example found best (README,
+// "Meta-optimization"), rounded to two significant digits: candidates within the spread of the runs
+// differ in the second digit already. The upper bounds and the adapt_adaption_probability of "loc"
+// were not searched. GOptimizer.json names this file for the EA (the key algorithms); the build
+// places it in config/, and the meta-optimization's sub-runs search its numbers there.
+{
+  "labels": {
+    "main": {
+      "sigma": { "value": 0.11 },
+      "sigma_sigma": { "value": 0.074 },
+      "min_sigma": { "value": 0.0025 },
+      "max_sigma": { "value": 0.2 },
+      "adaption_probability": { "value": 0.0041 },
+      "adapt_adaption_probability": { "value": 0.018 },
+      "min_adaption_probability": { "value": 0.00041 },
+      "max_adaption_probability": { "value": 0.2 }
+    },
+    "loc": {
+      "sigma": { "value": 0.015 },
+      "sigma_sigma": { "value": 0.096 },
+      "min_sigma": { "value": 0.0025 },
+      "max_sigma": { "value": 0.4 },
+      "adaption_probability": { "value": 0.0017 },
+      "adapt_adaption_probability": { "value": 0.1 },
+      "min_adaption_probability": { "value": 0.00043 },
+      "max_adaption_probability": { "value": 0.3 }
+    }
+  }
+}

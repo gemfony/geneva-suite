@@ -64,9 +64,9 @@ int main(int argc, char **argv) {
         // any necessary initial work.
         auto const gsif_ptr = std::make_shared<GStarterIndividualFactory>(GSTARTERINDIVIDUALCONFIGFILE);
 
-        // Add a content creator so GOptimizer can generate its own individuals if necessary. The
-        // adapting algorithms (EA / SA) take the Gauss adaptor the factory authors from the
-        // configuration by themselves.
+        // Add a content creator so GOptimizer can generate its own individuals if necessary. How
+        // the parameters change is the adapting algorithm's: -a "ea(adaption=../GStarterAdaption.json)"
+        // gives it the adaption file of this project (README).
         go.registerContentCreator(gsif_ptr);
 
         // Perform the actual optimization

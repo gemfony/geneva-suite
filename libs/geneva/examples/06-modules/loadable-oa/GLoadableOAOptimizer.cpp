@@ -68,8 +68,8 @@ int main(int argc, char **argv) {
             // Let GOptimizer generate its own individuals from this factory as needed.
             go.registerContentCreator(gfi_ptr);
 
-            // The adapting algorithms (a built-in --optimization_algorithms ea/sa) take the adaption
-            // configuration the factory authors by themselves; the loaded random search does not adapt.
+            // An adapting algorithm (a built-in ea/sa) takes its adaption file with it, e.g.
+            // -a "ea(adaption=<file>)"; the loaded random search does not adapt.
 
             //---------------------------------------------------------------------------
             // Run the optimization with the algorithm chosen on the command line (e.g. the loaded "rsearch").

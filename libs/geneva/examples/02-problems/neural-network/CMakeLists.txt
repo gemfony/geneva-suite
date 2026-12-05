@@ -86,13 +86,16 @@ FOREACH ( _nn_name hyper_cube hyper_sphere axis_centric sinus )
 ENDFOREACH ()
 INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/DataSets )
 
+# The adaption file shipped for GNeuralNetworkIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GNeuralNetworkIndividual )
+
 # The default run trains against ./DataSets/hyper_sphere.dat (materialized above) and halts on the
 # stall criterion after a couple of seconds.
 # The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
 # working run gets from about 500-600 to below 200).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
+	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GNeuralNetworkIndividual.json)")
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME} M)
@@ -105,7 +108,8 @@ GEM_TEST_SIZE(${EXECUTABLENAME} M)
 # working run gets from about 500-600 to below 200).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 3 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>)
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
+		-a "ea(adaption=GNeuralNetworkIndividual.json)")
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME}-module M)

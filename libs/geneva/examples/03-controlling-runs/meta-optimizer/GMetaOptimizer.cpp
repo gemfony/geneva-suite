@@ -45,6 +45,7 @@
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 // The single facility for meta-optimization: it runs the umbrella-individuals on its own orchestration
 // thread pool, while their sub-optimizations submit to the one process-wide work consumer.
+#include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig()
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
@@ -52,6 +53,34 @@
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 using namespace Gem::Geneva;
+
+/**
+ * How the meta-EA changes the knobs of a meta genome (umbrella or program individual): a flip adaptor
+ * on the number of parents, an integer Gauss adaptor on every other integer knob, a Gauss adaptor on
+ * every real knob. It is the meta-EA's, not the individual's. The numbers are those of the adaption
+ * file shipped for GMetaOptimizerProgramIndividual; they are written here rather than read from it
+ * because this program runs in working directories of its own (a meta-run, its checkpoint
+ * restarts, the runs of the process mode), where no file placed beside the program is found.
+ *
+ * @param sample A meta genome
+ * @return The adaption configuration
+ */
+std::shared_ptr<OA::GAdaptionConfig> metaAdaptionConfig(const Genome::GGenome &sample) {
+    auto cfg = OA::makeAdaptionConfig(sample);
+    const std::int32_t n_parents = cfg->labelId(OA::ea_tunable::n_parents);
+    for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
+        if(n_parents >= 0 and cfg->int32Groups()[i].label_id == n_parents) {
+            cfg->groupInt32(i).flip({.adaption_probability = 1.});
+        }
+        else {
+            cfg->groupInt32(i).intGauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
+        }
+    }
+    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
+        cfg->groupDouble(i).gauss({.max_sigma = 0.5});
+    }
+    return cfg;
+}
 
 /**
  * The meta level: the meta-EA, with the settings of the configured EA -- the file
@@ -82,8 +111,9 @@ int optimizeProgram(GOptimizer &go) {
     );
     go.registerContentCreator(factory);
     go.registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
-    // The adaption configuration of the problem comes from the content creator
-    go.registerDefaultAlgorithm(configuredMetaEA());
+    auto const meta_ea = configuredMetaEA();
+    meta_ea->setAdaptionConfig(metaAdaptionConfig(*factory->get()));
+    go.registerDefaultAlgorithm(meta_ea);
 
     if(go.optimize().empty()) { // stopped before anything was evaluated: no result
         return 0;
@@ -140,24 +170,20 @@ int optimize(GOptimizer &go) {
     // clang-format off
     //! [meta.example-main#2]
     // The meta genome carries only structure; its adaptors (n_parents flip, n_children
-    // integer-Gauss, doubles Gauss) live on an OA-owned config the meta individual
-    // authors. Register it for the outer algorithm (EA or SA).
-    {
-        auto sample =
-            gmoi_ptr->get_as<Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>>();
-        go.registerAdaptionConfig(sample->getAdaptionConfig());
-    }
+    // integer-Gauss, doubles Gauss) are the meta-EA's (metaAdaptionConfig()).
+    auto const meta_ea = configuredMetaEA();
+    meta_ea->setAdaptionConfig(metaAdaptionConfig(*gmoi_ptr->get()));
     //! [meta.example-main#2]
     // clang-format on
 
     // Drive the meta-optimization with the dedicated meta-EA: it evaluates the umbrella-individuals on
     // its own orchestration pool, so each umbrella's sub-EA can submit to the one work consumer without
     // the meta level competing for it (a plain EA here would deadlock once the sub-EA shares that
-    // consumer). It is a standard EA otherwise (mnemonic "ea"), so the registered adaption config and
-    // the EA-targeted monitor apply unchanged.
+    // consumer). It is a standard EA otherwise (mnemonic "ea"), so the EA-targeted monitor applies
+    // unchanged.
     // clang-format off
     //! [meta.example-main#3]
-    go.registerDefaultAlgorithm(configuredMetaEA());
+    go.registerDefaultAlgorithm(meta_ea);
 
     // Perform the actual optimization; a run stopped before anything was evaluated has no result
     if(go.optimize().empty()) {

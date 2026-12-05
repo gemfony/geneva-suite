@@ -77,6 +77,7 @@ private:
 
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GAdaption.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -125,10 +126,10 @@ std::shared_ptr<OA::GAdaptionConfig> authorAdaption() {
 
     MyProblem const proto;                                             // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
-    cfg->groupDouble(0).gauss(0.5, OA::automatic, 1e-3, 2., 1.);       // sigma, sigma_sigma, min, max, ad_prob
-    cfg->groupInt32(0).intGauss(0.5, OA::automatic, 1e-3, 2., 1.);    // integer Gaussian
-    cfg->groupBool(0).flip(1.);                                        // bit-flip
-    cfg->forLabel("position").gauss(0.3, 0.4, 1e-3, 1., 1.);          // configure by structural label
+    cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+    cfg->groupInt32(0).intGauss({.sigma = 0.5, .max_sigma = 2.});      // integer Gaussian
+    cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
+    cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
     //! [guide-adaption]
     // clang-format on
     return cfg;
@@ -149,14 +150,16 @@ void adaptStandalone() {
 }
 
 /**
- * Section 5: the derived default with numbers of one's own, registered for every adapting algorithm
+ * Section 5: the derived default with numbers of one's own, for an algorithm object of one's own
  * @param go The optimizer
  * @param proto A prototype of the problem
  */
-void registerDefaults(Gem::Geneva::GOptimizer &go, MyProblem const &proto) {
+void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, MyProblem const &proto) {
     // clang-format off
     //! [guide-defaults]
-    go.registerAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+    go.addAlgorithm(ea);
     //! [guide-defaults]
     // clang-format on
 }
@@ -167,7 +170,7 @@ int main() {
     auto const cfg = authorAdaption();
     adaptStandalone();
     Gem::Geneva::GOptimizer go;
-    registerDefaults(go, proto);
+    addAdaptingAlgorithm(go, proto);
     std::cout << "The guide's genomes hold " << proto.countParameters<double>() << " and "
               << tour.countParameters<double>() << " doubles\n";
     return 0;

@@ -1,0 +1,17 @@
+// The adaption file of GNeuralNetworkIndividual: every weight gets a Gauss adaptor with the numbers
+// tuned for the network training. Given with the algorithm, e.g.
+//   -a "ea(adaption=<geneva data directory>/adaption/GNeuralNetworkIndividual.json)"
+{
+  "defaults": {
+    "double": {
+      "sigma": { "value": 0.1 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.01 },
+      "max_sigma": { "value": 0.2 },
+      "adaption_probability": { "value": 0.05 },
+      "adapt_adaption_probability": { "value": 0.1 },
+      "min_adaption_probability": { "value": 0.05 },
+      "max_adaption_probability": { "value": 1.0 }
+    }
+  }
+}

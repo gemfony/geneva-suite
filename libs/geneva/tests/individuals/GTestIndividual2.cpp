@@ -133,11 +133,17 @@ GTestIndividual2::~GTestIndividual2() = default;
  * @return A shared pointer to the freshly built adaption configuration covering all double groups
  */
 std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GTestIndividual2::getAdaptionConfig() const {
+GTestIndividual2::testAdaptionConfig() const {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
     auto cfg = OA::makeAdaptionConfig(*this);
     for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(0.025, 0.1, 0., 1., 1.);
+        cfg->groupDouble(i).gauss(
+            {.sigma = 0.025,
+             .sigma_sigma = 0.1,
+             .min_sigma = 0.,
+             .max_sigma = 1.,
+             .adaption_probability = 1.}
+        );
     }
     return cfg;
 }

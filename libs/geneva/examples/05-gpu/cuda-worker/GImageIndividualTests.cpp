@@ -60,6 +60,7 @@
 #include "courtier/gpu/GGPUBackendFactory.hpp"
 #include "courtier/gpu/GGPUDeviceBackendI.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 
 // The class to be tested
 #include "GImageIndividual.hpp"
@@ -151,18 +152,6 @@ TEST_CASE(
         {"start_size", 0.5},
         {"min_opaqueness", -0.1},
         {"max_opaqueness", 1.5},
-        {"min_ad_prob", 0.3},
-        {"ad_prob", 0.5},
-        {"loc_ad_prob", GII_DEF_LOC_MINADPROB / 2.}, // below its floor
-        {"adapt_ad_prob", 2.},
-        {"sigma", 5.},
-        {"min_sigma", -0.1},
-        {"max_sigma", GII_DEF_MINSIGMA / 2.}, // below min_sigma
-        {"sigma_sigma", 2.},
-        {"loc_sigma", 1.5},
-        {"loc_min_sigma", -0.1},
-        {"loc_max_sigma", GII_DEF_LOC_MINSIGMA / 2.}, // below loc_min_sigma
-        {"loc_sigma_sigma", 2.},
         {"bg_red", 2.}
     };
     for(auto const &[key, value] : cases) {
@@ -182,8 +171,6 @@ TEST_CASE(
         {"bg_green", 1.},
         {"max_size", 1.},
         {"max_opaqueness", 1.},
-        {"sigma_sigma", "auto"},
-        {"loc_sigma_sigma", 1.},
         {"n_triangles", 500}
     };
     for(auto const &[key, value] : cases) {
@@ -322,8 +309,8 @@ TEST_CASE(
     CHECK_FALSE(ranges.contains("population/size"));
     // The adaption rates of both groups are searched as given numbers; learning_rate_c, which acts
     // only on rates the EA computes itself, would be a dimension without effect
-    CHECK(ranges.contains("sigma_sigma"));
-    CHECK(ranges.contains("loc_sigma_sigma"));
+    CHECK(ranges.contains("labels/main/sigma_sigma"));
+    CHECK(ranges.contains("labels/loc/sigma_sigma"));
     CHECK_FALSE(ranges.contains("learning_rate_c"));
 
     for(int candidate = 0; candidate < 10; ++candidate) {
@@ -363,8 +350,12 @@ TEST_CASE(
             }
             // The fixed population fits one GPU wave (768 candidates at 300 triangles, README)
             CHECK(valueAt(ea, "population/size").to_number<std::int64_t>() == 768);
-            // GImageIndividual accepts the combination (ad_prob within its floor, ...)
+            // GImageIndividual accepts its file, and the adaption file reads and fits its genome
             CHECK_NOTHROW(GImageIndividualFactory(config / "GImageIndividual.json").get());
+            CHECK_NOTHROW(
+                OA::GAdaptionRules(config / "GImageAdaption.json")
+                    .resolve(*GImageIndividualFactory(config / "GImageIndividual.json").get())
+            );
         }
     }
 }

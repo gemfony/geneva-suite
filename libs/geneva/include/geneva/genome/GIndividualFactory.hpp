@@ -51,13 +51,6 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-// The OA-owned adaption configuration produced (optionally) by a flat individual's
-// buildAdaptionConfig() hook. Forward-declared so this header stays free of an OA dependency; the
-// full type is only needed in the individual's own translation unit that implements the hook.
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Genome {
 
 /******************************************************************************/
@@ -69,12 +62,6 @@ namespace Gem::Geneva::Genome {
 /** @brief Satisfied if derived_type supplies a static finalize(const Config&) teardown hook. */
 template <typename derived_type>
 concept HasFinalizeHook = requires(const derived_type::Config &c) { derived_type::finalize(c); };
-
-/** @brief Satisfied if derived_type supplies a static buildAdaptionConfig(const GGenome&, const Config&) hook. */
-template <typename derived_type>
-concept HasBuildAdaptionConfigHook = requires(const GGenome &g, const derived_type::Config &c) {
-    derived_type::buildAdaptionConfig(g, c);
-};
 
 /** @brief Satisfied if derived_type supplies a static applyConfig(derived_type&, const Config&) per-object hook. */
 template <typename derived_type>
@@ -236,29 +223,6 @@ public:
         return std::make_shared<GIndividualFactory<derived_type>>(*this);
     }
 
-    /***************************************************************************/
-    /**
-     * Builds the OA-owned adaption configuration for a genome produced by this factory, for the
-     * adapting algorithms (GOptimizer hands it to an adapting algorithm that has no other one, see
-     * GOptimizer::registerAdaptionConfig()). Optional: it
-     * delegates to the individual's @c static buildAdaptionConfig(const GGenome&, const Config&)
-     * hook if it provides one, and otherwise returns a null pointer (the individual has no default
-     * adaption config, e.g. a derivative-free or test individual). The configuration must have been
-     * parsed first (call after a get_()/get() so config_ is populated).
-     *
-     * @param sample A sample genome produced by this factory, passed to the buildAdaptionConfig hook
-     * @return The OA-owned adaption configuration, or a null pointer if the individual provides no hook
-     */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    getAdaptionConfig(const GGenome &sample) const override {
-        if constexpr(HasBuildAdaptionConfigHook<derived_type>) {
-            return derived_type::buildAdaptionConfig(sample, config_);
-        }
-        else {
-            return {};
-        }
-    }
-
 protected:
     /***************************************************************************/
     /**
@@ -320,8 +284,8 @@ protected:
         fg->settings().check();
 
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome
-        // settings parsed into config_ (e.g. a transfer function) beyond building the genome. It is the
-        // symmetric companion to buildAdaptionConfig(): an individual without the hook is simply left unconfigured.
+        // settings parsed into config_ (e.g. a transfer function) beyond building the genome. An
+        // individual without the hook is simply left unconfigured.
         static_assert(
             not HasMemberNamedApplyConfig<derived_type> || HasApplyConfigHook<derived_type>,
             "GIndividualFactory: the problem's hook applyConfig must be declared as "

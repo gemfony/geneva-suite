@@ -83,9 +83,6 @@ int main(int argc, char **argv) {
                 for(std::size_t reset_counter = 0; reset_counter < NRESETS; reset_counter++) {
                     auto ind = gfif_ptr->get_as<Individuals::GFunctionIndividual>();
                     alg_ptr->push_back(ind->clone());
-                    // The genome carries only structure; the adaptor lives on an OA-owned config the factory
-                    // authors. Hand it to the algorithm (a no-op for non-adapting algorithms; adopted by EA / SA).
-                    alg_ptr->setAdaptionConfig(gfif_ptr->getAdaptionConfig(*ind));
                     alg_ptr->optimize();
 
                     if(reset_counter < NRESETS) {

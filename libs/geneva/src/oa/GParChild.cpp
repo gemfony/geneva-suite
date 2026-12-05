@@ -39,6 +39,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include <algorithm>
@@ -700,6 +701,19 @@ void GParChild::initRunState_() {
  */
 void GParChild::setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) {
     provided_adaption_config_ = std::move(config);
+    adaption_rules_.reset();
+}
+
+/******************************************************************************/
+/**
+ * @brief Stores the rules of an adaption file; adjustPopulation_() resolves them for the
+ * population's genome. They replace a configuration given with setAdaptionConfig().
+ *
+ * @param rules The rules (shared: several algorithms may run with one file); null clears them
+ */
+void GParChild::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
+    adaption_rules_ = std::move(rules);
+    provided_adaption_config_.reset();
 }
 
 /******************************************************************************/
@@ -740,9 +754,10 @@ void GParChild::adjustPopulation_() {
     // Adopt the OA-owned adaption configuration for this run (all individuals share the same genome
     // layout, so the first one stands for all). It drives the data-oriented adaption free functions
     // and is transient run scratch, adopted anew at every start of a run. A configuration that was
-    // given (setAdaptionConfig(), e.g. by GOptimizer) must fit the population's genome and must give
-    // every active group an adaptor; without one, the default is derived from the genome, and the
-    // log says so.
+    // given (setAdaptionConfig()) must fit the population's genome and must give
+    // every active group an adaptor; the rules of an adaption file are resolved for the genome and
+    // must give every active group one as well; without either, the default is derived from the
+    // genome, and the log says so.
     adaption_config_.reset();
     if(not this->empty()) {
         const Genome::GGenome &genome = *this->at(0);
@@ -755,23 +770,34 @@ void GParChild::adjustPopulation_() {
             // destructor, so an algorithm reads nothing a derived class could add.
             adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
         }
+        else if(adaption_rules_) {
+            adaption_config_ = adaption_rules_->resolve(genome);
+            adaption_config_->checkActiveGroupsHaveAdaptors(getAlgorithmMnemonic());
+            GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic()
+                       << "\": the adaption configuration comes from the adaption file "
+                       << adaption_rules_->file().string() << '\n'
+                       << GEM_LOGGING;
+        }
         else {
-            const AdaptionDefaults numbers{};
-            adaption_config_ = defaultAdaptionConfig(genome, numbers);
-            GEM_LOGGER
-                << "Algorithm \"" << getAlgorithmMnemonic()
-                << "\": no adaption configuration was given, so the default is derived from "
-                   "the genome: a Gauss adaptor (sigma "
-                << numbers.sigma << " of the range) on " << adaption_config_->doubleGroups().size()
-                << " double and " << adaption_config_->floatGroups().size()
-                << " float groups, an integer Gauss adaptor on "
-                << adaption_config_->int32Groups().size()
-                << " int32 groups, a flip adaptor (probability " << numbers.flip_ad_prob << ") on "
-                << adaption_config_->boolGroups().size() << " bool groups." << '\n'
-                << "To choose another, give one with GOptimizer::registerAdaptionConfig() or "
-                   "setAdaptionConfig()."
-                << '\n'
-                << GEM_LOGGING;
+            const GaussSettings gauss{};
+            const FlipSettings flip{};
+            adaption_config_ = defaultAdaptionConfig(genome, gauss, flip);
+            GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic()
+                       << "\": no adaption configuration was given, so the default is derived from "
+                          "the genome: a Gauss adaptor (sigma "
+                       << gauss.sigma << " of the range) on "
+                       << adaption_config_->doubleGroups().size() << " double and "
+                       << adaption_config_->floatGroups().size()
+                       << " float groups, an integer Gauss adaptor on "
+                       << adaption_config_->int32Groups().size()
+                       << " int32 groups, a flip adaptor (probability " << flip.adaption_probability
+                       << ") on " << adaption_config_->boolGroups().size() << " bool groups."
+                       << '\n'
+                       << "To choose another, give an adaption file, -a \""
+                       << getAlgorithmMnemonic()
+                       << "(adaption=<file>)\", or a configuration with setAdaptionConfig()."
+                       << '\n'
+                       << GEM_LOGGING;
         }
         adoptAdaptionRates_(*adaption_config_);
     }

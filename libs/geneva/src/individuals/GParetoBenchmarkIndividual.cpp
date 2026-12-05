@@ -37,8 +37,6 @@
 
 #include "common/GChecks.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 
 namespace Gem::Geneva::Individuals {
 
@@ -129,22 +127,6 @@ std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(
     const std::size_t n_criteria
 ) {
     return n_criteria;
-}
-
-/******************************************************************************/
-/**
- * @brief A Gauss adaption config for this genome: every parameter adapts with sigma 0.1 of its range,
- * an automatic sigma_sigma, sigma within [0.001, 0.5] and probability 1.
- *
- * @return The config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GParetoBenchmarkIndividual::buildAdaptionConfig() const {
-    auto cfg = OptimizationAlgorithms::makeAdaptionConfig(*this);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss(0.1, OptimizationAlgorithms::automatic, 0.001, 0.5, 1.);
-    }
-    return cfg;
 }
 
 /******************************************************************************/

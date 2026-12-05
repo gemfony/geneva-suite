@@ -28,23 +28,29 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <ranges>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Geneva;
@@ -104,11 +110,35 @@ using Gem::Tests::AdaptCfgIndividual;
  */
 static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
     OA::GAdaptionConfig cfg(ind); // structure skeleton from the genome
-    cfg.groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupDouble(1).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupDouble(2).gauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupInt32(0).intGauss(0.5, 0.8, 1e-3, 2., 1.);
-    cfg.groupBool(0).flip(1.0);
+    cfg.groupDouble(0).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupDouble(1).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupDouble(2).gauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupInt32(0).intGauss(
+        {.sigma = 0.5,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
+    cfg.groupBool(0).flip({.adaption_probability = 1.0});
     return cfg;
 }
 
@@ -123,7 +153,13 @@ TEST_CASE("GAdaptionConfig: built from a genome it addresses existing groups", "
     CHECK(cfg.boolGroups().size() == 1);
 
     // Authoring a group that exists is fine; an out-of-range index throws.
-    CHECK_NOTHROW(cfg.groupDouble(0).gauss(0.4, 0.8, 1e-3, 2., 1.));
+    CHECK_NOTHROW(cfg.groupDouble(0).gauss(
+        {.sigma = 0.4,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    ));
     CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::gem_exception);
     CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::gem_exception);
 }
@@ -140,7 +176,14 @@ TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]"
 
     // Authoring by an absent label throws; by a present one spans every tagged group.
     CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::gem_exception);
-    CHECK_NOTHROW(cfg.forLabel("position").gauss(0.3, 0.8, 1e-3, 2., 1.));
+    CHECK_NOTHROW(cfg.forLabel("position")
+                      .gauss(
+                          {.sigma = 0.3,
+                           .sigma_sigma = 0.8,
+                           .min_sigma = 1e-3,
+                           .max_sigma = 2.,
+                           .adaption_probability = 1.}
+                      ));
 
     // The setting reached BOTH "position" groups (group 0 and group 1), not just the first.
     CHECK(cfg.doubleGroups()[0].start_sigma == 0.3);
@@ -279,7 +322,13 @@ TEST_CASE("GAdaptionConfig: installInto seeds the per-group state", "[flat][adap
     auto cfg = authoredConfig(ind);
 
     // Author a distinct seed, install it into a scratch store, and read it back through the sigma reader.
-    cfg.groupDouble(0).gauss(1.25, 0.8, 1e-3, 2., 1.);
+    cfg.groupDouble(0).gauss(
+        {.sigma = 1.25,
+         .sigma_sigma = 0.8,
+         .min_sigma = 1e-3,
+         .max_sigma = 2.,
+         .adaption_probability = 1.}
+    );
     GAuxiliaryStore scratch;
     cfg.installInto(scratch);
 
@@ -300,19 +349,19 @@ TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]")
 
     CHECK_NOTHROW(cfg.forLabel("position")
                       .biGauss(
-                          /*sigma1*/ 0.25,
-                          /*sigma_sigma1*/ 0.8,
-                          /*min_sigma1*/ 1e-3,
-                          /*max_sigma1*/ 2.,
-                          /*sigma2*/ 0.15,
-                          /*sigma_sigma2*/ 0.8,
-                          /*min_sigma2*/ 1e-3,
-                          /*max_sigma2*/ 2.,
-                          /*delta*/ 0.05,
-                          /*sigma_delta*/ 0.8,
-                          /*min_delta*/ 0.,
-                          /*max_delta*/ 0.5,
-                          /*ad_prob*/ 1.
+                          {.sigma1 = 0.25,
+                           .sigma_sigma1 = 0.8,
+                           .min_sigma1 = 1e-3,
+                           .max_sigma1 = 2.,
+                           .sigma2 = 0.15,
+                           .sigma_sigma2 = 0.8,
+                           .min_sigma2 = 1e-3,
+                           .max_sigma2 = 2.,
+                           .delta = 0.05,
+                           .sigma_delta = 0.8,
+                           .min_delta = 0.,
+                           .max_delta = 0.5,
+                           .adaption_probability = 1.}
                       ));
 
     // Both "position" groups became bi-Gauss groups with the requested start sigmas ...
@@ -323,4 +372,444 @@ TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]")
 
     // ... and the unlabelled group is untouched.
     CHECK_FALSE(cfg.doubleGroups()[2].has_bigauss);
+}
+
+/******************************************************************************/
+// The adaption file (GAdaptionRules): rules for the groups of a genome it does not know, resolved
+// at the start of a run into the configuration gauss() and flip() author in code.
+namespace Gem::Tests {
+
+/**
+ * @brief A genome of double and bool groups only, the value types an adaption file configures: two
+ * double groups labelled "position", an unlabelled double group, a bool group labelled "flags"
+ * and an unlabelled bool group
+ */
+class RuleIndividual : public GGenomeT<RuleIndividual> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "RuleIndividual";
+
+    RuleIndividual() {
+        GGenomeBuilder b;
+        b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position");
+        b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position");
+        b.addDouble(Genome::Bounds{-5., 5.});
+        b.addBools(2).label("flags");
+        b.addBool();
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+/** @brief A genome of two float groups, the second labelled "fine" */
+class FloatRuleIndividual : public GGenomeT<FloatRuleIndividual> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "FloatRuleIndividual";
+
+    FloatRuleIndividual() {
+        GGenomeBuilder b;
+        b.addFloats(2, Genome::Bounds<float>{-1.f, 1.f});
+        b.addFloats(3, Genome::Bounds<float>{-1.f, 1.f}).label("fine");
+        this->setGenome(b.build());
+    }
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+} // namespace Gem::Tests
+
+namespace {
+/**
+ * @brief Writes an adaption file into a scratch directory of this process
+ * @param name The file's name @param text Its content @return Its path
+ */
+std::filesystem::path adaptionFile(const std::string &name, const std::string &text) {
+    const std::filesystem::path dir =
+        Gem::Common::Testing::processScratchPath("geneva-adaption-files");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / name) << text << '\n';
+    return dir / name;
+}
+} // namespace
+
+TEST_CASE(
+    "GAdaptionRules: an adaption file gives the configuration gauss() and flip() give in code",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    using Gem::Tests::RuleIndividual;
+    const RuleIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("full.json", R"({
+      "defaults": {
+        "double": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.2 },
+                    "sigma_sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 },
+                    "max_sigma": { "value": 0.9 }, "adaption_probability": { "value": 0.8 },
+                    "adaption_threshold": { "value": 2 } },
+        "bool": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.07 },
+                  "mode": { "value": "ALWAYS" } }
+      },
+      "labels": {
+        "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 },
+                      "sigma_sigma": { "value": "auto" }, "mode": { "value": "NEVER" } },
+        "flags": { "adaption_probability": { "value": 0.3 }, "adapt_adaption_probability": { "value": 0.1 },
+                   "min_adaption_probability": { "value": 0.05 }, "max_adaption_probability": { "value": 0.6 } }
+      },
+      "max_unsuccessful_adaptions": { "value": 7 },
+      "max_retries_until_valid": { "value": 3 }
+    })"));
+
+    // The same numbers in code, through the named fields of the adaptors' settings
+    OA::GAdaptionConfig in_code(ind);
+    in_code.forLabel("position")
+        .gauss(
+            {.sigma = 0.11,
+             .sigma_sigma = OA::automatic,
+             .min_sigma = 0.01,
+             .max_sigma = 0.9,
+             .adaption_probability = 0.0041,
+             .adaption_threshold = 2,
+             .mode = adaptionMode::NEVER}
+        );
+    const OA::GaussSettings unlabelled{
+        .sigma = 0.2,
+        .sigma_sigma = 0.3,
+        .min_sigma = 0.01,
+        .max_sigma = 0.9,
+        .adaption_probability = 0.8,
+        .adaption_threshold = 2
+    };
+    in_code.groupDouble(2).gauss(unlabelled);
+    in_code.forLabel("flags").flip(
+        {.adaption_probability = 0.3,
+         .adapt_adaption_probability = 0.1,
+         .min_adaption_probability = 0.05,
+         .max_adaption_probability = 0.6,
+         .mode = adaptionMode::ALWAYS}
+    );
+    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    in_code.setMaxUnsuccessfulAdaptions(7);
+    in_code.setMaxRetriesUntilValid(3);
+
+    const auto from_file = rules.resolve(ind);
+    CHECK(*from_file == in_code);
+    // The named form is the positional one
+    OA::GAdaptionConfig named(ind);
+    OA::GAdaptionConfig positional(ind);
+    named.groupDouble(2).gauss(unlabelled);
+    positional.groupDouble(2).gauss(
+        {.sigma = 0.2,
+         .sigma_sigma = 0.3,
+         .min_sigma = 0.01,
+         .max_sigma = 0.9,
+         .adaption_probability = 0.8,
+         .adapt_adaption_probability = 0.,
+         .adaption_threshold = 2}
+    );
+    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    positional.groupBool(1).flip(
+        {.adaption_probability = 0.07,
+         .adapt_adaption_probability = 0.,
+         .min_adaption_probability = 0.,
+         .max_adaption_probability = 1.,
+         .mode = adaptionMode::ALWAYS}
+    );
+    CHECK(named == positional);
+    CHECK_FALSE(named == OA::GAdaptionConfig(ind));
+    // Not equal by accident: one number apart, the two differ
+    in_code.groupDouble(2).gauss({.sigma = 0.2, .sigma_sigma = 0.3, .adaption_probability = 0.81});
+    CHECK_FALSE(*from_file == in_code);
+
+    // The empty file is the default an algorithm derives from the genome when it was given none
+    CHECK(
+        *OA::GAdaptionRules(adaptionFile("empty.json", "{}")).resolve(ind) ==
+        *OA::defaultAdaptionConfig(ind)
+    );
+}
+
+TEST_CASE(
+    "GAdaptionRules: what does not fit is refused and named with the nearest key",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using Gem::Tests::RuleIndividual;
+    const RuleIndividual ind;
+
+    SECTION("an unknown key, at the root and in an entry") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("root.json", R"({ "default": {} })")),
+            ContainsSubstring("has the unknown key \"default\". Did you mean \"defaults\"?")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("type.json", R"({ "defaults": { "dobule": {} } })")),
+            ContainsSubstring(
+                "has the unknown key \"dobule\" under \"defaults\". Did you mean \"double\"?"
+            )
+        );
+        // A label's entry is read when it meets its groups in a genome
+        const OA::GAdaptionRules entry(adaptionFile(
+            "entry.json",
+            R"({ "labels": { "position": { "sigam": { "value": 0.1 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            entry.resolve(ind),
+            ContainsSubstring("is wrong under \"labels/position\"") and
+                ContainsSubstring("the unknown key \"sigam\"") and
+                ContainsSubstring("Did you mean \"sigma\"?")
+        );
+    }
+
+    SECTION("a value of the wrong type") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "value.json",
+                R"({ "defaults": { "double": { "sigma": { "value": "wide" } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/double\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "mode.json",
+                R"({ "defaults": { "bool": { "mode": { "value": "SOMETIMES" } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/bool\"")
+        );
+    }
+
+    SECTION("a key the adaptor does not take, an adaptor the value type does not have") {
+        // A flip adaptor has no sigma: the parser names the key and the nearest one it takes
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "bool.json",
+                R"({ "defaults": { "bool": { "sigma": { "value": 0.1 } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/bool\"") and
+                ContainsSubstring("the unknown key \"sigma\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "adaptor.json",
+                R"({ "defaults": { "double": { "adaptor": { "value": "flip" } } } })"
+            )),
+            ContainsSubstring(
+                "gives the adaptor \"flip\" under \"defaults/double\" to double groups, which "
+                "take gauss or bigauss"
+            )
+        );
+        // A Gauss key under a label that switches to the bi-Gauss adaptor
+        const OA::GAdaptionRules switched(adaptionFile(
+            "switched.json",
+            R"({ "labels": { "position": { "adaptor": { "value": "bigauss" },
+                                            "sigma": { "value": 0.1 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            switched.resolve(ind),
+            ContainsSubstring("is wrong under \"labels/position\"") and
+                ContainsSubstring("the unknown key \"sigma\"")
+        );
+        // A label's entry meets the type of its groups only in the genome
+        const OA::GAdaptionRules label_rules(adaptionFile(
+            "label-bool.json",
+            R"({ "labels": { "flags": { "max_sigma": { "value": 0.5 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            label_rules.resolve(ind),
+            ContainsSubstring("is wrong under \"labels/flags\"") and
+                ContainsSubstring("the unknown key \"max_sigma\"")
+        );
+    }
+
+    SECTION("a label the genome does not have") {
+        const OA::GAdaptionRules rules(adaptionFile(
+            "label.json",
+            R"({ "labels": { "positon": { "sigma": { "value": 0.1 } } } })"
+        ));
+        CHECK_THROWS_WITH(
+            rules.resolve(ind),
+            ContainsSubstring(
+                "names the label \"positon\", which the genome does not have (its "
+                "labels: position, flags)"
+            )
+        );
+    }
+
+    SECTION("a file that does not exist, or holds no object") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("x.json", "{}").parent_path() / "missing.json"),
+            ContainsSubstring("does not exist or is not a file")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("array.json", "[]")),
+            ContainsSubstring("holds no JSON object at its root")
+        );
+    }
+}
+
+TEST_CASE(
+    "GAdaptionRules: an adaption file configures every value type and adaptor",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    // AdaptCfgIndividual: double groups 0 and 1 labelled "position", an unlabelled double group 2,
+    // an int32 group labelled "count", an unlabelled bool group
+    const AdaptCfgIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("all.json", R"({
+      "defaults": {
+        "double": { "sigma": { "value": 0.3 } },
+        "int32": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.2 } },
+        "bool": { "mode": { "value": "ALWAYS" } }
+      },
+      "labels": {
+        "position": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 },
+                      "use_symmetric_sigmas": { "value": true } },
+        "count": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.4 } }
+      }
+    })"));
+
+    OA::GAdaptionConfig in_code(ind);
+    // The label switches the adaptor: its entry starts from the bi-Gauss defaults
+    in_code.forLabel("position").biGauss({.delta = 0.2, .use_symmetric_sigmas = true});
+    in_code.groupDouble(2).gauss({.sigma = 0.3});
+    in_code.forLabel("count").intGauss({.sigma = 0.4});
+    in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
+    CHECK(*rules.resolve(ind) == in_code);
+
+    // One group is resolved from its value type and label alone, as one met later in a run would be
+    CHECK(std::get<OA::BiGaussSettings>(rules.settingsFor("double", "position")).delta == 0.2);
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "")).sigma == 0.3);
+    CHECK(std::get<OA::FlipSettings>(rules.settingsFor("int32", "")).adaption_probability == 0.2);
+    CHECK(
+        std::get<OA::GaussSettings>(rules.settingsFor("float", "unknown")).sigma ==
+        OA::GaussSettings{}.sigma
+    );
+
+    // Without the label's entry the int32 group takes the flip adaptor of its defaults
+    const OA::GAdaptionRules flipped(adaptionFile(
+        "int-flip.json",
+        R"({ "defaults": { "int32": { "adaptor": { "value": "flip" },
+                                       "adaption_probability": { "value": 0.2 } } } })"
+    ));
+    OA::GAdaptionConfig expected(ind);
+    expected.groupDouble(0).gauss({});
+    expected.groupDouble(1).gauss({});
+    expected.groupDouble(2).gauss({});
+    expected.groupInt32(0).flip({.adaption_probability = 0.2});
+    expected.groupBool(0).flip({});
+    CHECK(*flipped.resolve(ind) == expected);
+}
+
+TEST_CASE(
+    "GAdaptionRules: float groups take the numbers narrowed",
+    "[flat][adaptcfg][adaptionfile]"
+) {
+    const Gem::Tests::FloatRuleIndividual ind;
+    const OA::GAdaptionRules rules(adaptionFile("float.json", R"({
+      "defaults": { "float": { "sigma": { "value": 0.2 }, "max_sigma": { "value": 0.7 } } },
+      "labels": { "fine": { "sigma": { "value": 0.01 } } }
+    })"));
+    OA::GAdaptionConfig in_code(ind);
+    in_code.groupFloat(0).gauss({.sigma = 0.2, .max_sigma = 0.7});
+    in_code.forLabel("fine").gauss({.sigma = 0.01, .max_sigma = 0.7});
+    CHECK(*rules.resolve(ind) == in_code);
+}
+
+TEST_CASE(
+    "Every adaption file Geneva ships for its individuals reads",
+    "[adaptcfg][adaptionfile]"
+) {
+    // Guards against a shipped file that a renamed key or a typo breaks: it is read only by a user
+    std::size_t n_files = 0;
+    for(auto const &entry : std::filesystem::directory_iterator(GENEVA_ADAPTION_DIR)) {
+        INFO(entry.path().string());
+        CHECK_NOTHROW(OA::GAdaptionRules(entry.path()));
+        ++n_files;
+    }
+    CHECK(n_files == 6);
+}
+
+TEST_CASE(
+    "An adaptor's settings are refused where their numbers do not fit together",
+    "[adaptcfg][adaptionfile]"
+) {
+    // Guards against numbers no adaptor can work with reaching the kernels, from code or a file
+    using Catch::Matchers::ContainsSubstring;
+    const AdaptCfgIndividual ind; // double groups, an int32 group, a bool group
+    OA::GAdaptionConfig cfg(ind);
+    auto const refused = [](auto &&author, std::string const &message) {
+        CHECK_THROWS_WITH(author(), ContainsSubstring(message));
+    };
+
+    refused([&] { cfg.groupDouble(0).gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.sigma = 2.}); },
+        "gauss(): sigma is 2, but must lie in [0.001, 1]"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.min_sigma = 0.5, .max_sigma = 0.4}); },
+        "gauss(): min_sigma is 0.5"
+    );
+    refused([&] { cfg.groupDouble(0).gauss({.min_sigma = -0.1}); }, "gauss(): min_sigma is -0.1");
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.sigma_sigma = -0.1}); },
+        "gauss(): sigma_sigma is -0.1"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.max_adaption_probability = 1.5}); },
+        "gauss(): max_adaption_probability is 1.5"
+    );
+    refused(
+        [&] {
+            cfg.groupDouble(0).gauss(
+                {.adaption_probability = 0.5, .min_adaption_probability = 0.6}
+            );
+        },
+        "gauss(): adaption_probability is 0.5"
+    );
+    refused(
+        [&] {
+            cfg.groupDouble(0).gauss(
+                {.adaption_probability = 0.5, .max_adaption_probability = 0.4}
+            );
+        },
+        "gauss(): adaption_probability is 0.5"
+    );
+    refused(
+        [&] { cfg.groupDouble(0).gauss({.adapt_adaption_probability = -0.1}); },
+        "gauss(): adapt_adaption_probability is -0.1"
+    );
+    refused([&] { cfg.groupDouble(0).biGauss({.sigma2 = 0.}); }, "biGauss(): sigma2 is 0");
+    refused([&] { cfg.groupDouble(0).biGauss({.delta = 3.}); }, "biGauss(): delta is 3");
+    refused(
+        [&] { cfg.groupDouble(0).biGauss({.sigma_delta = -1.}); },
+        "biGauss(): sigma_delta is -1"
+    );
+    refused([&] { cfg.groupInt32(0).intGauss({.sigma = 0.}); }, "intGauss(): sigma is 0");
+    refused(
+        [&] { cfg.groupBool(0).flip({.adaption_probability = 1.2}); },
+        "flip(): adaption_probability is 1.2"
+    );
+    refused([&] { cfg.forLabel("position").gauss({.sigma = 0.}); }, "gauss(): sigma is 0");
+
+    // A file is refused with the entry the numbers come from
+    CHECK_THROWS_WITH(
+        OA::GAdaptionRules(adaptionFile(
+            "unfit.json",
+            R"({ "defaults": { "double": { "sigma": { "value": 2.0 } } } })"
+        )),
+        ContainsSubstring("gives numbers that do not fit together under \"defaults/double\"") and
+            ContainsSubstring("sigma is 2")
+    );
+    const OA::GAdaptionRules label(adaptionFile(
+        "unfit-label.json",
+        R"({ "labels": { "count": { "adaptor": { "value": "flip" }, "adaption_probability": { "value": -1 } } } })"
+    ));
+    CHECK_THROWS_WITH(
+        label.resolve(ind),
+        ContainsSubstring("under \"labels/count\"") and ContainsSubstring("flip(): ")
+    );
 }

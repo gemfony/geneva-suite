@@ -32,9 +32,10 @@ Run it with, e.g.:
 
 Other algorithm mnemonics (sa, swarm, nm, cgd, ps) can be chained in the same
 way in code. On the command line, -a names the whole chain of a run and replaces
-the one set in code (a log line says so); each entry may name a settings file of
-its own in parentheses, so one algorithm can run twice with different settings:
+the one set in code (a log line says so); each entry may name files of its own in
+parentheses, each as name=path (settings= its settings file, adaption= the adaption
+file of an adapting algorithm), so one algorithm can run twice with different settings:
 
-    ./GAlgorithmChaining -a "ea(./ea-wide.json),ea(./ea-narrow.json),cgd"
+    ./GAlgorithmChaining -a "ea(settings=./ea-wide.json),ea(settings=./ea-narrow.json),cgd"
 
 The files must exist (a copy of ./config/GEvolutionaryAlgorithm.json is a start).

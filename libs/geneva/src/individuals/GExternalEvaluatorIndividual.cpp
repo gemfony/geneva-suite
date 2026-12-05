@@ -39,8 +39,6 @@
 #include "common/GParserBuilder.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -581,8 +579,8 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
     namespace Json = boost::json;
 
     // Author the flat genome: each discovered variable becomes one constrained double group. Fixed
-    // variables (min == max) are built with adaptionMode::NEVER; active ones get their Gauss/bi-Gauss
-    // adaptor from the OA-owned config (buildAdaptionConfig), not the layout.
+    // variables (min == max) are built with adaptionMode::NEVER; how the active ones change is the
+    // adapting algorithm's (its adaption file), not the layout's.
     Genome::GGenomeBuilder gb;
 
     try {
@@ -692,64 +690,6 @@ Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
 
     const boost::json::value setup_doc = queryExternalSetup(c);
     return authorFlatGenomeFromSetup(setup_doc, c);
-}
-
-/******************************************************************************/
-/**
- * @brief Builds the OA-owned adaption configuration for a genome produced by this individual.
- *
- * Every ACTIVE double group (the constrained variables) receives the configured single-Gauss or
- * bi-Gauss adaptor; fixed groups (adaptionMode::NEVER) are left un-authored.
- *
- * @param sample A sample flat genome whose group structure the adaption config is built against
- * @param c The Config supplying the adaptor parameters (sigmas, ad_prob, bi-gaussian flag, ...)
- * @return A shared pointer to the populated OA-owned adaption configuration
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GExternalEvaluatorIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig(sample);
-    const auto &groups = cfg->doubleGroups();
-    for(std::size_t i = 0; i < groups.size(); i++) {
-        if(not groups[i].active) {
-            continue; // a fixed (adaptionMode::NEVER) parameter -- never adapted, no adaptor
-        }
-        if(c.use_bi_gaussian) {
-            cfg->groupDouble(i).biGauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.sigma2,
-                c.sigma_sigma2,
-                c.min_sigma2,
-                c.max_sigma2,
-                c.delta,
-                c.sigma_delta,
-                c.min_delta,
-                c.max_delta,
-                c.ad_prob,
-                /*use_symmetric_sigmas=*/false,
-                c.adapt_ad_prob,
-                c.adaption_threshold
-            );
-        }
-        else {
-            cfg->groupDouble(i).gauss(
-                c.sigma1,
-                c.sigma_sigma1,
-                c.min_sigma1,
-                c.max_sigma1,
-                c.ad_prob,
-                c.adapt_ad_prob,
-                c.adaption_threshold,
-                Gem::Geneva::adaptionMode::WITHPROBABILITY,
-                c.min_ad_prob,
-                c.max_ad_prob
-            );
-        }
-    }
-    return cfg;
 }
 
 /******************************************************************************/

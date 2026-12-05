@@ -45,10 +45,6 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -155,10 +151,6 @@ public:
     /** @brief The smallest number of parameters a problem takes with a number of criteria */
     [[nodiscard]] static std::size_t
     minNumberOfParameters(paretoBenchmark problem, std::size_t n_criteria);
-
-    /** @brief A Gauss adaption config for this genome, as an algorithm that adapts it needs */
-    [[nodiscard]] std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig() const;
 
 protected:
     /** @brief The evaluation: the problem's criteria at the current parameters */
