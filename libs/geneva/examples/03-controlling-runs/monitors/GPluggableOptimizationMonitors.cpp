@@ -86,9 +86,7 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //---------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
     //---------------------------------------------------------------------------
     // Register pluggable optimization monitors, if requested by the user. Each records into a

@@ -133,9 +133,7 @@ int optimize(GOptimizer &go) {
     //---------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
     // Create a factory for GMetaOptimizerIndividual objects and perform
     // any necessary initial work.

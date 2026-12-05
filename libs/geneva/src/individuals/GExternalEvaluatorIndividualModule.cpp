@@ -48,9 +48,6 @@
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<
-            Gem::Geneva::Individuals::GExternalEvaluatorIndividual>,
-        Gem::Geneva::Individuals::GEXTERNALEVALUATORINDIVIDUALCONFIGFILE,
-        "GExternalEvaluatorIndividual">();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<
+        Gem::Geneva::Individuals::GExternalEvaluatorIndividual>>();
 }

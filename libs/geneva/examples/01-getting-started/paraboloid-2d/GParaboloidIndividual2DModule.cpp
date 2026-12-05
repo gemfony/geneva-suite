@@ -51,7 +51,5 @@ extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 //! [modules-manifest-symbol]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::GParaboloidIndividual2D>,
-        "./config/GParaboloidIndividual2D.json",
-        "GParaboloidIndividual2D">();
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::GParaboloidIndividual2D>>();
 }

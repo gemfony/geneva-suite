@@ -73,8 +73,7 @@ FIND_PACKAGE(Geneva CONFIG REQUIRED)
 GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
 	MODE    both
 	SOURCES GStarterIndividual.cpp
-	MODULE  GStarterIndividualModule.cpp
-	CONFIG  ./config/GStarterIndividual.json)
+	MODULE  GStarterIndividualModule.cpp)
 
 # (1) The COMPILED-IN variant: the classic bespoke GStarter driver with the individual
 # linked in. The object library is listed BEFORE Geneva::geneva, the in-tree convention

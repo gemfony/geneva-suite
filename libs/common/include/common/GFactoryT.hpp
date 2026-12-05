@@ -34,10 +34,12 @@
 
 // Standard header files go here
 #include <atomic>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 
 // Boost header files go here
@@ -56,6 +58,17 @@
 #include "common/concurrency/GLoadOnceCellT.hpp"     // the transient config-parse cache
 
 namespace Gem::Common {
+
+/******************************************************************************/
+/**
+ * @brief The configuration file of a class when none is named: ./config/\<class_name\>.json, relative
+ * to the working directory
+ * @param class_name The name of the class (its class_name)
+ * @return The path of its configuration file
+ */
+[[nodiscard]] inline std::filesystem::path defaultConfigFile(std::string_view class_name) {
+    return std::filesystem::path("./config") / (std::string(class_name) + ".json");
+}
 
 /******************************************************************************/
 /**

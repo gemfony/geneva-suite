@@ -690,6 +690,7 @@ Gem::Geneva::Genome::GIndividualFactoryT: protected virtual void describeLocalOp
 Gem::Geneva::Genome::GIndividualFactoryT: protected void configureProduct_(std::unique_ptr<GGenome>&) override
 Gem::Geneva::Genome::GIndividualFactoryT: public GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT()
 Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(const GIndividualFactoryT<derived_type>&)
 Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(std::filesystem::path const&)
 Gem::Geneva::Genome::GIndividualFactoryT: public configFile (from Gem::Common::GFactoryT)
@@ -702,6 +703,7 @@ Gem::Geneva::Genome::GIndividualFactoryT: public preProcessor (from Gem::Geneva:
 Gem::Geneva::Genome::GIndividualFactoryT: public registerPostProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public setConfigFile (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public typedef derived_type individual_type
 Gem::Geneva::Genome::GIndividualFactoryT: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
 Gem::Geneva::Genome::GIndividualFactoryT: public writeConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GFactoryT (from Gem::Common::GFactoryT)

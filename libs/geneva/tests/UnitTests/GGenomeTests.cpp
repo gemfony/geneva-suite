@@ -3533,6 +3533,30 @@ TEST_CASE("The individual's author helper writes its manifest", "[flat][module]"
     // The factory is not called: it would write its configuration file
 }
 
+TEST_CASE("A problem's factory and manifest default to its class_name", "[flat][module]") {
+    // Guards against the name of a problem having to be written again for its file and its module
+    CHECK(
+        GIndividualFactoryT<FactorySphere>().configFile() ==
+        std::filesystem::path("./config") / (std::string(FactorySphere::class_name) + ".json")
+    );
+    CHECK(
+        GIndividualFactoryT<FactorySphere>("./other.json").configFile() ==
+        std::filesystem::path("./other.json")
+    );
+    const GemModuleManifest *manifest =
+        Gem::Geneva::individualManifest<GIndividualFactoryT<FactorySphere>>();
+    REQUIRE(manifest != nullptr);
+    CHECK(std::string_view(manifest->module_name) == FactorySphere::class_name);
+    CHECK(
+        std::string_view(manifest->contributions[0].name_or_mnemonic) == FactorySphere::class_name
+    );
+    // The factory the module makes reads the default file
+    std::unique_ptr<Gem::Geneva::GIndividualFactoryPtr> const made(
+        static_cast<Gem::Geneva::GIndividualFactoryPtr *>(manifest->contributions[0].make_factory())
+    );
+    CHECK((*made)->configFile() == GIndividualFactoryT<FactorySphere>().configFile());
+}
+
 /******************************************************************************/
 
 TEST_CASE(

@@ -36,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 // Boost headers go here
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
@@ -72,11 +73,12 @@ using Gem::Common::GFixedString;
  * A loadable individual's source hand-writes ONE small entry point that delegates here:
  * @code
  *   extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
- *       return Gem::Geneva::individualManifest<
- *           Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
- *           "./config/MyProblem.json", "MyProblem">();
+ *       return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
  *   }
  * @endcode
+ * The factory then reads ./config/\<class_name\>.json, and the module is named after the class_name
+ * (a factory of GIndividualFactoryT); both can be given instead:
+ * individualManifest<factory_type, "./config/other.json", "OtherName">().
  * The @c extern @c "C" wrapper is irreducible: the loader resolves the fixed, unmangled symbol
  * @c gem_module_manifest via a dlsym-style lookup, which no template can synthesize. Everything else is
  * this typed template.
@@ -90,17 +92,35 @@ using Gem::Common::GFixedString;
  *
  * @tparam factory_type The content-creator factory (a GFactoryT<GGenome>, e.g.
  *         GIndividualFactoryT<MyProblem>)
- * @tparam CONFIG The factory's configuration-file path (a string literal), passed to its constructor
- * @tparam NAME   The module/contribution name, for diagnostics (a string literal)
+ * @tparam CONFIG The factory's configuration-file path (a string literal), passed to its
+ *         constructor; empty: the factory's default constructor (./config/\<class_name\>.json)
+ * @tparam NAME   The module/contribution name, for diagnostics (a string literal); empty: the
+ *         class_name of the factory's individual_type
  * @return A pointer to this module's process-lifetime manifest
  */
-template <typename factory_type, GFixedString CONFIG, GFixedString NAME>
+template <typename factory_type, GFixedString CONFIG = "", GFixedString NAME = "">
 const GemModuleManifest *individualManifest() {
+    constexpr bool CONFIG_GIVEN = CONFIG.c_str()[0] != '\0';
+    constexpr bool NAME_GIVEN = NAME.c_str()[0] != '\0';
+    std::string_view name;
+    if constexpr(NAME_GIVEN) {
+        name = NAME.c_str();
+    }
+    else {
+        name = factory_type::individual_type::class_name;
+    }
     // CONFIG is a template-parameter object, usable without a capture
     return Gem::Common::singleContributionManifest<GIndividualFactoryPtr>(
         INDIVIDUAL_CONTRIBUTION_KIND,
-        NAME.c_str(),
-        [] { return std::make_shared<factory_type>(CONFIG.c_str()); }
+        name,
+        [] {
+            if constexpr(CONFIG_GIVEN) {
+                return std::make_shared<factory_type>(CONFIG.c_str());
+            }
+            else {
+                return std::make_shared<factory_type>();
+            }
+        }
     );
 }
 

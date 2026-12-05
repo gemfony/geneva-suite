@@ -81,7 +81,7 @@ public:
     /** @brief The default constructor: derives the config-file path from the algorithm's class name. */
     GOptimizationAlgorithmFactoryT()
       : GOAFactoryT<GOptimizationAlgorithmBase>(
-            std::string("./config/") + std::string(oa_type::class_name) + ".json"
+            Gem::Common::defaultConfigFile(oa_type::class_name)
         ) { /* nothing */
     }
 

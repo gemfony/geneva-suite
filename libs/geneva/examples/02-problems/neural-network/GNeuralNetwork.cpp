@@ -143,9 +143,7 @@ int main(int argc, char **argv) {
     auto const produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
         // Create a factory for GNeuralNetworkIndividual objects and perform
         // any necessary initial work.
-        auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>(
-            Individuals::GNEURALNETWORKINDIVIDUALCONFIGFILE
-        );
+        auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
         // adapting algorithms (EA / SA) change the weights is given with the algorithm,

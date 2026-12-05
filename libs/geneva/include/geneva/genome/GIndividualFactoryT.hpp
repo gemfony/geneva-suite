@@ -135,7 +135,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       std::vector<double> evaluate() override { ... }
  *   };
  *
- *   GIndividualFactoryT<MyIndividual> f("config/MyIndividual.json");
+ *   GIndividualFactoryT<MyIndividual> f; // reads ./config/<class_name>.json
  *   auto ind = f.get_as<MyIndividual>();
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
@@ -166,9 +166,24 @@ class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
     ///////////////////////////////////////////////////////////////////////
 
 public:
+    /** @brief The problem this factory produces */
+    using individual_type = derived_type;
+
     /***************************************************************************/
     /**
-     * The standard constructor
+     * @brief Reads the configuration file of the problem's class, ./config/\<class_name\>.json
+     * (Gem::Common::defaultConfigFile()). A factory loaded from an archive (e.g. as part of a
+     * network-transported GMetaOptimizerIndividualT) is made by it and takes its file from the archive.
+     */
+    GIndividualFactoryT()
+      : GIndividualFactoryT(
+            Gem::Common::defaultConfigFile(derived_type::class_name)
+        ) { /* nothing */
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Reads another configuration file than the one of the problem's class
      *
      * @param config_file The path of the configuration file holding the genome parameters
      */
@@ -313,18 +328,6 @@ private:
         auto p = std::make_unique<derived_type>();
         p->addConfigurationOptions(gpb);
         return p;
-    }
-
-    /***************************************************************************/
-    /**
-     * The default constructor; only needed for (de-)serialization, hence private. It hands a placeholder
-     * path to the base (whose own default constructor is private); the real configFile is restored from
-     * the archive by serialize() immediately afterwards. This lets an exported alias (e.g.
-     * GFunctionIndividualFactory, serialized as part of a network-transported GMetaOptimizerIndividualT)
-     * be reconstructed.
-     */
-    GIndividualFactoryT()
-      : GGenomeFactory("empty") { /* nothing */
     }
 
     /***************************************************************************/

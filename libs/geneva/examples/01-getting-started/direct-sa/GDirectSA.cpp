@@ -242,7 +242,7 @@ int main(int argc, char **argv) {
     // one individual (with GParserBuilder in update-in-place mode) creates/rewrites it canonically.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -301,7 +301,7 @@ int main(int argc, char **argv) {
 
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+    Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
     std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;

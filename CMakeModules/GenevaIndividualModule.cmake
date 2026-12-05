@@ -88,7 +88,7 @@ ENDFUNCTION()
 #     MODE    <load|compile|both>
 #     SOURCES <individual.cpp> [<more.cpp> ...]
 #     [MODULE <glue.cpp>]
-#     [CONFIG <path>])
+#     [CONFIG <path>])          (default ./config/<name>.json)
 #
 # The packaging declaration for a Geneva optimization individual. The SAME individual source can be packaged two ways at once, and the author states the intent at the
 # definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
@@ -110,10 +110,14 @@ ENDFUNCTION()
 # (not enforceable in CMake): a single PROCESS must never both compile-in and load the same individual --
 # Geneva allows exactly one optimization problem per process and refuses the second claim, naming both.
 #
-# CONFIG, when given, is recorded on the module target (property GENEVA_INDIVIDUAL_CONFIG) for downstream
-# config materialization; it is the same path the author passes to individualManifest<> in the glue TU.
+# CONFIG is recorded on the module target (property GENEVA_INDIVIDUAL_CONFIG) for downstream config
+# materialization; it is the path the factory of the glue TU reads, ./config/<name>.json unless given
+# (the default of individualManifest<> and of GIndividualFactoryT, for a <name> that is the class_name).
 FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
 	CMAKE_PARSE_ARGUMENTS(GDI "" "MODE;MODULE;CONFIG" "SOURCES" ${ARGN})
+	IF(NOT GDI_CONFIG)
+		SET(GDI_CONFIG "./config/${_name}.json")
+	ENDIF()
 
 	IF(NOT GDI_MODE)
 		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE <load|compile|both> is required")
@@ -173,8 +177,6 @@ FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
 		TARGET_COMPILE_OPTIONS(${_name} PRIVATE ${GENEVA_INDIVIDUAL_ABI_OPTIONS})
 		TARGET_LINK_LIBRARIES(${_name} PRIVATE $<COMPILE_ONLY:${GENEVA_INDIVIDUAL_TARGET}>)
 		TARGET_INCLUDE_DIRECTORIES(${_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-		IF(GDI_CONFIG)
-			SET_TARGET_PROPERTIES(${_name} PROPERTIES GENEVA_INDIVIDUAL_CONFIG "${GDI_CONFIG}")
-		ENDIF()
+		SET_TARGET_PROPERTIES(${_name} PROPERTIES GENEVA_INDIVIDUAL_CONFIG "${GDI_CONFIG}")
 	ENDIF()
 ENDFUNCTION()

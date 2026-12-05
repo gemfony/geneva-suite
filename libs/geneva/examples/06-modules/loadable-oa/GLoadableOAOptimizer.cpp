@@ -61,9 +61,7 @@ int main(int argc, char **argv) {
         {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
             //---------------------------------------------------------------------------
             // Supply the (compiled-in) optimization individual: the standard benchmark-function individual.
-            auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-            );
+            auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
             // Let GOptimizer generate its own individuals from this factory as needed.
             go.registerContentCreator(gfi_ptr);

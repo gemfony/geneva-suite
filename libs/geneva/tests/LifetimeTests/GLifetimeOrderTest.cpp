@@ -124,9 +124,7 @@ registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
  * @return 0
  */
 int optimize(GOptimizer &go) {
-    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
     go.registerContentCreator(factory);
 
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();

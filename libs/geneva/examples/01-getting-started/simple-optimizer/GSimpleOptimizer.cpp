@@ -54,9 +54,7 @@ int main(int argc, char **argv) {
         //-----------------------------------------------------------------------
         // Create a factory for GFunctionIndividual objects and perform
         // any necessary initial work.
-        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-            Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-        );
+        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary
         go.registerContentCreator(gfi_ptr);

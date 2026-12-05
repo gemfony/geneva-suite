@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
 
         // Create a factory for GStarterIndividual objects and perform
         // any necessary initial work.
-        auto const gsif_ptr = std::make_shared<GStarterIndividualFactory>(GSTARTERINDIVIDUALCONFIGFILE);
+        auto const gsif_ptr = std::make_shared<GStarterIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals if necessary. How
         // the parameters change is the adapting algorithm's: -a "ea(adaption=../GStarterAdaption.json)"

@@ -162,7 +162,7 @@ int main(int argc, char *const *argv) {
     // creates/rewrites ./config/GFunctionIndividual.json from code defaults.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -173,9 +173,7 @@ int main(int argc, char *const *argv) {
     //    config; toJSON() serialises that genome's parameters.
 
     {
-        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-            Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-        );
+        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
         std::shared_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
 

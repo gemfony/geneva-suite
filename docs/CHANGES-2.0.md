@@ -2095,6 +2095,14 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | an algorithm's `individual_cast<T>(pos)`, a `std::shared_ptr<T>` that owned nothing | `individualAs<T>(pos)`, a `const T &`, valid until the population changes |
   | `GGenome::isGoodEnough()` not `const` | `const` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **First contact: a problem's name is written once** (source-breaking where a name below is gone):
+
+  | Before | Now |
+  |---|---|
+  | `GIndividualFactoryT<MyProblem>("./config/MyProblem.json")` | `GIndividualFactoryT<MyProblem>()` reads `./config/<class_name>.json` (`Gem::Common::defaultConfigFile()`, as an algorithm's factory does); a path still names another file |
+  | `individualManifest<Factory, "./config/MyProblem.json", "MyProblem">()` | `individualManifest<Factory>()`: file and module name from the `class_name`; both may still be given |
+  | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
+  | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
 
 ## 8. Checkpointing
 

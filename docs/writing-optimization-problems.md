@@ -212,7 +212,7 @@ the program gives it:
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>("./config/MyProblem.json");
+            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
         go.registerContentCreator(factory);
         auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;
@@ -315,17 +315,17 @@ The module adds one small **glue** TU carrying the fixed entry point the loader 
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
-        "./config/MyProblem.json", "MyProblem">();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
 }
 ```
 
 The `extern "C"` wrapper is the only irreducible boilerplate — its symbol name is fixed for the loader,
 so no template can synthesize it. Everything else is the typed `individualManifest<>` helper, which
 stamps the module's toolchain-compatibility fingerprint and its module-ABI version (both validated before
-any C++ contribution runs) and one INDIVIDUAL contribution. The config path is auto-created with the
-individual's defaults if absent.
+any C++ contribution runs) and one INDIVIDUAL contribution. The factory reads `./config/<class_name>.json`
+(written with the individual's defaults if absent), as `GIndividualFactoryT<MyProblem>()` does in a
+program, and the module is named after the `class_name`; `individualManifest<Factory,
+"./config/other.json", "OtherName">()` names another file and name.
 
 ### Declaring the package in CMake
 
@@ -337,8 +337,7 @@ target types and **never modifies or generates any C++**:
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
-    MODULE  MyProblemModule.cpp        # the glue TU above; into the module .so ONLY
-    CONFIG  ./config/MyProblem.json)   # recorded for config materialization
+    MODULE  MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 ```
 
 - `MODE compile` / `both` builds an **object library** `MyProblem-obj` that a compile-in consumer

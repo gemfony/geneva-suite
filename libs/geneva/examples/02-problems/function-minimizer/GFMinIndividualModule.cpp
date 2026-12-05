@@ -48,7 +48,5 @@
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::GFMinIndividual>,
-        "./config/GFMinIndividual.json",
-        "GFMinIndividual">();
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::GFMinIndividual>>();
 }

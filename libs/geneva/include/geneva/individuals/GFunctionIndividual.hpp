@@ -669,13 +669,6 @@ std::ostream &operator<<(
  */
 using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFunctionIndividual>;
 
-/**
- * The configuration file of GFunctionIndividual, relative to the working directory, for the
- * programs that do not name another one. A character array, so that it can also be the
- * configuration argument of the module manifest.
- */
-inline constexpr char GFUNCTIONINDIVIDUALCONFIGFILE[] = "./config/GFunctionIndividual.json";
-
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/

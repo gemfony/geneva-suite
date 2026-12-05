@@ -47,18 +47,18 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
    GEM_REGISTER_ARCHIVABLE(MyProblem)                                // wire / checkpoint tag
 
    extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-       return Gem::Geneva::individualManifest<
-           Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
-           "./config/MyProblem.json", "MyProblem">();               // factory / config file / name
+       return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
    }
    ```
 
    The `extern "C"` `gem_module_manifest()` is the only irreducible boilerplate (the loader resolves this
    fixed, unmangled symbol via `dlsym`); everything else is the typed helper
-   `Gem::Geneva::individualManifest<Factory, Config, Name>()` — no Geneva macro. It builds the module
+   `Gem::Geneva::individualManifest<Factory>()` — no Geneva macro. It builds the module
    manifest: the **toolchain-compatibility fingerprint** (`GemCompat`) and the **module-ABI stamp**, both
    of which the loader validates before it touches anything else, plus one **individual contribution** whose
-   factory is built with the given config file (auto-created with the individual's defaults if absent).
+   factory reads `./config/<class_name>.json` (auto-created with the individual's defaults if absent); the
+   module is named after the `class_name`. Another file and name can be given:
+   `individualManifest<Factory, "./config/other.json", "OtherName">()`.
    The individual registers itself for the wire and checkpoints under its `class_name` (it derives from
    `GGenomeT`), as a compiled-in one does. The `GEM_REGISTER_ARCHIVABLE` line a module's glue may carry
    registers the same tag; it is meant for modules only.

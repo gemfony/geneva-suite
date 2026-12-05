@@ -85,7 +85,5 @@ protected:
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<GInt32OnlyProblem>,
-        "./config/GInt32OnlyProblem.json",
-        "GInt32OnlyProblem">();
+        Gem::Geneva::Genome::GIndividualFactoryT<GInt32OnlyProblem>>();
 }
