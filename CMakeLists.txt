@@ -1041,6 +1041,21 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(DirectConfigureAsDefaultConfig PROPERTIES LABELS "conventions" TIMEOUT 180)
 	GEM_TEST_SIZE(DirectConfigureAsDefaultConfig M)
 
+	# The sources also configure and generate with a second cmake, GEM_SECOND_CMAKE (genevaConfig.gcfg:
+	# SECOND_CMAKE), for example the newest release: a newer CMake may judge the target graph more
+	# strictly than the one of this build. Registered only where one is named.
+	SET(GEM_SECOND_CMAKE "" CACHE FILEPATH "A second cmake for the test ConfigureWithSecondCMake")
+	IF(GEM_SECOND_CMAKE)
+		ADD_TEST(
+			NAME ConfigureWithSecondCMake
+			COMMAND ${GEM_SECOND_CMAKE} --fresh -S ${PROJECT_SOURCE_DIR}
+				-B ${PROJECT_BINARY_DIR}/ConfigureWithSecondCMake
+				-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} -DBoost_DIR=${Boost_DIR}
+		)
+		SET_TESTS_PROPERTIES(ConfigureWithSecondCMake PROPERTIES LABELS "conventions" TIMEOUT 180)
+		GEM_TEST_SIZE(ConfigureWithSecondCMake M)
+	ENDIF()
+
 	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
 	# home of the default settings.
 	ADD_TEST(

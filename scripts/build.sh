@@ -423,6 +423,7 @@ _print_preset() {
 	[ -n "${CUDA_ROOT}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CUDAToolkit_ROOT"   "PATH"     "${CUDA_ROOT}"
 	[ -n "${CLANG_FORMAT}" ]     && _preset_add "GEM_CLANG_FORMAT"       "FILEPATH" "${CLANG_FORMAT}"
 	[ -n "${CLANG_TIDY}" ]       && _preset_add "GEM_CLANG_TIDY"         "FILEPATH" "${CLANG_TIDY}"
+	[ -n "${SECOND_CMAKE}" ]     && _preset_add "GEM_SECOND_CMAKE"       "FILEPATH" "${SECOND_CMAKE}"
 	[ -n "${_C_NAME}" ]          && _preset_add "CMAKE_C_COMPILER"       "STRING"   "${_C_NAME}"
 	[ -n "${_CXX_NAME}" ]        && _preset_add "CMAKE_CXX_COMPILER"     "STRING"   "${_CXX_NAME}"
 	[ -n "${CXXEXTRAFLAGS}" ]    && _preset_add "CMAKE_CXX_FLAGS"        "STRING"   "${CXXEXTRAFLAGS}"
@@ -505,6 +506,7 @@ cmake_args+=(
 [ -n "${MPIROOT}" ]          && cmake_args+=("-DMPI_HOME=${MPIROOT}")
 [ -n "${CLANG_FORMAT}" ]     && cmake_args+=("-DGEM_CLANG_FORMAT=${CLANG_FORMAT}")
 [ -n "${CLANG_TIDY}" ]       && cmake_args+=("-DGEM_CLANG_TIDY=${CLANG_TIDY}")
+[ -n "${SECOND_CMAKE}" ]     && cmake_args+=("-DGEM_SECOND_CMAKE=${SECOND_CMAKE}")
 if [ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ]; then
 	cmake_args+=("-DCMAKE_CUDA_COMPILER=${CUDA_NVCC}")
 	if [ -n "${CUDA_ROOT}" ] && [ -d "${CUDA_ROOT}" ]; then
