@@ -639,9 +639,9 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public transformedFitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const GConstraint&)
+Gem::Geneva::Genome::GGenome: public void checkSettings() const
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
-Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
 Gem::Geneva::Genome::GGenomeBuilder: public GGenomeData build() const
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBool()
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBools(ParameterCount auto)

@@ -235,7 +235,7 @@ ENTRIES = {
     f"{GENOME}::GGenome": ("setGenome", "parameterValues", "fpParameterValues",
                            "countParameters", "setParameterValues", "bounds", "randomInit",
                            "fitness", "rawFitness", "transformedFitness", "settings",
-                           "setSettings", "setNumberOfResults", "numberOfResults",
+                           "checkSettings", "setNumberOfResults", "numberOfResults",
                            "addConstraint", "clearConstraints", "evaluate"),
     "Gem::Common": ("setting", "settingPair", "make_member", "automatic",
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),

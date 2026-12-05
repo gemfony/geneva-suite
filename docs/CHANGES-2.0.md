@@ -325,8 +325,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
   (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
-  `max_mode`) lives in the problem policy a population shares; `ind.settings().max_mode =
-  maxMode::MAXIMIZE;` sets a value, `ind.setSettings(s)` checks a whole struct.
+  `max_mode`) lives in the problem policy an individual shares with its clones, so a change through
+  one reaches them all; `ind.settings().max_mode = maxMode::MAXIMIZE;` sets a value (one way: there
+  is no `setSettings()`), `ind.checkSettings()` checks the values at once, the start of a run checks
+  them anyway.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
   getters are gone. `check()` refuses a steepness or barrier that is not positive, after the factory
   read the file and at the start of every run.
@@ -1994,6 +1996,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenomeFactory::registerPreProcessor()` / `registerPostProcessor()` with a `std::shared_ptr` (kept, and cloned into each product) | with a `const GSerializableFunctionObjectT<GGenome> &`, cloned at the call |
   | an algorithm's `individual_cast<T>(pos)`, a `std::shared_ptr<T>` that owned nothing | `individualAs<T>(pos)`, a `const T &`, valid until the population changes |
   | `GGenome::isGoodEnough()` not `const` | `const` |
+  | `GGenome::sumCombiner()`, `fabsSumCombiner()`, `squaredSumCombiner()`, `weighedSquaredSumCombiner()` (they read the fitness of the previous evaluation) | gone: `evaluate()` combines the values it computes itself |
+  | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 
