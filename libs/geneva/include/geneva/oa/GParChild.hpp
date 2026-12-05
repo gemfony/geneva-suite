@@ -250,7 +250,7 @@ public:
 
         // Does error checks on the conversion internally
         return Gem::Common::g_ptr_conversion<Genome::GGenome, parent_type>(
-            *(this->begin() + parent_id)
+            *(population().begin() + parent_id)
         );
     }
 
@@ -306,16 +306,17 @@ protected:
         if(this->inFirstIteration()) {
             return {0, this->size()};
         }
-        auto const parents_end = this->begin() + static_cast<std::ptrdiff_t>(this->getNParents());
-        auto const first_due = std::find_if(this->begin(), parents_end, [](auto const &p) {
+        auto const parents_end =
+            population().begin() + static_cast<std::ptrdiff_t>(this->getNParents());
+        auto const first_due = std::find_if(population().begin(), parents_end, [](auto const &p) {
             return p->is_due_for_processing();
         });
-        return {static_cast<std::size_t>(first_due - this->begin()), this->size()};
+        return {static_cast<std::size_t>(first_due - population().begin()), this->size()};
     }
 
     /**
      * @brief Writes the numbers of the automatic self-adaption rates into the configuration this
-     * run adopted (GAdaptionConfig::resolveAutomaticRates()) and states them in the log. The
+     * run adopted (resolveAutomaticRates()) and states them in the log. The
      * default is the unscaled rate; an algorithm with a step control of its own (the EA) overrides
      * it. Called once per run, by adjustPopulation_().
      * @param cfg The configuration of the run

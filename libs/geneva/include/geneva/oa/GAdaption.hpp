@@ -181,8 +181,8 @@ std::size_t adaptBiGaussChannel(
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep that must mirror GGenome::customAdaptions()'s fixed channel order (Gauss double/float, bi-Gauss double/float, int Gauss, int flip, bool flip) exactly, then the write-fold; splitting would risk that order drifting out of lockstep
 inline std::size_t runAdaptionKernels(
-    Detail::GGenome &ind,
-    Detail::GAuxiliaryStore &scratch,
+    Genome::GGenome &ind,
+    Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg,
     Gem::Hap::GRandomBase &gr
 ) {
@@ -298,8 +298,8 @@ inline std::size_t runAdaptionKernels(
  * its thread-scoped RNG lease, so it composes with the EA's parallel adaptChildren_.
  */
 inline std::size_t adaptIndividual(
-    Detail::GGenome &ind,
-    Detail::GAuxiliaryStore &scratch,
+    Genome::GGenome &ind,
+    Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg
 ) {
     //! [hap-lease-idiom]
@@ -348,7 +348,7 @@ inline std::size_t adaptIndividual(
  * Mirrors GGenome::updateAdaptorsOnStall(), but driven by the OA-owned config.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one coherent channel sweep (the local reset_gauss/reset_bi_gauss/reset_flip lambdas applied in the fixed channel order used throughout this file), mirroring GGenome::updateAdaptorsOnStall(); splitting would risk that order drifting out of lockstep
-inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
+inline void resetAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
     using namespace Gem::Geneva::Genome;
 
     const auto reset_gauss = [&]<typename T>(const std::vector<GroupSpec<T>> &groups, AuxKey key) {
@@ -415,12 +415,11 @@ inline void resetAdaptionState(Detail::GAuxiliaryStore &scratch, const GAdaption
  * store (the slot's scratch — one entry per Gauss group), for the pluggable monitors and the in-fitness
  * sigma logging. Recognised names: "GDoubleGaussAdaptor",
  * "GFloatGaussAdaptor", "GInt32GaussAdaptor". Sigmas are returned as double (the float sigma widened).
- * For an individual that is detached from its slot (a transport copy or a standalone
- * individual), pass a scratch freshly seeded from the OA config (cfg.installInto(scratch)) to obtain the
- * configured seed sigma.
+ * An individual detached from its slot (a transport copy or a standalone individual) carries no
+ * adaption state, and nothing is read for it.
  */
 inline std::vector<double> readAdaptionSigmas(
-    const Detail::GAuxiliaryStore &scratch,
+    const Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg,
     const std::string &adaptor_name
 ) {
@@ -469,7 +468,7 @@ inline std::vector<double> readAdaptionSigmas(
  * cfg->forLabel(...).gauss(...)). It is an oa-side factory because GAdaptionConfig lives in geneva/oa/ while
  * GGenomeBuilder lives in geneva/genome/ (oa depends on ind, not the reverse).
  */
-inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome &genome) {
+inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Genome::GGenome &genome) {
     return std::make_shared<GAdaptionConfig>(genome);
 }
 
@@ -488,7 +487,7 @@ inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome
  * @return A configuration with an adaptor on every group
  */
 inline std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(
-    const Detail::GGenome &genome,
+    const Genome::GGenome &genome,
     const GaussSettings &gauss = {},
     const FlipSettings &flip = {}
 ) {
@@ -521,7 +520,7 @@ inline std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(
  * @param global_sigma The global sigma to write into every Gauss group's state.
  */
 inline void writeGlobalSigma(
-    Detail::GAuxiliaryStore &scratch,
+    Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg,
     double global_sigma
 ) {
@@ -562,8 +561,8 @@ inline void writeGlobalSigma(
  * @param cfg The shared adaption config supplying the per-channel group specs.
  */
 inline void recombineSigmaPerGroup(
-    std::span<const std::unique_ptr<Detail::GGenome>> parents,
-    std::span<const std::unique_ptr<Detail::GGenome>> children,
+    std::span<const std::unique_ptr<Genome::GGenome>> parents,
+    std::span<const std::unique_ptr<Genome::GGenome>> children,
     const GAdaptionConfig &cfg
 ) {
     using namespace Gem::Geneva::Genome;
@@ -620,7 +619,7 @@ inline void recombineSigmaPerGroup(
  * @return The first installed Gauss group's current sigma, or @p fallback.
  */
 inline double readRepresentativeSigma(
-    const Detail::GAuxiliaryStore &scratch,
+    const Genome::GAuxiliaryStore &scratch,
     const GAdaptionConfig &cfg,
     double fallback
 ) {
@@ -693,22 +692,16 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fall
 class StandaloneAdapter {
 public:
     StandaloneAdapter(
-        const Detail::GGenome &ind,
+        const Genome::GGenome &ind,
         const std::shared_ptr<GAdaptionConfig> &cfg
-    )
-      : cfg_(*cfg) {
-        cfg_.checkConsistency(ind);
-        cfg_.checkActiveGroupsHaveAdaptors("StandaloneAdapter");
-        cfg_.resolveAutomaticRates();
-        cfg_.installInto(scratch_);
-    }
+    );
 
-    std::size_t adapt(Detail::GGenome &ind) {
+    std::size_t adapt(Genome::GGenome &ind) {
         return adaptIndividual(ind, scratch_, cfg_);
     }
 
 private:
-    Detail::GAuxiliaryStore scratch_;
+    Genome::GAuxiliaryStore scratch_;
     GAdaptionConfig cfg_;
 };
 //! [adaptors-standalone]

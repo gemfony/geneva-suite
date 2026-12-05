@@ -149,7 +149,7 @@ void GGeneralizedSimulatedAnnealing::init() {
 
     // The chains move in the normalized internal coordinate, so no per-parameter bounds are needed; only
     // the count of active floating point parameters matters (the proposal jump is dimensionless).
-    n_fp_parms_ = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -195,10 +195,10 @@ void GGeneralizedSimulatedAnnealing::initRunState_() {
     // chains' current slots are randomized uniformly inside the box. Each proposal slot is initialized
     // from its chain's current slot.
     for(std::size_t c = 1; c < settings_.n_chains; ++c) {
-        this->at(currentPos(c))->randomInit(activityMode::ACTIVEONLY);
+        population().at(currentPos(c))->randomInit(activityMode::ACTIVEONLY);
     }
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
-        this->at(proposalPos(c))->load((*this->at(currentPos(c))));
+        population().at(proposalPos(c))->load((*population().at(currentPos(c))));
     }
 
     // Initialize the per-chain cooling clocks and stall trackers.
@@ -340,7 +340,7 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         const double tqv = this->visitingTemperature(chain_step_[c]);
 
-        auto const x = this->at(currentPos(c))->internalFPValues(activityMode::ACTIVEONLY);
+        auto const x = population().at(currentPos(c))->internalFPValues(activityMode::ACTIVEONLY);
 
         const std::vector<double> dx = this->drawVisitingJump(tqv);
 
@@ -349,7 +349,9 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
             x_new[k] = x[k] + dx[k];
         }
 
-        this->at(proposalPos(c))->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
+        population()
+            .at(proposalPos(c))
+            ->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
     }
 }
 
@@ -363,8 +365,8 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
  */
 void GGeneralizedSimulatedAnnealing::applyAcceptance() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
-        const double e_cur = minOnly_transformed_fitness((*this->at(currentPos(c))));
-        const double e_new = minOnly_transformed_fitness((*this->at(proposalPos(c))));
+        const double e_cur = minOnly_transformed_fitness((*population().at(currentPos(c))));
+        const double e_new = minOnly_transformed_fitness((*population().at(proposalPos(c))));
 
         // Downhill or equal is tested before the difference is formed: for two equal
         // infinities it would be NaN
@@ -391,11 +393,11 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
 
         if(accepted) {
             // Loading also transfers the proposal's already known fitness.
-            this->at(currentPos(c))->load((*this->at(proposalPos(c))));
+            population().at(currentPos(c))->load((*population().at(proposalPos(c))));
         }
 
         // Track per-chain improvement for reannealing.
-        const double e_after = minOnly_transformed_fitness((*this->at(currentPos(c))));
+        const double e_after = minOnly_transformed_fitness((*population().at(currentPos(c))));
         if(e_after < chain_best_energy_[c]) {
             chain_best_energy_[c] = e_after;
             chain_stall_[c] = 0;
@@ -455,7 +457,7 @@ std::tuple<double, double> GGeneralizedSimulatedAnnealing::cycleLogic_() {
     evaluatePopulation_();
 
     // Report the best (raw, transformed) fitness among all individuals of this iteration
-    return bestFitness(*this);
+    return bestFitness(population());
 }
 //! [gsa-cycle-logic]
 // clang-format on

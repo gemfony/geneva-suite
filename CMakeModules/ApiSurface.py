@@ -218,11 +218,15 @@ ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
 ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
+MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgressPlotterT",
+            "GAllSolutionFileLogger", "GNAdpationsLogger", "GAdaptorPropertyLoggerT",
+            "GProcessingTimesLogger", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "maxMode", "activityMode", "adaptionMode",
-             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule"),
+             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "infoMode",
+             "validityCheckCombinerPolicy", "GProgressPlotter"),
     f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::ParamHandle": None, f"{GENOME}::Bounds": None,
     f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
     f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactory": None,
@@ -240,6 +244,11 @@ ENTRIES = {
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
     f"{OA}::GAdaptionRules": None, f"{OA}::GroupConfigHandle": None, f"{OA}::GLabelConfigHandle": None,
     f"{OA}::StandaloneAdapter": None,
+    # The monitors a program registers or derives from, the constraints a problem adds, the launcher
+    f"{OA}::GBasePluggableOM": None,
+    **{f"{GENEVA}::{m}": None for m in MONITORS},
+    f"{GENOME}::GConstraint": None, f"{GENOME}::GConstraintCombiner": None,
+    "Gem::Courtier::GLauncherT": None,
     **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
     **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
 }
@@ -287,6 +296,20 @@ def signature(member):
     return line
 
 
+def entry(member):
+    """The line of a member of a listed class, or None: a public or protected member as signature()
+    gives it; a private virtual function the class declares (it overrides none) as a hook, since a
+    user's class overrides it (the hook of a monitor, informationFunction_())."""
+    if member.get("kind") == "friend":
+        return None
+    if member.get("prot") in ("public", "protected"):
+        return signature(member)
+    if (member.get("prot") == "private" and member.get("virt") in ("virtual", "pure-virtual")
+            and member.find("reimplements") is None):
+        return "hook " + signature(member)
+    return None
+
+
 def members(doxygen, doxyfile, inputs, work):
     """Part 4: Doxygen's XML of the libraries' headers, with the configuration of doc-<library>."""
     out = work / "doxygen"
@@ -317,8 +340,8 @@ def members(doxygen, doxyfile, inputs, work):
         for base in compound.findall("basecompoundref"):
             found.append(f"{compound_name}: base {base.get('prot')} {text(base)}")
         for member in compound.iter("memberdef"):
-            if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
-                add(member.findtext("name"), signature(member))
+            if (line := entry(member)) is not None:
+                add(member.findtext("name"), line)
         for member in compound.iter("member"):  # inherited: by name (its base's list has more)
             base = member.get("refid").rsplit("_1", 1)[0]
             if member.get("prot") in ("public", "protected") and base != refids[compound_name]:

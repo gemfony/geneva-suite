@@ -101,8 +101,16 @@ else
 		"$B/Testing/Temporary/LastTest.log" 2>/dev/null)
 	SUMMARY=$(grep -E 'tests passed' "$LOG/ctest.log" | tail -n 1)
 	[ "$S" = 0 ] && [ "${R:-0}" = 0 ]
-	step ctest $? "ctest $*: exit $S, ${R:-0} sanitizer reports, $SUMMARY ($LOG/ctest.log)"
+	OK=$?
+	step ctest $OK "ctest $*: exit $S, ${R:-0} sanitizer reports, $SUMMARY ($LOG/ctest.log)"
 	grep -E '\((Failed|Timeout|Not Run|SEGFAULT|Subprocess aborted)\)' "$LOG/ctest.log" | head -n 20
+	# The output of every test of a red run is kept under a name of its own, so that a red seen once
+	# can still be read when later runs have overwritten ctest's own log
+	if [ "$OK" != 0 ]; then
+		KEPT="$LOG/red-$(date +%Y%m%d-%H%M%S)-$$.log"
+		cp "$B/Testing/Temporary/LastTest.log" "$KEPT" 2>/dev/null &&
+			echo "ctest: the output of the tests is kept in $KEPT"
+	fi
 fi
 
 # clang-tidy on the sources changed since develop and on those that include a changed file, with

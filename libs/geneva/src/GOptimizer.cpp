@@ -566,7 +566,7 @@ void GOptimizer::checkIndividualRegistered() const {
  * @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain.
  */
 void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
-    if(cp_file_ && not algorithms_cnt_[0]->cp_mnemonic_fits(std::filesystem::path(*cp_file_))) {
+    if(cp_file_ && not algorithms_cnt_[0]->checkpointFits(std::filesystem::path(*cp_file_))) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "Checkpoint file " << *cp_file_ << " does not" << '\n'
@@ -699,7 +699,8 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
 
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)
-        if(Gem::Common::stopRequested() and std::ranges::none_of(*alg_ptr, [](auto const &ind_ptr) {
+        if(Gem::Common::stopRequested() and
+           std::ranges::none_of(alg_ptr->population(), [](auto const &ind_ptr) {
                return ind_ptr->is_processed();
            })) {
             GEM_LOGGER << "The run was stopped before anything was evaluated, so it has no result"
@@ -717,7 +718,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             }
         }
         else { // copy all individuals
-            for(const auto &ind_ptr : *alg_ptr) {
+            for(const auto &ind_ptr : alg_ptr->population()) {
                 seeds_.push_back(ind_ptr->clone());
             }
         }

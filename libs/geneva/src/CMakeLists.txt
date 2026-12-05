@@ -34,6 +34,7 @@ SET ( OPTIMIZATIONSOURCES
 	GenevaInitializer.cpp
 	GOptimizer.cpp
 	GOptimizationDescription.cpp
+    oa/GAdaption.cpp
     oa/GBasePluggableOM.cpp
     oa/GMonitorStream.cpp
     oa/GPluggableOptimizationMonitors.cpp

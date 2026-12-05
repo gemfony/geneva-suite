@@ -87,8 +87,9 @@
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
-#include "weft/GBinaryArchive.hpp" // GArchive binary codec (3d-A GGenome gem round-trip)
-#include "weft/GJsonArchive.hpp"   // GArchive JSON codec (3d-A GGenome gem round-trip)
+#include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
+#include "weft/GBinaryArchive.hpp"         // GArchive binary codec (3d-A GGenome gem round-trip)
+#include "weft/GJsonArchive.hpp"           // GArchive JSON codec (3d-A GGenome gem round-trip)
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -97,6 +98,10 @@
 // The consumer catalogue of GGenome and its modules
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
+
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -1436,7 +1441,7 @@ TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     auto const cfg_ptr = ind.getAdaptionConfig();
     auto &cfg = *cfg_ptr;
     GAuxiliaryStore scratch;
-    cfg.installInto(scratch);
+    OA::seedAdaptionState(scratch, cfg);
 
     // Drive the sigma self-adaption (adaption_threshold defaults to 1 -> sigma adapts every step).
     for(int i = 0; i < 30; ++i) {
@@ -3756,8 +3761,9 @@ TEST_CASE(
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());
     }
-    ea->at(0)->settings().barrier = -1.; // the policy is shared: every individual has it
-    CHECK(ea->at(3)->settings().barrier == -1.);
+    populationOf(*ea).at(0)->settings().barrier =
+        -1.; // the policy is shared: every individual has it
+    CHECK(populationOf(*ea).at(3)->settings().barrier == -1.);
     CHECK_THROWS_WITH(ea->optimize(), ContainsSubstring("barrier"));
 }
 

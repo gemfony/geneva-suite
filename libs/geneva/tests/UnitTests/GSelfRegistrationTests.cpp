@@ -158,7 +158,7 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
                             ("geneva-selfreg-test-" + std::to_string(std::random_device{}()));
     OA::GEvolutionaryAlgorithm alg;
     for(std::size_t i = 0; i < 4; ++i) {
-        alg.push_back(std::make_shared<GSelfRegisteredProblem>());
+        alg.push_back(std::make_unique<GSelfRegisteredProblem>());
     }
     auto const config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
     config->groupDouble(0).gauss(
@@ -291,7 +291,7 @@ TEST_CASE(
     // A short run whose individuals cross the wire, with a checkpoint at its end ...
     OA::GEvolutionaryAlgorithm first;
     for(std::size_t i = 0; i < 6; ++i) {
-        first.push_back(std::make_shared<GSelfRegisteredProblem>());
+        first.push_back(std::make_unique<GSelfRegisteredProblem>());
     }
     first.setAdaptionConfig(config_of());
     first.settings().population_size = 6;

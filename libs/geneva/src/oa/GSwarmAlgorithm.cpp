@@ -247,7 +247,7 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
     );
 
     // We assume that the maxMode is the same for all individuals
-    const auto m = this->at(0)->settings().max_mode;
+    const auto m = population().at(0)->settings().max_mode;
 
     // Update personal best only when the current position is better than the stored best. By design
     // this swarm is single-objective: it compares on transformed_fitness(0) (the master criterion).
@@ -288,7 +288,7 @@ void GSwarmAlgorithm::init() {
 
     // The number of active floating point parameters fixes the per-particle velocity block size; the
     // swarm works in the normalized internal coordinate and needs no per-parameter bounds.
-    n_fp_parms_ = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     // The maximum velocity is a single dimensionless fraction of the normalized unit interval (the same
     // for every parameter), used to stabilize the velocities (pruneVelocity); positions are contained by
@@ -314,7 +314,7 @@ void GSwarmAlgorithm::init() {
     // dominance) is not implemented. If the individuals expose more than one fitness criterion, only the
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
-    if(this->at(0)->hasMultipleFitnessCriteria()) {
+    if(population().at(0)->hasMultipleFitnessCriteria()) {
         static std::once_flag warned;
         std::call_once(warned, [] {
             GEM_LOGGER
@@ -415,9 +415,9 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 settings_.n_neighborhood_members; // NOLINT(cppcoreguidelines-init-variables)
 
             // Remove n_surplus items from the position (n+1)*settings_.n_neighborhood_members
-            data_cnt_.erase(
-                data_cnt_.begin() + (n + 1) * settings_.n_neighborhood_members,
-                data_cnt_.begin() + (((n + 1) * settings_.n_neighborhood_members) + n_surplus)
+            population().erase(
+                population().begin() + (n + 1) * settings_.n_neighborhood_members,
+                population().begin() + (((n + 1) * settings_.n_neighborhood_members) + n_surplus)
             );
         }
         else { // n_neighborhood_members_cnt_[n] < settings_.n_neighborhood_members
@@ -441,11 +441,11 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                         particle->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>();
                     traits.setNeighborhood(n);
                     traits.registerPersonalBest(*particle);
-                    data_cnt_.insert(data_cnt_.begin() + first_ni_pos, std::move(particle));
+                    population().insert(population().begin() + first_ni_pos, std::move(particle));
                 }
             }
             else { // first iteration
-                // The first-iteration backfill seeds missing slots from this->front(). The population
+                // The first-iteration backfill seeds missing slots from population().front(). The population
                 // cannot be empty: the consumer ends the run when no evaluation succeeded at all.
                 checkThat(
                     not this->empty(),
@@ -455,16 +455,19 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 // Fill up with random items.
                 for(std::size_t n_m = 0; n_m < n_missing; n_m++) {
                     // Insert a clone of the first individual of the collection
-                    data_cnt_.insert(data_cnt_.begin() + first_ni_pos, this->front()->clone());
+                    population().insert(
+                        population().begin() + first_ni_pos,
+                        population().front()->clone()
+                    );
 
                     // Randomly initialize the item and prevent position updates
-                    (*(data_cnt_.begin() + first_ni_pos))->randomInit(activityMode::ACTIVEONLY);
-                    (*(data_cnt_.begin() + first_ni_pos))
+                    (*(population().begin() + first_ni_pos))->randomInit(activityMode::ACTIVEONLY);
+                    (*(population().begin() + first_ni_pos))
                         ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                         .setNoPositionUpdate();
 
                     // Set the neighborhood as required
-                    (*(data_cnt_.begin() + first_ni_pos))
+                    (*(population().begin() + first_ni_pos))
                         ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                         .setNeighborhood(n);
                 }
@@ -508,13 +511,13 @@ bool GSwarmAlgorithm::neighborhoodsHaveNominalValues() const {
 // NOLINTNEXTLINE(readability-function-size) -- single coherent per-iteration position-update driver (lazily seed missing per-slot velocity blocks, then dispatch updateIndividualPositions() per neighborhood member), interleaved with the invariant checks that guard each state read before use
 void GSwarmAlgorithm::updatePositions() {
     std::size_t neighborhood_offset = 0;
-    const auto start = this->begin();
+    const auto start = population().begin();
 
     // Make sure every slot carries a velocity block before any position update reads it. init() seeds
     // the original population, but adjustNeighborhoods() may have spliced in fresh slots (cloned
     // individuals wrapped in empty slots) to fill short neighborhoods after lost returns -- give those a
     // freshly randomised velocity here so the velocity always travels with its particle.
-    for(const auto &slot : *this) {
+    for(const auto &slot : population()) {
         if(not slot->scratch().hasAux(AUXKEY_SWARM_VELOCITY)) {
             slot->scratch().installAuxBlock<double>(
                 AUXKEY_SWARM_VELOCITY,
@@ -566,7 +569,8 @@ void GSwarmAlgorithm::updatePositions() {
             const auto current = start + neighborhood_offset;
 
             // Update the neighborhood ids
-            this->at(neighborhood_offset)
+            population()
+                .at(neighborhood_offset)
                 ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                 .setNeighborhood(n);
 
@@ -786,7 +790,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     // the whole population). A
     // failed evaluation comes back as a marked substitute: a copy of a member that may belong to
     // another neighborhood, so the neighborhoods are counted again below.
-    this->workOnPopulation(0, this->data_cnt_.size());
+    this->workOnPopulation(0, population().size());
 
     // Retrieve a vector of old work items. getOldWorkItems() has already applied the universal gate:
     // only clean successes survive and each lineage (submission UUID) appears at most once, de-duplicated
@@ -803,7 +807,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
 
     //--------------------------------------------------------------------------------
     // Sort according to the individuals' neighborhoods
-    std::ranges::sort(data_cnt_, std::ranges::less{}, [](const auto &item_ptr) {
+    std::ranges::sort(population(), std::ranges::less{}, [](const auto &item_ptr) {
         return item_ptr->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
             .getNeighborhood();
     });
@@ -811,7 +815,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     // Now update the number of items in each neighborhood: First reset the number of members of each neighborhood
     std::ranges::fill(n_neighborhood_members_cnt_, 0UZ);
     // Then update the number of individuals in each neighborhood
-    for(const auto &item_ptr : *this) {
+    for(const auto &item_ptr : population()) {
         n_neighborhood_members_cnt_[item_ptr
                                         ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                                         .getNeighborhood()] += 1;
@@ -830,11 +834,11 @@ void GSwarmAlgorithm::evaluatePopulation_() {
  */
 std::tuple<double, double> GSwarmAlgorithm::findBests() {
     // We assume that the maxMode is the same for all individuals
-    auto const mode = this->at(0)->settings().max_mode;
+    auto const mode = population().at(0)->settings().max_mode;
 
     GEM_DEBUG_CHECK(
         std::ranges::none_of(
-            *this,
+            population(),
             [](auto const &ind_ptr) {
                 return ind_ptr->is_due_for_processing() || ind_ptr->has_errors();
             }
@@ -847,7 +851,7 @@ std::tuple<double, double> GSwarmAlgorithm::findBests() {
     updateAllPersonalBests();
     sortNeighborhoodsAndUpdateBests(mode);
     updateGlobalBest(mode);
-    return bestFitness(*this);
+    return bestFitness(population());
 }
 
 /******************************************************************************/
@@ -857,12 +861,12 @@ std::tuple<double, double> GSwarmAlgorithm::findBests() {
  */
 void GSwarmAlgorithm::updateAllPersonalBests() {
     if(inFirstIteration()) {
-        for(const auto &ind_ptr : *this) {
+        for(const auto &ind_ptr : population()) {
             updatePersonalBest(ind_ptr);
         }
     }
     else {
-        for(const auto &ind_ptr : *this) {
+        for(const auto &ind_ptr : population()) {
             updatePersonalBestIfBetter(ind_ptr);
         }
     }
@@ -898,8 +902,8 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
 
         // The neighborhood best first; tied particles keep their order
         std::ranges::stable_sort(
-            this->begin() + first_counter,
-            this->begin() + last_counter,
+            population().begin() + first_counter,
+            population().begin() + last_counter,
             GBestFirst{}
         );
 
@@ -907,15 +911,15 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
         // the best individual found so far in this neighborhood
         if(inFirstIteration()) {
             neighborhood_bests_cnt_.at(n) =
-                (*(this->begin() + first_counter))->clone<Genome::GGenome>();
+                (*(population().begin() + first_counter))->clone<Genome::GGenome>();
         }
         else {
             if(isStrictlyBetter(
-                   (*(this->begin() + first_counter))->transformed_fitness(0),
+                   (*(population().begin() + first_counter))->transformed_fitness(0),
                    neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
                    mode
                )) {
-                neighborhood_bests_cnt_.at(n)->load((*(this->begin() + first_counter)));
+                neighborhood_bests_cnt_.at(n)->load((*(population().begin() + first_counter)));
             }
         }
         // Clone and load copy the particle's OA scratch; the stored best keeps none (nor, through it, the
@@ -934,7 +938,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
 void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
     std::size_t best_local_id = 0;
     std::tuple<double, double> best_local_fitness =
-        std::make_tuple(this->at(0)->getWorstCase(), this->at(0)->getWorstCase());
+        std::make_tuple(population().at(0)->getWorstCase(), population().at(0)->getWorstCase());
 
     // Identify the best individuals among all neighborhood bests
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
@@ -1000,16 +1004,16 @@ void GSwarmAlgorithm::adjustPopulation_() {
         if(current_size > default_pop_size) {
             // Keep as many of the user's individuals as the swarm can hold (the first default_pop_size,
             // one full set of neighborhoods); drop only the genuine surplus over capacity.
-            this->resize(default_pop_size);
+            population().resize(default_pop_size);
         }
         else {
             // settings_.n_neighborhoods < current_size < default_pop_size: clone-fill up to capacity,
             // cycling round-robin over the user's individuals so their diversity is spread rather than
             // a single one being duplicated.
             for(std::size_t k = current_size; k < default_pop_size; k++) {
-                this->push_back((*(this->begin() + (k % current_size)))->clone());
+                this->push_back((*(population().begin() + (k % current_size)))->clone());
                 if(settings_.random_fill_up) {
-                    this->back()->randomInit(activityMode::ACTIVEONLY);
+                    population().back()->randomInit(activityMode::ACTIVEONLY);
                 }
             }
         }
@@ -1069,12 +1073,12 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
         for(std::size_t m = 1; m < settings_.n_neighborhood_members;
             m++) { // m stands for "missing"
             // Add a clone of the first individual in the neighborhood to the next position
-            this->insert(this->begin() + n, (*(this->begin() + n))->clone());
+            population().insert(population().begin() + n, (*(population().begin() + n))->clone());
             // Make sure it has a unique value, if requested
             if(settings_.random_fill_up) {
-                checkThat(nullptr != *(this->begin() + n + 1), "Found empty position ", n);
+                checkThat(nullptr != *(population().begin() + n + 1), "Found empty position ", n);
 
-                (*(this->begin() + n + 1))->randomInit(activityMode::ACTIVEONLY);
+                (*(population().begin() + n + 1))->randomInit(activityMode::ACTIVEONLY);
             }
         }
 

@@ -46,6 +46,7 @@
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
 #include "hap/GRandomLeasePool.hpp"
+#include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
 
 namespace Genome = Gem::Geneva::Genome;
 namespace Individuals = Gem::Geneva::Individuals;
@@ -82,7 +83,7 @@ namespace {
 void runKernelsOnly(Individuals::GTestIndividual1 &ind) {
     auto const cfg = ind.testAdaptionConfig();
     Genome::GAuxiliaryStore scratch;
-    cfg->installInto(scratch);
+    OA::seedAdaptionState(scratch, *cfg);
     auto const gr_lease = Gem::Hap::randomLeasePool().acquire();
     OA::runAdaptionKernels(ind, scratch, *cfg, *gr_lease);
 }

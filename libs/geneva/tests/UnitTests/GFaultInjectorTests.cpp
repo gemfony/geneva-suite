@@ -235,7 +235,8 @@ private:
         }
         iterations.emplace_back();
         for(std::size_t i = 0; i < n_members_; ++i) {
-            auto const &ind = goa->at((neighborhood_ * n_members_) + i);
+            auto const &ind =
+                goa->begin()[static_cast<std::ptrdiff_t>((neighborhood_ * n_members_) + i)];
             auto const &traits = ind->getPersonalityTraits<
                 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>();
             iterations.back().push_back(

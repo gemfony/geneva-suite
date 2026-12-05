@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+
+#include "GAdaptionConfigInternals.hpp"
 //! [weft-register-archivable#1]
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 //! [weft-register-archivable#1]
@@ -157,13 +159,13 @@ void GType::extractCurrentParetoIndividuals(
     for(std::size_t i = 0; i < sz; ++i) {
         bool dominated = false;
         for(std::size_t j = 0; j < sz; ++j) {
-            if(i != j && paretoDominates((*this->at(j)), (*this->at(i)))) {
+            if(i != j && paretoDominates((*population().at(j)), (*population().at(i)))) {
                 dominated = true;
                 break;
             }
         }
         if(not dominated) {
-            pareto_inds.push_back(this->at(i)->clone<Genome::GGenome>());
+            pareto_inds.push_back(population().at(i)->clone<Genome::GGenome>());
         }
     }
 }
@@ -177,9 +179,9 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
         // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
         for(std::size_t i = start; i < end; ++i) {
-            if(this->at(i)->is_due_for_processing()) {
+            if(population().at(i)->is_due_for_processing()) {
                 this->countEvaluations_(1);
-                this->at(i)->process();
+                population().at(i)->process();
             }
         }
         return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = false};
@@ -383,8 +385,8 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case sortingMode::MUNU1PRETAIN_SINGLEEVAL:
     case sortingMode::MUCOMMANU_SINGLEEVAL:
         best_individuals.addClone(
-            this->data_cnt_.begin(),
-            this->data_cnt_.begin() + this->getNParents(),
+            population().begin(),
+            population().begin() + this->getNParents(),
             DO_NOT_REPLACE
         );
         break;
@@ -413,11 +415,8 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
     case sortingMode::MUPLUSNU_SINGLEEVAL:
     case sortingMode::MUNU1PRETAIN_SINGLEEVAL:
     case sortingMode::MUCOMMANU_SINGLEEVAL: {
-        best_individuals.addClone(
-            this->data_cnt_.begin(),
-            this->data_cnt_.begin() + this->getNParents(),
-            REPLACE
-        );
+        best_individuals
+            .addClone(population().begin(), population().begin() + this->getNParents(), REPLACE);
     } break;
 
     case sortingMode::MUPLUSNU_PARETO:
@@ -464,7 +463,7 @@ void GType::evaluatePopulation_() {
     // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
     // run ends. A child may be.
     for(std::size_t i = std::get<0>(range); i < std::get<1>(range); ++i) {
-        this->at(i)->setSubstitutable(i >= this->getNParents());
+        population().at(i)->setSubstitutable(i >= this->getNParents());
     }
 
     const auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
@@ -538,7 +537,7 @@ void GType::selectBest_() {
         this->getDefaultPopulationSize()
     );
 
-    this->resize(this->getNParents() + this->getDefaultNChildren());
+    population().resize(this->getNParents() + this->getDefaultNChildren());
 
     // Drive the global-sigma controller (a no-op for the self-adaptive modes), now that the new parents
     // have been selected and sit at the front of the population.
@@ -574,10 +573,12 @@ void GType::initRunState_() {
     if(this->adaption_config_ and (settings_.step_control == stepControl::ONE_FIFTH or
                                    settings_.step_control == stepControl::CSA)) {
         p_sigma_ = 0.;
-        global_sigma_ =
-            this->empty()
-                ? 1.
-                : readRepresentativeSigma(this->at(0)->scratch(), *this->adaption_config_, 1.);
+        global_sigma_ = this->empty() ? 1.
+                                      : readRepresentativeSigma(
+                                            population().at(0)->scratch(),
+                                            *this->adaption_config_,
+                                            1.
+                                        );
     }
 }
 
@@ -595,7 +596,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const stepControl sc = settings_.step_control;
     if(sc == stepControl::ONE_FIFTH or sc == stepControl::CSA) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
-        const AdaptionRateCounts counts = cfg.resolveAutomaticRates();
+        const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
         const std::string mode = Gem::Common::enumName(sc);
         checkThat(
             counts.bigauss == 0,
@@ -628,13 +629,13 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     }
     const double c = settings_.learning_rate_c;
     logAutomaticRates_(
-        cfg.resolveAutomaticRates(c),
+        resolveAutomaticRates(cfg, c),
         cfg,
         c,
         std::format(
             " (step_control SELF_ADAPT_SCALED: learning_rate_c {} over {} adapted values)",
             c,
-            cfg.adaptedDimension()
+            adaptedDimension(cfg)
         )
     );
 }
@@ -652,7 +653,7 @@ void GType::installStepController() {
         return; // a non-adapting / non-flat individual: nothing to install
     }
 
-    controller_dim_ = cfg->adaptedDimension();
+    controller_dim_ = adaptedDimension(*cfg);
 
     switch(settings_.step_control) {
     case stepControl::SELF_ADAPT:
@@ -663,10 +664,10 @@ void GType::installStepController() {
     case stepControl::ONE_FIFTH:
     case stepControl::CSA: {
         // The global controller owns sigma: stop the per-group log-normal self-adaption.
-        cfg->suppressPerGroupSigmaSelfAdaption();
+        suppressPerGroupSigmaSelfAdaption(*cfg);
         last_p_success_ = 0.;
         // Push the global sigma into every slot so the first adaption uses it uniformly.
-        for(auto const &slot : *this) {
+        for(auto const &slot : population()) {
             writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
         }
     } break;
@@ -715,7 +716,7 @@ void GType::measureOffspringSuccess_() {
     std::size_t n_success = 0;
     for(std::size_t ci = np; ci < this->size(); ++ci) {
         const auto &traits =
-            this->at(ci)->template getPersonalityTraits<GBaseParChildPersonalityTraits>();
+            population().at(ci)->template getPersonalityTraits<GBaseParChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
@@ -724,7 +725,7 @@ void GType::measureOffspringSuccess_() {
             continue; // defensive: a stale/out-of-range id cannot be scored against a current parent
         }
         ++n_children;
-        if(isBetterOrEqual(*this->at(ci), *this->at(parent_id))) {
+        if(isBetterOrEqual(*population().at(ci), *population().at(parent_id))) {
             ++n_success;
         }
     }
@@ -783,7 +784,7 @@ void GType::driveGlobalSigmaController() {
 
     // Push the new global sigma into every slot (parents now at the front; children get it on the next
     // recombine via the whole-slot copy, but writing all slots keeps the state coherent for telemetry).
-    for(auto const &slot : *this) {
+    for(auto const &slot : population()) {
         writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
     }
 }
@@ -822,9 +823,7 @@ void GType::recombine() {
     }
 
     // Children are at [np, size()).
-    std::span<const std::unique_ptr<Genome::GGenome>> const population(
-        GOptimizationAlgorithmBase::data_cnt_
-    );
+    std::span<const std::unique_ptr<Genome::GGenome>> const population(this->population());
     recombineSigmaPerGroup(population.first(np), population.subspan(np), *cfg);
 }
 
@@ -835,7 +834,7 @@ void GType::recombine() {
 void GType::sortMuPlusNuMode() {
     // Best first over parents and children; of a tied parent and child the child wins, because the
     // children are moved in front of the parents before the stable sort
-    auto &population = GOptimizationAlgorithmBase::data_cnt_;
+    auto &population = this->population();
     std::ranges::rotate(population, population.begin() + settings_.n_parents);
     std::ranges::stable_sort(population, GBestFirst{});
 }
@@ -846,15 +845,15 @@ void GType::sortMuCommaNuMode() {
     //! [algo-ea:comma-selection]
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.end(),
+        population().begin() + settings_.n_parents,
+        population().end(),
         GBestFirst{}
     );
 
     std::swap_ranges(
-        GOptimizationAlgorithmBase::data_cnt_.begin(),
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents
+        population().begin(),
+        population().begin() + settings_.n_parents,
+        population().begin() + settings_.n_parents
     );
     //! [algo-ea:comma-selection]
 }
@@ -864,27 +863,24 @@ void GType::sortMuCommaNuMode() {
 void GType::sortMunu1pretainMode() {
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
-        GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-        GOptimizationAlgorithmBase::data_cnt_.end(),
+        population().begin() + settings_.n_parents,
+        population().end(),
         GBestFirst{}
     );
 
     // The best child replaces the best parent also when the two are equal
-    if(isBetterOrEqual(
-           *this->at(settings_.n_parents),
-           *GOptimizationAlgorithmBase::data_cnt_.front()
-       )) {
+    if(isBetterOrEqual(*population().at(settings_.n_parents), *population().front())) {
         std::swap_ranges(
-            GOptimizationAlgorithmBase::data_cnt_.begin(),
-            GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-            GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents
+            population().begin(),
+            population().begin() + settings_.n_parents,
+            population().begin() + settings_.n_parents
         );
     }
     else {
         std::swap_ranges(
-            GOptimizationAlgorithmBase::data_cnt_.begin() + 1,
-            GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents,
-            GOptimizationAlgorithmBase::data_cnt_.begin() + settings_.n_parents
+            population().begin() + 1,
+            population().begin() + settings_.n_parents,
+            population().begin() + settings_.n_parents
         );
     }
 }
@@ -902,7 +898,7 @@ void GType::selectParetoParents(bool include_parents) {
     std::vector<const Genome::GGenome *> eligible;
     eligible.reserve(sz - start);
     for(std::size_t i = start; i < sz; ++i) {
-        eligible.push_back(&(*this->at(i)));
+        eligible.push_back(&(*population().at(i)));
     }
     const std::vector<std::size_t> order =
         nonDominatedRank(eligible); // best-first, local to [start, sz)
@@ -912,26 +908,30 @@ void GType::selectParetoParents(bool include_parents) {
     std::vector<std::unique_ptr<Genome::GGenome>> reordered;
     reordered.reserve(sz);
     for(std::size_t const local : order) {
-        reordered.push_back(std::move(this->data_cnt_[start + local]));
+        reordered.push_back(std::move(population()[start + local]));
     }
     if(not include_parents) {
         std::ranges::move(
-            this->data_cnt_ | std::views::take(settings_.n_parents),
+            population() | std::views::take(settings_.n_parents),
             std::back_inserter(reordered)
         );
     }
-    this->data_cnt_ = std::move(reordered);
+    population() = std::move(reordered);
 
     // Order the surviving parent block by the min-only scalar fitness -- the EA convention (parent[0] is
     // the single-objective best for reporting, and the rank drives the recombination weighting). The
     // NSGA-II step already decided WHICH mu survive; this only orders that block.
-    std::ranges::stable_sort(this->begin(), this->begin() + settings_.n_parents, GBestFirst{});
+    std::ranges::stable_sort(
+        population().begin(),
+        population().begin() + settings_.n_parents,
+        GBestFirst{}
+    );
 }
 
 /******************************************************************************/
 
 void GType::sortMuPlusNuParetoMode() {
-    if(not(*this->begin())->hasMultipleFitnessCriteria()) {
+    if(not(*population().begin())->hasMultipleFitnessCriteria()) {
         static std::once_flag warned;
         std::call_once(warned, [] {
             GEM_LOGGER
@@ -952,7 +952,7 @@ void GType::sortMuPlusNuParetoMode() {
 /******************************************************************************/
 
 void GType::sortMuCommaNuParetoMode() {
-    if(not(*this->begin())->hasMultipleFitnessCriteria()) {
+    if(not(*population().begin())->hasMultipleFitnessCriteria()) {
         static std::once_flag warned;
         std::call_once(warned, [] {
             GEM_LOGGER

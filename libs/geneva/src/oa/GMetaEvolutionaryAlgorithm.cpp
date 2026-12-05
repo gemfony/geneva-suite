@@ -107,7 +107,8 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     if(not orchestration_pool_) {
         unsigned int n_threads = n_orchestration_threads_;
         auto const *umbrella =
-            start < end ? dynamic_cast<GMetaUmbrellaI const *>(this->at(start).get()) : nullptr;
+            start < end ? dynamic_cast<GMetaUmbrellaI const *>(population().at(start).get())
+                        : nullptr;
         if(umbrella != nullptr and umbrella->maxConcurrentEvaluations() > 0) {
             auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
             n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
@@ -126,7 +127,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // once, below. The umbrella evaluations are counted; a nested run counts its own.
     std::vector<std::string> failures(end > start ? end - start : 0);
     for(std::size_t i = start; i < end; ++i) {
-        auto *ind = &(*this->at(i));
+        auto *ind = &(*population().at(i));
         if(not ind->is_due_for_processing()) {
             continue;
         }
@@ -148,7 +149,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // "complete", flagging errors so the base evaluatePopulation_ removes any failed umbrella-individual.
     std::size_t n_failed = 0;
     for(std::size_t i = start; i < end; ++i) {
-        n_failed += this->at(i)->has_errors() ? 1 : 0;
+        n_failed += population().at(i)->has_errors() ? 1 : 0;
     }
 
     // After a stop request an umbrella without a result was interrupted: the iteration is dropped,
@@ -188,7 +189,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
     auto const started = std::chrono::steady_clock::now();
     std::vector<std::unique_ptr<Genome::GGenome>> before;
     before.reserve(this->size());
-    for(auto const &ind : *this) {
+    for(auto const &ind : population()) {
         before.push_back(ind->clone());
     }
 
@@ -202,7 +203,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
             this->push_back(std::move(ind));
         }
         if(this->afterFirstIteration()) {
-            best = this->at(0)->getFitnessTuple();
+            best = population().at(0)->getFitnessTuple();
         }
         else {
             // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
@@ -211,7 +212,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
                        << GEM_LOGGING;
             first_iteration_dropped_ = true;
             this->settings().cp_interval = 0;
-            double const worst = this->at(0)->getWorstCase();
+            double const worst = population().at(0)->getWorstCase();
             best = std::make_tuple(worst, worst);
         }
     }
@@ -264,7 +265,7 @@ bool GMetaEvolutionaryAlgorithm::customHalt_() const {
         return false;
     }
     double growth = 1.;
-    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(this->at(0).get())) {
+    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(population().at(0).get())) {
         growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
     }
     std::chrono::duration<double> const projected = job_time_ + last_iteration_ * growth;

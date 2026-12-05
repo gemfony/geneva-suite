@@ -81,8 +81,7 @@ using Gem::Common::GNumberOrAuto;
 /**
  * Written in place of a self-adaption rate (sigma_sigma, sigma_sigma1, sigma_sigma2, sigma_delta) of
  * gauss(), biGauss() or intGauss(): the adapting algorithm chooses the rate when it adopts the
- * configuration (GAdaptionConfig::resolveAutomaticRates()). A configuration file writes it
- * "auto".
+ * configuration. A configuration file writes it "auto".
  */
 using Gem::Common::automatic;
 
@@ -92,7 +91,7 @@ using Gem::Common::automatic;
  * (GEvolutionaryAlgorithmSettings::step_control), applied to the per-group Gauss adaptors of the
  * configuration it adopts. A self-adaption rate (sigma_sigma) given as a number is used as written by
  * the two self-adaptive modes; one left automatic (OA::automatic, "auto" in a file) is chosen by the
- * mode (GAdaptionConfig::resolveAutomaticRates()).
+ * mode when the EA adopts the configuration.
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
@@ -465,8 +464,11 @@ struct FlipSettings {
  */
 template <typename T>
 class GroupConfigHandle {
-public:
-    using adfp = adaption_fp_t<T>;
+    // Only the configuration hands out handles (groupDouble() etc., forLabel())
+    friend class GAdaptionConfig;
+
+    /// The floating-point type of the adaption numbers of this channel
+    using adaption_value_type = adaption_fp_t<T>;
 
     /**
      * @brief Constructs a handle spanning the given group spec pointers.
@@ -478,6 +480,7 @@ public:
         /* nothing */
     }
 
+public:
     /**
      * @brief Attaches a Gauss adaptor to the spanned group(s) (floating-point channels only), e.g.
      * gauss({.sigma = 0.1}); a float group takes the numbers narrowed
@@ -507,22 +510,23 @@ public:
         b.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_bigauss = true;
-            g->start_sigma1 = static_cast<adfp>(b.sigma1);
-            g->start_sigma2 = static_cast<adfp>(b.sigma2);
-            g->start_delta = static_cast<adfp>(b.delta);
-            g->start_ad_prob = static_cast<adfp>(b.adaption_probability);
+            g->start_sigma1 = static_cast<adaption_value_type>(b.sigma1);
+            g->start_sigma2 = static_cast<adaption_value_type>(b.sigma2);
+            g->start_delta = static_cast<adaption_value_type>(b.delta);
+            g->start_ad_prob = static_cast<adaption_value_type>(b.adaption_probability);
             setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, b.sigma_sigma1);
             setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, b.sigma_sigma2);
             setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, b.sigma_delta);
-            g->bigauss.min_sigma1 = static_cast<adfp>(b.min_sigma1);
-            g->bigauss.max_sigma1 = static_cast<adfp>(b.max_sigma1);
-            g->bigauss.min_sigma2 = static_cast<adfp>(b.min_sigma2);
-            g->bigauss.max_sigma2 = static_cast<adfp>(b.max_sigma2);
-            g->bigauss.min_delta = static_cast<adfp>(b.min_delta);
-            g->bigauss.max_delta = static_cast<adfp>(b.max_delta);
-            g->bigauss.min_ad_prob = static_cast<adfp>(b.min_adaption_probability);
-            g->bigauss.max_ad_prob = static_cast<adfp>(b.max_adaption_probability);
-            g->bigauss.adapt_ad_prob = static_cast<adfp>(b.adapt_adaption_probability);
+            g->bigauss.min_sigma1 = static_cast<adaption_value_type>(b.min_sigma1);
+            g->bigauss.max_sigma1 = static_cast<adaption_value_type>(b.max_sigma1);
+            g->bigauss.min_sigma2 = static_cast<adaption_value_type>(b.min_sigma2);
+            g->bigauss.max_sigma2 = static_cast<adaption_value_type>(b.max_sigma2);
+            g->bigauss.min_delta = static_cast<adaption_value_type>(b.min_delta);
+            g->bigauss.max_delta = static_cast<adaption_value_type>(b.max_delta);
+            g->bigauss.min_ad_prob = static_cast<adaption_value_type>(b.min_adaption_probability);
+            g->bigauss.max_ad_prob = static_cast<adaption_value_type>(b.max_adaption_probability);
+            g->bigauss.adapt_ad_prob =
+                static_cast<adaption_value_type>(b.adapt_adaption_probability);
             g->bigauss.adaption_threshold = b.adaption_threshold;
             g->bigauss.use_symmetric_sigmas = b.use_symmetric_sigmas;
             g->bigauss.mode = b.mode;
@@ -601,14 +605,14 @@ private:
     void setGauss(const GaussSettings &s) {
         for(GroupSpec<T> *g : groups_) {
             g->has_gauss = true;
-            g->start_sigma = static_cast<adfp>(s.sigma);
-            g->start_ad_prob = static_cast<adfp>(s.adaption_probability);
+            g->start_sigma = static_cast<adaption_value_type>(s.sigma);
+            g->start_ad_prob = static_cast<adaption_value_type>(s.adaption_probability);
             setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, s.sigma_sigma);
-            g->gauss.min_sigma = static_cast<adfp>(s.min_sigma);
-            g->gauss.max_sigma = static_cast<adfp>(s.max_sigma);
-            g->gauss.min_ad_prob = static_cast<adfp>(s.min_adaption_probability);
-            g->gauss.max_ad_prob = static_cast<adfp>(s.max_adaption_probability);
-            g->gauss.adapt_ad_prob = static_cast<adfp>(s.adapt_adaption_probability);
+            g->gauss.min_sigma = static_cast<adaption_value_type>(s.min_sigma);
+            g->gauss.max_sigma = static_cast<adaption_value_type>(s.max_sigma);
+            g->gauss.min_ad_prob = static_cast<adaption_value_type>(s.min_adaption_probability);
+            g->gauss.max_ad_prob = static_cast<adaption_value_type>(s.max_adaption_probability);
+            g->gauss.adapt_ad_prob = static_cast<adaption_value_type>(s.adapt_adaption_probability);
             g->gauss.adaption_threshold = s.adaption_threshold;
             g->gauss.mode = s.mode;
         }
@@ -616,14 +620,14 @@ private:
 
     /**
      * @brief Stores one self-adaption rate of a group: a given number as written, an automatic one
-     * as the unscaled automatic rate until the algorithm resolves it (resolveAutomaticRates())
+     * as the unscaled automatic rate until the algorithm that adopts the configuration chooses it
      * @param field The rate of the group's adaptor configuration
      * @param is_automatic The group's mark for that rate
      * @param rate The rate as authored
      */
-    static void setRate(adfp &field, bool &is_automatic, GNumberOrAuto rate) {
+    static void setRate(adaption_value_type &field, bool &is_automatic, GNumberOrAuto rate) {
         is_automatic = rate.isAutomatic();
-        field = static_cast<adfp>(rate.valueOr(DEFAULTSIGMASIGMA));
+        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULTSIGMASIGMA));
     }
 
     std::vector<GroupSpec<T> *> groups_;
@@ -637,7 +641,9 @@ private:
  * tags a single channel (e.g. "position" → the FP cx/cy groups), but the aggregation is general.
  */
 class GLabelConfigHandle {
-public:
+    // Only the configuration hands out handles (forLabel())
+    friend class GAdaptionConfig;
+
     /**
      * @brief Constructs a label handle aggregating the per-channel group handles tagged with one label.
      *
@@ -659,6 +665,7 @@ public:
         /* nothing */
     }
 
+public:
     /**
      * @brief Applies a Gauss adaptor to the labelled floating-point groups
      * @param g The numbers @return A reference to this handle, for fluent chaining
@@ -721,20 +728,6 @@ private:
 
 /******************************************************************************/
 /**
- * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind: the
- * algorithm's start states the automatic rates it chose, and a global step control the given
- * rates it does not use
- */
-struct AdaptionRateCounts {
-    std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
-    std::size_t automatic_shared = 0; ///< longer FP groups with an automatic rate
-    std::size_t automatic_int = 0;    ///< int32 groups with an automatic rate
-    std::size_t given_fp = 0;         ///< FP groups with a given rate
-    std::size_t bigauss = 0;          ///< active FP groups with a bi-Gauss adaptor
-};
-
-/******************************************************************************/
-/**
  * The base of the OA-owned adaption configuration, and the SOLE home of the per-group adaptor settings
  * (Gauss / bi-Gauss / integer-Gauss / flip + their seeds): the GGenomeLayout is structure-only, so this
  * config -- owned by the optimization algorithm, not the genome -- is where adaption intent lives. The
@@ -742,12 +735,18 @@ struct AdaptionRateCounts {
  * so it can only describe groups that actually exist. Concretely it holds one GroupSpec vector per
  * channel plus the interned label table.
  *
- * It owns the OA-agnostic machinery: existence-validated authoring, a structural signature +
- * checkConsistency(genome) cross-check (so a genome and a config can be verified as belonging
- * together), label resolution, and the install-state-into-aux hook. Every adapting algorithm uses
- * this one class.
+ * It offers authoring (validated against the groups that exist) and reading: the groups, the labels,
+ * the retry limits, and the checkConsistency(genome) cross-check (so a genome and a config can be
+ * verified as belonging together). What an algorithm does with the configuration it adopts -- refuse a
+ * group without an adaptor, choose the automatic self-adaption rates, take over the step width, seed
+ * the adaption state of an individual -- is the algorithm's and not part of this class. Every
+ * adapting algorithm uses this one class.
  */
 class GAdaptionConfig {
+    // The calls of an algorithm that change the self-adaption rates of the configuration it
+    // adopted (oa/GAdaptionConfigInternals.hpp, among the library's sources)
+    friend struct GAdaptionConfigAccess;
+
 public:
     /**
      * @brief Builds a config describing exactly the groups of the passed genome.
@@ -872,64 +871,6 @@ public:
         checkChannel(b_, layout.b.groups, "bool");
     }
 
-    /**
-     * @brief Throws unless every active group has an adaptor: a Gauss or bi-Gauss adaptor on a
-     * floating-point group, an integer Gauss or flip adaptor on an int32 group, a flip adaptor on a
-     * bool group. A group left without one would never change while the run reports success, so an
-     * adapting algorithm refuses such a configuration at the start of its run. The message names the
-     * first such group and both ways out: an adaptor, or adaptionMode::NEVER for a group that is
-     * meant to stay fixed.
-     *
-     * @param user Who refuses the configuration, for the message: an algorithm's mnemonic, or
-     *        "StandaloneAdapter"
-     */
-    void checkActiveGroupsHaveAdaptors(std::string_view user) const {
-        const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
-            const auto it = std::ranges::find_if(groups, [&](const auto &g) {
-                return g.active and not has_adaptor(g);
-            });
-            return it == groups.end() ? -1 : std::distance(groups.begin(), it);
-        };
-        const auto fp_adaptor = [](const auto &g) { return g.has_gauss or g.has_bigauss; };
-        const auto int_adaptor = [](const auto &g) { return g.has_gauss or g.has_flip; };
-        const auto bool_adaptor = [](const auto &g) { return g.has_flip; };
-
-        const auto refuse = [&](const auto &groups,
-                                std::ptrdiff_t gi,
-                                const char *channel,
-                                const char *accessor,
-                                const char *adaptor) {
-            const auto &g = groups[static_cast<std::size_t>(gi)];
-            std::string label;
-            if(g.label_id >= 0 and static_cast<std::size_t>(g.label_id) < labels_.size()) {
-                label = " (label \"" + labels_[static_cast<std::size_t>(g.label_id)] + "\")";
-            }
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "The adaption configuration given to \"" << user << "\" leaves the " << channel
-                << " group " << gi << label << " without an adaptor, so it would never change."
-                << '\n'
-                << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
-                << "(...), or mark it as fixed with .adaptionMode(adaptionMode::NEVER) (in the "
-                   "genome builder or on the configuration)."
-                << '\n'
-            );
-        };
-
-        if(const auto gi = first_bare(d_, fp_adaptor); gi >= 0) {
-            refuse(d_, gi, "double", "groupDouble", "gauss");
-        }
-        if(const auto gi = first_bare(f_, fp_adaptor); gi >= 0) {
-            refuse(f_, gi, "float", "groupFloat", "gauss");
-        }
-        if(const auto gi = first_bare(i_, int_adaptor); gi >= 0) {
-            refuse(i_, gi, "int32", "groupInt32", "intGauss");
-        }
-        if(const auto gi = first_bare(b_, bool_adaptor); gi >= 0) {
-            refuse(b_, gi, "bool", "groupBool", "flip");
-        }
-    }
-
     /***************************************************************************/
     // Label resolution (read access).
 
@@ -965,33 +906,6 @@ public:
         collect(i_, ChannelTag::Int32, id, out);
         collect(b_, ChannelTag::Bool, id, out);
         return out;
-    }
-
-    /***************************************************************************/
-    // State install.
-
-    /**
-     * @brief Seeds the per-group adaption state blocks into an OA-owned auxiliary store (the slot's
-     * scratch) from this config (one block per adaptor kind + channel that is actually used). The
-     * per-group adaption state is OA scratch carried on the individual itself (its GAuxiliaryStore),
-     * so the seeding targets a GAuxiliaryStore directly. The seeds also serve as the reset targets used
-     * by the stall-reset free function.
-     *
-     * @param scratch The OA-owned auxiliary store (slot scratch) into which the seeded adaption state blocks are installed
-     */
-    void installInto(GAuxiliaryStore &scratch) const {
-        using namespace Gem::Geneva::Genome;
-        seedGauss(scratch, d_, AUXKEY_GAUSS_DOUBLE);
-        seedGauss(scratch, f_, AUXKEY_GAUSS_FLOAT);
-        seedGauss(
-            scratch,
-            i_,
-            AUXKEY_GAUSS_INT
-        ); // GaussState<adaption_fp_t<int32>> = GaussState<double>
-        seedBiGauss(scratch, d_, AUXKEY_BIGAUSS_DOUBLE);
-        seedBiGauss(scratch, f_, AUXKEY_BIGAUSS_FLOAT);
-        seedFlip(scratch, i_, AUXKEY_FLIP_INT);
-        seedFlip(scratch, b_, AUXKEY_FLIP_BOOL);
     }
 
     /***************************************************************************/
@@ -1046,26 +960,58 @@ public:
     }
 
     /***************************************************************************/
-    // Self-adaption rates: the automatic ones and the step controls of the EA
+    // Authoring: the dimension-scaled self-adaption rates
 
     /**
-     * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
-     * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
-     * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
-     * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULTSIGMASIGMA otherwise; an automatic
-     * rate of an int32 group is always DEFAULTSIGMASIGMA. Each adapting algorithm calls it when it
-     * adopts the configuration; the mark stays, so a later call with another constant is correct.
+     * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
+     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
+     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
+     * numbers. A no-op when there are no adapted floating-point parameters.
      *
-     * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
-     * @return The groups by kind, active groups with an adaptor only
+     * @param c The constant of the rate (1 by convention)
      */
-    AdaptionRateCounts resolveAutomaticRates(std::optional<double> scaled_c = std::nullopt) {
-        AdaptionRateCounts counts;
-        resolveAutomaticRatesOf_(d_, scaled_c, counts);
-        resolveAutomaticRatesOf_(f_, scaled_c, counts);
-        resolveAutomaticRatesOf_(i_, scaled_c, counts);
-        return counts;
+    void applyScaledSelfAdaptionRate(double c) {
+        if(adaptedDimension() == 0) {
+            return;
+        }
+        const auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+            for(GroupSpec<T> &g : groups) {
+                const auto rate = static_cast<adaption_fp_t<T>>(scaledSelfAdaptionRate(c, g.len));
+                g.gauss.sigma_sigma = rate;
+                g.bigauss.sigma_sigma1 = rate;
+                g.bigauss.sigma_sigma2 = rate;
+                g.bigauss.sigma_delta = rate;
+                g.sigma_sigma_automatic = false;
+                g.sigma_sigma1_automatic = false;
+                g.sigma_sigma2_automatic = false;
+                g.sigma_delta_automatic = false;
+            }
+        };
+        rescale(d_);
+        rescale(f_);
     }
+
+protected:
+    /***************************************************************************/
+    /**
+     * @brief Snapshots the group STRUCTURE from a (structure-only) genome layout into this config's group specs.
+     *
+     * The adaptor fields stay default-off until the caller authors them via the fluent API.
+     *
+     * @param layout The genome layout providing the per-channel group structure and the label table
+     */
+    void initFrom(const GGenomeLayout &layout) {
+        copyStructure(layout.d.groups, d_);
+        copyStructure(layout.f.groups, f_);
+        copyStructure(layout.i.groups, i_);
+        copyStructure(layout.b.groups, b_);
+        labels_ = layout.labels;
+    }
+
+private:
+    /***************************************************************************/
+    // The dimension of the scaled self-adaption rates (applyScaledSelfAdaptionRate(); the
+    // algorithms reach it through GAdaptionConfigAccess)
 
     /**
      * @brief The dimension-scaled self-adaption rate of a floating-point group: c/sqrt(2n) for a
@@ -1100,121 +1046,6 @@ public:
             }
         }
         return n;
-    }
-
-    /**
-     * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
-     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
-     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
-     * numbers. A no-op when there are no adapted floating-point parameters.
-     *
-     * @param c The constant of the rate (1 by convention)
-     */
-    void applyScaledSelfAdaptionRate(double c) {
-        if(adaptedDimension() == 0) {
-            return;
-        }
-        const auto rescale = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
-            for(GroupSpec<T> &g : groups) {
-                const auto rate = static_cast<adaption_fp_t<T>>(scaledSelfAdaptionRate(c, g.len));
-                g.gauss.sigma_sigma = rate;
-                g.bigauss.sigma_sigma1 = rate;
-                g.bigauss.sigma_sigma2 = rate;
-                g.bigauss.sigma_delta = rate;
-                g.sigma_sigma_automatic = false;
-                g.sigma_sigma1_automatic = false;
-                g.sigma_sigma2_automatic = false;
-                g.sigma_delta_automatic = false;
-            }
-        };
-        rescale(d_);
-        rescale(f_);
-    }
-
-    /**
-     * @brief Suppresses the per-group log-normal σ self-adaption on every Gauss / bi-Gauss group, so
-     * an external controller (ONE_FIFTH / CSA) owns σ alone. Implemented by setting sigma_sigma to 0
-     * (a zero-rate log-normal step is the identity) — the group still applies its `N(0, σ)` value step
-     * (in the normalized internal coordinate) with whatever σ the OA wrote into its state, but never
-     * self-adapts σ on its own.
-     */
-    void suppressPerGroupSigmaSelfAdaption() {
-        const auto zero = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
-            for(GroupSpec<T> &g : groups) {
-                g.gauss.sigma_sigma = adaption_fp_t<T>(0);
-                g.bigauss.sigma_sigma1 = adaption_fp_t<T>(0);
-                g.bigauss.sigma_sigma2 = adaption_fp_t<T>(0);
-                g.bigauss.sigma_delta = adaption_fp_t<T>(0);
-            }
-        };
-        zero(d_);
-        zero(f_);
-    }
-
-protected:
-    /***************************************************************************/
-    /**
-     * @brief Snapshots the group STRUCTURE from a (structure-only) genome layout into this config's group specs.
-     *
-     * The adaptor fields stay default-off until the caller authors them via the fluent API.
-     *
-     * @param layout The genome layout providing the per-channel group structure and the label table
-     */
-    void initFrom(const GGenomeLayout &layout) {
-        copyStructure(layout.d.groups, d_);
-        copyStructure(layout.f.groups, f_);
-        copyStructure(layout.i.groups, i_);
-        copyStructure(layout.b.groups, b_);
-        labels_ = layout.labels;
-    }
-
-private:
-    /***************************************************************************/
-    /**
-     * @brief resolveAutomaticRates() for the groups of one channel
-     *
-     * @tparam T The channel's parameter type
-     * @param groups The channel's group spec vector
-     * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
-     * @param counts Receives the groups by kind
-     */
-    template <typename T>
-    void resolveAutomaticRatesOf_(
-        std::vector<GroupSpec<T>> &groups,
-        std::optional<double> scaled_c,
-        AdaptionRateCounts &counts
-    ) {
-        for(GroupSpec<T> &g : groups) {
-            const double rate = scaled_c and std::is_floating_point_v<T>
-                                  ? scaledSelfAdaptionRate(*scaled_c, g.len)
-                                  : DEFAULTSIGMASIGMA;
-            const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
-                if(is_automatic) {
-                    field = static_cast<adaption_fp_t<T>>(rate);
-                }
-            };
-            set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
-            set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
-            set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
-            set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
-            if(not g.active or not(g.has_gauss or g.has_bigauss)) {
-                continue;
-            }
-            const bool any_automatic =
-                (g.has_gauss and g.sigma_sigma_automatic) or
-                (g.has_bigauss and
-                 (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or g.sigma_delta_automatic));
-            if constexpr(std::is_floating_point_v<T>) {
-                counts.bigauss += g.has_bigauss ? 1 : 0;
-                counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
-                if(any_automatic) {
-                    ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
-                }
-            }
-            else {
-                counts.automatic_int += any_automatic ? 1 : 0;
-            }
-        }
     }
 
     /***************************************************************************/
@@ -1369,109 +1200,6 @@ private:
         return std::ranges::none_of(groups, [id](const GroupSpec<T> &g) {
             return g.label_id == id;
         });
-    }
-
-    /***************************************************************************/
-    // State seeding helpers (mirror GGenome::installAdaptionStates).
-
-    /**
-     * @brief Installs and seeds a per-group Gauss state block into the scratch store (no-op if no group uses Gauss).
-     *
-     * @tparam T The channel's parameter type
-     * @param scratch The auxiliary store into which the Gauss state block is installed
-     * @param groups The channel's group specs supplying the start_sigma / start_ad_prob seeds
-     * @param key The auxiliary-store key under which the Gauss state block is registered
-     */
-    template <typename T>
-    static void seedGauss(
-        GAuxiliaryStore &scratch,
-        const std::vector<GroupSpec<T>> &groups,
-        Gem::Geneva::Genome::AuxKey key
-    ) {
-        using Gem::Geneva::Genome::AuxScope;
-        using Gem::Geneva::Genome::GaussState;
-        bool const any =
-            std::ranges::any_of(groups, [](const GroupSpec<T> &g) { return g.has_gauss; });
-        if(not any) {
-            return;
-        }
-        scratch.installAuxBlock<GaussState<adaption_fp_t<T>>>(
-            key,
-            groups.size(),
-            AuxScope::PerIndividual
-        );
-        std::span<GaussState<adaption_fp_t<T>>> const states =
-            scratch.metaRecords<GaussState<adaption_fp_t<T>>>(key);
-        for(auto const &[state, group] : std::views::zip(states, groups)) {
-            state.sigma = group.start_sigma;
-            state.ad_prob = group.start_ad_prob;
-            state.counter = 0;
-        }
-    }
-
-    /**
-     * @brief Installs and seeds a per-group bi-Gauss state block into the scratch store (no-op if no group uses bi-Gauss).
-     *
-     * @tparam T The channel's parameter type
-     * @param scratch The auxiliary store into which the bi-Gauss state block is installed
-     * @param groups The channel's group specs supplying the start_sigma1/2, start_delta and start_ad_prob seeds
-     * @param key The auxiliary-store key under which the bi-Gauss state block is registered
-     */
-    template <typename T>
-    static void seedBiGauss(
-        GAuxiliaryStore &scratch,
-        const std::vector<GroupSpec<T>> &groups,
-        Gem::Geneva::Genome::AuxKey key
-    ) {
-        using Gem::Geneva::Genome::AuxScope;
-        using Gem::Geneva::Genome::BiGaussState;
-        bool const any =
-            std::ranges::any_of(groups, [](const GroupSpec<T> &g) { return g.has_bigauss; });
-        if(not any) {
-            return;
-        }
-        scratch.installAuxBlock<BiGaussState<adaption_fp_t<T>>>(
-            key,
-            groups.size(),
-            AuxScope::PerIndividual
-        );
-        std::span<BiGaussState<adaption_fp_t<T>>> const states =
-            scratch.metaRecords<BiGaussState<adaption_fp_t<T>>>(key);
-        for(auto const &[state, group] : std::views::zip(states, groups)) {
-            state.sigma1 = group.start_sigma1;
-            state.sigma2 = group.start_sigma2;
-            state.delta = group.start_delta;
-            state.ad_prob = group.start_ad_prob;
-            state.counter = 0;
-        }
-    }
-
-    /**
-     * @brief Installs and seeds a per-group flip state block into the scratch store (no-op if no group uses flip).
-     *
-     * @tparam T The channel's parameter type
-     * @param scratch The auxiliary store into which the flip state block is installed
-     * @param groups The channel's group specs supplying the start_ad_prob seeds
-     * @param key The auxiliary-store key under which the flip state block is registered
-     */
-    template <typename T>
-    static void seedFlip(
-        GAuxiliaryStore &scratch,
-        const std::vector<GroupSpec<T>> &groups,
-        Gem::Geneva::Genome::AuxKey key
-    ) {
-        using Gem::Geneva::Genome::AuxScope;
-        using Gem::Geneva::Genome::FlipState;
-        bool const any =
-            std::ranges::any_of(groups, [](const GroupSpec<T> &g) { return g.has_flip; });
-        if(not any) {
-            return;
-        }
-        scratch.installAuxBlock<FlipState>(key, groups.size(), AuxScope::PerIndividual);
-        std::span<FlipState> const states = scratch.metaRecords<FlipState>(key);
-        for(auto const &[state, group] : std::views::zip(states, groups)) {
-            state.ad_prob = group.start_ad_prob;
-        }
     }
 
     /***************************************************************************/

@@ -58,10 +58,12 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
 using Gem::Courtier::SUBMISSION_UUID_TYPE;
-using Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase;
+using Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBaseTestAccess;
 
 namespace Gem::Tests {
 
@@ -164,7 +166,7 @@ TEST_CASE("late-return gate: validity filter keeps only clean successes", "[late
     items.push_back(makeProcessed(uuid(4, 4)));   // keep
 
     std::set<SUBMISSION_UUID_TYPE> seen;
-    GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
     CHECK(items[0]->getSubmissionUuid() == uuid(1, 1));
@@ -191,7 +193,7 @@ TEST_CASE("late-return gate: a lineage already live is rejected", "[lateret][ded
 
     // Pre-load the seen set with the UUID of an individual still in the live population.
     std::set<SUBMISSION_UUID_TYPE> seen{uuid(7, 7)};
-    GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
     CHECK(items[0]->getSubmissionUuid() == uuid(8, 8));
@@ -208,7 +210,7 @@ TEST_CASE(
     items.push_back(makeProcessed(uuid(6, 6))); // distinct -> keep
 
     std::set<SUBMISSION_UUID_TYPE> seen;
-    GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
     CHECK(items[0]->getSubmissionUuid() == uuid(5, 5));
@@ -224,7 +226,7 @@ TEST_CASE("late-return gate: distinct clean lineages all survive", "[lateret][de
     }
 
     std::set<SUBMISSION_UUID_TYPE> seen;
-    GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     CHECK(items.size() == 5);
 }
@@ -241,7 +243,7 @@ TEST_CASE(
     items.push_back(makeProcessed(uuid(9, 9))); // keep -- the only clean carrier of this lineage
 
     std::set<SUBMISSION_UUID_TYPE> seen;
-    GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
     CHECK(items[0]->getSubmissionUuid() == uuid(9, 9));
