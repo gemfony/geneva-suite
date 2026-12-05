@@ -1146,6 +1146,17 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(FrozenNameMarkersCapped S)
 
+	# What a class derived from GGenomeT sees on this-> (docs/api-surface/genome-this.txt, one member
+	# per line): the number of members is at most this ceiling. A change that takes members away
+	# lowers the ceiling to the new count.
+	ADD_TEST(
+		NAME GenomeThisMembersCapped
+		COMMAND ${CMAKE_COMMAND} -DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt
+			-DCEILING=220 -P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
+	)
+	SET_TESTS_PROPERTIES(GenomeThisMembersCapped PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(GenomeThisMembersCapped S)
+
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc
 	# targets.
@@ -1181,9 +1192,13 @@ IF (GEM_BUILD_TESTS)
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules}
 			--package-config ${CMAKE_BINARY_DIR}/GenevaConfig.cmake
 			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export)
-		# The guide's code blocks are compared with the programs of libs/geneva/docprograms/guide/
+		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
+		# of libs/geneva/docprograms/guide/
 		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
-			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
+			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md
+			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GGenomeT.hpp
+			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GIndividualFactoryT.hpp
+			${PROJECT_SOURCE_DIR}/libs/common/include/common/GSettings.hpp --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
 		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
 		# The driver's own unit tests (CMakeModules/tests): how it reads the help texts

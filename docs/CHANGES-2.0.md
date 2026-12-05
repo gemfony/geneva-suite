@@ -2058,6 +2058,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
     enumerations `InfoMode` and `validityCheckCombinerPolicy`.
+  - Three more generated lists in `docs/api-surface/`: `genome-this.txt` (every member a class derived from
+    `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
+    `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of
+    the class comments of `GGenomeT`, `GIndividualFactoryT` and `GSettings` are compiled (`class_comments.cpp`).
 - **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
   does not load):
 
