@@ -88,7 +88,10 @@ gate.sh
    Prints one line per step ("<step>: ok -- ..." or "<step>: RED -- ..."), the
    failing tests, and last "gate: GREEN" or "gate: RED". The full output of
    each step is in <build-dir>/gate/ (build.log, build2.log, ctest.log,
-   tidy.log).
+   tidy.log); these are overwritten by the next gate. When the tests are red,
+   the output of every test of that run (ctest's LastTest.log) is copied to
+   <build-dir>/gate/red-<date>-<time>-<pid>.log, which is kept and named in a
+   line after the failing tests, so that a red seen once can still be read.
    Exit status 0 when green, 1 when red (any warning, error, failing test or
    sanitizer report is red), 2 when the build directory is not configured.
    Environment: GEM_JOBS=<n> parallel jobs for the build, ctest and clang-tidy
