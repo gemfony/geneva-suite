@@ -88,7 +88,6 @@ SET(LIBRARIES_TO_LINK
 		GLineFitIndividual-obj
 		GNeuralNetworkIndividual-obj
 		GExternalEvaluatorIndividual-obj
-		GDelayIndividual-obj
 		GFunctionIndividual-obj
 		GParetoBenchmarkIndividual-obj
 		GMetaOptimizerIndividualT-obj

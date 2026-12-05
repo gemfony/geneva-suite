@@ -974,10 +974,12 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its
   version (`1.99.0~beta1`). The generator is no longer chosen from `lsb_release` (INSTALL,
   "c) Binary packages").
-- **The Geneva library ships no concrete optimization individual.** The reusable sample
+- **The Geneva library ships almost no concrete optimization individual.** The reusable sample
   problems live in `Gem::Geneva::Individuals` and are packaged next to the library (object
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate
-  `geneva-individuals` library.
+  `geneva-individuals` library. The exception is `GDelayIndividual`, a benchmark individual
+  that only sleeps: it is part of `gemfony-geneva`, so a program of yours that finds Geneva with
+  `find_package(Geneva)` can measure the overhead of a consumer with it.
 - **Individuals, optimization algorithms and GPU marshallers can be shipped as
   runtime-loadable `.so` modules** (`GENEVA_DECLARE_INDIVIDUAL` /
   `GENEVA_ADD_INDIVIDUAL_MODULE`, `individualManifest<>` / `oaManifest<>` /
