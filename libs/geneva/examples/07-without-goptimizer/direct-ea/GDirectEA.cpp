@@ -86,7 +86,7 @@ struct ProgramOptions {
     std::string ip = "localhost";
     unsigned short port = 10000;
     Gem::Common::serializationMode ser_mode = Gem::Common::serializationMode::GEM_BINARY;
-    std::uint16_t n_producer_threads = 10;
+    std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
     std::size_t population_size = 100;
     std::size_t n_parents = 5;
@@ -117,8 +117,8 @@ struct ProgramOptions {
             setting("port", &ProgramOptions::port, "The port on the server"),
             setting("serialization_mode", &ProgramOptions::ser_mode, "Specifies the serialization"),
             setting(
-                "n_producer_threads",
-                &ProgramOptions::n_producer_threads,
+                "n_random_number_threads",
+                &ProgramOptions::n_random_number_threads,
                 "The amount of random number producer threads"
             ),
             setting(
@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     //! [hap-factory-tuning#2]
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_producer_threads);
+    randomFactory()->setNProducerThreads(options.n_random_number_threads);
     //! [hap-factory-tuning#2]
 
     /****************************************************************************/

@@ -169,9 +169,9 @@
         "default": true,
         "value": true
     },
-    "amalgamation_likelihood": {
+    "amalgamation_probability": {
         "comment": [
-            "The likelihood for parent individuals to be \"fused\" together",
+            "The probability for parent individuals to be \"fused\" together",
             "rather than \"just\" being created through duplication schemes"
         ],
         "default": 0E0,

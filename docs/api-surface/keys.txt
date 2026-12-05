@@ -49,7 +49,7 @@ GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
 GConjugateGradientDescent.json: step_size number
 GConjugateGradientDescent.json: termination_file null
-GEvolutionaryAlgorithm.json: amalgamation_likelihood number
+GEvolutionaryAlgorithm.json: amalgamation_probability number
 GEvolutionaryAlgorithm.json: checkpoint.base_name string
 GEvolutionaryAlgorithm.json: checkpoint.directory string
 GEvolutionaryAlgorithm.json: checkpoint.format enum GEM_BINARY|GEM_JSON
@@ -149,7 +149,7 @@ GOptimizer.json: copy_best_individuals_only bool
 GOptimizer.json: gpu_random_numbers bool
 GOptimizer.json: individual null
 GOptimizer.json: modules array
-GOptimizer.json: n_producer_threads integer
+GOptimizer.json: n_random_number_threads integer
 GOptimizer.json: optimization_algorithms null
 GOptimizer.json: record_best_fitness bool
 GParameterScan.json: checkpoint.base_name string
@@ -203,7 +203,7 @@ GSepCmaEvolutionStrategy.json: report_interval integer
 GSepCmaEvolutionStrategy.json: termination_file null
 GSepCmaEvolutionStrategy.json: use_diagonal_cma bool
 GSimulatedAnnealing.json: alpha number
-GSimulatedAnnealing.json: amalgamation_likelihood number
+GSimulatedAnnealing.json: amalgamation_probability number
 GSimulatedAnnealing.json: checkpoint.base_name string
 GSimulatedAnnealing.json: checkpoint.directory string
 GSimulatedAnnealing.json: checkpoint.format enum GEM_BINARY|GEM_JSON

@@ -94,7 +94,7 @@ ENDFOREACH ()
 # core dump: a GOptimizer.json with a flat entry, in a directory of its own (the program writes
 # nothing there, as it stops at that file).
 SET ( CONFIG_ERROR_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/config-error )
-FILE ( WRITE ${CONFIG_ERROR_WORKDIR}/config/GOptimizer.json "{ \"n_producer_threads\": 0 }\n" )
+FILE ( WRITE ${CONFIG_ERROR_WORKDIR}/config/GOptimizer.json "{ \"n_random_number_threads\": 0 }\n" )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${CONFIG_ERROR_WORKDIR}/config/GOptimizer.json )
 ADD_TEST ( NAME ${EXECUTABLENAME}ConfigError
 	COMMAND ${CMAKE_COMMAND}

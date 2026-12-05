@@ -66,7 +66,7 @@
           "lower": 0.02, "upper": 1.0, "init": 0.1 },
         { "file": "GEvolutionaryAlgorithm.json", "key": "population/n_parents", "type": "int",
           "lower": 1, "upper": 8, "init": 2 },
-        { "file": "GEvolutionaryAlgorithm.json", "key": "amalgamation_likelihood", "type": "double",
+        { "file": "GEvolutionaryAlgorithm.json", "key": "amalgamation_probability", "type": "double",
           "lower": 0.0, "upper": 0.5, "init": 0.0 }
     ],
     // GCUDAWorker's iterations per sub-run: 330 in the first meta-iteration, 1.4 times more in each

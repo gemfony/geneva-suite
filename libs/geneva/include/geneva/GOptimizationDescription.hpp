@@ -106,7 +106,7 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
 /**
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
- *  - the keys of the configuration file (n_producer_threads, copy_best_individuals_only,
+ *  - the keys of the configuration file (n_random_number_threads, copy_best_individuals_only,
  *    individual, optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and
  *    the option --individual,
  *    read before modules are loaded;
@@ -179,7 +179,7 @@ public:
      * @return The key record_best_fitness
      */
     [[nodiscard]] bool recordBestFitness() const;
-    /** @brief The threads of the random number factory @return The key n_producer_threads */
+    /** @brief The threads of the random number factory @return The key n_random_number_threads */
     [[nodiscard]] std::uint16_t nProducerThreads() const;
     /**
      * @brief Whether the submitter's random numbers come from the GPU
@@ -190,7 +190,7 @@ public:
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
 private:
-    std::uint16_t n_producer_threads_ = 0;       ///< The key n_producer_threads
+    std::uint16_t n_random_number_threads_ = 0;  ///< The key n_random_number_threads
     bool copy_best_individuals_only_ = true;     ///< The key copy_best_individuals_only
     bool record_best_fitness_ = false;           ///< The key record_best_fitness
     std::optional<std::string> file_individual_; ///< The key individual

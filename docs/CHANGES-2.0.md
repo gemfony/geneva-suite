@@ -288,6 +288,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
+- **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
+  (EA, SA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
+  (the members follow), the meta-optimizer's keys of the EA's knobs spell `adaption_probability`
+  and `amalgamation_probability` (`init_min_adaption_probability`, `adaption_probability_range_lb`,
+  `adapt_adaption_probability_ub`, ...; before `init_min_ad_prob`, `amalgamation_lklh_lb`, ...).
+  `n_producer_threads` of `GOptimizer.json` is `n_random_number_threads` ("producer" is courtier's
+  role of Geneva); the examples' option of that name follows.
 - **A key stands only where it acts, and its comment says first what 0 means.**
   `stall_counter_threshold` (reset the adaption state of all parents but the best after that many
   iterations without improvement; 0: never) is a key of EA and SA only (`GParChildSettings`); the

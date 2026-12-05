@@ -437,7 +437,7 @@ struct Lists {
             settingGroup(
                 "throw_behaviour",
                 setting("may_throw", &Lists::may_throw, "Whether it may throw"),
-                setting("throw_likelihood", &Lists::likelihood, "How likely")
+                setting("throw_probability", &Lists::likelihood, "How likely")
             ),
             setting("level", &Lists::level, "The level").implicitValue(3),
             setting("log_images", &Lists::log_images, "Rarely needed").secondary()
@@ -524,7 +524,7 @@ TEST_CASE("Lists and pairs of a described struct in its file", "[common][setting
         const auto doc = parseJsonFile(path);
         CHECK(doc.at("start").at("value").as_array().empty());
         CHECK(doc.at("modes").at("value").as_array().at(0).as_string() == "GEM_JSON");
-        CHECK(doc.at("throw_behaviour").as_object().contains("throw_likelihood"));
+        CHECK(doc.at("throw_behaviour").as_object().contains("throw_probability"));
         const auto read = readSettings<Lists>(path);
         CHECK(read.start.empty());
         CHECK(
@@ -577,7 +577,7 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
              "--block",
              "9",
              "--may_throw",
-             "--throw_likelihood",
+             "--throw_probability",
              "0.75"}
         );
         CHECK(read.start == std::vector{3., 4.5});

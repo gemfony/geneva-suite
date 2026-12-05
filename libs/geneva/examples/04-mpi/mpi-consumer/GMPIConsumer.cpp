@@ -96,7 +96,7 @@ using namespace Gem::Common;
 /******************************************************************************/
 /** The program's own options */
 struct ProgramOptions {
-    std::uint16_t n_producer_threads = 10;
+    std::uint16_t n_random_number_threads = 10;
     std::size_t population_size = 100;
     std::size_t n_parents = 5; // Allow to explore the parameter space from many starting points
     std::uint32_t max_iterations = 200;
@@ -112,8 +112,8 @@ struct ProgramOptions {
         using S = ProgramOptions;
         return std::make_tuple(
             setting(
-                "n_producer_threads",
-                &S::n_producer_threads,
+                "n_random_number_threads",
+                &S::n_random_number_threads,
                 "The amount of random number producer threads"
             ),
             setting("population_size", &S::population_size, "The desired size of the population"),
@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_producer_threads);
+    randomFactory()->setNProducerThreads(options.n_random_number_threads);
 
     // Ask for the role of this process: the provider of the consumer comes from Geneva's module
     // "mpi". A client serves work items until the master tells it to stop, then exits; a

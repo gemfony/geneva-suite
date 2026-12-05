@@ -79,7 +79,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
      */
-    double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD;
+    double amalgamation_probability = DEFAULTAMALGAMATIONLIKELIHOOD;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
     std::size_t population_size = DEFAULTEAPOPULATIONSIZE;
     std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
@@ -106,9 +106,9 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting(
-                    "amalgamation_likelihood",
-                    &S::amalgamation_likelihood,
-                    "The likelihood for parent individuals to be \"fused\" together\n"
+                    "amalgamation_probability",
+                    &S::amalgamation_probability,
+                    "The probability for parent individuals to be \"fused\" together\n"
                     "rather than \"just\" being created through duplication schemes"
                 ),
                 settingGroup(

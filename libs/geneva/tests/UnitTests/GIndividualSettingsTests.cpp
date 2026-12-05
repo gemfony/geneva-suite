@@ -79,11 +79,11 @@ TEST_CASE("The library individuals' Configs round-trip through their files", "[g
     {
         Individuals::GDelayIndividual::Config c;
         c.may_crash = true;
-        c.throw_likelihood = 0.5;
+        c.throw_probability = 0.5;
         c.delays = "(0,1)";
         const auto r = roundTrip("delay", c);
         CHECK(r.may_crash);
-        CHECK(r.throw_likelihood == 0.5);
+        CHECK(r.throw_probability == 0.5);
         CHECK(r.delays == "(0,1)");
     }
     {
@@ -117,10 +117,10 @@ TEST_CASE(
 ) {
     const auto path = scratchPath("delay-likelihood.json");
     std::ofstream(path) << R"({ "throw_behaviour": { "may_throw": { "value": true },
-                                "throw_likelihood": { "value": 1.5 } } })";
+                                "throw_probability": { "value": 1.5 } } })";
     CHECK_THROWS_WITH(
         Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(path),
-        ContainsSubstring("throw_likelihood") && ContainsSubstring("1.5")
+        ContainsSubstring("throw_probability") && ContainsSubstring("1.5")
     );
     // The pair keeps its group key in the file
     std::filesystem::remove(path);

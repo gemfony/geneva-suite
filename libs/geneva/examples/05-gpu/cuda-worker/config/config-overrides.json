@@ -16,7 +16,7 @@
             "size": 768
         },
         // As the meta-optimization found it best (README, "Meta-optimization"), rounded
-        "amalgamation_likelihood": 0.01
+        "amalgamation_probability": 0.01
     },
     "GGPUConsumer.json": {
         "kernel_path": "./kernels/monalisa_eval.cu"

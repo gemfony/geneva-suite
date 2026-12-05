@@ -241,9 +241,9 @@ GOptimizationDescription::GOptimizationDescription() {
 /******************************************************************************/
 void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb) {
     gpb.registerFileParameter<std::uint16_t>(
-        "n_producer_threads",
+        "n_random_number_threads",
         std::uint16_t{0},
-        [this](std::uint16_t n) { n_producer_threads_ = n; }
+        [this](std::uint16_t n) { n_random_number_threads_ = n; }
     ) << "The number of threads simultaneously producing random numbers";
     gpb.registerFileParameter<bool>(
         "copy_best_individuals_only",
@@ -437,7 +437,7 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
     });
     static std::once_flag random_numbers;
     std::call_once(random_numbers, [this] {
-        Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads_);
+        Gem::Hap::randomFactory()->setNProducerThreads(n_random_number_threads_);
     });
 }
 
@@ -472,7 +472,7 @@ bool GOptimizationDescription::recordBestFitness() const {
 }
 
 std::uint16_t GOptimizationDescription::nProducerThreads() const {
-    return n_producer_threads_;
+    return n_random_number_threads_;
 }
 
 bool GOptimizationDescription::gpuRandomNumbers() const {

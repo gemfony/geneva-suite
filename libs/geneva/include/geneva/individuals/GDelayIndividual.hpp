@@ -128,7 +128,7 @@ public:
     /**
      * @brief Indicate that the fitness function may crash at the end of the sleep time
      */
-    void setMayCrash(bool may_crash, double throw_likelihood);
+    void setMayCrash(bool may_crash, double throw_probability);
     /**
      * @brief Check whether the fitness function may crash at the end of the sleep time
      */
@@ -172,7 +172,7 @@ public:
         std::uint32_t n_measurements = 10;         ///< Number of measurements per delay
         std::uint32_t inter_measurement_delay = 1; ///< Seconds to wait between two measurements
         bool may_crash = false;                    ///< Whether the fitness function may throw
-        double throw_likelihood = 0.001; ///< Likelihood of a throw from the fitness function
+        double throw_probability = 0.001; ///< Likelihood of a throw from the fitness function
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -234,9 +234,9 @@ public:
                         "Indicates whether the fitness function may throw after the sleep time"
                     ),
                     setting(
-                        "throw_likelihood",
-                        &Config::throw_likelihood,
-                        "Indicates the likelihood that the fitness function throws"
+                        "throw_probability",
+                        &Config::throw_probability,
+                        "The probability that the fitness function throws"
                     )
                 )
             );
@@ -248,9 +248,9 @@ public:
          */
         void check() const {
             Gem::Common::checkThat(
-                throw_likelihood >= 0. && throw_likelihood <= 1.,
-                "The throw_likelihood of GDelayIndividual is ",
-                throw_likelihood,
+                throw_probability >= 0. && throw_probability <= 1.,
+                "The throw_probability of GDelayIndividual is ",
+                throw_probability,
                 "; it must lie in [0, 1]"
             );
         }
