@@ -42,8 +42,8 @@
 #include "common/record/GCsvSink.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
 #include "dietrich/plotting/GPlotSink.hpp"
-#include "geneva/Interface/GOptimizerIT.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 

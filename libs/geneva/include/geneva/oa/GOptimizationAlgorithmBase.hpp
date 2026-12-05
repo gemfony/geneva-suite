@@ -72,9 +72,9 @@
 #include "courtier/GSubmissionPolicy.hpp"
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
-#include "geneva/Interface/GOptimizerIT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
+#include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GMonitorBase.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
 namespace Gem::Geneva {
@@ -516,6 +516,14 @@ public:
     // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose them so callers (and
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
+
+    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
+    /**
+     * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
+     * and a run resumed from a checkpoint start past 0.
+     */
+    GOptimizationAlgorithmBase &optimize(std::uint32_t offset);
 
     /***************************************************************************/
     // The population. The algorithm holds it; a program gives it its start individuals and reads
@@ -1046,9 +1054,10 @@ private:
     // Overloaded or virtual base functions
 
     /**
-     * @brief This function encapsulates some common functionality of iteration-based optimization algorithms.
+     * @brief The run of optimize(): optimize(0)
+     * @return This algorithm, once the run has completed
      */
-    GOptimizationAlgorithmBase &optimize_(std::uint32_t offset) final;
+    GOptimizationAlgorithmBase &optimize_() final;
     /**
      * @brief Creates a deep clone of this object.
      * @return A newly allocated deep copy of this object

@@ -67,7 +67,6 @@
 #include "courtier/GWireProtocolT.hpp"            // the wire-protocol seam (befriended below)
 #include "courtier/GWireSerializationContext.hpp" // layout send-once: the wire (de)serialization context
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/Interface/GRateableI.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GAuxiliaryStore.hpp" // the OA-owned scratch (personality + per-group adaption PODs)
 #include "geneva/genome/GConstraint.hpp" // the constraints of the shared policy
@@ -76,6 +75,7 @@
 #include "geneva/genome/GGenomeLayoutSerialization.hpp"
 #include "geneva/genome/GIndividualProcessingResult.hpp"
 #include "geneva/genome/GProblemPolicy.hpp"
+#include "geneva/interface/GRateableI.hpp"
 #include "hap/GRandomT.hpp"
 #include <random>
 #include <ranges>

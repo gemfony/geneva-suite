@@ -356,15 +356,15 @@ Gem::Geneva::GOptimizer: public optimize (from Gem::Geneva::Interface::GOptimize
 Gem::Geneva::GOptimizer: public std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> getContentCreator() const
 Gem::Geneva::GOptimizer: public std::size_t getNAlgorithms() const
 Gem::Geneva::GOptimizer: public std::size_t size() const noexcept
-Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<GOABase>> getRegisteredAlgorithms()
+Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms()
 Gem::Geneva::GOptimizer: public virtual ~GOptimizer() =default
-Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<GOABase>&)
+Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase>&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, OA::GAlgorithmFiles const&)
 Gem::Geneva::GOptimizer: public void clear() noexcept
 Gem::Geneva::GOptimizer: public void push_back(std::shared_ptr<Genome::GGenome>)
 Gem::Geneva::GOptimizer: public void registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>&)
-Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_ptr<GOABase>&)
+Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&)
 Gem::Geneva::GOptimizer: public void registerMonitor(const std::shared_ptr<OA::GMonitorBase>&)
 Gem::Geneva::GOptimizer: public void resetMonitors()
@@ -684,7 +684,7 @@ Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& initRange(T, T)
 Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& label(const std::string&)
 Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& separateGroups()
 Gem::Geneva::Genome::Unbounded: public variable T init_range
-Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_(std::uint32_t) =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_() =0
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::string getAlgorithmName_() const =0
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::uint32_t getIteration_() const =0
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const =0
@@ -698,7 +698,7 @@ Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT<optimizer_type>& op
 Gem::Geneva::Interface::GOptimizerIT: protected ~GOptimizerIT() =default
 Gem::Geneva::Interface::GOptimizerIT: public GOptimizerIT(GOptimizerIT<optimizer_type>&&) noexcept=delete
 Gem::Geneva::Interface::GOptimizerIT: public GOptimizerIT<optimizer_type>& operator=(GOptimizerIT<optimizer_type>&&) noexcept=delete
-Gem::Geneva::Interface::GOptimizerIT: public optimizer_type& optimize(std::uint32_t = 0)
+Gem::Geneva::Interface::GOptimizerIT: public optimizer_type& optimize()
 Gem::Geneva::Interface::GOptimizerIT: public std::string getAlgorithmName() const
 Gem::Geneva::Interface::GOptimizerIT: public std::uint32_t getIteration() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::unique_ptr<individual_type> getBestGlobalIndividual() const
@@ -1075,6 +1075,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOpt
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness bestGlobalFitness() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public Fitness bestIterationFitness() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase& optimize(std::uint32_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase() =default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)

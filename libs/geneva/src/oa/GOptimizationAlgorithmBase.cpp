@@ -552,7 +552,7 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
  * @return This object, after the optimization run has completed
  */
 // NOLINTNEXTLINE(readability-function-size) -- the single top-level optimization lifecycle driver (setup, the init/cycle/checkpoint/halt loop, teardown) shared by every optimization algorithm; splitting the sequenced setup->loop->teardown would scatter one coherent control-flow entry point
-GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t offset) {
+GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t offset) {
     // A setting changed through settings() since the last check is checked now
     this->checkSettings();
 
@@ -759,6 +759,15 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     handOver_();
 
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief The run of optimize() without an offset
+ * @return This object, after the optimization run has completed
+ */
+GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_() {
+    return this->optimize(0);
 }
 
 /******************************************************************************/

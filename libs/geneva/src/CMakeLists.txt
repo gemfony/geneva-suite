@@ -28,7 +28,7 @@
 ################################################################################
 
 SET ( OPTIMIZATIONSOURCES
-	Interface/GRateableI.cpp
+	interface/GRateableI.cpp
 	GenevaHelperFunctions.cpp
 	GFaultInjector.cpp
 	GenevaInitializer.cpp

@@ -53,8 +53,8 @@
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaInitializer.hpp"
-#include "geneva/Interface/GOptimizerIT.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -65,10 +65,6 @@ namespace Gem::Geneva {
 /******************************************************************************/
 // Default values for the variables used by the optimizer
 constexpr bool GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY = true;
-
-/******************************************************************************/
-/** Syntactic sugar -- make the code easier to read */
-using GOABase = OA::GOptimizationAlgorithmBase;
 
 /******************************************************************************/
 /**
@@ -152,7 +148,7 @@ public:
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
      * individuals is refused: the problem is given to GOptimizer (push_back(), a content creator).
      */
-    void addAlgorithm(const std::shared_ptr<GOABase> &alg);
+    void addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg);
     /**
      * @brief Allows to add an optimization algorithm through its mnemonic.
      */
@@ -194,7 +190,9 @@ public:
      * @brief Allows to register a default algorithm via a shared pointer (one that carries
      * individuals is refused, as by addAlgorithm())
      */
-    void registerDefaultAlgorithm(const std::shared_ptr<GOABase> &default_algorithm);
+    void registerDefaultAlgorithm(
+        const std::shared_ptr<OA::GOptimizationAlgorithmBase> &default_algorithm
+    );
     /**
      * @brief Allows to register a default algorithm via its mnemonic.
      */
@@ -215,7 +213,7 @@ public:
     /**
      * @brief Retrieves the algorithms that were registered with this class.
      */
-    std::vector<std::shared_ptr<GOABase>> getRegisteredAlgorithms();
+    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms();
 
 private:
     /***************************************************************************/
@@ -279,7 +277,7 @@ private:
     /**
      * @brief Performs the actual optimization cycle.
      */
-    GOptimizer &optimize_(std::uint32_t offset) final;
+    GOptimizer &optimize_() final;
 
     /**
      * @brief --update_configs pass: with GParserBuilder in update-in-place mode, produce one object from
@@ -296,7 +294,7 @@ private:
     /**
      * @brief Loads a checkpoint or fills the population from the content creator.
      */
-    std::uint32_t prepareInitialPopulation(std::uint32_t offset);
+    std::uint32_t prepareInitialPopulation();
     /** @brief Throws if a configured checkpoint file does not fit the first algorithm in the chain. */
     void validateCheckpointFitsFirstAlgorithm() const;
     /** @brief Loads the configured checkpoint into the first algorithm. */
@@ -319,12 +317,13 @@ private:
     /** @brief The bests of the whole run, best first, from the archives of the chain's algorithms */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> bestsOfRun_() const;
     /** @brief The last algorithm of the chain; throws if the chain has not run */
-    [[nodiscard]] GOABase const &lastAlgorithm_() const;
+    [[nodiscard]] OA::GOptimizationAlgorithmBase const &lastAlgorithm_() const;
 
     /** @brief Refuses an algorithm object that carries individuals (they belong to GOptimizer) */
-    static void refuseIndividualsIn_(GOABase const &alg);
+    static void refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg);
     /** @brief The provider of a mnemonic from oaFactoryStore(); an unknown mnemonic throws */
-    static std::shared_ptr<Gem::Common::GProviderT<GOABase>> provider_(std::string const &mnemonic);
+    static std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
+    provider_(std::string const &mnemonic);
     /**
      * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
      * set in code (added, the default algorithm) are dropped with a log line that names them, and
@@ -355,9 +354,9 @@ private:
 
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms
-    std::vector<std::shared_ptr<GOABase>> algorithms_cnt_;
+    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> algorithms_cnt_;
     // The default algorithm (if any)
-    std::shared_ptr<GOABase> default_algorithm_;
+    std::shared_ptr<OA::GOptimizationAlgorithmBase> default_algorithm_;
     // A string representation of the default algorithm
     const std::string default_algorithm_str_ = DEFAULTOPTALG; ///< This is the last fall-back
     // Holds an object capable of producing objects of the desired type

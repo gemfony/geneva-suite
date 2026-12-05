@@ -2073,6 +2073,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | an algorithm's `getDefaultPopulationSize()`, the protected `setDefaultPopulationSize()` and the hook `defaultPopulationSize_()` | `configuredPopulationSize()`, `setConfiguredPopulationSize()`, `configuredPopulationSize_()` |
   | an algorithm's `getPopulationSize()` | `size()` |
   | the deleted constructors `GGenome(float)` / `GGenome(double)` | gone (they guarded a constructor that no longer exists) |
+  | `GOptimizer::optimize(offset)` (an offset that shifted every iteration number of the run) | `optimize()`; an algorithm keeps `optimize(offset)` beside `optimize()`, for a chain and a resumed run; the hook of `GOptimizerIT` is `optimize_()` |
+  | `Gem::Geneva::GOABase` (an alias in GOptimizer's header) | `OA::GOptimizationAlgorithmBase` |
+  | the include directory `geneva/Interface/` | `geneva/interface/`, beside `genome/`, `oa/`, `individuals/` |
 
 ## 8. Checkpointing
 
