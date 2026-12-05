@@ -94,7 +94,5 @@ int optimize(GOptimizer &go) {
  * algorithm) followed by a local refiner (gradient descent).
  ********************************************************************************/
 int main(int argc, char **argv) {
-    return runOptimization(argc, argv, {.produce = [&](GOptimizer &go, const auto &) {
-                               return optimize(go);
-                           }});
+    return runOptimization(argc, argv, {.optimize = [&](GOptimizer &go) { return optimize(go); }});
 }

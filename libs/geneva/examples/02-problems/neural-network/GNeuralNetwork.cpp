@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
 
     //---------------------------------------------------------------------------
     // The submitter only: the optimization
-    auto const produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+    auto const optimize = [&](GOptimizer &go) -> int {
         // Create a factory for GNeuralNetworkIndividual objects and perform
         // any necessary initial work.
         auto const gnn_ptr = std::make_shared<Individuals::GNeuralNetworkIndividualFactory>();
@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options, .prepare = prepare, .produce = produce}
+        {.user_options = user_options, .prepare = prepare, .optimize = optimize}
     );
     //! [goptimizer-user-options#3]
 }

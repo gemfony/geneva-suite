@@ -269,7 +269,7 @@ int runOnLauncher(
 ) {
     return launcher.run(
         geneva,
-        {.userOptions =
+        {.user_options =
              [&settings](Gem::Common::GParserBuilder &gpb) { benchmarkOptions(gpb, settings); },
          .prepare = std::move(prepare),
          .produce =

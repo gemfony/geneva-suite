@@ -256,7 +256,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.optimize = [&](GOptimizer &go) -> int {
             // ---- --update_configs: materialize the configs this example owns, then exit ---------------
             // The launcher forces the local thread-pool consumer for a config refresh, so the GPU consumer
             // is not built and its config would be missed; materialize it directly here (the constructor

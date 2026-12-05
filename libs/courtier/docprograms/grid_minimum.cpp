@@ -102,6 +102,6 @@ int main(int argc, char **argv) {
         return std::abs(best->xMin() - 1.25) < 1e-2 ? 0 : 1;
     };
 
-    return launcher.run({.userOptions = own_options, .produce = produce});
+    return launcher.run({.user_options = own_options, .produce = produce});
     //! [courtier-launcher-program]
 }

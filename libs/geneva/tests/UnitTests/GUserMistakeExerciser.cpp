@@ -146,9 +146,7 @@ int main(int argc, char **argv) {
     g_mistake = argv[1];
     // The program sees its options without the mistake
     argv[1] = argv[0];
-    return Geneva::runOptimization(
-        argc - 1,
-        argv + 1,
-        {.produce = [](Geneva::GOptimizer &go, const auto &) { return solve(go); }}
-    );
+    return Geneva::runOptimization(argc - 1, argv + 1, {.optimize = [](Geneva::GOptimizer &go) {
+                                       return solve(go);
+                                   }});
 }

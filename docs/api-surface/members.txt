@@ -31,8 +31,8 @@ Gem::Courtier::GLauncherT: public GLauncherT& setConsumerModules(GConsumerModule
 Gem::Courtier::GLauncherT: public GLauncherT& setMaxClientTime(std::chrono::duration<double>)
 Gem::Courtier::GLauncherT: public GLauncherT(int, char**, std::filesystem::path = GLAUNCHERCONFIGFILE)
 Gem::Courtier::GLauncherT: public bool helpRequested() const
-Gem::Courtier::GLauncherT: public int run(GProducerDescriptionI&, Program)
-Gem::Courtier::GLauncherT: public int run(Program)
+Gem::Courtier::GLauncherT: public int run(GProducerDescriptionI&, Steps)
+Gem::Courtier::GLauncherT: public int run(Steps)
 Gem::Courtier::GLauncherT: public processRole role() const
 Gem::Courtier::GLauncherT: public template<ConsumerConfig> GLauncherT& setConsumer(const config_type&)
 Gem::Courtier::GLauncherT: public typedef std::shared_ptr<GBaseConsumerT<processable_type>> consumer_ptr
@@ -45,7 +45,7 @@ Gem::Geneva: public enum Gem::Common::ENUMBASETYPE maxMode {MINIMIZE, MAXIMIZE}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE sortingMode {MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO, MUCOMMANU_PARETO}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE updateRule {SWARM_UPDATERULE_LINEAR, SWARM_UPDATERULE_CLASSIC}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE validityCheckCombinerPolicy {MULTIPLYINVALID, ADDINVALID}
-Gem::Geneva: public int runOptimization(int, char**, GOptimizationProgram)
+Gem::Geneva: public int runOptimization(int, char**, OptimizationSteps)
 Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
 Gem::Geneva: public typedef GProgressPlotMonitorT<double> GProgressPlotMonitor
 Gem::Geneva::Fitness: public bool operator==(const Fitness&) const =default
@@ -345,6 +345,10 @@ Gem::Geneva::GNAdaptionsMonitor: public void setStreamName(std::string)
 Gem::Geneva::GNAdaptionsMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GNAdaptionsMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GNAdaptionsMonitor: public ~GNAdaptionsMonitor() override=default
+Gem::Geneva::GOptimizationCall: public GOptimizationCall() =default
+Gem::Geneva::GOptimizationCall: public int operator()(GOptimizer&, const GOptimizationDescription&)
+Gem::Geneva::GOptimizationCall: public operator bool() const noexcept
+Gem::Geneva::GOptimizationCall: public template<typename call_type> GOptimizationCall(call_type)
 Gem::Geneva::GOptimizationDescription: base public Gem::Courtier::GProducerDescriptionI
 Gem::Geneva::GOptimizationDescription: public GIndividualFactoryPtr loadedIndividual() const
 Gem::Geneva::GOptimizationDescription: public GOptimizationDescription()
@@ -363,10 +367,6 @@ Gem::Geneva::GOptimizationDescription: public virtual void addEarlyOptions(Gem::
 Gem::Geneva::GOptimizationDescription: public virtual void addOptions(Gem::Common::GParserBuilder&) override
 Gem::Geneva::GOptimizationDescription: public virtual void configure(Gem::Courtier::processRole) override
 Gem::Geneva::GOptimizationDescription: public ~GProducerDescriptionI (from Gem::Courtier::GProducerDescriptionI)
-Gem::Geneva::GOptimizationProgram: public variable std::filesystem::path configFile = GOPTIMIZERCONFIGFILE
-Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<int(GOptimizer&, const GOptimizationDescription&)> produce
-Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare
-Gem::Geneva::GOptimizationProgram: public variable std::move_only_function<void(Gem::Common::GParserBuilder&)> userOptions
 Gem::Geneva::GOptimizer: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizer>
 Gem::Geneva::GOptimizer: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public GOptimizer()
@@ -1425,3 +1425,7 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_s
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()") const
+Gem::Geneva::OptimizationSteps: public variable GOptimizationCall optimize
+Gem::Geneva::OptimizationSteps: public variable std::filesystem::path config_file = GOPTIMIZERCONFIGFILE
+Gem::Geneva::OptimizationSteps: public variable std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare
+Gem::Geneva::OptimizationSteps: public variable std::move_only_function<void(Gem::Common::GParserBuilder&)> user_options

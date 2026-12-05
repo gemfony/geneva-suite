@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer & /*go*/, const GOptimizationDescription &geneva) -> int {
+        {.optimize = [&](GOptimizer & /*go*/, const GOptimizationDescription &geneva) -> int {
             // Load benchmark configuration options
             GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
 

@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options,
-         .produce = [&](GOptimizer &go, const auto &) { return optimize(go, options); }}
+        {.user_options = user_options,
+         .optimize = [&](GOptimizer &go) { return optimize(go, options); }}
     );
 }

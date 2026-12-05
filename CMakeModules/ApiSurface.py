@@ -223,7 +223,8 @@ MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgr
             "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
-    f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
+    f"{GENEVA}::OptimizationSteps": None, f"{GENEVA}::GOptimizationCall": None,
+    f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "maxMode", "ActivityMode", "adaptionMode",
              "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "InfoMode",
              "validityCheckCombinerPolicy", "GProgressPlotMonitor"),

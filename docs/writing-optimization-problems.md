@@ -210,7 +210,7 @@ the program gives it:
 <!-- compiled: libs/geneva/docprograms/guide/MyOptimizer.cpp [guide-main] -->
 ```cpp
 int main(int argc, char **argv) {
-    return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
+    return Gem::Geneva::runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         auto const factory =                                       // the problem of section 6
             std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
         go.registerContentCreator(factory);

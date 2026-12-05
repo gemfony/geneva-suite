@@ -475,19 +475,19 @@ GIndividualFactoryPtr GOptimizationDescription::loadedIndividual() const {
 }
 
 /******************************************************************************/
-int runOptimization(int argc, char **argv, GOptimizationProgram program) {
+int runOptimization(int argc, char **argv, OptimizationSteps steps) {
     GOptimizationDescription description;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, program.configFile);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, steps.config_file);
     return launcher.run(
         description,
-        {.userOptions = std::move(program.userOptions),
-         .prepare = std::move(program.prepare),
-         .produce = [&description, &produce = program.produce] -> int {
-             if(not produce) {
+        {.user_options = std::move(steps.user_options),
+         .prepare = std::move(steps.prepare),
+         .produce = [&description, &optimize = steps.optimize] -> int {
+             if(not optimize) {
                  return 0;
              }
              GOptimizer go(description);
-             return produce(go, description);
+             return optimize(go, description);
          }}
     );
 }

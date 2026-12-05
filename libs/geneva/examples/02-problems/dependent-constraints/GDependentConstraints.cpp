@@ -94,8 +94,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options,
-         .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.user_options = user_options, .optimize = [&](GOptimizer &go) -> int {
              //---------------------------------------------------------------------------
              // Create a factory for GFunctionIndividual objects and perform
              // any necessary initial work.

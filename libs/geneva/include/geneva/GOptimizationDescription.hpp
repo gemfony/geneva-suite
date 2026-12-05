@@ -34,12 +34,14 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <concepts>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Geneva header files go here
@@ -56,7 +58,7 @@ namespace Gem::Geneva {
 class GOptimizer;
 
 /**
- * The configuration file of the launcher and of Geneva (GOptimizationProgram::configFile), relative
+ * The configuration file of the launcher and of Geneva (OptimizationSteps::config_file), relative
  * to the working directory, for the programs that do not name another one.
  */
 inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.json";
@@ -198,35 +200,88 @@ private:
 
 /******************************************************************************/
 /**
- * @brief What an optimization program does, for runOptimization(). Only produce() is needed.
+ * @brief The optimization of OptimizationSteps: a callable taking the GOptimizer alone, or the
+ * GOptimizer and the description it was built from; its value is the exit code
  */
-struct GOptimizationProgram {
+class GOptimizationCall {
+public:
+    /** @brief No optimization: the submitter produces nothing */
+    GOptimizationCall() = default;
+
+    /**
+     * @brief A callable taking the GOptimizer and the description
+     * @param call The callable
+     */
+    template <typename call_type>
+        requires std::invocable<call_type &, GOptimizer &, const GOptimizationDescription &>
+    // NOLINTNEXTLINE(google-explicit-constructor): a lambda is given where the member is named
+    GOptimizationCall(call_type call)
+      : call_(std::move(call)) { /* nothing */
+    }
+
+    /**
+     * @brief A callable taking the GOptimizer alone
+     * @param call The callable
+     */
+    template <typename call_type>
+        requires (
+            std::invocable<call_type &, GOptimizer &> and
+            not std::invocable<call_type &, GOptimizer &, const GOptimizationDescription &>
+        )
+    // NOLINTNEXTLINE(google-explicit-constructor): a lambda is given where the member is named
+    GOptimizationCall(call_type call)
+      : call_([inner = std::move(call)](GOptimizer &go, const GOptimizationDescription &) mutable {
+          return inner(go);
+      }) { /* nothing */
+    }
+
+    /** @brief Whether a callable was given @return true if one was */
+    [[nodiscard]] explicit operator bool() const noexcept {
+        return static_cast<bool>(call_);
+    }
+
+    /**
+     * @brief Runs the optimization
+     * @param go The GOptimizer built from the description @param description The description
+     * @return The exit code
+     */
+    int operator()(GOptimizer &go, const GOptimizationDescription &description) {
+        return call_(go, description);
+    }
+
+private:
+    std::move_only_function<int(GOptimizer &, const GOptimizationDescription &)> call_;
+};
+
+/**
+ * @brief The steps of an optimization program, for runOptimization(). Only optimize is needed.
+ */
+struct OptimizationSteps {
     /** The configuration file of the launcher and of Geneva */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::filesystem::path configFile = GOPTIMIZERCONFIGFILE;
+    std::filesystem::path config_file = GOPTIMIZERCONFIGFILE;
     /** Registers the program's own options into the launcher's parser */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;
+    std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
     /** Every process, once its role is known: may end the program by returning an exit code */
     std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare;
     /**
-     * The submitter only: the optimization, on a GOptimizer built from the description; its value
-     * is the exit code
+     * The submitter only: the optimization, on a GOptimizer built from the description, as
+     * [](GOptimizer &go) { ... } or [](GOptimizer &go, const GOptimizationDescription &d) { ... };
+     * its value is the exit code
      */
-    std::move_only_function<int(GOptimizer &, const GOptimizationDescription &)> produce;
+    GOptimizationCall optimize;
 };
 
 /**
  * @brief The short form of an optimization program's main(): Geneva's description handed to
  * courtier's launcher, which owns the command line, the modules, the consumer, the role of the
- * process and a client's run; produce() runs on the submitter with a GOptimizer built from the
- * description. A program that sets something on the launcher builds description and launcher
- * itself (the long form: Gem::Courtier::GLauncherT<GGenome>::run(description, program)).
+ * process and a client's run; the optimization runs on the submitter with a GOptimizer built from
+ * the description. A program that sets something on the launcher builds description and launcher
+ * itself (the long form: Gem::Courtier::GLauncherT<GGenome>::run(description, steps)).
  * @param argc The number of arguments @param argv The arguments
- * @param program What the program does
+ * @param steps What the program does
  * @return The exit code (see Gem::Courtier::GLauncherT::run())
  */
-int runOptimization(int argc, char **argv, GOptimizationProgram program);
+int runOptimization(int argc, char **argv, OptimizationSteps steps);
 
 /******************************************************************************/
 

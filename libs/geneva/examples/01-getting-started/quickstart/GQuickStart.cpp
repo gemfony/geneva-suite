@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     // Only the process that submits the work runs solve(); a worker of a networked run
     // evaluates what it is sent.
     return runOptimization(argc, argv, {
-        .produce = [](GOptimizer &go, const auto &) { return solve(go); }
+        .optimize = [](GOptimizer &go) { return solve(go); }
     });
 }
 //! [quickstart-tour-main]

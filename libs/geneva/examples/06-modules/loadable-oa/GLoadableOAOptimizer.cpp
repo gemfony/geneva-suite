@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.optimize = [&](GOptimizer &go) -> int {
             //---------------------------------------------------------------------------
             // Supply the (compiled-in) optimization individual: the standard benchmark-function individual.
             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();

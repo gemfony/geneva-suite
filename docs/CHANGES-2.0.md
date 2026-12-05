@@ -589,8 +589,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   is now, in the short form,
   ```cpp
   return Gem::Geneva::runOptimization(argc, argv, {
-      .userOptions = [&](Gem::Common::GParserBuilder &gpb) { /* gpb.registerCLParameter(...) */ },
-      .produce = [&](GOptimizer &go, const GOptimizationDescription &) { /* ... */
+      .user_options = [&](Gem::Common::GParserBuilder &gpb) { Gem::Common::registerCLSettings(gpb, options); },
+      .optimize = [&](GOptimizer &go) { /* ... */
     go.optimize();
     return 0; }});
   ```
@@ -602,7 +602,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     GOptimizer go(geneva); /* ... */
     return 0; }});`
   (the examples simple-optimizer and paraboloid-2d show the two forms, external-evaluator a choice
-  made on the launcher). The producing function runs on the submitter only; `prepare(role)` runs in
+  made on the launcher). The optimization (`optimize`, in the long form `produce`) runs on the submitter only; `prepare(role)` runs in
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
   `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
@@ -616,7 +616,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `addConfigurationOptions()` and `getNProducerThreads()`; `GOptimizer()` and
   `GOptimizer(const GOptimizationDescription &)` remain. The keys of `GOptimizer.json` are unchanged
   (`consumer` and `module_paths` are the launcher's, the others Geneva's). A program's own options register into
-  the launcher's `GParserBuilder` (`userOptions`), not into a `boost::program_options` group.
+  the launcher's `GParserBuilder` (`user_options`), not into a `boost::program_options` group.
 - **One consumer per process.** A process uses a single consumer held in a process-global
   `GConsumerRegistry`; an algorithm submits to it and gets back a fully-evaluated
   population, transport-agnostic. The former per-algorithm broker/executor injection —
@@ -2103,6 +2103,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GIndividualFactoryT<MyProblem>("./config/MyProblem.json")` | `GIndividualFactoryT<MyProblem>()` reads `./config/<class_name>.json` (`Gem::Common::defaultConfigFile()`, as an algorithm's factory does); a path still names another file |
   | `individualManifest<Factory, "./config/MyProblem.json", "MyProblem">()` | `individualManifest<Factory>()`: file and module name from the `class_name`; both may still be given |
   | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
+  | `runOptimization(argc, argv, GOptimizationProgram{.configFile, .userOptions, .prepare, .produce = [](GOptimizer &, const GOptimizationDescription &) {...}})` | `runOptimization(argc, argv, OptimizationSteps{.config_file, .user_options, .prepare, .optimize = [](GOptimizer &go) {...}})`; `optimize` may also take the description as its second parameter |
+  | courtier: `GLauncherT<T>::Program{.userOptions, .prepare, .produce}` | `GLauncherT<T>::Steps{.user_options, .prepare, .produce}` |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
   | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
 

@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.userOptions =
+        {.user_options =
              [&tune_program](Gem::Common::GParserBuilder &gpb) {
                  gpb.registerCLParameter<bool>(
                      "tune_program",
@@ -220,9 +220,8 @@ int main(int argc, char **argv) {
                      true
                  );
              },
-         .produce =
-             [&tune_program](GOptimizer &go, const auto &) {
-                 return tune_program ? optimizeProgram(go) : optimize(go);
-             }}
+         .optimize = [&tune_program](
+                         GOptimizer &go
+                     ) { return tune_program ? optimizeProgram(go) : optimize(go); }}
     );
 }

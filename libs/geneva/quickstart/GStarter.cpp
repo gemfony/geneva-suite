@@ -49,7 +49,7 @@ using namespace Gem::Geneva;
 //! [goptimizer-main-quickstart]
 int main(int argc, char **argv) {
     // Geneva on courtier's launcher: the lambda runs on the process that submits work
-    return runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
+    return runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         // Add a "pluggable optimization monitor" to GOptimizer. This particular monitor records the
         // solutions it sees into its stream, the file records/all_solutions.csv.
         //! [monitors:register-simple]

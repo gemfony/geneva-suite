@@ -7160,3 +7160,23 @@ TEST_CASE(
     ea.clear();
     CHECK(ea.empty());
 }
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The optimization of a program takes the GOptimizer alone or with the description",
+    "[goptimizer]"
+) {
+    Gem::Geneva::GOptimizer go;
+    Gem::Geneva::GOptimizationDescription const description;
+    Gem::Geneva::GOptimizationCall alone = [](Gem::Geneva::GOptimizer &) { return 3; };
+    Gem::Geneva::GOptimizationCall with_description =
+        [&description](Gem::Geneva::GOptimizer &, const Gem::Geneva::GOptimizationDescription &d) {
+            return &d == &description ? 4 : 5;
+        };
+    Gem::Geneva::GOptimizationCall const none;
+    CHECK(alone(go, description) == 3);
+    CHECK(with_description(go, description) == 4);
+    CHECK_FALSE(none);
+    CHECK(Gem::Geneva::OptimizationSteps{}.config_file == Gem::Geneva::GOPTIMIZERCONFIGFILE);
+}

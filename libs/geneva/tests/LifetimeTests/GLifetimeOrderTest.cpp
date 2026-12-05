@@ -145,9 +145,8 @@ int optimize(GOptimizer &go) {
 int runTest(int argc, char **argv) {
     const GenevaInitializer gi; // a program's start of Geneva; it ends with this function
 
-    const int rc = runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
-                                       return optimize(go);
-                                   }});
+    const int rc =
+        runOptimization(argc, argv, {.optimize = [](GOptimizer &go) { return optimize(go); }});
     if(rc != 0) {
         std::println(stderr, "FAIL: runOptimization() returned {}", rc);
         return 1;
