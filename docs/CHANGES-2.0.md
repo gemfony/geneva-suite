@@ -1385,7 +1385,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   not depend on Catch2. To port a class:
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
-    `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GBasePluggableOM`,
+    `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GMonitorBase`,
     `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
@@ -2049,9 +2049,22 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     calls are gone; *migration*: read the results with `getBest...()`, add a clone with
     `push_back(ind.clone())` instead of a `std::shared_ptr`.
   - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
-    the monitors (`OA::GBasePluggableOM` and the monitors of Geneva), the constraint classes
+    the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
-    enumerations `infoMode` and `validityCheckCombinerPolicy`.
+    enumerations `InfoMode` and `validityCheckCombinerPolicy`.
+- **Names that were wrong** (source-breaking; a checkpoint that holds a monitor under its old name
+  does not load):
+
+  | Before | Now |
+  |---|---|
+  | `OA::GBasePluggableOM`, header `geneva/oa/GBasePluggableOM.hpp` | `OA::GMonitorBase`, `geneva/oa/GMonitorBase.hpp` |
+  | hook `informationFunction_(infoMode, const GOptimizationAlgorithmBase *)`, public `informationFunction()` | `observe_(InfoMode when, const GOptimizationAlgorithmBase &algorithm)`, public `observe()` |
+  | `infoMode::INFOINIT` / `INFOPROCESSING` / `INFOEND` | `InfoMode::INIT` / `ITERATION` / `END` |
+  | `GNAdpationsLogger`, `GAllSolutionFileLogger`, `GProcessingTimesLogger` | `GNAdaptionsMonitor`, `GAllSolutionsMonitor`, `GProcessingTimesMonitor` |
+  | `GProgressPlotterT` / `GProgressPlotter`, `GAdaptorPropertyLoggerT` / `GAdaptorPropertyLogger` | `GProgressPlotMonitorT` / `GProgressPlotMonitor`, `GAdaptorPropertyMonitorT` (the alias that added nothing is gone) |
+  | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
+  | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
+  | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
 
 ## 8. Checkpointing
 
@@ -2174,40 +2187,40 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   by a comma and a tab, without quoting, with the words "dirty" and "has_errors" in place of a
   fitness -- a second way to what the recorder does. A program records an individual as a stream
   with one typed column per parameter (`recorder().stream<double, double>("best", {"var0",
-  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionFileLogger` does for
+  "var1"}).append(...)`, values from `parameterValues<T>()`), as `GAllSolutionsMonitor` does for
   every individual of a run; example parameter-usage shows it. `toJSON()` stays.
 - **The shipped monitors record streams instead of writing files of their own.** Each declares
-  its stream at the first INFOINIT and appends at INFOPROCESSING; every row begins with
+  its stream at the first INIT and appends at ITERATION; every row begins with
   `algorithm`, `iteration` (the algorithm's own) and `chain_iteration` (`GMonitorStream`). In a
   GOptimizer chain one stream (and one plot) holds every algorithm of the chain; the plots run over
   `chain_iteration`, which counts on through the chain, so they do not jump back when the next
   algorithm starts at 0. GOptimizer tells every algorithm how many iterations of the chain ran before
   it (`setChainOffset()`); a checkpoint carries that number, so a run resumed from a checkpoint
   of a later algorithm goes on counting where it stood. A copy of a monitor has no stream of its own. The default stream
-  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotterT`
-  "progress", `GAllSolutionFileLogger` "all_solutions", `GNAdpationsLogger` "n_adaptions",
-  `GAdaptorPropertyLoggerT` "adaptor_properties", `GProcessingTimesLogger` "processing_times",
+  names: `GFitnessMonitor` "best_fitness" (it now writes its data), `GProgressPlotMonitorT`
+  "progress", `GAllSolutionsMonitor` "all_solutions", `GNAdaptionsMonitor` "n_adaptions",
+  `GAdaptorPropertyMonitorT` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`
   in every Geneva program, which then writes `records/best_fitness.csv` without code of its own.
-- **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionFileLogger`
-  records. `GAllSolutionFileLogger::setFitnessOnly()` records what it did: the individual and its
-  fitness values (raw or transformed, `setUseTrueFitness()`), without parameters and validity.
+- **`GIterationResultsFileLogger` is gone**; it recorded a part of what `GAllSolutionsMonitor`
+  records. `GAllSolutionsMonitor::setFitnessOnly()` records what it did: the individual and its
+  fitness values (raw or transformed, `setUseRawFitness()`), without parameters and validity.
 - **What leaves the monitors.** The file names, their setters and the constructor arguments that
   took them (`setFileName()`, `GFitnessMonitor::setResultFileName()`, `setFileName_pth()`,
   `setFileName_pth2()`, `setFileName_txt()`);
   the canvas of `GFitnessMonitor`, which drew nothing (`setDims()`, `getDims()`, `getXDim()`,
-  `getYDim()`); the text layout of `GAllSolutionFileLogger` (`setPrintWithNameAndType()`,
+  `getYDim()`); the text layout of `GAllSolutionsMonitor` (`setPrintWithNameAndType()`,
   `setPrintWithCommas()`, `setShowIterationBoundaries()` -- a CSV file has a header line and
-  commas); `GProcessingTimesLogger`'s two canvases (one plot now:
-  `setCanvasDimensions()`). Constructors: `GAllSolutionFileLogger(boundaries)`,
-  `GAdaptorPropertyLoggerT(adaptor_name, property)`, `GProcessingTimesLogger(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
+  commas); `GProcessingTimesMonitor`'s two canvases (one plot now:
+  `setCanvasDimensions()`). Constructors: `GAllSolutionsMonitor(fitness_thresholds)`,
+  `GAdaptorPropertyMonitorT(adaptor_name, property)`, `GProcessingTimesMonitor(n_bins_x, n_bins_y)`. The constants `DEFAULTROOTRESULTFILEOM`, `DEFAULTXDIMOM` and
   `DEFAULTYDIMOM` are gone. 1.99 keeps no archive compatibility: a checkpoint written before
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
-  data; `GNAdpationsLogger` and `GAdaptorPropertyLoggerT` shared the default file `NAdaptions.C`.
-  `GAdaptorPropertyLoggerT` with `setMonitorBestOnly()` records the sigma the best individual
+  data; `GNAdaptionsMonitor` and `GAdaptorPropertyMonitorT` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyMonitorT` with `setMonitorBestOnly()` records the sigma the best individual
   carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the

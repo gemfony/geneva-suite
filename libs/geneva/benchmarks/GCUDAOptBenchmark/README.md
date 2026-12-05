@@ -241,8 +241,8 @@ kernels/benchmark_eval.cu
            of GBenchmarkFunctions.hpp (funcId 0..14). Edit the kernel + rerun — no rebuild needed.
 
 GAlgorithmBenchmarkRunner.hpp/.cpp   (C++23, CUDA-agnostic)
-  GBenchmarkTerminationMonitor — GBasePluggableOM subclass; captures
-           termination reason, final fitness, and iteration count at INFOEND.
+  GBenchmarkTerminationMonitor — GMonitorBase subclass; captures
+           termination reason, final fitness, and iteration count at END.
   GAlgorithmBenchmarkRunner — drives the nested run loop; creates algorithms
            via Geneva factories (not GOptimizer, to avoid repeated consumer teardown);
            parses the benchmark-function name (or id) and calls GStandardDeviation

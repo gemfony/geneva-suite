@@ -203,7 +203,7 @@ public:
     /**
      * @brief Allows to register a pluggable optimization monitor.
      */
-    void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om);
+    void registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
     void resetMonitors();
 
@@ -368,7 +368,7 @@ private:
     // hand-over, every algorithm of a chain registers the SAME monitor object rather than a
     // clone of it, so a monitor accumulates across the whole chain (which is what a progress
     // plotter wants). GOptimizer and each algorithm are therefore co-owners for the run's duration.
-    std::vector<std::shared_ptr<OA::GBasePluggableOM>> pluggable_monitors_cnt_;
+    std::vector<std::shared_ptr<OA::GMonitorBase>> pluggable_monitors_cnt_;
 
     //---------------------------------------------------------------------------
     /** @brief Whether the chain of -a or the key algorithms was taken (at the first optimize()) */

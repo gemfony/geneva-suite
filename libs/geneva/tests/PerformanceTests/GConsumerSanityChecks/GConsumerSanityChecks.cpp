@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
              if(monitor_timings) {
                  // The times go into the stream named by the option (a CSV file and a plot in the record
                  // directory, --record_dir)
-                 auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesLogger>(
+                 auto const processing_times_logger_ptr = std::make_shared<GProcessingTimesMonitor>(
                      100, // nBins in x-direction
                      100  // nBins in y-direction
                  );

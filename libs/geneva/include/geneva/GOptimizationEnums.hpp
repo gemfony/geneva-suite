@@ -311,13 +311,12 @@ enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
 
 /******************************************************************************/
 /**
- * The info function can be called in these three modes
+ * When a monitor is called (GMonitorBase::observe_())
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class infoMode : Gem::Common::ENUMBASETYPE {
-    INFOINIT = 0,
-    INFOPROCESSING = 1,
-    INFOEND = 2
+enum class InfoMode : Gem::Common::ENUMBASETYPE {
+    INIT = 0,      ///< at the start of an algorithm
+    ITERATION = 1, ///< after a reported iteration (setting report_interval)
+    END = 2        ///< at the end of an algorithm
 };
 
 /******************************************************************************/
@@ -434,8 +433,8 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::duplicationScheme> = nu
     Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME,
     Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME>();
 template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::infoMode> =
-    numeric_enum_range<Gem::Geneva::infoMode::INFOINIT, Gem::Geneva::infoMode::INFOEND>();
+inline constexpr auto numeric_enum_values_v<Gem::Geneva::InfoMode> =
+    numeric_enum_range<Gem::Geneva::InfoMode::INIT, Gem::Geneva::InfoMode::END>();
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::sortingMode> = numeric_enum_range<
     Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL,

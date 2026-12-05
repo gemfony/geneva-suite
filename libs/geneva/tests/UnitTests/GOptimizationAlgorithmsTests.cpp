@@ -102,12 +102,12 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
@@ -1125,7 +1125,7 @@ std::size_t resume_monitor_calls = 0;
 
 /** A pluggable monitor that counts the iterations it is called for. */
 class GResumeCountingMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GResumeCountingMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GResumeCountingMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1138,11 +1138,11 @@ public:
     static constexpr std::string_view class_name = "GResumeCountingMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const /*goa*/
+    void observe_(
+        Gem::Geneva::InfoMode when,
+        OA::GOptimizationAlgorithmBase const & /*algorithm*/
     ) override {
-        if(im == Gem::Geneva::infoMode::INFOPROCESSING) {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
             ++resume_monitor_calls;
         }
     }
@@ -1362,7 +1362,7 @@ TEST_CASE(
 
 TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa][goptimizer]") {
     // GOptimizer registers the same monitor with every algorithm of a chain. Its stream is declared
-    // at the first INFOINIT and ends with the run, so it holds the rows of both algorithms and the
+    // at the first INIT and ends with the run, so it holds the rows of both algorithms and the
     // plot shows them all, not only the last algorithm's data.
     namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
@@ -1387,7 +1387,8 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
             launcher.run(geneva, {.produce = [&] {
                              Gem::Geneva::GOptimizer go(geneva);
                              go.push_back(proto.clone());
-                             auto const plotter = std::make_shared<Gem::Geneva::GProgressPlotter>();
+                             auto const plotter =
+                                 std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
                              plotter->setProfileSpec("d(0, -10, 10)");
                              go.registerMonitor(plotter);
                              auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -5566,9 +5567,9 @@ namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run calls a clone of the monitor
 std::vector<std::vector<double>> seed_test_start_population;
 
-/** A pluggable monitor that records the start population at the first INFOINIT */
+/** A pluggable monitor that records the start population at the first INIT */
 class GStartPopulationMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GStartPopulationMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GStartPopulationMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -5581,12 +5582,10 @@ public:
     static constexpr std::string_view class_name = "GStartPopulationMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOINIT and seed_test_start_population.empty()) {
-            for(auto const &ind : *goa) {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::INIT and seed_test_start_population.empty()) {
+            for(auto const &ind : algorithm) {
                 seed_test_start_population.push_back(ind->parameterValues<double>());
             }
         }
@@ -6931,7 +6930,7 @@ std::vector<chain_member> chainMembers(range_type const &individuals) {
 
 /** A pluggable monitor that records the end of the EA of a chain in chain_end */
 class GChainEndMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GChainEndMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -6944,17 +6943,15 @@ public:
     static constexpr std::string_view class_name = "GChainEndMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im != Gem::Geneva::infoMode::INFOEND or goa->getAlgorithmMnemonic() != "ea") {
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::END or algorithm.getAlgorithmMnemonic() != "ea") {
             return;
         }
-        chain_end.population = chainMembers(*goa);
-        chain_end.bests = chainMembers(goa->getBestGlobalIndividuals<Genome::GGenome>());
+        chain_end.population = chainMembers(algorithm);
+        chain_end.bests = chainMembers(algorithm.getBestGlobalIndividuals<Genome::GGenome>());
         chain_end.evaluations = repeat_probe_evaluations;
-        chain_end.iteration = goa->getIteration();
+        chain_end.iteration = algorithm.getIteration();
     }
 };
 
@@ -7058,7 +7055,7 @@ TEST_CASE(
 namespace {
 template <typename alg_type>
 concept CallsInformationUpdate =
-    requires(alg_type &alg) { alg.informationUpdate(Gem::Geneva::infoMode::INFOEND); };
+    requires(alg_type &alg) { alg.informationUpdate(Gem::Geneva::InfoMode::END); };
 template <typename alg_type>
 concept CallsCheckpoint = requires(const alg_type &alg) { alg.checkpoint(true); };
 template <typename alg_type>

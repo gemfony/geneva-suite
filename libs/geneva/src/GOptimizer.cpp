@@ -147,7 +147,7 @@ void GOptimizer::refuseIndividualsIn_(GOABase const &alg) {
  *
  * @param pluggable_om A smart pointer to the pluggable optimization monitor to register (must not be empty)
  */
-void GOptimizer::registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &pluggable_om) {
+void GOptimizer::registerMonitor(const std::shared_ptr<OA::GMonitorBase> &pluggable_om) {
     if(pluggable_om) {
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }

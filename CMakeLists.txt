@@ -1134,7 +1134,7 @@ IF (GEM_BUILD_TESTS)
 	# that aligns names lowers the ceiling to the new count, down to 0.
 	ADD_TEST(
 		NAME FrozenNameMarkersCapped
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=208
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=207
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFrozenNameMarkers.cmake
 	)
 	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")

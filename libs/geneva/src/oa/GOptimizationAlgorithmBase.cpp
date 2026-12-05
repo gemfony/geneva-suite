@@ -625,7 +625,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // complete set of individuals available.
     //! [monitors:info-cycle#1]
     if(this->settings().report_interval) {
-        informationUpdate(infoMode::INFOINIT);
+        informationUpdate(InfoMode::INIT);
     }
     //! [monitors:info-cycle#1]
 
@@ -720,7 +720,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
         //! [monitors:info-cycle#2]
         if(this->settings().report_interval &&
            (iteration_ % this->settings().report_interval == 0)) {
-            informationUpdate(infoMode::INFOPROCESSING);
+            informationUpdate(InfoMode::ITERATION);
         }
         //! [monitors:info-cycle#2]
 
@@ -751,7 +751,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // Finalize the info output
     //! [monitors:info-cycle#3]
     if(this->settings().report_interval) {
-        informationUpdate(infoMode::INFOEND);
+        informationUpdate(InfoMode::END);
     }
     //! [monitors:info-cycle#3]
 
@@ -805,19 +805,19 @@ void GOptimizationAlgorithmBase::handOver_() {
  * Emits information specific to this class (basic information in each iteration
  * plus some user-defined information via pluggable optimization monitors)
  *
- * @param im The information mode (INFOINIT, INFOPROCESSING or INFOEND)
+ * @param im The information mode (INIT, ITERATION or END)
  */
-void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
+void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
     // Each line is flushed: in a file that holds stdout and stderr (a batch job's output), a line
     // left in stdout's buffer would be torn by a message the logger writes after it
     switch(im) {
-    case Gem::Geneva::infoMode::INFOINIT:
+    case Gem::Geneva::InfoMode::INIT:
         std::cout << "Starting an optimization run with algorithm \"" << this->getAlgorithmName()
                   << "\"" << '\n'
                   << std::flush;
         break;
 
-    case Gem::Geneva::infoMode::INFOPROCESSING: {
+    case Gem::Geneva::InfoMode::ITERATION: {
         // We output raw values here, as this is likely what the user is interested in. Each value
         // has six significant digits ({:g}, the default of a stream).
         auto const [current_raw, current_transformed] = this->getBestCurrentPrimaryFitness();
@@ -833,7 +833,7 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
                   << std::flush;
     } break;
 
-    case Gem::Geneva::infoMode::INFOEND:
+    case Gem::Geneva::InfoMode::END:
         std::cout << "End of optimization reached in algorithm \"" << this->getAlgorithmName()
                   << "\"" << '\n'
                   << std::flush;
@@ -842,7 +842,7 @@ void GOptimizationAlgorithmBase::informationUpdate(infoMode const &im) {
 
     // Perform any action defined by the user through pluggable monitor objects
     for(auto const &pm_ptr : pluggable_monitors_cnt_) {
-        pm_ptr->informationFunction(im, this);
+        pm_ptr->observe(im, *this);
     }
 }
 
@@ -865,7 +865,7 @@ bool GOptimizationAlgorithmBase::progress() const {
  * @param pluggable_om A shared pointer to the pluggable optimization monitor to be registered (must not be empty)
  */
 void GOptimizationAlgorithmBase::registerMonitor(
-    const std::shared_ptr<GBasePluggableOM> &pluggable_om
+    const std::shared_ptr<GMonitorBase> &pluggable_om
 ) {
     if(pluggable_om) {
         pluggable_monitors_cnt_.push_back(pluggable_om);

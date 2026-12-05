@@ -53,9 +53,9 @@ int main(int argc, char **argv) {
         // Add a "pluggable optimization monitor" to GOptimizer. This particular monitor records the
         // solutions it sees into its stream, the file records/all_solutions.csv.
         //! [monitors:register-simple]
-        auto const all_solution_logger_ptr = std::make_shared<GAllSolutionFileLogger>();
+        auto const all_solution_logger_ptr = std::make_shared<GAllSolutionsMonitor>();
         // Also record the initial population, prior to optimization
-        all_solution_logger_ptr->setPrintInitial();
+        all_solution_logger_ptr->setRecordInitial();
 
         go.registerMonitor(all_solution_logger_ptr);
         //! [monitors:register-simple]

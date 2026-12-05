@@ -75,7 +75,7 @@
 #include "geneva/Interface/GOptimizerIT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp" // the pluggable-monitor CRTP root (extracted from this header)
+#include "geneva/oa/GMonitorBase.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
 namespace Gem::Geneva {
 class GOptimizer; // a friend of the algorithm base (checkpointFits(), the population)
@@ -90,8 +90,8 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
-// GBasePluggableOM -- the CRTP category root of all pluggable optimization monitors -- lives in
-// its own header (geneva/oa/GBasePluggableOM.hpp, included at the top of this file) so that
+// GMonitorBase -- the CRTP category root of all pluggable optimization monitors -- lives in
+// its own header (geneva/oa/GMonitorBase.hpp, included at the top of this file) so that
 // monitor-only consumers do not drag in the large GOptimizationAlgorithmBase definition, and changes
 // to the algorithm base do not force the monitor hierarchy to recompile.
 
@@ -675,7 +675,7 @@ public:
     /**
      * @brief Allows to register a pluggable optimization monitor.
      */
-    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om);
+    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
     void resetMonitors();
     /**
@@ -984,7 +984,7 @@ public:
      * instead of re-seeding it, so a resumed algorithm keeps its evolved state. It is deliberately NOT
      * serialized (it is a transient resume marker, and loadCheckpoint sets it AFTER load_() anyway).
      *
-     * A pluggable monitor reads it at INFOINIT, which comes before it is cleared: a resumed run
+     * A pluggable monitor reads it at INIT, which comes before it is cleared: a resumed run
      * appends to the streams of its monitors (GMonitorStream::declare()). An algorithm does not ask
      * it: it builds the state of a new run in initRunState_(), which the setup of a resumed run does
      * not call.
@@ -1007,7 +1007,7 @@ private:
     /**
      * @brief Emits information specific to this class.
      */
-    void informationUpdate(const infoMode &im);
+    void informationUpdate(const InfoMode &im);
 
     /**
      * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), static so that it
@@ -1343,7 +1343,7 @@ private:
      * from another, which is a different object and must not share the original's monitors. Not
      * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
      */
-    std::vector<std::shared_ptr<GBasePluggableOM>> pluggable_monitors_cnt_;
+    std::vector<std::shared_ptr<GMonitorBase>> pluggable_monitors_cnt_;
 
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items through the one process-wide

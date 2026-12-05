@@ -116,23 +116,23 @@ std::size_t GMetaOptimizationMonitor::getNBest() const {
 
 /******************************************************************************/
 /**
- * INFOINIT declares the stream, unless it is open: the columns rank, fitness and one per knob of the
- * first candidate, and a plot of each over the iterations. INFOPROCESSING appends one row per best
+ * INIT declares the stream, unless it is open: the columns rank, fitness and one per knob of the
+ * first candidate, and a plot of each over the iterations. ITERATION appends one row per best
  * candidate of the iteration, best first.
  *
- * @param im The stage of the information cycle
- * @param goa The algorithm, queried for the best candidates of the iteration
+ * @param when The stage of the information cycle
+ * @param algorithm The algorithm, queried for the best candidates of the iteration
  */
-void GMetaOptimizationMonitor::informationFunction_(
-    infoMode im,
-    OA::GOptimizationAlgorithmBase const *const goa
+void GMetaOptimizationMonitor::observe_(
+    InfoMode when,
+    OA::GOptimizationAlgorithmBase const &algorithm
 ) {
     using Gem::Common::Record::columnType;
     using Gem::Common::Record::GColumn;
 
-    switch(im) {
-    case Gem::Geneva::infoMode::INFOINIT: {
-        if(stream_.isOpen() or goa->empty()) {
+    switch(when) {
+    case Gem::Geneva::InfoMode::INIT: {
+        if(stream_.isOpen() or algorithm.empty()) {
             break;
         }
         std::vector<GColumn> columns{
@@ -140,7 +140,7 @@ void GMetaOptimizationMonitor::informationFunction_(
             {.name = "fitness", .type = columnType::FLOATING}
         };
         for(auto const &[name, value] :
-            umbrellaOf(*goa->individual_cast<Genome::GGenome>(0)).knobs()) {
+            umbrellaOf(*algorithm.individual_cast<Genome::GGenome>(0)).knobs()) {
             columns.push_back({.name = name, .type = columnType::FLOATING});
         }
 
@@ -162,23 +162,23 @@ void GMetaOptimizationMonitor::informationFunction_(
         stream_.declare(
             stream_name_,
             std::move(columns),
-            *goa,
+            algorithm,
             {std::make_shared<Gem::Common::Record::GCsvSink>(),
              std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
         );
     } break;
 
-    case Gem::Geneva::infoMode::INFOPROCESSING: {
+    case Gem::Geneva::InfoMode::ITERATION: {
         // A meta-iteration that was dropped before anything was evaluated has no best candidates
-        if(goa->empty() or not goa->individual_cast<Genome::GGenome>(0)->is_processed()) {
+        if(algorithm.empty() or not algorithm.individual_cast<Genome::GGenome>(0)->is_processed()) {
             break;
         }
         std::size_t rank = 0;
-        goa->visitBestIterationIndividuals([&](Genome::GGenome const &best) {
+        algorithm.visitBestIterationIndividuals([&](Genome::GGenome const &best) {
             if(rank >= n_best_) {
                 return false;
             }
-            Gem::Common::Record::GRow row = stream_.row(*goa);
+            Gem::Common::Record::GRow row = stream_.row(algorithm);
             row.emplace_back(static_cast<std::uint64_t>(rank));
             row.emplace_back(best.rawFitness(0));
             for(auto const &[name, value] : umbrellaOf(best).knobs()) {
@@ -189,7 +189,7 @@ void GMetaOptimizationMonitor::informationFunction_(
         });
     } break;
 
-    case Gem::Geneva::infoMode::INFOEND:
+    case Gem::Geneva::InfoMode::END:
         break;
     }
 }

@@ -62,8 +62,8 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
@@ -197,7 +197,7 @@ private:
 class NeighborhoodRecorder final
   : public Gem::Common::GReflectiveInterfaceT<
         NeighborhoodRecorder,
-        Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM> {
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -226,17 +226,17 @@ public:
     std::vector<std::vector<Member>> iterations; ///< The members, per iteration
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase const *const goa
+    void observe_(
+        Gem::Geneva::InfoMode when,
+        Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase const &algorithm
     ) override {
-        if(im != Gem::Geneva::infoMode::INFOPROCESSING) {
+        if(when != Gem::Geneva::InfoMode::ITERATION) {
             return;
         }
         iterations.emplace_back();
         for(std::size_t i = 0; i < n_members_; ++i) {
             auto const &ind =
-                goa->begin()[static_cast<std::ptrdiff_t>((neighborhood_ * n_members_) + i)];
+                algorithm.begin()[static_cast<std::ptrdiff_t>((neighborhood_ * n_members_) + i)];
             auto const &traits = ind->getPersonalityTraits<
                 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>();
             iterations.back().push_back(

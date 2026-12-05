@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-#include "geneva/oa/GBasePluggableOM.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
@@ -50,7 +50,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  *
  * @param use_raw If true, the monitor reports raw (untransformed) fitness values instead of transformed ones
  */
-void GBasePluggableOM::setUseRawEvaluation(bool use_raw) {
+void GMonitorBase::setUseRawEvaluation(bool use_raw) {
     use_raw_evaluation_ = use_raw;
 }
 
@@ -60,7 +60,7 @@ void GBasePluggableOM::setUseRawEvaluation(bool use_raw) {
  *
  * @return True if the monitor reports raw (untransformed) fitness values, false if it reports transformed ones
  */
-bool GBasePluggableOM::getUseRawEvaluation() const {
+bool GMonitorBase::getUseRawEvaluation() const {
     return use_raw_evaluation_;
 }
 
@@ -69,14 +69,11 @@ bool GBasePluggableOM::getUseRawEvaluation() const {
  * @brief Access to information about the current iteration. This is a wrapper
  * function to avoid public virtual.
  *
- * @param im The information mode (INFOINIT, INFOPROCESSING or INFOEND) describing the optimization phase
- * @param goa A pointer to the optimization algorithm currently being monitored (not owned)
+ * @param when The information mode (INIT, ITERATION or END) describing the optimization phase
+ * @param algorithm The optimization algorithm currently being monitored
  */
-void GBasePluggableOM::informationFunction(
-    infoMode im,
-    GOptimizationAlgorithmBase const *const goa
-) {
-    informationFunction_(im, goa);
+void GMonitorBase::observe(InfoMode when, GOptimizationAlgorithmBase const &algorithm) {
+    observe_(when, algorithm);
 }
 
 /******************************************************************************/
@@ -88,7 +85,7 @@ void GBasePluggableOM::informationFunction(
  *
  * @return Whether the monitor was changed (always true)
  */
-bool GBasePluggableOM::modifyForTest() {
+bool GMonitorBase::modifyForTest() {
     this->setUseRawEvaluation(not this->getUseRawEvaluation());
     return true;
 }

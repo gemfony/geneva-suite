@@ -42,7 +42,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * Declares the stream in the recorder: "algorithm", "iteration" and "chain_iteration", then the
  * monitor's own columns. A run that was resumed from a checkpoint appends to the files of the
  * stream when their columns are the same (the algorithm keeps its resume state until after
- * INFOINIT), after cutting them back to the checkpoint: the rows whose chain_iteration is past the
+ * INIT), after cutting them back to the checkpoint: the rows whose chain_iteration is past the
  * checkpoint's -- the one before the resumed run's first, counted through the chain with the chain
  * offset the checkpoint holds (GOptimizationAlgorithmBase::getChainOffset()) -- are dropped
  * (GStreamOptions::resumeColumn).

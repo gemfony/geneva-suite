@@ -77,9 +77,9 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
@@ -682,7 +682,7 @@ std::vector<double> best_of_iteration; // NOLINT(cppcoreguidelines-avoid-non-con
 
 /** A pluggable monitor that records the best fitness of each iteration. */
 class GBestOfIterationMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GBestOfIterationMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GBestOfIterationMonitor, OA::GMonitorBase> {
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -695,12 +695,10 @@ public:
     static constexpr std::string_view class_name = "GBestOfIterationMonitor";
 
 private:
-    void informationFunction_(
-        Gem::Geneva::infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
-    ) override {
-        if(im == Gem::Geneva::infoMode::INFOPROCESSING) {
-            best_of_iteration.push_back(goa->getBestCurrentPrimaryFitness().raw);
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
+            best_of_iteration.push_back(algorithm.getBestCurrentPrimaryFitness().raw);
         }
     }
 };

@@ -216,11 +216,11 @@ using monitor_types = std::tuple<
     GStandardMonitor,
     GFitnessMonitor,
     GCollectiveMonitor,
-    GProgressPlotter,
-    GAllSolutionFileLogger,
-    GNAdpationsLogger,
-    GAdaptorPropertyLogger<double>,
-    GProcessingTimesLogger,
+    GProgressPlotMonitor,
+    GAllSolutionsMonitor,
+    GNAdaptionsMonitor,
+    GAdaptorPropertyMonitorT<double>,
+    GProcessingTimesMonitor,
     GMetaOptimizationMonitor>;
 
 /**
@@ -1058,7 +1058,7 @@ public:
         OA::GEvolutionaryAlgorithm>::GOptimizationAlgorithmFactoryT;
 
     /** @return The registered monitor, not owned */
-    [[nodiscard]] OA::GBasePluggableOM const *monitor() const {
+    [[nodiscard]] OA::GMonitorBase const *monitor() const {
         return this->pluggable_om_.get();
     }
 };

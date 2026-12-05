@@ -218,15 +218,15 @@ ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
 ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
-MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgressPlotterT",
-            "GAllSolutionFileLogger", "GNAdpationsLogger", "GAdaptorPropertyLoggerT",
-            "GProcessingTimesLogger", "GMetaOptimizationMonitor"]
+MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgressPlotMonitorT",
+            "GAllSolutionsMonitor", "GNAdaptionsMonitor", "GAdaptorPropertyMonitorT",
+            "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "maxMode", "ActivityMode", "adaptionMode",
-             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "infoMode",
-             "validityCheckCombinerPolicy", "GProgressPlotter"),
+             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "InfoMode",
+             "validityCheckCombinerPolicy", "GProgressPlotMonitor"),
     f"{GENEVA}::Fitness": None,
     f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::ParamHandle": None, f"{GENOME}::Bounds": None,
     f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
@@ -246,7 +246,7 @@ ENTRIES = {
     f"{OA}::GAdaptionRules": None, f"{OA}::GroupConfigHandle": None, f"{OA}::GLabelConfigHandle": None,
     f"{OA}::StandaloneAdapter": None,
     # The monitors a program registers or derives from, the constraints a problem adds, the launcher
-    f"{OA}::GBasePluggableOM": None,
+    f"{OA}::GMonitorBase": None,
     **{f"{GENEVA}::{m}": None for m in MONITORS},
     f"{GENOME}::GConstraint": None, f"{GENOME}::GConstraintCombiner": None,
     "Gem::Courtier::GLauncherT": None,
@@ -260,6 +260,16 @@ def text(element):
         return ""
     words = " ".join("".join(element.itertext()).split())
     return re.sub(r"([<(])\s+", r"\1", re.sub(r"\s+([>,&*)])", r"\1", words))
+
+
+def base_entry(compound_name, base):
+    """The line of a base class of a listed class. A base whose qualified name the source splits
+    after "::" is refused: Doxygen does not resolve it, and the inherited members would be missing."""
+    name = text(base)
+    if ":: " in name:
+        sys.exit(f"api-surface: the base {name} of {compound_name} is split after '::' in the source; "
+                 "write its qualified name in one piece (Doxygen does not resolve it otherwise)")
+    return f"{compound_name}: base {base.get('prot')} {name}"
 
 
 def signature(member):
@@ -300,7 +310,7 @@ def signature(member):
 def entry(member):
     """The line of a member of a listed class, or None: a public or protected member as signature()
     gives it; a private virtual function the class declares (it overrides none) as a hook, since a
-    user's class overrides it (the hook of a monitor, informationFunction_())."""
+    user's class overrides it (the hook of a monitor, observe_())."""
     if member.get("kind") == "friend":
         return None
     if member.get("prot") in ("public", "protected"):
@@ -339,7 +349,7 @@ def members(doxygen, doxyfile, inputs, work):
                 found.append(f"{compound_name}: {entry}")
                 listed.add(name)
         for base in compound.findall("basecompoundref"):
-            found.append(f"{compound_name}: base {base.get('prot')} {text(base)}")
+            found.append(base_entry(compound_name, base))
         for member in compound.iter("memberdef"):
             if (line := entry(member)) is not None:
                 add(member.findtext("name"), line)

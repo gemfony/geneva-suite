@@ -164,7 +164,7 @@ public:
 	  *
 	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
 	  */
-    void registerMonitor(const std::shared_ptr<GBasePluggableOM> &pluggable_om) {
+    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om) {
         if(pluggable_om) {
             pluggable_om_ = pluggable_om;
         }
@@ -351,8 +351,7 @@ protected:
 
     /***************************************************************************/
 
-    std::shared_ptr<GBasePluggableOM>
-        pluggable_om_; // A user-defined means for information retrieval
+    std::shared_ptr<GMonitorBase> pluggable_om_; // A user-defined means for information retrieval
 
 private:
     /***************************************************************************/

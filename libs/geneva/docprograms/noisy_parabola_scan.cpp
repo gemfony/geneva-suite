@@ -79,8 +79,8 @@
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
-#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMonitorBase.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Dietrich;
@@ -120,13 +120,13 @@ double logFitness(double fitness) {
 /**
  * A pluggable optimization monitor that feeds a dietrich data log while the algorithm runs.
  *
- * Geneva ships GProgressPlotterT for the common case, but that monitor owns its canvas and writes
+ * Geneva ships GProgressPlotMonitorT for the common case, but that monitor owns its canvas and writes
  * its own file. Here the individuals have to land in a series of a log this programme already
  * holds -- next to the scanned landscape they are drawn on top of -- so the monitor is written out
  * in full. It is also the shortest honest answer to "what does a custom monitor look like?".
  */
 class GSearchPathMonitor final
-  : public Gem::Common::GReflectiveInterfaceT<GSearchPathMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GSearchPathMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -178,34 +178,34 @@ private:
     /**
      * @brief Records the whole population of every iteration, plus the running best fitness.
      *
-     * @param im The information mode (initialization, per-iteration cycle, or finalization)
-     * @param goa A non-owning pointer to the algorithm being monitored
+     * @param when The information mode (initialization, per-iteration cycle, or finalization)
+     * @param algorithm The algorithm being monitored
      */
     // clang-format off
     //! [dietrich-search-monitor]
-    void informationFunction_(
-        infoMode im,
-        OA::GOptimizationAlgorithmBase const *const goa
+    void observe_(
+        InfoMode when,
+        OA::GOptimizationAlgorithmBase const &algorithm
     ) override {
-        if(im != infoMode::INFOPROCESSING) {
+        if(when != InfoMode::ITERATION) {
             return; // nothing to record before the first iteration or after the last
         }
 
-        for(const auto &ind_ptr : *goa) {
+        for(const auto &ind_ptr : algorithm) {
             auto const [x, y] = ind_ptr->parameterValues<double, 2>(); // the genome's two doubles
             const double fitness = ind_ptr->rawFitness(0);
 
             path_log_->append(path_, x, y, fitness);
             progress_log_
-                ->append(spread_, static_cast<double>(goa->getIteration()), logFitness(fitness));
+                ->append(spread_, static_cast<double>(algorithm.getIteration()), logFitness(fitness));
             ++n_recorded_;
         }
 
         // The algorithm's own record of the best result so far -- (raw, transformed).
         progress_log_->append(
             best_,
-            static_cast<double>(goa->getIteration()),
-            logFitness(goa->getBestKnownPrimaryFitness().raw)
+            static_cast<double>(algorithm.getIteration()),
+            logFitness(algorithm.getBestKnownPrimaryFitness().raw)
         );
     }
     //! [dietrich-search-monitor]

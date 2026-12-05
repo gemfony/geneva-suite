@@ -80,7 +80,7 @@ namespace Gem::Geneva {
 // clang-format off
 //! [monitors:custom-decl]
 class GStandardMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's
@@ -124,9 +124,9 @@ private:
     /**
      * @brief Aggregates the work of all registered pluggable monitors
      */
-    void informationFunction_(
-        infoMode im,
-        OA::GOptimizationAlgorithmBase const *goa
+    void observe_(
+        InfoMode when,
+        OA::GOptimizationAlgorithmBase const &algorithm
     ) override;
 };
 //! [monitors:custom-decl]
@@ -143,13 +143,13 @@ private:
  * (GMonitorStream), rank, global_best and iteration_best, one row per rank; there are fewer rows
  * when an algorithm has fewer bests (as a Pareto run may, from iteration to iteration).
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream for the whole chain -- and the stream ends with the run (courtier's launcher
  * closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a checkpoint appends to
  * it. Two monitors of one class in one process need different stream names.
  */
 class GFitnessMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -207,9 +207,9 @@ protected:
 private:
     /************************************************************************/
     /**
-     * @brief Declares the stream at the first INFOINIT and records the bests at INFOPROCESSING
+     * @brief Declares the stream at the first INIT and records the bests at ITERATION
      */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
     /************************************************************************/
 
@@ -228,7 +228,7 @@ private:
  * in sequence.
  */
 class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GBasePluggableOM> {
+  : public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_() for the
@@ -281,7 +281,7 @@ public:
     /**
      * @brief Allows to register a new pluggable monitor
      */
-    void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM> &om_ptr);
+    void registerMonitor(const std::shared_ptr<OA::GMonitorBase> &om_ptr);
     /**
      * @brief Checks if pluggable monitors are registered in the collective monitor
      */
@@ -298,9 +298,9 @@ private:
     /**
      * @brief Aggregates the work of all registered pluggable monitors
      */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
-    std::vector<std::shared_ptr<OA::GBasePluggableOM>>
+    std::vector<std::shared_ptr<OA::GMonitorBase>>
         pluggable_monitors_; ///< The collection of monitors
 };
 
@@ -312,7 +312,7 @@ namespace Detail {
 
 /******************************************************************************/
 /**
- * The plot sink of a progress plotter (GProgressPlotterT) that draws the objective function under
+ * The plot sink of a progress plotter (GProgressPlotMonitorT) that draws the objective function under
  * the evaluated candidates. The plotter evaluates the grid at the end of each algorithm, on its
  * own thread, and hands it over (setLandscape()); when the stream ends the last grid fills the
  * map's series. The grid is handed over before the stream is closed, at the run's end, on the
@@ -368,7 +368,7 @@ private:
  * "var<index>") and fitness, one row per recorded individual, written as CSV; for one to three
  * variables a GPlotSink draws the plot at the end of the stream (a ROOT macro "<stream>.C").
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream, and one plot, for the whole chain -- and the stream ends with the run
  * (courtier's launcher closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
@@ -376,15 +376,15 @@ private:
  * @tparam fp_type The floating point type of the monitored variables (e.g. double or float)
  */
 template <typename fp_type>
-class GProgressPlotterT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GProgressPlotterT<fp_type>, OA::GBasePluggableOM> {
+class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // The test-access point: the unit tests check which landscape sink an assigned plotter draws on
-    // (GProgressPlotterTests.cpp); no public function shows it.
-    friend struct GProgressPlotterTestAccess;
+    // (GProgressPlotMonitorTests.cpp); no public function shows it.
+    friend struct GProgressPlotMonitorTestAccess;
 
     /***************************************************************************/
     /**
@@ -419,10 +419,10 @@ public:
     /**
 	  * The default constructor
 	  */
-    GProgressPlotterT() = default;
+    GProgressPlotMonitorT() = default;
 
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GProgressPlotterT<fp_type>";
+    static constexpr std::string_view class_name = "GProgressPlotMonitorT<fp_type>";
 
     /***************************************************************************/
     /**
@@ -433,7 +433,7 @@ public:
 	  * @param monitor_best_only If true, only the best individual(s) of the population are monitored
 	  * @param monitor_valid_only If true, only individuals with a valid parameter set are recorded
 	  */
-    GProgressPlotterT(bool monitor_best_only, bool monitor_valid_only)
+    GProgressPlotMonitorT(bool monitor_best_only, bool monitor_valid_only)
       : canvas_dimensions_(std::tuple<std::uint32_t, std::uint32_t>(1024, 768))
       , monitor_best_only_(monitor_best_only)
       , monitor_valid_only_(monitor_valid_only) { /* nothing */
@@ -444,10 +444,10 @@ public:
 	  * @brief The copy constructor: the configuration is copied through localMembers_(); the copy has
 	  * no stream (GMonitorStream) and no landscape sink of its own
 	  *
-	  * @param cp A constant reference to another GProgressPlotterT object whose data is deep-copied
+	  * @param cp A constant reference to another GProgressPlotMonitorT object whose data is deep-copied
 	  */
-    GProgressPlotterT(const GProgressPlotterT<fp_type> &cp)
-      : Gem::Common::GReflectiveInterfaceT<GProgressPlotterT<fp_type>, OA::GBasePluggableOM>(cp) {
+    GProgressPlotMonitorT(const GProgressPlotMonitorT<fp_type> &cp)
+      : Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase>(cp) {
         Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
     }
 
@@ -457,12 +457,12 @@ public:
 	  * keeps its own stream and the landscape sink that belongs to that stream. (Not copy-and-move:
 	  * that would replace the target's stream with the temporary's empty one.)
 	  *
-	  * @param cp A constant reference to another GProgressPlotterT object whose data is copied
+	  * @param cp A constant reference to another GProgressPlotMonitorT object whose data is copied
 	  * @return A reference to this object
 	  */
-    GProgressPlotterT &operator=(const GProgressPlotterT<fp_type> &cp) {
+    GProgressPlotMonitorT &operator=(const GProgressPlotMonitorT<fp_type> &cp) {
         if(this != &cp) {
-            Gem::Common::GReflectiveInterfaceT<GProgressPlotterT<fp_type>, OA::GBasePluggableOM>::
+            Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase>::
             operator=(cp);
             Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
         }
@@ -473,7 +473,7 @@ public:
     /**
 	  * The destuctor
 	  */
-    ~GProgressPlotterT() override = default;
+    ~GProgressPlotMonitorT() override = default;
 
     /**************************************************************************/
     /**
@@ -643,17 +643,7 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Allows to set the canvas dimensions
-	  *
-	  * @param canvas_dimensions A tuple holding the canvas dimensions in x- and y-direction
-	  */
-    void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions) {
-        canvas_dimensions_ = std::move(canvas_dimensions);
-    }
-
-    /***************************************************************************/
-    /**
-	  * @brief Allows to set the canvas dimensions using separate x and y values
+	  * @brief Sets the canvas dimensions
 	  *
 	  * @param x The canvas dimension in x-direction
 	  * @param y The canvas dimension in y-direction
@@ -764,38 +754,37 @@ protected:
 private:
     /***************************************************************************/
     /**
-     * @brief Declares the stream and its plot at the first INFOINIT, records the profiled
-     * variables at INFOPROCESSING and evaluates the landscape, if one is asked for, at INFOEND
+     * @brief Declares the stream and its plot at the first INIT, records the profiled
+     * variables at ITERATION and evaluates the landscape, if one is asked for, at END
      *
-     * @param im The information mode (initialization, processing or finalization) for this call
-     * @param goa A constant pointer to the optimization algorithm whose state is being monitored
+     * @param when The information mode (initialization, processing or finalization) for this call
+     * @param algorithm The optimization algorithm whose state is being monitored
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override {
-        switch(im) {
-        case Gem::Geneva::infoMode::INFOINIT:
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        switch(when) {
+        case Gem::Geneva::InfoMode::INIT:
             if(not stream_.isOpen()) {
-                this->declareStream_(*goa);
+                this->declareStream_(algorithm);
             }
             break;
 
-        case Gem::Geneva::infoMode::INFOPROCESSING:
+        case Gem::Geneva::InfoMode::ITERATION:
             if(monitor_best_only_) { // Monitor the best individual only
-                goa->visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
-                    this->logIndividual_(*goa, best);
+                algorithm.visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
+                    this->logIndividual_(algorithm, best);
                     return false; // the best only
                 });
             }
             else { // Monitor all individuals
-                for(const auto &ind_ptr : *goa) {
-                    this->logIndividual_(*goa, *ind_ptr);
+                for(const auto &ind_ptr : algorithm) {
+                    this->logIndividual_(algorithm, *ind_ptr);
                 }
             }
             break;
 
-        case Gem::Geneva::infoMode::INFOEND:
+        case Gem::Geneva::InfoMode::END:
             if(landscape_sink_) {
-                landscape_sink_->setLandscape(this->scanLandscape_(*goa));
+                landscape_sink_->setLandscape(this->scanLandscape_(algorithm));
             }
             break;
         };
@@ -822,10 +811,10 @@ private:
      * the plot: fitness over one variable, over two (with the landscape under it, if asked for) or
      * colour-coded over three
      *
-     * @param goa The algorithm, for the resume of its run
+     * @param algorithm The algorithm, for the resume of its run
      */
     // NOLINTNEXTLINE(readability-function-size) -- one plot layout per number of profiled variables
-    void declareStream_(OA::GOptimizationAlgorithmBase const &goa) {
+    void declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
         using Gem::Common::Record::columnType;
         using Gem::Common::Record::GColumn;
         using Gem::Dietrich::GPlotSpec;
@@ -910,12 +899,12 @@ private:
         } break;
 
         default:
-            GEM_LOGGER
-                << "NOTE: In GProgressPlotterT<fp_type>::informationFunction_(infoMode::INFOINIT):"
-                << '\n'
-                << this->nProfileVars() << " profiled variables can not be drawn; the stream \""
-                << stream_name_ << "\" records them without a plot." << '\n'
-                << GEM_LOGGING;
+            GEM_LOGGER << "NOTE: In GProgressPlotMonitorT<fp_type>::observe_(InfoMode::INIT):"
+                       << '\n'
+                       << this->nProfileVars()
+                       << " profiled variables can not be drawn; the stream \"" << stream_name_
+                       << "\" records them without a plot." << '\n'
+                       << GEM_LOGGING;
             break;
         }
 
@@ -925,7 +914,7 @@ private:
         if(plot) {
             sinks.push_back(std::move(plot));
         }
-        stream_.declare(stream_name_, std::move(columns), goa, std::move(sinks));
+        stream_.declare(stream_name_, std::move(columns), algorithm, std::move(sinks));
     }
 
     /************************************************************************/
@@ -936,14 +925,14 @@ private:
      * set to the grid values and all other parameters left as they are; the evaluation is made here,
      * locally, not through the consumer.
      *
-     * @param goa The optimization algorithm whose best candidate the landscape is a slice through
+     * @param algorithm The optimization algorithm whose best candidate the landscape is a slice through
      * @return The grid points (x, y, fitness); none if there is no best candidate yet
      */
     [[nodiscard]] std::vector<std::array<double, 3>>
-    scanLandscape_(OA::GOptimizationAlgorithmBase const &goa) const {
+    scanLandscape_(OA::GOptimizationAlgorithmBase const &algorithm) const {
         std::vector<std::array<double, 3>> grid;
         std::unique_ptr<Genome::GGenome> probe;
-        goa.visitBestGlobalIndividuals([&probe](Genome::GGenome const &best) {
+        algorithm.visitBestGlobalIndividuals([&probe](Genome::GGenome const &best) {
             probe = best.clone<Genome::GGenome>();
             return false; // the best only
         });
@@ -985,7 +974,7 @@ private:
                 values[iy] = static_cast<fp_type>(y);
                 probe->template setParameterValues<fp_type>(values);
                 probe->process();
-                const double f = OA::GBasePluggableOM::use_raw_evaluation_
+                const double f = OA::GMonitorBase::use_raw_evaluation_
                                    ? probe->rawFitness(0)
                                    : probe->transformedFitness(0);
                 grid.push_back({x, y, f});
@@ -999,17 +988,18 @@ private:
      * @brief Records one individual's profiled variables and its primary fitness, applying the
      * validity and boundary filters.
      *
-     * @param goa The algorithm, for the name and the iteration of the row
+     * @param algorithm The algorithm, for the name and the iteration of the row
      * @param ind The individual whose profiled variables are recorded
      */
-    void logIndividual_(OA::GOptimizationAlgorithmBase const &goa, Genome::GGenome const &ind) {
+    void
+    logIndividual_(OA::GOptimizationAlgorithmBase const &algorithm, Genome::GGenome const &ind) {
         if(monitor_valid_only_ && not ind.isValid()) {
             return;
         }
 
         // Read the profiled values; with the boundary filter on, an individual outside any
         // observed window is not recorded at all.
-        Gem::Common::Record::GRow row = stream_.row(goa);
+        Gem::Common::Record::GRow row = stream_.row(algorithm);
         const auto values = ind.GGenome::template parameterValues<fp_type>(); // once per individual
         for(auto const &spec : fp_prof_var_vec_) {
             const auto v = values.at(spec.index);
@@ -1019,8 +1009,7 @@ private:
             row.emplace_back(static_cast<double>(v));
         }
         row.emplace_back(
-            OA::GBasePluggableOM::use_raw_evaluation_ ? ind.rawFitness(0)
-                                                      : ind.transformedFitness(0)
+            OA::GMonitorBase::use_raw_evaluation_ ? ind.rawFitness(0) : ind.transformedFitness(0)
         );
         stream_.append(std::move(row));
     }
@@ -1049,7 +1038,7 @@ private:
         variable_names_; ///< axis names of the profiled variables, in profile order
     std::size_t landscape_resolution_ = 0; ///< grid points per axis of the 2-d landscape (0: none)
 
-    /// transient: the stream, declared at the first INFOINIT; a copy has none
+    /// transient: the stream, declared at the first INIT; a copy has none
     OA::GMonitorStream stream_;
     /// transient: the plot sink that draws the landscape, if one is asked for; a copy has none
     std::shared_ptr<Detail::GLandscapePlotSink> landscape_sink_;
@@ -1064,20 +1053,21 @@ private:
  * setStreamName()) has the columns algorithm, iteration, chain_iteration (GMonitorStream),
  * individual (the position in the population), one column per parameter ("var<k>", in the order
  * double, float, int32, bool; typed as they are), one per
- * fitness criterion ("fitness_<i>": the raw or the transformed fitness, setUseTrueFitness(); not a
+ * fitness criterion ("fitness_<i>": the raw or the transformed fitness, setUseRawFitness(); not a
  * number for an individual that was not evaluated) and, unless switched off, "valid". With
  * setFitnessOnly() it holds the individual and its fitness values only: no parameter columns and
- * no "valid" -- the evaluations of each iteration. The results can be filtered: only solutions better than given boundaries are recorded (setBoundaries());
+ * no "valid" -- the evaluations of each iteration. The results can be filtered: only solutions at least as good as given
+ * fitness thresholds are recorded (setFitnessThresholds());
  * what is better depends on whether the criteria are maximized or minimized, as the individual
  * says.
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream for the whole chain -- and the stream ends with the run (courtier's launcher
  * closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a checkpoint appends to
  * it. Two monitors of one class in one process need different stream names.
  */
-class GAllSolutionFileLogger // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GAllSolutionFileLogger, OA::GBasePluggableOM> {
+class GAllSolutionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::GReflectiveInterfaceT<GAllSolutionsMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1091,11 +1081,10 @@ class GAllSolutionFileLogger // NOLINT(cppcoreguidelines-special-member-function
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("boundaries_", self.boundaries_),
-            Gem::Common::make_member("boundaries_active_", self.boundaries_active_),
+            Gem::Common::make_member("fitness_thresholds_", self.fitness_thresholds_),
             Gem::Common::make_member("use_raw_fitness_", self.use_raw_fitness_),
             Gem::Common::make_member("show_validity_", self.show_validity_),
-            Gem::Common::make_member("print_initial_", self.print_initial_),
+            Gem::Common::make_member("record_initial_", self.record_initial_),
             Gem::Common::make_member("fitness_only_", self.fitness_only_)
         );
     }
@@ -1104,20 +1093,20 @@ class GAllSolutionFileLogger // NOLINT(cppcoreguidelines-special-member-function
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GAllSolutionFileLogger";
+    static constexpr std::string_view class_name = "GAllSolutionsMonitor";
 
     /***************************************************************************/
 
     /** @brief The default constructor */
-    GAllSolutionFileLogger() = default;
+    GAllSolutionsMonitor() = default;
     /**
-     * @brief Initialization with boundaries
+     * @brief Initialization with fitness thresholds
      */
-    explicit GAllSolutionFileLogger(const std::vector<double> &boundaries);
+    explicit GAllSolutionsMonitor(std::vector<double> fitness_thresholds);
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
-    GAllSolutionFileLogger(const GAllSolutionFileLogger &cp) = default;
+    GAllSolutionsMonitor(const GAllSolutionsMonitor &cp) = default;
     /** @brief The destructor */
-    ~GAllSolutionFileLogger() override = default;
+    ~GAllSolutionsMonitor() override = default;
 
     /**
      * @brief Sets the name of the stream (and of its file)
@@ -1130,31 +1119,25 @@ public:
     [[nodiscard]] std::string getStreamName() const;
 
     /**
-     * @brief Sets the boundaries
+     * @brief Sets the fitness thresholds (one per evaluation criterion; not set: every solution is
+     * recorded); with thresholds only a solution whose raw fitness is at least as good is recorded
      */
-    void setBoundaries(const std::vector<double> &boundaries);
+    void setFitnessThresholds(std::optional<std::vector<double>> fitness_thresholds);
     /**
-     * @brief Allows to retrieve the boundaries
-     * @return The value boundaries used to filter which solutions are recorded
+     * @brief The fitness thresholds
+     * @return One threshold per evaluation criterion (not set: every solution is recorded)
      */
-    [[nodiscard]] std::vector<double> getBoundaries() const;
-    /**
-     * @brief Allows to check whether boundaries are active
-     * @return true if boundaries have been set and are active, false otherwise
-     */
-    [[nodiscard]] bool boundariesActive() const;
-    /** @brief Allows to inactivate boundaries */
-    void setBoundariesInactive();
+    [[nodiscard]] std::optional<std::vector<double>> const &fitnessThresholds() const;
 
     /**
-     * @brief Allows to specify whether the true (instead of the transformed) fitness should be recorded
+     * @brief Sets whether the raw (instead of the transformed) fitness is recorded
      */
-    void setUseTrueFitness(bool use_raw_fitness = true);
+    void setUseRawFitness(bool use_raw_fitness = true);
     /**
-     * @brief Allows to retrieve whether the true (instead of the transformed) fitness should be recorded
-     * @return true if the raw (true) fitness is recorded, false if the transformed fitness is recorded
+     * @brief Whether the raw (instead of the transformed) fitness is recorded
+     * @return true if the raw fitness is recorded, false if the transformed fitness is recorded
      */
-    [[nodiscard]] bool getUseTrueFitness() const;
+    [[nodiscard]] bool usesRawFitness() const;
 
     /**
      * @brief Allows to specify whether the validity of a solution should be recorded
@@ -1167,14 +1150,14 @@ public:
     [[nodiscard]] bool getShowValidity() const;
 
     /**
-     * @brief Allows to specify whether the initial population should be recorded.
+     * @brief Sets whether the initial population is recorded
      */
-    void setPrintInitial(bool print_initial = true);
+    void setRecordInitial(bool record_initial = true);
     /**
-     * @brief Allows to check whether the initial population should be recorded.
+     * @brief Whether the initial population is recorded
      * @return true if the initial population is recorded, false otherwise
      */
-    [[nodiscard]] bool getPrintInitial() const;
+    [[nodiscard]] bool recordsInitial() const;
 
     /**
      * @brief Allows to record the individual and its fitness values only, without parameters
@@ -1194,31 +1177,30 @@ protected:
 
 private:
     /**
-     * @brief Declares the stream at the first INFOINIT and records the population
+     * @brief Declares the stream at the first INIT and records the population
      */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
     /**
      * @brief Declares the stream, its parameter columns taken from the first individual
      */
-    void declareStream_(OA::GOptimizationAlgorithmBase const &goa);
+    void declareStream_(OA::GOptimizationAlgorithmBase const &algorithm);
 
     /**
      * @brief Records the population of the algorithm
      */
-    void recordPopulation_(OA::GOptimizationAlgorithmBase const &goa);
+    void recordPopulation_(OA::GOptimizationAlgorithmBase const &algorithm);
 
     /***************************************************************************/
     // Data
 
     std::string stream_name_ = "all_solutions"; ///< The name of the stream
-    std::vector<double> boundaries_; ///< Value boundaries used to filter recorded solutions
-    bool boundaries_active_ = false; ///< Set to true if boundaries have been set
-    bool use_raw_fitness_ =
-        true; ///< Indicates whether true- or transformed fitness should be recorded
+    std::optional<std::vector<double>>
+        fitness_thresholds_; ///< One threshold per criterion (not set: every solution is recorded)
+    bool use_raw_fitness_ = true; ///< Whether the raw or the transformed fitness is recorded
     bool show_validity_ = true; ///< Indicates whether the validity of a solution should be recorded
-    bool print_initial_ = false; ///< Indicates whether the initial population should be recorded
-    bool fitness_only_ = false;  ///< Records the individual and its fitness values only
+    bool record_initial_ = false; ///< Whether the initial population is recorded
+    bool fitness_only_ = false;   ///< Records the individual and its fitness values only
 
     OA::GMonitorStream stream_; ///< transient: the stream of the running job; a copy has none
 };
@@ -1237,13 +1219,13 @@ private:
  * individual, a 2-d histogram for all, one bin per recorded iteration and per number of adaptions)
  * beside the best fitness.
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream, and one plot, for the whole chain -- and the stream ends with the run
  * (courtier's launcher closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
  */
-class GNAdpationsLogger // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GNAdpationsLogger, OA::GBasePluggableOM> {
+class GNAdaptionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::GReflectiveInterfaceT<GNAdaptionsMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1267,16 +1249,16 @@ class GNAdpationsLogger // NOLINT(cppcoreguidelines-special-member-functions)
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GNAdpationsLogger";
+    static constexpr std::string_view class_name = "GNAdaptionsMonitor";
 
     /***************************************************************************/
 
     /** @brief The default constructor */
-    GNAdpationsLogger() = default;
+    GNAdaptionsMonitor() = default;
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
-    GNAdpationsLogger(const GNAdpationsLogger &cp) = default;
+    GNAdaptionsMonitor(const GNAdaptionsMonitor &cp) = default;
     /** @brief The destructor */
-    ~GNAdpationsLogger() override = default;
+    ~GNAdaptionsMonitor() override = default;
 
     /**
      * @brief Sets the name of the stream (and of its files)
@@ -1299,11 +1281,7 @@ public:
     [[nodiscard]] bool getMonitorBestOnly() const;
 
     /**
-     * @brief Allows to set the canvas dimensions
-     */
-    void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions);
-    /**
-     * @brief Allows to set the canvas dimensions using separate x and y values
+     * @brief Sets the canvas dimensions
      */
     void setCanvasDimensions(std::uint32_t x, std::uint32_t y);
     /**
@@ -1330,17 +1308,18 @@ protected:
 
 private:
     /**
-     * @brief Declares the stream and its plot at the first INFOINIT and records the numbers of
-     * adaptions at INFOPROCESSING
+     * @brief Declares the stream and its plot at the first INIT and records the numbers of
+     * adaptions at ITERATION
      */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
     /**
      * @brief Records the numbers of adaptions of the best individual or of all individuals, each
      * row beside the best fitness
-     * @param goa The algorithm
+     * @param algorithm The algorithm
      * @param best The best individual of the algorithm's archive
      */
-    void recordAdaptions_(OA::GOptimizationAlgorithmBase const &goa, Genome::GGenome const &best);
+    void
+    recordAdaptions_(OA::GOptimizationAlgorithmBase const &algorithm, Genome::GGenome const &best);
 
     std::string stream_name_ = "n_adaptions"; ///< The name of the stream
 
@@ -1367,7 +1346,7 @@ private:
  * end of the stream, a 2-d histogram of the property over the iterations (one bin per recorded
  * iteration, 100 for the property) beside the best fitness.
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream, and one plot, for the whole chain -- and the stream ends with the run
  * (courtier's launcher closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
@@ -1375,9 +1354,9 @@ private:
  * @tparam num_type The arithmetic type of the logged adaptor property (convertible to double)
  */
 template <typename num_type>
-class GAdaptorPropertyLoggerT // NOLINT(cppcoreguidelines-special-member-functions)
+class GAdaptorPropertyMonitorT // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
-        GReflectiveInterfaceT<GAdaptorPropertyLoggerT<num_type>, OA::GBasePluggableOM> {
+        GReflectiveInterfaceT<GAdaptorPropertyMonitorT<num_type>, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1405,14 +1384,14 @@ class GAdaptorPropertyLoggerT // NOLINT(cppcoreguidelines-special-member-functio
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GAdaptorPropertyLoggerT";
+    static constexpr std::string_view class_name = "GAdaptorPropertyMonitorT";
 
     /***************************************************************************/
     /**
 	  * The default constructor. Note that some parmeters may be initialized in
 	  * the class body.
 	  */
-    GAdaptorPropertyLoggerT() = default;
+    GAdaptorPropertyMonitorT() = default;
 
     /***************************************************************************/
     /**
@@ -1421,7 +1400,7 @@ public:
 	  * @param adaptor_name The name of the adaptor whose property should be logged
 	  * @param property The name of the property to be logged (e.g. "sigma")
 	  */
-    GAdaptorPropertyLoggerT(std::string adaptor_name, std::string property)
+    GAdaptorPropertyMonitorT(std::string adaptor_name, std::string property)
       : adaptor_name_(std::move(adaptor_name))
       , property_(std::move(property))
       , canvas_dimensions_(std::tuple<std::uint32_t, std::uint32_t>(1200, 1600)) { /* nothing */
@@ -1429,13 +1408,13 @@ public:
 
     /***************************************************************************/
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
-    GAdaptorPropertyLoggerT(const GAdaptorPropertyLoggerT<num_type> &cp) = default;
+    GAdaptorPropertyMonitorT(const GAdaptorPropertyMonitorT<num_type> &cp) = default;
 
     /***************************************************************************/
     /**
 	  * The destructor
 	  */
-    ~GAdaptorPropertyLoggerT() override = default;
+    ~GAdaptorPropertyMonitorT() override = default;
 
     /***************************************************************************/
     /**
@@ -1519,17 +1498,7 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Allows to set the canvas dimensions
-	  *
-	  * @param canvas_dimensions A tuple holding the canvas dimensions in x- and y-direction
-	  */
-    void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions) {
-        canvas_dimensions_ = std::move(canvas_dimensions);
-    }
-
-    /***************************************************************************/
-    /**
-	  * @brief Allows to set the canvas dimensions using separate x and y values
+	  * @brief Sets the canvas dimensions
 	  *
 	  * @param x The canvas dimension in x-direction
 	  * @param y The canvas dimension in y-direction
@@ -1577,26 +1546,25 @@ protected:
 private:
     /***************************************************************************/
     /**
-     * @brief Declares the stream and its plot at the first INFOINIT and records the property at
-     * INFOPROCESSING
+     * @brief Declares the stream and its plot at the first INIT and records the property at
+     * ITERATION
      *
-     * @param im The information mode (initialization, processing or finalization) for this call
-     * @param goa A constant pointer to the optimization algorithm whose state is being monitored
+     * @param when The information mode (initialization, processing or finalization) for this call
+     * @param algorithm The optimization algorithm whose state is being monitored
      */
-    void
-    informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *const goa) override {
-        switch(im) {
-        case Gem::Geneva::infoMode::INFOINIT:
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        switch(when) {
+        case Gem::Geneva::InfoMode::INIT:
             if(not stream_.isOpen()) {
-                this->declareStream_(*goa);
+                this->declareStream_(algorithm);
             }
             break;
 
-        case Gem::Geneva::infoMode::INFOPROCESSING:
-            this->recordProperty_(*goa);
+        case Gem::Geneva::InfoMode::ITERATION:
+            this->recordProperty_(algorithm);
             break;
 
-        case Gem::Geneva::infoMode::INFOEND:
+        case Gem::Geneva::InfoMode::END:
             break;
         };
     }
@@ -1606,9 +1574,9 @@ private:
      * @brief Declares the stream: a CSV file and the plot (a histogram of the property over the
      * iterations beside the best fitness)
      *
-     * @param goa The algorithm, for the resume of its run
+     * @param algorithm The algorithm, for the resume of its run
      */
-    void declareStream_(OA::GOptimizationAlgorithmBase const &goa) {
+    void declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
         using Gem::Common::Record::columnType;
         using Gem::Dietrich::GPlotSpec;
         using Gem::Dietrich::plotKind;
@@ -1640,7 +1608,7 @@ private:
         stream_.declare(
             stream_name_,
             std::move(columns),
-            goa,
+            algorithm,
             {std::make_shared<Gem::Common::Record::GCsvSink>(),
              std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
         );
@@ -1657,26 +1625,26 @@ private:
      * evolved sigma of every individual of the population. Both record the best fitness beside it. A
      * non-adapting algorithm has no adaption config, and nothing is recorded.
      *
-     * @param goa The algorithm
+     * @param algorithm The algorithm
      */
-    void recordProperty_(OA::GOptimizationAlgorithmBase const &goa) {
+    void recordProperty_(OA::GOptimizationAlgorithmBase const &algorithm) {
         std::optional<double> best_fitness;
-        goa.visitBestGlobalIndividuals([&best_fitness](Genome::GGenome const &best) {
+        algorithm.visitBestGlobalIndividuals([&best_fitness](Genome::GGenome const &best) {
             best_fitness = best.rawFitness(0);
             return false; // the best only
         });
-        std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = goa.getAdaptionConfig();
+        std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = algorithm.getAdaptionConfig();
         if(property_ != "sigma" || not cfg_ptr || not best_fitness) {
             return;
         }
         auto const record = [&](double value) {
-            Gem::Common::Record::GRow row = stream_.row(goa);
+            Gem::Common::Record::GRow row = stream_.row(algorithm);
             row.emplace_back(value);
             row.emplace_back(*best_fitness);
             stream_.append(std::move(row));
         };
         if(monitor_best_only_) {
-            goa.visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
+            algorithm.visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
                 for(double const sigma :
                     OA::readAdaptionSigmas(best.scratch(), *cfg_ptr, adaptor_name_)) {
                     record(sigma);
@@ -1685,7 +1653,7 @@ private:
             });
         }
         else {
-            for(const auto &slot : goa) {
+            for(const auto &slot : algorithm) {
                 for(double const sigma :
                     OA::readAdaptionSigmas(slot->scratch(), *cfg_ptr, adaptor_name_)) {
                     record(sigma);
@@ -1725,13 +1693,13 @@ private:
  * times (top row) and of each time over the iterations (bottom row), with the bins of setNBinsX()
  * and setNBinsY().
  *
- * Like every recording monitor it declares its stream at the first INFOINIT -- in a GOptimizer
+ * Like every recording monitor it declares its stream at the first INIT -- in a GOptimizer
  * chain one stream, and one plot, for the whole chain -- and the stream ends with the run
  * (courtier's launcher closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
  */
-class GProcessingTimesLogger // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GProcessingTimesLogger, OA::GBasePluggableOM> {
+class GProcessingTimesMonitor // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::GReflectiveInterfaceT<GProcessingTimesMonitor, OA::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
 
     friend struct Gem::Common::GReflectiveInterfaceAccess;
@@ -1756,20 +1724,20 @@ class GProcessingTimesLogger // NOLINT(cppcoreguidelines-special-member-function
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GProcessingTimesLogger";
+    static constexpr std::string_view class_name = "GProcessingTimesMonitor";
 
     /***************************************************************************/
 
     /** @brief The default constructor */
-    GProcessingTimesLogger() = default;
+    GProcessingTimesMonitor() = default;
     /**
      * @brief Initialization with histogram bin counts
      */
-    GProcessingTimesLogger(std::size_t n_bins_x, std::size_t n_bins_y);
+    GProcessingTimesMonitor(std::size_t n_bins_x, std::size_t n_bins_y);
     /** @brief The copy constructor; the copy has no stream of its own (GMonitorStream) */
-    GProcessingTimesLogger(const GProcessingTimesLogger &cp) = default;
+    GProcessingTimesMonitor(const GProcessingTimesMonitor &cp) = default;
     /** @brief  The destructor */
-    ~GProcessingTimesLogger() override = default;
+    ~GProcessingTimesMonitor() override = default;
 
     /**
      * @brief Sets the name of the stream (and of its files)
@@ -1782,11 +1750,7 @@ public:
     [[nodiscard]] std::string getStreamName() const;
 
     /**
-     * @brief Allows to set the canvas dimensions of the plot
-     */
-    void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t> canvas_dimensions);
-    /**
-     * @brief Allows to set the canvas dimensions of the plot using separate x and y values
+     * @brief Sets the canvas dimensions of the plot
      */
     void setCanvasDimensions(std::uint32_t x, std::uint32_t y);
     /**
@@ -1823,10 +1787,10 @@ protected:
 
 private:
     /**
-     * @brief Declares the stream and its plot at the first INFOINIT and records the times at
-     * INFOPROCESSING
+     * @brief Declares the stream and its plot at the first INIT and records the times at
+     * ITERATION
      */
-    void informationFunction_(infoMode im, OA::GOptimizationAlgorithmBase const *goa) override;
+    void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
 
     /************************************************************************/
 
@@ -1846,9 +1810,7 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 
-using GProgressPlotter = GProgressPlotterT<double>;
-template <typename num_type>
-using GAdaptorPropertyLogger = GAdaptorPropertyLoggerT<num_type>;
+using GProgressPlotMonitor = GProgressPlotMonitorT<double>;
 
 /******************************************************************************/
 

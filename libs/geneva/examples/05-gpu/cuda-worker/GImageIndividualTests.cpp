@@ -64,7 +64,7 @@
 
 // The class to be tested
 #include "GImageIndividual.hpp"
-#include "GImagePOM.hpp" // the start population
+#include "GImageMonitor.hpp" // the start population
 #include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp" // loadTarget()
 #include "geneva/testing/GIndividualTests.hpp"

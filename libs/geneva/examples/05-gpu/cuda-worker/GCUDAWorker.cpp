@@ -57,9 +57,9 @@
  * config/GGPUConsumer.json -- no recompilation needed.
  *
  * The program keeps the two pieces a generic optimizer cannot provide: it loads the target image (which
- * defines the canvas and the fitness reference), and it registers GImagePOM, which rasterises the current
+ * defines the canvas and the fitness reference), and it registers GImageMonitor, which rasterises the current
  * best candidate at the end of each iteration and writes it to ./results/ as a PNG so the picture can be
- * watched converging. GImagePOM reads the best candidate through the flat-genome base, so it needs no
+ * watched converging. GImageMonitor reads the best candidate through the flat-genome base, so it needs no
  * knowledge of the concrete individual type.
  *
  * Because there is no network involved, this example is also a convenient stress-test harness for the
@@ -99,7 +99,7 @@
 
 // Example-local headers (host-side rendering + the device marshaller; both header-only, no dependency on
 // the concrete individual, which lives in the runtime module).
-#include "GImagePOM.hpp"
+#include "GImageMonitor.hpp"
 #include "GImageScalar.hpp"
 #include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp"
@@ -357,7 +357,7 @@ int main(int argc, char **argv) {
              // ---- load the target image (the canvas resolution and the fitness reference) -----
              // The target is process-wide state shared (via the single RTLD_GLOBAL symbol
              // namespace) by the loaded individual's evaluate() (CPU), the loaded marshaller (GPU),
-             // and the image POM below. Every process loads it, the client of a networked run as
+             // and the image monitor below. Every process loads it, the client of a networked run as
              // well as the submitter: it is constant problem data that travels with the job instead
              // of over the wire. A configuration refresh needs no target (and has none when the
              // configs are materialized).
@@ -422,7 +422,7 @@ int main(int argc, char **argv) {
              // ---- register the image-emitting pluggable optimization monitor --------------------------
              if(log_images) {
                  go.registerMonitor(
-                     std::make_shared<GImagePOM>("./results/", emit_best_only, start_population)
+                     std::make_shared<GImageMonitor>("./results/", emit_best_only, start_population)
                  );
              }
 
@@ -435,7 +435,7 @@ int main(int argc, char **argv) {
              // e.g.  --optimization_algorithms "sepcma".
              go.registerDefaultAlgorithm("ea");
 
-             // Perform the optimization. The per-iteration picture (the useful output) is written by GImagePOM. The
+             // Perform the optimization. The per-iteration picture (the useful output) is written by GImageMonitor. The
              // best individual is read back through the flat-genome base, so this program stays problem-agnostic.
              auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
 
