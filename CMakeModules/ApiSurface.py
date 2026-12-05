@@ -45,12 +45,18 @@ difference and the command that accepts it). Each part is one sorted list, one e
                        the package with the variables it sets, the targets it exports (that of a
                        consumer compared only when the consumer is built), the program
                        geneva-optimize
-  (the guide)          each C++ and CMake block of the guide that --guide names is the marked region
-                       of a program of the tree, which is built and run (compared, nothing written)
+  (the guide)          each C++ and CMake block of the guide, and each @code block of the class
+                       comments, that --guide names is the marked region of a program of the tree,
+                       which is built and run (compared, nothing written)
   members.txt          the public and protected members of the classes ENTRIES names (or those of
                        their members it names), with their signatures, their bases, and the names
                        of the members they inherit; the functions, enumerations and constants of
                        the namespaces it names (Doxygen's XML)
+  genome-this.txt      every public and protected member that a class derived from GGenomeT sees on
+                       this-> (those of its bases included), each with the class that declares it;
+                       its number of lines may only fall (test GenomeThisMembersCapped)
+  who-calls-what.md    members.txt and genome-this.txt grouped by the role of the user who calls
+                       them (ROLES); the rule is written at the top of the page
 
 What a list of names cannot show -- the behaviour behind an unchanged name -- is held by the tests
 of that behaviour, not here.
@@ -67,6 +73,7 @@ import sys
 import textwrap
 import xml.etree.ElementTree as ElementTree
 
+PAGE = "who-calls-what.md"
 TIMEOUT = 120  # seconds for one run of a program; a run here takes about one
 
 
@@ -255,6 +262,44 @@ ENTRIES = {
     **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
 }
 
+# The role of the user who calls a class's members, for who-calls-what.md: the class (or, for a namespace,
+# each member by name) is a problem author's (derives from GGenomeT, defines the genome), a program
+# author's (configures and starts a run), a monitor author's (observes a run, overrides its hook) or an
+# algorithm author's (derives from the base of the algorithms). What no entry names is "unassigned". On
+# this-> inside a problem class, the members of GGenomeT itself and the names ENTRIES lists for GGenome
+# are the problem author's; every other member that class inherits is called by the algorithms and by
+# courtier on an individual, and is the algorithm author's.
+PROBLEM, PROGRAM, MONITOR, ALGORITHMIST = ("problem author", "program author", "monitor author",
+                                           "algorithm author")
+ROLES = {
+    **{f"{GENOME}::{c}": PROBLEM for c in ("GGenomeBuilder", "GParameterHandle", "Bounds", "Unbounded",
+                                           "GGenomeData", "GGenomeT", "GGenomeSettings",
+                                           "GIndividualFactoryT", "GGenome", "GConstraint",
+                                           "GConstraintCombiner")},
+    "Gem::Common::GSettingT": PROBLEM, "Gem::Common::GReflectiveInterfaceAccess": PROBLEM,
+    **{f"{GENEVA}::{c}": PROGRAM for c in ("GOptimizer", "Interface::GOptimizerIT", "OptimizationSteps",
+                                           "GOptimizationCall", "GOptimizationDescription", "Fitness")},
+    "Gem::Courtier::GLauncherT": PROGRAM,
+    **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParChildSettings",
+                                       "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
+                                       "FlipSettings", "GAdaptionRules", "GGroupConfigHandle",
+                                       "GLabelConfigHandle", "GStandaloneAdaptor", *ALGORITHMS,
+                                       *(f"{a}Settings" for a in ALGORITHMS))},
+    f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,
+    **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},
+    GENEVA: {"runOptimization": PROGRAM, "individualManifest": PROBLEM, "ActivityMode": PROBLEM,
+             "maxMode": PROBLEM, "evaluationPolicy": PROBLEM, "validityCheckCombinerPolicy": PROBLEM,
+             "adaptionMode": PROGRAM, "sortingMode": PROGRAM, "duplicationScheme": PROGRAM,
+             "updateRule": PROGRAM, "InfoMode": MONITOR, "GProgressPlotMonitor": MONITOR},
+    "Gem::Common": {"setting": PROBLEM, "settingPair": PROBLEM, "make_member": PROBLEM,
+                    "GEM_MODULE_MANIFEST_SYMBOL": PROGRAM, "CONFIG_REFERENCE_ENV": PROGRAM,
+                    "CONFIG_BASENAME_ENV": PROGRAM},
+    OA: {"makeAdaptionConfig": PROGRAM, "defaultAdaptionConfig": PROGRAM, "stepControl": PROGRAM,
+         "automatic": PROGRAM},
+}
+THIS_ROOT = f"{GENOME}::GGenomeT"
+
+
 def text(element):
     """The text of a Doxygen XML element with its references, its blanks normalized."""
     if element is None:
@@ -325,8 +370,9 @@ def entry(member):
     return None
 
 
-def members(doxygen, doxyfile, inputs, work):
-    """Part 4: Doxygen's XML of the libraries' headers, with the configuration of doc-<library>."""
+def doxygen_xml(doxygen, doxyfile, inputs, work):
+    """Runs Doxygen over the headers with the configuration of doc-<library>; returns the directory of
+    its XML and the compounds {qualified name: refid} of the classes, structs and namespaces."""
     out = work / "doxygen"
     config = work / "Doxyfile"
     config.write_text(pathlib.Path(doxyfile).read_text() + "\n" + "\n".join([
@@ -336,24 +382,29 @@ def members(doxygen, doxyfile, inputs, work):
         f"WARN_LOGFILE = {work / 'doxygen-warnings.log'}"]) + "\n")
     run([doxygen, str(config)], pathlib.Path(doxyfile).parent)
     index = ElementTree.parse(out / "xml" / "index.xml").getroot()
-    refids = {c.findtext("name"): c.get("refid") for c in index.iter("compound")
-              if c.get("kind") in ("class", "struct", "namespace")}
+    return out / "xml", {c.findtext("name"): c.get("refid") for c in index.iter("compound")
+                         if c.get("kind") in ("class", "struct", "namespace")}
+
+
+def members(xml, refids):
+    """Part 4: the members of the classes ENTRIES names, as (class, member name, line) -- the line
+    of base classes has no name."""
     names = {refid: name for name, refid in refids.items()}
     found = []
     for compound_name, wanted in ENTRIES.items():
         if compound_name not in refids:
             sys.exit(f"api-surface: Doxygen documents no {compound_name} (renamed or removed? Then "
                      "ENTRIES in CMakeModules/ApiSurface.py follows, and the lists are accepted)")
-        compound = ElementTree.parse(out / "xml" / f"{refids[compound_name]}.xml").getroot().find(
+        compound = ElementTree.parse(xml / f"{refids[compound_name]}.xml").getroot().find(
             "compounddef")
         listed = set()
 
         def add(name, entry):
             if wanted is None or name in wanted:
-                found.append(f"{compound_name}: {entry}")
+                found.append((compound_name, name, f"{compound_name}: {entry}"))
                 listed.add(name)
         for base in compound.findall("basecompoundref"):
-            found.append(base_entry(compound_name, base))
+            found.append((compound_name, None, base_entry(compound_name, base)))
         for member in compound.iter("memberdef"):
             if (line := entry(member)) is not None:
                 add(member.findtext("name"), line)
@@ -367,6 +418,115 @@ def members(doxygen, doxyfile, inputs, work):
                      f"{', '.join(sorted(set(wanted) - listed))} (renamed or removed? Then ENTRIES in "
                      "CMakeModules/ApiSurface.py follows, and the lists are accepted)")
     return found
+
+
+# -- Part 7: what a class derived from GGenomeT sees on this-> ------------------------------------
+
+def template_arguments(name):
+    """The arguments of a template-id as written: 'A<b, C<d>>' gives ['b', 'C<d>']."""
+    start, end = name.find("<"), name.rfind(">")
+    if start < 0 or end < start:
+        return []
+    depth, arguments, current = 0, [], ""
+    for char in name[start + 1:end]:
+        depth += {"<": 1, ">": -1}.get(char, 0)
+        if char == "," and depth == 0:
+            arguments.append(current.strip())
+            current = ""
+        else:
+            current += char
+    return arguments + [current.strip()]
+
+
+def qualified(name, scope, refids):
+    """The documented class that @p name (as written in the class @p scope) means, searching the
+    enclosing namespaces outwards; None if Doxygen documents none."""
+    parts = scope.split("::")[:-1]
+    bare = name.split("<")[0].strip()
+    for depth in range(len(parts), -1, -1):
+        candidate = "::".join(parts[:depth] + [bare])
+        if candidate in refids:
+            return candidate
+    return None
+
+
+def this_members(root, xml, refids):
+    """Part 7: (declaring class, member name, line) of every public and protected member of @p root
+    and of each class it derives from, through the template arguments a base is given (a base that
+    is a template parameter, parent_type, is the argument written for it). A class derived from root
+    sees these on this->; private members, friends and hooks are not visible there."""
+    found, seen = [], set()
+
+    def visit(name, arguments):
+        compound = ElementTree.parse(xml / f"{refids[name]}.xml").getroot().find("compounddef")
+        parameters = [text(p).split()[-1] for p in compound.findall("templateparamlist/param")]
+        key = (name, tuple(arguments.get(p) for p in parameters))
+        if key in seen:
+            return
+        seen.add(key)
+        for member in compound.iter("memberdef"):
+            if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
+                found.append((name, member.findtext("name"), f"{name}: {signature(member)}"))
+        for base in compound.findall("basecompoundref"):
+            if base.get("prot") == "private":
+                continue
+            written = text(base)
+            if written in arguments:  # the base is a template parameter
+                target, given = qualified(arguments[written], name, refids), {}
+            else:
+                target = qualified(written, name, refids)
+                given = {}
+                if target is not None:
+                    subparams = [text(p).split()[-1] for p in ElementTree.parse(
+                        xml / f"{refids[target]}.xml").getroot().find("compounddef").findall(
+                            "templateparamlist/param")]
+                    given = dict(zip(subparams, (arguments.get(a) or qualified(a, name, refids) or a
+                                                 for a in template_arguments(written))))
+            if target is not None:
+                visit(target, given)
+    visit(root, {})
+    return found
+
+
+# -- Part 8: who calls what -----------------------------------------------------------------------
+
+def role_of(cls, name):
+    """The role of ROLES for member @p name of class @p cls (a base line has no name), or None."""
+    role = ROLES.get(cls)
+    return role.get(name) if isinstance(role, dict) else role
+
+
+def who_calls_what(listed, this):
+    """Part 8: the page who-calls-what.md from the members (cls, name, line) of members.txt and the
+    members of this-> (this_members()): one section per role, a class's members under its name."""
+    called = set(ENTRIES[f"{GENOME}::GGenome"])
+    groups = {role: {} for role in (PROBLEM, PROGRAM, MONITOR, ALGORITHMIST, None)}
+    for cls, name, line in listed:
+        groups[role_of(cls, name)].setdefault(cls, []).append(line.split(": ", 1)[1])
+    for cls, name, line in this:
+        role = PROBLEM if cls == THIS_ROOT or name in called else ALGORITHMIST
+        if role == ALGORITHMIST:
+            groups[role].setdefault(f"this-> of a problem class, from {cls}", []).append(
+                line.split(": ", 1)[1])
+    unassigned = sum(len(lines) for lines in groups[None].values())
+    page = ["# Who calls what", "",
+            "Generated by `make api-surface` from `members.txt` and `genome-this.txt`; not edited by "
+            "hand. A class of `members.txt` -- or, for a namespace, a member of it -- belongs to the "
+            "role that `ROLES` in `CMakeModules/ApiSurface.py` assigns it: the **problem author** "
+            "derives from `GGenomeT` and defines the genome, the **program author** configures and "
+            "starts a run, the **monitor author** observes a run and overrides its hook, the "
+            "**algorithm author** derives from the base of the algorithms. On `this->` inside a "
+            "problem class, the members of `GGenomeT` and the calls that `ENTRIES` lists for "
+            "`GGenome` are the problem author's; everything else that class inherits is called by "
+            "the algorithms and by courtier on an individual, and is the algorithm author's. A "
+            "member that no role names is listed under *Unassigned*.", ""]
+    for role in groups:
+        classes = groups[role]
+        page += [f"## {role.capitalize() if role else 'Unassigned'} "
+                 f"({sum(len(v) for v in classes.values())} members)", ""]
+        for cls in sorted(classes):
+            page += [f"### {cls}", ""] + [f"- `{line}`" for line in sorted(classes[cls])] + [""]
+    return page[:-1], unassigned
 
 
 # -- Part 5: the code blocks of the guide, compiled -----------------------------------------------
@@ -389,20 +549,25 @@ def region(path, anchor):
 
 
 def guide_blocks(guide, source):
-    """Part 5: every C++ and CMake block of the guide is the region of a program of the tree that is
-    built and run, named by the comment line before the block. Returns the differences."""
+    """Part 5: every C++ and CMake block of the guide -- and every @code block of a header's comments,
+    its leading asterisks removed -- is the region of a program of the tree that is built and run,
+    named by the comment line before the block. Returns the differences."""
     lines = guide.read_text().splitlines()
+    header = guide.suffix == ".hpp"
+    if header:
+        lines = [re.sub(r"^\s*\* ?", "", line) for line in lines]
+    open_fence, close = (re.compile(r"^()@code$"), "@endcode") if header else (FENCE, "```")
     differences = []
     for i, line in enumerate(lines):
-        fence = FENCE.match(line)
+        fence = open_fence.match(line)
         if not fence:
             continue
-        end = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == "```")
+        end = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == close)
         block = textwrap.dedent("\n".join(lines[i + 1:end])).splitlines()
         where = f"{guide.name}:{i + 1}"
         marker = MARKER.match(lines[i - 1]) if i > 0 else None
         if not marker:
-            differences.append(f"{where}: a {fence.group(2)} block without the line "
+            differences.append(f"{where}: a code block without the line "
                                "'<!-- compiled: <file> [<anchor>] -->' before it (compiled nowhere)")
             continue
         compiled = region(source / marker.group(1), marker.group(2))
@@ -467,8 +632,9 @@ def main():
     parser.add_argument("--exported-targets", type=pathlib.Path,
                         help="the directory where CMake writes the export file it installs "
                              "(<build>/CMakeFiles/Export; part 6)")
-    parser.add_argument("--guide", type=pathlib.Path,
-                        help="a guide whose code blocks are regions of programs (part 5, check only)")
+    parser.add_argument("--guide", type=pathlib.Path, nargs="+",
+                        help="the guide and the headers whose code blocks are regions of programs "
+                             "(part 5, check only)")
     parser.add_argument("--doxygen", help="the doxygen program (part 4)")
     parser.add_argument("--doxyfile", help="the Doxyfile of doc-geneva in the build tree")
     parser.add_argument("--doxygen-input", nargs="+", help="the header directories")
@@ -486,8 +652,13 @@ def main():
                                                        args.package_config, args.exported_targets,
                                                        args.optimizer)
     if args.doxygen:
-        lists["members.txt"] = members(args.doxygen, args.doxyfile,
-                                       args.doxygen_input, args.work)
+        xml, refids = doxygen_xml(args.doxygen, args.doxyfile, args.doxygen_input, args.work)
+        listed, this = members(xml, refids), this_members(THIS_ROOT, xml, refids)
+        page, unassigned = who_calls_what(listed, this)
+        if args.mode == "generate":
+            print(f"api-surface: {unassigned} members in no role of who-calls-what.md")
+        lists.update({"members.txt": [line for _, _, line in listed],
+                      "genome-this.txt": [line for _, _, line in this], PAGE: page})
     if not lists and not args.guide:
         sys.exit("api-surface: no part selected")
 
@@ -497,7 +668,8 @@ def main():
         tracked = tracked_file.read_text().splitlines() if tracked_file.exists() else []
         if name in ("options.txt", "build-interface.txt"):
             generated = keep_unbuilt(generated, tracked, built)
-        generated = sorted(set(generated))
+        if name != PAGE:  # the page keeps its order and its blank lines
+            generated = sorted(set(generated))
         if args.mode == "generate":
             tracked_file.parent.mkdir(parents=True, exist_ok=True)
             tracked_file.write_text("".join(line + "\n" for line in generated))
@@ -505,7 +677,8 @@ def main():
         elif generated != tracked:
             differences += difflib.unified_diff(tracked, generated, f"tracked {name}",
                                                 f"from this build {name}", lineterm="", n=0)
-    guide = guide_blocks(args.guide, args.dest.parent.parent) if args.guide and args.mode == "check" else []
+    guide = [difference for path in args.guide or [] if args.mode == "check"
+             for difference in guide_blocks(path, args.dest.parent.parent)]
     if guide:
         print("\n".join(guide))
     if differences:
@@ -514,12 +687,11 @@ def main():
                  " + this build).\nIf the change is intended, accept it with\n  " + args.accept +
                  "\nand commit the changed lists with it.")
     if guide:
-        sys.exit(f"api-surface: the code blocks of {args.guide.name} differ from the programs that "
-                 "compile them (above: - the guide, + the program).\nEdit the guide and the program "
+        sys.exit("api-surface: the code blocks of the guide and the class comments differ from the "
+                 "programs that compile them (above: - the text, + the program).\nEdit the text and the program "
                  "together, so that they agree.")
     if args.mode == "check":
-        if args.guide:
-            lists[args.guide.name] = []
+        lists.update({path.name: [] for path in args.guide or []})
         print(f"api-surface: unchanged ({', '.join(lists)}"
               + (f"; consumers built: {', '.join(built)})" if built else ")"))
 

@@ -28,7 +28,8 @@
 ################################################################################
 
 # The code of docs/writing-optimization-problems.md, compiled (Invariant 27): each marked region of
-# these files is a code block of the guide, which the test ApiSurfaceUnchanged compares with the guide.
+# these files is a code block of the guide (or, in class_comments.cpp, of a class comment), which the
+# test ApiSurfaceUnchanged compares with the guide.
 # guide_sections.cpp holds sections 1 to 5, MyOptimizer.cpp the program of section 4, MyProblem* the
 # problem of section 6, built by the guide's own GENEVA_DECLARE_INDIVIDUAL (below) as the object
 # library MyProblem-obj and the module libMyProblem.so. The guide's calls of GEM_STAMP_PROGRAM are
@@ -54,9 +55,14 @@ GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7-float")
 ADD_EXECUTABLE ( geneva_guide_sections guide_sections.cpp )
 TARGET_LINK_LIBRARIES ( geneva_guide_sections ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
 
-# Both programs run in the build tree, where they write their configuration files (Invariant 17);
+# The @code blocks of three class comments, which the same test compares with the regions of
+# class_comments.cpp
+ADD_EXECUTABLE ( geneva_class_comments class_comments.cpp )
+TARGET_LINK_LIBRARIES ( geneva_class_comments ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+
+# The programs run in the build tree, where they write their configuration files (Invariant 17);
 # MyOptimizer with the defaults of its algorithm, a short run.
-FOREACH ( _program geneva_guide_sections MyOptimizer )
+FOREACH ( _program geneva_guide_sections geneva_class_comments MyOptimizer )
 	ADD_TEST ( NAME ${_program} COMMAND ${_program} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 	SET_TESTS_PROPERTIES ( ${_program} PROPERTIES LABELS "geneva;docprogram" TIMEOUT 120
 		RESOURCE_LOCK geneva_guide_workdir )

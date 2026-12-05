@@ -68,6 +68,9 @@ guide/                The code blocks of docs/writing-optimization-problems.md,
                       names its region in the comment line
                       <!-- compiled: <file> [<anchor>] --> before it):
                         guide_sections.cpp   sections 1 to 5
+                        class_comments.cpp   the @code examples of the class comments of
+                                             GGenomeT, GIndividualFactoryT and GSettings
+                                             (marked by <!-- compiled: ... --> in the header)
                         MyOptimizer.cpp      the program of section 4
                         MyProblem*.{hpp,cpp} the problem and module glue of
                                              section 6

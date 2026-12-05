@@ -106,13 +106,14 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * GGenomeFactory and is genome-agnostic.
  *
  * Usage:
+ * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-factory] -->
  * @code
- *   class MyIndividual : public GGenomeT<MyIndividual> {
+ *   class MyConfiguredIndividual : public GGenomeT<MyConfiguredIndividual> {
  *   public:
  *       static constexpr bool genome_only = true;   // the genome is all its state
- *       static constexpr std::string_view class_name = "MyIndividual";
+ *       static constexpr std::string_view class_name = "MyConfiguredIndividual";
  *
- *       MyIndividual() = default;   // genome is installed by the factory
+ *       MyConfiguredIndividual() = default;   // genome is installed by the factory
  *
  *       struct Config {
  *           std::size_t par_dim = 5;
@@ -121,7 +122,9 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *               using Gem::Common::setting;
  *               return std::make_tuple(
  *                   setting("par_dim", &Config::par_dim, "Number of parameters"),
- *                   // ...
+ *                   setting("min", &Config::min, "Lower bound"),
+ *                   setting("max", &Config::max, "Upper bound"),
+ *                   setting("sigma", &Config::sigma, "Step width")
  *               );
  *           }
  *       };
@@ -132,11 +135,13 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       }
  *
  *   protected:
- *       std::vector<double> evaluate() override { ... }
+ *       std::vector<double> evaluate() override { return {this->parameterValues<double>().at(0)}; }
  *   };
  *
- *   GIndividualFactoryT<MyIndividual> f; // reads ./config/<class_name>.json
- *   auto ind = f.get_as<MyIndividual>();
+ *   auto makeIndividual() {
+ *       GIndividualFactoryT<MyConfiguredIndividual> f; // reads ./config/<class_name>.json
+ *       return f.get_as<MyConfiguredIndividual>();
+ *   }
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
  *
