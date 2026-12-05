@@ -1,109 +1,74 @@
-#Major changes in Geneva 2.0(migrating from 1.11 "Hendaye")
+# Major changes in Geneva 2.0 (migrating from 1.11 "Hendaye")
 
-Geneva 2.0 "Puente de Santiago" is a ground - up redesign,
-    so it is a single large breaking change relative to the 1.x series(last stable : 1.11 "Hendaye")
-        .It is being stabilized through the
-    1.99.x development betas.This file collects the **behavioral,
-    source - and serialization - breaking **changes you need in order to port existing code,
-    configuration files
-        or checkpoints.The high
-               - level rationale and build prerequisites are in `CHANGES` and `INSTALL`;
-this file is the practical upgrade guide.
+Geneva 2.0 "Puente de Santiago" is a ground-up redesign, so it is a single large
+breaking change relative to the 1.x series (last stable: 1.11 "Hendaye"). It is being
+stabilized through the 1.99.x development betas. This file collects the **behavioral,
+source- and serialization-breaking** changes you need in order to port existing code,
+configuration files or checkpoints. The high-level rationale and build prerequisites
+are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
-    > **Checkpoints and binary archives from 1.11(or earlier) no longer load.**The
-    > individual model,
-    the serialization layout and the stored value representation all
-            > changed.This is a clean break : re - run optimizations from scratch.JSON
-            > configuration files are * not *binary
-        and
-        are covered case -by - case below.
+> **Checkpoints and binary archives from 1.11 (or earlier) no longer load.** The
+> individual model, the serialization layout and the stored value representation all
+> changed. This is a clean break: re-run optimizations from scratch. JSON
+> configuration files are *not* binary and are covered case-by-case below.
 
-                               -- -
+---
 
-                               ##1. Toolchain
-        and
-        build
+## 1. Toolchain and build
 
-            - **C++ 23 is now required * *(was C++ 20).Minimum compilers:
-**GCC ≥ 15 * *or **Clang ≥ 22 **,
-    the versions Ubuntu 26.10 ships.The build
-        pins `CMAKE_CXX_STANDARD = 23` and rejects anything lower,
-             and the exported CMake package advertises `cxx_std_23`,
-             so **downstream consumers of the `Geneva::` targets are compiled
-                         as C++ 23 too **.A C++ 20 -
-                     only toolchain can no longer build or
-                 link against Geneva.- **Boost ≥ 1.90 * *with the compiled components JSON,
-             ProgramOptions and Process;
-the distribution 's packages suffice where they are that new (Ubuntu 26.10), a Boost of one' s
-    own is optional(INSTALL, "Compiling Boost");
-**CMake ≥ 4.0 * *; **Catch2 v3** for the tests.
+- **C++23 is now required** (was C++20). Minimum compilers: **GCC ≥ 15** or
+  **Clang ≥ 22**, the versions Ubuntu 26.10 ships. The build pins `CMAKE_CXX_STANDARD=23` and
+  rejects anything lower, and the exported CMake package advertises `cxx_std_23`, so **downstream
+  consumers of the `Geneva::` targets are compiled as C++23 too**. A C++20-only toolchain can no
+  longer build or link against Geneva.
+- **Boost ≥ 1.90** with the compiled components JSON, ProgramOptions and Process; the
+  distribution's packages suffice where they are that new (Ubuntu 26.10), a Boost of one's own is
+  optional (INSTALL, "Compiling Boost"); **CMake ≥ 4.0**; **Catch2 v3** for the tests.
 - **Boost.Regex and Boost.Atomic are no longer required.** Nothing in the collection used them;
-the compiled Boost components a build needs are JSON, ProgramOptions and Process,
-    and the installed package and `common`'s link line no longer name the two. - **CUDA(optional)
-raised to ≥ 13.3, and now gated on the device too.**CUDA code(
-                                                       the CUDA examples / benchmark,
-                                                       the CUDA RNG backend,
-                                                       the GPU consumer
-                                                   ) is enabled only when
-                          * both * the toolkit * and
-                      *the installed driver support CUDA ≥ 13.3;
-otherwise CUDA is auto - disabled with a warning and the rest of Geneva still builds.Escape hatches
-  :
-  `SKIPALLCUDA = 1` / `- DGEM_SKIP_CUDA = ON` (no CUDA); `FORCECUDA=1` /
+  the compiled Boost components a build needs are JSON, ProgramOptions and Process, and the
+  installed package and `common`'s link line no longer name the two.
+- **CUDA (optional) raised to ≥ 13.3, and now gated on the device too.** CUDA code (the
+  CUDA examples/benchmark, the CUDA RNG backend, the GPU consumer) is enabled only when
+  *both* the toolkit *and* the installed driver support CUDA ≥ 13.3; otherwise CUDA is
+  auto-disabled with a warning and the rest of Geneva still builds. Escape hatches:
+  `SKIPALLCUDA=1` / `-DGEM_SKIP_CUDA=ON` (no CUDA); `FORCECUDA=1` /
   `-DGEM_FORCE_CUDA=ON` (bypass the *driver* check for build farms/CI, still
   requiring the 13.3 toolkit).
 - **A CUDA build starts on machines without an NVIDIA driver.** The GPU consumer loads the
   driver library (`libcuda.so.1`) when it is first used, instead of linking it, so a program
-  built with CUDA runs everywhere and uses the GPU where there is one;
-the CUDA toolkit's libraries(NVRTC, cudart, cuRAND) remain link dependencies.-
-    **A GPU kernel with several threads per item gets one block per item **(behaviour change)
-  : the launch uses `parallelWorkPerItem()` threads per block
-, so the kernel can join an item's parts in a fixed order instead of with atomics;
-`block_x` of `GGPUConsumer.json` applies to one thread per item only.The keys `block_y`, `block_z`, `grid_x`, `grid_y`, `grid_z`,
-    which no backend used, are removed;
-a file that still names them is refused.-
-        **Random numbers come from the CPU unless the GPU is chosen **(behaviour change)
-  : the key
-  `gpu_random_numbers` of `GOptimizer
-        .json` or `--gpu_random_numbers` moves the server's to the GPU, clients stay on the CPU;
-in code, `Gem::Hap::setUseGpuRandomNumbers(true)` before the first draw.-
-             **The source tree's libraries live under `libs/`** (`libs/<library>/{include,src,...}`), no longer under `projects
-                 /`.Include paths(`geneva / ...`, `courtier / ...`) are unchanged;
-scripts or build files that named `projects /` must follow.-
-               **Container images.** `containers / geneva /` builds an image with a complete,
-    tested and installed Geneva(CPU, or with `--cuda`),
-    with Podman or Docker.- **Processors : **64 - bit **x86 - 64 * *or
-        **AArch64 **(both first - class).SIMD(AVX2 / NEON) and
-            a CUDA GPU are used when present but never required.-
-                **Build and test hygiene changed in ways a 1.11 build script will notice.*
-                    *Builds are **out
-                - of -
-                source only ** — `scripts
-                    / build.sh` (was `prepareBuild.sh`)refuses to run inside the checkout
-  , so a script that configured in place must be pointed at a separate build directory
-            .The **installed header set is self
-        -
-        contained *
-            * : a consumer includes from the install prefix only and never reaches back into the source tree
-  , so an install directory is now a complete SDK
-            .And the **test suite is registered with CTest in full and sized by label *
-                * — every test carries one of S
-        / M / L / XL
-  , measured
-  , and a subset is chosen with
-  `ctest - LE` rather than by rebuilding with a different CMake flag;
-the flags that used to hide whole groups of tests behind an always - false option are gone,
-    so those tests simply run. `INSTALL` names the sizes and the commands.-
-        **`scripts / build.sh` reads `scripts / genevaConfig.gcfg` first,
-    then your `.gcfg`**,
-    which overrides what it sets
-  : a run without a `.gcfg` builds what `genevaConfig
-        .gcfg` says(its built - in settings, which differed, e.g.no MPI consumer, are gone)
-  , and a `.gcfg` may hold only what differs.-
-        **The build type is `CMAKE_BUILD_TYPE` alone **(`build.sh` passes `BUILDMODE` as it)
-              .The second name `GEM_BUILD_TYPE` (
-                  1.11 : `GENEVA_BUILD_TYPE`
-              )is refused with a message naming the replacement; a build directory configured with it is configured again
+  built with CUDA runs everywhere and uses the GPU where there is one; the CUDA toolkit's
+  libraries (NVRTC, cudart, cuRAND) remain link dependencies.
+- **A GPU kernel with several threads per item gets one block per item** (behaviour change):
+  the launch uses `parallelWorkPerItem()` threads per block, so the kernel can join an item's
+  parts in a fixed order instead of with atomics; `block_x` of `GGPUConsumer.json` applies to one
+  thread per item only. The keys `block_y`, `block_z`, `grid_x`, `grid_y`, `grid_z`, which no
+  backend used, are removed; a file that still names them is refused.
+- **Random numbers come from the CPU unless the GPU is chosen** (behaviour change): the key
+  `gpu_random_numbers` of `GOptimizer.json` or `--gpu_random_numbers` moves the server's to the GPU,
+  clients stay on the CPU; in code, `Gem::Hap::setUseGpuRandomNumbers(true)` before the first draw.
+- **The source tree's libraries live under `libs/`** (`libs/<library>/{include,src,...}`),
+  no longer under `projects/`. Include paths (`geneva/...`, `courtier/...`) are unchanged;
+  scripts or build files that named `projects/` must follow.
+- **Container images.** `containers/geneva/` builds an image with a complete, tested and
+  installed Geneva (CPU, or with `--cuda`), with Podman or Docker.
+- **Processors:** 64-bit **x86-64** or **AArch64** (both first-class). SIMD (AVX2/NEON)
+  and a CUDA GPU are used when present but never required.
+- **Build and test hygiene changed in ways a 1.11 build script will notice.** Builds are
+  **out-of-source only** — `scripts/build.sh` (was `prepareBuild.sh`) refuses to run inside the
+  checkout, so a script that configured in place must be pointed at a separate build directory. The
+  **installed header set is self-contained**: a consumer includes from the install prefix
+  only and never reaches back into the source tree, so an install directory is now a
+  complete SDK. And the **test suite is registered with CTest in full and sized by
+  label** — every test carries one of S / M / L / XL, measured, and a subset is chosen with
+  `ctest -LE` rather than by rebuilding with a different CMake flag; the flags that used to
+  hide whole groups of tests behind an always-false option are gone, so those tests simply
+  run. `INSTALL` names the sizes and the commands.
+- **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
+  what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
+  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
+- **The build type is `CMAKE_BUILD_TYPE` alone** (`build.sh` passes `BUILDMODE` as it). The second
+  name `GEM_BUILD_TYPE` (1.11: `GENEVA_BUILD_TYPE`) is refused with a message naming the
+  replacement; a build directory configured with it is configured again
   (`build.sh <gcfg> --clean`). The build type `Sanitize` is gone: it was a second way to a
   ThreadSanitizer build, which `SANITIZER="thread"` (`GEM_SANITIZER=thread`) with `BUILDMODE="Debug"`
   makes, the way the gate and verification scripts know.
@@ -113,10 +78,9 @@ the flags that used to hide whole groups of tests behind an always - false optio
   switch is declared once, with its help text, and shows in `cmake -L` and IDEs. The MPI consumer
   (`BUILDMPICONSUMER`, `GEM_BUILD_WITH_MPI_CONSUMER`) is `auto` (the default: built when MPI for C++
   and, with tests, its launcher are found, else the configure says why not), `on` (required) or
-  `off`, like the GPU consumer;
-0 and 1 are still read as off and on.- **The minimum versions of Boost,
-    the compilers and CUDA are written once **, in
-  `CMakeModules / GemRequirements.cmake`; `common/GGlobalDefines.hpp` (with the Boost check of a program
+  `off`, like the GPU consumer; 0 and 1 are still read as off and on.
+- **The minimum versions of Boost, the compilers and CUDA are written once**, in
+  `CMakeModules/GemRequirements.cmake`; `common/GGlobalDefines.hpp` (with the Boost check of a program
   that includes it) is generated from `GGlobalDefines.hpp.in` into the build tree and installed as
   before.
 - **Four build targets and one option are gone**, each a second way to what remains: `clean-cmake`
@@ -132,37 +96,27 @@ the flags that used to hide whole groups of tests behind an always - false optio
   `GParameterBase` / `GParameterT` / `GConstrainedDoubleObject` / `GDoubleCollection` /
   `GParameterObjectCollection` hierarchy (each node carrying its own adaptor) has been
   removed and replaced by a single **flat genome**.
-- **`GOptimizableEntity` is gone;
-`GGenome` is the hierarchy root.**The two were a one -
-    child pair-- the abstract category root and its only derivative-- with the root declaring a
-        matrix of typed virtuals that the genome implemented.They are now one class.*Migration
-  : *replace every `GOptimizableEntity` with `GGenome`;
-the include `geneva / genome / GOptimizableEntity.hpp` becomes `geneva / genome /
-        GGenome.hpp`.The surrounding types follow(`GGenomeFactory`, …)
-            .Checkpoints written before this change do not load
-  : the entity slice no longer travels under its own archive tag.-
-    **An individual's constraints are added, not registered** (a behaviour change):
-  `GGenome::addConstraint()` appends a constraint
-  , `clearConstraints()` removes them; several are
+- **`GOptimizableEntity` is gone; `GGenome` is the hierarchy root.** The two were a
+  one-child pair -- the abstract category root and its only derivative -- with the root
+  declaring a matrix of typed virtuals that the genome implemented. They are now one
+  class. *Migration:* replace every `GOptimizableEntity` with `GGenome`; the include
+  `geneva/genome/GOptimizableEntity.hpp` becomes `geneva/genome/GGenome.hpp`. The
+  surrounding types follow (`GGenomeFactory`, …). Checkpoints written before this change do not load:
+  the entity slice no longer travels under its own archive tag.
+- **An individual's constraints are added, not registered** (a behaviour change):
+  `GGenome::addConstraint()` appends a constraint, `clearConstraints()` removes them; several are
   combined by the individual's setting `constraint_combiner_policy` (`MULTIPLYINVALID`, the default,
   or `ADDINVALID`). Before, a second `registerConstraint()` replaced the first without a word. A
-  constraint derives from `Genome::GConstraint`;
-`Genome::GConstraintCombiner` (`addConstraint()`,
-  `setCombinerPolicy()`)combines a group by a policy of its own.*Migration
-  : * `registerConstraint` becomes `addConstraint`;
-`GPreEvaluationValidityCheckT<GGenome>` and `GGenomeConstraint` become
-  `GConstraint`;
-`GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
-  `addConstraint()`;
-`GValidityCheckContainerT` is gone;
-the headers `GMultiConstraintT.hpp`,
-  `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.-
-           **A factory hook with the wrong signature does not compile.*
-               *A problem's `applyConfig` or
-  `finalize` that `GIndividualFactoryT` cannot call as `static void
-               applyConfig(<problem> &, const Config &)` or `static void finalize(
-       const Config &
-   )` (a forgotten parameter, a missing `static`)is refused with the expected signature; before, it was taken for a hook left out and never called.
+  constraint derives from `Genome::GConstraint`; `Genome::GConstraintCombiner` (`addConstraint()`,
+  `setCombinerPolicy()`) combines a group by a policy of its own. *Migration:* `registerConstraint`
+  becomes `addConstraint`; `GPreEvaluationValidityCheckT<GGenome>` and `GGenomeConstraint` become
+  `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
+  `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
+  `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+- **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
+  `finalize` that `GIndividualFactoryT` cannot call as `static void applyConfig(<problem> &, const
+  Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
+  is refused with the expected signature; before, it was taken for a hook left out and never called.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
   bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
@@ -170,13 +124,9 @@ the headers `GMultiConstraintT.hpp`,
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
-  compile-time check names the line);
-the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes
-        .A class template builds one `class_name` per
-            instantiation with `Gem::Common::templateClassName<"Name", N>()`
-        .Two problem classes with one `class_name` end the program at start
-    - up,
-    naming both; a run
+  compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
+  template builds one `class_name` per instantiation with `Gem::Common::templateClassName<"Name",
+  N>()`. Two problem classes with one `class_name` end the program at start-up, naming both; a run
   whose first individual is not registered ends at its start with the missing line.
   `GEM_REGISTER_ARCHIVABLE` stays for the classes of the other hierarchies (algorithms, monitors,
   constraints) and, harmless, in a module's glue. *Migration:* delete the line, give the class a
@@ -184,10 +134,9 @@ the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes
   archive tag was its fully qualified C++ name and is now its `class_name`.
 - **Parameter values are read under names that say what they do.** The `streamline` family
   is renamed, and the readers return their values. *Migration:* `streamline<T>(vec, am)`
-  becomes `vec = parameterValues<T>(am)`;
-`streamlineInto(dst, am)` becomes
-  `copyParameterValuesTo(std::span(dst, n), am)` (the same count returned; a span too short is refused);
-`streamlineFP(vec, am)` becomes
+  becomes `vec = parameterValues<T>(am)`; `streamlineInto(dst, am)` becomes
+  `copyParameterValuesTo(std::span(dst, n), am)` (the same count returned; a span too short is
+  refused); `streamlineFP(vec, am)` becomes
   `vec = fpParameterValues(am)`; `streamlineFPInternal(vec, am)` becomes
   `vec = internalFpValues(am)`, or one of the spans `internalDoubleValues()` /
   `internalFloatValues()` where neither activity filtering nor the float channel matters. The
@@ -207,79 +156,47 @@ the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes
   returning the raw fitness values (size 1 for a single-criterion problem, one entry per
   criterion otherwise) — **in place of `double fitnessCalculation()`**, which has been
   removed from the base and every individual. `evaluate()` *returns* the results (it
-  sets no fitness itself);
-the framework applies the feasibility / policy / PROCESSED pass.A multi -
-    criterion problem populates every criterion from the one returned vector
-        .*Migration
-  : *replace `double
-    fitnessCalculation()` with
-  `std::vector<double> evaluate()` returning the raw vector.-
-    **The genome is pure data;
-mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
-    and the problem knows nothing of them.An adapting algorithm(EA, SA)
+  sets no fitness itself); the framework applies the feasibility / policy / PROCESSED
+  pass. A multi-criterion problem populates every criterion from the one returned vector.
+  *Migration:* replace `double fitnessCalculation()` with
+  `std::vector<double> evaluate()` returning the raw vector.
+- **The genome is pure data; mutation lives on the algorithm.** Adaptors are no longer
+  attached to parameters, and the problem knows nothing of them. An adapting algorithm (EA, SA)
   takes its **adaption file** with it, `-a "ea(adaption=mut.json)"` (or the key `algorithms`, or
   `GOptimizer::addAlgorithm(mnemonic, files)`): rules per value type and per label
   (`OA::GAdaptionRules`), resolved for the genome when the run starts. In code a typed algorithm
   object takes a `GAdaptionConfig` (`OA::makeAdaptionConfig(genome)` and the fluent API) with
-  `setAdaptionConfig()`, or the rules of a file with `setAdaptionRules()`;
-  `OA::GStandaloneAdaptor` adapts a genome without an algorithm.An adapting algorithm with * * no *
-          *configuration derives the default from the genome(`OA::defaultAdaptionConfig()`) and
-      logs that it does;
-  a configuration that leaves an active group without an adaptor is refused at the start.Gone,
-      each a second way to the same result
-    : `GOptimizer::registerAdaptionConfig([
-        mnemonic,
-    ] cfg)` with its registry
-    ,
-  `addAlgorithm(mnemonic, cfg)` and `addAlgorithm(mnemonic, settings_file, cfg)`
-    , the algorithm base
-    's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParChild`), the problem' s hook
+  `setAdaptionConfig()`, or the rules of a file with `setAdaptionRules()`; `OA::GStandaloneAdaptor`
+  adapts a genome without an algorithm. An adapting algorithm with **no** configuration derives the
+  default from the genome (`OA::defaultAdaptionConfig()`) and logs that it does; a configuration
+  that leaves an active group without an adaptor is refused at the start. Gone, each a second way to
+  the same result: `GOptimizer::registerAdaptionConfig([mnemonic,] cfg)` with its registry,
+  `addAlgorithm(mnemonic, cfg)` and `addAlgorithm(mnemonic, settings_file, cfg)`, the algorithm
+  base's `setAdaptionConfig()` / `hasAdaptionConfig()` (they stay on `GParChild`), the problem's hook
   `GGenomeFactory::getAdaptionConfig()` with the individuals' `buildAdaptionConfig()` /
-  `getAdaptionConfig()`
-    , and the mutation keys of the individuals' files (`sigma*`, `ad_prob*`,
-  `delta *`
-    , `use_bi_gaussian`
-    , `adaption_threshold`; the Mona Lisa's `loc_*`).
+  `getAdaptionConfig()`, and the mutation keys of the individuals' files (`sigma*`, `ad_prob*`,
+  `delta*`, `use_bi_gaussian`, `adaption_threshold`; the Mona Lisa's `loc_*`).
   *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
   in `libs/geneva/adaption/`, installed into `adaption/` below the data prefix) and name it with
-  the algorithm;
-  a program with an algorithm object sets the configuration on it.- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `int32Gauss()` and
+  the algorithm; a program with an algorithm object sets the configuration on it.
+- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `int32Gauss()` and
   `flip()` take one aggregate each, `GaussSettings`, `BiGaussSettings`, `Int32GaussSettings`,
-  `FlipSettings`,
-      whose fields carry the library defaults
-    : `gauss({.sigma = 0.1})`.The positional overloads are gone
-    , and `OA::AdaptionDefaults` with them(`defaultAdaptionConfig(genome, gauss, flip)` takes the
-                  aggregates)
-              .The probabilities are spelled out : `adaption_probability`
-    ,
-  `adapt_adaption_probability`
-    , `min_adaption_probability`
-    , `max_adaption_probability`;
-  an adaption file has the same
-          keys.A
-          sigma(and a bi - Gauss delta) is a fraction of the parameter's range. *Migration
-    : * `gauss(s, ss, lo, hi, p)` becomes `gauss(
-                  {.sigma = s,
-                   .sigma_sigma = ss,
-                   .min_sigma = lo,
-                   .max_sigma = hi,
-                   .adaption_probability = p}
-      )`.-
-      **A given self - adaption rate is used;
-  one left out is chosen by the algorithm.*
-          *A rate(`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number
-      or automatic : `OA::automatic` in place of the number in `gauss()`
-    , `biGauss()`
-    , `int32Gauss()` (a
-  `Gem::Common::GNumberOrAuto`)
-    , `"auto"` in a configuration file.Under the EA's default
-  `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate;
-  it is now used as written by every algorithm that self -
-      adapts per group(EA under `SELF_ADAPT` and
-  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `GStandaloneAdaptor`)
-          .An automatic rate gets the number used before : the dimension
-      - scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on it only)
-    , 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
+  `FlipSettings`, whose fields carry the library defaults: `gauss({.sigma = 0.1})`. The positional
+  overloads are gone, and `OA::AdaptionDefaults` with them (`defaultAdaptionConfig(genome, gauss,
+  flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
+  `adapt_adaption_probability`, `min_adaption_probability`, `max_adaption_probability`; an adaption
+  file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
+  *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
+  .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
+- **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
+  (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number or
+  automatic: `OA::automatic` in place of the number in `gauss()`, `biGauss()`, `int32Gauss()` (a
+  `Gem::Common::GNumberOrAuto`), `"auto"` in a configuration file. Under the EA's default
+  `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate; it is now
+  used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
+  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
+  number used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on
+  it only), 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
   (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
   the quickstart and the examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
@@ -319,10 +236,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 - A floating-point parameter is stored in a **normalized internal coordinate**; the
   user-visible value is its affine image. This is invisible above the genome
   read/write layer — `evaluate()` and inspection always see external (user) values.
-- A parameter is **bounded** (`Genome::Bounds{
-    lo, hi}`) or **unbounded**
-  (`Genome::Unbounded{
-    .init_range = {lo, hi}}`). A bounded value folds
+- A parameter is **bounded** (`Genome::Bounds{lo, hi}`) or **unbounded**
+  (`Genome::Unbounded{.init_range = {lo, hi}}`). A bounded value folds
   into `[lo, hi)` on every write; an out-of-range **external assignment throws**.
 - **Mutation parameters are dimensionless fractions of a parameter's range** (σ, σ
   bounds, the GD/CGD step, the PSO velocity fraction): `1.0` = the full range. The same
@@ -444,8 +359,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   refused at the start. In a chain each algorithm has its own limit.
 - **A parameter entry of the wrong form is refused.** Each parameter is an object with a
   `"value"` -- a list for a vector or array parameter -- as in
-  `"cp_overwrite": {
-    "value" : false }`; a combined parameter is an object of such entries. A
+  `"cp_overwrite": { "value": false }`; a combined parameter is an object of such entries. A
   known key in another form (the flat `"cp_overwrite": false`, an object without `"value"`, a
   list where one value belongs) was skipped without a word, leaving the default in force; it is
   now an error that names the key and the form it needs. An absent key keeps its default.
@@ -582,25 +496,20 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   optimization driver only. What 1.11 and the development snapshots wrote as
   ```cpp
   Go2 go(argc, argv, "./config/Go2.json", user_options);
-  if(go.clientMode()) {
-    return go.clientRun(); }
+  if(go.clientMode()) { return go.clientRun(); }
   /* ... */ go.optimize();
   ```
   is now, in the short form,
   ```cpp
   return Gem::Geneva::runOptimization(argc, argv, {
       .user_options = [&](Gem::Common::GParserBuilder &gpb) { Gem::Common::registerCLSettings(gpb, options); },
-      .optimize = [&](GOptimizer &go) { /* ... */
-    go.optimize();
-    return 0; }});
+      .optimize = [&](GOptimizer &go) { /* ... */ go.optimize(); return 0; }});
   ```
   and, in the long form for a program that sets something on the launcher (a consumer chosen in
   code with `setConsumer()`, `addModulePath()`, `registerItemProcessor()` for a client), Geneva's
   description and the launcher are built in `main()`:
   `GOptimizationDescription geneva; GLauncherT<GGenome> launcher(argc, argv, "./config/GOptimizer.json");
-  return launcher.run(geneva, {.produce = [&] {
-    GOptimizer go(geneva); /* ... */
-    return 0; }});`
+  return launcher.run(geneva, {.produce = [&] { GOptimizer go(geneva); /* ... */ return 0; }});`
   (the examples simple-optimizer and paraboloid-2d show the two forms, external-evaluator a choice
   made on the launcher). The optimization (`optimize`, in the long form `produce`) runs on the submitter only; `prepare(role)` runs in
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
@@ -1087,16 +996,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   see that -1 and 1 were no bounds. Every type now has the same eight calls -- `addDoubles`,
   `addFloats`, `addInt32s`, `addBools` for n parameters in one adaption group, `addDouble`,
   `addFloat`, `addInt32`, `addBool` for one -- and the range is a named value:
-  `Genome::Bounds{
-    lower, upper}` or `Genome::Unbounded{
-    .init_range = {lo, hi}}`. The 24 older
+  `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`. The 24 older
   forms are gone (source-breaking); a program replaces each call by its line of this table, in
-  which `B{
-    a, b}` stands for `Genome::Bounds{
-    a, b}` and `U{
-    a, b}` for
-  `Genome::Unbounded{
-    .init_range = {a, b}}`:
+  which `B{a, b}` stands for `Genome::Bounds{a, b}` and `U{a, b}` for
+  `Genome::Unbounded{.init_range = {a, b}}`:
 
   | old call | new call |
   |---|---|
@@ -1654,8 +1557,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   algorithm factory's `get<T>()` return `std::unique_ptr` (was `std::shared_ptr`); a derived
   factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
-  before; where a named product is to be shared, write `std::shared_ptr<T>{
-    std::move(p)}`.
+  before; where a named product is to be shared, write `std::shared_ptr<T>{std::move(p)}`.
   `provide()` still hands out a `std::shared_ptr`. `GMetaOptimizerIndividualT::addContent()` takes
   the individual by reference, and `g_ptr_conversion()` has overloads for a non-const raw pointer
   and for a `std::unique_ptr` (which passes the ownership on).
@@ -1848,13 +1750,11 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   says; they were written in the byte order of the machine.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
-  (source-breaking where a `std::string` is needed): `std::string{
-    Gem::Weft::version()}`.
+  (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
 - **dietrich: `Gem::Dietrich::defaultRole(plotKind)` returns `std::string_view`**
   (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
   program. *Migration* (source-breaking where a `std::string` is initialized from it):
-  `std::string{
-    defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
+  `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
 - **dietrich: `GBasePlotter::isCompatible()` takes `std::shared_ptr<GBasePlotter> const &`**
   (`dietrich/plotting/GBasePlotter.hpp`) instead of a copy of the pointer. *Migration*
   (source-breaking for plotter authors): an override of `isCompatible()` changes its parameter
@@ -1875,11 +1775,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `std::string_view`, and `valueViolation()` takes the expectation's name as one. *Migration*
   (source-breaking only for an overrider of `GFactoryT::load()` and where a `std::string` is
   needed from `byValueExpectationName()`): change the overrider's parameter;
-  `std::string{
-    byValueExpectationName(e)}`.
+  `std::string{byValueExpectationName(e)}`.
 - **common: the doubling pause of a repeated wait is one type, `GBackoff`**
-  (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{
-    min, max}` gives with
+  (`common/concurrency/GBackoff.hpp`, `Gem::Common::Concurrency`). `GBackoff{min, max}` gives with
   `next()` the pauses min, 2·min, ... up to max, and starts at min again after `reset()`; its
   constructor (and the static `check(min, max)`) refuses a pair unless 0 < min <= max. A value
   type without a lock: each user owns its own. courtier's MPI polls, the peer client's reconnect
@@ -1897,8 +1795,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   is `id.hi`, `id[1]` is `id.lo`; `GWireBlobIdHash` is removed (`std::hash<GWireBlobId>` serves).
 - **common: time is measured on one steady stopwatch, `GStopwatch` and `GTimeLimit`**
   (`common/GStopwatch.hpp`, `Gem::Common`). `GStopwatch` reads `std::chrono::steady_clock`:
-  `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{
-    limit}` is a stopwatch and a limit
+  `elapsed()`, `elapsedSeconds()`, `restart()`. `GTimeLimit{limit}` is a stopwatch and a limit
   (zero or less means none): `expired()`, `remaining()`, `elapsed()`, `limit()`, `setLimit()`
   (keeps the start) and `restart()`. An algorithm's `max_duration` and `min_duration`, a client's
   `--max_client_duration` and the time limit of `runExternalCommand()` use it; the first two were
