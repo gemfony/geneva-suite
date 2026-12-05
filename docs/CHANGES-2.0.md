@@ -89,6 +89,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `geneva` (the library targets `gemfony-common` ... `gemfony-geneva`, or `core` for all), and the
   option `GENEVA_UPDATE_CONFIGS` with its target `geneva_update_configs` (every program that owns a
   configuration writes it anew into the build tree at each build).
+- **The sources configure with CMake 4.5**; `SECOND_CMAKE` in the `.gcfg` names a second `cmake` (e.g. the newest), with which the test `ConfigureWithSecondCMake` configures them too.
 
 ## 2. Defining a problem (the individual model)
 
