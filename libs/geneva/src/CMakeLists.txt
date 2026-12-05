@@ -196,10 +196,14 @@ IF ( GEM_GPU_CONSUMER_ENABLED )
 	SET ( _GENEVA_CONSUMER_SOURCE_gpu GGPUConsumerModule.cpp )
 ENDIF ()
 # Every program that links Geneva is built after the modules (an interface library's dependencies
-# are followed by whatever links it); in-tree only, an installation carries the modules.
+# are followed by whatever links it); in-tree only, an installation carries the modules. A module
+# (loaded, never run) does not take this order: the consumer modules take Geneva's compile settings
+# from it, and CMake follows such a link into its interface dependencies, which would make each
+# consumer module wait for all of them, itself included.
 ADD_LIBRARY ( ${GENEVA_LIBNAME}-consumer-modules INTERFACE )
+SET ( _GENEVA_NOT_A_MODULE "$<NOT:$<STREQUAL:$<TARGET_PROPERTY:TYPE>,MODULE_LIBRARY>>" )
 TARGET_LINK_LIBRARIES ( ${GENEVA_LIBNAME} INTERFACE
-	$<BUILD_INTERFACE:${GENEVA_LIBNAME}-consumer-modules> )
+	"$<BUILD_INTERFACE:$<${_GENEVA_NOT_A_MODULE}:${GENEVA_LIBNAME}-consumer-modules>>" )
 FOREACH ( _consumer ${_GENEVA_CONSUMERS} )
 	SET ( _module ${GENEVA_LIBNAME}-${_consumer} )
 	# A MODULE: loaded, never linked, so it is not part of the exported package. It keeps the "lib"
