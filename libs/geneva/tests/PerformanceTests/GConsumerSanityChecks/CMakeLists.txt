@@ -39,10 +39,7 @@ ADD_EXECUTABLE(${EXECUTABLENAME}
 
 SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		# GDelayIndividual is not in the geneva library; this program compiles it in via its object
-		# library.
-		GDelayIndividual-obj)
+		${Boost_LIBRARIES})
 
 
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
