@@ -985,7 +985,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   An algorithm is named by its mnemonic: `"PERSONALITY_EA"` becomes `"ea"`, `"PERSONALITY_SA"`
   becomes `"sa"`, and so on (the meta-EA still shares the EA's key, `"ea"`). A checkpoint's first field and its file name carry the mnemonic
   (`checkpoint-ea-<iteration>-...`), so checkpoints written before this change do not load. The check whether a
-  checkpoint fits an algorithm is called `cp_mnemonic_fits()` (was `cp_personality_fits()`).
+  checkpoint fits an algorithm (formerly the public `cp_personality_fits()`) is internal: GOptimizer
+  makes it before it loads a checkpoint.
 
 ## 7. Renames and small API removals
 
@@ -1907,6 +1908,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     set every rate to 0 without a word); `adaptedDimension()` and `scaledSelfAdaptionRate()` are
     private. `applyScaledSelfAdaptionRate(c)`, which writes the scaled rates as given numbers,
     stays. `StandaloneAdapter` seeds its own state as before.
+  - The calls of an algorithm's run loop are private: `checkpoint()`, `informationUpdate()`,
+    `addCleanStoredBests()`, `getNProcessableItems()` and `retainIntegrableLateReturns()`; a program
+    or a monitor that called them ran the monitors or wrote a checkpoint out of turn.
+    `cp_mnemonic_fits()` is the private `checkpointFits()`, which GOptimizer asks.
 
 ## 8. Checkpointing
 
@@ -1914,7 +1919,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   merely configuring an algorithm (`settings().cp_directory`) no longer touches the
   filesystem.
 - **A checkpoint names its algorithm inside the file**: the algorithm's mnemonic is its first
-  field, and `loadCheckpoint()` / `cp_mnemonic_fits()` read it from there. The file name
+  field, and `loadCheckpoint()` and GOptimizer's check before it read it from there. The file name
   stays a convention, so a renamed checkpoint loads; `saveCheckpoint()` is public, and a
   checkpoint is no longer the plain `toFile()` archive of the algorithm.
 - **A checkpoint names the Geneva that wrote it**: its version and commit follow the mnemonic.

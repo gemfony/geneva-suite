@@ -1,0 +1,90 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Standard headers go here
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <set>
+#include <vector>
+
+// Geneva headers go here
+#include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
+#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/**
+ * The tests' access to what GOptimizationAlgorithmBase keeps from a program: the run state that the
+ * halt criteria and the stall action read, and the calls of the run loop. One definition for every
+ * test file of the executable.
+ */
+struct GOptimizationAlgorithmBaseTestAccess {
+    static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
+        alg.iteration_ = iteration;
+    }
+    static void setStallCounter(GOptimizationAlgorithmBase &alg, std::uint32_t stalls) {
+        alg.stall_counter_ = stalls;
+    }
+    static void setBestKnown(GOptimizationAlgorithmBase &alg, double fitness) {
+        alg.best_known_primary_fitness_ = {fitness, fitness};
+    }
+    static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.qualityHalt();
+    }
+    static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallHalt();
+    }
+    static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
+        return alg.stallCounterThresholdReached();
+    }
+    /** @return Whether the checkpoint @p cp was written by an algorithm of the mnemonic of @p alg */
+    static bool
+    checkpointFits(GOptimizationAlgorithmBase const &alg, std::filesystem::path const &cp) {
+        return alg.checkpointFits(cp);
+    }
+    /** The filter of late returns, without a consumer (see the class) */
+    static void retainIntegrableLateReturns(
+        std::vector<std::unique_ptr<Genome::GGenome>> &items,
+        std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> &seen
+    ) {
+        GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
+    }
+    /** Adds the clean individuals of the population of @p alg to @p archive */
+    static void addCleanStoredBests(
+        GOptimizationAlgorithmBase &alg,
+        Genome::GGenomeFixedSizePriorityQueue &archive
+    ) {
+        alg.addCleanStoredBests(archive);
+    }
+};
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

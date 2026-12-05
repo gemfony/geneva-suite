@@ -125,6 +125,8 @@
 
 #include "GSphereTestIndividual.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -2172,7 +2174,7 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
     auto const renamed = dir / "my-run-of-today.cp";
     ea.saveCheckpoint(renamed);
     OA::GEvolutionaryAlgorithm from_renamed;
-    CHECK(from_renamed.cp_mnemonic_fits(renamed));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(from_renamed, renamed));
     REQUIRE_NOTHROW(from_renamed.loadCheckpoint(renamed));
     CHECK(from_renamed.size() == ea.size());
     std::filesystem::remove(renamed);
@@ -2183,7 +2185,7 @@ TEST_CASE("a checkpoint names its algorithm inside the file", "[oa]") {
     auto const misnamed = dir / "checkpoint-ea-0-0-misnamed.cp";
     sa.saveCheckpoint(misnamed);
     OA::GEvolutionaryAlgorithm into_ea;
-    CHECK_FALSE(into_ea.cp_mnemonic_fits(misnamed));
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(into_ea, misnamed));
     CHECK_THROWS_WITH(
         into_ea.loadCheckpoint(misnamed),
         Catch::Matchers::ContainsSubstring("was written by the algorithm sa") &&
@@ -2238,7 +2240,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
 
         OA::GEvolutionaryAlgorithm resumed;
         resumed.settings().cp_serialization_mode = mode;
-        CHECK(resumed.cp_mnemonic_fits(cp));
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(resumed, cp));
         REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
         CHECK(resumed.size() == ea.size());
         std::filesystem::remove(cp);
@@ -2332,7 +2334,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     nm.saveCheckpoint(cp);
 
     OA::GNelderMead resumed;
-    CHECK(resumed.cp_mnemonic_fits(cp));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(resumed, cp));
     REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
     REQUIRE(resumed.size() == 3);
     for(std::size_t i = 0; i < 3; ++i) {
@@ -2344,7 +2346,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
 
     // Another algorithm refuses the file
     OA::GConjugateGradientDescent cgd;
-    CHECK_FALSE(cgd.cp_mnemonic_fits(cp));
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(cgd, cp));
     CHECK_THROWS_WITH(
         cgd.loadCheckpoint(cp),
         Catch::Matchers::ContainsSubstring("was written by the algorithm nm")
@@ -7033,4 +7035,30 @@ TEST_CASE(
             }) == 0);
 
     Fs::remove_all(base);
+}
+
+/******************************************************************************/
+namespace {
+template <typename alg_type>
+concept CallsInformationUpdate =
+    requires(alg_type &alg) { alg.informationUpdate(Gem::Geneva::infoMode::INFOEND); };
+template <typename alg_type>
+concept CallsCheckpoint = requires(const alg_type &alg) { alg.checkpoint(true); };
+template <typename alg_type>
+concept CallsAddCleanStoredBests =
+    requires(alg_type &alg, Gem::Geneva::Genome::GGenomeFixedSizePriorityQueue &archive) {
+        alg.addCleanStoredBests(archive);
+    };
+template <typename alg_type>
+concept CallsGetNProcessableItems = requires(const alg_type &alg) { alg.getNProcessableItems(); };
+} // namespace
+
+TEST_CASE("The calls of an algorithm's run loop are its own", "[oa]") {
+    // A program or a monitor that ran the monitors or wrote a checkpoint out of turn would disturb
+    // the run, so only the run loop calls them
+    STATIC_REQUIRE_FALSE(CallsInformationUpdate<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(CallsCheckpoint<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(CallsAddCleanStoredBests<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(CallsGetNProcessableItems<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(CallsInformationUpdate<OA::GOptimizationAlgorithmBase>);
 }

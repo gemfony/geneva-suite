@@ -85,6 +85,8 @@
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the recording monitor)
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -895,7 +897,7 @@ TEST_CASE(
 
     SECTION("a best handed over by a previous algorithm stays while no front dominates it") {
         ea.setPopulation({{0., 7.}});
-        ea.addCleanStoredBests(archive);
+        OA::GOptimizationAlgorithmBaseTestAccess::addCleanStoredBests(ea, archive);
         ea.setPopulation({{1., 1.}, {3., 0.}, {2., 2.}});
         ea.updateGlobalBestsPQ_(archive);
         CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {1., 1.}, {3., 0.}});

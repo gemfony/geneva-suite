@@ -522,7 +522,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public attachVi
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public back (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public begin (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool afterFirstIteration() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool cp_mnemonic_fits(const std::filesystem::path&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool halted() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool hasMonitors() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool inFirstIteration() const
@@ -604,9 +603,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public shrink_t
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size_type (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static void retainIntegrableLateReturns(std::vector<std::unique_ptr<Genome::GGenome>>&, std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getDefaultPopulationSize() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getNProcessableItems() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestCurrentPrimaryFitness() const
@@ -624,10 +621,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public value_type (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public viewCast_ (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkpoint(bool) const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void informationUpdate(const infoMode&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void loadCheckpoint(std::filesystem::path const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void registerMonitor(const std::shared_ptr<GBasePluggableOM>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void resetMonitors()

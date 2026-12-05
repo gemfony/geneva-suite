@@ -78,6 +78,10 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
+namespace Gem::Geneva {
+class GOptimizer; // a friend of the algorithm base (checkpointFits(), the population)
+} /* namespace Gem::Geneva */
+
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // Re-export the shared numeric enum stream operators (see numeric_enum_values_v in
@@ -380,8 +384,10 @@ private:
     friend struct Gem::Weft::access;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // The test-access point: the unit tests pin the boundaries of the halt criteria and of the stall
-    // action on a hand-set run state; no public function sets that state.
+    // action on a hand-set run state, and the calls of the run loop; no public function reaches them.
     friend struct GOptimizationAlgorithmBaseTestAccess;
+    // GOptimizer asks whether the checkpoint it is to load fits the first algorithm of its chain
+    friend class Gem::Geneva::GOptimizer;
 
     /***************************************************************************/
     /**
@@ -547,11 +553,6 @@ public:
     }
 
     /**
-     * @brief Performs the necessary administratory work of doing check-pointing.
-     */
-    void checkpoint(bool is_better) const;
-
-    /**
      * @brief Loads the state of a run from a checkpoint file; the settings of this job
      * (jobSettings_(): halt criteria, checkpoint settings, pluggable monitors, ...) stay as they are.
      * A checkpoint of another algorithm is refused (its type is the file's first field). One
@@ -644,11 +645,6 @@ public:
     /******************************************************************************/
 
     /**
-     * @brief Emits information specific to this class.
-     */
-    void informationUpdate(const infoMode &im);
-
-    /**
      * @brief Checks whether a better solution was found.
      */
     bool progress() const;
@@ -695,18 +691,6 @@ public:
     std::uint32_t getStallCounter() const;
 
     /**
-     * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), exposed (and static) so
-     * it can be unit-tested in isolation without a consumer. Mutates @p items in place, keeping only
-     * clean successes whose submission UUID is not already in @p seen; each surviving item's UUID is
-     * inserted into @p seen (so within-batch duplicates are also dropped). Pre-load @p seen with the
-     * live population's UUIDs to also reject lineages that are still present.
-     */
-    static void retainIntegrableLateReturns(
-        std::vector<std::unique_ptr<Genome::GGenome>> &items,
-        std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> &seen
-    );
-
-    /**
      * @brief Retrieve the best value found in the entire optimization run so far.
      */
     std::tuple<double, double> getBestKnownPrimaryFitness() const;
@@ -746,16 +730,6 @@ public:
     /***************************************************************************/
 
     /**
-     * @brief Retrieve the number of processable items in the current iteration.
-     */
-    std::size_t getNProcessableItems() const;
-
-    /**
-     * @brief If individuals have been stored in this population, they are added to the priority queue.
-     */
-    void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
-
-    /**
      * @brief Whether this is the first iteration of the run as a whole (never in a run resumed from
      * a checkpoint).
      */
@@ -765,12 +739,6 @@ public:
      * checkpoint).
      */
     bool afterFirstIteration() const;
-
-    /**
-     * @brief Checks whether a checkpoint file was written by an algorithm with our own mnemonic
-     * (read from the file, not from its name).
-     */
-    bool cp_mnemonic_fits(const std::filesystem::path &p) const;
 
     /**
      * @brief Changes this algorithm for the standard tests (common/testing/GStandardTests.hpp): its
@@ -988,6 +956,47 @@ public:
     }
 
 private:
+    /***************************************************************************/
+    // The calls of the run loop: optimize_() alone runs them, at their turn
+
+    /**
+     * @brief Performs the necessary administratory work of doing check-pointing.
+     */
+    void checkpoint(bool is_better) const;
+
+    /**
+     * @brief Emits information specific to this class.
+     */
+    void informationUpdate(const infoMode &im);
+
+    /**
+     * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), static so that it
+     * can be tested without a consumer. Mutates @p items in place, keeping only
+     * clean successes whose submission UUID is not already in @p seen; each surviving item's UUID is
+     * inserted into @p seen (so within-batch duplicates are also dropped). Pre-load @p seen with the
+     * live population's UUIDs to also reject lineages that are still present.
+     */
+    static void retainIntegrableLateReturns(
+        std::vector<std::unique_ptr<Genome::GGenome>> &items,
+        std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> &seen
+    );
+
+    /**
+     * @brief Retrieve the number of processable items in the current iteration.
+     */
+    std::size_t getNProcessableItems() const;
+
+    /**
+     * @brief If individuals have been stored in this population, they are added to the priority queue.
+     */
+    void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
+
+    /**
+     * @brief Checks whether a checkpoint file was written by an algorithm with our own mnemonic
+     * (read from the file, not from its name); GOptimizer asks it before it loads a checkpoint.
+     */
+    bool checkpointFits(const std::filesystem::path &p) const;
+
     bool resumed_from_checkpoint_ =
         false; ///< transient: set by the loading of a checkpoint (see resumedFromCheckpoint())
     /**

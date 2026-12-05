@@ -82,6 +82,8 @@
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Catch::Matchers::ContainsSubstring;
@@ -232,28 +234,6 @@ struct GParChildTestAccess {
             ++counts[1].at(p);
         }
         return counts;
-    }
-};
-
-/** Sets the run state that the halt criteria and the stall action read, and asks them */
-struct GOptimizationAlgorithmBaseTestAccess {
-    static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
-        alg.iteration_ = iteration;
-    }
-    static void setStallCounter(GOptimizationAlgorithmBase &alg, std::uint32_t stalls) {
-        alg.stall_counter_ = stalls;
-    }
-    static void setBestKnown(GOptimizationAlgorithmBase &alg, double fitness) {
-        alg.best_known_primary_fitness_ = {fitness, fitness};
-    }
-    static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.qualityHalt();
-    }
-    static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.stallHalt();
-    }
-    static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
-        return alg.stallCounterThresholdReached();
     }
 };
 
