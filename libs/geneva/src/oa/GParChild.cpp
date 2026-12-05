@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GParChild.hpp"
+
+#include "GAdaptionConfigInternals.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GExceptions.hpp"
@@ -684,7 +686,7 @@ void GParChild::initRunState_() {
 
     if(adaption_config_) {
         for(auto const &slot : *this) {
-            adaption_config_->installInto(slot->scratch());
+            seedAdaptionState(slot->scratch(), *adaption_config_);
         }
     }
 }
@@ -763,7 +765,7 @@ void GParChild::adjustPopulation_() {
         const Genome::GGenome &genome = *this->at(0);
         if(provided_adaption_config_) {
             provided_adaption_config_->checkConsistency(genome);
-            provided_adaption_config_->checkActiveGroupsHaveAdaptors(getAlgorithmMnemonic());
+            checkActiveGroupsHaveAdaptors(*provided_adaption_config_, getAlgorithmMnemonic());
             // A copy: the algorithm rewrites its configuration (the EA's step control), and the
             // given object is the user's and may be given to the next algorithm of a chain too. The
             // copy is of the base on purpose: the class has no virtual function besides its
@@ -772,7 +774,7 @@ void GParChild::adjustPopulation_() {
         }
         else if(adaption_rules_) {
             adaption_config_ = adaption_rules_->resolve(genome);
-            adaption_config_->checkActiveGroupsHaveAdaptors(getAlgorithmMnemonic());
+            checkActiveGroupsHaveAdaptors(*adaption_config_, getAlgorithmMnemonic());
             GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic()
                        << "\": the adaption configuration comes from the adaption file "
                        << adaption_rules_->file().string() << '\n'
@@ -811,7 +813,7 @@ void GParChild::adjustPopulation_() {
  * @param cfg The configuration of the run
  */
 void GParChild::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
-    logAutomaticRates_(cfg.resolveAutomaticRates(), cfg, std::nullopt, "");
+    logAutomaticRates_(resolveAutomaticRates(cfg), cfg, std::nullopt, "");
 }
 
 /******************************************************************************/
@@ -837,10 +839,10 @@ void GParChild::logAutomaticRates_(
         }
     };
     if(scaled_c) {
-        add(cfg.scaledSelfAdaptionRate(*scaled_c, 1),
+        add(scaledSelfAdaptionRate(cfg, *scaled_c, 1),
             counts.automatic_single,
             "floating-point group(s) of one value");
-        add(cfg.scaledSelfAdaptionRate(*scaled_c, 2), counts.automatic_shared, "longer group(s)");
+        add(scaledSelfAdaptionRate(cfg, *scaled_c, 2), counts.automatic_shared, "longer group(s)");
         add(DEFAULTSIGMASIGMA, counts.automatic_int, "int32 group(s)");
     }
     else {

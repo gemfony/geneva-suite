@@ -53,6 +53,7 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "hap/GRandomT.hpp"
+#include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -226,7 +227,7 @@ TEST_CASE(
         // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
         // store, seeded from the config.
         GAuxiliaryStore scratch;
-        cfg.installInto(scratch);
+        OA::seedAdaptionState(scratch, cfg);
 
         auto const before = ind.parameterValues<double>();
 
@@ -284,7 +285,7 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
     // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
     // store, seeded from the config.
     GAuxiliaryStore scratch;
-    cfg.installInto(scratch);
+    OA::seedAdaptionState(scratch, cfg);
 
     // One sigma per Gauss group (3 FP groups here); all start at the seed 0.5.
     std::vector<double> const sig0 = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
@@ -318,7 +319,7 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
 }
 
 /******************************************************************************/
-TEST_CASE("GAdaptionConfig: installInto seeds the per-group state", "[flat][adaptcfg]") {
+TEST_CASE("GAdaptionConfig: seedAdaptionState seeds the per-group state", "[flat][adaptcfg]") {
     AdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);
 
@@ -331,7 +332,7 @@ TEST_CASE("GAdaptionConfig: installInto seeds the per-group state", "[flat][adap
          .adaption_probability = 1.}
     );
     GAuxiliaryStore scratch;
-    cfg.installInto(scratch);
+    OA::seedAdaptionState(scratch, cfg);
 
     std::vector<double> sig = OA::readAdaptionSigmas(scratch, cfg, "GDoubleGaussAdaptor");
     REQUIRE(sig.size() == 3);

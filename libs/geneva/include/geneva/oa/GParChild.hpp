@@ -315,7 +315,7 @@ protected:
 
     /**
      * @brief Writes the numbers of the automatic self-adaption rates into the configuration this
-     * run adopted (GAdaptionConfig::resolveAutomaticRates()) and states them in the log. The
+     * run adopted (resolveAutomaticRates()) and states them in the log. The
      * default is the unscaled rate; an algorithm with a step control of its own (the EA) overrides
      * it. Called once per run, by adjustPopulation_().
      * @param cfg The configuration of the run

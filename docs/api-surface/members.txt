@@ -235,7 +235,6 @@ Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double max_ad
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double min_adaption_probability = 0.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public AdaptionRateCounts resolveAutomaticRates(std::optional<double> = std::nullopt)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(GAdaptionConfig&&) =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(const GAdaptionConfig&) =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(GAdaptionConfig&&) =default
@@ -253,21 +252,16 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<G
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<float>>& floatGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<std::int32_t>>& int32Groups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<std::string>& labels() const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public double scaledSelfAdaptionRate(double, std::uint32_t) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::int32_t labelId(const std::string&) const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t adaptedDimension() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxRetriesUntilValid() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxUnsuccessfulAdaptions() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::vector<GroupRef> groupsForLabel(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public virtual ~GAdaptionConfig() =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void applyScaledSelfAdaptionRate(double)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkActiveGroupsHaveAdaptors(std::string_view) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkConsistency(const GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void checkConsistency(const GGenomeLayout&) const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void installInto(GAuxiliaryStore&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesUntilValid(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void suppressPerGroupSigmaSelfAdaption()
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const

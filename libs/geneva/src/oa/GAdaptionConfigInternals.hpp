@@ -1,0 +1,395 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// A library-private header: what an adapting algorithm does with the adaption configuration it
+// adopts -- refuse a group without an adaptor, choose the automatic self-adaption rates, take over
+// the step width, seed the per-group adaption state of an individual. The user authors and reads a
+// GAdaptionConfig; these calls change it or act on it for a run, so they are not part of the class.
+// Only the sources of the library and its unit tests include this header; it is not installed.
+
+// Standard headers go here
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+// Geneva headers go here
+#include "common/GExceptions.hpp"
+#include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GAdaptionAuxKeys.hpp"
+#include "geneva/genome/GAuxiliaryStore.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind: the
+ * algorithm's start states the automatic rates it chose, and a global step control the given
+ * rates it does not use
+ */
+struct AdaptionRateCounts {
+    std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
+    std::size_t automatic_shared = 0; ///< longer FP groups with an automatic rate
+    std::size_t automatic_int = 0;    ///< int32 groups with an automatic rate
+    std::size_t given_fp = 0;         ///< FP groups with a given rate
+    std::size_t bigauss = 0;          ///< active FP groups with a bi-Gauss adaptor
+};
+
+/******************************************************************************/
+/**
+ * @brief What the functions of this header need of a configuration beyond its public calls: write
+ * access to the groups (to change the self-adaption rates of an adopted configuration) and the
+ * dimension that the self-adaption rates are scaled with
+ */
+struct GAdaptionConfigAccess {
+    /** @brief The double groups, to write @param cfg The configuration @return Its double groups */
+    static std::vector<GroupSpec<double>> &doubleGroups(GAdaptionConfig &cfg) {
+        return cfg.d_;
+    }
+    /** @brief The float groups, to write @param cfg The configuration @return Its float groups */
+    static std::vector<GroupSpec<float>> &floatGroups(GAdaptionConfig &cfg) {
+        return cfg.f_;
+    }
+    /** @brief The int32 groups, to write @param cfg The configuration @return Its int32 groups */
+    static std::vector<GroupSpec<std::int32_t>> &int32Groups(GAdaptionConfig &cfg) {
+        return cfg.i_;
+    }
+    /** @brief GAdaptionConfig::adaptedDimension() @param cfg The configuration @return The dimension */
+    static std::size_t adaptedDimension(const GAdaptionConfig &cfg) {
+        return cfg.adaptedDimension();
+    }
+    /**
+     * @brief GAdaptionConfig::scaledSelfAdaptionRate()
+     * @param cfg The configuration
+     * @param c The constant
+     * @param len The number of values of the group
+     * @return The rate
+     */
+    static double scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) {
+        return cfg.scaledSelfAdaptionRate(c, len);
+    }
+};
+
+/******************************************************************************/
+/**
+ * @brief Throws unless every active group has an adaptor: a Gauss or bi-Gauss adaptor on a
+ * floating-point group, an integer Gauss or flip adaptor on an int32 group, a flip adaptor on a
+ * bool group. A group left without one would never change while the run reports success, so an
+ * adapting algorithm refuses such a configuration at the start of its run. The message names the
+ * first such group and both ways out: an adaptor, or adaptionMode::NEVER for a group that is
+ * meant to stay fixed.
+ *
+ * @param cfg The configuration
+ * @param user Who refuses the configuration, for the message: an algorithm's mnemonic, or
+ *        "StandaloneAdapter"
+ */
+inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::string_view user) {
+    const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
+        const auto it = std::ranges::find_if(groups, [&](const auto &g) {
+            return g.active and not has_adaptor(g);
+        });
+        return it == groups.end() ? -1 : std::distance(groups.begin(), it);
+    };
+    const auto fp_adaptor = [](const auto &g) { return g.has_gauss or g.has_bigauss; };
+    const auto int_adaptor = [](const auto &g) { return g.has_gauss or g.has_flip; };
+    const auto bool_adaptor = [](const auto &g) { return g.has_flip; };
+
+    const auto refuse = [&](const auto &groups,
+                            std::ptrdiff_t gi,
+                            const char *channel,
+                            const char *accessor,
+                            const char *adaptor) {
+        const auto &g = groups[static_cast<std::size_t>(gi)];
+        const auto &labels = cfg.labels();
+        std::string label;
+        if(g.label_id >= 0 and static_cast<std::size_t>(g.label_id) < labels.size()) {
+            label = " (label \"" + labels[static_cast<std::size_t>(g.label_id)] + "\")";
+        }
+        throw Gem::Common::gem_exception(
+            Gem::Common::g_error_streamer()
+            << "The adaption configuration given to \"" << user << "\" leaves the " << channel
+            << " group " << gi << label << " without an adaptor, so it would never change." << '\n'
+            << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
+            << "(...), or mark it as fixed with .adaptionMode(adaptionMode::NEVER) (in the "
+               "genome builder or on the configuration)."
+            << '\n'
+        );
+    };
+
+    if(const auto gi = first_bare(cfg.doubleGroups(), fp_adaptor); gi >= 0) {
+        refuse(cfg.doubleGroups(), gi, "double", "groupDouble", "gauss");
+    }
+    if(const auto gi = first_bare(cfg.floatGroups(), fp_adaptor); gi >= 0) {
+        refuse(cfg.floatGroups(), gi, "float", "groupFloat", "gauss");
+    }
+    if(const auto gi = first_bare(cfg.int32Groups(), int_adaptor); gi >= 0) {
+        refuse(cfg.int32Groups(), gi, "int32", "groupInt32", "intGauss");
+    }
+    if(const auto gi = first_bare(cfg.boolGroups(), bool_adaptor); gi >= 0) {
+        refuse(cfg.boolGroups(), gi, "bool", "groupBool", "flip");
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief The number of floating-point parameters adapted by a Gauss / bi-Gauss adaptor: the dimension
+ * n that the dimension-scaled step controllers reason about
+ * @param cfg The configuration @return The number
+ */
+[[nodiscard]] inline std::size_t adaptedDimension(const GAdaptionConfig &cfg) {
+    return GAdaptionConfigAccess::adaptedDimension(cfg);
+}
+
+/**
+ * @brief The dimension-scaled self-adaption rate of a floating-point group of @p len values (see
+ * GAdaptionConfig::applyScaledSelfAdaptionRate())
+ * @param cfg The configuration
+ * @param c The constant
+ * @param len The number of values of the group
+ * @return The rate
+ */
+[[nodiscard]] inline double
+scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) {
+    return GAdaptionConfigAccess::scaledSelfAdaptionRate(cfg, c, len);
+}
+
+namespace Detail {
+/**
+ * @brief resolveAutomaticRates() for the groups of one channel
+ *
+ * @tparam T The channel's parameter type
+ * @param cfg The configuration (for the scaled rate)
+ * @param groups The channel's group spec vector
+ * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
+ * @param counts Receives the groups by kind
+ */
+template <typename T>
+void resolveAutomaticRatesOf(
+    const GAdaptionConfig &cfg,
+    std::vector<GroupSpec<T>> &groups,
+    std::optional<double> scaled_c,
+    AdaptionRateCounts &counts
+) {
+    for(GroupSpec<T> &g : groups) {
+        const double rate = scaled_c and std::is_floating_point_v<T>
+                              ? scaledSelfAdaptionRate(cfg, *scaled_c, g.len)
+                              : DEFAULTSIGMASIGMA;
+        const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
+            if(is_automatic) {
+                field = static_cast<adaption_fp_t<T>>(rate);
+            }
+        };
+        set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
+        set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
+        set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
+        set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
+        if(not g.active or not(g.has_gauss or g.has_bigauss)) {
+            continue;
+        }
+        const bool any_automatic =
+            (g.has_gauss and g.sigma_sigma_automatic) or
+            (g.has_bigauss and
+             (g.sigma_sigma1_automatic or g.sigma_sigma2_automatic or g.sigma_delta_automatic));
+        if constexpr(std::is_floating_point_v<T>) {
+            counts.bigauss += g.has_bigauss ? 1 : 0;
+            counts.given_fp += (g.has_gauss and not g.sigma_sigma_automatic) ? 1 : 0;
+            if(any_automatic) {
+                ++(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
+            }
+        }
+        else {
+            counts.automatic_int += any_automatic ? 1 : 0;
+        }
+    }
+}
+
+/**
+ * @brief Seeds the state records of the groups [first, last) of one channel from the start values
+ * of their adaptors; the records of the other groups are left as they are
+ *
+ * @tparam state_type GaussState, BiGaussState or FlipState
+ * @tparam T The channel's parameter type
+ * @param states The state block of the channel, one record per group
+ * @param groups The channel's group specs
+ * @param first The first group to seed
+ * @param last One past the last group to seed
+ */
+template <typename state_type, typename T>
+void seedRecords(
+    std::span<state_type> states,
+    const std::vector<GroupSpec<T>> &groups,
+    std::size_t first,
+    std::size_t last
+) {
+    for(std::size_t gi = first; gi < last; ++gi) {
+        state_type &state = states[gi];
+        const GroupSpec<T> &group = groups[gi];
+        if constexpr(std::same_as<state_type, Genome::FlipState>) {
+            state.ad_prob = group.start_ad_prob;
+        }
+        else if constexpr(std::same_as<state_type, Genome::GaussState<adaption_fp_t<T>>>) {
+            state.sigma = group.start_sigma;
+            state.ad_prob = group.start_ad_prob;
+            state.counter = 0;
+        }
+        else {
+            state.sigma1 = group.start_sigma1;
+            state.sigma2 = group.start_sigma2;
+            state.delta = group.start_delta;
+            state.ad_prob = group.start_ad_prob;
+            state.counter = 0;
+        }
+    }
+}
+
+/**
+ * @brief Installs the state block of one adaptor kind of one channel in the scratch store, one
+ * record per group, and seeds every record; nothing when no group of the channel uses the adaptor
+ *
+ * @tparam state_type GaussState, BiGaussState or FlipState
+ * @tparam T The channel's parameter type
+ * @param scratch The auxiliary store of the individual
+ * @param groups The channel's group specs
+ * @param key The key of the block
+ * @param uses Whether a group uses the adaptor
+ */
+template <typename state_type, typename T, typename uses_type>
+void seedBlock(
+    Genome::GAuxiliaryStore &scratch,
+    const std::vector<GroupSpec<T>> &groups,
+    Genome::AuxKey key,
+    uses_type uses
+) {
+    if(std::ranges::none_of(groups, uses)) {
+        return;
+    }
+    scratch.installAuxBlock<state_type>(key, groups.size(), Genome::AuxScope::PerIndividual);
+    seedRecords(scratch.metaRecords<state_type>(key), groups, 0, groups.size());
+}
+} /* namespace Detail */
+
+/******************************************************************************/
+/**
+ * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
+ * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
+ * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
+ * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULTSIGMASIGMA otherwise; an automatic
+ * rate of an int32 group is always DEFAULTSIGMASIGMA. Each adapting algorithm calls it when it
+ * adopts the configuration; the mark stays, so a later call with another constant is correct.
+ *
+ * @param cfg The configuration the algorithm adopted
+ * @param scaled_c The constant c of the dimension-scaled rate, or nothing for the unscaled one
+ * @return The groups by kind, active groups with an adaptor only
+ */
+inline AdaptionRateCounts
+resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std::nullopt) {
+    AdaptionRateCounts counts;
+    Detail::resolveAutomaticRatesOf(
+        cfg,
+        GAdaptionConfigAccess::doubleGroups(cfg),
+        scaled_c,
+        counts
+    );
+    Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::floatGroups(cfg), scaled_c, counts);
+    Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::int32Groups(cfg), scaled_c, counts);
+    return counts;
+}
+
+/******************************************************************************/
+/**
+ * @brief Suppresses the per-group log-normal σ self-adaption on every Gauss / bi-Gauss group, so
+ * an external controller (ONE_FIFTH / CSA) owns σ alone. Implemented by setting sigma_sigma to 0
+ * (a zero-rate log-normal step is the identity) — the group still applies its `N(0, σ)` value step
+ * (in the normalized internal coordinate) with whatever σ the OA wrote into its state, but never
+ * self-adapts σ on its own.
+ *
+ * @param cfg The configuration the algorithm adopted
+ */
+inline void suppressPerGroupSigmaSelfAdaption(GAdaptionConfig &cfg) {
+    const auto zero = [&]<typename T>(std::vector<GroupSpec<T>> &groups) {
+        for(GroupSpec<T> &g : groups) {
+            g.gauss.sigma_sigma = adaption_fp_t<T>(0);
+            g.bigauss.sigma_sigma1 = adaption_fp_t<T>(0);
+            g.bigauss.sigma_sigma2 = adaption_fp_t<T>(0);
+            g.bigauss.sigma_delta = adaption_fp_t<T>(0);
+        }
+    };
+    zero(GAdaptionConfigAccess::doubleGroups(cfg));
+    zero(GAdaptionConfigAccess::floatGroups(cfg));
+}
+
+/******************************************************************************/
+/**
+ * @brief Seeds the per-group adaption state of an individual from a configuration: one state block
+ * per adaptor kind and channel that a group uses, in the individual's scratch (an OA-owned
+ * auxiliary store), each record set to the start values of its group's adaptor. The same start
+ * values are what resetAdaptionState() returns the records to.
+ *
+ * @param scratch The auxiliary store of the individual
+ * @param cfg The configuration
+ */
+inline void seedAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionConfig &cfg) {
+    using namespace Gem::Geneva::Genome;
+    const auto gauss = [](const auto &g) { return g.has_gauss; };
+    const auto bigauss = [](const auto &g) { return g.has_bigauss; };
+    const auto flip = [](const auto &g) { return g.has_flip; };
+    Detail::seedBlock<GaussState<double>>(scratch, cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE, gauss);
+    Detail::seedBlock<GaussState<float>>(scratch, cfg.floatGroups(), AUXKEY_GAUSS_FLOAT, gauss);
+    // An int32 group adapts with a double sigma: GaussState<adaption_fp_t<int32>> is GaussState<double>
+    Detail::seedBlock<GaussState<double>>(scratch, cfg.int32Groups(), AUXKEY_GAUSS_INT, gauss);
+    Detail::seedBlock<BiGaussState<double>>(
+        scratch,
+        cfg.doubleGroups(),
+        AUXKEY_BIGAUSS_DOUBLE,
+        bigauss
+    );
+    Detail::seedBlock<BiGaussState<float>>(
+        scratch,
+        cfg.floatGroups(),
+        AUXKEY_BIGAUSS_FLOAT,
+        bigauss
+    );
+    Detail::seedBlock<FlipState>(scratch, cfg.int32Groups(), AUXKEY_FLIP_INT, flip);
+    Detail::seedBlock<FlipState>(scratch, cfg.boolGroups(), AUXKEY_FLIP_BOOL, flip);
+}
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

@@ -120,6 +120,7 @@
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (the counting monitor)
 
 #include "GSphereTestIndividual.hpp"
@@ -787,7 +788,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     auto &ind0 = pop->at(0);
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
     auto const cfg = Gem::Tests::lineFitAdaption(*ind0);
-    cfg->installInto(ind0->scratch());
+    OA::seedAdaptionState(ind0->scratch(), *cfg);
     auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not states.empty());
     states[0].sigma = 0.123456;
@@ -2560,7 +2561,7 @@ TEST_CASE("defaultAdaptionConfig() gives every group of every channel an adaptor
     CHECK(std::ranges::all_of(cfg->boolGroups(), [](auto const &x) { return x.has_flip; }));
     // The group the genome marks NEVER keeps its mark
     CHECK_FALSE(cfg->doubleGroups().back().active);
-    CHECK_NOTHROW(cfg->checkActiveGroupsHaveAdaptors("ea"));
+    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(*cfg, "ea"));
 }
 
 /******************************************************************************/
@@ -2594,7 +2595,7 @@ TEST_CASE(
     // The second way out: the group is marked as fixed on the configuration
     auto const fixed = OA::makeAdaptionConfig(src);
     fixed->groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
-    CHECK_NOTHROW(fixed->checkActiveGroupsHaveAdaptors("ea"));
+    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(*fixed, "ea"));
 }
 
 /******************************************************************************/

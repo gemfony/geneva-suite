@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+
+#include "GAdaptionConfigInternals.hpp"
 //! [weft-register-archivable#1]
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 //! [weft-register-archivable#1]
@@ -595,7 +597,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const stepControl sc = settings_.step_control;
     if(sc == stepControl::ONE_FIFTH or sc == stepControl::CSA) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
-        const AdaptionRateCounts counts = cfg.resolveAutomaticRates();
+        const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
         const std::string mode = Gem::Common::enumName(sc);
         checkThat(
             counts.bigauss == 0,
@@ -628,13 +630,13 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     }
     const double c = settings_.learning_rate_c;
     logAutomaticRates_(
-        cfg.resolveAutomaticRates(c),
+        resolveAutomaticRates(cfg, c),
         cfg,
         c,
         std::format(
             " (step_control SELF_ADAPT_SCALED: learning_rate_c {} over {} adapted values)",
             c,
-            cfg.adaptedDimension()
+            adaptedDimension(cfg)
         )
     );
 }
@@ -652,7 +654,7 @@ void GType::installStepController() {
         return; // a non-adapting / non-flat individual: nothing to install
     }
 
-    controller_dim_ = cfg->adaptedDimension();
+    controller_dim_ = adaptedDimension(*cfg);
 
     switch(settings_.step_control) {
     case stepControl::SELF_ADAPT:
@@ -663,7 +665,7 @@ void GType::installStepController() {
     case stepControl::ONE_FIFTH:
     case stepControl::CSA: {
         // The global controller owns sigma: stop the per-group log-normal self-adaption.
-        cfg->suppressPerGroupSigmaSelfAdaption();
+        suppressPerGroupSigmaSelfAdaption(*cfg);
         last_p_success_ = 0.;
         // Push the global sigma into every slot so the first adaption uses it uniformly.
         for(auto const &slot : *this) {

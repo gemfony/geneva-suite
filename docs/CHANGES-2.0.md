@@ -1900,6 +1900,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.
+  - `GAdaptionConfig` holds authoring and reading only. What an adapting algorithm does with the
+    configuration it adopts left the class: `installInto()`, `resolveAutomaticRates()`,
+    `suppressPerGroupSigmaSelfAdaption()`, `checkActiveGroupsHaveAdaptors()` and the struct
+    `AdaptionRateCounts` are internal to the library (a call of `suppressPerGroupSigmaSelfAdaption()`
+    set every rate to 0 without a word); `adaptedDimension()` and `scaledSelfAdaptionRate()` are
+    private. `applyScaledSelfAdaptionRate(c)`, which writes the scaled rates as given numbers,
+    stays. `StandaloneAdapter` seeds its own state as before.
 
 ## 8. Checkpointing
 
