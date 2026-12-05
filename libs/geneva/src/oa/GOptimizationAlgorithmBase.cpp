@@ -110,11 +110,21 @@ void GOptimizationAlgorithmSettings::check() const {
         late_return_cap_factor,
         " is negative"
     );
-    checkThat(not cp_base_name.empty(), "Invalid cp_base_name: \"", cp_base_name, "\"");
-    checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory.string(), "\"");
+    checkThat(
+        not checkpoint_base_name.empty(),
+        "Invalid checkpoint/base_name: \"",
+        checkpoint_base_name,
+        "\""
+    );
+    checkThat(
+        not checkpoint_directory.empty(),
+        "Invalid checkpoint/directory: \"",
+        checkpoint_directory.string(),
+        "\""
+    );
     // A missing directory is created when the first checkpoint is written; an existing path must
     // be a directory
-    const std::filesystem::path &dir = cp_directory;
+    const std::filesystem::path &dir = checkpoint_directory;
     checkThat(
         not std::filesystem::exists(dir) || std::filesystem::is_directory(dir),
         dir.string(),
@@ -301,21 +311,21 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
 void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
     // Determine a suitable name for the checkpoint file
     std::filesystem::path output_file;
-    output_file = this->settings().cp_directory /
+    output_file = this->settings().checkpoint_directory /
                   std::filesystem::path(
                       "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
                       (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
                       Gem::Common::to_string(bestGlobalFitness().transformed) + "-" +
-                      this->settings().cp_base_name
+                      this->settings().checkpoint_base_name
                   );
 
     // Save checkpoints if required by the user: only when a better solution was found (negative
     // interval), in regular intervals (positive interval), and the final result whenever the user
     // enabled checkpointing at all
-    const bool do_save =
-        (this->settings().cp_interval < 0 && is_better) ||
-        (this->settings().cp_interval > 0 && iteration_ % this->settings().cp_interval == 0) ||
-        (this->settings().cp_interval != 0 && this->halted());
+    const bool do_save = (this->settings().checkpoint_interval < 0 && is_better) ||
+                         (this->settings().checkpoint_interval > 0 &&
+                          iteration_ % this->settings().checkpoint_interval == 0) ||
+                         (this->settings().checkpoint_interval != 0 && this->halted());
 
     if(do_save) {
         // The checkpoint directory is created at the first actual write, by the file's
@@ -324,7 +334,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
         saveCheckpoint(output_file);
 
         // Remove the last checkoint file if requested by the user
-        if(this->settings().cp_overwrite && not cp_last_.empty() &&
+        if(this->settings().checkpoint_overwrite && not cp_last_.empty() &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }
@@ -347,7 +357,7 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // The algorithm that wrote the file is its first field; the rest is read only if it is ours
     GCheckpointRead cp;
     cp.read_algorithm_of = this->getAlgorithmMnemonic();
-    readCheckpointFile(cp_file, this->settings().cp_serialization_mode, cp);
+    readCheckpointFile(cp_file, this->settings().checkpoint_format, cp);
     if(cp.mnemonic != cp.read_algorithm_of) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
@@ -600,7 +610,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A checkpoint holds the individuals, so their classes must be registered for archives. Say so
     // now (tagOf() names the missing line), not after the first iteration at the first checkpoint.
-    if(this->settings().cp_interval != 0) {
+    if(this->settings().checkpoint_interval != 0) {
         for(auto const &ind : population_) {
             static_cast<void>(
                 Gem::Weft::GPolymorphicRegistry<Genome::GGenome::gemfony_common_root_t>::tagOf(*ind)
@@ -710,7 +720,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Give derived classes an opportunity to act on stalls. NOTE that no action
         // may be taken that affects the "dirty" state of individuals
-        if(this->settings().stall_counter_threshold && stallCounterThresholdReached()) {
+        if(stallCounterThresholdReached()) {
             actOnStalls_();
         }
 
@@ -735,7 +745,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // in-loop checkpoint() call, so the in-loop calls never see halted() == true --
     // without this post-loop call the "final" checkpoint (see checkpoint()'s halted()
     // branch and the "final" file-name tag) would never be written at all. checkpoint()
-    // itself gates on the user having enabled checkpointing (cp_interval != 0). The
+    // itself gates on the user having enabled checkpointing (checkpoint_interval != 0). The
     // loop has already counted on to the iteration that would come next: the final
     // checkpoint holds the last iteration that ran, as a numbered one does, so that a
     // resume (GOptimizer: the checkpoint's iteration + 1) starts right after it instead of
@@ -1167,7 +1177,7 @@ bool GOptimizationAlgorithmBase::afterFirstIteration() const {
  */
 bool GOptimizationAlgorithmBase::checkpointFits(const std::filesystem::path &p) const {
     GCheckpointRead cp; // no read_algorithm_of: the head alone is read
-    readCheckpointFile(p, this->settings().cp_serialization_mode, cp);
+    readCheckpointFile(p, this->settings().checkpoint_format, cp);
     return cp.mnemonic == this->getAlgorithmMnemonic();
 }
 
@@ -1399,7 +1409,7 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
         ),
         .read_algorithm_of = {}
     };
-    Gem::Common::serializationMode const ser_mode = this->settings().cp_serialization_mode;
+    Gem::Common::serializationMode const ser_mode = this->settings().checkpoint_format;
     Gem::Common::archiveToFile(output_file, "checkpoint", cp, ser_mode);
 }
 
@@ -2022,13 +2032,15 @@ bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
 
 /******************************************************************************/
 /**
- * @brief Indicates whether the stall counter has reached the setting stall_counter_threshold, the
- * same boundary at which max_stall_iterations ends a run (stallHalt())
+ * @brief Indicates whether the stall counter has reached the algorithm's stall-action threshold
+ * (stallActionThreshold_(); never if it is 0), the same boundary at which max_stall_iterations ends
+ * a run (stallHalt())
  *
  * @return A boolean indicating whether the current stall counter is at least the configured threshold
  */
 bool GOptimizationAlgorithmBase::stallCounterThresholdReached() const {
-    return stall_counter_ >= this->settings().stall_counter_threshold;
+    const std::uint32_t threshold = stallActionThreshold_();
+    return threshold != 0 && stall_counter_ >= threshold;
 }
 
 /******************************************************************************/

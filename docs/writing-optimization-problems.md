@@ -329,12 +329,12 @@ program, and the module is named after the `class_name`; `individualManifest<Fac
 
 ### Declaring the package in CMake
 
-`GENEVA_DECLARE_INDIVIDUAL` packages the individual — it compiles the sources you list into the right
+`GENEVA_DECLARE_MODULE` packages the individual — it compiles the sources you list into the right
 target types and **never modifies or generates any C++**:
 
 <!-- compiled: libs/geneva/docprograms/guide/CMakeLists.txt [guide-declare-individual] -->
 ```cmake
-GENEVA_DECLARE_INDIVIDUAL(MyProblem
+GENEVA_DECLARE_MODULE(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY

@@ -29,7 +29,7 @@
 
 # Load-from-disk model: the multi-criterion problem is a runtime-loadable module optimized by the generic
 # optimizer geneva-optimize (libs/geneva/apps) via --individual, not by a bespoke main.
-GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
+GENEVA_DECLARE_MODULE(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
 	GLUE    GMultiCriterionParabolaIndividualModule.cpp)
@@ -45,15 +45,18 @@ SET(_mc_cfg_dir ${CMAKE_CURRENT_BINARY_DIR}/config)
 SET(_mc_overrides ${CMAKE_CURRENT_SOURCE_DIR}/config/config-overrides.json)
 FILE(MAKE_DIRECTORY ${_mc_cfg_dir})
 SET_PROPERTY(GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${_mc_cfg_dir})
-# The materialization runs the freshly built generic optimizer against the freshly built module, so both
-# must exist first (geneva-optimize is configured before the examples, libs/geneva/CMakeLists.txt).
-ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual geneva-optimize)
+# The materialization runs the freshly built generic optimizer against the freshly built module, and runs
+# again whenever either changes: the module links none of the Geneva libraries, so a change of the keys
+# the optimizer writes does not rebuild it, and a materialization tied to the module's build alone would
+# leave a configuration with keys the optimizer no longer reads.
+SET(_mc_stamp ${CMAKE_CURRENT_BINARY_DIR}/config-materialized.stamp)
+SET(_mc_depends geneva-optimize GMultiCriterionParabolaIndividual ${_mc_overrides})
 IF(TARGET GConfigOverlay)
-	ADD_DEPENDENCIES(GMultiCriterionParabolaIndividual GConfigOverlay)
+	LIST(APPEND _mc_depends GConfigOverlay)
 ENDIF()
 # Both runs are routed through GemRunQuiet.cmake, like the shared macro's: their runtime output is
 # captured to log files in this build directory and replayed only on failure.
-ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
+ADD_CUSTOM_COMMAND(OUTPUT ${_mc_stamp}
 	COMMAND ${CMAKE_COMMAND} -E rm -rf ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${_mc_cfg_dir}
 	COMMAND ${CMAKE_COMMAND}
@@ -68,9 +71,12 @@ ADD_CUSTOM_COMMAND(TARGET GMultiCriterionParabolaIndividual POST_BUILD
 		"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-overlay.log"
 		"-DRQ_DESC=Config-override overlay for GMultiCriterionParabolaIndividual"
 		-P ${GEM_RUN_QUIET_SCRIPT}
+	COMMAND ${CMAKE_COMMAND} -E touch ${_mc_stamp}
+	DEPENDS ${_mc_depends}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMENT "Materializing GMultiCriterionParabola configs (Pareto sorting_mode)"
 	VERBATIM)
+ADD_CUSTOM_TARGET(GMultiCriterionParabolaConfigs ALL DEPENDS ${_mc_stamp})
 
 # End-to-end test on the materialized configuration (whose overlay selects the Pareto sorting scheme
 # this problem needs): the stall criterion halts the run in well under a second.

@@ -68,7 +68,7 @@ const char THIS_LIBRARY = 0;
  * individual module shipped with Geneva, lib<name>.so in the directory of this library (where the
  * consumer modules lie as well, in the build tree as in an installation). Anything else is a path.
  *
- * @param named The value of --individual or of individual_module_path
+ * @param named The value of --individual or of the key individual
  * @return The path of the module to load
  * @throws gem_exception if a plain name names no shipped module
  */
@@ -241,9 +241,9 @@ GOptimizationDescription::GOptimizationDescription() {
 /******************************************************************************/
 void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb) {
     gpb.registerFileParameter<std::uint16_t>(
-        "n_producer_threads",
+        "n_random_number_threads",
         std::uint16_t{0},
-        [this](std::uint16_t n) { n_producer_threads_ = n; }
+        [this](std::uint16_t n) { n_random_number_threads_ = n; }
     ) << "The number of threads simultaneously producing random numbers";
     gpb.registerFileParameter<bool>(
         "copy_best_individuals_only",
@@ -253,7 +253,7 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << '\n'
       << "switching from one optimization algorithm to the next";
     gpb.registerFileParameter<std::optional<std::string>>(
-        "individual_module_path",
+        "individual",
         std::nullopt,
         [this](std::optional<std::string> const &p) { file_individual_ = p; }
     ) << "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
@@ -264,7 +264,7 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << '\n'
       << "command-line option overrides this setting.";
     gpb.registerFileParameter<std::optional<std::string>>(
-        "algorithms",
+        "optimization_algorithms",
         std::nullopt,
         [this](std::optional<std::string> const &chain) { file_algorithms_ = chain; }
     ) << "The chain of algorithms of a run, written as the value of -a, e.g."
@@ -275,6 +275,13 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
       << '\n'
       << "line wins over it." << '\n'
       << "Given, it replaces the algorithms the program sets in code.";
+    gpb.registerFileParameter<std::optional<std::filesystem::path>>(
+        "checkpoint",
+        std::nullopt,
+        [this](std::optional<std::filesystem::path> const &cp) { checkpoint_ = cp; }
+    ) << "null: none. A checkpoint file (with its path) of the first algorithm of the chain."
+      << '\n'
+      << "The run continues from the state it holds. --checkpoint wins over it";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
         false,
@@ -304,7 +311,7 @@ void GOptimizationDescription::addEarlyOptions(Gem::Common::GParserBuilder &gpb)
         "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at "
         "startup, or the plain name of one shipped with Geneva (e.g. "
         "GExternalEvaluatorIndividual). "
-        "Overrides the individual_module_path config-file setting. Omit it to use an individual "
+        "Overrides the individual config-file setting. Omit it to use an individual "
         "compiled into this binary."
     );
 }
@@ -372,19 +379,21 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             "the genome); a path with a comma or a parenthesis cannot be given. "
             "-a replaces every algorithm the program set in code (addAlgorithm(), "
             "registerDefaultAlgorithm()), an algorithm object included; a "
-            "log line names what it replaced. The key algorithms of the configuration file takes a "
+            "log line names what it replaced. The key optimization_algorithms of the configuration "
+            "file takes a "
             "chain of the same form; -a wins over it.\n{} algorithms have been registered:\n{}",
             keys.size(),
             listing
         )
     );
     gpb.registerCLParameter(
-        "cp_file,f",
-        cp_file_,
+        "checkpoint,f",
+        checkpoint_,
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
-        "only the optimization monitors registered by this job observe the run"
+        "only the optimization monitors registered by this job observe the run. Overrides the "
+        "checkpoint config-file setting"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(
@@ -407,7 +416,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * deserialization.
  */
 void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
-    // A malformed entry of -a or of the key algorithms is refused at the start, not when the chain
+    // A malformed entry of -a or of the key optimization_algorithms is refused at the start, not when the chain
     // is made, and before anything of the process is configured
     if(role == Gem::Courtier::processRole::SUBMITTER) {
         (void)this->algorithms();
@@ -428,7 +437,7 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
     });
     static std::once_flag random_numbers;
     std::call_once(random_numbers, [this] {
-        Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads_);
+        Gem::Hap::randomFactory()->setNProducerThreads(n_random_number_threads_);
     });
 }
 
@@ -438,7 +447,7 @@ std::vector<GAlgorithmEntry> GOptimizationDescription::algorithms() const {
         return parseAlgorithmList(*cl_algorithms_, "-a");
     }
     if(file_algorithms_) {
-        return parseAlgorithmList(*file_algorithms_, "the key algorithms");
+        return parseAlgorithmList(*file_algorithms_, "the key optimization_algorithms");
     }
     return {};
 }
@@ -447,11 +456,11 @@ std::string GOptimizationDescription::algorithmsSource() const {
     if(cl_algorithms_) {
         return "-a";
     }
-    return file_algorithms_ ? "the key algorithms" : std::string();
+    return file_algorithms_ ? "the key optimization_algorithms" : std::string();
 }
 
 const std::optional<std::filesystem::path> &GOptimizationDescription::checkpointFile() const {
-    return cp_file_;
+    return checkpoint_;
 }
 
 bool GOptimizationDescription::copyBestIndividualsOnly() const {
@@ -463,7 +472,7 @@ bool GOptimizationDescription::recordBestFitness() const {
 }
 
 std::uint16_t GOptimizationDescription::nProducerThreads() const {
-    return n_producer_threads_;
+    return n_random_number_threads_;
 }
 
 bool GOptimizationDescription::gpuRandomNumbers() const {

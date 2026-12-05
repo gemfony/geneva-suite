@@ -59,7 +59,7 @@ TARGET_LINK_LIBRARIES (GParaboloid2D-fixed
 GEM_MATERIALIZE_CONFIGS ( GParaboloid2D-fixed ${INSTALL_PREFIX_DATA}/examples/GParaboloid2D/config )
 
 # (2) The loadable variant -> module libGParaboloid2D-module.so, run by the generic optimizer.
-GENEVA_DECLARE_INDIVIDUAL(GParaboloid2D-module
+GENEVA_DECLARE_MODULE(GParaboloid2D-module
 	MODE    load
 	SOURCES GParaboloidIndividual2D.cpp
 	GLUE    GParaboloidIndividual2DModule.cpp

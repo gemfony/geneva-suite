@@ -27,9 +27,10 @@
 #
 ################################################################################
 #
-# Individual-packaging CMake helper: GENEVA_DECLARE_INDIVIDUAL builds an optimization individual as a
+# Module-packaging CMake helper: GENEVA_DECLARE_MODULE builds an optimization individual as a
 # compiled-in object library and/or a runtime-loadable shared MODULE (its internal helper is
-# _geneva_add_individual_module).
+# _geneva_add_individual_module); the same call packages a module of algorithms or of a GPU problem,
+# which is loaded alike.
 #
 # This module is SHARED between the in-tree Geneva build (included from
 # CommonGemBuild.cmake) and the INSTALLED CMake package (included from the
@@ -61,7 +62,7 @@ ENDIF()
 ###############################################################################
 # _geneva_add_individual_module(<target> <source> [<source> ...]) -- internal
 #
-# Builds a runtime-loadable module as a shared MODULE (GENEVA_DECLARE_INDIVIDUAL with MODE load uses it;
+# Builds a runtime-loadable module as a shared MODULE (GENEVA_DECLARE_MODULE with MODE load uses it;
 # the tests of the module loader build their probe modules with it). The .so carries the problem code + its
 # archive registration + the gem_module_manifest() entry point, and links NONE of the Geneva
 # libraries -- it needs only their HEADERS at compile time and resolves their symbols from the host
@@ -84,13 +85,13 @@ FUNCTION(_geneva_add_individual_module _target)
 ENDFUNCTION()
 
 ###############################################################################
-# GENEVA_DECLARE_INDIVIDUAL(<name>
+# GENEVA_DECLARE_MODULE(<name>
 #     MODE    <load|compile|both>
 #     [SOURCES <individual.cpp> [<more.cpp> ...]]
 #     [GLUE <glue.cpp>]
 #     [CONFIG <path>])          (default ./config/<name>.json)
 #
-# The packaging declaration for a Geneva optimization individual. The SAME individual source can be packaged two ways at once, and the author states the intent at the
+# The packaging declaration for a Geneva module, an optimization individual or algorithms. The SAME individual source can be packaged two ways at once, and the author states the intent at the
 # definition site. It ONLY packages -- it never modifies or generates any C++ (an individual derived from
 # GGenomeT registers itself for archives under its class_name).
 #
@@ -114,21 +115,21 @@ ENDFUNCTION()
 # CONFIG is recorded on the module target (property GENEVA_INDIVIDUAL_CONFIG) for downstream config
 # materialization; it is the path the factory of the glue TU reads, ./config/<name>.json unless given
 # (the default of individualManifest<> and of GIndividualFactoryT, for a <name> that is the class_name).
-FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
+FUNCTION(GENEVA_DECLARE_MODULE _name)
 	CMAKE_PARSE_ARGUMENTS(GDI "" "MODE;GLUE;CONFIG" "SOURCES" ${ARGN})
 	IF(NOT GDI_CONFIG)
 		SET(GDI_CONFIG "./config/${_name}.json")
 	ENDIF()
 
 	IF(NOT GDI_MODE)
-		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE <load|compile|both> is required")
+		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_MODULE(${_name}): MODE <load|compile|both> is required")
 	ENDIF()
 	IF(NOT GDI_MODE MATCHES "^(load|compile|both)$")
 		MESSAGE(FATAL_ERROR
-			"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE must be load, compile or both (got '${GDI_MODE}')")
+			"GENEVA_DECLARE_MODULE(${_name}): MODE must be load, compile or both (got '${GDI_MODE}')")
 	ENDIF()
 	IF(NOT GDI_SOURCES AND NOT GDI_MODE STREQUAL "load")
-		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE ${GDI_MODE} needs SOURCES <individual.cpp>")
+		MESSAGE(FATAL_ERROR "GENEVA_DECLARE_MODULE(${_name}): MODE ${GDI_MODE} needs SOURCES <individual.cpp>")
 	ENDIF()
 
 	SET(_want_compile FALSE)
@@ -144,11 +145,11 @@ FUNCTION(GENEVA_DECLARE_INDIVIDUAL _name)
 	# meaningless (and unsafe -- fixed symbol name) outside one.
 	IF(_want_load AND NOT GDI_GLUE)
 		MESSAGE(FATAL_ERROR
-			"GENEVA_DECLARE_INDIVIDUAL(${_name}): MODE ${GDI_MODE} needs GLUE <glue.cpp> (the module entry point)")
+			"GENEVA_DECLARE_MODULE(${_name}): MODE ${GDI_MODE} needs GLUE <glue.cpp> (the module entry point)")
 	ENDIF()
 	IF(GDI_GLUE AND NOT _want_load)
 		MESSAGE(FATAL_ERROR
-			"GENEVA_DECLARE_INDIVIDUAL(${_name}): GLUE is only valid for MODE load or both")
+			"GENEVA_DECLARE_MODULE(${_name}): GLUE is only valid for MODE load or both")
 	ENDIF()
 
 	# (A) compile/both: the OBJECT library of the individual's own sources (class + archive registration).

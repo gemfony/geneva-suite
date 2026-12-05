@@ -220,7 +220,7 @@ public:
         std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
         std::string init_values = GEEI_DEF_STARTMODE;
         bool remove_exec_temporaries = GEEI_DEF_REMOVETEMPORARIES;
-        std::chrono::seconds evaluation_time_limit = GEEI_DEF_EVALUATIONTIMELIMIT;
+        Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEF_EVALUATIONTIMELIMIT};
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
         std::string run_id;
         std::size_t n_results_expected = GEEI_DEF_NRESULTS;
@@ -268,8 +268,8 @@ public:
                 setting(
                     "evaluation_time_limit",
                     &Config::evaluation_time_limit,
-                    "The time in seconds after which an evaluation is ended and counts as failed; "
-                    "0: none"
+                    "0: none. The time after which an evaluation is ended and counts as failed, "
+                    "as hh:mm:ss, mm:ss or seconds"
                 )
             );
         }

@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # Driver of the test ModulesSeeHapDefinition: every translation unit of the geneva library, its
-# individual modules and object libraries (GENEVA_DECLARE_INDIVIDUAL),
+# individual modules and object libraries (GENEVA_DECLARE_MODULE),
 # examples, tests and benchmarks is compiled with hap's public definition of the default random
 # source, so that Gem::Hap::GRandom is the same type in a module as in the library that loads it.
 # The default source (queue) defines nothing, so the sources are configured once more, with

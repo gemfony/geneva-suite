@@ -31,10 +31,10 @@
 # installed generic optimizer, geneva-optimize (libs/geneva/apps), loads via --individual.
 
 # The loadable individual module -> libGLoadableParaboloid.so. It carries the problem code + its
-# archive-tag registration + the module entry points. GENEVA_DECLARE_INDIVIDUAL with MODE load builds it as a
+# archive-tag registration + the module entry points. GENEVA_DECLARE_MODULE with MODE load builds it as a
 # shared MODULE that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at load time via
 # RTLD_GLOBAL, needing only their headers) -- the recipe of every individual module.
-GENEVA_DECLARE_INDIVIDUAL(GLoadableParaboloid
+GENEVA_DECLARE_MODULE(GLoadableParaboloid
 	MODE    load
 	GLUE    GLoadableParaboloidModule.cpp)
 

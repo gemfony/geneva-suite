@@ -77,11 +77,11 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GSwarmAlgorithmSettings;
         using Gem::Common::setting;
-        using Gem::Common::settingPair;
+        using Gem::Common::settingGroup;
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
-                settingPair(
+                settingGroup(
                     "neighborhoods",
                     setting(
                         "count",

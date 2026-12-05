@@ -4,7 +4,7 @@
 // numbers are those the meta-optimization of this example found best (README,
 // "Meta-optimization"), rounded to two significant digits: candidates within the spread of the runs
 // differ in the second digit already. The upper bounds and the adapt_adaption_probability of "loc"
-// were not searched. GOptimizer.json names this file for the EA (the key algorithms); the build
+// were not searched. GOptimizer.json names this file for the EA (the key optimization_algorithms); the build
 // places it in config/, and the meta-optimization's sub-runs search its numbers there.
 {
   "labels": {

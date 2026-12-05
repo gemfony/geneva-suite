@@ -39,4 +39,4 @@ General options: -i --individual value
 General options: -m --module value
 Optimization options: --gpu_random_numbers optional value
 Optimization options: -a --optimization_algorithms value
-Optimization options: -f --cp_file value
+Optimization options: -f --checkpoint value

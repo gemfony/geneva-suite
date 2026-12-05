@@ -389,16 +389,14 @@ TEST_CASE(
     int captured_int = 0;
     double captured_dbl = 0.0;
     GParserBuilder gpb;
-    gpb.registerFileParameter<int, double>(
-        "alpha",
-        "beta",
-        17,
-        2.5,
+    gpb.registerFileGroup<int, double>(
+        "combined_label",
+        {"alpha", "beta"},
+        std::tuple<int, double>{17, 2.5},
         [&](int i, double d) {
             captured_int = i;
             captured_dbl = d;
         },
-        "combined_label",
         VAR_IS_ESSENTIAL
     );
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
@@ -823,8 +821,8 @@ TEST_CASE(
 ) {
     GParserBuilder gpb;
     CHECK_THROWS_WITH(
-        (gpb.resetFileParameterDefaults<int, double>("nope", 1, 2.0)),
-        ContainsSubstring(R"(no combined file parameter whose first option is "nope")")
+        (gpb.resetFileGroupDefaults("nope", std::tuple<int, double>{1, 2.0})),
+        ContainsSubstring(R"(no group whose first parameter is "nope")")
     );
 }
 
@@ -1320,16 +1318,14 @@ struct OneOfEachKind {
 
     OneOfEachKind() {
         gpb.registerFileParameter<bool>("flag", flag, true);
-        gpb.registerFileParameter<int, double>(
-            "alpha",
-            "beta",
-            1,
-            2.5,
+        gpb.registerFileGroup<int, double>(
+            "group",
+            {"alpha", "beta"},
+            std::tuple<int, double>{1, 2.5},
             [this](int a, double b) {
                 alpha = a;
                 beta = b;
-            },
-            "group"
+            }
         );
         gpb.registerFileParameter<int>("list", list, std::vector<int>{1, 2});
         gpb.registerFileParameter<int, 2>("pair", pair, std::array<int, 2>{3, 4});
@@ -1450,10 +1446,10 @@ TEST_CASE(
 ) {
     GParserBuilder gpb;
     auto const ignore = [](int, int) { /* nothing */ };
-    gpb.registerFileParameter<int, int>("a", "b", 1, 2, ignore, "group");
+    gpb.registerFileGroup<int, int>("group", {"a", "b"}, std::tuple<int, int>{1, 2}, ignore);
 
     CHECK_THROWS_WITH(
-        (gpb.registerFileParameter<int, int>("c", "d", 3, 4, ignore, "group")),
+        (gpb.registerFileGroup<int, int>("group", {"c", "d"}, std::tuple<int, int>{3, 4}, ignore)),
         ContainsSubstring(R"(The configuration-file key "group" is already taken)")
     );
     int single = 0;
@@ -1463,7 +1459,7 @@ TEST_CASE(
     );
     gpb.registerFileParameter<int>("single", single, 5);
     CHECK_THROWS_WITH(
-        (gpb.registerFileParameter<int, int>("e", "f", 3, 4, ignore, "single")),
+        (gpb.registerFileGroup<int, int>("single", {"e", "f"}, std::tuple<int, int>{3, 4}, ignore)),
         ContainsSubstring(R"("single" is already taken)")
     );
     std::vector<int> list;
@@ -1472,7 +1468,7 @@ TEST_CASE(
         ContainsSubstring(R"("header" is already taken by the header of the file)")
     );
     CHECK_THROWS_WITH(
-        (gpb.registerFileParameter<int, int>("g", "g", 3, 4, ignore, "other")),
+        (gpb.registerFileGroup<int, int>("other", {"g", "g"}, std::tuple<int, int>{3, 4}, ignore)),
         ContainsSubstring(R"(two parameters named "g")")
     );
     CHECK(gpb.numberOfFileOptions() == 2);
@@ -2019,18 +2015,16 @@ TEST_CASE(
     GParserBuilder gpb;
     int first = 0;
     double second = 0.;
-    gpb.registerFileParameter<int, double>(
-        "first",
-        "second",
-        1,
-        2.5,
+    gpb.registerFileGroup<int, double>(
+        "pair",
+        {"first", "second"},
+        std::tuple<int, double>{1, 2.5},
         [&](int f, double s) {
             first = f;
             second = s;
-        },
-        "pair"
+        }
     );
-    gpb.resetFileParameterDefaults<int, double>("first", 7, 8.5);
+    gpb.resetFileGroupDefaults("first", std::tuple<int, double>{7, 8.5});
     REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     CHECK(first == 7);
     CHECK(second == 8.5);
@@ -2429,16 +2423,14 @@ TEST_CASE(
     GParserBuilder gpb;
     std::size_t size = 0;
     std::size_t parents = 0;
-    gpb.registerFileParameter<std::size_t, std::size_t>(
-        "size",
-        "n_parents",
-        42,
-        2,
+    gpb.registerFileGroup<std::size_t, std::size_t>(
+        "population",
+        {"size", "n_parents"},
+        std::tuple<std::size_t, std::size_t>{42, 2},
         [&](std::size_t s, std::size_t p) {
             size = s;
             parents = p;
-        },
-        "population"
+        }
     );
     auto const typo = boost::json::parse(
         R"({ "population": { "siz": { "value": 10 }, "n_parents": { "value": 3 } } })"

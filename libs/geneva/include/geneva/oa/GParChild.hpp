@@ -79,7 +79,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
      */
-    double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD;
+    double amalgamation_probability = DEFAULTAMALGAMATIONLIKELIHOOD;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
     std::size_t population_size = DEFAULTEAPOPULATIONSIZE;
     std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
@@ -88,6 +88,11 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size up to which the population grows, if growth_rate is set
     std::size_t max_population_size = 0;
+    /**
+     * The number of iterations without improvement after which the adaption state of the parents,
+     * all but the best, is reset (0: never)
+     */
+    std::uint32_t stall_counter_threshold = 0;
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -96,17 +101,17 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GParChildSettings;
         using Gem::Common::setting;
-        using Gem::Common::settingPair;
+        using Gem::Common::settingGroup;
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting(
-                    "amalgamation_likelihood",
-                    &S::amalgamation_likelihood,
-                    "The likelihood for parent individuals to be \"fused\" together\n"
+                    "amalgamation_probability",
+                    &S::amalgamation_probability,
+                    "The probability for parent individuals to be \"fused\" together\n"
                     "rather than \"just\" being created through duplication schemes"
                 ),
-                settingPair(
+                settingGroup(
                     "population",
                     setting("size", &S::population_size, "The total size of the population "),
                     setting("n_parents", &S::n_parents, "The number of parents in the population")
@@ -119,7 +124,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "default)\n"
                     "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
                 ),
-                settingPair(
+                settingGroup(
                     "population_growth",
                     setting(
                         "growth_rate",
@@ -132,6 +137,12 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                         "Specifies the maximum amount of individuals in the population\n"
                         "if growth is enabled"
                     )
+                ),
+                setting(
+                    "stall_counter_threshold",
+                    &S::stall_counter_threshold,
+                    "0: never. The number of iterations without improvement after which\n"
+                    "the adaption state of the parents, all but the best, is reset"
                 )
             )
         );
@@ -466,6 +477,10 @@ private:
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;
+    /** @brief The setting stall_counter_threshold @return It */
+    [[nodiscard]] std::uint32_t stallActionThreshold_() const override {
+        return settings().stall_counter_threshold;
+    }
 
     /**
      * @brief The evaluations of the next iteration: its evaluation range, grown by a scheduled

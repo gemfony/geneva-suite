@@ -221,8 +221,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "max_failed_retries",
                     &S::max_failed_retries,
-                    "How often a failed evaluation is evaluated again before the run ends\n"
-                    "(0: the first failure ends the run)"
+                    "0: the first failure ends the run. How often a failed evaluation is\n"
+                    "evaluated again before the run ends"
                 )
             )
         );

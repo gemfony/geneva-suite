@@ -132,11 +132,6 @@ struct GOptimizationAlgorithmSettings {
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
     /// A file which, when modified after the start of the run, ends it (not set: none)
     std::optional<std::filesystem::path> termination_file;
-    /**
-     * The number of iterations without improvement after which an algorithm with parents and
-     * children resets the adaption state of its parents, all but the best (0: never)
-     */
-    std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD;
     /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
     std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL;
     /**
@@ -152,14 +147,14 @@ struct GOptimizationAlgorithmSettings {
      */
     std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
-    std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
+    std::int32_t checkpoint_interval = DEFAULTCHECKPOINTIT;
     /// The directory of the checkpoint files, created when the first one is written
-    std::filesystem::path cp_directory = DEFAULTCPDIR;
-    std::string cp_base_name =
-        DEFAULTCPBASENAME;    ///< The significant part of a checkpoint's file name
-    bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
+    std::filesystem::path checkpoint_directory = DEFAULTCPDIR;
+    std::string checkpoint_base_name =
+        DEFAULTCPBASENAME;            ///< The significant part of a checkpoint's file name
+    bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
-    Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
+    Gem::Common::serializationMode checkpoint_format = DEFAULTCPSERMODE;
     /**
      * A raw fitness at or beyond which the run stops: equal to it or better in the direction of the
      * optimization (not set: none)
@@ -187,13 +182,13 @@ struct GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;
-        using Gem::Common::settingPair;
+        using Gem::Common::settingGroup;
         return std::make_tuple(
             setting(
                 "n_adaption_threads",
                 &S::n_adaption_threads,
-                "The number of threads used to simultaneously adapt and recombine individuals\n"
-                "0 means one per hardware thread assigned to the process. A small problem\n"
+                "0: one per hardware thread assigned to the process. The number of threads\n"
+                "used to simultaneously adapt and recombine individuals. A small problem\n"
                 "may run slightly faster with a small fixed number; lower it when clients\n"
                 "or MPI ranks share the host"
             ),
@@ -213,13 +208,13 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "max_stall_iterations",
                 &S::max_stall_iterations,
-                "The maximum allowed number of iterations without improvement\n"
-                "0 means: no constraint."
+                "0: none. The maximum number of iterations without improvement, after\n"
+                "which the run stops"
             ),
             setting(
                 "max_evaluations",
                 &S::max_evaluations,
-                "0: no limit. The maximum number of evaluations of the run. It ends\n"
+                "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
@@ -230,13 +225,6 @@ struct GOptimizationAlgorithmSettings {
                 "null: no such file. The name of a file which, when modified after the\n"
                 "start of an optimization run, ends the run after the current iteration\n"
                 "(\"touch\" the file to end the run)"
-            ),
-            setting(
-                "stall_counter_threshold",
-                &S::stall_counter_threshold,
-                "The number of iterations without improvement after which\n"
-                "an algorithm with parents and children resets the adaption state of\n"
-                "its parents, all but the best. A value of 0 disables this check"
             ),
             setting(
                 "late_return_ttl",
@@ -258,40 +246,40 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "n_record_best_individuals",
                 &S::n_record_best_individuals,
-                "Indicates how many \"best\" individuals should be recorded in each iteration.\n"
-                "0 means: no limit. The global archive then keeps every distinct individual\n"
+                "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
+                "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
                 "non-dominated individuals of the whole run."
             ),
-            setting(
-                "cp_interval",
-                &S::cp_interval,
-                "The number of iterations after which a checkpoint should be written.\n"
-                "-1 means: Write a checkpoint file whenever an improvement was encountered\n"
-                " 0 means: Never emit checkpoint files."
-            ),
-            settingPair(
-                "checkpoint_location",
+            settingGroup(
+                "checkpoint",
                 setting(
-                    "cp_directory",
-                    &S::cp_directory,
-                    "The directory where checkpoint files should be stored."
+                    "interval",
+                    &S::checkpoint_interval,
+                    "-1: at every improvement, 0: never. The number of iterations after which\n"
+                    "a checkpoint is written"
                 ),
                 setting(
-                    "cp_base_name",
-                    &S::cp_base_name,
-                    "The significant part of the checkpoint file name."
+                    "directory",
+                    &S::checkpoint_directory,
+                    "The directory of the checkpoint files, created when the first one\n"
+                    "is written"
+                ),
+                setting(
+                    "base_name",
+                    &S::checkpoint_base_name,
+                    "The significant part of a checkpoint's file name"
+                ),
+                setting(
+                    "overwrite",
+                    &S::checkpoint_overwrite,
+                    "Whether a new checkpoint file replaces the last one"
+                ),
+                setting(
+                    "format",
+                    &S::checkpoint_format,
+                    "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
                 )
-            ),
-            setting(
-                "cp_overwrite",
-                &S::cp_overwrite,
-                "When set to \"true\", old checkpoint files will not be kept"
-            ),
-            setting(
-                "cp_serialization_mode",
-                &S::cp_serialization_mode,
-                "The format of checkpoint files:\nGEM_BINARY or GEM_JSON"
             ),
             setting(
                 "quality_threshold",
@@ -474,12 +462,12 @@ private:
             settings.min_duration,
             settings.quality_threshold,
             settings.termination_file,
-            settings.cp_interval,
-            settings.cp_base_name,
-            settings.cp_directory,
+            settings.checkpoint_interval,
+            settings.checkpoint_base_name,
+            settings.checkpoint_directory,
             self.cp_last_,
-            settings.cp_overwrite,
-            settings.cp_serialization_mode,
+            settings.checkpoint_overwrite,
+            settings.checkpoint_format,
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,
@@ -1143,6 +1131,14 @@ private:
      */
     virtual void actOnStalls_() { /* nothing */
     }
+    /**
+     * @brief The number of iterations without improvement after which actOnStalls_() runs (0:
+     * never); 0 here, an algorithm that acts on stalls returns its setting
+     * @return The threshold
+     */
+    [[nodiscard]] virtual std::uint32_t stallActionThreshold_() const {
+        return 0;
+    }
 
     /**
      * @brief The number of evaluations the next iteration will request, or an upper bound of it;
@@ -1255,7 +1251,8 @@ private:
     [[nodiscard]] bool qualityThresholdHaltSet() const;
 
     /**
-     * @brief Indicates whether the stall counter has reached stall_counter_threshold.
+     * @brief Whether the stall counter has reached the algorithm's stall-action threshold
+     * (stallActionThreshold_(); never if it is 0)
      */
     [[nodiscard]] bool stallCounterThresholdReached() const;
 

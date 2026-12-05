@@ -800,10 +800,14 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GParameterScanSettings;
         using Gem::Common::setting;
+        using Gem::Common::settingGroup;
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
-                setting("size", &S::population_size, "The total size of the population"),
+                settingGroup(
+                    "population",
+                    setting("size", &S::population_size, "The total size of the population")
+                ),
                 setting(
                     "parameter_options",
                     &S::parameter_options,
@@ -850,8 +854,8 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "max_failed_retries",
                     &S::max_failed_retries,
-                    "How often a failed evaluation is evaluated again before the run ends\n"
-                    "(0: the first failure ends the run)"
+                    "0: the first failure ends the run. How often a failed evaluation is\n"
+                    "evaluated again before the run ends"
                 )
             )
         );

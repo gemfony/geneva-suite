@@ -122,14 +122,14 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "restart_threshold",
                     &S::restart_threshold,
-                    "Stall count after which the simplices are restarted (oriented, around\n"
-                    "the best vertex) to escape a degenerate collapse. 0 disables restarts"
+                    "0: no restarts. The stall count after which the simplices are restarted\n"
+                    "(oriented, around the best vertex) to escape a degenerate collapse"
                 ),
                 setting(
                     "max_failed_retries",
                     &S::max_failed_retries,
-                    "How often a failed evaluation is evaluated again before the run ends\n"
-                    "(0: the first failure ends the run)"
+                    "0: the first failure ends the run. How often a failed evaluation is\n"
+                    "evaluated again before the run ends"
                 )
             )
         );

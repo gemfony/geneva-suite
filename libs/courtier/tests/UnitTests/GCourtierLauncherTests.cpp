@@ -463,7 +463,7 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
               }).empty());
         CHECK(asked_before_produce == std::optional<std::size_t>(7));
         CHECK(asked == 7);
-        CHECK(out.contains("Waiting for 2 clients (at most 600 s)"));
+        CHECK(out.contains("Waiting for 2 clients (at most 00:10:00)"));
         CHECK(out.contains("Waiting for clients: 2 of 2 clients connected after"));
         CHECK(std::cout.precision() == precision);
         CHECK(std::cout.flags() == flags);
@@ -785,12 +785,12 @@ TEST_CASE(
     for(const std::string hidden :
         {"--beast_serialization_mode arg (=GEM_BINARY)",
          "--beast_n_listener_threads arg (=",
-         "--beast_ping_interval arg (=15)",
+         "--beast_ping_interval arg (=00:00:15)",
          "--beast_verbose_control_frames [=arg(=1)] (=0)",
          "--beast_prefetch_depth arg (=1)",
          "--beast_parallel_evaluations arg (=1)",
-         "--beast_first_contact_limit arg (=0)",
-         "--beast_reconnect_limit arg (=600)"}) {
+         "--beast_first_contact_limit arg (=00:00:00)",
+         "--beast_reconnect_limit arg (=00:10:00)"}) {
         INFO(hidden);
         CHECK_FALSE(help.contains(hidden));
         CHECK(all.contains(hidden));
@@ -799,8 +799,8 @@ TEST_CASE(
         provider,
         {"--beast_ping_interval", "3", "--beast_reconnect_limit", "0"}
     );
-    CHECK(beast.pingInterval == std::chrono::seconds(3));
-    CHECK(beast.clientReconnectLimit == std::chrono::seconds(0));
+    CHECK(beast.pingInterval.value == std::chrono::seconds(3));
+    CHECK(beast.clientReconnectLimit.value == std::chrono::seconds(0));
     CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--beast_ping_interval", "-1"}));
 }
 

@@ -36,7 +36,7 @@
 
 # The loadable problem module -> libGFMinIndividual.so (problem code + archive tag + manifest glue),
 # linking none of the Geneva libraries (their symbols resolve from the generic optimizer at load).
-GENEVA_DECLARE_INDIVIDUAL(GFMinIndividual
+GENEVA_DECLARE_MODULE(GFMinIndividual
 	MODE    load
 	SOURCES GFMinIndividual.cpp
 	GLUE    GFMinIndividualModule.cpp)

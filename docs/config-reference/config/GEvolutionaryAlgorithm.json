@@ -6,8 +6,8 @@
     },
     "n_adaption_threads": {
         "comment": [
-            "The number of threads used to simultaneously adapt and recombine individuals",
-            "0 means one per hardware thread assigned to the process. A small problem",
+            "0: one per hardware thread assigned to the process. The number of threads",
+            "used to simultaneously adapt and recombine individuals. A small problem",
             "may run slightly faster with a small fixed number; lower it when clients",
             "or MPI ranks share the host"
         ],
@@ -33,15 +33,15 @@
     },
     "max_stall_iterations": {
         "comment": [
-            "The maximum allowed number of iterations without improvement",
-            "0 means: no constraint."
+            "0: none. The maximum number of iterations without improvement, after",
+            "which the run stops"
         ],
         "default": 20,
         "value": 20
     },
     "max_evaluations": {
         "comment": [
-            "0: no limit. The maximum number of evaluations of the run. It ends",
+            "0: none. The maximum number of evaluations of the run. It ends",
             "after the last iteration that keeps within it; an iteration is never cut.",
             "min_iterations and min_duration come first: until both are reached the",
             "run goes on, beyond this limit if need be"
@@ -57,15 +57,6 @@
         ],
         "default": null,
         "value": null
-    },
-    "stall_counter_threshold": {
-        "comment": [
-            "The number of iterations without improvement after which",
-            "an algorithm with parents and children resets the adaption state of",
-            "its parents, all but the best. A value of 0 disables this check"
-        ],
-        "default": 0,
-        "value": 0
     },
     "late_return_ttl": {
         "comment": [
@@ -92,57 +83,56 @@
     },
     "n_record_best_individuals": {
         "comment": [
-            "Indicates how many \"best\" individuals should be recorded in each iteration.",
-            "0 means: no limit. The global archive then keeps every distinct individual",
+            "0: no limit. How many \"best\" individuals are recorded in each iteration.",
+            "Without a limit the global archive keeps every distinct individual",
             "offered to it, in the Pareto modes of the evolutionary algorithm the",
             "non-dominated individuals of the whole run."
         ],
         "default": 10,
         "value": 10
     },
-    "cp_interval": {
-        "comment": [
-            "The number of iterations after which a checkpoint should be written.",
-            "-1 means: Write a checkpoint file whenever an improvement was encountered",
-            "0 means: Never emit checkpoint files."
-        ],
-        "default": 0,
-        "value": 0
-    },
-    "checkpoint_location": {
-        "cp_directory": {
+    "checkpoint": {
+        "interval": {
             "comment": [
-                "The directory where checkpoint files should be stored."
+                "-1: at every improvement, 0: never. The number of iterations after which",
+                "a checkpoint is written"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "directory": {
+            "comment": [
+                "The directory of the checkpoint files, created when the first one",
+                "is written"
             ],
             "default": "./checkpoints/",
             "value": "./checkpoints/"
         },
-        "cp_base_name": {
+        "base_name": {
             "comment": [
-                "The significant part of the checkpoint file name."
+                "The significant part of a checkpoint's file name"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"
+        },
+        "overwrite": {
+            "comment": [
+                "Whether a new checkpoint file replaces the last one"
+            ],
+            "default": true,
+            "value": true
+        },
+        "format": {
+            "comment": [
+                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+            ],
+            "names": [
+                "GEM_BINARY",
+                "GEM_JSON"
+            ],
+            "default": "GEM_JSON",
+            "value": "GEM_JSON"
         }
-    },
-    "cp_overwrite": {
-        "comment": [
-            "When set to \"true\", old checkpoint files will not be kept"
-        ],
-        "default": true,
-        "value": true
-    },
-    "cp_serialization_mode": {
-        "comment": [
-            "The format of checkpoint files:",
-            "GEM_BINARY or GEM_JSON"
-        ],
-        "names": [
-            "GEM_BINARY",
-            "GEM_JSON"
-        ],
-        "default": "GEM_JSON",
-        "value": "GEM_JSON"
     },
     "quality_threshold": {
         "comment": [
@@ -179,9 +169,9 @@
         "default": true,
         "value": true
     },
-    "amalgamation_likelihood": {
+    "amalgamation_probability": {
         "comment": [
-            "The likelihood for parent individuals to be \"fused\" together",
+            "The probability for parent individuals to be \"fused\" together",
             "rather than \"just\" being created through duplication schemes"
         ],
         "default": 0E0,
@@ -232,6 +222,14 @@
             "default": 0,
             "value": 0
         }
+    },
+    "stall_counter_threshold": {
+        "comment": [
+            "0: never. The number of iterations without improvement after which",
+            "the adaption state of the parents, all but the best, is reset"
+        ],
+        "default": 0,
+        "value": 0
     },
     "sorting_mode": {
         "comment": [

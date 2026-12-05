@@ -129,10 +129,6 @@ Gem::Courtier::GTypedProcessableT: public void vetoPreProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public ~GTypedProcessableT() override=default
 Gem::Geneva::Genome::GGenome: protected GProblemPolicy& policy()
 Gem::Geneva::Genome::GGenome: protected const GProblemPolicy& policy() const
-Gem::Geneva::Genome::GGenome: protected double fabsSumCombiner() const
-Gem::Geneva::Genome::GGenome: protected double squaredSumCombiner() const
-Gem::Geneva::Genome::GGenome: protected double sumCombiner() const
-Gem::Geneva::Genome::GGenome: protected double weighedSquaredSumCombiner(std::vector<double> const&) const
 Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
 Gem::Geneva::Genome::GGenome: protected virtual bool randomInit_(ActivityMode)
 Gem::Geneva::Genome::GGenome: protected virtual void addConfigurationOptions_(Gem::Common::GParserBuilder&) override
@@ -189,6 +185,7 @@ Gem::Geneva::Genome::GGenome: public virtual void cannibalize(GGenome&)
 Gem::Geneva::Genome::GGenome: public virtual void crossOverInPlace(GGenome const&)
 Gem::Geneva::Genome::GGenome: public void absorbGenomeFrom(const GGenome&)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const GConstraint&)
+Gem::Geneva::Genome::GGenome: public void checkSettings() const
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void foldConstrainedValuesInPlace()
 Gem::Geneva::Genome::GGenome: public void resetPersonality()
@@ -199,7 +196,6 @@ Gem::Geneva::Genome::GGenome: public void setInternalFpValues(std::span<const do
 Gem::Geneva::Genome::GGenome: public void setPersonality(std::shared_ptr<GPersonalityTraits>)
 Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
-Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default

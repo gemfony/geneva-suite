@@ -48,11 +48,11 @@ SET(LIBRARIES_TO_LINK
 
 
 # (1) The loadable OA module -> libGRandomSearch.so. It carries the algorithm + its archive tag + the
-# manifest entry point. GENEVA_DECLARE_INDIVIDUAL with MODE load is kind-agnostic -- it builds
+# manifest entry point. GENEVA_DECLARE_MODULE with MODE load is kind-agnostic -- it builds
 # a shared MODULE that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at
 # load time via RTLD_GLOBAL, needing only their headers, with pinned ABI flags) -- so it serves an OA module
 # exactly as it serves an individual module.
-GENEVA_DECLARE_INDIVIDUAL(GRandomSearch
+GENEVA_DECLARE_MODULE(GRandomSearch
 	MODE    load
 	SOURCES GRandomSearch.cpp
 	GLUE    GRandomSearchModule.cpp)

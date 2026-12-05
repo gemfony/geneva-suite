@@ -515,7 +515,7 @@ TEST_CASE(
 
 // OA::GOptimizationAlgorithmBase is the central serialised class for all optimization algorithms
 // (checkpoints + network transport). This test sets several OA::GOptimizationAlgorithmBase settings
-// -- settings().cp_directory, a path, among them -- to NON-DEFAULT values and verifies they survive
+// -- settings().checkpoint_directory, a path, among them -- to NON-DEFAULT values and verifies they survive
 // a round-trip in both modes, guarding against silently dropping a member.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent serialization sweep (BINARY/JSON) for OA::GOptimizationAlgorithmBase's members
 TEST_CASE(
@@ -529,9 +529,9 @@ TEST_CASE(
         OA::GEvolutionaryAlgorithm original;
         // Set several OA::GOptimizationAlgorithmBase settings to non-default values through settings().
         // "." is an always-existing directory, so the checkpoint location creates nothing.
-        original.settings().cp_directory = ".";
-        original.settings().cp_base_name = "custom_checkpoint_base";
-        original.settings().cp_interval = 7;
+        original.settings().checkpoint_directory = ".";
+        original.settings().checkpoint_base_name = "custom_checkpoint_base";
+        original.settings().checkpoint_interval = 7;
         original.settings().max_iterations = 4242;
         original.settings().report_interval = 13;
         original.settings().max_stall_iterations = 99;
@@ -545,9 +545,9 @@ TEST_CASE(
 
         // Explicit getter checks: these would catch a dropped member that the
         // structural compare might otherwise tolerate.
-        CHECK(restored.settings().cp_directory == original.settings().cp_directory);
-        CHECK(restored.settings().cp_base_name == original.settings().cp_base_name);
-        CHECK(restored.settings().cp_interval == 7);
+        CHECK(restored.settings().checkpoint_directory == original.settings().checkpoint_directory);
+        CHECK(restored.settings().checkpoint_base_name == original.settings().checkpoint_base_name);
+        CHECK(restored.settings().checkpoint_interval == 7);
         CHECK(restored.settings().max_iterations == 4242);
         CHECK(restored.settings().report_interval == 13);
         CHECK(restored.settings().max_stall_iterations == 99);
@@ -1250,20 +1250,34 @@ TEST_CASE(
     // The file the factory wrote carries today's keys, each with its default
     const auto written = Gem::Common::parseJsonFile(config_file).as_object();
     const std::vector<std::pair<std::string, double>> keys{
-        {"init_n_parents", 1.},         {"n_parents_lb", 1.},
-        {"n_parents_ub", 5.},           {"init_n_children", 100.},
-        {"n_children_lb", 5.},          {"n_children_ub", 250.},
-        {"init_amalgamation_lklh", 0.}, {"amalgamation_lklh_lb", 0.},
-        {"amalgamation_lklh_ub", 1.},   {"init_min_ad_prob", 0.},
-        {"min_ad_prob_lb", 0.},         {"min_ad_prob_ub", 0.1},
-        {"init_ad_prob_range", 0.9},    {"ad_prob_range_lb", 0.1},
-        {"ad_prob_range_ub", 0.9},      {"init_ad_prob_start_percentage", 1.},
-        {"init_adapt_ad_prob", 0.1},    {"adapt_ad_prob_lb", 0.},
-        {"adapt_ad_prob_ub", 1.},       {"init_min_sigma", 0.001},
-        {"min_sigma_lb", 0.001},        {"min_sigma_ub", 0.09999},
-        {"init_sigma_range", 0.2},      {"sigma_range_lb", 0.1},
-        {"sigma_range_ub", 0.9},        {"init_sigma_range_percentage", 1.},
-        {"init_sigma_sigma", 0.1},      {"sigma_sigma_lb", 0.},
+        {"init_n_parents", 1.},
+        {"n_parents_lb", 1.},
+        {"n_parents_ub", 5.},
+        {"init_n_children", 100.},
+        {"n_children_lb", 5.},
+        {"n_children_ub", 250.},
+        {"init_amalgamation_probability", 0.},
+        {"amalgamation_probability_lb", 0.},
+        {"amalgamation_probability_ub", 1.},
+        {"init_min_adaption_probability", 0.},
+        {"min_adaption_probability_lb", 0.},
+        {"min_adaption_probability_ub", 0.1},
+        {"init_adaption_probability_range", 0.9},
+        {"adaption_probability_range_lb", 0.1},
+        {"adaption_probability_range_ub", 0.9},
+        {"init_adaption_probability_start_percentage", 1.},
+        {"init_adapt_adaption_probability", 0.1},
+        {"adapt_adaption_probability_lb", 0.},
+        {"adapt_adaption_probability_ub", 1.},
+        {"init_min_sigma", 0.001},
+        {"min_sigma_lb", 0.001},
+        {"min_sigma_ub", 0.09999},
+        {"init_sigma_range", 0.2},
+        {"sigma_range_lb", 0.1},
+        {"sigma_range_ub", 0.9},
+        {"init_sigma_range_percentage", 1.},
+        {"init_sigma_sigma", 0.1},
+        {"sigma_sigma_lb", 0.},
         {"sigma_sigma_ub", 1.}
     };
     for(const auto &[key, default_value] : keys) {
@@ -1273,8 +1287,8 @@ TEST_CASE(
     }
     // The two start positions within a band have no range keys: their range is [0, 1]
     for(const char *absent :
-        {"ad_prob_start_percentage_lb",
-         "ad_prob_start_percentage_ub",
+        {"adaption_probability_start_percentage_lb",
+         "adaption_probability_start_percentage_ub",
          "sigma_range_percentage_lb",
          "sigma_range_percentage_ub"}) {
         INFO(absent);
@@ -1297,19 +1311,19 @@ TEST_CASE(
             "init_n_children": { "value": 20 },
             "n_children_lb": { "value": 10 },
             "n_children_ub": { "value": 40 },
-            "init_amalgamation_lklh": { "value": 0.2 },
-            "amalgamation_lklh_lb": { "value": 0.1 },
-            "amalgamation_lklh_ub": { "value": 0.6 },
-            "init_min_ad_prob": { "value": 0.01 },
-            "min_ad_prob_lb": { "value": 0.005 },
-            "min_ad_prob_ub": { "value": 0.05 },
-            "init_ad_prob_range": { "value": 0.5 },
-            "ad_prob_range_lb": { "value": 0.2 },
-            "ad_prob_range_ub": { "value": 0.8 },
-            "init_ad_prob_start_percentage": { "value": 0.5 },
-            "init_adapt_ad_prob": { "value": 0.2 },
-            "adapt_ad_prob_lb": { "value": 0.05 },
-            "adapt_ad_prob_ub": { "value": 0.7 },
+            "init_amalgamation_probability": { "value": 0.2 },
+            "amalgamation_probability_lb": { "value": 0.1 },
+            "amalgamation_probability_ub": { "value": 0.6 },
+            "init_min_adaption_probability": { "value": 0.01 },
+            "min_adaption_probability_lb": { "value": 0.005 },
+            "min_adaption_probability_ub": { "value": 0.05 },
+            "init_adaption_probability_range": { "value": 0.5 },
+            "adaption_probability_range_lb": { "value": 0.2 },
+            "adaption_probability_range_ub": { "value": 0.8 },
+            "init_adaption_probability_start_percentage": { "value": 0.5 },
+            "init_adapt_adaption_probability": { "value": 0.2 },
+            "adapt_adaption_probability_lb": { "value": 0.05 },
+            "adapt_adaption_probability_ub": { "value": 0.7 },
             "init_min_sigma": { "value": 0.01 },
             "min_sigma_lb": { "value": 0.002 },
             "min_sigma_ub": { "value": 0.05 },

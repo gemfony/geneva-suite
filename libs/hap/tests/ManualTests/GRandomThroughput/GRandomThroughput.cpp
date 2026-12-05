@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
 
     // Specify command line options
     gpb.registerCLParameter<std::uint16_t>(
-        "n_producer_threads,n",
+        "n_random_number_threads,n",
         n_producer_threads // the variable to be filled
         ,
         n_producer_threads // the default

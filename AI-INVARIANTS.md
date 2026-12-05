@@ -108,6 +108,13 @@ recommendation, and nothing is built on it before the answer. A statement that t
 something is made only with his words as its source; a decision recorded in a file without such a source is
 checked with him before it is relied on.
 
+## AI-11. Spelling and grammar errors are corrected without asking
+
+A spelling, grammar or punctuation error in any text of the repositories -- code comments,
+documentation, the manual, and text the maintainer wrote -- is corrected in place without a
+question and mentioned in the report. A change of wording or meaning is not such a correction
+and follows the other rules.
+
 ---
 
 *New AI invariants are added below as the maintainer establishes them. Each rule is short, mandatory and

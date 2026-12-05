@@ -28,11 +28,10 @@ image definition in containers/geneva/ builds Boost and Geneva inside Ubuntu
 26.10 with Podman or Docker, so the host needs nothing but a container engine.
 containers/geneva/README.md explains how to build and use it.
 
-Geneva has also been built experimentally on macOS using the bundled Clang
-compiler. It is not covered by regular testing today, so
-your mileage may vary: a configure on macOS warns, one on any system other than
-Linux and macOS stops. Broader, regularly tested platform support is planned for
-the future.
+Linux is the only supported and tested system. Other operating systems, macOS
+included, are not supported at present; a port would require changes to the
+code. A configure on macOS warns, one on any other system that is not Linux
+stops.
 
 The authors would very much appreciate your feedback through the Geneva GitHub
 project. In case you encounter any bugs or issues please let us know through the

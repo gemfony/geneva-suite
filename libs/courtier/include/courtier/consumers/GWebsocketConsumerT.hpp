@@ -99,7 +99,7 @@ public:
                     .name = "GWebsocketConsumerT<> session",
                     .mode = config.serializationMode,
                     .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = config.pingInterval
+                    .pingInterval = config.pingInterval.value
                 },
                 config.nThreads,
                 stop_grace

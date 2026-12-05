@@ -93,7 +93,7 @@ public:
                     .host = config.ip,
                     .port = config.port,
                     .topic = config.topic,
-                    .keepAlive = config.pingInterval
+                    .keepAlive = config.pingInterval.value
                 },
                 stop_grace
             ),

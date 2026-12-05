@@ -87,15 +87,15 @@ public:
                 .host = config.ip,
                 .port = config.port,
                 .topic = config.topic,
-                .keepAlive = config.pingInterval
+                .keepAlive = config.pingInterval.value
             }),
             GPeerClientOptions{
                 .name = "GMqttClientT<processable_type>",
                 .mode = config.serializationMode,
                 .prefetchDepth = config.clientPrefetchDepth,
                 .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit,
-                .reconnectLimit = config.clientReconnectLimit
+                .firstContactLimit = config.clientFirstContactLimit.value,
+                .reconnectLimit = config.clientReconnectLimit.value
             }
         ) { /* nothing */
     }
