@@ -41,7 +41,7 @@
  *     automatic.
  *
  *  2. The fixed entry point gem_module_manifest(): a small extern "C" wrapper (the loader resolves this
- *     unmangled symbol via dlsym) delegating to the typed helper individualManifest<Factory, Config, Name>(),
+ *     unmangled symbol via dlsym) delegating to the typed helper individualManifest<Factory>(),
  *     which builds the module manifest -- the toolchain-compatibility fingerprint the loader validates first,
  *     plus one INDIVIDUAL contribution whose factory is the standard GIndividualFactoryT<Derived>. That is
  *     the entire author-facing surface: no Geneva macro, ordinary C++.
@@ -58,22 +58,20 @@
 
 //! [modules-individual-glue#1]
 GEM_REGISTER_ARCHIVABLE(GLoadableParaboloid) // NOLINT
-//! [modules-individual-glue#1]
+                                             //! [modules-individual-glue#1]
 
 // (1) The archive tag for wire / checkpoint transport of this individual.
 
 // (2) The module entry point. The extern "C" wrapper is the only irreducible boilerplate (fixed symbol name
-// for the loader's dlsym); everything else is the typed individualManifest<> helper. The template arguments
-// are the content-creator factory (the standard flat-individual factory on the problem type), the problem's
-// config-file path (auto-created with the individual's defaults if absent), and a display name.
+// for the loader's dlsym); everything else is the typed individualManifest<> helper. Its template argument
+// is the content-creator factory (the standard flat-individual factory on the problem type); the module is
+// named after the problem's class_name, and the factory reads ./config/<class_name>.json (auto-created with
+// the individual's defaults if absent).
 // clang-format off
 //! [modules-individual-glue#2]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<GLoadableParaboloid>,
-        "./config/GLoadableParaboloid.json",
-        "GLoadableParaboloid">();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<GLoadableParaboloid>>();
 }
 //! [modules-individual-glue#2]
 // clang-format on

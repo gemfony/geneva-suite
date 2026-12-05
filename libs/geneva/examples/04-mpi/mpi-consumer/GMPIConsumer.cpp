@@ -70,10 +70,12 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GRecordLogTarget.hpp"
+#include "common/GSettings.hpp"
 #include "common/record/GTextSink.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCourtierEnums.hpp" // processRole
@@ -92,102 +94,75 @@ using namespace Gem::Hap;
 using namespace Gem::Common;
 
 /******************************************************************************/
-// Default settings
-const std::uint16_t DEFAULTNPRODUCERTHREADS = 10;
-const std::size_t DEFAULTPOPULATIONSIZE06 = 100;
-const std::size_t DEFAULTNPARENTS =
-    5; // Allow to explore the parameter space from many starting points
-const std::uint32_t DEFAULTMAXITERATIONS = 200;
-const long DEFAULTMAXMINUTES = 10;
-const std::uint32_t DEFAULTREPORTITERATION = 1;
-const duplicationScheme DEFAULTRSCHEME = duplicationScheme::VALUEDUPLICATIONSCHEME;
-const sortingMode DEFAULTEAAPPSORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
-const bool DEFAULTLOGTOFILE = false;
+/** The program's own options */
+struct ProgramOptions {
+    std::uint16_t n_producer_threads = 10;
+    std::size_t population_size = 100;
+    std::size_t n_parents = 5; // Allow to explore the parameter space from many starting points
+    std::uint32_t max_iterations = 200;
+    long max_minutes = 10;
+    std::uint32_t report_iteration = 1;
+    duplicationScheme r_scheme = duplicationScheme::VALUEDUPLICATIONSCHEME;
+    sortingMode smode = sortingMode::MUCOMMANU_SINGLEEVAL;
+    bool log_to_file = false;
+
+    /** @brief The options, on the command line and in its help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        using S = ProgramOptions;
+        return std::make_tuple(
+            setting(
+                "n_producer_threads",
+                &S::n_producer_threads,
+                "The amount of random number producer threads"
+            ),
+            setting("population_size", &S::population_size, "The desired size of the population"),
+            setting("n_parents", &S::n_parents, "The number of parents in the population"),
+            setting(
+                "max_iterations",
+                &S::max_iterations,
+                "Maximum number of iterations in the optimization"
+            ),
+            setting(
+                "max_minutes",
+                &S::max_minutes,
+                "The maximum number of minutes the optimization of the population should run"
+            ),
+            setting(
+                "report_interval",
+                &S::report_iteration,
+                "The number of iterations after which information should be emitted in the "
+                "population"
+            ),
+            setting(
+                "r_scheme",
+                &S::r_scheme,
+                "The recombination scheme of the evolutionary algorithm"
+            ),
+            setting("smode", &S::smode, "The sorting mode of the evolutionary algorithm"),
+            setting(
+                "log_to_file",
+                &S::log_to_file,
+                "Whether the submitter writes its log messages to records/GMPIConsumer.log rather "
+                "than "
+                "print them to the console"
+            )
+        );
+    }
+};
 
 /******************************************************************************/
 /**
  * Parses the command line
+ *
+ * @param argc The number of arguments
+ * @param argv The arguments
+ * @param options Where the values of the options go
+ * @return false if the help was requested (do not continue)
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent CLI-option registration sweep for example mpi-consumer; splitting would scatter the option list
-bool parseCommandLine(
-    int argc,
-    char **argv,
-    std::uint16_t &n_producer_threads,
-    std::size_t &population_size,
-    std::size_t &n_parents,
-    std::uint32_t &max_iterations,
-    long &max_minutes,
-    std::uint32_t &report_iteration,
-    duplicationScheme &r_scheme,
-    sortingMode &smode,
-    bool &log_to_file
-) {
-    // Create the parser builder
+bool parseCommandLine(int argc, char **argv, ProgramOptions &options) {
     Gem::Common::GParserBuilder gpb;
-
-    gpb.registerCLParameter<std::uint16_t>(
-        "n_producer_threads",
-        n_producer_threads,
-        DEFAULTNPRODUCERTHREADS,
-        "The amount of random number producer threads"
-    );
-
-    gpb.registerCLParameter<std::size_t>(
-        "population_size",
-        population_size,
-        DEFAULTPOPULATIONSIZE06,
-        "The desired size of the population"
-    );
-
-    gpb.registerCLParameter<std::size_t>(
-        "n_parents",
-        n_parents,
-        DEFAULTNPARENTS,
-        "The number of parents in the population"
-    );
-
-    gpb.registerCLParameter<std::uint32_t>(
-        "max_iterations",
-        max_iterations,
-        DEFAULTMAXITERATIONS,
-        "Maximum number of iterations in the optimization"
-    );
-
-    gpb.registerCLParameter<long>(
-        "max_minutes",
-        max_minutes,
-        DEFAULTMAXMINUTES,
-        "The maximum number of minutes the optimization of the population should run"
-    );
-
-    gpb.registerCLParameter<std::uint32_t>(
-        "report_interval",
-        report_iteration,
-        DEFAULTREPORTITERATION,
-        "The number of iterations after which information should be emitted in the population"
-    );
-
-    gpb.registerCLParameter<duplicationScheme>(
-        "r_scheme",
-        r_scheme,
-        DEFAULTRSCHEME,
-        "The recombination scheme of the evolutionary algorithm"
-    );
-
-    gpb.registerCLParameter<sortingMode>(
-        "smode",
-        smode,
-        DEFAULTEAAPPSORTINGMODE,
-        "The sorting mode of the evolutionary algorithm"
-    );
-
-    gpb.registerCLParameter<bool>(
-        "log_to_file",
-        log_to_file,
-        DEFAULTLOGTOFILE,
-        "Whether the submitter writes its log messages to records/GMPIConsumer.log rather than "
-        "print them to the console"
-    );
+    Gem::Common::registerCLSettings(gpb, options);
 
     // Parse the command line; false (do not continue) if the help flag was given. The parser
     // will emit an appropriate help message by itself
@@ -201,15 +176,7 @@ bool parseCommandLine(
 // NOLINTNEXTLINE(readability-function-size) -- example mpi-consumer's main(): a single linear setup script (config parsing, role query, client/submitter branch, MPI-consumer setup, population + adaption-config wiring, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    std::uint16_t n_producer_threads = 0;
-    std::size_t population_size = 0;
-    std::size_t n_parents = 0;
-    std::uint32_t max_iterations = 0;
-    long max_minutes = 0;
-    std::uint32_t report_iteration = 0;
-    duplicationScheme r_scheme = DEFAULTRSCHEME;
-    sortingMode smode = DEFAULTEAAPPSORTINGMODE;
-    bool log_to_file = false;
+    ProgramOptions options;
 
     /****************************************************************************/
     // Initialization of Geneva
@@ -221,7 +188,7 @@ int main(int argc, char **argv) {
     // (mpirun) is required to refresh the configuration.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -229,25 +196,13 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     // Retrieve all necessary configuration data from the command line
 
-    if(!parseCommandLine(
-           argc,
-           argv,
-           n_producer_threads,
-           population_size,
-           n_parents,
-           max_iterations,
-           max_minutes,
-           report_iteration,
-           r_scheme,
-           smode,
-           log_to_file
-       )) {
+    if(!parseCommandLine(argc, argv, options)) {
         return 1;
     }
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(n_producer_threads);
+    randomFactory()->setNProducerThreads(options.n_producer_threads);
 
     // Ask for the role of this process: the provider of the consumer comes from Geneva's module
     // "mpi". A client serves work items until the master tells it to stop, then exits; a
@@ -267,7 +222,7 @@ int main(int argc, char **argv) {
     auto const mpi_consumer =
         Gem::Courtier::buildConsumer<Genome::GGenome>(spec, consumerModules());
 
-    if(log_to_file) {
+    if(options.log_to_file) {
         // The submitter's log messages go to records/GMPIConsumer.log, plain text, rather than to
         // the console. Only the submitter: every process has a recorder of its own, and processes
         // sharing a working directory would back up each other's file.
@@ -288,12 +243,12 @@ int main(int argc, char **argv) {
 
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+    Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
     std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
-    parent_individuals.reserve(n_parents);
-    for(std::size_t p = 0; p < n_parents; p++) {
+    parent_individuals.reserve(options.n_parents);
+    for(std::size_t p = 0; p < options.n_parents; p++) {
         parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
     }
 
@@ -303,13 +258,14 @@ int main(int argc, char **argv) {
     auto const pop_ptr = std::make_shared<OA::GEvolutionaryAlgorithm>();
 
     // General settings
-    pop_ptr->settings().population_size = population_size;
-    pop_ptr->settings().n_parents = n_parents;
-    pop_ptr->settings().max_iterations = max_iterations;
-    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(max_minutes)};
-    pop_ptr->settings().report_interval = report_iteration;
-    pop_ptr->settings().recombination_method = r_scheme;
-    pop_ptr->settings().sorting_mode = smode;
+    pop_ptr->settings().population_size = options.population_size;
+    pop_ptr->settings().n_parents = options.n_parents;
+    pop_ptr->settings().max_iterations = options.max_iterations;
+    pop_ptr->settings().max_duration =
+        Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
+    pop_ptr->settings().report_interval = options.report_iteration;
+    pop_ptr->settings().recombination_method = options.r_scheme;
+    pop_ptr->settings().sorting_mode = options.smode;
 
     // Add individuals to the population.
     for(const auto &i : parent_individuals) {

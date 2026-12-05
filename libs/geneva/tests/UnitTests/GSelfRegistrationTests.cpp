@@ -66,6 +66,7 @@
 
 namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+namespace Genome = Gem::Geneva::Genome;
 using Gem::Common::serializationMode;
 using Gem::Geneva::Genome::GGenome;
 using Gem::Geneva::Genome::GGenomeBuilder;
@@ -145,7 +146,9 @@ std::vector<std::vector<double>> sortedParameters(OA::GEvolutionaryAlgorithm con
 
 /******************************************************************************/
 TEST_CASE("A GGenomeT class with a class_name registers itself under it", "[selfreg]") {
-    static_assert(GSelfRegisteredProblem::archiveTag() == "GSelfRegisteredProblem");
+    static_assert(
+        Gem::Weft::Detail::macroTag<GSelfRegisteredProblem>("ignored") == "GSelfRegisteredProblem"
+    );
 
     CHECK(registry::registered(std::type_index(typeid(GSelfRegisteredProblem))));
     CHECK(registry::tagOf(GSelfRegisteredProblem{}) == "GSelfRegisteredProblem");
@@ -160,8 +163,8 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     for(std::size_t i = 0; i < 4; ++i) {
         alg.push_back(std::make_unique<GSelfRegisteredProblem>());
     }
-    auto const config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
-    config->groupDouble(0).gauss(
+    auto config = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
+    config.groupDouble(0).gauss(
         {.sigma = 0.5,
          .sigma_sigma = 0.8,
          .min_sigma = 1e-3,
@@ -278,7 +281,7 @@ TEST_CASE(
                             ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
     auto const config_of = [] {
         auto cfg = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

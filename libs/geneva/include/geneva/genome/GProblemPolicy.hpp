@@ -277,9 +277,10 @@ public:
 
     /**
      * @brief Adds a constraint to this policy. The constraint is cloned, so the policy owns its own
-     * copy and distinct policies never share one constraint object. Throws on an empty pointer.
+     * copy and distinct policies never share one constraint object.
+     * @param constraint The constraint to add
      */
-    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr);
+    void addConstraint(const GConstraint &constraint);
 
     /** @brief Removes every constraint of this policy */
     void clearConstraints() {

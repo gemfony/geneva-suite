@@ -55,6 +55,7 @@
 #include "geneva/oa/GFactoryStore.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 namespace {
 
@@ -127,7 +128,7 @@ TEST_CASE(
     "[contract]"
 ) {
     using Gem::Geneva::maxMode;
-    auto const providers = oaFactoryStore()->values();
+    auto const providers = Gem::Geneva::oaFactoryStore()->values();
     REQUIRE(providers.size() >= 10);
 
     for(auto const &provider : providers) {

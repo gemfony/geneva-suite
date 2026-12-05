@@ -10,7 +10,7 @@ The words, as Geneva uses them: a **problem** is the user's class (derived from 
 parameters. A **module** is a shared library (`.so`) loaded at run time that contributes a problem,
 algorithms or GPU marshallers.
 
-Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parameter-usage`
+Canonical examples: `libs/geneva/project-template/` (a project of its own), `examples/01-getting-started/parameter-usage`
 (parameter patterns), `examples/02-problems/neural-network` (an architecture-decoded flat genome).
 
 ## 1. Subclass `GGenomeT` and override `evaluate()`
@@ -20,11 +20,11 @@ Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parame
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 
-namespace Genome = Gem::Geneva::Genome;
+using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
-    using genome_only = void;                                      // no data members beyond the genome
+    static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
@@ -167,14 +167,12 @@ In code, the same numbers go into the settings aggregates -- `GaussSettings`, `B
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
 MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
-cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-cfg->groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
-cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
+cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
+cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
 ```
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
@@ -183,8 +181,8 @@ uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a fi
 step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
 start of a run states the value chosen.
 
-`makeAdaptionConfig(genome)` returns a `shared_ptr<GAdaptionConfig>` sized to the genome's groups.
-The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
+`makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
+and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
 both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(adaptionMode::NEVER)` on the
 configuration) for a group meant to stay fixed.
@@ -212,9 +210,9 @@ the program gives it:
 <!-- compiled: libs/geneva/docprograms/guide/MyOptimizer.cpp [guide-main] -->
 ```cpp
 int main(int argc, char **argv) {
-    return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
+    return Gem::Geneva::runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>("./config/MyProblem.json");
+            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
         go.registerContentCreator(factory);
         auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;
@@ -317,17 +315,17 @@ The module adds one small **glue** TU carrying the fixed entry point the loader 
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
-        "./config/MyProblem.json", "MyProblem">();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
 }
 ```
 
 The `extern "C"` wrapper is the only irreducible boilerplate — its symbol name is fixed for the loader,
 so no template can synthesize it. Everything else is the typed `individualManifest<>` helper, which
 stamps the module's toolchain-compatibility fingerprint and its module-ABI version (both validated before
-any C++ contribution runs) and one INDIVIDUAL contribution. The config path is auto-created with the
-individual's defaults if absent.
+any C++ contribution runs) and one INDIVIDUAL contribution. The factory reads `./config/<class_name>.json`
+(written with the individual's defaults if absent), as `GIndividualFactoryT<MyProblem>()` does in a
+program, and the module is named after the `class_name`; `individualManifest<Factory,
+"./config/other.json", "OtherName">()` names another file and name.
 
 ### Declaring the package in CMake
 
@@ -339,15 +337,14 @@ target types and **never modifies or generates any C++**:
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
-    MODULE  MyProblemModule.cpp        # the glue TU above; into the module .so ONLY
-    CONFIG  ./config/MyProblem.json)   # recorded for config materialization
+    GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 ```
 
 - `MODE compile` / `both` builds an **object library** `MyProblem-obj` that a compile-in consumer
   links (so the individual's registration for checkpoints and the network is never stripped).
-- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `MODULE` glue), linking
+- `MODE load` / `both` builds the module `libMyProblem.so` (object files + the `GLUE` translation unit), linking
   **no** Geneva libraries — their symbols resolve from the host at load time.
-- `MODULE` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
+- `GLUE` goes into the module only: the manifest symbol name is fixed, so a compile-in binary that
   links two individuals must not contain two copies of it.
 
 **The one hard rule:** a single *process* must never both compile-in and load the same individual — Geneva

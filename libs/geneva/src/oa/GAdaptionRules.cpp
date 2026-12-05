@@ -400,19 +400,18 @@ void author(
  * the file does not name, takes the defaults of its value type. Each group is resolved by
  * settingsFor(), once per value type and label.
  */
-std::shared_ptr<GAdaptionConfig> GAdaptionRules::resolve(const Genome::GGenome &genome) const {
+GAdaptionConfig GAdaptionRules::resolve(const Genome::GGenome &genome) const {
     auto cfg = makeAdaptionConfig(genome);
     for(const std::string &label : labels_ | std::views::keys) {
-        if(cfg->labelId(label) < 0) {
+        if(cfg.labelId(label) < 0) {
             refuse(
                 file_,
                 std::format(
                     "names the label \"{}\", which the genome does not have (its labels: {})",
                     label,
-                    cfg->labels().empty()
-                        ? std::string("none")
-                        : cfg->labels() | std::views::join_with(std::string(", ")) |
-                              std::ranges::to<std::string>()
+                    cfg.labels().empty() ? std::string("none")
+                                         : cfg.labels() | std::views::join_with(std::string(", ")) |
+                                               std::ranges::to<std::string>()
                 )
             );
         }
@@ -426,36 +425,32 @@ std::shared_ptr<GAdaptionConfig> GAdaptionRules::resolve(const Genome::GGenome &
                 return it->second;
             }
             const std::string label =
-                label_id < 0 ? std::string() : cfg->labels().at(static_cast<std::size_t>(label_id));
+                label_id < 0 ? std::string() : cfg.labels().at(static_cast<std::size_t>(label_id));
             return known.emplace(id, settingsFor(type, label)).first->second;
         };
     };
     author(
-        cfg->doubleGroups(),
-        [&](std::size_t i) { return cfg->groupDouble(i); },
+        cfg.doubleGroups(),
+        [&](std::size_t i) { return cfg.groupDouble(i); },
         settings_of("double")
     );
     author(
-        cfg->floatGroups(),
-        [&](std::size_t i) { return cfg->groupFloat(i); },
+        cfg.floatGroups(),
+        [&](std::size_t i) { return cfg.groupFloat(i); },
         settings_of("float")
     );
     author(
-        cfg->int32Groups(),
-        [&](std::size_t i) { return cfg->groupInt32(i); },
+        cfg.int32Groups(),
+        [&](std::size_t i) { return cfg.groupInt32(i); },
         settings_of("int32")
     );
-    author(
-        cfg->boolGroups(),
-        [&](std::size_t i) { return cfg->groupBool(i); },
-        settings_of("bool")
-    );
+    author(cfg.boolGroups(), [&](std::size_t i) { return cfg.groupBool(i); }, settings_of("bool"));
 
     if(max_unsuccessful_adaptions_) {
-        cfg->setMaxUnsuccessfulAdaptions(*max_unsuccessful_adaptions_);
+        cfg.setMaxUnsuccessfulAdaptions(*max_unsuccessful_adaptions_);
     }
     if(max_retries_until_valid_) {
-        cfg->setMaxRetriesUntilValid(*max_retries_until_valid_);
+        cfg.setMaxRetriesUntilValid(*max_retries_until_valid_);
     }
     return cfg;
 }

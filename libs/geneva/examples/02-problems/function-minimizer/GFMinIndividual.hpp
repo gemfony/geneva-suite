@@ -64,30 +64,17 @@ enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     GFM_NOISYPARABOLA = 1
 };
 
-// Numeric streaming opt-in for TargetFunction; must precede its first streaming
-// use (see numeric_enum_values_v in GCommonEnums.hpp).
-} // namespace Gem::Geneva
-
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::TargetFunction> = numeric_enum_range<
-    Gem::Geneva::TargetFunction::GFM_PARABOLA,
-    Gem::Geneva::TargetFunction::GFM_NOISYPARABOLA>();
-/** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::TargetFunction> =
-    std::to_array<std::pair<Gem::Geneva::TargetFunction, std::string_view>>(
-        {{Gem::Geneva::TargetFunction::GFM_PARABOLA, "GFM_PARABOLA"},
-         {Gem::Geneva::TargetFunction::GFM_NOISYPARABOLA, "GFM_NOISYPARABOLA"}}
+/** @brief The names of the target functions, as the configuration file holds them */
+constexpr auto gem_enum_names(TargetFunction) {
+    return std::to_array<std::pair<TargetFunction, std::string_view>>(
+        {{TargetFunction::GFM_PARABOLA, "GFM_PARABOLA"},
+         {TargetFunction::GFM_NOISYPARABOLA, "GFM_NOISYPARABOLA"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Geneva {
+}
 
 // TargetFunction streams as its underlying numeric value through the shared
-// machinery in GCommonEnums.hpp (marker specialization at the end of this
-// header); the operators are already re-exported into Gem::Geneva by
-// GOptimizationEnums.hpp.
+// machinery in GCommonEnums.hpp (its values are those of its name table); the
+// operators are already re-exported into Gem::Geneva by GOptimizationEnums.hpp.
 
 /******************************************************************************/
 const std::size_t GFI_DEF_PARDIM = 2;

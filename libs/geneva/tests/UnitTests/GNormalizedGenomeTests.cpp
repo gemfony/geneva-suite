@@ -87,10 +87,10 @@ public:
         build(n, lo, hi);
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+    OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
+        for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
+            cfg.groupDouble(i).gauss(
                 {.sigma = 0.1,
                  .sigma_sigma = 0.8,
                  .min_sigma = 1e-3,
@@ -165,10 +165,10 @@ public:
         build();
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+    OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
+        for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
+            cfg.groupDouble(i).gauss(
                 {.sigma = 0.1,
                  .sigma_sigma = 0.8,
                  .min_sigma = 1e-3,

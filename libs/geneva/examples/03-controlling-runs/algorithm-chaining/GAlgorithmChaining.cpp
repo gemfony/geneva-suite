@@ -55,9 +55,7 @@ int optimize(GOptimizer &go) {
     // Register a content creator so GOptimizer can populate the algorithms with
     // GFunctionIndividual objects (no problem-specific individual or factory has
     // to be written for this example -- both come from the Geneva library).
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
     go.registerContentCreator(gfi_ptr);
 
     //---------------------------------------------------------------------------
@@ -96,7 +94,5 @@ int optimize(GOptimizer &go) {
  * algorithm) followed by a local refiner (gradient descent).
  ********************************************************************************/
 int main(int argc, char **argv) {
-    return runOptimization(argc, argv, {.produce = [&](GOptimizer &go, const auto &) {
-                               return optimize(go);
-                           }});
+    return runOptimization(argc, argv, {.optimize = [&](GOptimizer &go) { return optimize(go); }});
 }

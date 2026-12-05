@@ -243,7 +243,7 @@ class NetworkedConsumers(unittest.TestCase):
 
 
 class QuickstartAgainstTheInstallation(unittest.TestCase):
-    """The quickstart is built whole against the installation and its own ctest is run; a failing
+    """The project template is built whole against the installation and its own ctest is run; a failing
     or missing unit test fails the check."""
 
     def run_check(self, code: int):

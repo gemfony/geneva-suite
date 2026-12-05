@@ -311,12 +311,12 @@ purpose). clang-tidy cannot tell the second kind from a constant, so its declara
 Gem::Geneva::OptimizationAlgorithms`) and a namespace for implementation details (`Detail`) as well.
 
 **Names fixed by a contract** keep the form the contract gives them: the members a class supplies to a
-Geneva concept (`class_name`, `oa_mnemonic`, `oa_algorithm_name`), the traits of an archive (`is_saving`,
+Geneva concept (`class_name`, `genome_only`, `oa_mnemonic`, `oa_algorithm_name`), the traits of an archive (`is_saving`,
 `is_loading`), and the names that mirror the standard library (`param_type`, `is_...` traits, `..._v`
 variable templates, the free functions `to_string` and `from_string`, the `default_seed` of a random
 engine). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point
-of a module, an archive hook found by ADL -- carries the prefix `gem_` and is `snake_case`
-(`gem_module_manifest`, `gem_archive_serialize`).
+of a module, an archive hook or an enumeration's name table found by ADL -- carries the prefix
+`gem_` and is `snake_case` (`gem_module_manifest`, `gem_archive_serialize`, `gem_enum_names`).
 
 ### 4.1 The method-name carve-out (methods containing an underscore)
 

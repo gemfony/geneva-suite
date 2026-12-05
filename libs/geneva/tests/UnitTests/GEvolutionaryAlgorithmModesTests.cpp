@@ -121,13 +121,13 @@ public:
      * uses); OA::automatic leaves the rate to the step control
      * @param sigma_sigma The rate @return The config
      */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig>
+    [[nodiscard]] OA::GAdaptionConfig
     testAdaptionConfig(OA::GNumberOrAuto sigma_sigma = 0.8) const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma, sigma_sigma, min_sigma, max_sigma, ad_prob. The shared step per dimension is
         // range * N(0, sigma) with range = 10 (the [-5,5) span), so a modest sigma keeps the per-dim
         // step sane at high n. sigma_sigma = 0.8 is the classic Geneva default (too hot at large n).
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.02,
              .sigma_sigma = sigma_sigma,
              .min_sigma = 1e-9,
@@ -351,15 +351,15 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     p->settings().emit_termination_reason = false;
     TwoBandGenome const src;
     p->push_back(src.clone());
-    auto const cfg = OA::makeAdaptionConfig(src);
-    cfg->forLabel("loc").gauss(
+    auto cfg = OA::makeAdaptionConfig(src);
+    cfg.forLabel("loc").gauss(
         {.sigma = 0.02,
          .sigma_sigma = 0.8,
          .min_sigma = 0.001,
          .max_sigma = 0.1,
          .adaption_probability = 1.}
     );
-    cfg->forLabel("main").gauss(
+    cfg.forLabel("main").gauss(
         {.sigma = 0.2,
          .sigma_sigma = 0.8,
          .min_sigma = 0.05,
@@ -393,15 +393,15 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
     for(auto const *mnemonic : {"ea", "sa"}) {
         INFO("algorithm " << mnemonic);
         HighDimSphere<2> const src;
-        auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(src);
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.1,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 0.}
         ); // an adaption probability of 0
-        cfg->setMaxUnsuccessfulAdaptions(3);
+        cfg.setMaxUnsuccessfulAdaptions(3);
         std::shared_ptr<OA::GParChild> p;
         if(std::string_view(mnemonic) == "ea") {
             p = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -444,7 +444,7 @@ TEST_CASE("ea self-registers its mnemonic in the OA factory store", "[ea][oa]") 
     // The GInitializerT registrant in the library's single algorithm-registration translation unit
     // (src/oa/GBuiltinAlgorithms.cpp) runs at library load and inserts the "ea" mnemonic into the global
     // store, so GOptimizer / the examples can select it by name.
-    CHECK(oaFactoryStore()->contains("ea"));
+    CHECK(Gem::Geneva::oaFactoryStore()->contains("ea"));
     CHECK((OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>{}.getMnemonic() == "ea"));
 }
 
@@ -656,7 +656,7 @@ TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[e
     p->settings().max_iterations = 2;
     p->settings().report_interval = 100000;
     HighDimSphere<2> src;
-    src.addConstraint(std::make_shared<ThrowingConstraint>());
+    src.addConstraint(ThrowingConstraint());
     p->push_back(src.clone());
     p->setAdaptionConfig(src.testAdaptionConfig());
 
@@ -756,8 +756,8 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(src);
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.3,
              .sigma_sigma = 0.,
              .min_sigma = 1e-3,
@@ -798,8 +798,8 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
         p->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
         HighDimSphere<5> const src;
         p->push_back(src.clone());
-        auto const cfg = OA::makeAdaptionConfig(src);
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(src);
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.3,
              .sigma_sigma = 0.,
              .min_sigma = 1e-3,
@@ -1109,15 +1109,15 @@ TEST_CASE(
     auto handed_over = std::make_unique<ParetoPoint>(0., 0.);
     handed_over->process();
     p->push_back(std::move(handed_over));
-    auto const cfg = OA::makeAdaptionConfig(ParetoPoint{});
-    cfg->groupDouble(0).gauss(
+    auto cfg = OA::makeAdaptionConfig(ParetoPoint{});
+    cfg.groupDouble(0).gauss(
         {.sigma = 0.3,
          .sigma_sigma = 0.,
          .min_sigma = 1e-3,
          .max_sigma = 1.,
          .adaption_probability = 1.}
     ); // every child moves away from its parent
-    cfg->groupDouble(1).gauss(
+    cfg.groupDouble(1).gauss(
         {.sigma = 0.3,
          .sigma_sigma = 0.,
          .min_sigma = 1e-3,
@@ -1286,14 +1286,14 @@ protected:
  * @brief The configuration of RateGroups: Gauss adaptors with the given rates (a, b, c, the group
  * of four), an integer Gauss adaptor with the rate of the int32
  */
-std::shared_ptr<OA::GAdaptionConfig> rateConfig(
+OA::GAdaptionConfig rateConfig(
     const RateGroups &src,
     std::array<OA::GNumberOrAuto, 4> const &fp,
     OA::GNumberOrAuto const &integer
 ) {
     auto cfg = OA::makeAdaptionConfig(src);
     for(std::size_t i = 0; i < 4; ++i) {
-        cfg->groupDouble(i).gauss(
+        cfg.groupDouble(i).gauss(
             {.sigma = 0.1,
              .sigma_sigma = fp[i],
              .min_sigma = 1e-3,
@@ -1301,7 +1301,7 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
              .adaption_probability = 1.}
         );
     }
-    cfg->groupInt32(0).int32Gauss(
+    cfg.groupInt32(0).int32Gauss(
         {.sigma = 0.1,
          .sigma_sigma = integer,
          .min_sigma = 1e-3,
@@ -1315,7 +1315,7 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
  * @brief Runs one iteration of @p p on RateGroups with @p cfg and returns the rates the run used:
  * the four double groups, then the int32 group
  */
-std::array<double, 5> usedRates(OA::GParChild &p, const std::shared_ptr<OA::GAdaptionConfig> &cfg) {
+std::array<double, 5> usedRates(OA::GParChild &p, const OA::GAdaptionConfig &cfg) {
     p.settings().population_size = 4;
     p.settings().n_parents = 1;
     p.settings().max_iterations = 1;
@@ -1366,7 +1366,7 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
         CHECK(usedRates(*sa, cfg) == given);
     }
     // The user's object is not changed by a run
-    CHECK(cfg->doubleGroups()[1].gauss.sigma_sigma == 0.5);
+    CHECK(cfg.doubleGroups()[1].gauss.sigma_sigma == 0.5);
 }
 
 // An automatic rate is the number each algorithm used before rates could be left automatic: the
@@ -1411,7 +1411,7 @@ TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea]
         }
     }
     // The configuration derived from the genome leaves its rates automatic
-    CHECK(OA::defaultAdaptionConfig(src)->doubleGroups()[0].sigma_sigma_automatic);
+    CHECK(OA::defaultAdaptionConfig(src).doubleGroups()[0].sigma_sigma_automatic);
 }
 
 // Given and automatic rates in one run: each group keeps its own kind
@@ -1429,11 +1429,8 @@ TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
 namespace {
 
 /** @brief The lines containing @p text that one iteration of @p p on RateGroups with @p cfg logs */
-std::vector<std::string> loggedLines(
-    OA::GParChild &p,
-    const std::shared_ptr<OA::GAdaptionConfig> &cfg,
-    std::string const &text
-) {
+std::vector<std::string>
+loggedLines(OA::GParChild &p, const OA::GAdaptionConfig &cfg, std::string const &text) {
     auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExit reset([] { GEM_LOGGER.resetLogTargets(); });
@@ -1501,8 +1498,8 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
 // the self-adaptive modes run it.
 TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     RateGroups const src;
-    auto const cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
-    cfg->groupDouble(3).biGauss(
+    auto cfg = rateConfig(src, {0.5, 0.5, 0.5, 0.5}, 0.5);
+    cfg.groupDouble(3).biGauss(
         {.sigma1 = 0.1,
          .sigma_sigma1 = 0.3,
          .min_sigma1 = 1e-3,
@@ -1537,16 +1534,16 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
 // numbers, which every mode then uses as written
 TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
     RateGroups const src;
-    auto const cfg = rateConfig(src, {0.5, OA::automatic, 0.9, 0.5}, 0.7);
-    cfg->applyScaledSelfAdaptionRate(2.);
+    auto cfg = rateConfig(src, {0.5, OA::automatic, 0.9, 0.5}, 0.7);
+    cfg.applyScaledSelfAdaptionRate(2.);
     double const single = 2. / std::sqrt(2. * std::sqrt(7.));
     double const shared = 2. / std::sqrt(14.);
     for(std::size_t i = 0; i < 3; ++i) {
-        CHECK(cfg->doubleGroups()[i].gauss.sigma_sigma == Catch::Approx(single));
-        CHECK_FALSE(cfg->doubleGroups()[i].sigma_sigma_automatic);
+        CHECK(cfg.doubleGroups()[i].gauss.sigma_sigma == Catch::Approx(single));
+        CHECK_FALSE(cfg.doubleGroups()[i].sigma_sigma_automatic);
     }
-    CHECK(cfg->doubleGroups()[3].gauss.sigma_sigma == Catch::Approx(shared));
-    CHECK(cfg->int32Groups()[0].gauss.sigma_sigma == 0.7); // int32 groups are not scaled
+    CHECK(cfg.doubleGroups()[3].gauss.sigma_sigma == Catch::Approx(shared));
+    CHECK(cfg.int32Groups()[0].gauss.sigma_sigma == 0.7); // int32 groups are not scaled
     auto const rates = usedRates(*eaWith(stepControl::SELF_ADAPT), cfg);
     CHECK(rates[1] == Catch::Approx(single));
     CHECK(rates[3] == Catch::Approx(shared));

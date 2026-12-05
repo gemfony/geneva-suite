@@ -31,6 +31,7 @@ members of the classes it lists."""
 
 import pathlib
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
 
@@ -121,8 +122,9 @@ class VariableDefaults(unittest.TestCase):
 
 
 class Bases(unittest.TestCase):
-    """A base class whose qualified name the source splits after "::" is refused; guards against a
-    class listed without its inherited members, which Doxygen then does not resolve."""
+    """A base class whose qualified name the source splits after "::", or that names the alias OA::,
+    is refused; guards against a class listed without its inherited members, which Doxygen then does
+    not resolve."""
 
     @staticmethod
     def base(name):
@@ -135,6 +137,16 @@ class Bases(unittest.TestCase):
     def test_a_base_split_after_the_scope_operator_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
             ApiSurface.base_entry("Gem::X", self.base("Gem::Common::\n        GBaseT&lt;X&gt;"))
+
+    def test_a_base_that_names_the_alias_oa_is_refused(self) -> None:
+        with self.assertRaises(SystemExit):
+            ApiSurface.base_entry("Gem::X", self.base("Gem::Common::GBaseT&lt;X, OA::GMonitorBase&gt;"))
+
+    def test_a_base_in_the_namespace_of_the_algorithms_is_listed(self) -> None:
+        name = "Gem::Common::GBaseT&lt;X, Gem::Geneva::OptimizationAlgorithms::GMonitorBase&gt;"
+        self.assertEqual(ApiSurface.base_entry("Gem::X", self.base(name)),
+                         "Gem::X: base public Gem::Common::GBaseT<X, "
+                         "Gem::Geneva::OptimizationAlgorithms::GMonitorBase>")
 
 
 class Hooks(unittest.TestCase):
@@ -165,3 +177,17 @@ class Hooks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuildInterface(unittest.TestCase):
+    """A function of a module whose name begins with an underscore is internal and not listed;
+    guards against a helper of the package entering the build interface."""
+
+    def test_an_internal_function_is_not_listed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            module = pathlib.Path(directory) / "Probe.cmake"
+            module.write_text("FUNCTION(_probe_helper _a)\nENDFUNCTION()\n"
+                              "FUNCTION(PROBE_PUBLIC _a)\n\tCMAKE_PARSE_ARGUMENTS(P \"\" \"GLUE\" \"\" ${ARGN})\n"
+                              "ENDFUNCTION()\n")
+            self.assertEqual(ApiSurface.build_interface([str(module)], None, None, None),
+                             ["Probe.cmake: PROBE_PUBLIC(1 arguments) GLUE"])

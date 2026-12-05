@@ -45,8 +45,6 @@
 #include "geneva/genome/GBaseGPUMarshallerT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
-namespace Individuals = Gem::Geneva::Individuals;
-
 namespace Gem::Geneva::FunctionGPU {
 
 /******************************************************************************/

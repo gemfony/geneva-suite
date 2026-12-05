@@ -41,16 +41,16 @@
 #     dependencies through its own run path (ldd, without LD_LIBRARY_PATH), and
 #     every installed configuration directory must lie beside the program or module
 #     that reads it, which finds it as ./config when started in its directory;
-#  3. the quickstart (libs/geneva/quickstart), copied into a git work tree of its
+#  3. the project template (libs/geneva/project-template), copied into a git work tree of its
 #     own, is configured standalone with find_package(Geneva CONFIG) against the
 #     moved installation and GStarter is built, which also runs it once in the build
 #     tree (its configuration files are written by the program itself at build
 #     time); its unit test, which uses the installed standard-test harness, is built
 #     and run; GStarter carries the commit of that tree, the identity
 #     GEM_STAMP_PROGRAM stamps it with (the stamp's source names it and its
-#     object is part of the program's link); the quickstart is then
+#     object is part of the program's link); the project template is then
 #     installed, configured with CMAKE_INSTALL_RPATH_USE_LINK_PATH, and the
-#     installed GStarter is run, and the quickstart's module is run by the installed
+#     installed GStarter is run, and the project template's module is run by the installed
 #     geneva-optimize. A program linked by hand with -L, -l and
 #     -Wl,-rpath is run as well. INSTALL ("Finding the libraries at run time on
 #     Linux") states what these runs show; all of them run without LD_LIBRARY_PATH;
@@ -61,6 +61,14 @@
 #     (libs/geneva/tests/OutOfTree/MpiModuleProbe) is configured, built and run,
 #     without LD_LIBRARY_PATH, so the run paths of the installed libraries and of
 #     the module have to suffice;
+#  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
+#     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
+#     configured, built and run for two iterations with the local consumer and, when Geneva has the
+#     MPI consumer, with "mpirun -np 3 ... -c mpi", without LD_LIBRARY_PATH;
+#  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
+#     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
+#     configured, built and run for two iterations with the local consumer and, when Geneva has the
+#     MPI consumer, in an MPI job of three processes (-c mpi), without LD_LIBRARY_PATH;
 #  5. the config package says whether the installation has the MPI consumer
 #     (GENEVA_MPI) and the GPU consumer (GENEVA_GPU), as the build was configured,
 #     gives Geneva::hap the compile definition the libraries were compiled with (the
@@ -74,12 +82,12 @@
 # CUDA), with headers, libraries, documentation and data in four directories of their own beside
 # CMAKE_INSTALL_PREFIX (which then holds bin/ only). That build is built and installed, not moved
 # (such an installation names its absolute directories, INSTALL says so), and the lanes ldd,
-# quickstart, programs and handlinked run against it; the config package is found through
+# project template, programs and handlinked run against it; the config package is found through
 # Geneva_DIR.
 #
 # The ldd check and steps 3 to 5 do not depend on each other. Each runs as a "lane": this script
 # started once more with -DLANE=<name>, all lanes at the same time, each writing
-# its own logs. The test then takes as long as its longest lane (the quickstart),
+# its own logs. The test then takes as long as its longest lane (the project template),
 # not as the sum of them. The probes are built with Ninja where it is found
 # (an object library and the program that uses it are compiled at the same time;
 # make compiles them one after the other) and with the build's compiler launcher
@@ -90,16 +98,17 @@
 #
 # Inputs (passed via -D):
 #   BUILD_DIR        the Geneva build tree to install
-#   SOURCE_DIR       the Geneva source tree (for the quickstart and the probe)
+#   SOURCE_DIR       the Geneva source tree (for the project template and the probe)
 #   CXX_COMPILER     the C++ compiler of the build
 #   CXX_LAUNCHER     the compiler launcher of the build (may be empty)
 #   BUILD_TYPE       the build type of the build
 #   BOOST_DIR        Boost's CMake package directory, as the build found it
-#   CATCH2_DIR       Catch2's CMake package directory (the quickstart's unit test needs it)
+#   CATCH2_DIR       Catch2's CMake package directory (the project template's unit test needs it)
 #   WITH_MPI         ON if the build has the MPI consumer
+#   MPIEXEC_EXECUTABLE, MPIEXEC_NUMPROC_FLAG, MPIEXEC_PREFLAGS   the MPI launcher of the build (empty without MPI)
 #   WITH_GPU         TRUE if the build has the GPU consumer
 #   HAP_DEFINE       hap's public compile definition (empty for the default source)
-#   GIT              the git executable (may be empty: the quickstart is then not stamped)
+#   GIT              the git executable (may be empty: the project template is then not stamped)
 #   JOBS             parallel build jobs for each probe
 #   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
 #   LAYOUT           "relative" (the default) or "absolute", see above
@@ -278,101 +287,101 @@ FUNCTION(gip_lane_ldd)
 		"ldd: ${_n_elf} installed libraries, modules and programs resolve on their own")
 ENDFUNCTION()
 
-# 3. The quickstart: the config package must be the one of the moved installation. It is built as a
+# 3. The project template: the config package must be the one of the moved installation. It is built as a
 #    user has it, copied out of the tree into a git work tree of its own, and its programs carry
 #    the commit of that tree (GEM_STAMP_PROGRAM); without git, CMake says they are not stamped.
-FUNCTION(gip_lane_quickstart)
+FUNCTION(gip_lane_project_template)
 	gip_common_args(_args)
 	IF(LAYOUT STREQUAL "absolute")
 		# The config package lies in no directory a prefix search reaches.
 		LIST(APPEND _args "-DGeneva_DIR=${GIP_LIBDIR}/cmake/Geneva")
 	ENDIF()
-	SET(_qs_src "${ROOT}/quickstart-src")
-	FILE(COPY "${SOURCE_DIR}/libs/geneva/quickstart/" DESTINATION "${_qs_src}")
+	SET(_qs_src "${ROOT}/project-template-src")
+	FILE(COPY "${SOURCE_DIR}/libs/geneva/project-template/" DESTINATION "${_qs_src}")
 	SET(_qs_commit "")
 	IF(GIT)
 		SET(_git "${GIT}" -C "${_qs_src}" -c user.name=check -c user.email=check@localhost
 			-c commit.gpgsign=false)
-		gip_run("make the quickstart a git work tree" "${ROOT}/quickstart-git-init.log" ${_git} init -q)
-		gip_run("add the quickstart" "${ROOT}/quickstart-git-add.log" ${_git} add -A)
-		gip_run("commit the quickstart" "${ROOT}/quickstart-git-commit.log" ${_git} commit -q -m quickstart)
+		gip_run("make the project template a git work tree" "${ROOT}/project-template-git-init.log" ${_git} init -q)
+		gip_run("add the project template" "${ROOT}/project-template-git-add.log" ${_git} add -A)
+		gip_run("commit the project template" "${ROOT}/project-template-git-commit.log" ${_git} commit -q -m project-template)
 		EXECUTE_PROCESS(COMMAND ${_git} rev-parse HEAD
 			OUTPUT_VARIABLE _qs_commit OUTPUT_STRIP_TRAILING_WHITESPACE)
 		IF(NOT _qs_commit MATCHES "^[0-9a-f]+$")
-			MESSAGE(FATAL_ERROR "git names no commit of the quickstart's copy: \"${_qs_commit}\"")
+			MESSAGE(FATAL_ERROR "git names no commit of the project template's copy: \"${_qs_commit}\"")
 		ENDIF()
 	ENDIF()
-	gip_run("configure the quickstart" "${ROOT}/quickstart-cmake.log"
-		"${CMAKE_COMMAND}" -S "${_qs_src}" -B "${ROOT}/quickstart"
-		${_args} "-DCMAKE_INSTALL_PREFIX=${ROOT}/quickstart-installed"
+	gip_run("configure the project template" "${ROOT}/project-template-cmake.log"
+		"${CMAKE_COMMAND}" -S "${_qs_src}" -B "${ROOT}/project-template"
+		${_args} "-DCMAKE_INSTALL_PREFIX=${ROOT}/project-template-installed"
 		"-DCatch2_DIR=${CATCH2_DIR}"
 		-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON)
-	gip_no_warnings("configure the quickstart" "${ROOT}/quickstart-cmake.log")
+	gip_no_warnings("configure the project template" "${ROOT}/project-template-cmake.log")
 	IF(NOT GIT)
-		FILE(READ "${ROOT}/quickstart-cmake.log" _log)
+		FILE(READ "${ROOT}/project-template-cmake.log" _log)
 		IF(NOT _log MATCHES "GStarter is not stamped")
-			MESSAGE(FATAL_ERROR "Without git, configuring the quickstart did not say that GStarter "
+			MESSAGE(FATAL_ERROR "Without git, configuring the project template did not say that GStarter "
 				"is not stamped:\n${_log}")
 		ENDIF()
 	ENDIF()
-	FILE(STRINGS "${ROOT}/quickstart/CMakeCache.txt" _geneva_dir REGEX "^Geneva_DIR:")
+	FILE(STRINGS "${ROOT}/project-template/CMakeCache.txt" _geneva_dir REGEX "^Geneva_DIR:")
 	# (Of type UNINITIALIZED when given on the command line, as in the absolute layout.)
 	STRING(REGEX REPLACE "^Geneva_DIR:[A-Z]+=" "" _geneva_dir "${_geneva_dir}")
 	IF(NOT _geneva_dir STREQUAL "${GIP_LIBDIR}/cmake/Geneva")
 		MESSAGE(FATAL_ERROR
-			"The quickstart did not find the installation's config package (${_geneva_dir})")
+			"The project template did not find the installation's config package (${_geneva_dir})")
 	ENDIF()
 	# What "make install" installs is built; running GStarter in the build tree is part of it.
-	gip_run("build the quickstart and run GStarter in its build tree" "${ROOT}/quickstart-build.log"
+	gip_run("build the project template and run GStarter in its build tree" "${ROOT}/project-template-build.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
-		"${CMAKE_COMMAND}" --build "${ROOT}/quickstart" -j ${JOBS}
+		"${CMAKE_COMMAND}" --build "${ROOT}/project-template" -j ${JOBS}
 		--target GStarter GStarterIndividual)
-	# The quickstart's unit test runs the standard tests of the installed harness
+	# The project template's unit test runs the standard tests of the installed harness
 	# (common/testing/GStandardTests.hpp): it shows that the harness serves a project outside the tree.
-	gip_run("build the quickstart's unit test" "${ROOT}/quickstart-test-build.log"
-		"${CMAKE_COMMAND}" --build "${ROOT}/quickstart" -j ${JOBS} --target GStarterIndividualUnitTests)
-	gip_run("run the quickstart's unit test without LD_LIBRARY_PATH" "${ROOT}/quickstart-test-run.log"
-		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/quickstart/GStarterIndividualUnitTests")
-	# GStarter carries the commit of the quickstart's tree: its stamp sets it, and the stamp's
+	gip_run("build the project template's unit test" "${ROOT}/project-template-test-build.log"
+		"${CMAKE_COMMAND}" --build "${ROOT}/project-template" -j ${JOBS} --target GStarterIndividualUnitTests)
+	gip_run("run the project template's unit test without LD_LIBRARY_PATH" "${ROOT}/project-template-test-run.log"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/project-template/GStarterIndividualUnitTests")
+	# GStarter carries the commit of the project template's tree: its stamp sets it, and the stamp's
 	# object is linked into it. (The id is not looked for in the programs themselves: an
 	# optimizing compiler may build the string from immediate values instead of keeping it whole.)
 	IF(GIT)
 		FOREACH(_program GStarter)
-			SET(_stamp "${ROOT}/quickstart/${_program}-GemProgramStamp.cpp")
+			SET(_stamp "${ROOT}/project-template/${_program}-GemProgramStamp.cpp")
 			FILE(READ "${_stamp}" _stamp_source)
 			FILE(GLOB_RECURSE _stamp_object
-				"${ROOT}/quickstart/CMakeFiles/${_program}.dir/*${_program}-GemProgramStamp.cpp.o")
+				"${ROOT}/project-template/CMakeFiles/${_program}.dir/*${_program}-GemProgramStamp.cpp.o")
 			IF(NOT _stamp_source MATCHES "setProgramIdentity\\(\"${_qs_commit}\"\\)" OR NOT _stamp_object)
 				MESSAGE(FATAL_ERROR "${_program} does not carry the commit ${_qs_commit} of the "
-					"quickstart's tree (GEM_STAMP_PROGRAM): its stamp\n${_stamp_source}\n"
+					"project template's tree (GEM_STAMP_PROGRAM): its stamp\n${_stamp_source}\n"
 					"its object: \"${_stamp_object}\"")
 			ENDIF()
 		ENDFOREACH()
 	ENDIF()
 	# The user's own install keeps the run path with CMAKE_INSTALL_RPATH_USE_LINK_PATH (INSTALL).
-	gip_run("install the quickstart" "${ROOT}/quickstart-install.log"
-		"${CMAKE_COMMAND}" --install "${ROOT}/quickstart")
+	gip_run("install the project template" "${ROOT}/project-template-install.log"
+		"${CMAKE_COMMAND}" --install "${ROOT}/project-template")
 	# From a directory of its own: started in the build tree, it would read the ./config found there.
-	FILE(MAKE_DIRECTORY "${ROOT}/quickstart-help-run")
-	gip_run("run the installed GStarter without LD_LIBRARY_PATH" "${ROOT}/quickstart-run.log"
-		"${CMAKE_COMMAND}" -E chdir "${ROOT}/quickstart-help-run"
+	FILE(MAKE_DIRECTORY "${ROOT}/project-template-help-run")
+	gip_run("run the installed GStarter without LD_LIBRARY_PATH" "${ROOT}/project-template-run.log"
+		"${CMAKE_COMMAND}" -E chdir "${ROOT}/project-template-help-run"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
-		"${ROOT}/quickstart-installed/bin/GStarter" --help)
-	# The quickstart's module, run by the installed generic optimizer from a directory of its own
-	# (it writes ./config there), for two iterations, with the adaption file the quickstart ships.
-	SET(_qs_run "${ROOT}/quickstart-module-run")
+		"${ROOT}/project-template-installed/bin/GStarter" --help)
+	# The project template's module, run by the installed generic optimizer from a directory of its own
+	# (it writes ./config there), for two iterations, with the adaption file the project template ships.
+	SET(_qs_run "${ROOT}/project-template-module-run")
 	FILE(WRITE "${_qs_run}/config/GEvolutionaryAlgorithm.json" "{ \"max_iterations\": { \"value\": 2 } }\n")
-	gip_run("run the quickstart's module with the installed geneva-optimize" "${ROOT}/quickstart-module.log"
+	gip_run("run the project template's module with the installed geneva-optimize" "${ROOT}/project-template-module.log"
 		"${CMAKE_COMMAND}" -E chdir "${_qs_run}"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
 		"${GIP_PREFIX}/${BINDIR}/geneva-optimize"
-		--individual "${ROOT}/quickstart-installed/lib/libGStarterIndividual.so"
+		--individual "${ROOT}/project-template-installed/lib/libGStarterIndividual.so"
 		-a "ea(adaption=${_qs_src}/GStarterAdaption.json)")
-	FILE(READ "${ROOT}/quickstart-module.log" _out)
-	FILE(READ "${ROOT}/quickstart-module.log.err" _err)
+	FILE(READ "${ROOT}/project-template-module.log" _out)
+	FILE(READ "${ROOT}/project-template-module.log.err" _err)
 	STRING(APPEND _out "${_err}")
 	IF(NOT _out MATCHES "the adaption configuration comes from the adaption file")
-		MESSAGE(FATAL_ERROR "The quickstart's run did not take its adaption file:\n${_out}")
+		MESSAGE(FATAL_ERROR "The project template's run did not take its adaption file:\n${_out}")
 	ENDIF()
 ENDFUNCTION()
 
@@ -426,6 +435,38 @@ FUNCTION(gip_lane_mpi_probe)
 		"${CMAKE_COMMAND}" --build "${ROOT}/mpi-probe" -j ${JOBS})
 	gip_run("run the MPI module probe without LD_LIBRARY_PATH" "${ROOT}/mpi-probe-run.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/mpi-probe/GenevaMpiModuleProbe")
+ENDFUNCTION()
+
+# 4b. The delay probe: GDelayIndividual from the installation, two iterations with the local
+#     consumer and, with the MPI consumer, in an MPI job of three processes.
+FUNCTION(gip_lane_delay_probe)
+	gip_common_args(_args)
+	gip_run("configure the delay probe" "${ROOT}/delay-probe-cmake.log"
+		"${CMAKE_COMMAND}" -S "${SOURCE_DIR}/libs/geneva/tests/OutOfTree/DelayProbe"
+		-B "${ROOT}/delay-probe" ${_args})
+	gip_no_warnings("configure the delay probe" "${ROOT}/delay-probe-cmake.log")
+	gip_run("build the delay probe" "${ROOT}/delay-probe-build.log"
+		"${CMAKE_COMMAND}" --build "${ROOT}/delay-probe" -j ${JOBS})
+	# From a directory of its own: a run writes ./config where it starts.
+	FILE(MAKE_DIRECTORY "${ROOT}/delay-probe-run")
+	SET(_probe "${ROOT}/delay-probe/GenevaDelayProbe")
+	gip_run("run the delay probe with the local consumer" "${ROOT}/delay-probe-run.log"
+		"${CMAKE_COMMAND}" -E chdir "${ROOT}/delay-probe-run"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${_probe}")
+	FILE(READ "${ROOT}/delay-probe-run.log" _out)
+	IF(NOT _out MATCHES "GenevaDelayProbe: 2 iterations")
+		MESSAGE(FATAL_ERROR "The delay probe did not run two iterations:\n${_out}")
+	ENDIF()
+	IF(WITH_MPI)
+		gip_run("run the delay probe in an MPI job" "${ROOT}/delay-probe-mpi.log"
+			"${CMAKE_COMMAND}" -E chdir "${ROOT}/delay-probe-run"
+			"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+			"${MPIEXEC_EXECUTABLE}" ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS} "${_probe}" -c mpi)
+		FILE(READ "${ROOT}/delay-probe-mpi.log" _out)
+		IF(NOT _out MATCHES "GenevaDelayProbe: 2 iterations")
+			MESSAGE(FATAL_ERROR "The delay probe did not run two iterations in the MPI job:\n${_out}")
+		ENDIF()
+	ENDIF()
 ENDFUNCTION()
 
 # 5. What the installation has: GENEVA_MPI and GENEVA_GPU, from the config package, must say
@@ -490,14 +531,16 @@ IF(DEFINED LANE)
 	gip_layout_dirs()
 	IF(LANE STREQUAL "ldd")
 		gip_lane_ldd()
-	ELSEIF(LANE STREQUAL "quickstart")
-		gip_lane_quickstart()
+	ELSEIF(LANE STREQUAL "project-template")
+		gip_lane_project_template()
 	ELSEIF(LANE STREQUAL "programs")
 		gip_lane_programs()
 	ELSEIF(LANE STREQUAL "handlinked")
 		gip_lane_handlinked()
 	ELSEIF(LANE STREQUAL "mpi-probe")
 		gip_lane_mpi_probe()
+	ELSEIF(LANE STREQUAL "delay-probe")
+		gip_lane_delay_probe()
 	ELSEIF(LANE STREQUAL "flags")
 		gip_lane_flags()
 	ELSE()
@@ -550,7 +593,7 @@ IF(LAYOUT STREQUAL "absolute")
 	# What the lanes check is this build's, without MPI or the GPU consumer.
 	SET(WITH_MPI OFF)
 	SET(WITH_GPU FALSE)
-	SET(_lanes ldd quickstart programs handlinked)
+	SET(_lanes ldd project-template programs handlinked)
 ELSE()
 	# 1. Install.
 	EXECUTE_PROCESS(
@@ -566,7 +609,7 @@ ELSE()
 
 	# 2. Move.
 	FILE(RENAME "${ROOT}/installed" "${GIP_PREFIX}")
-	SET(_lanes ldd quickstart programs handlinked flags)
+	SET(_lanes ldd project-template programs handlinked flags delay-probe)
 	IF(WITH_MPI)
 		LIST(APPEND _lanes mpi-probe)
 	ENDIF()
@@ -584,7 +627,7 @@ ENDIF()
 # The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
+		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_GPU HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

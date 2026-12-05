@@ -99,7 +99,7 @@ ships Clang 21 and 24.04 GCC 13.
 `--quick` expands to OS x compiler x {Debug, Release}, i.e. **both Debug and
 Release are built for every supported compiler on every guest OS** (4 base
 cells: 1 OS x 2 compilers x 2 build types). Every cell installs Geneva, builds
-the quickstart out of the tree against the installation, and runs the threaded,
+the project template out of the tree against the installation, and runs the threaded,
 websocket and MQTT consumers. `--full` adds per compiler: the RelWithDebInfo build
 type, a minimal (all-options-off) build, the `full` cell
 (Release with benchmarks and MPI: the MPI consumer under `mpirun` and the
@@ -176,7 +176,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `benchmark/list`, `benchmark/<entry>` | SHORT, cells with benchmarks | every XL ctest entry labelled `benchmark` starts as ctest starts it (command, directory, environment from `ctest --show-only=json-v1`) and ends with success or is stopped after 60 s; an entry whose fixture setup did not run to the end is not started, as in ctest |
 | `install/make-install` | SHORT | `make install` puts the headers, the libraries and `GenevaConfig.cmake` into the prefix |
 | `install/ldd` | SHORT | every installed library resolves all its dependencies without `LD_LIBRARY_PATH` |
-| `outoftree/quickstart` | SHORT | the quickstart, configured on its own with `find_package(Geneva)` against the installation, builds whole, passes its own unit test (its ctest) and runs |
+| `outoftree/project-template` | SHORT | the project template, configured on its own with `find_package(Geneva)` against the installation, builds whole, passes its own unit test (its ctest) and runs |
 | `outoftree/mpi-module` | SHORT, MPI cells | a program built against the installation loads the installed MPI consumer module |
 
 ---

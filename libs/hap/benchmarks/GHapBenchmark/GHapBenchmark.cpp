@@ -76,19 +76,14 @@ enum class Mode {
     BI_NORMAL
 };
 
-} // namespace
-
-namespace Gem::Common {
-template <>
-inline constexpr auto enum_names_v<Mode> = std::to_array<std::pair<Mode, std::string_view>>(
-    {{Mode::RAW, "raw"},
-     {Mode::UNIFORM, "uniform_real"},
-     {Mode::NORMAL, "normal"},
-     {Mode::BI_NORMAL, "bi_normal"}}
-);
-} /* namespace Gem::Common */
-
-namespace {
+constexpr auto gem_enum_names(Mode) {
+    return std::to_array<std::pair<Mode, std::string_view>>(
+        {{Mode::RAW, "raw"},
+         {Mode::UNIFORM, "uniform_real"},
+         {Mode::NORMAL, "normal"},
+         {Mode::BI_NORMAL, "bi_normal"}}
+    );
+}
 
 // Sustained throughput: nProxies threads, each with its own proxy, draw
 // total/nProxies values via the chosen mode. Returns numbers/second.

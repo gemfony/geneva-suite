@@ -78,7 +78,7 @@ struct BenchmarkConfig {
     std::string function_name{"PARABOLA"}; ///< GFunctionIndividual demo function name
     std::uint32_t n_dimensions{10};        ///< Parameter dimension
     std::size_t n_runs{30};                ///< Runs per algorithm entry
-    std::string individual_config_file{Individuals::GFUNCTIONINDIVIDUALCONFIGFILE};
+    std::string individual_config_file{Individuals::GFunctionIndividualFactory().configFile()};
     std::size_t batch_size{0};              ///< 0 = flush by timeout
     std::uint32_t flush_timeout_ms{50};     ///< Flush timeout in ms (batch_size==0)
     std::string output_dir{"."};            ///< Directory for output CSV files

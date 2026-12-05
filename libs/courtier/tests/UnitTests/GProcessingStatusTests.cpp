@@ -219,7 +219,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The names of courtier's enums (enum_names_v): every name is pinned, as logs and messages quote
+// The names of courtier's enums (gem_enum_names()): every name is pinned, as logs and messages quote
 // them, and each name leads back to its value.
 TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]") {
     using Gem::Common::Testing::checkEnumNames;
@@ -268,6 +268,15 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     std::ostringstream status;
     status << processingStatus::EXCEPTION_CAUGHT;
     CHECK(status.str() == "processingStatus::EXCEPTION_CAUGHT");
+    // A status is read as its number; a number that is no status fails the stream (guards against
+    // a number outside the table becoming a status that does not exist)
+    std::istringstream known("2");
+    auto read = processingStatus::UNPROCESSED;
+    CHECK(static_cast<bool>(known >> read));
+    CHECK(read == processingStatus::PROCESSED);
+    std::istringstream unknown("9");
+    CHECK_FALSE(static_cast<bool>(unknown >> read));
+    CHECK(read == processingStatus::PROCESSED);
     const StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
     CHECK(c.getProcessingStatusAsStr() == "DO_PROCESS");
 }

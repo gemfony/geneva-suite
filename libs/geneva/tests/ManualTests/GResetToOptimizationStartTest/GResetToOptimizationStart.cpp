@@ -53,47 +53,45 @@ const std::size_t NRESETS = 3; // The number of resets performed for each algori
  * parsing ability to retrieve algorithms.
  */
 int main(int argc, char **argv) {
-    return runOptimization(
-        argc,
-        argv,
-        {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
-            //---------------------------------------------------------------------------
-            // Create a factory for GFunctionIndividual objects and perform
-            // any necessary initial work.
-            auto const gfif_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-            );
+    return runOptimization(argc, argv, {.optimize = [&](GOptimizer &go) -> int {
+                               //---------------------------------------------------------------------------
+                               // Create a factory for GFunctionIndividual objects and perform
+                               // any necessary initial work.
+                               auto const gfif_ptr =
+                                   std::make_shared<Individuals::GFunctionIndividualFactory>();
 
-            // Check that algorithms were indeed registered and fix, if this was not the case.
-            if(go.getNAlgorithms() == 0) {
-                GEM_LOGGER << "In GResetToOptimizationStart:" << '\n'
-                           << "No algorithms were registered." << '\n'
-                           << "We will add an Evolutionary Algorithm" << '\n'
-                           << GEM_LOGGING;
+                               // Check that algorithms were indeed registered and fix, if this was not the case.
+                               if(go.getNAlgorithms() == 0) {
+                                   GEM_LOGGER << "In GResetToOptimizationStart:" << '\n'
+                                              << "No algorithms were registered." << '\n'
+                                              << "We will add an Evolutionary Algorithm" << '\n'
+                                              << GEM_LOGGING;
 
-                go.addAlgorithm("ea");
-            }
+                                   go.addAlgorithm("ea");
+                               }
 
-            // Retrieve the registered algorithms
-            auto const algorithms_cnt = go.getRegisteredAlgorithms();
+                               // Retrieve the registered algorithms
+                               auto const algorithms_cnt = go.getRegisteredAlgorithms();
 
-            std::cout << "Got algorithms_cnt of size " << algorithms_cnt.size() << '\n';
+                               std::cout << "Got algorithms_cnt of size " << algorithms_cnt.size()
+                                         << '\n';
 
-            for(auto const &alg_ptr : algorithms_cnt) {
-                for(std::size_t reset_counter = 0; reset_counter < NRESETS; reset_counter++) {
-                    auto ind = gfif_ptr->get_as<Individuals::GFunctionIndividual>();
-                    alg_ptr->push_back(ind->clone());
-                    alg_ptr->optimize();
+                               for(auto const &alg_ptr : algorithms_cnt) {
+                                   for(std::size_t reset_counter = 0; reset_counter < NRESETS;
+                                       reset_counter++) {
+                                       auto ind =
+                                           gfif_ptr->get_as<Individuals::GFunctionIndividual>();
+                                       alg_ptr->push_back(ind->clone());
+                                       alg_ptr->optimize();
 
-                    if(reset_counter < NRESETS) {
-                        alg_ptr->resetToOptimizationStart();
-                        std::cout << "Algorithm was reset" << '\n';
-                    }
-                }
-            }
+                                       if(reset_counter < NRESETS) {
+                                           alg_ptr->resetToOptimizationStart();
+                                           std::cout << "Algorithm was reset" << '\n';
+                                       }
+                                   }
+                               }
 
-            std::cout << "Done ..." << '\n';
-            return 0;
-        }}
-    );
+                               std::cout << "Done ..." << '\n';
+                               return 0;
+                           }});
 }

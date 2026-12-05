@@ -129,20 +129,21 @@ enum class randomSource : Gem::Common::ENUMBASETYPE {
         3 ///< numbers are read in place from N rotating, bulk-filled pools (benign-race; relies on aligned-64-bit atomicity; a number can be handed out twice)
 };
 
+/** @brief The names of the random sources (see gem_enum_names() in GCommonEnums.hpp) */
+constexpr auto gem_enum_names(randomSource) {
+    return std::to_array<std::pair<randomSource, std::string_view>>(
+        {{randomSource::QUEUE, "QUEUE"},
+         {randomSource::LOCAL, "LOCAL"},
+         {randomSource::STAGED, "STAGED"},
+         {randomSource::QUARANTINE, "QUARANTINE"}}
+    );
+}
+
 /******************************************************************************/
-// Re-export the shared numeric enum stream operators (see numeric_enum_values_v in
-// GCommonEnums.hpp) into Gem::Hap, so that argument-dependent lookup finds them
-// for the enums above.
+// Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into Gem::Hap, so
+// that argument-dependent lookup finds them for the enums above.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
 } /* namespace Gem::Hap */
-
-/******************************************************************************/
-/** @brief randomSource streams as its underlying numeric value (see numeric_enum_values_v) */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Hap::randomSource> =
-    numeric_enum_range<Gem::Hap::randomSource::QUEUE, Gem::Hap::randomSource::QUARANTINE>();
-} /* namespace Gem::Common */

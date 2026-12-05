@@ -37,7 +37,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommandLineParser.hpp" // the options without a default
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
@@ -56,6 +57,26 @@ constexpr char POST_OPTIMIZER_CONFIG_FILE[] = "./config/GPostEvolutionaryAlgorit
 struct ProgramOptions {
     std::optional<std::string> monitor_timings; ///< --monitor_timings
     bool use_post_processor = false;            ///< --use_post_processor
+
+    /** @brief The options, in the launcher's command line and help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "monitor_timings",
+                &ProgramOptions::monitor_timings,
+                "Records the times of all processing steps into the stream of this name (files "
+                "<name>.csv and <name>.C in the record directory)"
+            )
+                .implicitValue("processing_times"),
+            setting(
+                "use_post_processor",
+                &ProgramOptions::use_post_processor,
+                "Whether or not to post-process individuals (using evolutionary algorithms in this "
+                "example)"
+            )
+        );
+    }
 };
 
 /**
@@ -83,24 +104,20 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     //---------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
     //---------------------------------------------------------------------------
     // Register a post-processor, if this was requested by the user
     // clang-format off
     //! [results-postprocessor]
     if(use_post_processor) {
-        auto const ea_post_optimizer_ptr = std::make_shared<GEvolutionaryAlgorithmPostOptimizer>(
-                POST_OPTIMIZER_CONFIG_FILE
-            );
+        GEvolutionaryAlgorithmPostOptimizer ea_post_optimizer(POST_OPTIMIZER_CONFIG_FILE);
 
         // Make sure only evolutionary algorithms may perform postprocessing
-        ea_post_optimizer_ptr->allowPostProcessingFor("ea");
+        ea_post_optimizer.allowPostProcessingFor("ea");
 
-        // Make the post-processor known to the factory
-        gfi_ptr->registerPostProcessor(ea_post_optimizer_ptr);
+        // Make the post-processor known to the factory (it clones it into each individual)
+        gfi_ptr->registerPostProcessor(ea_post_optimizer);
     }
     //! [results-postprocessor]
     // clang-format on
@@ -155,28 +172,13 @@ int main(int argc, char **argv) {
     // The program's own options, in the launcher's command line and help text
     ProgramOptions options;
     auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
-        gpb.registerCLParameter(
-            "monitor_timings",
-            options.monitor_timings,
-            "Records the times of all processing steps into the stream of this name (files "
-            "<name>.csv and <name>.C in the record directory)",
-            std::string("processing_times")
-        );
-        gpb.registerCLParameter<bool>(
-            "use_post_processor",
-            options.use_post_processor,
-            false,
-            "Whether or not to post-process individuals (using evolutionary algorithms in this "
-            "example)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
+        Gem::Common::registerCLSettings(gpb, options);
     };
 
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options,
-         .produce = [&](GOptimizer &go, const auto &) { return optimize(go, options); }}
+        {.user_options = user_options,
+         .optimize = [&](GOptimizer &go) { return optimize(go, options); }}
     );
 }

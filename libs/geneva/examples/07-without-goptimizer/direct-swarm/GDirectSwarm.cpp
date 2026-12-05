@@ -51,9 +51,11 @@
 // Boost header files go here
 
 // Geneva header files go here
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -72,177 +74,119 @@ using namespace Gem::Hap;
 using namespace Gem::Common;
 
 /******************************************************************************/
+/** The program's own options */
+struct ProgramOptions {
+    consumerType c_type = consumerType::MULTITHREADED;
+    bool client_mode = false;
+    std::string ip = "localhost";
+    unsigned short port = 10000;
+    Gem::Common::serializationMode ser_mode = Gem::Common::serializationMode::GEM_BINARY;
+    std::size_t n_neighborhoods = 5;
+    std::size_t n_neighborhood_members = 20;
+    double c_personal = 2.;
+    double c_neighborhood = 2.;
+    double c_global = 1.;
+    double c_velocity = 0.4;
+    updateRule ur = DEFAULTUPDATERULE;
+    bool all_random_init = true;
+    std::uint16_t n_producer_threads = 10;
+    std::uint16_t n_evaluation_threads = 4;
+    std::uint32_t max_iterations = 200;
+    std::uint32_t report_iteration = 1;
+    long max_minutes = 10;
 
-const consumerType DEFAULTCONSUMERTYPE = consumerType::MULTITHREADED;
-const unsigned short DEFAULTPORT = 10000;
-const std::string DEFAULTIP = "localhost";
-const std::uint16_t DEFAULTNPRODUCERTHREADS = 10;
-const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::serializationMode::GEM_BINARY;
-const std::uint16_t DEFAULTNEVALUATIONTHREADS = 4;
-const std::uint32_t DEFAULTMAXITERATIONS = 200;
-const std::uint32_t DEFAULTREPORTITERATION = 1;
-const long DEFAULTMAXMINUTES = 10;
-const std::size_t DEFAULTNNEIGHBORHOODSAP = 5;
-const std::size_t DEFAULTNNEIGHBORHOODMEMBERSAP = 20;
-const double DEFAULTCPERSONALAP = 2.;
-const double DEFAULTCNEIGHBORHOODAP = 2.;
-const double DEFAULTCGLOBALAP = 1.;
-const double DEFAULTCVELOCITYAP = 0.4;
-const bool DEFAULTALLRANDOMINIT = true;
+    /** @brief The options, on the command line and in its help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting("consumer_type", &ProgramOptions::c_type, "The type of consumer to use"),
+            setting(
+                "client",
+                &ProgramOptions::client_mode,
+                "Whether to run networked execution in server or client mode."
+            ),
+            setting("ip", &ProgramOptions::ip, "The ip of the server"),
+            setting("port", &ProgramOptions::port, "The port on the server"),
+            setting("serialization_mode", &ProgramOptions::ser_mode, "Specifies the serialization"),
+            setting(
+                "n_neighborhoods",
+                &ProgramOptions::n_neighborhoods,
+                "The number of neighborhoods in the population"
+            ),
+            setting(
+                "n_neighborhood_members",
+                &ProgramOptions::n_neighborhood_members,
+                "The default number of members in each neighborhood"
+            ),
+            setting(
+                "c_personal",
+                &ProgramOptions::c_personal,
+                "A constant to be multiplied with the personal direction vector"
+            ),
+            setting(
+                "c_neighborhood",
+                &ProgramOptions::c_neighborhood,
+                "A constant to be multiplied with the neighborhood direction vector"
+            ),
+            setting(
+                "c_global",
+                &ProgramOptions::c_global,
+                "A constant to be multiplied with the global direction vector"
+            ),
+            setting(
+                "c_velocity",
+                &ProgramOptions::c_velocity,
+                "A constant to be multiplied with the old velocity vector"
+            ),
+            setting("update_rule", &ProgramOptions::ur, "The update rule of the swarm"),
+            setting(
+                "all_random_init",
+                &ProgramOptions::all_random_init,
+                "If set, all individuals will be initialized randomly. If 0, all individuals "
+                "in one neighborhood will have the same start value"
+            ),
+            setting(
+                "n_producer_threads",
+                &ProgramOptions::n_producer_threads,
+                "The amount of random number producer threads"
+            ),
+            setting(
+                "n_evaluation_threads",
+                &ProgramOptions::n_evaluation_threads,
+                "The amount of threads processing individuals simultaneously in multi-threaded mode"
+            ),
+            setting(
+                "max_iterations",
+                &ProgramOptions::max_iterations,
+                "Maximum number of iterations in the optimization"
+            ),
+            setting(
+                "report_interval",
+                &ProgramOptions::report_iteration,
+                "The number of iterations after which information should be emitted in the "
+                "population"
+            ),
+            setting(
+                "max_minutes",
+                &ProgramOptions::max_minutes,
+                "The maximum number of minutes the optimization of the population should run"
+            )
+        );
+    }
+};
 
 /******************************************************************************/
 /**
  * Parses the command line
+ *
+ * @param argc The number of arguments
+ * @param argv The arguments
+ * @param options Where the values of the options go
+ * @return false if the help was requested (do not continue)
  */
-// NOLINTNEXTLINE(readability-function-size) -- one coherent config-registration block: every GDirectSwarm CLI option is registered here in sequence
-bool parseCommandLine(
-    int argc,
-    char **argv,
-    consumerType &c_type,
-    bool &client_mode,
-    std::string &ip,
-    unsigned short &port,
-    Gem::Common::serializationMode &ser_mode,
-    std::size_t &n_neighborhoods,
-    std::size_t &n_neighborhood_members,
-    double &c_personal,
-    double &c_neighborhood,
-    double &c_global,
-    double &c_velocity,
-    updateRule &ur,
-    bool &all_random_init,
-    std::uint16_t &n_producer_threads,
-    std::uint16_t &n_evaluation_threads,
-    std::uint32_t &max_iterations,
-    long &max_minutes,
-    std::uint32_t &report_iteration
-) {
-    // Create the parser builder
+bool parseCommandLine(int argc, char **argv, ProgramOptions &options) {
     Gem::Common::GParserBuilder gpb;
-
-    gpb.registerCLParameter<consumerType>(
-        "consumer_type",
-        c_type,
-        DEFAULTCONSUMERTYPE,
-        "The type of consumer to use"
-    );
-
-    gpb.registerCLParameter<bool>(
-        "client,c",
-        client_mode,
-        false // Use server mode, if no client option is specified
-        ,
-        "Whether to run networked execution in server or client mode.",
-        GCL_IMPLICIT_ALLOWED // Permit implicit values, so that we can say --server instead of --server=true
-        ,
-        true // Use client mode, of only -c or --client was specified
-    );
-
-    gpb.registerCLParameter<std::string>(std::string("ip"), ip, DEFAULTIP, "The ip of the server");
-
-    gpb.registerCLParameter<unsigned short>("port", port, DEFAULTPORT, "The port on the server");
-
-    gpb.registerCLParameter<Gem::Common::serializationMode>(
-        "serialization_mode",
-        ser_mode,
-        DEFAULTSERMODE,
-        "Specifies the serialization"
-    );
-
-    gpb.registerCLParameter<std::size_t>(
-        "n_neighborhoods",
-        n_neighborhoods,
-        DEFAULTNNEIGHBORHOODSAP,
-        "The number of neighborhoods in the population"
-    );
-
-    gpb.registerCLParameter<std::size_t>(
-        "n_neighborhood_members",
-        n_neighborhood_members,
-        DEFAULTNNEIGHBORHOODMEMBERSAP,
-        "The default number of members in each neighborhood"
-    );
-
-    gpb.registerCLParameter<double>(
-        "c_personal",
-        c_personal,
-        DEFAULTCPERSONALAP,
-        "A constant to be multiplied with the personal direction vector"
-    );
-
-    gpb.registerCLParameter<double>(
-        "c_neighborhood",
-        c_neighborhood,
-        DEFAULTCNEIGHBORHOODAP,
-        "A constant to be multiplied with the neighborhood direction vector"
-    );
-
-    gpb.registerCLParameter<double>(
-        "c_global",
-        c_global,
-        DEFAULTCGLOBALAP,
-        "A constant to be multiplied with the global direction vector"
-    );
-
-    gpb.registerCLParameter<double>(
-        "c_velocity",
-        c_velocity,
-        DEFAULTCVELOCITYAP,
-        "A constant to be multiplied with the old velocity vector"
-    );
-
-    gpb.registerCLParameter<updateRule>(
-        "update_rule",
-        ur,
-        DEFAULTUPDATERULE,
-        "The update rule of the swarm"
-    );
-
-    gpb.registerCLParameter<bool>(
-        "all_random_init",
-        all_random_init,
-        DEFAULTALLRANDOMINIT,
-        "If set, all individuals will be initialized randomly. If 0, all individuals in one "
-        "neighborhood will have the same start value",
-        GCL_IMPLICIT_ALLOWED // Permit implicit values, so that we can say --server instead of --server=true
-        ,
-        true // Always randomly initialize if set
-    );
-
-    gpb.registerCLParameter<std::uint16_t>(
-        "n_producer_threads",
-        n_producer_threads,
-        DEFAULTNPRODUCERTHREADS,
-        "The amount of random number producer threads"
-    );
-
-    gpb.registerCLParameter<std::uint16_t>(
-        "n_evaluation_threads",
-        n_evaluation_threads,
-        DEFAULTNEVALUATIONTHREADS,
-        "The amount of threads processing individuals simultaneously in multi-threaded mode"
-    );
-
-    gpb.registerCLParameter<std::uint32_t>(
-        "max_iterations",
-        max_iterations,
-        DEFAULTMAXITERATIONS,
-        "Maximum number of iterations in the optimization"
-    );
-
-    gpb.registerCLParameter<std::uint32_t>(
-        "report_interval",
-        report_iteration,
-        DEFAULTREPORTITERATION,
-        "The number of iterations after which information should be emitted in the population"
-    );
-
-    gpb.registerCLParameter<long>(
-        "max_minutes",
-        max_minutes,
-        DEFAULTMAXMINUTES,
-        "The maximum number of minutes the optimization of the population should run"
-    );
+    Gem::Common::registerCLSettings(gpb, options);
 
     // Parse the command line; false (do not continue) if the help flag was given. The parser
     // will emit an appropriate help message by itself
@@ -256,24 +200,7 @@ bool parseCommandLine(
 // NOLINTNEXTLINE(readability-function-size) -- single example main: CLI parsing, GOptimizer setup and the optimization run all belong to one driver
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
-    consumerType c_type = DEFAULTCONSUMERTYPE;
-    bool client_mode = false;
-    std::string ip;
-    unsigned short port = 0;
-    std::uint16_t n_producer_threads = 0;
-    std::uint16_t n_evaluation_threads = 0;
-    std::uint32_t max_iterations = 0;
-    long max_minutes = 0;
-    std::uint32_t report_iteration = 0;
-    Gem::Common::serializationMode ser_mode = DEFAULTSERMODE;
-    std::size_t n_neighborhoods = 0;
-    std::size_t n_neighborhood_members = 0;
-    double c_personal = NAN;
-    double c_neighborhood = NAN;
-    double c_global = NAN;
-    double c_velocity = NAN;
-    updateRule ur = DEFAULTUPDATERULE;
-    bool all_random_init = false;
+    ProgramOptions options;
 
     /****************************************************************************/
     // Initialization of Geneva
@@ -286,7 +213,7 @@ int main(int argc, char **argv) {
     // one individual (with GParserBuilder in update-in-place mode) creates/rewrites it canonically.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -294,47 +221,26 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     // Retrieve all necessary configuration data from the command line
 
-    if(!parseCommandLine(
-           argc,
-           argv,
-           c_type,
-           client_mode,
-           ip,
-           port,
-           ser_mode,
-           n_neighborhoods,
-           n_neighborhood_members,
-           c_personal,
-           c_neighborhood,
-           c_global,
-           c_velocity,
-           ur,
-           all_random_init,
-           n_producer_threads,
-           n_evaluation_threads,
-           max_iterations,
-           max_minutes,
-           report_iteration
-       )) {
+    if(!parseCommandLine(argc, argv, options)) {
         return 1;
     }
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(n_producer_threads);
+    randomFactory()->setNProducerThreads(options.n_producer_threads);
 
     /****************************************************************************/
     // If this is a client in networked mode, we can just start the listener and
     // return when it has finished
-    if(client_mode && c_type == consumerType::NETWORKED) {
+    if(options.client_mode && options.c_type == consumerType::NETWORKED) {
         // Build the networked client through courtier's function, from Geneva's consumer module.
         // The configuration struct names the consumer and drives both this client and the server
         // below.
         auto const client = buildConsumerClient<Genome::GGenome>(
             GWebsocketConsumerConfig{
-                .ip = ip,
-                .port = port,
-                .serializationMode = ser_mode,
+                .ip = options.ip,
+                .port = options.port,
+                .serializationMode = options.ser_mode,
             },
             consumerModules()
         );
@@ -351,13 +257,13 @@ int main(int argc, char **argv) {
     //! [swarm-direct-setup#1]
     // This smart pointer will hold the different population types
     auto const pop_ptr = std::make_shared<OA::GSwarmAlgorithm>();
-    pop_ptr->settings().n_neighborhoods = n_neighborhoods;
-    pop_ptr->settings().n_neighborhood_members = n_neighborhood_members;
+    pop_ptr->settings().n_neighborhoods = options.n_neighborhoods;
+    pop_ptr->settings().n_neighborhood_members = options.n_neighborhood_members;
     //! [swarm-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the requested consumer type.
     // The algorithm submits through it automatically.
-    switch(c_type) {
+    switch(options.c_type) {
     //---------------------------------------------------------------------------
     case consumerType::SERIAL: // Serial (single-threaded) execution
         buildConsumer<Genome::GGenome>(GStdThreadConsumerConfig{.nThreads = 1}, consumerModules());
@@ -366,7 +272,9 @@ int main(int argc, char **argv) {
         //---------------------------------------------------------------------------
     case consumerType::MULTITHREADED: // Multi-threaded local execution
         buildConsumer<Genome::GGenome>(
-            GStdThreadConsumerConfig{.nThreads = static_cast<unsigned int>(n_evaluation_threads)},
+            GStdThreadConsumerConfig{
+                .nThreads = static_cast<unsigned int>(options.n_evaluation_threads)
+            },
             consumerModules()
         );
         break;
@@ -376,7 +284,7 @@ int main(int argc, char **argv) {
         // Build a courtier websocket server via the shared factory; the clients started above
         // connect.
         buildConsumer<Genome::GGenome>(
-            GWebsocketConsumerConfig{.port = port, .serializationMode = ser_mode},
+            GWebsocketConsumerConfig{.port = options.port, .serializationMode = options.ser_mode},
             consumerModules()
         );
         break;
@@ -387,25 +295,25 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     // Create a factory for GFunctionIndividual objects. It performs
     // all necessary initial work related to the individual (i.e. the optimization problem)
-    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+    Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals
     std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
 
     // Create initial individuals for the population
-    if(all_random_init) { // Random initialization of all individuals in the population
+    if(options.all_random_init) { // Random initialization of all individuals in the population
         for(std::size_t p = 0; p < pop_ptr->configuredPopulationSize(); p++) {
             parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
         }
     }
     else { // Individuals of the same neighborhood start from the same location
-        for(std::size_t n = 0; n < n_neighborhoods; n++) {
+        for(std::size_t n = 0; n < options.n_neighborhoods; n++) {
             // Initialize the first individual of the neighborhood
             std::shared_ptr<Individuals::GFunctionIndividual> const function_individual_ptr =
                 gfi.get_as<Individuals::GFunctionIndividual>();
 
             // Now add the required number of clones to the neighborhood
-            for(std::size_t p = 1; p < n_neighborhood_members; p++) {
+            for(std::size_t p = 1; p < options.n_neighborhood_members; p++) {
                 parent_individuals.push_back(
                     function_individual_ptr->clone<Individuals::GFunctionIndividual>()
                 );
@@ -425,14 +333,15 @@ int main(int argc, char **argv) {
 
     //! [swarm-direct-setup#2]
     // Specify some general population settings
-    pop_ptr->settings().max_iterations = max_iterations;
-    pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(max_minutes)};
-    pop_ptr->settings().report_interval = report_iteration;
-    pop_ptr->settings().c_personal = c_personal;
-    pop_ptr->settings().c_global = c_global;
-    pop_ptr->settings().c_neighborhood = c_neighborhood;
-    pop_ptr->settings().c_velocity = c_velocity;
-    pop_ptr->settings().update_rule = ur;
+    pop_ptr->settings().max_iterations = options.max_iterations;
+    pop_ptr->settings().max_duration =
+        Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
+    pop_ptr->settings().report_interval = options.report_iteration;
+    pop_ptr->settings().c_personal = options.c_personal;
+    pop_ptr->settings().c_global = options.c_global;
+    pop_ptr->settings().c_neighborhood = options.c_neighborhood;
+    pop_ptr->settings().c_velocity = options.c_velocity;
+    pop_ptr->settings().update_rule = options.ur;
     //! [swarm-direct-setup#2]
 
     //! [swarm-direct-setup#3]

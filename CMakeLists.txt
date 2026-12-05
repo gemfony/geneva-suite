@@ -765,13 +765,13 @@ INSTALL(
 
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
-# directory, the installation is moved, and the quickstart, the MPI module probe and small
+# directory, the installation is moved, and the project template, the MPI module probe, the delay probe and small
 # projects that use find_package(Geneva) are built against the moved installation, at the same time, and
 # run, without LD_LIBRARY_PATH (CMakeModules/CheckInstalledPackage.cmake says how). Not registered in a
 # sanitizer build: a program built without -fsanitize cannot run against instrumented libraries.
 IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
-		# git makes the quickstart's copy a work tree of its own, whose commit its programs carry
+		# git makes the project template's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
 		SET(_gem_installed_probe_args
 			-DBUILD_DIR=${CMAKE_BINARY_DIR}
@@ -782,14 +782,19 @@ IF (GEM_BUILD_TESTS)
 			-DBOOST_DIR=${Boost_DIR}
 			-DCATCH2_DIR=${Catch2_DIR}
 			-DWITH_MPI=${GEM_MPI_CONSUMER_ENABLED}
+			-DMPIEXEC_EXECUTABLE=${MPIEXEC_EXECUTABLE}
+			-DMPIEXEC_NUMPROC_FLAG=${MPIEXEC_NUMPROC_FLAG}
+			-DMPIEXEC_PREFLAGS=${MPIEXEC_PREFLAGS}
 			-DWITH_GPU=${GEM_INSTALLED_WITH_GPU}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
 			-DJOBS=4
 			-DBINDIR=${CMAKE_INSTALL_BINDIR}
 			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
-		ADD_TEST(
+		# (Registered as an MPI test: the delay probe runs an MPI job under the build's launcher.)
+		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledPackageProbes
+			TIMEOUT 180
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
@@ -797,19 +802,20 @@ IF (GEM_BUILD_TESTS)
 		# label. The test takes about 10 s on an idle host (gcc Release and clang Debug alike), up
 		# to 25 s under the load of a full "ctest -j16", and once reached 52 s on a host loaded by
 		# other compilations; 180 s leave room for such load without letting a hang wait long.
-		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install" TIMEOUT 180)
+		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
 
 		# The installation with the four INSTALL_PREFIX_* locations set: the sources are configured
 		# once more with them, as a library-only build, which is built, installed and served to the
 		# same probes (CheckInstalledPackage.cmake, LAYOUT=absolute). It takes about 130 s on an idle
 		# host (clang Debug), most of it the second build; the timeout guards against a hang only.
-		ADD_TEST(
+		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledAbsoluteLayout
+			TIMEOUT 1200
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args} -DLAYOUT=absolute
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
-		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install" TIMEOUT 1200)
+		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledAbsoluteLayout XL)
 	ELSE ()
 		MESSAGE(STATUS "GenevaInstalledPackageProbes and GenevaInstalledAbsoluteLayout not "
@@ -979,14 +985,14 @@ IF (GEM_BUILD_TESTS)
 	ENDIF()
 	SET(GEM_RUN_CLANG_TIDY "${_tidy_runner}" CACHE INTERNAL "run-clang-tidy beside GEM_CLANG_TIDY")
 	IF(_tidy_version STREQUAL _tidy_major AND _tidy_runner AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-		# Compile commands for the quickstart, which is a project of its own; nothing builds this target
-		FILE(GLOB _quickstart_sources ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/*.cpp
-			${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/Tests/UnitTests/*.cpp)
-		ADD_LIBRARY(GenevaQuickstartTidy OBJECT EXCLUDE_FROM_ALL ${_quickstart_sources})
-		TARGET_LINK_LIBRARIES(GenevaQuickstartTidy PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+		# Compile commands for the project template, which is a project of its own; nothing builds this target
+		FILE(GLOB _template_sources ${PROJECT_SOURCE_DIR}/libs/geneva/project-template/*.cpp
+			${PROJECT_SOURCE_DIR}/libs/geneva/project-template/Tests/UnitTests/*.cpp)
+		ADD_LIBRARY(GenevaProjectTemplateTidy OBJECT EXCLUDE_FROM_ALL ${_template_sources})
+		TARGET_LINK_LIBRARIES(GenevaProjectTemplateTidy PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
 			$<COMPILE_ONLY:Catch2::Catch2>)
-		TARGET_INCLUDE_DIRECTORIES(GenevaQuickstartTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart)
-		SET_TARGET_PROPERTIES(GenevaQuickstartTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+		TARGET_INCLUDE_DIRECTORIES(GenevaProjectTemplateTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/project-template)
+		SET_TARGET_PROPERTIES(GenevaProjectTemplateTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
 		ADD_TEST(
 			NAME TidyClean
 			COMMAND ${CMAKE_COMMAND} -DRUN_CLANG_TIDY=${_tidy_runner} -DCLANG_TIDY=${GEM_CLANG_TIDY}
@@ -1150,7 +1156,7 @@ IF (GEM_BUILD_TESTS)
 	# that aligns names lowers the ceiling to the new count, down to 0.
 	ADD_TEST(
 		NAME FrozenNameMarkersCapped
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=207
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=202
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFrozenNameMarkers.cmake
 	)
 	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")

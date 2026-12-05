@@ -60,7 +60,9 @@ namespace Gem::Geneva {
  * checkpoint appends to it.
  */
 class GMetaOptimizationMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GMetaOptimizationMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 

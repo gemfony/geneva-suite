@@ -106,7 +106,6 @@
 
 using namespace Gem::Geneva;
 namespace GPU = Gem::Courtier::GPU;
-namespace Genome = Gem::Geneva::Genome;
 
 namespace {
 
@@ -372,7 +371,7 @@ int main(int argc, char **argv) {
              return std::nullopt;
          },
          //! [monalisa-prepare]
-         .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+         .optimize = [&](GOptimizer &go) -> int {
              // ---- --update_configs: materialize the configs this example owns, then end -------
              // The launcher runs a config refresh on the local thread-pool consumer, so the GPU
              // consumer is not built and its config would be missed; materialize it directly here

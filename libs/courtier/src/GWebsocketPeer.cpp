@@ -46,16 +46,16 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GLogger.hpp"
 
-namespace Gem::Common {
-/** @brief The names of beast's control frames, for the log (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<boost::beast::websocket::frame_type> =
-    std::to_array<std::pair<boost::beast::websocket::frame_type, std::string_view>>(
-        {{boost::beast::websocket::frame_type::close, "close"},
-         {boost::beast::websocket::frame_type::ping, "ping"},
-         {boost::beast::websocket::frame_type::pong, "pong"}}
+// The name table of an enum is found by argument-dependent lookup, which searches the enum's own
+// namespace only, so the table of beast's enum lives in beast's namespace.
+namespace boost::beast::websocket {
+/** @brief The names of beast's control frames, for the log */
+constexpr auto gem_enum_names(frame_type) {
+    return std::to_array<std::pair<frame_type, std::string_view>>(
+        {{frame_type::close, "close"}, {frame_type::ping, "ping"}, {frame_type::pong, "pong"}}
     );
-} /* namespace Gem::Common */
+}
+} /* namespace boost::beast::websocket */
 
 namespace Gem::Courtier::Consumers {
 

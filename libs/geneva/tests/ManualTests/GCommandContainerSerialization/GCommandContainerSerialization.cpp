@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     // from code defaults, then exit without running the serialization test.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
     //-----------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+    Individuals::GFunctionIndividualFactory gfi;
 
     // Loop the specified number of times
     for(std::size_t i = 0; i < n_tests; i++) {

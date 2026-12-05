@@ -37,7 +37,8 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommandLineParser.hpp" // the options without a default
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
 // The individual that should be optimized
@@ -45,63 +46,61 @@
 
 using namespace Gem::Geneva;
 
+/** The program's own options, in the launcher's command line and help text */
+struct ProgramOptions {
+    bool print_valid = false;                ///< --valid_only
+    bool use_raw_fitness = false;            ///< --use_raw_fitness
+    std::optional<std::string> monitor_spec; ///< --monitor_spec
+    bool observe_boundaries = false;         ///< --observe_boundaries
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting(
+                "valid_only",
+                &ProgramOptions::print_valid,
+                "Enforces output of valid solutions only"
+            ),
+            setting(
+                "use_raw_fitness",
+                &ProgramOptions::use_raw_fitness,
+                "Plot untransformed fitness value, even if a transformation takes place for the "
+                "purpose of optimization"
+            ),
+            setting(
+                "monitor_spec",
+                &ProgramOptions::monitor_spec,
+                "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
+                "double, by its index)"
+            ),
+            setting(
+                "observe_boundaries",
+                &ProgramOptions::observe_boundaries,
+                "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't "
+                "been "
+                "set)"
+            )
+        );
+    }
+};
+
 // NOLINTNEXTLINE(readability-function-size) -- example dependent-constraints' main(): a single linear setup script (CLI options, GOptimizer construction, constraint-combiner wiring, adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
-    //---------------------------------------------------------------------------
-    // We want to add additional command line options
-
-    bool print_valid = false;
-    bool use_raw_fitness = false;
-    std::optional<std::string> monitor_spec;
-    bool observe_boundaries = false;
-
-    // The program's own options, in the launcher's command line and help text
+    ProgramOptions options;
+    auto &[print_valid, use_raw_fitness, monitor_spec, observe_boundaries] = options;
     auto const user_options = [&](Gem::Common::GParserBuilder &gpb) {
-        gpb.registerCLParameter<bool>(
-            "valid_only",
-            print_valid,
-            false,
-            "Enforces output of valid solutions only",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
-        gpb.registerCLParameter<bool>(
-            "use_raw_fitness",
-            use_raw_fitness,
-            false,
-            "Plot untransformed fitness value, even if a transformation takes place for the "
-            "purpose of optimization",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
-        gpb.registerCLParameter(
-            "monitor_spec",
-            monitor_spec,
-            "Allows you to specify variables to be monitored like this: \"d(0, -10, 10)\" (a "
-            "double, by its index)"
-        );
-        gpb.registerCLParameter<bool>(
-            "observe_boundaries",
-            observe_boundaries,
-            false,
-            "Only plot inside of specified boundaries (no effect, when --monitor_spec hasn't been "
-            "set)",
-            Gem::Common::GCL_IMPLICIT_ALLOWED,
-            true
-        );
+        Gem::Common::registerCLSettings(gpb, options);
     };
 
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options,
-         .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.user_options = user_options, .optimize = [&](GOptimizer &go) -> int {
              //---------------------------------------------------------------------------
              // Create a factory for GFunctionIndividual objects and perform
              // any necessary initial work.
-             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-                 Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-             );
+             auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
              // We want the GFunctionIndividual objects to always use bounded parameters. This is expressed in the
              // config file (config/GFunctionIndividual.json: "parameter_type": "BOUNDED_PER_PARAMETER") rather
@@ -135,22 +134,18 @@ int main(int argc, char **argv) {
                      gfi_ptr->get_as<Individuals::GFunctionIndividual>();
 
                  // Create the constraint objects
-                 auto const doublesum_constraint_ptr =
-                     std::make_shared<Individuals::GDoubleSumConstraint>(1.);
-                 auto const sphere_constraint_ptr =
-                     std::make_shared<Individuals::GSphereConstraint>(3.);
-                 auto const gap_constraint = std::make_shared<Individuals::GDoubleSumGapConstraint>(
-                     1.,
-                     0.05
-                 ); // The sum of all variables must be 1 +/- 0.05
+                 Individuals::GDoubleSumConstraint const doublesum_constraint(1.);
+                 Individuals::GSphereConstraint const sphere_constraint(3.);
+                 // The sum of all variables must be 1 +/- 0.05
+                 Individuals::GDoubleSumGapConstraint const gap_constraint(1., 0.05);
 
                  // Give the constraints to the individual. Constraints are C++ objects (classes
                  // derived from Genome::GConstraint), the general, type-safe way to formulate
                  // arbitrary dependent constraints. Several are combined by the individual's setting
                  // constraint_combiner_policy (config/GFunctionIndividual.json; MULTIPLYINVALID by
                  // default: the product of the levels of the violated ones).
-                 p->addConstraint(doublesum_constraint_ptr);
-                 p->addConstraint(sphere_constraint_ptr);
+                 p->addConstraint(doublesum_constraint);
+                 p->addConstraint(sphere_constraint);
                  p->addConstraint(gap_constraint);
 
                  go.push_back(p);

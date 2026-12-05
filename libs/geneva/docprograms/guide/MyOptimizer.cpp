@@ -47,9 +47,9 @@ using namespace Gem::Geneva;
 // clang-format off
 //! [guide-main]
 int main(int argc, char **argv) {
-    return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
+    return Gem::Geneva::runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>("./config/MyProblem.json");
+            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
         go.registerContentCreator(factory);
         auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;

@@ -1,7 +1,7 @@
 """Out-of-tree application build checks.
 
 ``build_against_install`` is the real out-of-tree consumer test: it configures
-and builds the shipped quickstart as a standalone CMake project that
+and builds the shipped project template as a standalone CMake project that
 locates the *installed* Geneva via ``find_package(Geneva)`` (the installed
 CONFIG package) and links the
 ``Geneva::geneva`` imported target, then runs the resulting binary and the
@@ -17,24 +17,24 @@ import time
 from ..model import BuildType, Compiler, CheckResult, Tier
 from ..runner import GUEST_BUILD, GUEST_SRC, JobContext
 
-# The quickstart is the canonical downstream template: it is NOT built in-tree
+# The project template is the canonical downstream template: it is NOT built in-tree
 # and exists precisely to be consumed via find_package(Geneva) from an install.
-_OOT_SRC = f"{GUEST_SRC}/libs/geneva/quickstart"
+_OOT_SRC = f"{GUEST_SRC}/libs/geneva/project-template"
 _OOT_BUILD = f"{GUEST_BUILD}/oot-gstarter"
 
 
 def build_against_install(ctx: JobContext) -> CheckResult:
-    """Configure+build+run the quickstart standalone via find_package(Geneva), and run its ctest."""
+    """Configure+build+run the project template standalone via find_package(Geneva), and run its ctest."""
     tier = Tier.SHORT
     if not ctx.should_run(tier):
-        return ctx.skipped("outoftree/quickstart", tier, "skipped")
+        return ctx.skipped("outoftree/project-template", tier, "skipped")
     if ctx.job.spec.build_type is BuildType.SANITIZE:
         # A standalone downstream app built WITHOUT -fsanitize links against the
         # TSan/ASan-instrumented installed Geneva libraries and aborts at startup
         # (the sanitizer runtime must be in the main executable). Out-of-tree
         # install/link correctness is covered by the non-Sanitize cells, so skip
         # this combination rather than report a spurious failure.
-        return ctx.skipped("outoftree/quickstart", tier,
+        return ctx.skipped("outoftree/project-template", tier,
                            "n/a for Sanitize builds (sanitized libs vs. "
                            "non-sanitized downstream app)")
     spec = ctx.job.spec
@@ -63,7 +63,7 @@ def build_against_install(ctx: JobContext) -> CheckResult:
         "env -u LD_LIBRARY_PATH ctest --output-on-failure --no-tests=error\n"
         # Run it against the installed shared libraries, found through the run
         # paths alone: no LD_LIBRARY_PATH, which would hide a missing run path.
-        # The quickstart runs a full optimization and exits on its own; cap the
+        # The project template runs a full optimization and exits on its own; cap the
         # wall-clock as a safety net (a clean finish OR a timeout both prove it
         # started and linked).
         "timeout -k 5 -s INT 180s env -u LD_LIBRARY_PATH ./GStarter; rc=$?\n"
@@ -75,7 +75,7 @@ def build_against_install(ctx: JobContext) -> CheckResult:
     )
     res = ctx.exec_in_guest(["bash", "-lc", script],
                             workdir=GUEST_BUILD, timeout=1800)
-    return ctx.record("outoftree/quickstart", tier, res, started=started)
+    return ctx.record("outoftree/project-template", tier, res, started=started)
 
 
 _MPI_PROBE_SRC = f"{GUEST_SRC}/libs/geneva/tests/OutOfTree/MpiModuleProbe"

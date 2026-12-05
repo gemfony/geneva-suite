@@ -57,6 +57,12 @@ enum class run_state : Gem::Common::ENUMBASETYPE {
     FINALLY = 2
 };
 
+constexpr auto gem_enum_names(run_state) {
+    return std::to_array<std::pair<run_state, std::string_view>>(
+        {{run_state::INIT, "INIT"}, {run_state::RUN, "RUN"}, {run_state::FINALLY, "FINALLY"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * @brief The CLOSED frame vocabulary of the networked consumer/worker session protocol -- the part of a
@@ -102,6 +108,16 @@ enum class GFrameKind : Gem::Common::ENUMBASETYPE {
 };
 //! [courtier-frame-kind]
 
+constexpr auto gem_enum_names(GFrameKind) {
+    return std::to_array<std::pair<GFrameKind, std::string_view>>(
+        {{GFrameKind::NONE, "NONE"},
+         {GFrameKind::PULL, "PULL"},
+         {GFrameKind::WORK, "WORK"},
+         {GFrameKind::RESULT, "RESULT"},
+         {GFrameKind::HELLO, "HELLO"}}
+    );
+}
+
 /**
  * @brief Whether @p kind is one of the values of GFrameKind (a message from the network may carry
  * any number) @param kind A frame kind, as read @return Whether GFrameKind has it
@@ -130,6 +146,15 @@ enum class consumerType : Gem::Common::ENUMBASETYPE {
     LAST = consumerType::NETWORKED
 };
 
+/** @brief The names of the consumer types, as a command line takes them */
+constexpr auto gem_enum_names(consumerType) {
+    return std::to_array<std::pair<consumerType, std::string_view>>(
+        {{consumerType::SERIAL, "SERIAL"},
+         {consumerType::MULTITHREADED, "MULTITHREADED"},
+         {consumerType::NETWORKED, "NETWORKED"}}
+    );
+}
+
 /******************************************************************************/
 /** What a process does in a consumer's protocol. */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
@@ -142,6 +167,14 @@ enum class processRole : Gem::Common::ENUMBASETYPE {
      */
     BYSTANDER = 2
 };
+
+constexpr auto gem_enum_names(processRole) {
+    return std::to_array<std::pair<processRole, std::string_view>>(
+        {{processRole::SUBMITTER, "SUBMITTER"},
+         {processRole::CLIENT, "CLIENT"},
+         {processRole::BYSTANDER, "BYSTANDER"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -354,6 +387,16 @@ enum class processingStatus : Gem::Common::ENUMBASETYPE {
         4 // Set by an external entity when errors have occurred during processing. No defined object value.
 };
 
+constexpr auto gem_enum_names(processingStatus) {
+    return std::to_array<std::pair<processingStatus, std::string_view>>(
+        {{processingStatus::UNPROCESSED, "UNPROCESSED"},
+         {processingStatus::DO_PROCESS, "DO_PROCESS"},
+         {processingStatus::PROCESSED, "PROCESSED"},
+         {processingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
+         {processingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * The per-batch SCHEDULING state of a work item, used by the courtier networked consumers. It is
@@ -399,83 +442,17 @@ constexpr CORRELATION_ID_TYPE GCORRELATIONIDBATCHBITS = 40;
 using SUBMISSION_UUID_TYPE = std::array<std::uint64_t, 2>;
 
 /******************************************************************************/
-// GFrameKind, consumerType and processRole stream as their underlying
-// numeric values through the shared machinery in GCommonEnums.hpp (marker
-// specializations after the namespace end). Re-export the operators so ADL
-// finds them for this namespace's enums. processingStatus keeps a pair of its
-// own: its insertion operator prints "processingStatus::" and the value's name
-// (enum_names_v) for diagnostics.
+// The enums of this namespace stream as their underlying numeric values through the shared
+// machinery in GCommonEnums.hpp, which takes their values from their name tables. Re-export the
+// operators so ADL finds them for this namespace's enums. processingStatus is written by an
+// insertion operator of its own, which prints "processingStatus::" and the value's name for
+// diagnostics; it is read as its number, as the others.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /** @brief Puts a Gem::Courtier::processingStatus into a stream, as "processingStatus::" and its name */
 std::ostream &operator<<(std::ostream &o, const Gem::Courtier::processingStatus &srm);
-/** @brief Reads a Gem::Courtier::processingStatus item from a stream. Needed for streaming / Gem::Common::fromString<> */
-std::istream &operator>>(std::istream &i, Gem::Courtier::processingStatus &srm);
 
 /******************************************************************************/
 
 } /* namespace Gem::Courtier */
-
-/******************************************************************************/
-// Numeric streaming opt-in (see numeric_enum_values_v in GCommonEnums.hpp)
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Courtier::GFrameKind> = std::array{
-    Gem::Courtier::GFrameKind::NONE,
-    Gem::Courtier::GFrameKind::PULL,
-    Gem::Courtier::GFrameKind::WORK,
-    Gem::Courtier::GFrameKind::RESULT,
-    Gem::Courtier::GFrameKind::HELLO
-};
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Courtier::consumerType> = numeric_enum_range<
-    Gem::Courtier::consumerType::SERIAL,
-    Gem::Courtier::consumerType::NETWORKED>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Courtier::processRole> = numeric_enum_range<
-    Gem::Courtier::processRole::SUBMITTER,
-    Gem::Courtier::processRole::BYSTANDER>();
-
-// The names of the values (see enum_names_v in GCommonEnums.hpp)
-/** @brief The names of the consumer types, as a command line takes them (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::consumerType> =
-    std::to_array<std::pair<Gem::Courtier::consumerType, std::string_view>>(
-        {{Gem::Courtier::consumerType::SERIAL, "SERIAL"},
-         {Gem::Courtier::consumerType::MULTITHREADED, "MULTITHREADED"},
-         {Gem::Courtier::consumerType::NETWORKED, "NETWORKED"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::run_state> =
-    std::to_array<std::pair<Gem::Courtier::run_state, std::string_view>>(
-        {{Gem::Courtier::run_state::INIT, "INIT"},
-         {Gem::Courtier::run_state::RUN, "RUN"},
-         {Gem::Courtier::run_state::FINALLY, "FINALLY"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::GFrameKind> =
-    std::to_array<std::pair<Gem::Courtier::GFrameKind, std::string_view>>(
-        {{Gem::Courtier::GFrameKind::NONE, "NONE"},
-         {Gem::Courtier::GFrameKind::PULL, "PULL"},
-         {Gem::Courtier::GFrameKind::WORK, "WORK"},
-         {Gem::Courtier::GFrameKind::RESULT, "RESULT"},
-         {Gem::Courtier::GFrameKind::HELLO, "HELLO"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::processRole> =
-    std::to_array<std::pair<Gem::Courtier::processRole, std::string_view>>(
-        {{Gem::Courtier::processRole::SUBMITTER, "SUBMITTER"},
-         {Gem::Courtier::processRole::CLIENT, "CLIENT"},
-         {Gem::Courtier::processRole::BYSTANDER, "BYSTANDER"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::processingStatus> =
-    std::to_array<std::pair<Gem::Courtier::processingStatus, std::string_view>>(
-        {{Gem::Courtier::processingStatus::UNPROCESSED, "UNPROCESSED"},
-         {Gem::Courtier::processingStatus::DO_PROCESS, "DO_PROCESS"},
-         {Gem::Courtier::processingStatus::PROCESSED, "PROCESSED"},
-         {Gem::Courtier::processingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
-         {Gem::Courtier::processingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
-    );
-} /* namespace Gem::Common */

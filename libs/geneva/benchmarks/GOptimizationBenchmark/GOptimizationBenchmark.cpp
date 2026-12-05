@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer & /*go*/, const GOptimizationDescription &geneva) -> int {
+        {.optimize = [&](GOptimizer & /*go*/, const GOptimizationDescription &geneva) -> int {
             // Load benchmark configuration options
             GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
 
@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
                 Gem::Common::registerFileSettings(gpb, gfi_cfg);
                 Individuals::GFunctionIndividual base_options;
                 base_options.addConfigurationOptions(gpb);
-                gpb.parseConfigFile(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+                gpb.parseConfigFile(Individuals::GFunctionIndividualFactory().configFile());
             }
 
             for(it = dim_vec.begin(); it != dim_vec.end(); ++it) {
@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
                     std::shared_ptr<Individuals::GFunctionIndividual> const g =
                         Individuals::GFunctionIndividual::buildConfigured(
                             gfi_cfg,
-                            Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
+                            Individuals::GFunctionIndividualFactory().configFile()
                         );
 
                     Gem::Common::checkThat(

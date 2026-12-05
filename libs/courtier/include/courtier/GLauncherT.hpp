@@ -297,7 +297,7 @@ public:
 /**
  * @brief The start of a program that distributes items of one type: courtier owns its command
  * line, the modules, the choice of consumer, the role of the process, the client run and the
- * release of the consumer. The program says what it produces (Program); courtier and the command
+ * release of the consumer. The program says what it produces (Steps); courtier and the command
  * line say where and how it is processed.
  *
  * run() first installs the handlers of a stop request (Gem::Common::installStopHandlers()), in
@@ -351,10 +351,9 @@ public:
     using consumer_ptr = std::shared_ptr<GBaseConsumerT<processable_type>>;
 
     /** @brief What the program does, by role */
-    struct Program {
+    struct Steps {
         /** Step 4: registers the program's own options into the launcher's parser */
-        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-        std::move_only_function<void(Gem::Common::GParserBuilder &)> userOptions;
+        std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
         /** Step 7, every process: may end the program by returning an exit code */
         std::move_only_function<std::optional<int>(processRole)> prepare;
         /** Step 8, the submitter only: produces the work; its value is the exit code */
@@ -432,23 +431,23 @@ public:
     /**
      * @brief Runs the program (see the class comment); once per launcher
      * @param description The producer; not owned, outlives the call
-     * @param program What the program does
+     * @param steps What the program does
      * @return 0, the value of prepare() or produce(), 1 for a malformed command line, or 1 for a
      *         client that halted on an error
      * @throws gem_exception for a second call and for every refusal (unknown or unusable
      *         consumer, a module that cannot be loaded); whatever the program throws passes on
      *         after the consumer was released
      */
-    int run(GProducerDescriptionI &description, Program program) {
-        return run_(description, std::move(program));
+    int run(GProducerDescriptionI &description, Steps steps) {
+        return run_(description, std::move(steps));
     }
     /**
-     * @brief Runs a program without a producer description @param program What it does
-     * @return As run(GProducerDescriptionI &, Program)
+     * @brief Runs a program without a producer description @param steps What it does
+     * @return As run(GProducerDescriptionI &, Steps)
      */
-    int run(Program program) {
+    int run(Steps steps) {
         GProducerDescriptionI none;
-        return run_(none, std::move(program));
+        return run_(none, std::move(steps));
     }
 
     /**
@@ -474,10 +473,10 @@ public:
 
 private:
     /**
-     * @brief See run() @param description The producer @param program The program
+     * @brief See run() @param description The producer @param steps What the program does
      * @return The exit code
      */
-    int run_(GProducerDescriptionI &description, Program program);
+    int run_(GProducerDescriptionI &description, Steps steps);
     /** @brief Steps 2 and 3 */
     void loadModules_(GProducerDescriptionI &description);
     /**
@@ -493,12 +492,12 @@ private:
     int runClient_(const GConsumerProviderT<processable_type> &provider, const ConsumerSpec &spec);
     /**
      * @brief Step 8 for the submitter @param provider Its provider @param spec Its spec
-     * @param program The program @return The exit code
+     * @param steps What the program does @return The exit code
      */
     int runSubmitter_(
         GConsumerProviderT<processable_type> &provider,
         const ConsumerSpec &spec,
-        Program &program
+        Steps &steps
     );
     /**
      * @brief The client gate (see the class comment) @param consumer The process consumer
@@ -552,7 +551,7 @@ private:
 
 template <ProcessableItem processable_type>
 // NOLINTNEXTLINE(readability-function-size) -- the steps of the class comment, in their order; each is a few lines
-int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Program program) {
+int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps steps) {
     if(ran_) {
         throw refusal_("run() was called a second time; a launcher runs once.");
     }
@@ -625,9 +624,9 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
         p->registerOptions(gpb_);
     }
     description.addOptions(gpb_);
-    if(program.userOptions) {
+    if(steps.user_options) {
         gpb_.beginCLSection("Program options", "Further program options");
-        program.userOptions(gpb_);
+        steps.user_options(gpb_);
     }
     try {
         if(gpb_.parseCommandLine(argc_, argv_) == Gem::Common::GCL_HELP_REQUESTED) {
@@ -678,8 +677,8 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
 
     // Steps 6 and 7
     description.configure(role_);
-    if(program.prepare) {
-        if(const std::optional<int> code = program.prepare(role_)) {
+    if(steps.prepare) {
+        if(const std::optional<int> code = steps.prepare(role_)) {
             return *code;
         }
     }
@@ -693,7 +692,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Progr
     case processRole::SUBMITTER:
         break;
     }
-    const int code = runSubmitter_(*provider, spec, program);
+    const int code = runSubmitter_(*provider, spec, steps);
     return refresh_ ? 0 : code;
 }
 
@@ -831,7 +830,7 @@ template <ProcessableItem processable_type>
 int GLauncherT<processable_type>::runSubmitter_(
     GConsumerProviderT<processable_type> &provider,
     const ConsumerSpec &spec,
-    Program &program
+    Steps &steps
 ) {
     if(refresh_) { // the files of the consumers, which are not built under --update_configs
         (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(GNETWORKEDCONSUMERCONFIGFILE);
@@ -898,7 +897,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     if(not refresh_ && not waitForClients_(*consumer)) {
         return 0;
     }
-    return program.produce ? program.produce() : 0;
+    return steps.produce ? steps.produce() : 0;
 }
 
 /******************************************************************************/

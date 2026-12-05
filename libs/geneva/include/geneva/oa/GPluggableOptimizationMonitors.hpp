@@ -80,7 +80,7 @@ namespace Gem::Geneva {
 // clang-format off
 //! [monitors:custom-decl]
 class GStandardMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's
@@ -148,8 +148,12 @@ private:
  * closes it, GRecorder::closeAll()) or with the monitor; a run resumed from a checkpoint appends to
  * it. Two monitors of one class in one process need different stream names.
  */
+// clang-format off
 class GFitnessMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GFitnessMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
+    // clang-format on
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -228,7 +232,9 @@ private:
  * in sequence.
  */
 class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GCollectiveMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_() for the
@@ -377,7 +383,9 @@ private:
  */
 template <typename fp_type>
 class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GProgressPlotMonitorT<fp_type>,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
@@ -1067,7 +1075,9 @@ private:
  * it. Two monitors of one class in one process need different stream names.
  */
 class GAllSolutionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GAllSolutionsMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GAllSolutionsMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1225,7 +1235,9 @@ private:
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
  */
 class GNAdaptionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GNAdaptionsMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GNAdaptionsMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1355,8 +1367,9 @@ private:
  */
 template <typename num_type>
 class GAdaptorPropertyMonitorT // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::
-        GReflectiveInterfaceT<GAdaptorPropertyMonitorT<num_type>, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GAdaptorPropertyMonitorT<num_type>,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -1699,7 +1712,9 @@ private:
  * checkpoint appends to it. Two monitors of one class in one process need different stream names.
  */
 class GProcessingTimesMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GProcessingTimesMonitor, OA::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GProcessingTimesMonitor,
+        Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
 
     friend struct Gem::Common::GReflectiveInterfaceAccess;

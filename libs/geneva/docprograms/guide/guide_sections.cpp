@@ -46,11 +46,11 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 
-namespace Genome = Gem::Geneva::Genome;
+using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
-    using genome_only = void;                                      // no data members beyond the genome
+    static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
     MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
@@ -79,14 +79,12 @@ private:
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
 /**
  * The genome of section 2: each kind of parameter the builder adds
  */
 class BuilderTour : public Genome::GGenomeT<BuilderTour> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "BuilderTour";
 
     BuilderTour() {
@@ -118,18 +116,16 @@ protected:
  * Section 3: an adaption configuration of section 2's genome, authored group by group
  * @return The configuration
  */
-std::shared_ptr<OA::GAdaptionConfig> authorAdaption() {
+OA::GAdaptionConfig authorAdaption() {
     using MyProblem = BuilderTour; // the structure section 3 reads is the one section 2 built
     // clang-format off
     //! [guide-adaption]
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
     MyProblem const proto;                                             // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
-    cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-    cfg->groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
-    cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-    cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+    cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+    cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
+    cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
+    cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
     //! [guide-adaption]
     // clang-format on
     return cfg;

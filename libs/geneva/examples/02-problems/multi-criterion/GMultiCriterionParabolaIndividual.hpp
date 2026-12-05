@@ -76,7 +76,7 @@ class GMultiCriterionParabolaIndividual
 
 public:
     /** @brief Opt into GGenomeT's generated empty member list (genome-only leaf, no own state). */
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() and compare token. */
     static constexpr std::string_view class_name = "GMultiCriterionParabolaIndividual";
 

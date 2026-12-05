@@ -68,29 +68,19 @@ enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     NOISYPARABOLA = 1
 };
 
-// Numeric streaming opt-in for TargetFunction; must precede its first streaming
-// use (see numeric_enum_values_v in GCommonEnums.hpp).
-} // namespace Gem::Geneva
-
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::TargetFunction> = numeric_enum_range<
-    Gem::Geneva::TargetFunction::PARABOLA,
-    Gem::Geneva::TargetFunction::NOISYPARABOLA>();
-/** @brief The names of the target functions, as the configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::TargetFunction> =
-    std::to_array<std::pair<Gem::Geneva::TargetFunction, std::string_view>>(
-        {{Gem::Geneva::TargetFunction::PARABOLA, "PARABOLA"},
-         {Gem::Geneva::TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+/**
+ * @brief The names of the target functions, as the configuration file holds them. The collection
+ * finds this function by argument-dependent lookup, so it stays in the enum's namespace.
+ */
+constexpr auto gem_enum_names(TargetFunction) {
+    return std::to_array<std::pair<TargetFunction, std::string_view>>(
+        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
     );
-} /* namespace Gem::Common */
+}
 
-namespace Gem::Geneva {
-
-// TargetFunction streams through the shared machinery in GCommonEnums.hpp (the
-// specializations above); the operators are already re-exported into
-// Gem::Geneva by GOptimizationEnums.hpp.
+// TargetFunction streams through the shared machinery in GCommonEnums.hpp (its
+// values are those of its name table); the operators are already re-exported
+// into Gem::Geneva by GOptimizationEnums.hpp.
 
 /******************************************************************************/
 // A default setting for the factory
@@ -141,13 +131,6 @@ public:
 
     /** @brief The default constructor */
     GStarterIndividual() = default;
-    /** @brief A constructor that receives the genome's start values and bounds */
-    GStarterIndividual(
-        const std::size_t &,
-        const std::vector<double> &,
-        const std::vector<double> &,
-        const std::vector<double> &
-    );
 
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
@@ -170,8 +153,7 @@ public:
     // function), buildGenome (one constrained double per start value) and applyConfig (the
     // per-object, non-genome target function). How the parameters change is no part of the
     // problem: an adapting algorithm reads it from an adaption file (GStarterAdaption.json, given
-    // with -a "ea(adaption=...)"). The full ctor + addContent() below remain as a standalone
-    // (factory-less) construction path, used by the unit tests.
+    // with -a "ea(adaption=...)").
 
     //! [problem-factory-hooks#1]
     /** @brief The configurable values parsed from the config file. */
@@ -264,59 +246,6 @@ public:
     static void applyConfig(GStarterIndividual &ind, const Config &c);
     //! [problem-factory-hooks#2]
 
-    /***************************************************************************/
-    /**
-	  * This function is used to unify the setup from within the constructor
-	  * and factory.
-	  */
-    static void addContent(
-        GStarterIndividual &p,
-        const std::size_t &prod_id,
-        const std::vector<double> &start_values,
-        const std::vector<double> &lower_boundaries,
-        const std::vector<double> &upper_boundaries
-    ) {
-        Gem::Common::checkThat(not start_values.empty(), "No parameters given");
-        Gem::Common::checkThat(
-            start_values.size() == lower_boundaries.size() &&
-                start_values.size() == upper_boundaries.size(),
-            "Invalid sizes ",
-            start_values.size(),
-            " / ",
-            lower_boundaries.size(),
-            " / ",
-            upper_boundaries.size()
-        );
-
-        // Check that start values and boundaries have valid values
-        for(std::size_t i = 0; i < start_values.size(); i++) {
-            Gem::Common::checkValueRange( // We expect the start value to be in the range [lower, upper[
-				 start_values.at(i)
-				 , lower_boundaries.at(i)
-				 , upper_boundaries.at(i)
-				 , false // closed lower boundary
-				 , true  // open upper boundary
-			 );
-        }
-
-        // Build the flat genome's STRUCTURE: one constrained double per parameter. How the values
-        // change is the adapting algorithm's (its adaption file); nothing of it resides here.
-        Genome::GGenomeBuilder b;
-        for(std::size_t i = 0; i < start_values.size(); i++) {
-            b.addDouble(
-                 Genome::Bounds{.lower = lower_boundaries.at(i), .upper = upper_boundaries.at(i)}
-            )
-                .init(start_values.at(i));
-        }
-        p.setGenome(b.build());
-
-        // The first individual (prod_id == 0) keeps the supplied start values; all others start
-        // randomly within bounds.
-        if(prod_id != 0) {
-            p.randomInit(Gem::Geneva::ActivityMode::ALL);
-        }
-    }
-
 protected:
     /***************************************************************************/
     // load_(), compare_(), clone_() and name_() are generated by the Gem::Common::GReflectiveInterfaceT base
@@ -360,12 +289,6 @@ using GStarterIndividualFactory =
     Gem::Geneva::Genome::GIndividualFactoryT<GStarterIndividual>;
 //! [problem-factory-hooks#3]
 // clang-format on
-
-/**
- * The configuration file of GStarterIndividual, relative to the working directory. A character
- * array, so that it can also be the configuration argument of the module manifest.
- */
-inline constexpr char GSTARTERINDIVIDUALCONFIGFILE[] = "./config/GStarterIndividual.json";
 
 /******************************************************************************/
 

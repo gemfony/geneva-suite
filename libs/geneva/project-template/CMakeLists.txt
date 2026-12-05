@@ -27,7 +27,7 @@
 #
 ################################################################################
 #
-# The Geneva quickstart -- a self-contained downstream project.
+# The Geneva project template -- a self-contained downstream project.
 #
 # This directory is not part of the in-tree Geneva build and does not belong to
 # the examples: it is the canonical template showing how an external
@@ -73,8 +73,7 @@ FIND_PACKAGE(Geneva CONFIG REQUIRED)
 GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
 	MODE    both
 	SOURCES GStarterIndividual.cpp
-	MODULE  GStarterIndividualModule.cpp
-	CONFIG  ./config/GStarterIndividual.json)
+	GLUE    GStarterIndividualModule.cpp)
 
 # (1) The COMPILED-IN variant: the classic bespoke GStarter driver with the individual
 # linked in. The object library is listed BEFORE Geneva::geneva, the in-tree convention

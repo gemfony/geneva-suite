@@ -68,48 +68,41 @@ SET ( OPTIMIZATIONSOURCES
 	genome/GGenomeFixedSizePriorityQueue.cpp
 	genome/GConstraint.cpp
 	GPersonalityTraits.cpp
+	# A benchmarking / testing individual (its fitness just sleeps, its genome is transport ballast; it owns
+	# its config parsing instead of going through GIndividualFactoryT). It is compiled into the library so that a
+	# program of a user, who finds Geneva with find_package, can measure the overhead of a consumer with it;
+	# there is nothing to load into the generic optimizer, hence no module.
+	individuals/GDelayIndividual.cpp
 )
 
 # The reusable sample individuals are packaged, NOT compiled into the geneva library
-# (libgemfony-geneva ships no concrete GGenome subclass). Each MODE-both declaration builds an
-# OBJECT library <name>-obj (linked by the individual's compile-in consumers -- examples / tests /
-# benchmarks) and a runtime-loadable module lib<name>.so (loaded by the generic optimizer via
-# --individual). The individual's own registration for archives (GGenomeT, under its class_name)
-# serves both; each module-only glue TU carries the extern "C" manifest entry point.
+# (libgemfony-geneva carries one concrete GGenome subclass only, GDelayIndividual, among its
+# sources). Each MODE-both declaration builds an OBJECT library <name>-obj (linked by the
+# individual's compile-in consumers -- examples / tests / benchmarks) and a runtime-loadable module
+# lib<name>.so (loaded by the generic optimizer via --individual). The individual's own
+# registration for archives (GGenomeT, under its class_name) serves both; each module-only glue TU
+# carries the extern "C" manifest entry point.
 #! [modules-cmake-declare]
 GENEVA_DECLARE_INDIVIDUAL(GLineFitIndividual
 	MODE    both
 	SOURCES individuals/GLineFitIndividual.cpp
-	MODULE  individuals/GLineFitIndividualModule.cpp
-	CONFIG  ./config/GLineFitIndividual.json)
+	GLUE    individuals/GLineFitIndividualModule.cpp)
 #! [modules-cmake-declare]
 
 GENEVA_DECLARE_INDIVIDUAL(GNeuralNetworkIndividual
 	MODE    both
 	SOURCES individuals/GNeuralNetworkIndividual.cpp
-	MODULE  individuals/GNeuralNetworkIndividualModule.cpp
-	CONFIG  ./config/GNeuralNetworkIndividual.json)
+	GLUE    individuals/GNeuralNetworkIndividualModule.cpp)
 
 GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
 	MODE    both
 	SOURCES individuals/GExternalEvaluatorIndividual.cpp
-	MODULE  individuals/GExternalEvaluatorIndividualModule.cpp
-	CONFIG  ./config/GExternalEvaluatorIndividual.json)
-
-# GDelayIndividual is a pure benchmarking / testing individual (it performs no real optimisation -- its
-# fitness just sleeps, its genome is transport ballast) and deliberately owns its own config parsing and
-# construction (readConfig / create) instead of going through GIndividualFactoryT. There is nothing to
-# load into the generic optimizer, so it is MODE compile: an object library its benchmark / test consumers
-# link, but no runtime-loadable module.
-GENEVA_DECLARE_INDIVIDUAL(GDelayIndividual
-	MODE    compile
-	SOURCES individuals/GDelayIndividual.cpp)
+	GLUE    individuals/GExternalEvaluatorIndividualModule.cpp)
 
 GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
 	MODE    both
 	SOURCES individuals/GFunctionIndividual.cpp
-	MODULE  individuals/GFunctionIndividualModule.cpp
-	CONFIG  ./config/GFunctionIndividual.json)
+	GLUE    individuals/GFunctionIndividualModule.cpp)
 
 # The modules of the loadable individuals are installed beside libgemfony-geneva, where
 # --individual finds them by their plain name (GOptimizationDescription.cpp), e.g.

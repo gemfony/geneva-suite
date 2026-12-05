@@ -75,25 +75,18 @@ enum class ScanMode : std::uint8_t {
     AROUND_START = 2
 };
 
+/** @brief The names of the scan modes, as a configuration file holds them */
+constexpr auto gem_enum_names(ScanMode) {
+    return std::to_array<std::pair<ScanMode, std::string_view>>(
+        {{ScanMode::RANDOM, "random"},
+         {ScanMode::GRID, "grid"},
+         {ScanMode::AROUND_START, "around_start"}}
+    );
+}
+
 } /* namespace Gem::Geneva::OptimizationAlgorithms */
 
-namespace Gem::Common {
-/** @brief ScanMode streams as its underlying numeric value (see numeric_enum_values_v) */
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms::ScanMode> =
-    numeric_enum_range<
-        Gem::Geneva::OptimizationAlgorithms::ScanMode::RANDOM,
-        Gem::Geneva::OptimizationAlgorithms::ScanMode::AROUND_START>();
-
-/** @brief The names of the scan modes, as a configuration file holds them (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::ScanMode> =
-    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::ScanMode, std::string_view>>(
-        {{Gem::Geneva::OptimizationAlgorithms::ScanMode::RANDOM, "random"},
-         {Gem::Geneva::OptimizationAlgorithms::ScanMode::GRID, "grid"},
-         {Gem::Geneva::OptimizationAlgorithms::ScanMode::AROUND_START, "around_start"}}
-    );
-} /* namespace Gem::Common */
+namespace Gem::Common {} /* namespace Gem::Common */
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 

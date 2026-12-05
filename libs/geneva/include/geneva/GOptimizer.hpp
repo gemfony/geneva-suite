@@ -213,7 +213,8 @@ public:
     /**
      * @brief Retrieves the algorithms that were registered with this class.
      */
-    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms();
+    [[nodiscard]] std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>>
+    getRegisteredAlgorithms();
 
 private:
     /***************************************************************************/
@@ -350,7 +351,7 @@ private:
     //! [coding-naming-example#3]
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
-    std::optional<std::string> cp_file_;
+    std::optional<std::filesystem::path> cp_file_;
 
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms

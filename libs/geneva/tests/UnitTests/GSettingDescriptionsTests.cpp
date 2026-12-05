@@ -151,7 +151,7 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
     std::vector<std::string> found;
 
     // Every registered algorithm, through its own factory
-    const auto providers = oaFactoryStore()->values();
+    const auto providers = Gem::Geneva::oaFactoryStore()->values();
     REQUIRE(not providers.empty());
     for(const auto &provider : providers) {
         auto factory =

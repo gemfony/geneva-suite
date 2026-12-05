@@ -58,8 +58,8 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
-namespace Geneva = Gem::Geneva;         // GOptimizer and the optimization monitors
-namespace Genome = Gem::Geneva::Genome; // the genome and its builder
+// GOptimizer, the monitors, and Genome:: for the genome and its builder
+using namespace Gem::Geneva;
 
 namespace First {
 
@@ -67,7 +67,7 @@ namespace First {
 /** A candidate: x and y in [-5, 5), judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
 class GFirstProblem final : public Genome::GGenomeT<GFirstProblem> {
 public:
-    using genome_only = void; // the genome is all the state there is
+    static constexpr bool genome_only = true; // the genome is all the state there is
     static constexpr std::string_view class_name = "GFirstProblem";
 
     /** @brief Declares the parameters: two doubles in [-5, 5), both starting at 4 */
@@ -100,12 +100,12 @@ protected:
 // clang-format off
 //! [quickstart-tour-main]
 /** The search, on the process that submits the work; returns the exit code */
-int solve(Geneva::GOptimizer &go) {
+int solve(GOptimizer &go) {
     // One prototype candidate.
     go.push_back(std::make_shared<First::GFirstProblem>());
 
     // Record every evaluated candidate over x and y, above a heat map of f.
-    auto const plotter = std::make_shared<Geneva::GProgressPlotMonitor>();
+    auto const plotter = std::make_shared<GProgressPlotMonitor>();
     plotter->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     plotter->setVariableNames({"x", "y"});
     plotter->setLandscapeResolution(40);
@@ -130,8 +130,8 @@ int main(int argc, char **argv) {
     // Reads the command line and ./config/GOptimizer.json (written with defaults if absent).
     // Only the process that submits the work runs solve(); a worker of a networked run
     // evaluates what it is sent.
-    return Geneva::runOptimization(argc, argv, {
-        .produce = [](Geneva::GOptimizer &go, const auto &) { return solve(go); }
+    return runOptimization(argc, argv, {
+        .optimize = [](GOptimizer &go) { return solve(go); }
     });
 }
 //! [quickstart-tour-main]

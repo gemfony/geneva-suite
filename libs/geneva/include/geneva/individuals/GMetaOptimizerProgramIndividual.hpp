@@ -122,12 +122,13 @@ public:
 
     /** @brief The values of the configuration file (GIndividualFactoryT) */
     struct Config {
-        std::string tuning_file = "./config/GMetaOptimizerTuning.json"; ///< the tuning description
-        std::size_t n_runs_per_optimization = 1; ///< the runs whose mean is the fitness
+        std::filesystem::path tuning_file =
+            "./config/GMetaOptimizerTuning.json"; ///< the tuning description
+        std::size_t n_runs_per_optimization = 1;  ///< the runs whose mean is the fitness
         std::size_t max_concurrent_runs = 1; ///< evaluations at once (maxConcurrentEvaluations())
         double sub_run_start_time = 0.;      ///< seconds a run may take beyond its budget's share
-        double sub_run_time_per_iteration = 0.;    ///< seconds per iteration of the budget; 0: none
-        std::string run_directory = "./meta-runs"; ///< where the run directories are made
+        double sub_run_time_per_iteration = 0.; ///< seconds per iteration of the budget; 0: none
+        std::filesystem::path run_directory = "./meta-runs"; ///< where the run directories are made
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -208,7 +209,7 @@ private:
     double sub_run_start_time_ = 0.; ///< The seconds a run may take beyond its budget's share
     double sub_run_time_per_iteration_ =
         0.; ///< The seconds per iteration of the budget (0: no limit)
-    std::string run_directory_ = "./meta-runs"; ///< Where the run directories are made
+    std::filesystem::path run_directory_ = "./meta-runs"; ///< Where the run directories are made
 };
 
 /** @brief The factory of GMetaOptimizerProgramIndividual, read from its configuration file */

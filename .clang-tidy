@@ -257,12 +257,11 @@ CheckOptions:
   readability-identifier-naming.ClassConstantCase: UPPER_CASE
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
   # Names a user's class must supply, or that mirror the standard library, follow
-  # their contract: class_name (GReflectiveInterfaceT), oa_mnemonic and
-  # oa_algorithm_name (GOAModule), is_saving / is_loading of an archive, and the
-  # std-style ..._v variable templates a user specializes (enum_names_v,
-  # numeric_enum_values_v), and default_seed, the name the standard's random
-  # engines give their default seed (the xoshiro engines of hap).
-  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^(class_name|oa_mnemonic|oa_algorithm_name|is_saving|is_loading|default_seed|[a-z][a-z0-9_]*_v)$'
+  # their contract: class_name and genome_only (GGenomeT), oa_mnemonic and
+  # oa_algorithm_name (GOAModule), is_saving / is_loading of an archive, the
+  # std-style ..._v variable templates (enum_names_v), and default_seed, the name
+  # the standard's random engines give their default seed (the xoshiro engines of hap).
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^(class_name|genome_only|oa_mnemonic|oa_algorithm_name|is_saving|is_loading|default_seed|[a-z][a-z0-9_]*_v)$'
   readability-identifier-naming.GlobalFunctionCase: camelBack
   # A free function with the prefix gem_ is snake_case: the C-ABI entry points of a
   # module (gem_module_manifest) and the ADL hooks of weft (gem_archive_serialize) are

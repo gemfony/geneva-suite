@@ -190,7 +190,7 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
         {
             const CoutCapture capture;
             code = launcher.run({
-                .userOptions =
+                .user_options =
                     [&](Gem::Common::GParserBuilder &gpb) {
                         gpb.registerCLParameter(
                             "tolerance",
@@ -236,7 +236,7 @@ TEST_CASE("Launcher: a malformed command line returns 1 and produces nothing", "
 
 TEST_CASE("Launcher: refusals", "[launcher]") {
     int produced = 0;
-    const launcher_type::Program program;
+    const launcher_type::Steps steps;
     const auto run = [&](std::vector<std::string> args) {
         CommandLine cl(std::move(args));
         launcher_type launcher(cl.argc(), cl.argv());
@@ -720,7 +720,8 @@ TEST_CASE(
         INFO(stale);
         CHECK_FALSE(help.contains(stale));
     }
-    for(const auto mode : Gem::Common::SERIALIZATIONMODES) {
+    for(const auto mode :
+        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
         CHECK(
             parsedConfig<GWebsocketConfig>(
                 provider,

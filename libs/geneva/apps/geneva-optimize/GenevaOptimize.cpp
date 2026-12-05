@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.optimize = [](GOptimizer &go) -> int {
             // Under --update_configs the program needs no problem: optimize() writes the files of
             // the program and ends it
             if(not go.getContentCreator() and not Gem::Common::GParserBuilder::updateInPlace()) {

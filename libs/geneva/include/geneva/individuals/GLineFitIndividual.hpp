@@ -116,7 +116,7 @@ public:
     /** @brief The configurable values parsed from the config file: the path of the (x,y) data-point file. */
     struct Config {
         /** @brief Path of a whitespace-separated "x y" data-point file (one point per line, '#' comments). */
-        std::string data_file;
+        std::filesystem::path data_file;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)

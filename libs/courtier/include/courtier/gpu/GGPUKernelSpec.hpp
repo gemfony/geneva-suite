@@ -51,25 +51,17 @@ namespace Gem::Courtier::GPU {
  * -- a CPU run uses the work item's own process() through a CPU consumer (e.g. --consumer stc).
  *
  * This enum is the extension point for new device backends: add a kind here, then teach
- * its name table (enum_names_v below, which the configuration key "backend" reads) about it and add a branch in the GGPUBackendFactory (guarded by
+ * its name table (gem_enum_names() below, which the configuration key "backend" reads) about it and add a branch in the GGPUBackendFactory (guarded by
  * a matching GPUGEN_HAVE_<X> compile definition).
  */
 enum class BackendKind {
     CUDA
 };
 
-} /* namespace Gem::Courtier::GPU */
-
-namespace Gem::Common {
-/** @brief The names of the backends, as a configuration names them (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<Gem::Courtier::GPU::BackendKind> =
-    std::to_array<std::pair<Gem::Courtier::GPU::BackendKind, std::string_view>>(
-        {{Gem::Courtier::GPU::BackendKind::CUDA, "cuda"}}
-    );
-} /* namespace Gem::Common */
-
-namespace Gem::Courtier::GPU {
+/** @brief The names of the backends, as a configuration names them */
+constexpr auto gem_enum_names(BackendKind) {
+    return std::to_array<std::pair<BackendKind, std::string_view>>({{BackendKind::CUDA, "cuda"}});
+}
 
 /******************************************************************************/
 /**

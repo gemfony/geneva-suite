@@ -166,8 +166,8 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
-        auto const cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

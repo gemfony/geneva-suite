@@ -63,10 +63,9 @@
 
 namespace Gem::Dietrich {
 
-// Re-export the shared numeric enum stream operators (see numeric_enum_values_v in
-// GCommonEnums.hpp) into Gem::Dietrich, so that argument-dependent lookup finds
-// them for the plotting enums below (a using-DIRECTIVE is invisible to ADL;
-// these using-declarations are not).
+// Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into Gem::Dietrich,
+// so that argument-dependent lookup finds them for the plotting enums below (a using-DIRECTIVE is
+// invisible to ADL; these using-declarations are not).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -100,6 +99,16 @@ enum class dimensions : ENUMBASETYPE {
 };
 // NOLINTEND(readability-identifier-naming)
 
+/** @brief The names of the dimensions */
+constexpr auto gem_enum_names(dimensions) {
+    return std::to_array<std::pair<dimensions, std::string_view>>(
+        {{dimensions::Dim1, "Dim1"},
+         {dimensions::Dim2, "Dim2"},
+         {dimensions::Dim3, "Dim3"},
+         {dimensions::Dim4, "Dim4"}}
+    );
+}
+
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -116,6 +125,18 @@ enum class gColor : ENUMBASETYPE {
     grey = 14 // note the id of this color, compared to preceding values
 };
 // NOLINTEND(readability-identifier-naming)
+
+/** @brief The names of the colors */
+constexpr auto gem_enum_names(gColor) {
+    return std::to_array<std::pair<gColor, std::string_view>>(
+        {{gColor::white, "white"},
+         {gColor::black, "black"},
+         {gColor::red, "red"},
+         {gColor::green, "green"},
+         {gColor::blue, "blue"},
+         {gColor::grey, "grey"}}
+    );
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -134,6 +155,19 @@ enum class gMarker : ENUMBASETYPE {
     openStar = 30
 };
 // NOLINTEND(readability-identifier-naming)
+
+/** @brief The names of the markers */
+constexpr auto gem_enum_names(gMarker) {
+    return std::to_array<std::pair<gMarker, std::string_view>>(
+        {{gMarker::none, "none"},
+         {gMarker::openCircle, "openCircle"},
+         {gMarker::closedCircle, "closedCircle"},
+         {gMarker::closedTriangle, "closedTriangle"},
+         {gMarker::openTriangle, "openTriangle"},
+         {gMarker::closedStar, "closedStar"},
+         {gMarker::openStar, "openStar"}}
+    );
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -156,6 +190,19 @@ enum class gLineStyle : ENUMBASETYPE {
 };
 // NOLINTEND(readability-identifier-naming)
 
+/** @brief The names of the values, as a plot spec's JSON and the data export carry them */
+constexpr auto gem_enum_names(gLineStyle) {
+    return std::to_array<std::pair<gLineStyle, std::string_view>>(
+        {{gLineStyle::straight, "straight"},
+         {gLineStyle::shortdashed, "shortdashed"},
+         {gLineStyle::dotted, "dotted"},
+         {gLineStyle::shortdashdot, "shortdashdot"},
+         {gLineStyle::longdashdot, "longdashdot"},
+         {gLineStyle::longdashdotdot, "longdashdotdot"},
+         {gLineStyle::longdashed, "longdashed"}}
+    );
+}
+
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -167,6 +214,13 @@ enum class graphPlotMode : ENUMBASETYPE {
     SCATTER = 0,
     CURVE = 1
 };
+
+/** @brief The names of the values, as a plot spec's JSON and the data export carry them */
+constexpr auto gem_enum_names(graphPlotMode) {
+    return std::to_array<std::pair<graphPlotMode, std::string_view>>(
+        {{graphPlotMode::SCATTER, "scatter"}, {graphPlotMode::CURVE, "curve"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -181,6 +235,15 @@ enum class surfaceProjection : ENUMBASETYPE {
     FLOOR = 1,
     CEILING = 2
 };
+
+/** @brief The names of the values, as a plot spec's JSON and the data export carry them */
+constexpr auto gem_enum_names(surfaceProjection) {
+    return std::to_array<std::pair<surfaceProjection, std::string_view>>(
+        {{surfaceProjection::NONE, "none"},
+         {surfaceProjection::FLOOR, "floor"},
+         {surfaceProjection::CEILING, "ceiling"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -206,6 +269,19 @@ enum class legendPosition : ENUMBASETYPE {
     CENTER_RIGHT = 5, ///< at the right, halfway up
     FREEST = 6        ///< the corner the pad's data leave most free (2-d; see freestLegendCorner())
 };
+
+/** @brief The names of the values, as a plot spec's JSON and the data export carry them */
+constexpr auto gem_enum_names(legendPosition) {
+    return std::to_array<std::pair<legendPosition, std::string_view>>(
+        {{legendPosition::AUTO, "auto"},
+         {legendPosition::TOP_LEFT, "top_left"},
+         {legendPosition::TOP_RIGHT, "top_right"},
+         {legendPosition::BOTTOM_LEFT, "bottom_left"},
+         {legendPosition::BOTTOM_RIGHT, "bottom_right"},
+         {legendPosition::CENTER_RIGHT, "center_right"},
+         {legendPosition::FREEST, "freest"}}
+    );
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -235,6 +311,30 @@ enum class tddropt : ENUMBASETYPE {
     SURFONECYL = 17
 };
 
+/** @brief The names of the 2-d drawing options: ROOT's draw options ("" for TDEMPTY) */
+constexpr auto gem_enum_names(tddropt) {
+    return std::to_array<std::pair<tddropt, std::string_view>>(
+        {{tddropt::TDEMPTY, ""},
+         {tddropt::SURFONE, "SURF1"},
+         {tddropt::SURFTWOZ, "SURF2Z"},
+         {tddropt::SURFTHREE, "SURF3"},
+         {tddropt::SURFFOUR, "SURF4"},
+         {tddropt::CONTZ, "CONTZ"},
+         {tddropt::CONTONE, "CONT1"},
+         {tddropt::CONTTWO, "CONT2"},
+         {tddropt::CONTTHREE, "CONT3"},
+         {tddropt::TEXT, "TEXT"},
+         {tddropt::SCAT, "SCAT"},
+         {tddropt::BOX, "BOX"},
+         {tddropt::ARR, "ARR"},
+         {tddropt::COLZ, "COLZ"},
+         {tddropt::LEGO, "LEGO"},
+         {tddropt::LEGOONE, "LEGO1"},
+         {tddropt::SURFONEPOL, "SURF1POL"},
+         {tddropt::SURFONECYL, "SURF1CYL"}}
+    );
+}
+
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
@@ -263,113 +363,3 @@ class GPlotDesigner;
 ////////////////////////////////////////////////////////////////////////////////
 
 } /* namespace Gem::Dietrich */
-
-/******************************************************************************/
-// All plotting enums stream as their underlying numeric value through the shared
-// machinery in GCommonEnums.hpp (the marker specializations live in the trait's
-// own namespace; the operators themselves are re-exported into Gem::Dietrich
-// above).
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::dimensions> =
-    numeric_enum_range<Gem::Dietrich::dimensions::Dim1, Gem::Dietrich::dimensions::Dim4>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::gColor> = std::array{
-    Gem::Dietrich::gColor::white,
-    Gem::Dietrich::gColor::black,
-    Gem::Dietrich::gColor::red,
-    Gem::Dietrich::gColor::green,
-    Gem::Dietrich::gColor::blue,
-    Gem::Dietrich::gColor::grey
-};
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::gMarker> = std::array{
-    Gem::Dietrich::gMarker::none,
-    Gem::Dietrich::gMarker::openCircle,
-    Gem::Dietrich::gMarker::closedCircle,
-    Gem::Dietrich::gMarker::closedTriangle,
-    Gem::Dietrich::gMarker::openTriangle,
-    Gem::Dietrich::gMarker::closedStar,
-    Gem::Dietrich::gMarker::openStar
-};
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::gLineStyle> = numeric_enum_range<
-    Gem::Dietrich::gLineStyle::straight,
-    Gem::Dietrich::gLineStyle::longdashed>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::graphPlotMode> = numeric_enum_range<
-    Gem::Dietrich::graphPlotMode::SCATTER,
-    Gem::Dietrich::graphPlotMode::CURVE>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::surfaceProjection> = numeric_enum_range<
-    Gem::Dietrich::surfaceProjection::NONE,
-    Gem::Dietrich::surfaceProjection::CEILING>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::tddropt> =
-    numeric_enum_range<Gem::Dietrich::tddropt::TDEMPTY, Gem::Dietrich::tddropt::SURFONECYL>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Dietrich::legendPosition> = numeric_enum_range<
-    Gem::Dietrich::legendPosition::AUTO,
-    Gem::Dietrich::legendPosition::FREEST>();
-
-// The names of the values, as a plot spec's JSON and the data export carry them (see enum_names_v
-// in GCommonEnums.hpp)
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::graphPlotMode> =
-    std::to_array<std::pair<Gem::Dietrich::graphPlotMode, std::string_view>>(
-        {{Gem::Dietrich::graphPlotMode::SCATTER, "scatter"},
-         {Gem::Dietrich::graphPlotMode::CURVE, "curve"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::gLineStyle> =
-    std::to_array<std::pair<Gem::Dietrich::gLineStyle, std::string_view>>(
-        {{Gem::Dietrich::gLineStyle::straight, "straight"},
-         {Gem::Dietrich::gLineStyle::shortdashed, "shortdashed"},
-         {Gem::Dietrich::gLineStyle::dotted, "dotted"},
-         {Gem::Dietrich::gLineStyle::shortdashdot, "shortdashdot"},
-         {Gem::Dietrich::gLineStyle::longdashdot, "longdashdot"},
-         {Gem::Dietrich::gLineStyle::longdashdotdot, "longdashdotdot"},
-         {Gem::Dietrich::gLineStyle::longdashed, "longdashed"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::surfaceProjection> =
-    std::to_array<std::pair<Gem::Dietrich::surfaceProjection, std::string_view>>(
-        {{Gem::Dietrich::surfaceProjection::NONE, "none"},
-         {Gem::Dietrich::surfaceProjection::FLOOR, "floor"},
-         {Gem::Dietrich::surfaceProjection::CEILING, "ceiling"}}
-    );
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::legendPosition> =
-    std::to_array<std::pair<Gem::Dietrich::legendPosition, std::string_view>>(
-        {{Gem::Dietrich::legendPosition::AUTO, "auto"},
-         {Gem::Dietrich::legendPosition::TOP_LEFT, "top_left"},
-         {Gem::Dietrich::legendPosition::TOP_RIGHT, "top_right"},
-         {Gem::Dietrich::legendPosition::BOTTOM_LEFT, "bottom_left"},
-         {Gem::Dietrich::legendPosition::BOTTOM_RIGHT, "bottom_right"},
-         {Gem::Dietrich::legendPosition::CENTER_RIGHT, "center_right"},
-         {Gem::Dietrich::legendPosition::FREEST, "freest"}}
-    );
-/** @brief The names of the 2-d drawing options: ROOT's draw options ("" for TDEMPTY) */
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::tddropt> =
-    std::to_array<std::pair<Gem::Dietrich::tddropt, std::string_view>>(
-        {{Gem::Dietrich::tddropt::TDEMPTY, ""},
-         {Gem::Dietrich::tddropt::SURFONE, "SURF1"},
-         {Gem::Dietrich::tddropt::SURFTWOZ, "SURF2Z"},
-         {Gem::Dietrich::tddropt::SURFTHREE, "SURF3"},
-         {Gem::Dietrich::tddropt::SURFFOUR, "SURF4"},
-         {Gem::Dietrich::tddropt::CONTZ, "CONTZ"},
-         {Gem::Dietrich::tddropt::CONTONE, "CONT1"},
-         {Gem::Dietrich::tddropt::CONTTWO, "CONT2"},
-         {Gem::Dietrich::tddropt::CONTTHREE, "CONT3"},
-         {Gem::Dietrich::tddropt::TEXT, "TEXT"},
-         {Gem::Dietrich::tddropt::SCAT, "SCAT"},
-         {Gem::Dietrich::tddropt::BOX, "BOX"},
-         {Gem::Dietrich::tddropt::ARR, "ARR"},
-         {Gem::Dietrich::tddropt::COLZ, "COLZ"},
-         {Gem::Dietrich::tddropt::LEGO, "LEGO"},
-         {Gem::Dietrich::tddropt::LEGOONE, "LEGO1"},
-         {Gem::Dietrich::tddropt::SURFONEPOL, "SURF1POL"},
-         {Gem::Dietrich::tddropt::SURFONECYL, "SURF1CYL"}}
-    );
-} /* namespace Gem::Common */

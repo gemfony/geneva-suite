@@ -73,8 +73,8 @@
  */
 class GLoadableParaboloid : public Gem::Geneva::Genome::GGenomeT<GLoadableParaboloid> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only =
+        true; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GLoadableParaboloid";
 
     /** @brief The factory installs the genome via setGenome(), so the default constructor leaves it empty. */
@@ -106,7 +106,7 @@ public:
     static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &c) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         // Structure only; the adaptor lives on the OA config.
-        b.addDoubles(c.par_dim, Genome::Bounds{.lower = c.min, .upper = c.max});
+        b.addDoubles(c.par_dim, Gem::Geneva::Genome::Bounds{.lower = c.min, .upper = c.max});
         return b.build();
     }
     //! [modules-individual-hooks]

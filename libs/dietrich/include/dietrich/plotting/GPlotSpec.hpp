@@ -71,29 +71,23 @@ enum class plotKind {
 };
 // NOLINTEND(readability-identifier-naming)
 
-} /* namespace Gem::Dietrich */
-
-namespace Gem::Common {
 /**
  * @brief The stable names of the plot kinds, used in the manifest JSON and the CSV section
- * header (see enum_names_v in GCommonEnums.hpp)
+ * header
  */
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::plotKind> =
-    std::to_array<std::pair<Gem::Dietrich::plotKind, std::string_view>>(
-        {{Gem::Dietrich::plotKind::graph_2d, "graph_2d"},
-         {Gem::Dietrich::plotKind::graph_2d_err, "graph_2d_err"},
-         {Gem::Dietrich::plotKind::graph_3d, "graph_3d"},
-         {Gem::Dietrich::plotKind::graph_4d, "graph_4d"},
-         {Gem::Dietrich::plotKind::hist_1d, "hist_1d"},
-         {Gem::Dietrich::plotKind::hist_1i, "hist_1i"},
-         {Gem::Dietrich::plotKind::hist_2d, "hist_2d"},
-         {Gem::Dietrich::plotKind::function_1d, "function_1d"},
-         {Gem::Dietrich::plotKind::function_2d, "function_2d"}}
+constexpr auto gem_enum_names(plotKind) {
+    return std::to_array<std::pair<plotKind, std::string_view>>(
+        {{plotKind::graph_2d, "graph_2d"},
+         {plotKind::graph_2d_err, "graph_2d_err"},
+         {plotKind::graph_3d, "graph_3d"},
+         {plotKind::graph_4d, "graph_4d"},
+         {plotKind::hist_1d, "hist_1d"},
+         {plotKind::hist_1i, "hist_1i"},
+         {plotKind::hist_2d, "hist_2d"},
+         {plotKind::function_1d, "function_1d"},
+         {plotKind::function_2d, "function_2d"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Dietrich {
+}
 
 /******************************************************************************/
 /**
@@ -344,25 +338,18 @@ enum class legendSample {
     COLOUR_MAP       ///< a box in the middle colour of the colour map (a surface, a map)
 };
 
-} /* namespace Gem::Dietrich */
-
-namespace Gem::Common {
 /**
  * @brief The stable names of the legend samples, as the data export's manifest carries them
- * (see enum_names_v in GCommonEnums.hpp)
  */
-template <>
-inline constexpr auto enum_names_v<Gem::Dietrich::legendSample> =
-    std::to_array<std::pair<Gem::Dietrich::legendSample, std::string_view>>(
-        {{Gem::Dietrich::legendSample::LINE, "line"},
-         {Gem::Dietrich::legendSample::MARKER, "marker"},
-         {Gem::Dietrich::legendSample::LINE_AND_MARKER, "line_and_marker"},
-         {Gem::Dietrich::legendSample::FILL, "fill"},
-         {Gem::Dietrich::legendSample::COLOUR_MAP, "colour_map"}}
+constexpr auto gem_enum_names(legendSample) {
+    return std::to_array<std::pair<legendSample, std::string_view>>(
+        {{legendSample::LINE, "line"},
+         {legendSample::MARKER, "marker"},
+         {legendSample::LINE_AND_MARKER, "line_and_marker"},
+         {legendSample::FILL, "fill"},
+         {legendSample::COLOUR_MAP, "colour_map"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Dietrich {
+}
 
 /**
  * One entry of a pad's legend, as every backend draws it (GBasePlotter::legendEntries()).

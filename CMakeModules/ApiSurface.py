@@ -223,7 +223,8 @@ MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgr
             "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
-    f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
+    f"{GENEVA}::OptimizationSteps": None, f"{GENEVA}::GOptimizationCall": None,
+    f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "maxMode", "ActivityMode", "adaptionMode",
              "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "InfoMode",
              "validityCheckCombinerPolicy", "GProgressPlotMonitor"),
@@ -236,7 +237,7 @@ ENTRIES = {
                            "fitness", "rawFitness", "transformedFitness", "settings",
                            "setSettings", "setNumberOfResults", "numberOfResults",
                            "addConstraint", "clearConstraints", "evaluate"),
-    "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
+    "Gem::Common": ("setting", "settingPair", "make_member", "automatic",
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "automatic", "stepControl"),
@@ -269,6 +270,9 @@ def base_entry(compound_name, base):
     if ":: " in name:
         sys.exit(f"api-surface: the base {name} of {compound_name} is split after '::' in the source; "
                  "write its qualified name in one piece (Doxygen does not resolve it otherwise)")
+    if re.search(r"(?<![\w:])OA::", name):
+        sys.exit(f"api-surface: the base {name} of {compound_name} names the alias OA::, which Doxygen "
+                 "does not resolve inside Gem::Geneva; write Gem::Geneva::OptimizationAlgorithms::")
     return f"{compound_name}: base {base.get('prot')} {name}"
 
 
@@ -418,12 +422,14 @@ def build_interface(modules, package, exported, program):
     arguments ("more" if it takes further ones) and the keywords it parses; the package, with the
     variables its configuration file sets; the targets it exports; the program geneva-optimize. That
     a project uses them against an installation is held by the test GenevaInstalledPackageProbes
-    (the quickstart built against an installation)."""
+    (the project template built against an installation)."""
     found = []
     for module in modules:
         source = pathlib.Path(module).read_text()
         for match in re.finditer(r"^\s*(?:FUNCTION|MACRO)\s*\(\s*(\w+)([^)]*)\)(.*?)^\s*END(?:FUNCTION|MACRO)",
                                  source, re.IGNORECASE | re.MULTILINE | re.DOTALL):
+            if match.group(1).startswith("_"):
+                continue  # an internal helper of the module
             words = set()
             for call in re.finditer(r"CMAKE_PARSE_ARGUMENTS\s*\(([^)]*)\)", match.group(3), re.I):
                 for quoted in re.findall(r'"([^"]*)"', call.group(1)):

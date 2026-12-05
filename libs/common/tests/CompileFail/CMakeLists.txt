@@ -38,10 +38,10 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CommandLineEnumWithoutNames SOURCE Co
 	EXPECT "on the command line is read by name: give it a name table")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-EnumNameTableNamesValueTwice SOURCE EnumNameTableNamesValueTwice.cpp
 	LIBRARIES ${COMMON_LIBNAME}
-	EXPECT "enum_names_v names a value twice, uses a name twice")
+	EXPECT "gem_enum_names\\(\\) names a value twice or uses a name twice")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-EnumNameTableUsesNameTwice SOURCE EnumNameTableUsesNameTwice.cpp
 	LIBRARIES ${COMMON_LIBNAME}
-	EXPECT "enum_names_v names a value twice, uses a name twice")
+	EXPECT "gem_enum_names\\(\\) names a value twice or uses a name twice")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FileEnumWithoutNames SOURCE FileEnumWithoutNames.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "written by name: give it a name table.*read by name: give it a name table|read by name: give it a name table.*written by name: give it a name table")

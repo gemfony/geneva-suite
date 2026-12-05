@@ -44,38 +44,6 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * The standard constructor. The number of parameters is determined using the number of
- * entries in start_values. Note that all vector arguments need to have the
- * same dimension.
- */
-GStarterIndividual::GStarterIndividual(
-    const std::size_t &prod_id,
-    const std::vector<double> &start_values,
-    const std::vector<double> &lower_boundaries,
-    const std::vector<double> &upper_boundaries
-)
-  : target_function_(TargetFunction::PARABOLA) {
-    try {
-        // The following is a static function used both here
-        // and in the factory, so setup code cannot diverge
-        GStarterIndividual::addContent(
-            *this,
-            prod_id,
-            start_values,
-            lower_boundaries,
-            upper_boundaries
-        );
-    }
-    catch(const Gem::Common::gem_exception &e) {
-        GEM_LOGGER << e.what() << GEM_TERMINATION;
-    }
-    catch(...) {
-        GEM_LOGGER << "Unknown exception caught" << '\n' << GEM_TERMINATION;
-    }
-}
-
-/*******************************************************************************************/
-/**
  * Allows to set the demo function
  *
  * @param target_function The id of the demo function
@@ -84,7 +52,7 @@ void GStarterIndividual::setTargetFunction(TargetFunction target_function) {
     target_function_ = target_function;
 }
 
-/*******************************************************************************************/
+/******************************************************************************/
 /**
  * Allows to retrieve the demo function
  *
@@ -210,8 +178,7 @@ std::ostream &operator<<(std::ostream &stream, const std::unique_ptr<GStarterInd
 
 /******************************************************************************/
 /**
- * Builds the flat genome's STRUCTURE only (the structure-building part of addContent()): one constrained
- * double per start value, in [lower, upper). The start value is the genome's initial value; the
+ * Builds the flat genome's STRUCTURE only: one constrained double per start value, in [lower, upper). The start value is the genome's initial value; the
  * optimization algorithm random-initialises within bounds. How the values change is the adapting
  * algorithm's (its adaption file, GStarterAdaption.json).
  */
@@ -235,8 +202,7 @@ Genome::GGenomeData GStarterIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * Per-object post-config hook (the per-object tail of addContent()): stamps the (non-genome) target
- * function.
+ * Per-object post-config hook: stamps the (non-genome) target function.
  */
 void GStarterIndividual::applyConfig(GStarterIndividual &ind, const Config &c) {
     ind.setTargetFunction(c.target_function);

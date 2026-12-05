@@ -124,9 +124,7 @@ registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
  * @return 0
  */
 int optimize(GOptimizer &go) {
-    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
     go.registerContentCreator(factory);
 
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -147,9 +145,8 @@ int optimize(GOptimizer &go) {
 int runTest(int argc, char **argv) {
     const GenevaInitializer gi; // a program's start of Geneva; it ends with this function
 
-    const int rc = runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
-                                       return optimize(go);
-                                   }});
+    const int rc =
+        runOptimization(argc, argv, {.optimize = [](GOptimizer &go) { return optimize(go); }});
     if(rc != 0) {
         std::println(stderr, "FAIL: runOptimization() returned {}", rc);
         return 1;
