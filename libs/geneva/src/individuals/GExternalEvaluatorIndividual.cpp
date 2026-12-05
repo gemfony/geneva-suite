@@ -697,7 +697,7 @@ Genome::GGenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
 /**
  * @brief Per-object post-config hook applying the external-program parameters and discovered metadata.
  *
- * Called by GIndividualFactoryT::postProcess_ after the genome is installed; applies the
+ * Called by GIndividualFactoryT::configureProduct_ after the genome is installed; applies the
  * external-program parameters and the metadata discovered by buildGenome (run-id, expected result
  * count), and draws random start values within the bounds if the setup asked for them.
  *

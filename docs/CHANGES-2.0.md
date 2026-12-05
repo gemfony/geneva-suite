@@ -1644,11 +1644,11 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   an algorithm; `provide()` stays as the algorithm store's interface.
 - **common: a `GFactoryT` refuses an empty product.** When `getObject_()` returns an empty pointer,
   `get()` (and with it every algorithm factory's `get()`, `get<T>()` and `provide()`) and
-  `writeConfigFile()` throw `gem_exception` before `postProcess_()` sees the pointer; before,
-  `postProcess_()` received it and a dereference there crashed.
+  `writeConfigFile()` throw `gem_exception` before `configureProduct_()` sees the pointer; before,
+  `configureProduct_()` received it and a dereference there crashed.
 - **common: a `GFactoryT`'s product has one owner.** `get()`, `operator()()`, `get_as<T>()` and an
   algorithm factory's `get<T>()` return `std::unique_ptr` (was `std::shared_ptr`); a derived
-  factory's `getObject_()`, `get_()` and `postProcess_(std::unique_ptr<prod_type> &)` follow.
+  factory's `getObject_()`, `get_()` and `configureProduct_(std::unique_ptr<prod_type> &)` follow.
   `auto p = factory.get()` and passing the result straight on into a `std::shared_ptr` compile as
   before; where a named product is to be shared, write `std::shared_ptr<T>{
     std::move(p)}`.
@@ -2076,6 +2076,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GOptimizer::optimize(offset)` (an offset that shifted every iteration number of the run) | `optimize()`; an algorithm keeps `optimize(offset)` beside `optimize()`, for a chain and a resumed run; the hook of `GOptimizerIT` is `optimize_()` |
   | `Gem::Geneva::GOABase` (an alias in GOptimizer's header) | `OA::GOptimizationAlgorithmBase` |
   | the include directory `geneva/Interface/` | `geneva/interface/`, beside `genome/`, `oa/`, `individuals/` |
+  | `GFactoryT::operator()()` | `get()` (one way to produce) |
+  | `GFactoryT::getConfigFileName()` / `getConfigFilePath()`, `setConfigFile(std::string)` | `configFile()` (a `const std::filesystem::path &`), `setConfigFile(std::filesystem::path)` |
+  | the factory hook `postProcess_(std::unique_ptr<prod_type> &)` | `configureProduct_(...)`, apart from the post-processor that runs after an evaluation (`registerPostProcessor()`); `GGenomeFactory`'s `pre_processor_` / `post_processor_` are private |
 
 ## 8. Checkpointing
 

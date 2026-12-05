@@ -67,7 +67,7 @@ namespace Gem::Common {
  * Threads: get() and get_as() may be called from several threads at once as far as this class
  * is concerned -- the first initialization (init_()) and the parse of the configuration file are
  * guarded -- but the hooks of the derived factory (describeLocalOptions_(), getObject_(),
- * postProcess_()) run without a lock, so they must be safe to run concurrently, or the callers
+ * configureProduct_()) run without a lock, so they must be safe to run concurrently, or the callers
  * serialize get(). setConfigFile(), load() and writeConfigFile() must not run during a get().
  *
  * @tparam prod_type The type of object produced by this factory
@@ -165,32 +165,11 @@ public:
 
     /***************************************************************************/
     /**
-	  * Triggers the creation of objects of the desired type
+	  * The configuration file the produced objects are configured from
 	  *
-	  * @brief Function-call operator; a convenience alias for get()
-	  * @return A newly produced object of type prod_type, owned by the caller alone
+	  * @return The path of the configuration file
 	  */
-    std::unique_ptr<prod_type> operator()() {
-        return this->get();
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the name of the config file, including its path
-	  *
-	  * @return The name of the config-file
-	  */
-    std::string getConfigFileName() const {
-        return config_path_.string();
-    }
-
-    /***************************************************************************/
-    /**
-	  * Allows to retrieve the std::filesystem::path object referring to the config file
-	  *
-	  * @return The std::filesystem::path object referring to the config file
-	  */
-    std::filesystem::path getConfigFilePath() const {
+    [[nodiscard]] const std::filesystem::path &configFile() const noexcept {
         return config_path_;
     }
 
@@ -203,10 +182,10 @@ public:
 	  * new file -- otherwise the document parsed from the previous path would keep being re-applied
 	  * and this call would have no effect at all.
 	  *
-	  * @param config_file The new configuration-file name (interpreted as a filesystem path)
+	  * @param config_file The path of the new configuration file
 	  */
-    void setConfigFile(const std::string &config_file) {
-        config_path_ = std::filesystem::path(config_file);
+    void setConfigFile(std::filesystem::path config_file) {
+        config_path_ = std::move(config_file);
         this->membersLoaded_();
     }
 
@@ -242,7 +221,7 @@ public:
 
         // Allow the factory to act on configuration options received
         // in the parsing process.
-        this->postProcess_(p);
+        this->configureProduct_(p);
 
         // Write out the configuration file, if options have been registered
         if(gpb.numberOfFileOptions() > 0) {
@@ -323,12 +302,13 @@ protected:
     }
 
     /**
-     * @brief Allows to act on the configuration options received from the configuration file
+     * @brief Configures the freshly produced object from the options just read (the hook of a
+     * derived factory; not to be confused with the post-processing of an evaluation)
      *
      * The argument is the freshly produced object on which derived classes may act; it is never
      * empty, and it stays owned by the factory until get_() returns it.
      */
-    virtual void postProcess_(std::unique_ptr<prod_type> &) = 0;
+    virtual void configureProduct_(std::unique_ptr<prod_type> &) = 0;
 
     /***************************************************************************/
     /**
@@ -372,7 +352,7 @@ protected:
 
         // Allow the factory to act on configuration options received
         // in the parsing process.
-        this->postProcess_(p);
+        this->configureProduct_(p);
 
         // Let the audience know
         return p;
@@ -387,7 +367,7 @@ private:
      *
      * @param gpb The parser builder on which the factory and the object register their options
      * @return The produced object, not yet configured from the file; an empty pointer from
-     *         getObject_() is refused with gem_exception, before postProcess_() could dereference it
+     *         getObject_() is refused with gem_exception, before configureProduct_() could dereference it
      */
     std::unique_ptr<prod_type> produceUnconfigured_(Gem::Common::GParserBuilder &gpb) {
         // Does nothing when called more than once

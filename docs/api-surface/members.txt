@@ -650,25 +650,23 @@ Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default
 Gem::Geneva::Genome::GGenomeT: public static std::string_view archiveTag()
 Gem::Geneva::Genome::GGenomeT: public ~GGenomeT() override
 Gem::Geneva::Genome::GIndividualFactoryT: base public Gem::Geneva::Genome::GGenomeFactory
+Gem::Geneva::Genome::GIndividualFactoryT: protected configureProduct_ (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: protected get_ (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: protected init_ (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactoryT: protected postProcess_ (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactoryT: protected post_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactoryT: protected pre_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: protected virtual void configurationLoaded_() override
 Gem::Geneva::Genome::GIndividualFactoryT: protected virtual void describeLocalOptions_(Gem::Common::GParserBuilder&) override
-Gem::Geneva::Genome::GIndividualFactoryT: protected void postProcess_(std::unique_ptr<GGenome>&) override
+Gem::Geneva::Genome::GIndividualFactoryT: protected void configureProduct_(std::unique_ptr<GGenome>&) override
 Gem::Geneva::Genome::GIndividualFactoryT: public GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(const GIndividualFactoryT<derived_type>&)
 Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(std::filesystem::path const&)
+Gem::Geneva::Genome::GIndividualFactoryT: public configFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public get (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactoryT: public getConfigFileName (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactoryT: public getConfigFilePath (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public get_as (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public load (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactoryT: public operator() (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public operator= (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public postProcessor (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public preProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public registerPostProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public setConfigFile (from Gem::Common::GFactoryT)

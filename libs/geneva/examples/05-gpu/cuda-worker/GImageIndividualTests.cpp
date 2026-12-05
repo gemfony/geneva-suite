@@ -200,7 +200,7 @@ TEST_CASE(
     SECTION("setConfigFile()") {
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
-        f.setConfigFile(seven.string());
+        f.setConfigFile(seven);
         CHECK(trianglesOf(f) == counts{7, 7});
     }
     SECTION("load()") {
@@ -213,7 +213,7 @@ TEST_CASE(
         auto const zero = configWith("zero.json", "n_triangles", 0);
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
-        f.setConfigFile(zero.string());
+        f.setConfigFile(zero);
         CHECK_THROWS_AS(f.get(), Gem::Common::gem_exception);
         std::filesystem::remove(zero);
     }

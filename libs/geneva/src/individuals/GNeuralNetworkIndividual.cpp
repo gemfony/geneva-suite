@@ -1047,7 +1047,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * @brief Per-object post-config hook (called by GIndividualFactoryT::postProcess_ after the genome is
+ * @brief Per-object post-config hook (called by GIndividualFactoryT::configureProduct_ after the genome is
  * installed): applies the non-genome transfer function to a produced individual.
  *
  * @param ind The individual to configure (its transfer function is set)

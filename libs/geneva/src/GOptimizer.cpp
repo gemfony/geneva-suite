@@ -450,7 +450,7 @@ void GOptimizer::refreshAllConfigs_() {
     // The individual (content-creator) config, if an individual is available.
     if(content_creator_ptr_) {
         try {
-            (void)(*content_creator_ptr_)();
+            (void)content_creator_ptr_->get();
         }
         catch(std::exception const &e) {
             GEM_LOGGER << "could not refresh the individual config: " << e.what() << '\n'
@@ -623,7 +623,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
 void GOptimizer::createIndividualsFromContentCreator() {
     for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
-        std::shared_ptr<Genome::GGenome> const p_ind = (*content_creator_ptr_)();
+        std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();
         if(p_ind) {
             seeds_.push_back(p_ind);
         }

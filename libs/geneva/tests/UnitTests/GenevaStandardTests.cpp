@@ -1073,7 +1073,7 @@ TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][
 
     REQUIRE(assigned.monitor());
     CHECK(assigned.monitor() != source.monitor());
-    CHECK(assigned.getConfigFilePath() == source.getConfigFilePath());
+    CHECK(assigned.configFile() == source.configFile());
 }
 
 // ============================================================================

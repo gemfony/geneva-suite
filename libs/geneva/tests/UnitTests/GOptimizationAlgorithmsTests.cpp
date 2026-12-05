@@ -5628,7 +5628,7 @@ protected:
         ++made_;
         return std::make_unique<SphereOA>(); // every parameter at 3
     }
-    void postProcess_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
+    void configureProduct_(std::unique_ptr<Genome::GGenome> &) override { /* nothing */
     }
 
 private:
@@ -5725,7 +5725,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
-    CHECK(factory->getConfigFilePath() != settings);
+    CHECK(factory->configFile() != settings);
 
     CHECK_THROWS_AS(
         go.addAlgorithm("no-such-algorithm", OA::GAlgorithmFiles{{"settings", settings}}),

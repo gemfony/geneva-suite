@@ -366,7 +366,7 @@ int main(int argc, char **argv) {
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
     std::vector<std::shared_ptr<Genome::GGenome>> parent_individuals;
     for(std::size_t p = 0; p < n_parents; p++) {
-        std::shared_ptr<Genome::GGenome> const function_individual_ptr = gfi();
+        std::shared_ptr<Genome::GGenome> const function_individual_ptr = gfi.get();
 
         // Give the individual a genome of `parDim` unbounded doubles in [minVar, maxVar[, sharing one
         // Gauss adaptor. This replaces the factory-produced genome with the benchmark's

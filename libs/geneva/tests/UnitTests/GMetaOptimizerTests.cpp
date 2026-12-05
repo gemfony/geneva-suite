@@ -773,7 +773,7 @@ TEST_CASE(
     factory.registerIndividualFactory(sub_factory);
     (void)factory.get_as<meta_type>();
     const auto fresh = dir.path() / "GMetaOptimizerIndividual-fresh.json";
-    factory.setConfigFile(fresh.string());
+    factory.setConfigFile(fresh);
     (void)factory.get_as<meta_type>();
     const auto doc = Gem::Common::parseJsonFile(fresh);
     CHECK(doc.at("init_n_children").at("default").to_number<double>() == manifest_children);

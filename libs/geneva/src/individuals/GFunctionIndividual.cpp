@@ -363,7 +363,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
     // functions are only defined for at least two dimensions (with fewer, e.g. Rosenbrock's sum has no
     // terms and would silently return 0). This is a configuration invariant, not a per-evaluation
     // concern, so it is enforced here for every build (release included), off the hot evaluate() path.
-    // The genome has already been installed on ind (postProcess_ / buildConfigured set it before this).
+    // The genome has already been installed on ind (configureProduct_ / buildConfigured set it before this).
     if(ind.getParameterSize() < 2 && (c.demo_function == solverFunction::ROSENBROCK ||
                                       c.demo_function == solverFunction::ACKLEY)) {
         throw Gem::Common::gem_exception(
@@ -380,7 +380,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  * @brief Builds an individual fully configured the way the factory's get_as<>() would, but with a caller-supplied genome dimension.
  *
  * The genome dimension is taken from @p c (which the caller may have overridden) rather than from the
- * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + postProcess_
+ * config file. Mirrors the factory's getObject_ + describeLocalOptions_ + parse + configureProduct_
  * sequence: the base GGenome options (eval_policy, max_mode, validity thresholds, ...) are
  * registered and applied from @p config_file, the genome structure comes from buildGenome(c), and the
  * demo function from applyConfig(). The Config-shaping keys are bound to a throwaway Config so they

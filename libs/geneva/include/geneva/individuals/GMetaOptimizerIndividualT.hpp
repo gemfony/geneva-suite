@@ -1045,7 +1045,7 @@ protected:
      *
      * @param p_base A smart-pointer to be acted on during post-processing
      */
-    void postProcess_(std::unique_ptr<Genome::GGenome> &p_base) override {
+    void configureProduct_(std::unique_ptr<Genome::GGenome> &p_base) override {
         // Convert the base pointer to our local type
         GMetaOptimizerIndividualT<ind_type> *const p =
             Gem::Common::g_ptr_conversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(

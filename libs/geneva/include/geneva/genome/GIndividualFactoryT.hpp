@@ -259,7 +259,7 @@ protected:
      *
      * @param p The freshly produced individual to install the shared genome on (must be a GGenome)
      */
-    void postProcess_(std::unique_ptr<GGenome> &p) override {
+    void configureProduct_(std::unique_ptr<GGenome> &p) override {
         // The values just read must fit together: the Config's check(), if it has one, refuses
         // them (it does not correct them)
         if constexpr(requires { config_.check(); }) {
@@ -304,7 +304,7 @@ private:
      * parser via target->addConfigurationOptions(gpb).
      * Bound to this freshly produced object, those options are applied to it when GFactoryT parses (or
      * re-applies the cached) configuration. Derived-specific options are registered separately by
-     * describeLocalOptions_(); the genome itself is installed in postProcess_ once the config has been parsed.
+     * describeLocalOptions_(); the genome itself is installed in configureProduct_ once the config has been parsed.
      *
      * @param gpb The parser builder the individual's base configuration options are registered on
      * @return The freshly produced (empty-genome) individual

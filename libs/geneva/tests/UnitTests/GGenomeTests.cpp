@@ -231,7 +231,7 @@ private:
 /**
  * A config-driven flat individual: the same sphere, but its genome is built by the generic
  * GIndividualFactoryT from a Config that the factory reads from a configuration file. The default
- * constructor leaves the genome empty -- the factory installs it via setGenome() in postProcess_.
+ * constructor leaves the genome empty -- the factory installs it via setGenome() in configureProduct_.
  */
 class FactorySphere : public GGenomeT<FactorySphere> {
 public:
@@ -3614,18 +3614,8 @@ private:
     }
 };
 
-/** @brief Exposes the protected pre-/post-processor slots so a factory copy is observable in a test. */
-class ProbeFactory : public GIndividualFactoryT<FactorySphere> {
-public:
-    using GIndividualFactoryT<FactorySphere>::GIndividualFactoryT;
-
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> pre() const {
-        return this->pre_processor_;
-    }
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> post() const {
-        return this->post_processor_;
-    }
-};
+/** @brief The factory whose copy is checked */
+using ProbeFactory = GIndividualFactoryT<FactorySphere>;
 
 } // namespace Gem::Tests
 
@@ -3639,19 +3629,21 @@ TEST_CASE(
     );
     orig.registerPreProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
     orig.registerPostProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
-    REQUIRE(orig.pre());
-    REQUIRE(orig.post());
+    REQUIRE(orig.preProcessor());
+    REQUIRE(orig.postProcessor());
 
     // The buggy path: GGenomeFactory's copy ctor (reached via the derived copy ctor).
     Gem::Tests::ProbeFactory const copy(orig);
 
-    CHECK(copy.pre()); // regressed to null on the unfixed code (pre_processor_ was never copied)
-    CHECK(copy.post());
+    CHECK(
+        copy.preProcessor()
+    ); // regressed to null on the unfixed code (pre_processor_ was never copied)
+    CHECK(copy.postProcessor());
     // Deep-cloned, not aliased to the source's processors...
-    CHECK(copy.pre().get() != orig.pre().get());
-    CHECK(copy.post().get() != orig.post().get());
+    CHECK(copy.preProcessor().get() != orig.preProcessor().get());
+    CHECK(copy.postProcessor().get() != orig.postProcessor().get());
     // ...and the pre slot must not have been aliased to the (double-copied) post processor.
-    CHECK(copy.pre().get() != copy.post().get());
+    CHECK(copy.preProcessor().get() != copy.postProcessor().get());
 }
 
 /******************************************************************************/

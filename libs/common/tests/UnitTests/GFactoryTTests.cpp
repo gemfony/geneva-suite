@@ -68,7 +68,7 @@ public:
 
     int init_calls = 0;
     int describe_calls = 0;
-    int post_process_calls = 0;
+    int configure_product_calls = 0;
     int get_object_calls = 0;
     int configuration_loaded_calls = 0;
 
@@ -85,8 +85,8 @@ protected:
         ++describe_calls;
     }
 
-    void postProcess_(std::unique_ptr<Product> &p) override {
-        ++post_process_calls;
+    void configureProduct_(std::unique_ptr<Product> &p) override {
+        ++configure_product_calls;
         if(p) {
             p->payload = 42;
         }
@@ -140,16 +140,15 @@ std::filesystem::path unreachableConfig(std::string const &file_name) {
 TEST_CASE("GFactoryT: stores the config path verbatim", "[common][factory]") {
     auto p = makeConfig("ctor");
     TestFactory const f(p);
-    CHECK(f.getConfigFilePath() == p);
-    CHECK(f.getConfigFileName() == p.string());
+    CHECK(f.configFile() == p);
 }
 
 TEST_CASE("GFactoryT::setConfigFile updates the stored path", "[common][factory]") {
     auto const p1 = makeConfig("set_a");
     auto p2 = makeConfig("set_b");
     TestFactory f(p1);
-    f.setConfigFile(p2.string());
-    CHECK(f.getConfigFilePath() == p2);
+    f.setConfigFile(p2);
+    CHECK(f.configFile() == p2);
 }
 
 TEST_CASE(
@@ -160,7 +159,7 @@ TEST_CASE(
     auto const p2 = makeConfig("loaded_b");
     TestFactory f(p1);
     CHECK(f.configuration_loaded_calls == 0);
-    f.setConfigFile(p2.string());
+    f.setConfigFile(p2);
     CHECK(f.configuration_loaded_calls == 1);
     f.load(std::make_shared<TestFactory>(p1));
     CHECK(f.configuration_loaded_calls == 2);
@@ -177,37 +176,28 @@ TEST_CASE("GFactoryT::get() runs init→describe→getObject→postProcess", "[c
 
     auto prod = f.get();
     REQUIRE(prod);
-    CHECK(prod->payload == 42); // postProcess_ wrote the marker
+    CHECK(prod->payload == 42); // configureProduct_ wrote the marker
 
     CHECK(f.init_calls == 1);
     CHECK(f.describe_calls == 1);
     CHECK(f.get_object_calls == 1);
-    CHECK(f.post_process_calls == 1);
+    CHECK(f.configure_product_calls == 1);
 
     auto prod2 = f.get();
     REQUIRE(prod2);
     CHECK(f.init_calls == 1); // init only happens once
     CHECK(f.describe_calls == 2);
     CHECK(f.get_object_calls == 2);
-    CHECK(f.post_process_calls == 2);
+    CHECK(f.configure_product_calls == 2);
 }
 
 // The product has one owner, the caller; where it is to be shared, the caller converts it
 static_assert(
     std::is_same_v<decltype(std::declval<TestFactory &>().get()), std::unique_ptr<Product>>
 );
-static_assert(std::is_same_v<decltype(std::declval<TestFactory &>()()), std::unique_ptr<Product>>);
 static_assert(std::is_same_v<
               decltype(std::declval<TestFactory &>().get_as<Product>()),
               std::unique_ptr<Product>>);
-
-TEST_CASE("GFactoryT::operator() forwards to get()", "[common][factory]") {
-    auto const p = makeConfig("op_call");
-    TestFactory f(p);
-    auto prod = f();
-    REQUIRE(prod);
-    CHECK(prod->payload == 42);
-}
 
 TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[common][factory]") {
     // Point at a directory that cannot exist + lacks the .json extension. The
@@ -234,7 +224,7 @@ public:
     }
 
 protected:
-    void postProcess_([[maybe_unused]] std::unique_ptr<PolyProduct> &p) override {
+    void configureProduct_([[maybe_unused]] std::unique_ptr<PolyProduct> &p) override {
     }
 
 private:
@@ -283,7 +273,7 @@ TEST_CASE(
     ClonableFactory const f(p);
     auto cp = f.clone();
     REQUIRE(cp);
-    CHECK(cp->getConfigFilePath() == p);
+    CHECK(cp->configFile() == p);
 }
 
 // ---------------------------------------------------------------------------
@@ -298,7 +288,7 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 
     TestFactory dst(p2);
     dst.load(src);
-    CHECK(dst.getConfigFilePath() == p1);
+    CHECK(dst.configFile() == p1);
     // After load(), a subsequent get() must not re-run init_() (initialized_ copied).
     dst.get();
     // dst's init_calls counter is still zero — init_calls is counted in src.
@@ -309,7 +299,7 @@ TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
     // load() checks the pointer it is handed before it dereferences it.
     TestFactory f(makeConfig("load_empty"));
     CHECK_THROWS_AS(f.load(nullptr), gem_exception);
-    CHECK(f.getConfigFilePath() == makeConfig("load_empty")); // unchanged
+    CHECK(f.configFile() == makeConfig("load_empty")); // unchanged
 }
 
 // ---------------------------------------------------------------------------
@@ -323,14 +313,14 @@ TEST_CASE(
     TestFactory const src(p);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- intentional copy: this test checks copy construction
     TestFactory const dst(src);
-    CHECK(dst.getConfigFilePath() == p);
+    CHECK(dst.configFile() == p);
 }
 
 TEST_CASE("GFactoryT: move construction transfers the config path", "[common][factory]") {
     auto p = makeConfig("move_ctor");
     TestFactory src(p);
     TestFactory const dst(std::move(src));
-    CHECK(dst.getConfigFilePath() == p);
+    CHECK(dst.configFile() == p);
 }
 
 TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
@@ -339,7 +329,7 @@ TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
     TestFactory const a(p1);
     TestFactory b(p2);
     b = a;
-    CHECK(b.getConfigFilePath() == p1);
+    CHECK(b.configFile() == p1);
 }
 
 TEST_CASE("GFactoryT: move assignment is supported", "[common][factory]") {
@@ -348,7 +338,7 @@ TEST_CASE("GFactoryT: move assignment is supported", "[common][factory]") {
     TestFactory a(p1);
     TestFactory b(p2);
     b = std::move(a);
-    CHECK(b.getConfigFilePath() == p1);
+    CHECK(b.configFile() == p1);
 }
 
 // ---------------------------------------------------------------------------
@@ -370,7 +360,7 @@ protected:
         gpb.registerFileParameter<int>("observed", -1, [this](int v) { last_value = v; })
             << "An observable integer option";
     }
-    void postProcess_([[maybe_unused]] std::unique_ptr<Product> &p) override {
+    void configureProduct_([[maybe_unused]] std::unique_ptr<Product> &p) override {
     }
 
 private:
@@ -438,13 +428,13 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         (void)f.get();
         REQUIRE(f.last_value == 1);
 
-        f.setConfigFile(p_b.string());
+        f.setConfigFile(p_b);
         (void)f.get();
         CHECK(f.last_value == 2);
     }
 
     // load() takes the path of the other factory and the document parsed from it, so the next
-    // product is configured from the file getConfigFileName() names.
+    // product is configured from the file configFile() names.
     SECTION("load()") {
         ValueReadingFactory target(p_a);
         (void)target.get();
@@ -466,7 +456,7 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         std::string const bytes = oa.str();
         Gem::Weft::GBinaryIArchive ia(bytes);
         ia &static_cast<GFactoryT<Product> &>(target);
-        REQUIRE(target.getConfigFilePath() == p_b);
+        REQUIRE(target.configFile() == p_b);
         (void)target.get();
         CHECK(target.last_value == 2);
     }
@@ -484,7 +474,7 @@ TEST_CASE(
 
     // Once the factory is pointed at a readable file, the very next get() succeeds.
     auto const p = makeValueConfig("retry_after_failure", 5);
-    f.setConfigFile(p.string());
+    f.setConfigFile(p);
     (void)f.get();
     CHECK(f.last_value == 5);
 }
@@ -506,7 +496,7 @@ protected:
     void init_() override {
         ++init_count;
     }
-    void postProcess_([[maybe_unused]] std::unique_ptr<Product> &p) override {
+    void configureProduct_([[maybe_unused]] std::unique_ptr<Product> &p) override {
     }
 
 private:
@@ -551,11 +541,11 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// An empty product is refused before postProcess_() sees it
+// An empty product is refused before configureProduct_() sees it
 
 namespace {
 
-/** @brief A factory whose getObject_() produces nothing and whose postProcess_() dereferences. */
+/** @brief A factory whose getObject_() produces nothing and whose configureProduct_() dereferences. */
 class EmptyProductFactory : public GFactoryT<Product> {
 public:
     explicit EmptyProductFactory(std::filesystem::path const &p)
@@ -567,7 +557,7 @@ protected:
         gpb.registerFileParameter<int>("unused", -1, [](int /*value*/) {})
             << "An option, so that a file would be written";
     }
-    void postProcess_(std::unique_ptr<Product> &p) override {
+    void configureProduct_(std::unique_ptr<Product> &p) override {
         p->payload = 42; // dereferences, as a real factory's post-processing does
     }
 
@@ -580,17 +570,17 @@ private:
 } // namespace
 
 TEST_CASE(
-    "GFactoryT: get() and writeConfigFile() refuse an empty product before postProcess_()",
+    "GFactoryT: get() and writeConfigFile() refuse an empty product before configureProduct_()",
     "[common][factory]"
 ) {
-    // An empty product is refused before postProcess_(), which would dereference it.
+    // An empty product is refused before configureProduct_(), which would dereference it.
     EmptyProductFactory f(makeConfig("empty_product"));
     CHECK_THROWS_AS(f.get(), gem_exception);
 
     auto const out =
         Gem::Common::Testing::processScratchPath("gem_factory_tests") / "empty_product_out.json";
     std::filesystem::remove(out);
-    f.setConfigFile(out.string());
+    f.setConfigFile(out);
     CHECK_THROWS_AS(f.writeConfigFile("header"), gem_exception);
     CHECK_FALSE(std::filesystem::exists(out));
 }

@@ -409,7 +409,7 @@ int main(int argc, char **argv) {
                  std::string const text = Gem::Common::loadTextDataFromFile(start_population);
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
-                     std::shared_ptr<Genome::GGenome> const seed = (*factory)();
+                     std::shared_ptr<Genome::GGenome> const seed = factory->get();
                      seed->setParameterValues<gimage_fp_t>(values, ActivityMode::ALL);
                      go.push_back(seed);
                  }
