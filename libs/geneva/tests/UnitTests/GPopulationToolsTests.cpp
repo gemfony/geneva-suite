@@ -662,6 +662,30 @@ TEST_CASE(
     CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
 }
 
+/** Whether a settings struct has the setting stall_counter_threshold */
+template <typename settings_type>
+concept HasStallCounterThreshold = requires(settings_type s) { s.stall_counter_threshold; };
+
+TEST_CASE(
+    "only an algorithm with parents and children has the setting stall_counter_threshold",
+    "[oa][population]"
+) {
+    // Guards against the key standing in the files of algorithms that never act on it
+    static_assert(HasStallCounterThreshold<OA::GParChildSettings>);
+    static_assert(not HasStallCounterThreshold<OA::GOptimizationAlgorithmSettings>);
+    static_assert(not HasStallCounterThreshold<OA::GNelderMeadSettings>);
+
+    // An algorithm without the setting never acts on a stall, however long it lasts
+    OA::GNelderMead nm;
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(nm, 1000);
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(nm));
+    // 0 is never, for an algorithm that has the setting as well
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().stall_counter_threshold = 0;
+    OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 1000);
+    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
+}
+
 TEST_CASE(
     "the selection of simulated annealing orders the new parents with ties in their order",
     "[oa][population]"

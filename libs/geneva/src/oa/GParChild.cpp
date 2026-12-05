@@ -72,9 +72,9 @@ using Gem::Common::checkThat;
 void GParChildSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     checkThat(
-        amalgamation_likelihood >= 0. && amalgamation_likelihood <= 1.,
+        amalgamation_probability >= 0. && amalgamation_probability <= 1.,
         "Received invalid likelihood ",
-        amalgamation_likelihood,
+        amalgamation_probability,
         " for amalgamation. Must be in the range [0:1]."
     );
 }
@@ -173,7 +173,7 @@ void GParChild::doRecombine() {
     // supplies a thread pool, run only the heavy load() deep-copies in parallel (see recombineParallel()).
     const Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
     const std::size_t n_children = population().size() - this->settings().n_parents;
-    if(tp != nullptr && this->settings().amalgamation_likelihood <= 0. && n_children > 1) {
+    if(tp != nullptr && this->settings().amalgamation_probability <= 0. && n_children > 1) {
         recombineParallel(threshold);
         return;
     }
@@ -325,8 +325,8 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
  */
 void GParChild::recombineSerial(const std::vector<double> &threshold) {
     std::bernoulli_distribution amalgamation_wanted(
-        this->settings().amalgamation_likelihood
-    ); // true with a likelihood of amalgamation_likelihood
+        this->settings().amalgamation_probability
+    ); // true with a likelihood of amalgamation_probability
 
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
     for(it = population().begin() + this->settings().n_parents; it != population().end(); ++it) {

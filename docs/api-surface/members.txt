@@ -1,6 +1,6 @@
 Gem::Common: public template<typename T> member_t<T> make_member(const char*, T&)
-Gem::Common: public template<typename first_type, typename second_type> GSettingPairT<first_type, second_type> settingPair(std::string, first_type, second_type)
 Gem::Common: public template<typename struct_type, typename value_type> GSettingT<struct_type, value_type> setting(std::string, value_type struct_type::*, std::string)
+Gem::Common: public template<typename...> GSettingGroupT<entry_type...> settingGroup(std::string, entry_type...)
 Gem::Common: public variable GNumberOrAuto automatic {}
 Gem::Common: public variable const char* GEM_MODULE_MANIFEST_SYMBOL = "gem_module_manifest"
 Gem::Common: public variable std::string_view CONFIG_BASENAME_ENV = "GEM_CONFIG_BASENAME"
@@ -639,9 +639,9 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public transformedFitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const GConstraint&)
+Gem::Geneva::Genome::GGenome: public void checkSettings() const
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
-Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
 Gem::Geneva::Genome::GGenomeBuilder: public GGenomeData build() const
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBool()
 Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBools(ParameterCount auto)
@@ -806,11 +806,11 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static varia
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public typedef GAntColonyOptimizationSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public bool operator==(const GAntColonyOptimizationSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -825,7 +825,6 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public n_re
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -841,11 +840,11 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static va
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public typedef GConjugateGradientDescentSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public bool operator==(const GConjugateGradientDescentSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -860,7 +859,6 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public n
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -880,13 +878,13 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static varia
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static variable std::string_view oa_mnemonic = "ea"
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public typedef GEvolutionaryAlgorithmSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GParChildSettings
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public amalgamation_likelihood (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public amalgamation_probability (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public bool operator==(const GEvolutionaryAlgorithmSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -907,7 +905,7 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public popu
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -923,11 +921,11 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public stat
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public typedef GGeneralizedSimulatedAnnealingSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public bool operator==(const GGeneralizedSimulatedAnnealingSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -942,7 +940,6 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1016,11 +1013,11 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::st
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public typedef GNelderMeadSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public bool operator==(const GNelderMeadSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1035,7 +1032,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public n_record_best_i
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1060,6 +1056,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private vi
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t configuredPopulationSize_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t getNProcessableItems_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::uint32_t stallActionThreshold_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual void actOnStalls_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GConfigurableI (from Gem::Common::GConfigurableI)
@@ -1172,32 +1169,31 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public stat
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration max_duration {}
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration min_duration {}
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool cp_overwrite = true
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::serializationMode checkpoint_format = DEFAULTCPSERMODE
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool checkpoint_overwrite = true
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::filesystem::path cp_directory = DEFAULTCPDIR
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::int32_t cp_interval = DEFAULTCHECKPOINTIT
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::filesystem::path checkpoint_directory = DEFAULTCPDIR
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::int32_t checkpoint_interval = DEFAULTCHECKPOINTIT
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<double> quality_threshold
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<std::filesystem::path> termination_file
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string cp_base_name = DEFAULTCPBASENAME
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string checkpoint_base_name = DEFAULTCPBASENAME
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint16_t n_adaption_threads = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_iterations = DEFAULTMAXIT
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t min_iterations = DEFAULTMINIT
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t report_interval = DEFAULTREPORTITER
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: protected void check() const
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public bool operator==(const GParChildSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1212,16 +1208,16 @@ Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public n_record_best_ind
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable double amalgamation_probability = DEFAULTAMALGAMATIONLIKELIHOOD
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t growth_rate = 0
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t max_population_size = 0
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t n_parents = DEFAULTEANPARENTS
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::size_t population_size = DEFAULTEAPOPULATIONSIZE
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable std::uint32_t stall_counter_threshold = 0
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GParameterScan>
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view class_name = "GParameterScan"
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_algorithm_name = "Parameter Scan"
@@ -1229,11 +1225,11 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std:
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public typedef GParameterScanSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public bool operator==(const GParameterScanSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1248,7 +1244,6 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public n_record_bes
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1267,11 +1262,11 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static var
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public typedef GSepCmaEvolutionStrategySettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public bool operator==(const GSepCmaEvolutionStrategySettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1286,7 +1281,6 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public n_
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1302,13 +1296,13 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public static variable std::string_view oa_mnemonic = "sa"
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealing: public typedef GSimulatedAnnealingSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GParChildSettings
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public amalgamation_likelihood (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public amalgamation_probability (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public bool operator==(const GSimulatedAnnealingSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1329,7 +1323,7 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public populat
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1345,11 +1339,11 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable st
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public typedef GStandardPSO2011Settings settings_type
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public bool operator==(const GStandardPSO2011Settings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1364,7 +1358,6 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public n_record_b
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1378,11 +1371,11 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public typedef GSwarmAlgorithmSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public bool operator==(const GSwarmAlgorithmSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public cp_serialization_mode (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_format (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1397,7 +1390,6 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public n_record_be
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)

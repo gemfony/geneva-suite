@@ -5,7 +5,7 @@ backup job.
 - The struct states each key once, in a static keys() that returns a tuple of setting() entries:
   the key, the member and the comment. The struct's initializers are the defaults. A vector is a JSON
   array and an option that is repeated (--sources a --sources b), a std::chrono duration is the count of
-  its unit, a GHmsDuration the text "hh:mm:ss"; settingPair() puts two members under one group key,
+  its unit, a GHmsDuration the text "hh:mm:ss"; settingGroup() puts members under one group key,
   .implicitValue() lets an option be given without a value, .secondary() leaves an entry out of a file
   that holds the essential ones only, .hidden() lists an option under --show_all only; a std::optional
   member is a command-line option that is written only when it is given.

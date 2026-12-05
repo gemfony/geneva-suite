@@ -64,7 +64,7 @@ namespace {
 using namespace std::chrono_literals;
 using Gem::Common::GHmsDuration;
 using Gem::Common::setting;
-using Gem::Common::settingPair;
+using Gem::Common::settingGroup;
 
 //! [settings-struct]
 /** The settings of a backup job: a plain aggregate, each default stated once */
@@ -87,7 +87,7 @@ struct GBackupJob {
             setting("target", &GBackupJob::target, "The directory the backups go to"),
             setting("interval_min", &GBackupJob::interval, "Minutes between two backups"),
             setting("max_runtime", &GBackupJob::max_runtime, "The longest run, hh:mm:ss (0: none)"),
-            settingPair(
+            settingGroup(
                 "retention",
                 setting("keep_min", &GBackupJob::keep_min, "Backups that are always kept"),
                 setting("keep_max", &GBackupJob::keep_max, "Backups that are kept at most")

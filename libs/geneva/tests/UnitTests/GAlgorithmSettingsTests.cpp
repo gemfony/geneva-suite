@@ -126,7 +126,7 @@ settings_type changed() {
     s.termination_file = "stop.txt";
     s.quality_threshold = 0.5;
     s.max_duration = GHmsDuration{std::chrono::seconds(3605)};
-    s.cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
+    s.checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
     changeOwn(s);
     return s;
 }
@@ -192,8 +192,8 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             "minimum duration"
         );
         refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
-        refused([](auto &s) { s.cp_base_name = ""; }, "cp_base_name");
-        refused([](auto &s) { s.cp_directory = ""; }, "cp_directory");
+        refused([](auto &s) { s.checkpoint_base_name = ""; }, "checkpoint/base_name");
+        refused([](auto &s) { s.checkpoint_directory = ""; }, "checkpoint/directory");
         // A maximum of 0 means no limit, so it is not below the minimum
         auto s = nm.settings();
         s.max_iterations = 0;
@@ -278,7 +278,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
 
     SECTION("a derived struct checks its base's part first") {
         OA::GEvolutionaryAlgorithmSettings ea;
-        ea.amalgamation_likelihood = 1.5; // GParChild's part
+        ea.amalgamation_probability = 1.5; // GParChild's part
         CHECK_THROWS_WITH(ea.check(), ContainsSubstring("amalgamation"));
         ea = OA::GEvolutionaryAlgorithmSettings{};
         ea.late_return_cap_factor = -2.; // the base's part
@@ -295,9 +295,9 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         ea.push_back(src.clone());
         ea.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
         ea.settings().report_interval = 0;
-        ea.settings().amalgamation_likelihood = -0.5;
+        ea.settings().amalgamation_probability = -0.5;
         CHECK_THROWS_WITH(ea.optimize(), ContainsSubstring("amalgamation"));
-        CHECK(ea.settings().amalgamation_likelihood == -0.5); // refused, not corrected
+        CHECK(ea.settings().amalgamation_probability == -0.5); // refused, not corrected
     }
 }
 

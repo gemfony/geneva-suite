@@ -82,13 +82,13 @@ ENDFUNCTION()
 FUNCTION (
     FLAG_UNSUPPORTED_SETUPS
 )
-    # The system the build is made for (INSTALL): Linux; macOS has been built experimentally and is
-    # not tested regularly; nothing else.
+    # The system the build is made for (INSTALL): Linux only. macOS gets a warning, every other
+    # system stops the configure.
     IF(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-        MESSAGE(WARNING "Geneva is built and tested on Linux; on macOS it has been built "
-            "experimentally only and is not tested regularly (INSTALL)")
+        MESSAGE(WARNING "Geneva is supported and tested on Linux only; macOS is not supported and "
+            "untested, a port would require changes to the code (INSTALL)")
     ELSEIF(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        MESSAGE(FATAL_ERROR "Geneva builds on Linux (and experimentally on macOS), "
+        MESSAGE(FATAL_ERROR "Geneva is supported on Linux only, "
             "not on ${CMAKE_SYSTEM_NAME} (INSTALL)")
     ENDIF()
 

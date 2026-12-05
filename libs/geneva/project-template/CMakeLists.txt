@@ -63,14 +63,14 @@ FIND_PACKAGE(Geneva CONFIG REQUIRED)
 # built with it) the MPI consumer dependencies.
 
 # Package the GStarter individual BOTH ways from one source, using the helper
-# the installed Geneva CMake package exports -- find_package(Geneva) above brought GENEVA_DECLARE_INDIVIDUAL
+# the installed Geneva CMake package exports -- find_package(Geneva) above brought GENEVA_DECLARE_MODULE
 # into scope, so this standalone/out-of-tree example authors its loadable module with the exact same one-line
 # declaration the in-tree examples use. It produces a compiled-in object library (GStarterIndividual-obj) and
 # a runtime-loadable module (libGStarterIndividual.so). The individual's serialization export lives in
 # GStarterIndividual.cpp (SOURCES, in both targets); the module's fixed entry point is
 # GStarterIndividualModule.cpp (MODULE, module only).
 #! [quickstart-cmake-declare]
-GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
+GENEVA_DECLARE_MODULE(GStarterIndividual
 	MODE    both
 	SOURCES GStarterIndividual.cpp
 	GLUE    GStarterIndividualModule.cpp)
@@ -78,7 +78,7 @@ GENEVA_DECLARE_INDIVIDUAL(GStarterIndividual
 # (1) The COMPILED-IN variant: the classic bespoke GStarter driver with the individual
 # linked in. The object library is listed BEFORE Geneva::geneva, the in-tree convention
 # for an object library carrying archive registrations (see the link-order note in
-# GENEVA_DECLARE_INDIVIDUAL).
+# GENEVA_DECLARE_MODULE).
 ADD_EXECUTABLE(GStarter GStarter.cpp)
 TARGET_LINK_LIBRARIES(GStarter PRIVATE GStarterIndividual-obj Geneva::geneva)
 TARGET_COMPILE_FEATURES(GStarter PRIVATE cxx_std_23)

@@ -695,9 +695,9 @@ TEST_CASE(
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 1;
-    meta->settings().cp_interval = 1;
-    meta->settings().cp_directory = (dir.path() / "checkpoints").string();
-    meta->settings().cp_base_name = "meta.cp";
+    meta->settings().checkpoint_interval = 1;
+    meta->settings().checkpoint_directory = (dir.path() / "checkpoints").string();
+    meta->settings().checkpoint_base_name = "meta.cp";
     // The monitor finds no best candidates in the dropped iteration and records none
     Gem::Common::Record::recorder().setDirectory(dir.path() / "records");
     meta->registerMonitor(std::make_shared<GMetaOptimizationMonitor>());

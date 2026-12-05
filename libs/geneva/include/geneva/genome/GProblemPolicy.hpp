@@ -59,8 +59,9 @@ class GGenome;
 /**
  * @brief The settings of a genome: the optimization direction and the treatment of invalid
  * solutions (the keys eval_policy, steepness, barrier and max_mode of an individual's configuration
- * file). Every individual has them (GGenome::settings()); they live in the problem policy its
- * population shares.
+ * file). Every individual has them (GGenome::settings()). They live in the problem policy that an
+ * individual shares with its clones, so a change made through one individual reaches all of them;
+ * it is checked when a run starts, or at once by GGenome::checkSettings().
  */
 struct GGenomeSettings {
     /// What to do with a solution flagged invalid by the constraint
@@ -234,14 +235,6 @@ public:
     /** @brief The settings @return The settings */
     [[nodiscard]] const GGenomeSettings &settings() const {
         return settings_;
-    }
-    /**
-     * @brief Checks settings (GGenomeSettings::check()) and takes them over
-     * @param settings The settings
-     */
-    void setSettings(const GGenomeSettings &settings) {
-        settings.check();
-        settings_ = settings;
     }
 
     /**

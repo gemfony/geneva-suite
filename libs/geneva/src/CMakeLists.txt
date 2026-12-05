@@ -83,23 +83,23 @@ SET ( OPTIMIZATIONSOURCES
 # registration for archives (GGenomeT, under its class_name) serves both; each module-only glue TU
 # carries the extern "C" manifest entry point.
 #! [modules-cmake-declare]
-GENEVA_DECLARE_INDIVIDUAL(GLineFitIndividual
+GENEVA_DECLARE_MODULE(GLineFitIndividual
 	MODE    both
 	SOURCES individuals/GLineFitIndividual.cpp
 	GLUE    individuals/GLineFitIndividualModule.cpp)
 #! [modules-cmake-declare]
 
-GENEVA_DECLARE_INDIVIDUAL(GNeuralNetworkIndividual
+GENEVA_DECLARE_MODULE(GNeuralNetworkIndividual
 	MODE    both
 	SOURCES individuals/GNeuralNetworkIndividual.cpp
 	GLUE    individuals/GNeuralNetworkIndividualModule.cpp)
 
-GENEVA_DECLARE_INDIVIDUAL(GExternalEvaluatorIndividual
+GENEVA_DECLARE_MODULE(GExternalEvaluatorIndividual
 	MODE    both
 	SOURCES individuals/GExternalEvaluatorIndividual.cpp
 	GLUE    individuals/GExternalEvaluatorIndividualModule.cpp)
 
-GENEVA_DECLARE_INDIVIDUAL(GFunctionIndividual
+GENEVA_DECLARE_MODULE(GFunctionIndividual
 	MODE    both
 	SOURCES individuals/GFunctionIndividual.cpp
 	GLUE    individuals/GFunctionIndividualModule.cpp)
@@ -114,7 +114,7 @@ INSTALL ( TARGETS GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluator
 # GParetoBenchmarkIndividual evaluates the multi-criterion benchmark problems with a known Pareto
 # front (ZDT1, ZDT2, DTLZ2); it is built in code by the programs that measure multi-criterion
 # algorithms, so MODE compile: an object library, no module.
-GENEVA_DECLARE_INDIVIDUAL(GParetoBenchmarkIndividual
+GENEVA_DECLARE_MODULE(GParetoBenchmarkIndividual
 	MODE    compile
 	SOURCES individuals/GParetoBenchmarkIndividual.cpp)
 
@@ -125,14 +125,14 @@ GENEVA_DECLARE_INDIVIDUAL(GParetoBenchmarkIndividual
 # compile: an object library its consumers link, no module. A consumer that links this object
 # library must ALSO link GFunctionIndividual-obj (its instantiation's symbols); the two meta
 # consumers (example meta-optimizer and the unit tests) do so explicitly.
-GENEVA_DECLARE_INDIVIDUAL(GMetaOptimizerIndividualT
+GENEVA_DECLARE_MODULE(GMetaOptimizerIndividualT
 	MODE    compile
 	SOURCES individuals/GMetaOptimizerIndividualT.cpp)
 
 # GMetaOptimizerProgramIndividual is the umbrella of the meta-optimizer's process mode: every
 # sub-optimization is a run of a finished program. Like the in-process umbrella it is evaluated by
 # GMetaEvolutionaryAlgorithm only, so MODE compile: an object library, no module (yet).
-GENEVA_DECLARE_INDIVIDUAL(GMetaOptimizerProgramIndividual
+GENEVA_DECLARE_MODULE(GMetaOptimizerProgramIndividual
 	MODE    compile
 	SOURCES individuals/GMetaOptimizerProgramIndividual.cpp)
 

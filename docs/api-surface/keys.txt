@@ -1,9 +1,9 @@
 GAntColonyOptimization.json: archive_size integer
-GAntColonyOptimization.json: checkpoint_location.cp_base_name string
-GAntColonyOptimization.json: checkpoint_location.cp_directory string
-GAntColonyOptimization.json: cp_interval integer
-GAntColonyOptimization.json: cp_overwrite bool
-GAntColonyOptimization.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GAntColonyOptimization.json: checkpoint.base_name string
+GAntColonyOptimization.json: checkpoint.directory string
+GAntColonyOptimization.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GAntColonyOptimization.json: checkpoint.interval integer
+GAntColonyOptimization.json: checkpoint.overwrite bool
 GAntColonyOptimization.json: emit_termination_reason bool
 GAntColonyOptimization.json: late_return_cap_factor number
 GAntColonyOptimization.json: late_return_ttl integer
@@ -19,15 +19,14 @@ GAntColonyOptimization.json: n_record_best_individuals integer
 GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
-GAntColonyOptimization.json: stall_counter_threshold integer
 GAntColonyOptimization.json: termination_file null
 GAntColonyOptimization.json: xi number
 GConjugateGradientDescent.json: central_differences bool
-GConjugateGradientDescent.json: checkpoint_location.cp_base_name string
-GConjugateGradientDescent.json: checkpoint_location.cp_directory string
-GConjugateGradientDescent.json: cp_interval integer
-GConjugateGradientDescent.json: cp_overwrite bool
-GConjugateGradientDescent.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GConjugateGradientDescent.json: checkpoint.base_name string
+GConjugateGradientDescent.json: checkpoint.directory string
+GConjugateGradientDescent.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GConjugateGradientDescent.json: checkpoint.interval integer
+GConjugateGradientDescent.json: checkpoint.overwrite bool
 GConjugateGradientDescent.json: emit_termination_reason bool
 GConjugateGradientDescent.json: error_definition number
 GConjugateGradientDescent.json: error_estimation enum NONE|DIAGONAL|FULL|MINOS
@@ -48,15 +47,14 @@ GConjugateGradientDescent.json: n_record_best_individuals integer
 GConjugateGradientDescent.json: n_starting_points integer
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
-GConjugateGradientDescent.json: stall_counter_threshold integer
 GConjugateGradientDescent.json: step_size number
 GConjugateGradientDescent.json: termination_file null
-GEvolutionaryAlgorithm.json: amalgamation_likelihood number
-GEvolutionaryAlgorithm.json: checkpoint_location.cp_base_name string
-GEvolutionaryAlgorithm.json: checkpoint_location.cp_directory string
-GEvolutionaryAlgorithm.json: cp_interval integer
-GEvolutionaryAlgorithm.json: cp_overwrite bool
-GEvolutionaryAlgorithm.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GEvolutionaryAlgorithm.json: amalgamation_probability number
+GEvolutionaryAlgorithm.json: checkpoint.base_name string
+GEvolutionaryAlgorithm.json: checkpoint.directory string
+GEvolutionaryAlgorithm.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GEvolutionaryAlgorithm.json: checkpoint.interval integer
+GEvolutionaryAlgorithm.json: checkpoint.overwrite bool
 GEvolutionaryAlgorithm.json: emit_termination_reason bool
 GEvolutionaryAlgorithm.json: late_return_cap_factor number
 GEvolutionaryAlgorithm.json: late_return_ttl integer
@@ -91,12 +89,12 @@ GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
 GFunctionIndividual.json: steepness number
-GGeneralizedSimulatedAnnealing.json: checkpoint_location.cp_base_name string
-GGeneralizedSimulatedAnnealing.json: checkpoint_location.cp_directory string
+GGeneralizedSimulatedAnnealing.json: checkpoint.base_name string
+GGeneralizedSimulatedAnnealing.json: checkpoint.directory string
+GGeneralizedSimulatedAnnealing.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GGeneralizedSimulatedAnnealing.json: checkpoint.interval integer
+GGeneralizedSimulatedAnnealing.json: checkpoint.overwrite bool
 GGeneralizedSimulatedAnnealing.json: cooling_timescale number
-GGeneralizedSimulatedAnnealing.json: cp_interval integer
-GGeneralizedSimulatedAnnealing.json: cp_overwrite bool
-GGeneralizedSimulatedAnnealing.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
 GGeneralizedSimulatedAnnealing.json: emit_termination_reason bool
 GGeneralizedSimulatedAnnealing.json: late_return_cap_factor number
 GGeneralizedSimulatedAnnealing.json: late_return_ttl integer
@@ -114,15 +112,14 @@ GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
 GGeneralizedSimulatedAnnealing.json: reannealing_steps integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
-GGeneralizedSimulatedAnnealing.json: stall_counter_threshold integer
 GGeneralizedSimulatedAnnealing.json: t0 number
 GGeneralizedSimulatedAnnealing.json: termination_file null
 GNelderMead.json: alpha number
-GNelderMead.json: checkpoint_location.cp_base_name string
-GNelderMead.json: checkpoint_location.cp_directory string
-GNelderMead.json: cp_interval integer
-GNelderMead.json: cp_overwrite bool
-GNelderMead.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GNelderMead.json: checkpoint.base_name string
+GNelderMead.json: checkpoint.directory string
+GNelderMead.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GNelderMead.json: checkpoint.interval integer
+GNelderMead.json: checkpoint.overwrite bool
 GNelderMead.json: emit_termination_reason bool
 GNelderMead.json: gamma number
 GNelderMead.json: initial_edge number
@@ -143,23 +140,23 @@ GNelderMead.json: report_interval integer
 GNelderMead.json: restart_threshold integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
-GNelderMead.json: stall_counter_threshold integer
 GNelderMead.json: termination_file null
 GNetworkedConsumer.json: give_up_window_ms integer
 GNetworkedConsumer.json: reclaim_lease_ms integer
-GOptimizer.json: algorithms null
+GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
 GOptimizer.json: copy_best_individuals_only bool
 GOptimizer.json: gpu_random_numbers bool
-GOptimizer.json: individual_module_path null
-GOptimizer.json: module_paths array
-GOptimizer.json: n_producer_threads integer
+GOptimizer.json: individual null
+GOptimizer.json: modules array
+GOptimizer.json: n_random_number_threads integer
+GOptimizer.json: optimization_algorithms null
 GOptimizer.json: record_best_fitness bool
-GParameterScan.json: checkpoint_location.cp_base_name string
-GParameterScan.json: checkpoint_location.cp_directory string
-GParameterScan.json: cp_interval integer
-GParameterScan.json: cp_overwrite bool
-GParameterScan.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GParameterScan.json: checkpoint.base_name string
+GParameterScan.json: checkpoint.directory string
+GParameterScan.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GParameterScan.json: checkpoint.interval integer
+GParameterScan.json: checkpoint.overwrite bool
 GParameterScan.json: emit_termination_reason bool
 GParameterScan.json: late_return_cap_factor number
 GParameterScan.json: late_return_ttl integer
@@ -173,20 +170,19 @@ GParameterScan.json: min_iterations integer
 GParameterScan.json: n_adaption_threads integer
 GParameterScan.json: n_record_best_individuals integer
 GParameterScan.json: parameter_options string
+GParameterScan.json: population.size integer
 GParameterScan.json: quality_threshold null
 GParameterScan.json: report_interval integer
 GParameterScan.json: scan_flip_probability number
 GParameterScan.json: scan_mode enum random|grid|around_start
 GParameterScan.json: scan_sigma number
 GParameterScan.json: scan_sigma_absolute bool
-GParameterScan.json: size integer
-GParameterScan.json: stall_counter_threshold integer
 GParameterScan.json: termination_file null
-GSepCmaEvolutionStrategy.json: checkpoint_location.cp_base_name string
-GSepCmaEvolutionStrategy.json: checkpoint_location.cp_directory string
-GSepCmaEvolutionStrategy.json: cp_interval integer
-GSepCmaEvolutionStrategy.json: cp_overwrite bool
-GSepCmaEvolutionStrategy.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GSepCmaEvolutionStrategy.json: checkpoint.base_name string
+GSepCmaEvolutionStrategy.json: checkpoint.directory string
+GSepCmaEvolutionStrategy.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GSepCmaEvolutionStrategy.json: checkpoint.interval integer
+GSepCmaEvolutionStrategy.json: checkpoint.overwrite bool
 GSepCmaEvolutionStrategy.json: emit_termination_reason bool
 GSepCmaEvolutionStrategy.json: initial_sigma number
 GSepCmaEvolutionStrategy.json: lambda integer
@@ -204,16 +200,15 @@ GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
 GSepCmaEvolutionStrategy.json: pareto_mode bool
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
-GSepCmaEvolutionStrategy.json: stall_counter_threshold integer
 GSepCmaEvolutionStrategy.json: termination_file null
 GSepCmaEvolutionStrategy.json: use_diagonal_cma bool
 GSimulatedAnnealing.json: alpha number
-GSimulatedAnnealing.json: amalgamation_likelihood number
-GSimulatedAnnealing.json: checkpoint_location.cp_base_name string
-GSimulatedAnnealing.json: checkpoint_location.cp_directory string
-GSimulatedAnnealing.json: cp_interval integer
-GSimulatedAnnealing.json: cp_overwrite bool
-GSimulatedAnnealing.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GSimulatedAnnealing.json: amalgamation_probability number
+GSimulatedAnnealing.json: checkpoint.base_name string
+GSimulatedAnnealing.json: checkpoint.directory string
+GSimulatedAnnealing.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GSimulatedAnnealing.json: checkpoint.interval integer
+GSimulatedAnnealing.json: checkpoint.overwrite bool
 GSimulatedAnnealing.json: emit_termination_reason bool
 GSimulatedAnnealing.json: late_return_cap_factor number
 GSimulatedAnnealing.json: late_return_ttl integer
@@ -235,11 +230,11 @@ GSimulatedAnnealing.json: report_interval integer
 GSimulatedAnnealing.json: stall_counter_threshold integer
 GSimulatedAnnealing.json: t0 number
 GSimulatedAnnealing.json: termination_file null
-GStandardPSO2011.json: checkpoint_location.cp_base_name string
-GStandardPSO2011.json: checkpoint_location.cp_directory string
-GStandardPSO2011.json: cp_interval integer
-GStandardPSO2011.json: cp_overwrite bool
-GStandardPSO2011.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GStandardPSO2011.json: checkpoint.base_name string
+GStandardPSO2011.json: checkpoint.directory string
+GStandardPSO2011.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GStandardPSO2011.json: checkpoint.interval integer
+GStandardPSO2011.json: checkpoint.overwrite bool
 GStandardPSO2011.json: emit_termination_reason bool
 GStandardPSO2011.json: late_return_cap_factor number
 GStandardPSO2011.json: late_return_ttl integer
@@ -254,18 +249,17 @@ GStandardPSO2011.json: n_informants integer
 GStandardPSO2011.json: n_record_best_individuals integer
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
-GStandardPSO2011.json: stall_counter_threshold integer
 GStandardPSO2011.json: swarm_size integer
 GStandardPSO2011.json: termination_file null
 GSwarmAlgorithm.json: c_global number
 GSwarmAlgorithm.json: c_neighborhood number
 GSwarmAlgorithm.json: c_personal number
 GSwarmAlgorithm.json: c_velocity number
-GSwarmAlgorithm.json: checkpoint_location.cp_base_name string
-GSwarmAlgorithm.json: checkpoint_location.cp_directory string
-GSwarmAlgorithm.json: cp_interval integer
-GSwarmAlgorithm.json: cp_overwrite bool
-GSwarmAlgorithm.json: cp_serialization_mode enum GEM_BINARY|GEM_JSON
+GSwarmAlgorithm.json: checkpoint.base_name string
+GSwarmAlgorithm.json: checkpoint.directory string
+GSwarmAlgorithm.json: checkpoint.format enum GEM_BINARY|GEM_JSON
+GSwarmAlgorithm.json: checkpoint.interval integer
+GSwarmAlgorithm.json: checkpoint.overwrite bool
 GSwarmAlgorithm.json: emit_termination_reason bool
 GSwarmAlgorithm.json: late_return_cap_factor number
 GSwarmAlgorithm.json: late_return_ttl integer
@@ -283,7 +277,6 @@ GSwarmAlgorithm.json: quality_threshold null
 GSwarmAlgorithm.json: random_fill_up bool
 GSwarmAlgorithm.json: report_interval integer
 GSwarmAlgorithm.json: repulsion_threshold integer
-GSwarmAlgorithm.json: stall_counter_threshold integer
 GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum SWARM_UPDATERULE_LINEAR|SWARM_UPDATERULE_CLASSIC
 GSwarmAlgorithm.json: velocity_range_percentage number

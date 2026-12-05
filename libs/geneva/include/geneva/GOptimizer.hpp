@@ -95,9 +95,9 @@ public:
      */
     GOptimizer();
     /**
-     * @brief The driver of a program on the launcher: the algorithms of -a or the key algorithms
+     * @brief The driver of a program on the launcher: the algorithms of -a or the key optimization_algorithms
      * (given, they replace every algorithm set in code, see optimize()), the checkpoint of
-     * --cp_file, the key copy_best_individuals_only, the individual a module contributed (it
+     * --checkpoint, the key copy_best_individuals_only, the individual a module contributed (it
      * claims the one content-creator slot) and, with the key record_best_fitness, a
      * GFitnessMonitor
      * @param description Geneva's description, after the launcher's parse
@@ -326,7 +326,7 @@ private:
     static std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
     provider_(std::string const &mnemonic);
     /**
-     * @brief Makes the chain of -a (or the key algorithms) the chain of the run: the algorithms
+     * @brief Makes the chain of -a (or the key optimization_algorithms) the chain of the run: the algorithms
      * set in code (added, the default algorithm) are dropped with a log line that names them, and
      * each entry is added as addAlgorithm(mnemonic, files) adds it
      */
@@ -371,14 +371,14 @@ private:
     std::vector<std::shared_ptr<OA::GMonitorBase>> pluggable_monitors_cnt_;
 
     //---------------------------------------------------------------------------
-    /** @brief Whether the chain of -a or the key algorithms was taken (at the first optimize()) */
+    /** @brief Whether the chain of -a or the key optimization_algorithms was taken (at the first optimize()) */
     bool chain_resolved_ = false;
     /**
-     * @brief The chain of the description (-a, else the key algorithms); given, it replaces every
+     * @brief The chain of the description (-a, else the key optimization_algorithms); given, it replaces every
      * algorithm set in code
      */
     std::vector<GAlgorithmEntry> cl_algorithms_;
-    /** @brief Where cl_algorithms_ was given ("-a" or "the key algorithms"), for the log line */
+    /** @brief Where cl_algorithms_ was given ("-a" or "the key optimization_algorithms"), for the log line */
     std::string cl_algorithms_source_;
 };
 

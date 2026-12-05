@@ -46,8 +46,8 @@ demonstrate and check the libraries, but do not show the full range of their use
 ## What it is not meant for
 
 - A stand-alone optimization application with a user interface. The collection can be the basis of
-  one, but is itself a toolkit for programs. The installed command-line driver geneva-optimize is
-  part of the toolkit, not such an application.
+  one, but itself consists of libraries that programs link against. The installed command-line
+  driver geneva-optimize is a program built on them, not such an application.
 - Hard real-time use, or results that must be reproducible bit for bit.
 - Untrusted networks without a protecting layer.
 - Being the fastest library for small, cheap problems on a single machine. Geneva targets large,

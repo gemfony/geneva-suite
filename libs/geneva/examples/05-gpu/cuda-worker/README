@@ -162,7 +162,7 @@ of the best candidates (GMetaOptimizationMonitor); records/meta_optimization.C d
 a meta-run that ended (by its time limit, or by a stop request such as SIGUSR1, which drops the
 meta-iteration it interrupted), start it again in the same directory with the newest checkpoint:
 
-  <GMetaOptimizer> --tune_program --cp_file checkpoints/<the newest file>
+  <GMetaOptimizer> --tune_program --checkpoint checkpoints/<the newest file>
 
 Configuration files (config/)
 -----------------------------
@@ -171,7 +171,7 @@ Configuration files (config/)
   GImageIndividual.json      the image individual (number of triangles, sizes, colours, ...)
   GImageAdaption.json        how the EA changes the triangles: the Gauss adaptors of the centres
                              ("loc") and of everything else ("main"); GOptimizer.json names it for
-                             the EA with its key algorithms, ea(adaption=config/GImageAdaption.json)
+                             the EA with its key optimization_algorithms, ea(adaption=config/GImageAdaption.json)
   GGPUConsumer.json          GPU consumer: backend (cpu|cuda), kernel path/entry, launch sizes
 
 Files

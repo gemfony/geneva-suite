@@ -189,7 +189,7 @@ TEST_CASE(
             .serializationMode = BIN,
             // No keep-alive on either side (GCourtierHelperServer neither): the next byte towards
             // the server after cutAfter() is the result's, never a ping or a pong
-            .pingInterval = 0s
+            .pingInterval = {0s}
         }
     );
     client->setItemProcessor([&mutex, &evaluated, release](GFaultyContainer &item) {

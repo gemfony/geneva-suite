@@ -120,7 +120,7 @@ IF ( GEM_BUILD_EXAMPLES )
 
 	# A batch job started again from its last checkpoint (checkpointRestart.sh says what it
 	# requires): job 1 under the MPI consumer, with three ranks each in a directory of its own, ends
-	# by its iteration limit; job 2, started with --cp_file on its final checkpoint and a higher
+	# by its iteration limit; job 2, started with --checkpoint on its final checkpoint and a higher
 	# limit, continues the run.
 	SET ( RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
 	FILE ( MAKE_DIRECTORY ${RESTART_WORKDIR} )

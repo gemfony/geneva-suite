@@ -1,0 +1,12 @@
+# clang-format lays out every file it is given as C++, a text document too. A formatter run over
+# the files of a change (clang-format -i on each) would rewrite these, so they are left out here;
+# the test FormatClean checks that clang-format leaves them unchanged.
+**/*.md
+**/*.txt
+**/*.cmake
+**/*.json
+**/README
+CHANGES
+INSTALL
+NOTICE
+LICENSE

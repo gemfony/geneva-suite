@@ -89,7 +89,7 @@ GEM_TEST_SIZE(GMetaOptimizerBestTitle S)
 
 # A meta-run is a batch job like any other: job 1 ends by its iteration limit (limit) or on the batch
 # warning SIGUSR1 (an interrupted meta-iteration is dropped, the final checkpoint holds the state
-# before it), job 2 goes on from the final checkpoint with --cp_file (checkpointRestart.sh says what it
+# before it), job 2 goes on from the final checkpoint with --checkpoint (checkpointRestart.sh says what it
 # requires). The meta level is the program's default algorithm, built from the configured EA, so the
 # script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
 SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
@@ -115,7 +115,7 @@ FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT 
   \"arguments\": [ \"-a\", \"ea(adaption=config/GSimpleOptimizerAdaption.json)\" ],
   \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
   \"fixed\": { \"GEvolutionaryAlgorithm.json\":
-    { \"max_stall_iterations\": 0, \"cp_interval\": 0, \"report_interval\": 1 } },
+    { \"max_stall_iterations\": 0, \"checkpoint\": { \"interval\": 0 }, \"report_interval\": 1 } },
   \"knobs\": [
     { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
       \"lower\": 6, \"upper\": 30, \"init\": 12 },
@@ -151,7 +151,7 @@ FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTEN
     \"start\": 2, \"factor\": 1, \"cap\": 2 }
 }
 " )
-FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"cp_interval\": { \"value\": 1 } }\n" )
+FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"checkpoint\": { \"interval\": { \"value\": 1 } } }\n" )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 	${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json )
 ADD_TEST ( NAME ${EXECUTABLENAME}ProgramStopInFirstIteration

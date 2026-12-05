@@ -420,10 +420,10 @@ checkpointingEA(std::uint32_t iterations, Fs::path const &cp_dir) {
     ea->settings().max_iterations = iterations;
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 0;
-    ea->settings().cp_interval = 1;
-    ea->settings().cp_overwrite = false;
-    ea->settings().cp_directory = cp_dir.string();
-    ea->settings().cp_base_name = "lost.cp";
+    ea->settings().checkpoint_interval = 1;
+    ea->settings().checkpoint_overwrite = false;
+    ea->settings().checkpoint_directory = cp_dir.string();
+    ea->settings().checkpoint_base_name = "lost.cp";
     ea->push_back(LostReturnSphere().clone());
     return ea;
 }
@@ -459,7 +459,7 @@ void checkCheckpoint(Fs::path const &cp) {
         held.push_back(ind->parameterValues<double>());
     }
 
-    resumed.settings().cp_interval = 0;
+    resumed.settings().checkpoint_interval = 0;
     resumed.settings().report_interval = 0;
     resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
     {

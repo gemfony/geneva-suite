@@ -126,7 +126,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint16_t>(
-        "n_producer_threads",
+        "n_random_number_threads",
         n_producer_threads,
         DEFAULTNPRODUCERTHREADS,
         "The amount of random number producer threads"
@@ -189,7 +189,7 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<double>(
-        "ad_prob",
+        "adaption_probability",
         ad_prob,
         DEFAULTGDAADPROB,
         "Specifies the likelihood for adaptions to be actually carried out"

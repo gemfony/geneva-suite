@@ -54,6 +54,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -281,7 +282,7 @@ boost::json::value cfgScalarToJson(T const &v) {
  * The rule for every parameter kind: an ABSENT key keeps its registered default, a PRESENT key of
  * the wrong form is an error -- never skipped in silence, which would leave the default in force
  * while the file says otherwise (e.g. a flat "enabled": false).
- * @param key The key as it stands in the file (a combined parameter's sub-key as "group/key")
+ * @param key The key as it stands in the file (a group's sub-key as "group/key")
  * @param expected The form the key needs, with an example
  * @param found The entry found under the key
  * @throws gem_exception always
@@ -300,7 +301,7 @@ boost::json::value cfgScalarToJson(T const &v) {
 
 /******************************************************************************/
 /**
- * @brief Returns the group object of a combined parameter stored under @p key of @p parent, or
+ * @brief Returns the group object of a group of parameters stored under @p key of @p parent, or
  * nullptr if the key is absent (the registered defaults apply).
  * @param parent The enclosing JSON object
  * @param key The group label to look up
@@ -332,7 +333,7 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
  * @param parent The enclosing JSON object
  * @param key The member key to look up
  * @param is_list Whether the parameter holds a list of values (a vector or array parameter)
- * @param group The label of the enclosing group of a combined parameter, empty otherwise (names
+ * @param group The label of the enclosing group of a group of parameters, empty otherwise (names
  *        the key in the error text)
  * @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
  * @return A pointer to the entry's "value", or nullptr if @p key is absent
@@ -786,8 +787,8 @@ public:
     /**
      * @brief Returns the top-level configuration-file (JSON) key this parameter
      * occupies. By default this is the first option name -- single, vector and
-     * array parameters write their data directly under it. Combined parameters
-     * override this to return their JSON group label, under which their
+     * array parameters write their data directly under it. A group of parameters
+     * overrides this to return its JSON group label, under which its
      * sub-options nest. Used by the unknown-key diagnostic to recognise valid
      * top-level keys.
      * @return The top-level configuration-file key occupied by this parameter
@@ -799,7 +800,7 @@ public:
     /***************************************************************************/
     /**
      * @brief The keys this parameter reads inside the object under topLevelConfigKey(), if it
-     * nests its options in a group (a combined parameter); empty otherwise. Used by the
+     * nests its options in a group; empty otherwise. Used by the
      * unknown-key check, so that a misspelled key inside a group is found as well.
      * @return The keys of the group, or nothing for a parameter that is not a group
      */
@@ -977,98 +978,92 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This class wraps combined parsable file parameters, to which a callback
- * function has been assigned.
+ * This class wraps a group of parsable file parameters, which the configuration file holds under one
+ * group key (`"label": { "first": {...}, "second": {...}, ... }`), and to which one call-back
+ * function, taking all of their values, has been assigned. A group holds one or more parameters of
+ * the scalar kinds of a single parameter.
  *
- * @tparam par0_type The type of the first combined parameter
- * @tparam par1_type The type of the second combined parameter
+ * @tparam par_type The types of the parameters, in the order of the file
  */
-template <typename par0_type, typename par1_type>
-class GFileCombinedParsableParameterT : public GFileParsableI {
+template <typename... par_type>
+class GFileGroupParsableParameterT : public GFileParsableI {
+    static_assert(sizeof...(par_type) > 0, "A group holds at least one parameter");
+
     // We want GParserBuilder to be able to call our load- and save functions and resetDefault()
     friend class GParserBuilder;
 
 public:
+    /** @brief The values of the parameters, in their order */
+    using values_type = std::tuple<par_type...>;
+
     /***************************************************************************/
     /**
-	  * Initializes the parameters
-	  *
-	  * @param option_name_var0 The option name of the first parameter
-	  * @param comment_var0 The comment associated with the first parameter
-	  * @param def_val0 The default value of the first parameter
-	  * @param option_name_var1 The option name of the second parameter
-	  * @param comment_var1 The comment associated with the second parameter
-	  * @param def_val1 The default value of the second parameter
-	  * @param is_essential_var Whether this is an essential (true) or secondary (false) parameter
-	  * @param combined_label The JSON group label under which both sub-options are nested
-	  */
-    GFileCombinedParsableParameterT(
-        std::string const &option_name_var0,
-        std::string const &comment_var0,
-        par0_type const &def_val0,
-        std::string const &option_name_var1,
-        std::string const &comment_var1,
-        par1_type const &def_val1,
-        bool is_essential_var,
-        std::string combined_label
+     * Initializes the parameters
+     *
+     * @param label The JSON group label under which the parameters are nested
+     * @param option_names The names of the parameters, one per type
+     * @param comments The comments of the parameters, one per type
+     * @param def_vals The default values of the parameters
+     * @param is_essential_var Whether this is an essential (true) or secondary (false) group
+     */
+    GFileGroupParsableParameterT(
+        std::string label,
+        std::vector<std::string> const &option_names,
+        std::vector<std::string> const &comments,
+        values_type const &def_vals,
+        bool is_essential_var
     )
-      : GFileParsableI(
-            std::vector<std::string>{option_name_var0, option_name_var1},
-            std::vector<std::string>{comment_var0, comment_var1},
-            is_essential_var
-        )
-      , par0_(def_val0)
-      , def_val0_(def_val0)
-      , par1_(def_val1)
-      , def_val1_(def_val1)
-      , combined_label_(std::move(combined_label)) { /* nothing */
+      : GFileParsableI(option_names, comments, is_essential_var)
+      , pars_(def_vals)
+      , def_vals_(def_vals)
+      , label_(std::move(label)) {
+        checkThat(
+            option_names.size() == sizeof...(par_type) && comments.size() == sizeof...(par_type),
+            "The group \"",
+            label_,
+            "\" needs one name and one comment per parameter"
+        );
     }
 
     /***************************************************************************/
-    /**
-	  * The destructor
-	  */
-    ~GFileCombinedParsableParameterT() override = default;
+    /** @brief The destructor */
+    ~GFileGroupParsableParameterT() override = default;
 
-    /***************************************************************************/
     // Prevent copying, moving and default construction
-    GFileCombinedParsableParameterT() = delete;
-    GFileCombinedParsableParameterT(GFileCombinedParsableParameterT<par0_type, par1_type> const &) =
-        delete;
-    GFileCombinedParsableParameterT(GFileCombinedParsableParameterT<par0_type, par1_type> &&) =
-        delete;
-    GFileCombinedParsableParameterT<par0_type, par1_type> &
-    operator=(GFileCombinedParsableParameterT<par0_type, par1_type> const &) = delete;
-    GFileCombinedParsableParameterT<par0_type, par1_type> &
-    operator=(GFileCombinedParsableParameterT<par0_type, par1_type> &&) = delete;
+    GFileGroupParsableParameterT() = delete;
+    GFileGroupParsableParameterT(GFileGroupParsableParameterT const &) = delete;
+    GFileGroupParsableParameterT(GFileGroupParsableParameterT &&) = delete;
+    GFileGroupParsableParameterT &operator=(GFileGroupParsableParameterT const &) = delete;
+    GFileGroupParsableParameterT &operator=(GFileGroupParsableParameterT &&) = delete;
 
     /***************************************************************************/
     /**
-     * @brief The combined parameter nests its sub-options under a single JSON
-     * group label, so that label -- not the individual sub-option names -- is the
-     * top-level configuration-file key.
-     * @return The combined JSON group label
+     * @brief The group nests its parameters under a single JSON group label, so that label -- not
+     * the names of the parameters -- is the top-level configuration-file key.
+     * @return The group label
      */
     [[nodiscard]] std::string topLevelConfigKey() const override {
-        return combined_label_;
+        return label_;
     }
 
     /***************************************************************************/
-    /**
-     * @brief The two sub-options are the keys of the group
-     * @return The names of the two sub-options
-     */
+    /** @brief The parameters are the keys of the group @return Their names */
     [[nodiscard]] std::vector<std::string> groupConfigKeys() const override {
-        return {GParsableI::optionName(0), GParsableI::optionName(1)};
+        std::vector<std::string> keys;
+        keys.reserve(sizeof...(par_type));
+        for(std::size_t i = 0; i < sizeof...(par_type); ++i) {
+            keys.push_back(GParsableI::optionName(i));
+        }
+        return keys;
     }
 
     /***************************************************************************/
     /**
-	  * Allows to register a call-back function with this object
-	  *
-	  * @param call_back The function to be executed
-	  */
-    void registerCallBackFunction(std::move_only_function<void(par0_type, par1_type)> call_back) {
+     * Allows to register a call-back function with this object
+     *
+     * @param call_back The function to be executed with the values of all parameters
+     */
+    void registerCallBackFunction(std::move_only_function<void(par_type...)> call_back) {
         checkThat(call_back != nullptr, "Tried to register an empty call-back function");
 
         call_back_func_ = std::move(call_back);
@@ -1077,119 +1072,97 @@ public:
 private:
     /***************************************************************************/
     /**
-	  * Resets the default values (GParserBuilder::resetFileParameterDefaults()). The
-	  * current values are overwritten as well, as a configuration file would otherwise
-	  * contain the "old" values.
-	  *
-	  * @param def_val0 The new default value for the first parameter
-	  * @param def_val1 The new default value for the second parameter
-	  */
-    void resetDefault(par0_type const &def_val0, par1_type const &def_val1) {
-        def_val0_ = def_val0;
-        def_val1_ = def_val1;
-        par0_ = def_val0;
-        par1_ = def_val1;
+     * Resets the default values (GParserBuilder::resetFileGroupDefaults()). The current values are
+     * overwritten as well, as a configuration file would otherwise contain the "old" values.
+     *
+     * @param def_vals The new default values
+     */
+    void resetDefault(values_type const &def_vals) {
+        def_vals_ = def_vals;
+        pars_ = def_vals;
     }
 
     /***************************************************************************/
     /**
-	  * Loads this parameter's value from the parsed configuration document
-	  *
-	  * @param root The root JSON object of the parsed configuration
-	  */
+     * Loads the values of the parameters from the parsed configuration document
+     *
+     * @param root The root JSON object of the parsed configuration
+     */
     void load_from(boost::json::object const &root) override {
         // An absent group or sub-key keeps the defaults seeded in the constructor; a present one of
         // the wrong form is refused.
-        auto const *group = Detail::cfgGroupEntry(root, combined_label_);
+        auto const *group = Detail::cfgGroupEntry(root, label_);
         if(group == nullptr) {
             return;
         }
+        [&]<std::size_t... I>(std::index_sequence<I...>) {
+            (loadOne_<I>(*group), ...);
+        }(std::index_sequence_for<par_type...>{});
+    }
+
+    /** @brief Loads parameter I from @p group @tparam I Its position @param group The group */
+    template <std::size_t I>
+    void loadOne_(boost::json::object const &group) {
+        using value_type = std::tuple_element_t<I, values_type>;
         if(auto const *v = Detail::cfgEntryValue(
-               *group,
-               GParsableI::optionName(0),
+               group,
+               GParsableI::optionName(I),
                false,
-               combined_label_,
-               Detail::is_optional_v<par0_type>
+               label_,
+               Detail::is_optional_v<value_type>
            )) {
-            par0_ = Detail::cfgScalarFromJson<par0_type>(
-                *v,
-                combined_label_ + "/" + GParsableI::optionName(0)
-            );
-        }
-        if(auto const *v = Detail::cfgEntryValue(
-               *group,
-               GParsableI::optionName(1),
-               false,
-               combined_label_,
-               Detail::is_optional_v<par1_type>
-           )) {
-            par1_ = Detail::cfgScalarFromJson<par1_type>(
-                *v,
-                combined_label_ + "/" + GParsableI::optionName(1)
-            );
+            std::get<I>(pars_) =
+                Detail::cfgScalarFromJson<value_type>(*v, label_ + "/" + GParsableI::optionName(I));
         }
     }
 
     /***************************************************************************/
     /**
-	  * Saves data to the configuration document, including comments. Both sub-options are nested
-	  * under the combined group label.
-	  *
-	  * @param root The root JSON object to which this parameter is added
-	  */
+     * Saves data to the configuration document, including comments. The parameters are nested
+     * under the group label.
+     *
+     * @param root The root JSON object to which this group is added
+     */
     void save_to(boost::json::object &root) const override {
-        // Check that we have the right number of comments
-        checkThat(
-            not this->hasComments() || this->numberOfComments() == 2,
-            "Expected 0 or 2 comments but got ",
-            this->numberOfComments()
-        );
-
-        boost::json::object entry0;
-        if(this->hasComments()) {
-            Detail::cfgWriteComments(entry0, GParsableI::splitComment(this->comment(0)));
-        }
-        Detail::cfgWriteEnumNames<par0_type>(entry0);
-        entry0["default"] = Detail::cfgScalarToJson(def_val0_);
-        entry0["value"] = Detail::cfgScalarToJson(par0_);
-
-        boost::json::object entry1;
-        if(this->hasComments()) {
-            Detail::cfgWriteComments(entry1, GParsableI::splitComment(this->comment(1)));
-        }
-        Detail::cfgWriteEnumNames<par1_type>(entry1);
-        entry1["default"] = Detail::cfgScalarToJson(def_val1_);
-        entry1["value"] = Detail::cfgScalarToJson(par1_);
-
         boost::json::object group;
-        group[GParsableI::optionName(0)] = std::move(entry0);
-        group[GParsableI::optionName(1)] = std::move(entry1);
-        root[combined_label_] = std::move(group);
+        [&]<std::size_t... I>(std::index_sequence<I...>) {
+            (saveOne_<I>(group), ...);
+        }(std::index_sequence_for<par_type...>{});
+        root[label_] = std::move(group);
+    }
+
+    /** @brief Saves parameter I into @p group @tparam I Its position @param group The group */
+    template <std::size_t I>
+    void saveOne_(boost::json::object &group) const {
+        boost::json::object entry;
+        if(this->hasComments()) {
+            Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(I)));
+        }
+        Detail::cfgWriteEnumNames<std::tuple_element_t<I, values_type>>(entry);
+        entry["default"] = Detail::cfgScalarToJson(std::get<I>(def_vals_));
+        entry["value"] = Detail::cfgScalarToJson(std::get<I>(pars_));
+        group[GParsableI::optionName(I)] = std::move(entry);
     }
 
     /***************************************************************************/
     /**
-	  * Executes a stored call-back function
-	  */
+     * Executes a stored call-back function
+     */
     void executeCallBackFunction_() override {
         checkThat(
             call_back_func_ != nullptr,
             "Tried to execute call-back function without a stored function"
         );
-
-        // Execute the function
-        call_back_func_(par0_, par1_);
+        std::apply(call_back_func_, pars_);
     }
 
     /***************************************************************************/
 
-    par0_type par0_, def_val0_; ///< Holds the individual parameters and default values 0
-    par1_type par1_, def_val1_; ///< Holds the individual parameters and default values 1
+    values_type pars_;     ///< The values of the parameters
+    values_type def_vals_; ///< Their default values
+    std::string label_;    ///< The group label of the JSON path
 
-    std::string combined_label_; ///< Holds a path label for the combined JSON path
-
-    std::move_only_function<void(par0_type, par1_type)>
-        call_back_func_; ///< Holds the call-back function
+    std::move_only_function<void(par_type...)> call_back_func_; ///< Holds the call-back function
 };
 
 /******************************************************************************/
@@ -1801,96 +1774,77 @@ public:
     /////////////////////////////////////////////////////////////////////////////
     /***************************************************************************/
     /**
-	  * Adds two parameters of configurable types to the collection. When
-	  * these parameters have been read using parseConfigFile, a call-back
-	  * function will be executed.
-	  *
-	  * @tparam par1_type The type of the first parameter
-	  * @tparam par2_type The type of the second parameter
-	  * @param option_name1 The name of the first option
-	  * @param option_name2 The name of the second option
-	  * @param def_val1 The default value of the first parameter
-	  * @param def_val2 The default value of the second parameter
-	  * @param call_back The function to be executed with both parsed values
-	  * @param combined_label The JSON group label under which both sub-options are nested
-	  * @param is_essential Whether this is an essential or a secondary parameter
-	  * @param comment1 A comment to be associated with the first parameter
-	  * @param comment2 A comment to be associated with the second parameter
-	  * @return A reference to the registered parameter proxy, to allow further configuration
-	  */
-    template <typename par1_type, typename par2_type>
-    // NOLINTNEXTLINE(readability-function-size) -- combined two-parameter file registration needs both parameters' name/default/comment plus the shared call-back and label; the parameter count is the API, not splittable
-    GParsableI &registerFileParameter(
-        std::string const &option_name1,
-        std::string const &option_name2,
-        const par1_type &def_val1,
-        const par2_type &def_val2,
-        std::move_only_function<void(par1_type, par2_type)> call_back,
-        std::string const &combined_label,
+     * @brief Adds a group of parameters, which the configuration file holds under one group key.
+     * When the group has been read using parseConfigFile, a call-back function is executed with the
+     * values of all of its parameters.
+     *
+     * @tparam par_type The types of the parameters, in the order of the file
+     * @param label The JSON group label under which the parameters are nested
+     * @param option_names The names of the parameters, one per type
+     * @param def_vals The default values of the parameters
+     * @param call_back The function to be executed with the parsed values
+     * @param is_essential Whether this is an essential or a secondary group
+     * @param comments The comments of the parameters, one per type (or none)
+     * @return A reference to the registered parameter proxy, to allow further configuration
+     */
+    template <typename... par_type>
+    GParsableI &registerFileGroup(
+        std::string const &label,
+        std::vector<std::string> const &option_names,
+        std::tuple<par_type...> const &def_vals,
+        std::type_identity_t<std::move_only_function<void(par_type...)>> call_back,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
-        std::string const &comment1 = std::string(),
-        std::string const &comment2 = std::string()
+        std::vector<std::string> const &comments = {}
     ) {
-        checkFileKeyFree_(option_name1, combined_label);
-        checkThat(
-            option_name1 != option_name2,
-            "A combined parameter cannot hold two parameters named \"",
-            option_name1,
-            "\""
-        );
-
-        auto const comb_parm_ptr =
-            std::make_shared<GFileCombinedParsableParameterT<par1_type, par2_type>>(
-                option_name1,
-                comment1,
-                def_val1,
-                option_name2,
-                comment2,
-                def_val2,
-                is_essential,
-                combined_label
+        checkThat(not option_names.empty(), "The group \"", label, "\" holds no parameter");
+        checkFileKeyFree_(option_names.front(), label);
+        for(std::size_t i = 0; i < option_names.size(); ++i) {
+            checkThat(
+                std::ranges::count(option_names, option_names[i]) == 1,
+                "The group \"",
+                label,
+                "\" cannot hold two parameters named \"",
+                option_names[i],
+                "\""
             );
+        }
 
-        comb_parm_ptr->registerCallBackFunction(std::move(call_back));
+        auto const group_ptr = std::make_shared<GFileGroupParsableParameterT<par_type...>>(
+            label,
+            option_names,
+            comments.empty() ? std::vector<std::string>(option_names.size()) : comments,
+            def_vals,
+            is_essential
+        );
+        group_ptr->registerCallBackFunction(std::move(call_back));
 
         // Add to the proxy store
-        file_parameter_proxies_.push_back(comb_parm_ptr);
-        return *comb_parm_ptr;
+        file_parameter_proxies_.push_back(group_ptr);
+        return *group_ptr;
     }
 
     /***************************************************************************/
     /**
-	  * Allows to reset default values. This is useful, if a derived class needs
-	  * a different default value in configuration files. Note that we only need
-	  * the first option name here, but two default values. This function is meant
-	  * to be called before any parsing takes place, as the par_-value will be
-	  * overwritten as well.
-	  *
-	  * @tparam par1_type The type of the first parameter
-	  * @tparam par2_type The type of the second parameter
-	  * @param option_name1 The name of the first option, which identifies the combined parameter
-	  * @param def_val1 The new default value for the first parameter
-	  * @param def_val2 The new default value for the second parameter
-	  */
-    template <typename par1_type, typename par2_type>
-    void resetFileParameterDefaults(
-        std::string const &option_name1,
-        par1_type def_val1,
-        par2_type def_val2
+     * @brief Resets the default values of a group (see registerFileGroup()); meant to be called
+     * before any parsing takes place, as the values are overwritten as well.
+     *
+     * @tparam par_type The types of the group's parameters
+     * @param first_option_name The name of the group's first parameter, which identifies it
+     * @param def_vals The new default values
+     */
+    template <typename... par_type>
+    void resetFileGroupDefaults(
+        std::string const &first_option_name,
+        std::tuple<par_type...> const &def_vals
     ) {
-        // Retrieve the parameter object with this name
-        std::shared_ptr<GFileCombinedParsableParameterT<par1_type, par2_type>> const parm_object =
-            file_at<GFileCombinedParsableParameterT<par1_type, par2_type>>(option_name1);
+        auto const group = file_at<GFileGroupParsableParameterT<par_type...>>(first_option_name);
         checkThat(
-            parm_object != nullptr,
-            "resetFileParameterDefaults(): no combined file parameter whose first option is \"",
-            option_name1,
-            "\" is registered with the types of the two new defaults"
+            group != nullptr,
+            "resetFileGroupDefaults(): no group whose first parameter is \"",
+            first_option_name,
+            "\" is registered with the types of the new defaults"
         );
-
-        // Reset the default value (this function counts the two from 1, resetDefault() from 0)
-        // NOLINTNEXTLINE(readability-suspicious-call-argument)
-        parm_object->resetDefault(def_val1, def_val2);
+        group->resetDefault(def_vals);
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -2243,7 +2197,7 @@ private:
     /**
      * @brief The check of every file-parameter registration: besides the option name (see
      * checkNotRegistered_()), the key the new parameter writes at the top of the configuration file
-     * -- its option name, or the group label of a combined parameter -- must be free: neither the
+     * -- its option name, or the label of a group of parameters -- must be free: neither the
      * key of another file parameter nor "header", the key of the file's header. Two parameters with
      * one key would write the same entry, and the later one would replace the earlier one.
      * @param option_name The (first) option name about to be registered
@@ -2270,9 +2224,8 @@ private:
             "The configuration-file key \"",
             top_level_key,
             "\" is already taken",
-            is_header
-                ? " by the header of the file"
-                : " by another parameter (a parameter name or the label of a combined parameter)"
+            is_header ? " by the header of the file"
+                      : " by another parameter (a parameter name or the label of a group)"
         );
     }
 

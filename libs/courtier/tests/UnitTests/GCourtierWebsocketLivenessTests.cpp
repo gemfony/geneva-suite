@@ -219,7 +219,7 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
         std::make_shared<GWebsocketConsumerT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
             .serializationMode = BIN,
             .nThreads = n_threads,
-            .pingInterval = PING_INTERVAL_S,
+            .pingInterval = {PING_INTERVAL_S},
         });
     consumer->startServer();
     return consumer;
@@ -257,7 +257,7 @@ std::shared_ptr<GWebsocketClientT<item_type>> matchingClient(unsigned short port
         .ip = "127.0.0.1",
         .port = port,
         .serializationMode = BIN,
-        .pingInterval = PING_INTERVAL_S,
+        .pingInterval = {PING_INTERVAL_S},
     });
 }
 
@@ -350,8 +350,8 @@ TEST_CASE(
             .ip = "127.0.0.1",
             .port = port,
             .serializationMode = BIN,
-            .pingInterval = PING_INTERVAL_S,
-            .clientFirstContactLimit = 3s,
+            .pingInterval = {PING_INTERVAL_S},
+            .clientFirstContactLimit = {3s},
         }
     );
     std::atomic<bool> returned{false};

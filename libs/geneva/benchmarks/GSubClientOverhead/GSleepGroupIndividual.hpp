@@ -91,7 +91,9 @@ public:
         std::string result_file = "fullResults.C";               ///< The plot script
         std::string short_result_file = "shortDelayResults.txt"; ///< The table
         std::uint32_t n_measurements = 3;                        ///< Measurements per time
-        std::uint32_t inter_measurement_delay = 1;               ///< Seconds between two times
+        Gem::Common::GHmsDuration inter_measurement_delay{
+            std::chrono::seconds(1)
+        }; ///< Between two times
         bool split_evaluation = true; ///< The group shares the time (or each sleeps all of it)
         /// The shortest pause between two looks; courtier's default for the waits of MPI
         std::chrono::microseconds poll_pause_min = Gem::Courtier::GMPIPEERPOLLPAUSEMIN;
@@ -127,7 +129,8 @@ public:
                 setting(
                     "inter_measurement_delay",
                     &Config::inter_measurement_delay,
-                    "The seconds to wait after the measurements of an evaluation time"
+                    "The wait after the measurements of an evaluation time, as hh:mm:ss,\n"
+                    "mm:ss or seconds"
                 ),
                 setting(
                     "split_evaluation",

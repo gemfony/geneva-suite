@@ -177,9 +177,9 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
     alg.settings().max_iterations = 2;
     alg.settings().max_stall_iterations = 0;
     alg.settings().report_interval = 0;
-    alg.settings().cp_interval = 1000; // the first iteration and the final one
-    alg.settings().cp_directory = cp_dir.string();
-    alg.settings().cp_base_name = "selfreg.cp";
+    alg.settings().checkpoint_interval = 1000; // the first iteration and the final one
+    alg.settings().checkpoint_directory = cp_dir.string();
+    alg.settings().checkpoint_base_name = "selfreg.cp";
     alg.optimize();
 
     Fs::path final_cp;
@@ -302,9 +302,9 @@ TEST_CASE(
     first.settings().max_iterations = 2;
     first.settings().max_stall_iterations = 0;
     first.settings().report_interval = 0;
-    first.settings().cp_interval = 1000; // the first iteration and the final one
-    first.settings().cp_directory = cp_dir.string();
-    first.settings().cp_base_name = "selfreg-net.cp";
+    first.settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first.settings().checkpoint_directory = cp_dir.string();
+    first.settings().checkpoint_base_name = "selfreg-net.cp";
     first.optimize();
 
     Fs::path final_cp;
@@ -320,7 +320,7 @@ TEST_CASE(
     if(not final_cp.empty()) {
         resumed.loadCheckpoint(final_cp);
         resumed.setAdaptionConfig(config_of());
-        resumed.settings().cp_interval = 0;
+        resumed.settings().checkpoint_interval = 0;
         resumed.settings().report_interval = 0;
         resumed.settings().max_iterations = resumed.getIteration() + 2;
         resumed.optimize(resumed.getIteration() + 1);

@@ -3834,7 +3834,7 @@ TEST_CASE(
 
     SECTION("through the serialization of the individual") {
         Sphere ind(3);
-        ind.setSettings(values);
+        ind.settings() = values;
         for(const auto mode :
             {Gem::Common::serializationMode::GEM_BINARY,
              Gem::Common::serializationMode::GEM_JSON}) {
@@ -3846,7 +3846,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GGenome: check() and setSettings() and the start of a run refuse settings that do not fit",
+    "GGenome: check() and checkSettings() and the start of a run refuse unfit settings",
     "[flat][settings]"
 ) {
     using Catch::Matchers::ContainsSubstring;
@@ -3855,13 +3855,23 @@ TEST_CASE(
         GGenomeSettings s = ind.settings();
         change(s);
         CHECK_THROWS_WITH(s.check(), ContainsSubstring(what));
-        CHECK_THROWS_WITH(ind.setSettings(s), ContainsSubstring(what));
-        CHECK(ind.settings() == GGenomeSettings{}); // nothing was taken over, nothing corrected
+        const GGenomeSettings before = ind.settings();
+        ind.settings() = s;
+        CHECK_THROWS_WITH(ind.checkSettings(), ContainsSubstring(what));
+        CHECK(ind.settings() == s); // refused, not corrected
+        ind.settings() = before;
+        CHECK_NOTHROW(ind.checkSettings());
     };
     refused([](auto &s) { s.steepness = 0.; }, "steepness");
     refused([](auto &s) { s.steepness = -1.; }, "steepness");
     refused([](auto &s) { s.barrier = 0.; }, "barrier");
     refused([](auto &s) { s.barrier = -5.; }, "barrier");
+
+    // A change through one individual reaches its clones, which share the settings
+    const auto clone = ind.clone();
+    ind.settings().steepness = 7.;
+    CHECK(clone->settings().steepness == 7.);
+    ind.settings() = GGenomeSettings{};
 
     // A value written into settings() directly is refused when a run starts
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();

@@ -40,7 +40,8 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GCommonEnums.hpp" // serializationMode
+#include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // GMQTTDEFAULT*, GBEASTCONSUMERPINGINTERVAL
 
@@ -88,7 +89,7 @@ struct GMqttConsumerConfig {
      * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
      * at most both, about a minute at the defaults (see GMqttClientT).
      */
-    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
+    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
     std::size_t clientPrefetchDepth = 1;
     /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
@@ -97,12 +98,12 @@ struct GMqttConsumerConfig {
      * Client: seconds it tries to reach a server before its first contact with one (0: for as
      * long as it runs)
      */
-    std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
+    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
     /**
      * Client: seconds it tries to reach a server again after it has lost its connection (0: for
      * as long as it runs)
      */
-    std::chrono::seconds clientReconnectLimit = GCLIENTRECONNECTLIMIT;
+    Gem::Common::GHmsDuration clientReconnectLimit{GCLIENTRECONNECTLIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -131,7 +132,8 @@ struct GMqttConsumerConfig {
             setting(
                 "mqtt_ping_interval",
                 &config_type::pingInterval,
-                "[mqtt] The MQTT keep-alive in seconds, for server and client (0 == off): "
+                "[mqtt] The MQTT keep-alive (hh:mm:ss, mm:ss or seconds), for server and client (0 "
+                "== off): "
                 "the broker publishes the will of a process it has not heard from within one "
                 "and a half intervals, which ends the other end of its connections. A client "
                 "keeps its own value: set it alike on both sides. A client that waits for its "
@@ -157,14 +159,14 @@ struct GMqttConsumerConfig {
             setting(
                 "mqtt_first_contact_limit",
                 &config_type::clientFirstContactLimit,
-                "[mqtt] Seconds a client tries to reach its server before it gives up "
+                "[mqtt] How long a client tries to reach its server before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden(),
             setting(
                 "mqtt_reconnect_limit",
                 &config_type::clientReconnectLimit,
-                "[mqtt] Seconds a client that has lost its connection tries to reach its "
+                "[mqtt] How long a client that has lost its connection tries to reach its "
                 "server again (0 == for as long as it runs)"
             )
                 .hidden()
