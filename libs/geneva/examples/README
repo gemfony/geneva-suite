@@ -7,8 +7,8 @@ of its own that says what the topic is about and in which order to read its
 examples; each example directory has a README and a main source file named
 after the program.
 
-If you are looking for a starting point for your own work, use the quickstart
-in ../quickstart instead: it is a self-contained project that consumes an
+If you are looking for a starting point for your own work, use the project
+template in ../project-template instead: it is a self-contained project that consumes an
 *installed* Geneva via find_package(Geneva) and can be copied out of this tree
 as-is. The examples below are built as part of the Geneva tree and illustrate
 individual aspects of the library.
@@ -22,9 +22,6 @@ The examples, in reading order
 |                        | simple-optimizer      | Standard test functions and algorithms from the command line; main() in the short form |
 |                        | paraboloid-2d         | How a problem is specified (GParaboloidIndividual2D); main() in the long form |
 |                        | parameter-usage       | Geneva's parameter objects and the flat genome |
-|                        | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
-|                        | direct-sa             | Simulated annealing driven directly |
-|                        | direct-swarm          | A swarm algorithm driven directly |
 | 02-problems            | multi-criterion       | Several criteria and a Pareto front, as a module |
 |                        | function-minimizer    | A stripped-down GFunctionIndividual with options of its own, as a module |
 |                        | dependent-constraints | Constraints between parameters (x + y + z < C) |
@@ -41,6 +38,9 @@ The examples, in reading order
 |                        | loadable-gpu          | One loadable module with an individual and its GPU marshaller |
 | 06-modules             | loadable-individual   | A runtime-loadable optimization problem, run by geneva-optimize |
 |                        | loadable-oa           | A runtime-loadable optimization algorithm |
+| 07-without-goptimizer  | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
+|                        | direct-sa             | Simulated annealing driven directly |
+|                        | direct-swarm          | A swarm algorithm driven directly |
 
 04-mpi is built only when the MPI consumer is (GEM_BUILD_WITH_MPI_CONSUMER),
 05-gpu only when the GPU consumer is; the GPU examples need a CUDA device to run
@@ -75,4 +75,4 @@ Compilation
 All the examples in this folder are compiled as part of the Geneva tree when it is
 configured with GEM_BUILD_EXAMPLES=TRUE; they use targets of the tree and cannot
 be built on their own. A project that builds against an installed Geneva starts
-from ../quickstart, whose README shows the steps.
+from ../project-template, whose README shows the steps.

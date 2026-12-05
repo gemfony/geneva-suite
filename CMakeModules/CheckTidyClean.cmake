@@ -31,8 +31,8 @@
 # nothing for the translation units under libs/. It runs over the build's compile commands, one
 # command per source file: a compile-fail case in its control form (the command that defines
 # GEM_COMPILE_FAIL_CONTROL; the other one does not compile by design), CUDA sources left out
-# (nvcc compiles them). The quickstart has compile commands through the target
-# GenevaQuickstartTidy, which nothing builds. The checks and the headers they report on are those
+# (nvcc compiles them). The project template has compile commands through the target
+# GenevaProjectTemplateTidy, which nothing builds. The checks and the headers they report on are those
 # of the .clang-tidy files; every finding is an error.
 #
 # Input (passed via -D):

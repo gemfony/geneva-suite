@@ -39,4 +39,4 @@ Where to go next
 
 simple-optimizer runs the same kind of search on a choice of standard test
 functions from the command line. For a project of your own, outside this tree,
-start from ../../../quickstart, which builds against an installed Geneva.
+start from ../../../project-template, which builds against an installed Geneva.

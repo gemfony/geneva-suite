@@ -15,12 +15,12 @@ from ..runner import GUEST_BUILD, JobContext
 # Examples read/write ./config/GOptimizer.json relative to the CWD, so run each from
 # its own build directory where the config/ folder is installed.
 #
-# NOTE: the quickstart is deliberately NOT built in-tree -- it ships as the
+# NOTE: the project template is deliberately NOT built in-tree -- it ships as the
 # canonical out-of-tree find_package(Geneva) project (see
-# libs/geneva/quickstart/README). The in-tree "run an example to completion"
+# libs/geneva/project-template/README). The in-tree "run an example to completion"
 # smoke therefore uses simple-optimizer, the canonical minimal in-tree
-# optimizer (the quickstart's out-of-tree role belongs to the
-# outoftree/quickstart check).
+# optimizer (the project template's out-of-tree role belongs to the
+# outoftree/project-template check).
 _SIMPLE_DIR = "libs/geneva/examples/01-getting-started/simple-optimizer"
 _SIMPLE = "./GSimpleOptimizer"
 _GCUDA_DIR = "libs/geneva/examples/05-gpu/cuda-worker"

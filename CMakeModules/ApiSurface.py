@@ -422,7 +422,7 @@ def build_interface(modules, package, exported, program):
     arguments ("more" if it takes further ones) and the keywords it parses; the package, with the
     variables its configuration file sets; the targets it exports; the program geneva-optimize. That
     a project uses them against an installation is held by the test GenevaInstalledPackageProbes
-    (the quickstart built against an installation)."""
+    (the project template built against an installation)."""
     found = []
     for module in modules:
         source = pathlib.Path(module).read_text()

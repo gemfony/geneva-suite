@@ -749,13 +749,13 @@ INSTALL(
 
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
-# directory, the installation is moved, and the quickstart, the MPI module probe and small
+# directory, the installation is moved, and the project template, the MPI module probe and small
 # projects that use find_package(Geneva) are built against the moved installation, at the same time, and
 # run, without LD_LIBRARY_PATH (CMakeModules/CheckInstalledPackage.cmake says how). Not registered in a
 # sanitizer build: a program built without -fsanitize cannot run against instrumented libraries.
 IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
-		# git makes the quickstart's copy a work tree of its own, whose commit its programs carry
+		# git makes the project template's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
 		SET(_gem_installed_probe_args
 			-DBUILD_DIR=${CMAKE_BINARY_DIR}
@@ -963,14 +963,14 @@ IF (GEM_BUILD_TESTS)
 	ENDIF()
 	SET(GEM_RUN_CLANG_TIDY "${_tidy_runner}" CACHE INTERNAL "run-clang-tidy beside GEM_CLANG_TIDY")
 	IF(_tidy_version STREQUAL _tidy_major AND _tidy_runner AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-		# Compile commands for the quickstart, which is a project of its own; nothing builds this target
-		FILE(GLOB _quickstart_sources ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/*.cpp
-			${PROJECT_SOURCE_DIR}/libs/geneva/quickstart/Tests/UnitTests/*.cpp)
-		ADD_LIBRARY(GenevaQuickstartTidy OBJECT EXCLUDE_FROM_ALL ${_quickstart_sources})
-		TARGET_LINK_LIBRARIES(GenevaQuickstartTidy PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+		# Compile commands for the project template, which is a project of its own; nothing builds this target
+		FILE(GLOB _template_sources ${PROJECT_SOURCE_DIR}/libs/geneva/project-template/*.cpp
+			${PROJECT_SOURCE_DIR}/libs/geneva/project-template/Tests/UnitTests/*.cpp)
+		ADD_LIBRARY(GenevaProjectTemplateTidy OBJECT EXCLUDE_FROM_ALL ${_template_sources})
+		TARGET_LINK_LIBRARIES(GenevaProjectTemplateTidy PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
 			$<COMPILE_ONLY:Catch2::Catch2>)
-		TARGET_INCLUDE_DIRECTORIES(GenevaQuickstartTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/quickstart)
-		SET_TARGET_PROPERTIES(GenevaQuickstartTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
+		TARGET_INCLUDE_DIRECTORIES(GenevaProjectTemplateTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/project-template)
+		SET_TARGET_PROPERTIES(GenevaProjectTemplateTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
 		ADD_TEST(
 			NAME TidyClean
 			COMMAND ${CMAKE_COMMAND} -DRUN_CLANG_TIDY=${_tidy_runner} -DCLANG_TIDY=${GEM_CLANG_TIDY}

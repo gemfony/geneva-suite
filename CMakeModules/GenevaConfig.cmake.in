@@ -84,7 +84,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/GenevaTargets.cmake")
 
 # Individual-packaging helpers (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL) for a downstream
 # project that packages its own optimization individuals as a compiled-in object library and/or a
-# runtime-loadable module (like the GLoadableIndividual example / the quickstart). The targets they make
+# runtime-loadable module (like the GLoadableIndividual example / the project template). The targets they make
 # compile with the compile requirements of Geneva::geneva (its include directories, its C++ standard,
 # hap's definition of the default random source, Boost's include directories) and link none of its
 # libraries. This is the same GenevaIndividualModule.cmake the in-tree build uses.

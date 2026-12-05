@@ -1950,7 +1950,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   unchanged, except an implicit conversion to one of the two now-explicit types (write the
   constructor call).
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
-  `06-modules`, the example directories have names without numbers (`14_GCUDAWorker` is
+  `07-without-goptimizer` (the algorithms driven without GOptimizer, `direct-ea`, `direct-sa`,
+  `direct-swarm`), the example directories have names without numbers (`14_GCUDAWorker` is
   `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
 
 - **One name per thing before the API is frozen** (source-breaking). Each old name has exactly one
@@ -2105,6 +2106,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
   | `runOptimization(argc, argv, GOptimizationProgram{.configFile, .userOptions, .prepare, .produce = [](GOptimizer &, const GOptimizationDescription &) {...}})` | `runOptimization(argc, argv, OptimizationSteps{.config_file, .user_options, .prepare, .optimize = [](GOptimizer &go) {...}})`; `optimize` may also take the description as its second parameter |
   | courtier: `GLauncherT<T>::Program{.userOptions, .prepare, .produce}` | `GLauncherT<T>::Steps{.user_options, .prepare, .produce}` |
+  | `libs/geneva/quickstart/` (the downstream template; two things were called "quickstart") | `libs/geneva/project-template/`; `01-getting-started/quickstart` stays the first example |
+  | `examples/01-getting-started/direct-ea`, `direct-sa`, `direct-swarm` | `examples/07-without-goptimizer/` (an algorithm driven without GOptimizer) |
+  | the template's `GStarterIndividual(prod_id, start, lower, upper)` and `addContent()` | gone: the individual is made by its factory (`buildGenome()`, `applyConfig()`) |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
   | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
 

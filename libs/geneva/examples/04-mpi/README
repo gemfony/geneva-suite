@@ -8,7 +8,7 @@ such as mpirun.
 Read them in this order:
 
   1. mpi-consumer    -- the MPI consumer used directly, without GOptimizer
-                        (the MPI counterpart of ../01-getting-started/direct-ea)
+                        (the MPI counterpart of ../07-without-goptimizer/direct-ea)
   2. mpi-subclients  -- one evaluation shared among several MPI processes
                         (courtier's MPI cascade)
 

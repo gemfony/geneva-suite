@@ -131,13 +131,6 @@ public:
 
     /** @brief The default constructor */
     GStarterIndividual() = default;
-    /** @brief A constructor that receives the genome's start values and bounds */
-    GStarterIndividual(
-        const std::size_t &,
-        const std::vector<double> &,
-        const std::vector<double> &,
-        const std::vector<double> &
-    );
 
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
@@ -160,8 +153,7 @@ public:
     // function), buildGenome (one constrained double per start value) and applyConfig (the
     // per-object, non-genome target function). How the parameters change is no part of the
     // problem: an adapting algorithm reads it from an adaption file (GStarterAdaption.json, given
-    // with -a "ea(adaption=...)"). The full ctor + addContent() below remain as a standalone
-    // (factory-less) construction path, used by the unit tests.
+    // with -a "ea(adaption=...)").
 
     //! [problem-factory-hooks#1]
     /** @brief The configurable values parsed from the config file. */
@@ -253,59 +245,6 @@ public:
     /** @brief Per-object post-config hook: stamps the (non-genome) target function */
     static void applyConfig(GStarterIndividual &ind, const Config &c);
     //! [problem-factory-hooks#2]
-
-    /***************************************************************************/
-    /**
-	  * This function is used to unify the setup from within the constructor
-	  * and factory.
-	  */
-    static void addContent(
-        GStarterIndividual &p,
-        const std::size_t &prod_id,
-        const std::vector<double> &start_values,
-        const std::vector<double> &lower_boundaries,
-        const std::vector<double> &upper_boundaries
-    ) {
-        Gem::Common::checkThat(not start_values.empty(), "No parameters given");
-        Gem::Common::checkThat(
-            start_values.size() == lower_boundaries.size() &&
-                start_values.size() == upper_boundaries.size(),
-            "Invalid sizes ",
-            start_values.size(),
-            " / ",
-            lower_boundaries.size(),
-            " / ",
-            upper_boundaries.size()
-        );
-
-        // Check that start values and boundaries have valid values
-        for(std::size_t i = 0; i < start_values.size(); i++) {
-            Gem::Common::checkValueRange( // We expect the start value to be in the range [lower, upper[
-				 start_values.at(i)
-				 , lower_boundaries.at(i)
-				 , upper_boundaries.at(i)
-				 , false // closed lower boundary
-				 , true  // open upper boundary
-			 );
-        }
-
-        // Build the flat genome's STRUCTURE: one constrained double per parameter. How the values
-        // change is the adapting algorithm's (its adaption file); nothing of it resides here.
-        Genome::GGenomeBuilder b;
-        for(std::size_t i = 0; i < start_values.size(); i++) {
-            b.addDouble(
-                 Genome::Bounds{.lower = lower_boundaries.at(i), .upper = upper_boundaries.at(i)}
-            )
-                .init(start_values.at(i));
-        }
-        p.setGenome(b.build());
-
-        // The first individual (prod_id == 0) keeps the supplied start values; all others start
-        // randomly within bounds.
-        if(prod_id != 0) {
-            p.randomInit(Gem::Geneva::ActivityMode::ALL);
-        }
-    }
 
 protected:
     /***************************************************************************/

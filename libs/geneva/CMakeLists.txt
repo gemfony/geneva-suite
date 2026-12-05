@@ -51,7 +51,7 @@
 #   geneva/examples/<topic>/<example>/ the examples, by topic
 #   geneva/docprograms/                compiled listings and figure producers for
 #                                        the manual, each registered as an S-size test
-#   geneva/quickstart/                 the self-contained downstream template
+#   geneva/project-template/           the self-contained downstream template
 #                                        (find_package(Geneva); NOT built in tree)
 #   geneva/benchmarks/                 6 benchmark binaries
 #

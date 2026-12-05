@@ -40,7 +40,7 @@
 # not use:
 #
 #   library    its code (include/, src/) may      its programs (tests/, examples/, benchmarks/,
-#              include                            docprograms/, quickstart/, tools/, apps/) may
+#              include                            docprograms/, project-template/, tools/, apps/) may
 #              include
 #   weft       weft                               weft
 #   common     common, weft                       common, weft
@@ -79,7 +79,7 @@ SET(_programs_courtier courtier common weft)
 SET(_programs_geneva "*")
 
 SET(_code_dirs include src)
-SET(_program_dirs tests examples benchmarks docprograms quickstart tools apps)
+SET(_program_dirs tests examples benchmarks docprograms project-template tools apps)
 
 SET(_problems "")
 SET(_n_files 0)

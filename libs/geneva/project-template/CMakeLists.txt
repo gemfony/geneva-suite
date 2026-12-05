@@ -27,7 +27,7 @@
 #
 ################################################################################
 #
-# The Geneva quickstart -- a self-contained downstream project.
+# The Geneva project template -- a self-contained downstream project.
 #
 # This directory is not part of the in-tree Geneva build and does not belong to
 # the examples: it is the canonical template showing how an external

@@ -2,8 +2,7 @@
 ==================
 
 The first programs to read: a complete small run, the two forms of a Geneva
-program's main(), Geneva's parameter objects, and an optimization algorithm
-driven directly, without GOptimizer.
+program's main() and Geneva's parameter objects.
 
 Read them in this order:
 
@@ -15,9 +14,6 @@ Read them in this order:
   3. paraboloid-2d     -- how a problem is specified; main() in the long form,
                           and the same problem as a loadable module
   4. parameter-usage   -- the parameters of a problem in the flat genome
-  5. direct-ea         -- an evolutionary algorithm driven directly
-  6. direct-sa         -- simulated annealing driven directly
-  7. direct-swarm      -- a swarm algorithm driven directly
 
-The three direct-* examples show what GOptimizer otherwise does for a program;
-a program of your own normally uses GOptimizer, as in 1 to 3.
+An optimization algorithm driven directly, without GOptimizer, is the topic
+07-without-goptimizer.
