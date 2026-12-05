@@ -83,12 +83,9 @@ Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<GOABase>> getRegiste
 Gem::Geneva::GOptimizer: public virtual ~GOptimizer() =default
 Gem::Geneva::GOptimizer: public void addAlgorithm(const std::shared_ptr<GOABase>&)
 Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&)
-Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::filesystem::path const&, std::shared_ptr<OA::GAdaptionConfig> = {})
-Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, std::shared_ptr<OA::GAdaptionConfig>)
+Gem::Geneva::GOptimizer: public void addAlgorithm(std::string const&, OA::GAlgorithmFiles const&)
 Gem::Geneva::GOptimizer: public void clear() noexcept
 Gem::Geneva::GOptimizer: public void push_back(std::shared_ptr<Genome::GGenome>)
-Gem::Geneva::GOptimizer: public void registerAdaptionConfig(const std::string&, std::shared_ptr<OA::GAdaptionConfig>)
-Gem::Geneva::GOptimizer: public void registerAdaptionConfig(std::shared_ptr<OA::GAdaptionConfig>)
 Gem::Geneva::GOptimizer: public void registerContentCreator(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(const std::shared_ptr<GOABase>&)
 Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&)
@@ -176,7 +173,6 @@ Gem::Geneva::Genome::GIndividualFactory: public registerPostProcessor (from Gem:
 Gem::Geneva::Genome::GIndividualFactory: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactory: public setConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
-Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig(const GGenome&) const override
 Gem::Geneva::Genome::GIndividualFactory: public writeConfigFile (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public ~GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactory: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
@@ -209,15 +205,37 @@ Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> 
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const
 Gem::Geneva::OptimizationAlgorithms: public enum std::uint8_t stepControl {SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH, CSA}
-Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Detail::GGenome&, const AdaptionDefaults& = {})
+Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Detail::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
 Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome&)
 Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto automatic
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable GNumberOrAuto sigma_sigma = automatic
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double ad_prob = DEFAULTADPROB
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double flip_ad_prob = DEFAULTFLIPADPROB
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double max_sigma = DEFAULTMAXSIGMA
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double min_sigma = DEFAULTMINSIGMA
-Gem::Geneva::OptimizationAlgorithms::AdaptionDefaults: public variable double sigma = DEFAULTSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_delta = automatic
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma1 = automatic
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma2 = automatic
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable bool use_symmetric_sigmas = false
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double adapt_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double adaption_probability = DEFAULTADPROB
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double delta = DEFAULTDELTA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_adaption_probability = 1.
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_delta = DEFAULTMAXSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_sigma1 = DEFAULTMAXSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_sigma2 = DEFAULTMAXSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_delta = 0.
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_sigma1 = DEFAULTMINSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_sigma2 = DEFAULTMINSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sigma1 = DEFAULTSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sigma2 = DEFAULTSIGMA
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adapt_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability = DEFAULTFLIPADPROB
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double max_adaption_probability = 1.
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double min_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public AdaptionRateCounts resolveAutomaticRates(std::optional<double> = std::nullopt)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig& operator=(GAdaptionConfig&&) =default
@@ -231,6 +249,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<b
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<double> groupDouble(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<float> groupFloat(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<std::int32_t> groupInt32(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public bool operator==(const GAdaptionConfig&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<double>>& doubleGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<float>>& floatGroups() const
@@ -251,6 +270,10 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void installInto(GA
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesUntilValid(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void suppressPerGroupSigmaSelfAdaption()
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public std::shared_ptr<GAdaptionConfig> resolve(const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view class_name = "GAntColonyOptimization"
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view oa_algorithm_name = "Ant Colony Optimization (continuous)"
@@ -406,10 +429,10 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::uint32_t reannealing_steps = DEFAULTGSAREANNEAL
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, GNumberOrAuto, double, double, double, bool = false, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(const BiGaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(const FlipSettings&)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(const GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle(GroupConfigHandle<double>, GroupConfigHandle<float>, GroupConfigHandle<std::int32_t>, GroupConfigHandle<bool>)
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GNelderMead>
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view class_name = "GNelderMead"
@@ -609,9 +632,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public value_type (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public viewCast_ (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual bool hasAdaptionConfig() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual void setAdaptionConfig(std::shared_ptr<GAdaptionConfig>)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkpoint(bool) const
@@ -869,11 +890,23 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable st
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable updateRule update_rule = DEFAULTUPDATERULE
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto sigma_sigma = automatic
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adapt_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adaption_probability = DEFAULTADPROB
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_adaption_probability = 1.
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_sigma = DEFAULTMAXSIGMA
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_adaption_probability = 0.
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_sigma = DEFAULTMINSIGMA
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = DEFAULTSIGMA
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()") const
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, GNumberOrAuto, adfp, adfp, adfp, bool = false, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(double, double = 0., double = 0., double = 1., adaptionMode = adaptionMode::WITHPROBABILITY)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(adfp, GNumberOrAuto, adfp, adfp, adfp, adfp = static_cast<adfp>(0), std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, adfp = static_cast<adfp>(0), adfp = static_cast<adfp>(1))
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(double, GNumberOrAuto, double, double, double, double = 0., std::uint32_t = 1, adaptionMode = adaptionMode::WITHPROBABILITY, double = 0., double = 1.)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(const BiGaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(const FlipSettings&)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(const GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle(std::vector<GroupSpec<T>*>)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public typedef adaption_fp_t<T> adfp

@@ -76,6 +76,9 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 # (config/config-overrides.json: the GPU-consumer kernel path), then install it.
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME}/config )
 
+# The adaption file shipped for GFunctionIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
+
 # A throughput-scale run: it repeats the same optimization on each available backend and compares them,
 # so it takes minutes, not seconds -- 1372 s measured on the development host. Registered like every
 # other test (this whole directory already exists only in a GPU-consumer build, which is the real,

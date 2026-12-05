@@ -46,8 +46,9 @@
     "algorithms": {
         "comment": [
             "The chain of algorithms of a run, written as the value of -a, e.g.",
-            "\"ea(./ea1.json),nm,cgd\": a mnemonic per entry, optionally with a settings file in",
-            "parentheses. null (the default) names none here. -a on the command line wins over it.",
+            "\"ea(adaption=./mut.json, settings=./ea1.json),nm,cgd\": a mnemonic per entry, optionally",
+            "with named files in parentheses. null (the default) names none here. -a on the command",
+            "line wins over it.",
             "Given, it replaces the algorithms the program sets in code."
         ],
         "default": null,

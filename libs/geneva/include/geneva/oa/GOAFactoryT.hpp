@@ -40,13 +40,18 @@
 // Standard header files go here
 #include <cstddef>
 #include <filesystem>
+#include <format>
+#include <map>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
+#include <vector>
 
 // Boost header files go here
 
 // Geneva headers go here
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
@@ -56,6 +61,13 @@
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+/**
+ * The files an algorithm is given by name, e.g. {"settings": "./ea1.json", "adaption": "./mut.json"}
+ * for -a "ea(settings=./ea1.json, adaption=./mut.json)". Only the algorithm's factory knows the names
+ * it takes (GOAFactoryT::fileNames()).
+ */
+using GAlgorithmFiles = std::map<std::string, std::filesystem::path>;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -229,7 +241,72 @@ public:
         return copy->get();
     }
 
+    /***************************************************************************/
+    /**
+     * The names of the files an algorithm of this factory takes (GAlgorithmFiles): its settings
+     * file, "settings", and those a derived factory adds
+     *
+     * @return The names
+     */
+    [[nodiscard]] virtual std::vector<std::string> fileNames() const {
+        return {"settings"};
+    }
+
+    /***************************************************************************/
+    /**
+     * Refuses a name of @p files that fileNames() does not have, naming those it has
+     *
+     * @param files The files
+     */
+    void checkFileNames(const GAlgorithmFiles &files) const {
+        const std::vector<std::string> names = this->fileNames();
+        for(const std::string &name : files | std::views::keys) {
+            Gem::Common::checkThat(
+                std::ranges::contains(names, name),
+                std::format(
+                    R"(The algorithm "{}" takes no file named "{}"; it takes {})",
+                    this->getMnemonic(),
+                    name,
+                    names | std::views::join_with(std::string(", ")) |
+                        std::ranges::to<std::string>()
+                )
+            );
+        }
+    }
+
+    /***************************************************************************/
+    /**
+     * Hands out a configured algorithm with the files given by name: the settings from "settings"
+     * (provideFrom(); without it, this factory's own file), every other file as the factory's
+     * takeFiles_() says. A name fileNames() does not have is refused.
+     *
+     * @param files The files, by name
+     * @return A shared pointer to a newly created, configured algorithm
+     */
+    std::shared_ptr<oa_type> provideWith(const GAlgorithmFiles &files) {
+        this->checkFileNames(files);
+        const auto settings = files.find("settings");
+        std::shared_ptr<oa_type> alg =
+            settings == files.end() ? this->provide() : this->provideFrom(settings->second);
+        this->takeFiles_(*alg, files);
+        return alg;
+    }
+
 protected:
+    /***************************************************************************/
+    /**
+     * Hands a freshly produced algorithm the files besides its settings (provideWith()); the
+     * default takes none
+     *
+     * @param alg The algorithm
+     * @param files The files, by name, checked against fileNames()
+     */
+    virtual void takeFiles_(
+        [[maybe_unused]] oa_type &alg,
+        [[maybe_unused]] const GAlgorithmFiles &files
+    ) const { /* nothing */
+    }
+
     /***************************************************************************/
     /**
       * Triggers the creation of objects of the desired type with the preset

@@ -418,8 +418,15 @@ int main(int argc, char **argv) {
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parent_individuals[0]);
         auto const cfg = OA::makeAdaptionConfig(flat0);
-        cfg->groupDouble(0)
-            .gauss(sigma, sigma_sigma, min_sigma, max_sigma, ad_prob, 0., adaption_threshold);
+        cfg->groupDouble(0).gauss(
+            {.sigma = sigma,
+             .sigma_sigma = sigma_sigma,
+             .min_sigma = min_sigma,
+             .max_sigma = max_sigma,
+             .adaption_probability = ad_prob,
+             .adapt_adaption_probability = 0.,
+             .adaption_threshold = adaption_threshold}
+        );
         pop_ptr->setAdaptionConfig(cfg);
     }
 

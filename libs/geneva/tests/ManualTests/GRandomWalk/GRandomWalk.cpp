@@ -101,7 +101,7 @@ int main() {
         // self-owned scratch + the config the individual authors -- its genome carries only structure).
         Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter adapter(
             *gti_ptr,
-            gti_ptr->getAdaptionConfig()
+            gti_ptr->testAdaptionConfig()
         );
 
         for(std::size_t i = 0; i < NPOINTS; i++) {

@@ -35,9 +35,6 @@
 
 #include "common/GChecks.hpp"
 
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
-
 #include <algorithm>
 #include <any>
 #include <functional>
@@ -95,25 +92,6 @@ void GStarterIndividual::setTargetFunction(TargetFunction target_function) {
  */
 TargetFunction GStarterIndividual::getTargetFunction() const {
     return target_function_;
-}
-
-/******************************************************************************/
-/**
- * Builds the OA-owned adaption configuration for a genome produced by this factory: every parameter
- * group receives a Gauss adaptor with the configured parameters. The adaptor settings come from the
- * Config and live solely on the returned (OA-owned) config -- none of them reside on the individual.
- *
- * @param sample A sample flat genome whose group structure the config mirrors
- * @param c The Config supplying the Gauss adaptor parameters
- * @return A shared pointer to the populated OA-owned adaption config
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GStarterIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob);
-    }
-    return cfg;
 }
 
 /******************************************************************************/
@@ -234,8 +212,8 @@ std::ostream &operator<<(std::ostream &stream, const std::unique_ptr<GStarterInd
 /**
  * Builds the flat genome's STRUCTURE only (the structure-building part of addContent()): one constrained
  * double per start value, in [lower, upper). The start value is the genome's initial value; the
- * optimization algorithm random-initialises within bounds. The Gauss adaptor settings live on the
- * OA-owned config (see getAdaptionConfig()), stamped onto the individual by applyConfig().
+ * optimization algorithm random-initialises within bounds. How the values change is the adapting
+ * algorithm's (its adaption file, GStarterAdaption.json).
  */
 //! [quickstart-buildgenome#1]
 Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
@@ -258,8 +236,7 @@ Genome::GenomeData GStarterIndividual::buildGenome(const Config &c) {
 /******************************************************************************/
 /**
  * Per-object post-config hook (the per-object tail of addContent()): stamps the (non-genome) target
- * function. The Gauss adaptor parameters are NOT stored on the individual -- they live on the OA-owned
- * config authored by buildAdaptionConfig().
+ * function.
  */
 void GStarterIndividual::applyConfig(GStarterIndividual &ind, const Config &c) {
     ind.setTargetFunction(c.target_function);

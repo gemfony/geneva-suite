@@ -413,8 +413,7 @@ public:
      * per knob (the label IS the knob name), integer knobs in the int32 channel and the rest in the double
      * channel, each in manifest order. Reading then happens by name (readTuned()), so the build and the
      * readers stay in sync through the single manifest -- there is no positional index to keep aligned.
-     * The genome is structure-only; the adaptors live on the OA-owned config authored by
-     * getAdaptionConfig().
+     * The genome is structure-only; how it changes is the adapting algorithm's.
      *
      * @param p The individual whose genome is being built (modified in place)
      * @param manifest The tunable parameters to encode (name, channel, init value and search bounds)
@@ -452,24 +451,6 @@ public:
         p.setGenome(b.build());
     }
     //! [meta.addcontent]
-
-    /***************************************************************************/
-    /**
-     * @brief Builds the OA-owned adaption configuration for the meta genome: n_parents gets a flip adaptor,
-     * n_children an integer-Gauss adaptor, and every meta double a Gauss adaptor. Used by the outer EA
-     * (via GOptimizer / setAdaptionConfig) and by the self-driven modify hook.
-     *
-     * @return A shared pointer to the populated OA-owned adaption config
-     */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
-        auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->forLabel(OA::ea_tunable::n_parents).flip(1.);
-        cfg->forLabel(OA::ea_tunable::n_children).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
-        }
-        return cfg;
-    }
 
     /***************************************************************************/
     /**
@@ -561,7 +542,7 @@ public:
     /***************************************************************************/
     /**
      * @brief Changes this individual for the standard tests: the genome's change and, once the genome
-     * is built, an adaption of its values with the authored meta configuration.
+     * is built, an adaption of its values with the configuration derived from the genome.
      *
      * @return Whether the individual was changed (always true)
      */
@@ -571,8 +552,11 @@ public:
         if(this->template countParameters<std::int32_t>() +
                this->template countParameters<double>() >
            0) {
-            // The genome is structure-only; drive the self-owned adaption via the authored meta config.
-            Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(*this, getAdaptionConfig())
+            // The genome is structure-only; adapt it with the configuration derived from it.
+            Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(
+                *this,
+                OA::defaultAdaptionConfig(*this)
+            )
                 .adapt(*this);
         }
         return true;
@@ -801,16 +785,16 @@ protected:
             OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
         for(std::size_t i = 0; i < sub_adaption_config->doubleGroups().size(); i++) {
             sub_adaption_config->groupDouble(i).gauss(
-                start_sigma,
-                sigma_sigma,
-                min_sigma,
-                max_sigma,
-                start_ad_prob,
-                adapt_ad_prob,
-                1,
-                Gem::Geneva::adaptionMode::WITHPROBABILITY,
-                min_ad_prob,
-                max_ad_prob
+                {.sigma = start_sigma,
+                 .sigma_sigma = sigma_sigma,
+                 .min_sigma = min_sigma,
+                 .max_sigma = max_sigma,
+                 .adaption_probability = start_ad_prob,
+                 .adapt_adaption_probability = adapt_ad_prob,
+                 .adaption_threshold = 1,
+                 .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+                 .min_adaption_probability = min_ad_prob,
+                 .max_adaption_probability = max_ad_prob}
             );
         }
         return sub_adaption_config;

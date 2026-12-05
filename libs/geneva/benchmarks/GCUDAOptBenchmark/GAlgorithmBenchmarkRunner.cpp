@@ -45,6 +45,8 @@
 
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GParChild.hpp"
 
 namespace Gem::Geneva::Benchmarks {
 
@@ -191,10 +193,14 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     ind->setDemoFunction(parseBenchmarkFunction(cfg_.function_name));
     alg->push_back(ind->clone());
 
-    // The genome carries only structure; its Gauss / bi-Gauss adaptor lives on an OA-owned config built
-    // from the same parameters. Hand it to the algorithm (a no-op for non-adapting algorithms like swarm /
-    // CGD; adopted by EA / SA, which otherwise hard-error at init() for want of an explicit config).
-    alg->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*ind, ind_cfg));
+    // The genome carries only structure; an adapting algorithm (EA / SA) takes the adaption file
+    // shipped for GFunctionIndividual, which the build places beside the program. The other
+    // algorithms adapt nothing.
+    if(auto *const par_child = dynamic_cast<OA::GParChild *>(alg.get())) {
+        par_child->setAdaptionRules(
+            std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
+        );
+    }
 
     // Time the optimization
     const auto t0 = std::chrono::steady_clock::now();

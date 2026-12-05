@@ -46,9 +46,14 @@ GENEVA_ADD_INDIVIDUAL_MODULE(GLoadableParaboloid GLoadableParaboloidModule.cpp)
 # halts it after a few dozen iterations in well under a second, so it costs the suite nothing (Inv
 # 22). The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with
 # its minimum 0).
+# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
+# the range, given with the algorithm, -a "ea(adaption=GLoadableParaboloidAdaption.json)"
+CONFIGURE_FILE ( GLoadableParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GLoadableParaboloidAdaption.json COPYONLY )
+
 GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>)
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
+		-a "ea(adaption=GLoadableParaboloidAdaption.json)")
 # A dlopen smoke test that hangs (rather than fails) would otherwise stall the gate for CTest's 25-minute
 # default; a sub-second run gets a generous but finite bound.
 SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)

@@ -55,10 +55,6 @@
 
 namespace Gem::Geneva {
 
-namespace OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace OptimizationAlgorithms
-
 // The number of parameters
 constexpr std::size_t NPAR_MC = 3;
 
@@ -90,9 +86,9 @@ public:
     //---------------------------------------------------------------------------
     // GIndividualFactory<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
     // hooks the generic factory needs: Config::settings() (the configurable
-    // values), buildGenome (one constrained-double Gauss group per minimum), applyConfig (the number of
-    // evaluation criteria and the per-criterion minima) and buildAdaptionConfig (the OA-owned Gauss
-    // adaption config -- authored from the genome layout, NOT stored on the individual).
+    // values), buildGenome (one constrained-double group per minimum) and applyConfig (the number of
+    // evaluation criteria and the per-criterion minima). How the parameters change is the adapting
+    // algorithm's: it derives a Gauss adaptor with the library defaults from the genome.
 
     /** @brief The configurable values parsed from the config file. */
     struct Config {
@@ -121,12 +117,6 @@ public:
      * into the module's load-once store (from which the free evaluator reads them)
      */
     static void applyConfig(GMultiCriterionParabolaIndividual &ind, const Config &c);
-    /**
-     * @brief The OA-owned Gauss adaption config: every parameter group gets the configured adaptor.
-     * Authored from the genome layout -- no adaptor data resides on the individual.
-     */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
 
 protected:
     /**

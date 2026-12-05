@@ -44,7 +44,6 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GNumberOrAuto.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -55,10 +54,6 @@
 #include <memory>
 
 namespace Gem::Geneva {
-
-namespace OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace OptimizationAlgorithms
 
 /******************************************************************************/
 /**
@@ -95,11 +90,6 @@ namespace Gem::Geneva {
 // GOptimizationEnums.hpp.
 
 /******************************************************************************/
-// A number of default settings for the factory
-const double GFI_DEF_ADPROB = 1.0;
-const double GFI_DEF_SIGMA = 0.025;
-const double GFI_DEF_MINSIGMA = 0.001;
-const double GFI_DEF_MAXSIGMA = 1;
 const std::size_t GFI_DEF_PARDIM = 2;
 const double GFI_DEF_MINVAR = -10.;
 const double GFI_DEF_MAXVAR = 10.;
@@ -122,10 +112,7 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(
-            Gem::Common::make_member("target_function_", self.target_function_),
-            Gem::Common::make_member("seed_sigma_", self.seed_sigma_)
-        );
+        return std::make_tuple(Gem::Common::make_member("target_function_", self.target_function_));
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -142,23 +129,14 @@ public:
     /** @brief Allows to retrieve the current demo function */
     TargetFunction getTargetFunction() const;
 
-    /** @brief Retrieves the average value of the sigma used in Gauss adaptors */
-    double getAverageSigma() const;
-
     //---------------------------------------------------------------------------
     // GIndividualFactory<GFMinIndividual> hooks. The individual supplies the static hooks the generic
     // factory needs: Config::settings() (the configurable values, including the
-    // target function), buildGenome (one shared constrained-double group), buildAdaptionConfig (the
-    // OA-owned Gauss adaptor for that group) and applyConfig (the target function + the seed sigma stamped
-    // for the getAverageSigma() telemetry hook -- per-object, non-genome settings).
+    // target function), buildGenome (one shared constrained-double group) and applyConfig (the target
+    // function, a per-object, non-genome setting). How the group changes is the adapting algorithm's.
 
     /** @brief The configurable values parsed from the config file. */
     struct Config {
-        double ad_prob = GFI_DEF_ADPROB;
-        double sigma = GFI_DEF_SIGMA;
-        Gem::Common::GNumberOrAuto sigma_sigma = Gem::Common::automatic;
-        double min_sigma = GFI_DEF_MINSIGMA;
-        double max_sigma = GFI_DEF_MAXSIGMA;
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
@@ -171,22 +149,6 @@ public:
         static auto settings() {
             using Gem::Common::setting;
             return std::make_tuple(
-                setting(
-                    "ad_prob",
-                    &Config::ad_prob,
-                    "The probability for random adaptions of values in evolutionary algorithms"
-                ),
-                setting("sigma", &Config::sigma, "The sigma for gauss-adaption in ES"),
-                setting(
-                    "sigma_sigma",
-                    &Config::sigma_sigma,
-                    "The self-adaption rate of sigma: "
-                    "a number, used as written, or \"auto\":\nan automatic rate is chosen by the "
-                    "algorithm and stated at the start of a run (the EA's SELF_ADAPT_SCALED: the "
-                    "dimension-scaled rate, otherwise 0.2)"
-                ),
-                setting("min_sigma", &Config::min_sigma, "The minimum amount value of sigma"),
-                setting("max_sigma", &Config::max_sigma, "The maximum amount value of sigma"),
                 setting(
                     "par_dim",
                     &Config::par_dim,
@@ -214,10 +176,7 @@ public:
 
     /** @brief Builds the flat genome's structure: one shared constrained-double group of par_dim values */
     static Genome::GenomeData buildGenome(const Config &c);
-    /** @brief The OA-owned adaption config: the shared double group gets the configured Gauss adaptor */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
-    /** @brief Per-object post-config hook: the target function and the seed sigma for getAverageSigma() */
+    /** @brief Per-object post-config hook: the target function */
     static void applyConfig(GFMinIndividual &ind, const Config &c);
 
 protected:
@@ -231,9 +190,6 @@ private:
     /***************************************************************************/
     TargetFunction target_function_ =
         GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
-
-    double seed_sigma_ =
-        GFI_DEF_SIGMA; ///< The configured seed sigma, stamped by the factory for getAverageSigma()
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */
@@ -249,8 +205,8 @@ private:
 /******************************************************************************/
 /**
  * A factory for GFMinIndividual objects: an alias for the generic, config-driven GIndividualFactory,
- * for which GFMinIndividual supplies Config::settings() and the static buildGenome / buildAdaptionConfig /
- * applyConfig hooks. Call sites use ctor(path), operator(), get_as<>() and getAdaptionConfig().
+ * for which GFMinIndividual supplies Config::settings() and the static buildGenome / applyConfig hooks.
+ * Call sites use ctor(path), operator() and get_as<>().
  */
 using GFMinIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GFMinIndividual>;
 

@@ -155,9 +155,15 @@ public:
     }
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -231,7 +237,7 @@ void runMatrix(double budget_s) {
         pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
-        pop->setAdaptionConfig(proto.buildAdaptionConfig());
+        pop->setAdaptionConfig(proto.testAdaptionConfig());
         record("EA", pop);
     }
     if(want("sepcma")) {
@@ -252,7 +258,7 @@ void runMatrix(double budget_s) {
         pop->settings().population_size = 256;
         pop->settings().n_parents = 64; // (total, nParents)
         pop->push_back(proto.clone());
-        pop->setAdaptionConfig(proto.buildAdaptionConfig());
+        pop->setAdaptionConfig(proto.testAdaptionConfig());
         record("SA (classic)", pop);
     }
     // --- New clean-room algorithms ---

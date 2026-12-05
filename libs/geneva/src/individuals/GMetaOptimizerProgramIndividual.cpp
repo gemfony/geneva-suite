@@ -55,8 +55,6 @@
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "geneva/oa/GAdaption.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp"
 
 namespace Gem::Geneva::Individuals {
 
@@ -309,32 +307,6 @@ Genome::GenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c)
         }
     }
     return b.build();
-}
-
-/******************************************************************************/
-/**
- * The adaption of the genome: a Gauss adaptor per knob (an integer one for "int"), addressed by the
- * knob's label.
- *
- * @param sample A genome built by buildGenome()
- * @param c The configuration, which names the tuning description
- * @return The adaption configuration
- */
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GMetaOptimizerProgramIndividual::buildAdaptionConfig(
-    const Genome::GGenome &sample,
-    const Config &c
-) {
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(auto const &knob : knobsOf(tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file)))) {
-        if(knob.is_integer) {
-            cfg->forLabel(knob.label()).intGauss(0.025, 0.2, 0.001, 0.5, 1.);
-        }
-        else {
-            cfg->forLabel(knob.label()).gauss(0.025, OA::automatic, 0.001, 0.5, 1.);
-        }
-    }
-    return cfg;
 }
 
 /******************************************************************************/

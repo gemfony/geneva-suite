@@ -128,8 +128,6 @@ int optimize(GOptimizer &go) {
         Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
     );
     go.registerContentCreator(factory);
-    const auto sample = factory->get_as<Individuals::GFunctionIndividual>();
-    go.registerAdaptionConfig("ea", factory->getAdaptionConfig(*sample));
 
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
     ea->settings().population_size = 8;

@@ -132,7 +132,7 @@ public:
      * @brief The OA-owned Gauss adaption config authoring every double group of this genome (used by the
      *  self-driven StandaloneAdapter benchmark / manual-test sites).
      */
-    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> getAdaptionConfig() const;
+    std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig> testAdaptionConfig() const;
 
 protected:
     /**

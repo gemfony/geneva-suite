@@ -368,6 +368,8 @@ constexpr double DEFAULTMAXSIGMA = 1;     ///< Default maximum allowed value for
 constexpr double DEFAULTADPROB = 1.0;     ///< 100 percent adaption probability for all other cases
 /// Default probability that a flip adaptor flips one value of its group (bool and int32 groups)
 constexpr double DEFAULTFLIPADPROB = 0.05;
+/// Default start distance of the two peaks of a bi-Gauss adaptor, a fraction of the range
+constexpr double DEFAULTDELTA = 0.5;
 constexpr std::uint32_t DEFAULTADAPTIONTHRESHOLD =
     1; // Adaption parameters should be adapted whenever an adaption takes place
 
@@ -462,6 +464,15 @@ inline constexpr auto numeric_enum_values_v<Gem::Geneva::updateRule> = numeric_e
 template <>
 inline constexpr auto numeric_enum_values_v<Gem::Geneva::adaptionMode> =
     numeric_enum_range<Gem::Geneva::adaptionMode::ALWAYS, Gem::Geneva::adaptionMode::NEVER>();
+
+/** @brief The names of the adaption modes, as an adaption file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::adaptionMode> =
+    std::to_array<std::pair<Gem::Geneva::adaptionMode, std::string_view>>(
+        {{Gem::Geneva::adaptionMode::ALWAYS, "ALWAYS"},
+         {Gem::Geneva::adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
+         {Gem::Geneva::adaptionMode::NEVER, "NEVER"}}
+    );
 
 /**
  * @brief The names of the evaluation policies, as an individual's JSON report carries them (see

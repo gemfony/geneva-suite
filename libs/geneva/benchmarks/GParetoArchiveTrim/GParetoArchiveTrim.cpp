@@ -66,6 +66,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GParetoTools.hpp"
 
@@ -166,7 +167,9 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     ea->settings().sorting_mode = sortingMode::MUPLUSNU_PARETO;
     ea->settings().n_record_best_individuals = t.bounded ? archive_size : 0;
     ea->push_back(src.clone());
-    ea->setAdaptionConfig(src.buildAdaptionConfig());
+    ea->setAdaptionRules(
+        std::make_shared<const OA::GAdaptionRules>("GParetoBenchmarkIndividual.json")
+    );
     ea->optimize();
 
     std::vector<std::vector<double>> points;

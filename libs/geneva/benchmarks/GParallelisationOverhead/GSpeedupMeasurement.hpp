@@ -139,22 +139,6 @@ inline Line readReferenceLine(const std::string &file_name) {
 
 /******************************************************************************/
 /**
- * The adaption both halves of a measurement use: the genome is transport ballast, but the EA
- * still mutates and re-evaluates it every generation -- that cycle is the measured workload.
- *
- * @param sample An individual of the measurement
- * @return A Gauss adaptor for every double group of the genome
- */
-inline std::shared_ptr<OA::GAdaptionConfig> ballastAdaption(const Genome::GGenome &sample) {
-    auto cfg = OA::makeAdaptionConfig(sample);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-        cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
-    }
-    return cfg;
-}
-
-/******************************************************************************/
-/**
  * Measures the serial reference. An algorithm submits through the one consumer of its process,
  * so this registers the local thread consumer with a single worker as that consumer; it therefore
  * runs in a process of its own. Before it measures, it refuses a schedule that cannot give a line
@@ -207,7 +191,6 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
             std::cout << "Serial measurement " << i << " in iteration " << iter << '\n';
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
             ea_alg->push_back(individual->clone());
-            ea_alg->setAdaptionConfig(ballastAdaption(*individual));
 
             const auto start = std::chrono::system_clock::now();
             ea_alg->optimize();
@@ -266,10 +249,6 @@ inline Timings measureParallel(
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
-
-        // The same OA-owned adaption as the reference: the identical adaptor on both sides is
-        // what makes the two halves comparable at all.
-        go.registerAdaptionConfig("ea", ballastAdaption(*individual));
 
         // One run that is not measured, before the first delay: the clients (connected, if the
         // launcher waited for them) receive the genome's layout, so that the first measurement

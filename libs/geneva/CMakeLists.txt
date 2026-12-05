@@ -65,6 +65,22 @@ ADD_SUBDIRECTORY ( src )
 # The programs installed into bin/ (geneva-optimize)
 ADD_SUBDIRECTORY ( apps )
 
+# The adaption files of Geneva's individuals: the numbers an adapting algorithm was tuned with for
+# each, given with it, e.g. -a "ea(adaption=<prefix>/adaption/GFunctionIndividual.json)"
+INSTALL ( DIRECTORY adaption/ DESTINATION ${INSTALL_PREFIX_DATA}/adaption )
+
+# GEM_COPY_ADAPTION_FILE(<individual> [<install-destination>]): places the adaption file shipped for
+# <individual> (adaption/<individual>.json) beside the program of the calling directory, where the
+# program names it, -a "ea(adaption=<individual>.json)" or GAdaptionRules("<individual>.json"), and
+# installs it beside the installed program if a destination is given
+FUNCTION ( GEM_COPY_ADAPTION_FILE _individual )
+	SET ( _file ${PROJECT_SOURCE_DIR}/libs/geneva/adaption/${_individual}.json )
+	CONFIGURE_FILE ( ${_file} ${CMAKE_CURRENT_BINARY_DIR}/${_individual}.json COPYONLY )
+	IF ( ARGC GREATER 1 )
+		INSTALL ( FILES ${_file} DESTINATION ${ARGV1} )
+	ENDIF ()
+ENDFUNCTION ()
+
 # The test individuals serve the unit tests and a benchmark, so they are declared for either.
 IF ( GEM_BUILD_TESTS OR GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( tests/individuals )

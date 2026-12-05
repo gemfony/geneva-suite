@@ -59,6 +59,7 @@
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GenevaInitializer.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 // The individual that should be optimized
@@ -343,10 +344,9 @@ int main(int argc, char **argv) {
         pop_ptr->push_back(ind->clone());
     }
 
-    // The genome carries only structure; the configured Gauss / bi-Gauss adaptor lives
-    // on an OA-owned config the factory authors. Hand it to the EA directly (the
-    // setAdaptionConfig distribution path).
-    pop_ptr->setAdaptionConfig(gfi.getAdaptionConfig(*parent_individuals[0]));
+    // The genome carries only structure; how the EA changes it is the adaption file shipped
+    // for GFunctionIndividual, which the build places beside the program.
+    pop_ptr->setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json"));
     //! [algo-ea:direct-setup]
     // clang-format on
 

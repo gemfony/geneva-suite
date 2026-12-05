@@ -39,7 +39,6 @@
 #include <utility>
 
 #include "common/GChecks.hpp"
-#include "geneva/oa/GAdaption.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GImageIndividual) // NOLINT
@@ -78,8 +77,7 @@ std::ostream &operator<<(std::ostream &os, const CircleTriangle &ct) {
 /******************************************************************************/
 /**
  * Checks the values as the factory parsed them from the configuration file, before buildGenome() uses
- * them; the allowed ranges are those the comments of Config::settings() state. The Gauss adaptor values
- * are checked once for the main ("") and once for the location ("loc_") adaptor.
+ * them; the allowed ranges are those the comments of Config::settings() state.
  *
  * @throw gem_exception naming the first value out of range
  */
@@ -113,66 +111,6 @@ void GImageIndividual::Config::check() const {
             range(value, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, name);
         }
     }
-
-    // The same ranges for the main ("") and the location ("loc_") Gauss adaptor
-    auto const gauss = [&range](
-                           std::string const &prefix,
-                           double sigma,
-                           Gem::Common::GNumberOrAuto const &sigma_sigma,
-                           double min_sigma,
-                           double max_sigma,
-                           double ad_prob,
-                           double adapt_ad_prob,
-                           double min_ad_prob,
-                           double max_ad_prob
-                       ) {
-        range(sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "sigma");
-        range(min_sigma, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, prefix + "min_sigma");
-        range(max_sigma, min_sigma, 1., GFPLOWEROPEN, GFPUPPEROPEN, prefix + "max_sigma");
-        if(not sigma_sigma.isAutomatic()) { // "auto" is chosen by the algorithm
-            range(
-                *sigma_sigma.number(),
-                0.,
-                1.,
-                GFPLOWERCLOSED,
-                GFPUPPERCLOSED,
-                prefix + "sigma_sigma"
-            );
-        }
-        range(adapt_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "adapt_ad_prob");
-        range(min_ad_prob, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, prefix + "min_ad_prob");
-        range(max_ad_prob, min_ad_prob, 1., GFPLOWEROPEN, GFPUPPERCLOSED, prefix + "max_ad_prob");
-        range(
-            ad_prob,
-            min_ad_prob,
-            max_ad_prob,
-            GFPLOWERCLOSED,
-            GFPUPPERCLOSED,
-            prefix + "ad_prob"
-        );
-    };
-    gauss(
-        "",
-        sigma,
-        sigma_sigma,
-        min_sigma,
-        max_sigma,
-        ad_prob,
-        adapt_ad_prob,
-        min_ad_prob,
-        max_ad_prob
-    );
-    gauss(
-        "loc_",
-        loc_sigma,
-        loc_sigma_sigma,
-        loc_min_sigma,
-        loc_max_sigma,
-        loc_ad_prob,
-        loc_adapt_ad_prob,
-        loc_min_ad_prob,
-        loc_max_ad_prob
-    );
 }
 
 /******************************************************************************/
@@ -273,9 +211,8 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
 	 * Per-object post-config hook. The factory installs the shared, structure-only genome (above) on the
 	 * produced individual; this then sets the individual's local members and randomly initialises the
 	 * ACTIVE parameters within their bounds (inactive frozen-alpha / frozen-background groups keep their
-	 * seeds). A start_size >= 0 then sets every radius to it. The Gauss adaption config is NOT stored
-	 * on the individual -- it is authored separately by buildAdaptionConfig() and owned by the
-	 * optimization algorithm.
+	 * seeds). A start_size >= 0 then sets every radius to it. How the values change is the adapting
+	 * algorithm's (the adaption file GImageAdaption.json), not the individual's.
 	 */
 void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
     ind.n_triangles_ = c.n_triangles;
@@ -296,45 +233,6 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
         ind.assignValueVector(values, activityMode::ACTIVEONLY);
     }
 }
-
-/******************************************************************************/
-/**
-	 * Builds the OA-owned adaption configuration for a genome produced by this factory: the location
-	 * adaptor on the "loc" (centre) groups and the main adaptor on every "main" group, authored from the
-	 * labelled genome layout. The frozen alpha / background groups are labelled "main" too but were built
-	 * adaptionMode::NEVER (inactive), so the adaption kernel skips them. The adaptor settings come from the
-	 * Config and live solely on the returned (OA-owned) config -- none of them reside on the individual.
-	 *
-	 * @param sample A sample flat genome whose labelled group structure the config mirrors
-	 * @param c The Config supplying the main / location Gauss adaptor parameters
-	 * @return A shared pointer to the populated OA-owned adaption config
-	 */
-// clang-format off
-//! [adaptors-by-label]
-std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-GImageIndividual::buildAdaptionConfig(const Genome::GGenome &sample, const Config &c) {
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    auto cfg = OA::makeAdaptionConfig(sample);
-    cfg->forLabel("loc").gauss(
-        c.loc_sigma,
-        c.loc_sigma_sigma,
-        c.loc_min_sigma,
-        c.loc_max_sigma,
-        c.loc_ad_prob,
-        c.loc_adapt_ad_prob,
-        1,
-        adaptionMode::WITHPROBABILITY,
-        c.loc_min_ad_prob,
-        c.loc_max_ad_prob
-    );
-    cfg->forLabel("main").gauss(
-        c.sigma, c.sigma_sigma, c.min_sigma, c.max_sigma, c.ad_prob, c.adapt_ad_prob, 1,
-        adaptionMode::WITHPROBABILITY, c.min_ad_prob, c.max_ad_prob
-    );
-    return cfg;
-}
-//! [adaptors-by-label]
-// clang-format on
 
 /*******************************************************************************************/
 /**

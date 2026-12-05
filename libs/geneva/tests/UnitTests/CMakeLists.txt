@@ -139,6 +139,8 @@ FOREACH(_bad_module ${GENEVA_BAD_MODULES})
 ENDFOREACH()
 
 TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
+	# The adaption files of Geneva's individuals: the tests run with the numbers shipped for them
+	"GENEVA_ADAPTION_DIR=\"${PROJECT_SOURCE_DIR}/libs/geneva/adaption\""
 	"GENEVA_TEST_MODULE_STALE_ABI=\"$<TARGET_FILE:GStaleAbiModule>\""
 	"GENEVA_TEST_MODULE_UNKNOWN_KIND=\"$<TARGET_FILE:GUnknownKindModule>\""
 	"GENEVA_TEST_MODULE_NO_CONTRIBUTIONS=\"$<TARGET_FILE:GNoContributionsModule>\""
@@ -384,7 +386,9 @@ GEM_USER_MISTAKE(UnknownAlgorithm none
 GEM_USER_MISTAKE(MalformedAlgorithmList none
 	"-a \"ea,nm(x.json\": the entry \"nm(x.json\" is not a mnemonic;A path that contains a comma" -a "ea,nm(x.json")
 GEM_USER_MISTAKE(MissingAlgorithmSettingsFile none
-	"the entry \"ea(no-such-file.json)\" names the settings file no-such-file.json, which does not exist" -a "ea(no-such-file.json)")
+	"the entry \"ea(settings=no-such-file.json)\" names the file no-such-file.json (settings), which does not exist" -a "ea(settings=no-such-file.json)")
+GEM_USER_MISTAKE(PositionalAlgorithmFile none
+	"the entry \"ea(x.json)\" gives the file x.json without its name. Name it, e.g. ea(settings=x.json)" -a "ea(x.json)")
 GEM_USER_MISTAKE(UnknownConsumer none
 	"The consumer \"foo\" is not available;(available: " --consumer foo)
 GEM_USER_MISTAKE(BadOptionValue none

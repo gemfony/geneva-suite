@@ -67,6 +67,7 @@
 #include "geneva/individuals/GMetaOptimizerIndividualT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -132,9 +133,15 @@ public:
         this->setGenome(b.build());
     }
 
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> buildAdaptionConfig() const {
+    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         return cfg;
     }
 
@@ -335,7 +342,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
-    meta->setAdaptionConfig(src.buildAdaptionConfig());
+    meta->setAdaptionConfig(src.testAdaptionConfig());
 
     // Every umbrella of the second iteration was interrupted: the run ends on the stop request with
     // the population of the first iteration, all of it evaluated, none of it in error, its best
@@ -438,7 +445,10 @@ programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
     auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
     meta->push_back(umbrella->clone());
-    meta->setAdaptionConfig(factory.getAdaptionConfig(*umbrella));
+    meta->setAdaptionConfig(
+        OA::GAdaptionRules(GENEVA_ADAPTION_DIR "/GMetaOptimizerProgramIndividual.json")
+            .resolve(*umbrella)
+    );
     return meta;
 }
 
@@ -689,7 +699,7 @@ TEST_CASE(
     meta->registerMonitor(std::make_shared<GMetaOptimizationMonitor>());
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
-    meta->setAdaptionConfig(src.buildAdaptionConfig());
+    meta->setAdaptionConfig(src.testAdaptionConfig());
 
     // The run ends cleanly on the stop request, with the population of the start and no checkpoint
     REQUIRE_NOTHROW(meta->optimize());
@@ -713,7 +723,7 @@ TEST_CASE(
     algorithm->settings().max_iterations = 10;
     algorithm->settings().report_interval = 0;
     GStopInSecondIteration const src;
-    algorithm->setAdaptionConfig(src.buildAdaptionConfig());
+    algorithm->setAdaptionConfig(src.testAdaptionConfig());
 
     GOptimizer go;
     go.push_back(src.clone());

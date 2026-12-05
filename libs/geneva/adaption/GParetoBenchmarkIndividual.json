@@ -1,0 +1,14 @@
+// The adaption file of GParetoBenchmarkIndividual: every parameter gets a Gauss adaptor with sigma
+// 0.1 of its range. Given with the algorithm, e.g.
+//   -a "ea(adaption=<geneva data directory>/adaption/GParetoBenchmarkIndividual.json)"
+{
+  "defaults": {
+    "double": {
+      "sigma": { "value": 0.1 },
+      "sigma_sigma": { "value": "auto" },
+      "min_sigma": { "value": 0.001 },
+      "max_sigma": { "value": 0.5 },
+      "adaption_probability": { "value": 1.0 }
+    }
+  }
+}

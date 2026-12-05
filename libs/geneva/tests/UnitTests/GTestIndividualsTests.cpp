@@ -80,7 +80,7 @@ namespace {
 
 /** @brief Adapts an individual's values with the kernels alone: it is not marked for processing. */
 void runKernelsOnly(Individuals::GTestIndividual1 &ind) {
-    auto const cfg = ind.getAdaptionConfig();
+    auto const cfg = ind.testAdaptionConfig();
     Genome::GAuxiliaryStore scratch;
     cfg->installInto(scratch);
     auto const gr_lease = Gem::Hap::randomLeasePool().acquire();
@@ -105,7 +105,7 @@ TEST_CASE("GTestIndividual1: every adaption changes the object", "[geneva][indiv
     auto const p_test_old = original.clone<Individuals::GTestIndividual1>();
 
     // One adapter held across the loop, so the self-adapting sigma persists between iterations
-    OA::StandaloneAdapter adapter(*p_test, p_test->getAdaptionConfig());
+    OA::StandaloneAdapter adapter(*p_test, p_test->testAdaptionConfig());
     for(std::size_t i = 0; i < n_tests; i++) {
         CHECK_NOTHROW(adapter.adapt(*p_test));
         CHECK(*p_test != *p_test_old);
@@ -156,7 +156,7 @@ TEST_CASE("GTestIndividual1: adapting a clone leaves the original alone", "[gene
 
     std::size_t n_adaptions = 0;
     CHECK_NOTHROW(
-        n_adaptions = OA::StandaloneAdapter(*p_test2, p_test2->getAdaptionConfig()).adapt(*p_test2)
+        n_adaptions = OA::StandaloneAdapter(*p_test2, p_test2->testAdaptionConfig()).adapt(*p_test2)
     );
     CHECK(n_adaptions > 0);
     CHECK(p_test2->is_due_for_processing());

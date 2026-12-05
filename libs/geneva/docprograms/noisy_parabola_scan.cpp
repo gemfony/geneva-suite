@@ -78,6 +78,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
@@ -350,7 +351,7 @@ int main() {
     for(std::size_t p = 1; p < N_PARENTS; ++p) {
         pop->push_back(makeIndividual(problem));
     }
-    pop->setAdaptionConfig(Individuals::GFunctionIndividual::buildAdaptionConfig(*parent, problem));
+    pop->setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json"));
     pop->registerMonitor(monitor);
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.

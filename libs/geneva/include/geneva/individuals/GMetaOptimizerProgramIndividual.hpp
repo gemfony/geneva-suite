@@ -52,10 +52,6 @@
 #include "geneva/genome/GIndividualFactory.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 
-namespace Gem::Geneva::OptimizationAlgorithms {
-class GAdaptionConfig;
-} // namespace Gem::Geneva::OptimizationAlgorithms
-
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
@@ -183,9 +179,6 @@ public:
 
     /** @brief One labelled group per knob of the tuning description */
     static Genome::GenomeData buildGenome(const Config &c);
-    /** @brief A Gauss adaptor per knob, addressed by its label */
-    static std::shared_ptr<OptimizationAlgorithms::GAdaptionConfig>
-    buildAdaptionConfig(const Genome::GGenome &sample, const Config &c);
     /** @brief Takes over the tuning description and the settings */
     static void applyConfig(GMetaOptimizerProgramIndividual &ind, const Config &c);
 

@@ -112,7 +112,8 @@ example's build directory, and an installation into the installed example's dire
                              the installation from GMetaOptimizerTuning.json.in); the settings fixed for
                              every run; the knobs (mutation probabilities and their floors, the step
                              widths and their floors, the adaption rates of the step widths
-                             (sigma_sigma, loc_sigma_sigma, given numbers; step_control is fixed to
+                             (sigma_sigma of "main" and "loc" in GImageAdaption.json, given
+                             numbers; step_control is fixed to
                              SELF_ADAPT, so that no sub-run depends on a stale file), n_parents, the amalgamation likelihood;
                              probabilities, step widths and rates searched in decades); the budget
   GEvolutionaryAlgorithm.json  the meta level: 3 parents, 12 children, comma selection, 12
@@ -147,7 +148,7 @@ budget's cap. The 12 meta-iterations with 24 runs each come to about 4.5e8 evalu
 level ends before a meta-iteration that would no longer fit into its 20 hours. Random numbers stay on
 the CPU: drawing them on the GPU made no difference.
 
-The example's defaults (the adaption settings in GImageIndividual.hpp, the population and the
+The example's defaults (the adaption settings in GImageAdaption.json, the population and the
 amalgamation likelihood in config/config-overrides.json) are the best candidate of a meta-run of
 this kind, rounded to two significant digits, as candidates within the spread of the runs differ in
 the second digit already. In a control run of 20000 iterations (five runs each, population 768) it
@@ -167,7 +168,10 @@ Configuration files (config/)
 -----------------------------
   GOptimizer.json            top-level GOptimizer settings
   GEvolutionaryAlgorithm.json the evolutionary algorithm (population size, iterations, ...)
-  GImageIndividual.json      the image individual (number of triangles, adaption, ...)
+  GImageIndividual.json      the image individual (number of triangles, sizes, colours, ...)
+  GImageAdaption.json        how the EA changes the triangles: the Gauss adaptors of the centres
+                             ("loc") and of everything else ("main"); GOptimizer.json names it for
+                             the EA with its key algorithms, ea(adaption=config/GImageAdaption.json)
   GGPUConsumer.json          GPU consumer: backend (cpu|cuda), kernel path/entry, launch sizes
 
 Files

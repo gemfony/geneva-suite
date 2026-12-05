@@ -47,10 +47,8 @@
 // The individual that should be optimized
 #include "common/GCommandLineParser.hpp" // the options without a default
 #include "geneva/individuals/GDelayIndividual.hpp"
-#include "geneva/oa/GAdaption.hpp"
 
 using namespace Gem::Geneva;
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 /******************************************************************************/
 /**
@@ -113,14 +111,7 @@ int main(int argc, char **argv) {
 
              // GDelay's genome is transport ballast (its VALUES are irrelevant to the timing benchmark), but the EA
              // still mutates + re-evaluates it every generation -- that mutate/evaluate cycle IS the workload being
-             // measured. So author a real Gauss adaptor on its OA-owned config and register it for the EA.
-             {
-                 auto const cfg = OA::makeAdaptionConfig(*first_ind);
-                 for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-                     cfg->groupDouble(i).gauss(0.025, OA::automatic, 0., 1., 1.);
-                 }
-                 go.registerAdaptionConfig("ea", cfg);
-             }
+             // measured; the EA derives a Gauss adaptor with the library defaults from the genome.
 
              // Add a default optimization algorithm to the GOptimizer object. This is optional.
              // Indeed "ea" is the default setting anyway. However, if you do not like it, you

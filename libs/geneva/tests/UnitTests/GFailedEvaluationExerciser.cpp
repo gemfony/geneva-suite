@@ -167,7 +167,13 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
         auto const cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
-        cfg->groupDouble(0).gauss(0.5, 0.8, 1e-3, 2., 1.);
+        cfg->groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
         ea->setAdaptionConfig(cfg);
         return ea;
     }

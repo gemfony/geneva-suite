@@ -72,6 +72,6 @@ def cuda(ctx: JobContext) -> CheckResult:
     started = time.monotonic()
     res = ctx.exec_in_guest(
         ["bash", "-lc", f"cd {GUEST_BUILD}/{_GCUDA_DIR} && {_GCUDA} --module ./libGImageIndividual.so "
-                        '--consumer gpu -a "ea($PWD/test-settings/ea-2-iterations.json)"'],
+                        '--consumer gpu -a "ea(settings=$PWD/test-settings/ea-2-iterations.json)"'],
         workdir=GUEST_BUILD, timeout=1800)
     return ctx.record("example/cuda", tier, res, started=started)
