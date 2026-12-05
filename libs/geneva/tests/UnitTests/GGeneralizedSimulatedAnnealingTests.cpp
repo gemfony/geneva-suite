@@ -56,6 +56,10 @@
 
 #include "GSphereTestIndividual.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Geneva::Tests::bestSphere;
@@ -297,14 +301,17 @@ public:
         for(std::size_t i = 0; i < this->size(); ++i) {
             auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
-            this->at(i)->setPersonality(personality);
+            this->population().at(i)->setPersonality(personality);
         }
     }
 
     /** @brief Moves slot pos to the internal value x and gives it the result energy */
     void place(std::size_t pos, double x, double energy) {
-        this->at(pos)->assignFPValueVectorInternal({x}, Gem::Geneva::activityMode::ACTIVEONLY);
-        this->at(pos)->process([energy](const Genome::GGenome &) {
+        this->population().at(pos)->assignFPValueVectorInternal(
+            {x},
+            Gem::Geneva::activityMode::ACTIVEONLY
+        );
+        this->population().at(pos)->process([energy](const Genome::GGenome &) {
             return std::vector<double>{energy};
         });
     }
@@ -319,12 +326,14 @@ TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infin
         SteppedGSA gsa;
         gsa.place(OA::GSA_CURRENT, 0.25, energy);
         gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
-        auto const proposal =
-            gsa.at(OA::GSA_PROPOSAL)->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY);
+        auto const proposal = populationOf(gsa)
+                                  .at(OA::GSA_PROPOSAL)
+                                  ->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY);
         gsa.applyAcceptance();
         CHECK(
-            gsa.at(OA::GSA_CURRENT)->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY) ==
-            proposal
+            populationOf(gsa)
+                .at(OA::GSA_CURRENT)
+                ->internalFPValues(Gem::Geneva::activityMode::ACTIVEONLY) == proposal
         );
     }
 }

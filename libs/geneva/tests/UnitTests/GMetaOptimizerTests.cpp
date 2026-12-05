@@ -73,6 +73,10 @@
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
+
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
 
@@ -186,7 +190,7 @@ public:
 protected:
     std::tuple<double, double> cycleLogic_() override {
         Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
-        double const worst = this->at(0)->getWorstCase();
+        double const worst = this->population().at(0)->getWorstCase();
         return {worst, worst};
     }
     void updateGlobalBestsPQ_(
@@ -356,7 +360,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
         CHECK(ind->is_processed());
         CHECK(not ind->has_errors());
     }
-    CHECK(meta->at(0)->getFitnessTuple() == meta->getBestKnownPrimaryFitness());
+    CHECK(populationOf(*meta).at(0)->getFitnessTuple() == meta->getBestKnownPrimaryFitness());
 }
 
 /******************************************************************************/

@@ -99,6 +99,10 @@
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
+
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
 using Gem::Common::GContributionContext;
@@ -3757,8 +3761,9 @@ TEST_CASE(
     for(int i = 0; i < 4; ++i) {
         ea->push_back(ind.clone());
     }
-    ea->at(0)->settings().barrier = -1.; // the policy is shared: every individual has it
-    CHECK(ea->at(3)->settings().barrier == -1.);
+    populationOf(*ea).at(0)->settings().barrier =
+        -1.; // the policy is shared: every individual has it
+    CHECK(populationOf(*ea).at(3)->settings().barrier == -1.);
     CHECK_THROWS_WITH(ea->optimize(), ContainsSubstring("barrier"));
 }
 

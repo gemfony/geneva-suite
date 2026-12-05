@@ -201,7 +201,7 @@ void GSimulatedAnnealing::selectBest_() {
     // At this point we have a sorted list of individuals and can take care of
     // too many members, so the next iteration finds a "standard" population. This
     // function will remove the last items.
-    this->resize(this->getNParents() + this->getDefaultNChildren());
+    population().resize(this->getNParents() + this->getDefaultNChildren());
 
     // Let children know they are children
     this->markChildren();
@@ -235,16 +235,20 @@ std::shared_ptr<GPersonalityTraits> GSimulatedAnnealing::getPersonalityTraits_()
 void GSimulatedAnnealing::sortSAMode() {
     // The children best first, so that the n_parents best stand right behind the parents; tied
     // children keep their order
-    std::ranges::stable_sort(this->begin() + settings_.n_parents, this->end(), GBestFirst{});
+    std::ranges::stable_sort(
+        population().begin() + settings_.n_parents,
+        population().end(),
+        GBestFirst{}
+    );
 
     // Check for each parent whether it should be replaced by the corresponding child
     for(std::size_t np = 0; np < settings_.n_parents; np++) {
         double const p_pass = saProb(
-            minOnly_transformed_fitness((*this->at(np))),
-            minOnly_transformed_fitness((*this->at(settings_.n_parents + np)))
+            minOnly_transformed_fitness((*population().at(np))),
+            minOnly_transformed_fitness((*population().at(settings_.n_parents + np)))
         );
         if(p_pass >= 1.) {
-            this->at(np)->load(this->at(settings_.n_parents + np));
+            population().at(np)->load(population().at(settings_.n_parents + np));
         }
         else {
             double const challenge = this->uniform_real_distribution_(
@@ -252,13 +256,17 @@ void GSimulatedAnnealing::sortSAMode() {
                 std::uniform_real_distribution<double>::param_type(0., 1.)
             );
             if(challenge < p_pass) {
-                this->at(np)->load(this->at(settings_.n_parents + np));
+                population().at(np)->load(population().at(settings_.n_parents + np));
             }
         }
     }
 
     // Sort the new parents -- a child with a worse fitness may have replaced a parent
-    std::ranges::stable_sort(this->begin(), this->begin() + settings_.n_parents, GBestFirst{});
+    std::ranges::stable_sort(
+        population().begin(),
+        population().begin() + settings_.n_parents,
+        GBestFirst{}
+    );
 
     // Make sure the temperature gets updated
     updateTemperature();

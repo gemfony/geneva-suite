@@ -84,6 +84,8 @@
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
+using Gem::Tests::populationOf;
+
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Catch::Matchers::ContainsSubstring;
@@ -308,28 +310,34 @@ TEST_CASE(
     for(auto &p : population({2., 1., 3.})) {
         probe.push_back(std::move(p));
     }
-    auto const *first = probe.front().get();
+    auto const *first = populationOf(probe).front().get();
 
     SECTION("grow with clones") {
         probe.resizePopulation_(5, OA::SlotFill::CLONE);
         REQUIRE(probe.size() == 5);
-        CHECK(probe.front().get() == first); // slot 0 untouched
-        CHECK(probe.at(0)->is_processed());
-        CHECK(probe.at(1)->is_processed()); // the slots that were there keep their results
+        CHECK(populationOf(probe).front().get() == first); // slot 0 untouched
+        CHECK(populationOf(probe).at(0)->is_processed());
+        CHECK(
+            populationOf(probe).at(1)->is_processed()
+        ); // the slots that were there keep their results
         for(std::size_t i = 3; i < 5; ++i) {
-            CHECK(probe.at(i)->is_due_for_processing()); // new slots are due
-            CHECK(probe.at(i)->parameterValues<double>() == first->parameterValues<double>());
+            CHECK(populationOf(probe).at(i)->is_due_for_processing()); // new slots are due
+            CHECK(
+                populationOf(probe).at(i)->parameterValues<double>() ==
+                first->parameterValues<double>()
+            );
         }
     }
 
     SECTION("grow with random individuals") {
         probe.resizePopulation_(6, OA::SlotFill::RANDOM);
         REQUIRE(probe.size() == 6);
-        CHECK(probe.front().get() == first);
+        CHECK(populationOf(probe).front().get() == first);
         std::size_t n_differ = 0;
         for(std::size_t i = 3; i < 6; ++i) {
-            CHECK(probe.at(i)->is_due_for_processing());
-            if(probe.at(i)->parameterValues<double>() != first->parameterValues<double>()) {
+            CHECK(populationOf(probe).at(i)->is_due_for_processing());
+            if(populationOf(probe).at(i)->parameterValues<double>() !=
+               first->parameterValues<double>()) {
                 ++n_differ;
             }
         }
@@ -339,8 +347,8 @@ TEST_CASE(
     SECTION("cut") {
         probe.resizePopulation_(2, OA::SlotFill::CLONE);
         REQUIRE(probe.size() == 2);
-        CHECK(probe.front().get() == first);
-        CHECK(probe.at(1)->is_processed());
+        CHECK(populationOf(probe).front().get() == first);
+        CHECK(populationOf(probe).at(1)->is_processed());
     }
 
     SECTION("a population of size 0 and an empty population are refused") {
@@ -426,7 +434,7 @@ template <typename algorithm_type>
 std::vector<double> tagsOf(algorithm_type const &alg, std::size_t first, std::size_t last) {
     std::vector<double> tags;
     for(std::size_t i = first; i < last; ++i) {
-        tags.push_back(dynamic_cast<FitnessPoint const &>(*alg.at(i)).tag());
+        tags.push_back(dynamic_cast<FitnessPoint const &>(*populationOf(alg).at(i)).tag());
     }
     return tags;
 }
@@ -610,7 +618,7 @@ TEST_CASE(
     for(std::size_t c = 0; c < parent_of.size(); ++c) {
         auto const traits = std::make_shared<OA::GBaseParChildPersonalityTraits>();
         traits->setParentId(parent_of[c]);
-        ea.at(2 + c)->setPersonality(traits);
+        populationOf(ea).at(2 + c)->setPersonality(traits);
     }
     OA::GOptimizationAlgorithmBaseTestAccess::setIteration(ea, 1);
     CHECK(OA::GEvolutionaryAlgorithmTestAccess::offspringSuccess(ea) == 0.75);
@@ -937,8 +945,9 @@ private:
         }
         ++n_reports;
         for(std::size_t i = 0; i < goa->size(); ++i) {
-            personalities.insert(goa->at(i)->getPersonality());
-            if(goa->at(i)
+            personalities.insert(populationOf(*goa).at(i)->getPersonality());
+            if(populationOf(*goa)
+                   .at(i)
                    ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
                    .getPopulationPosition() != i) {
                 ++n_misplaced;
@@ -1217,7 +1226,7 @@ TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][populat
         REQUIRE(pso->size() > 1);
         CHECK(std::ranges::is_sorted(*pso, Gem::Geneva::GBestFirst{}));
         CHECK(
-            pso->front()->raw_fitness(0) ==
+            populationOf(*pso).front()->raw_fitness(0) ==
             pso->getBestIterationIndividual<Genome::GGenome>()->raw_fitness(0)
         );
     }

@@ -135,7 +135,7 @@ void GStandardPSO2011::adjustPopulation_() {
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its perimeter image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.
-    n_fp_parms_ = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -197,7 +197,7 @@ void GStandardPSO2011::initRunState_() {
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        auto pos = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto pos = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         // Particle 0 keeps the registered start individual; all others are randomized uniformly within the
         // normalized unit interval [-0.5, 0.5) (an out-of-range value is folded back by the genome).
@@ -208,7 +208,7 @@ void GStandardPSO2011::initRunState_() {
                     std::uniform_real_distribution<double>::param_type(-0.5, 0.5)
                 );
             }
-            this->at(i)->assignFPValueVectorInternal(pos, activityMode::ACTIVEONLY);
+            population().at(i)->assignFPValueVectorInternal(pos, activityMode::ACTIVEONLY);
         }
 
         // Half-diff velocity initialization: v_d = (U(-0.5, 0.5) - x_d) / 2 (SPSO-2011, normalized box).
@@ -314,7 +314,7 @@ void GStandardPSO2011::updatePositions() {
     std::normal_distribution<double> gauss(0., 1.);
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        auto x = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto x = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         const std::vector<double> &p = personal_bests_[i];
         const std::vector<double> &l = localBest(i);
@@ -393,7 +393,7 @@ void GStandardPSO2011::updatePositions() {
 
         // A coordinate that left its range is folded back by the genome on assignment (continuous
         // reflection); no explicit boundary confinement here.
-        this->at(i)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
+        population().at(i)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
     }
 }
 
@@ -407,7 +407,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
     global_best_improved_ = false;
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        const auto &ind = (*this->at(i));
+        const auto &ind = (*population().at(i));
         const double fit = minOnly_transformed_fitness(ind);
 
         // Update the personal best (lower minimization fitness is always better).
@@ -424,7 +424,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
         }
     }
 
-    return bestFitness(*this);
+    return bestFitness(population());
 }
 
 /******************************************************************************/

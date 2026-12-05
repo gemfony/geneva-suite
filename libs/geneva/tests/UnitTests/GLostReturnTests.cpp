@@ -75,6 +75,10 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
+
 namespace Fs = std::filesystem;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -550,7 +554,7 @@ TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostretur
     {
         LossyNetwork const network(script, {});
         auto const ea = checkpointingEA(2, cp_dir);
-        ea->at(0)->mark_as_ignorable();
+        populationOf(*ea).at(0)->mark_as_ignorable();
         CHECK_THROWS_WITH(
             ea->optimize(),
             Catch::Matchers::ContainsSubstring("neither due for processing nor processed")

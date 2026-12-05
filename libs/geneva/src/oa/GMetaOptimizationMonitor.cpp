@@ -139,7 +139,8 @@ void GMetaOptimizationMonitor::informationFunction_(
             {.name = "rank", .type = columnType::UNSIGNED},
             {.name = "fitness", .type = columnType::FLOATING}
         };
-        for(auto const &[name, value] : umbrellaOf(*goa->at(0)).knobs()) {
+        for(auto const &[name, value] :
+            umbrellaOf(*goa->individual_cast<Genome::GGenome>(0)).knobs()) {
             columns.push_back({.name = name, .type = columnType::FLOATING});
         }
 
@@ -169,7 +170,7 @@ void GMetaOptimizationMonitor::informationFunction_(
 
     case Gem::Geneva::infoMode::INFOPROCESSING: {
         // A meta-iteration that was dropped before anything was evaluated has no best candidates
-        if(goa->empty() or not goa->at(0)->is_processed()) {
+        if(goa->empty() or not goa->individual_cast<Genome::GGenome>(0)->is_processed()) {
             break;
         }
         std::size_t rank = 0;

@@ -34,7 +34,6 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
-#include "common/GContainerT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GGemCommit.hpp" // gemCommit()
@@ -139,17 +138,15 @@ void GOptimizationAlgorithmBase::checkSettings() const {
  *
  * @param cp A constant reference to another GOptimizationAlgorithmBase object
  */
-// NOLINTNEXTLINE(bugprone-copy-constructor-init): the container base is filled by g_load_members below
 GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgorithmBase &cp)
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
         Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp) {
-    // All local data -- including the container base'es population (tied in as data_cnt_) and the
+    // All local data -- including the population and the
     // transient best_iteration_individuals_pq_ -- is copied from the single localMembers_() declaration,
     // the same machinery load_() uses, so this constructor cannot drift from the member list: plain
     // members are assigned, the cloneable containers are deep-cloned, halted_ is transferred via
-    // .store(.load()) and the transient pq is copied. The container base is left default-constructed
-    // above; g_load_members deep-clones the population into it.
+    // .store(.load()) and the transient pq is copied.
     Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
 
     // A copied algorithm starts a NEW run: its iteration offset reverts to the default
@@ -382,8 +379,8 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // individual holds its own. Re-share the first individual's policy, so that a setter called on one
     // individual changes the rules for every candidate again, as it did before the checkpoint.
     if(not this->empty()) {
-        auto const shared_policy = this->at(0)->getPolicy();
-        for(auto &ind : *this) {
+        auto const shared_policy = population_.at(0)->getPolicy();
+        for(auto &ind : population_) {
             ind->setPolicy(shared_policy);
         }
     }
@@ -421,7 +418,7 @@ std::size_t
 GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algorithm_name) const {
     requireIndividuals_();
 
-    const std::size_t n_fp_parms = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    const std::size_t n_fp_parms = population_.at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     if(n_fp_parms == 0) {
         throw Gem::Common::gem_exception(
@@ -433,7 +430,7 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
 
     // A floating-point-only algorithm leaves any integer / boolean parameters unchanged -- this is
     // normal, user-expected behaviour, so it is merely logged (not warned about).
-    auto const &ind0 = (*this->at(0));
+    auto const &ind0 = (*population_.at(0));
     const std::size_t n_int_parms = ind0.countParameters<std::int32_t>(activityMode::ACTIVEONLY);
     const std::size_t n_bool_parms = ind0.countParameters<bool>(activityMode::ACTIVEONLY);
     if(n_int_parms + n_bool_parms > 0) {
@@ -462,13 +459,13 @@ void GOptimizationAlgorithmBase::requireIndividuals_() const {
         "\" got no individual to start from. Add at least one before the call to optimize()."
     );
     auto const empty_handle =
-        std::ranges::find_if(data_cnt_, [](auto const &p) { return p == nullptr; });
+        std::ranges::find_if(population_, [](auto const &p) { return p == nullptr; });
     Gem::Common::checkThat(
-        empty_handle == data_cnt_.end(),
+        empty_handle == population_.end(),
         "The algorithm \"",
         this->getAlgorithmName(),
         "\" got an empty handle in place of an individual at position ",
-        std::distance(data_cnt_.begin(), empty_handle)
+        std::distance(population_.begin(), empty_handle)
     );
 }
 
@@ -491,8 +488,11 @@ void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill
     );
 
     std::size_t const n_before = this->size();
-    this->resize_clone(n_slots, this->front());
-    for(auto const &slot : data_cnt_ | std::views::drop(n_before)) {
+    population_.resize(std::min(n_slots, n_before));
+    while(population_.size() < n_slots) {
+        population_.push_back(population_.front()->clone());
+    }
+    for(auto const &slot : population_ | std::views::drop(n_before)) {
         if(fill == SlotFill::RANDOM) {
             slot->randomInit(activityMode::ACTIVEONLY);
         }
@@ -590,7 +590,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
 
     // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
     // its result and is not evaluated again, so its result must be complete
-    for(auto const &[pos, ind] : *this | std::views::enumerate) {
+    for(auto const &[pos, ind] : population_ | std::views::enumerate) {
         requireCompleteEvaluation(*ind, static_cast<std::size_t>(pos));
     }
 
@@ -599,14 +599,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     adjustPopulation_();
 
     // The individuals' settings, too, may have been changed through settings() since they were read
-    for(auto const &ind : *this) {
+    for(auto const &ind : population_) {
         ind->settings().check();
     }
 
     // A checkpoint holds the individuals, so their classes must be registered for archives. Say so
     // now (tagOf() names the missing line), not after the first iteration at the first checkpoint.
     if(this->settings().cp_interval != 0) {
-        for(auto const &ind : *this) {
+        for(auto const &ind : population_) {
             static_cast<void>(
                 Gem::Weft::GPolymorphicRegistry<Genome::GGenome::gemfony_common_root_t>::tagOf(*ind)
             );
@@ -638,7 +638,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
     // from a checkpoint goes on with the best-so-far records and the stall counter it holds: they
     // belong to the state of the run, which started before this job.
     if(not resumed_from_checkpoint_) {
-        double const worst_case = this->at(0)->getWorstCase();
+        double const worst_case = population_.at(0)->getWorstCase();
         best_known_primary_fitness_ = std::make_tuple(worst_case, worst_case);
         best_current_primary_fitness_ = std::make_tuple(worst_case, worst_case);
 
@@ -775,19 +775,20 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize_(std::uint32_t 
  */
 void GOptimizationAlgorithmBase::acceptHandOver_() {
     requireIndividuals_();
-    auto const with_scratch =
-        std::ranges::find_if(data_cnt_, [](auto const &ind) { return not ind->scratch().empty(); });
+    auto const with_scratch = std::ranges::find_if(population_, [](auto const &ind) {
+        return not ind->scratch().empty();
+    });
     Gem::Common::checkThat(
-        with_scratch == data_cnt_.end(),
+        with_scratch == population_.end(),
         "The algorithm \"",
         this->getAlgorithmName(),
         "\" was given an individual at position ",
-        std::distance(data_cnt_.begin(), with_scratch),
+        std::distance(population_.begin(), with_scratch),
         " that carries the scratch of an optimization algorithm. A run hands its individuals on "
         "without it; an individual taken from a running algorithm is cleared with "
         "resetPersonality()."
     );
-    orderForHandOver(data_cnt_);
+    orderForHandOver(population_);
 }
 
 /******************************************************************************/
@@ -798,10 +799,10 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
  */
 void GOptimizationAlgorithmBase::handOver_() {
     resetIndividualPersonalities();
-    for(auto const &ind : *this) {
+    for(auto const &ind : population_) {
         ind->setSubstitutable(true);
     }
-    orderForHandOver(data_cnt_);
+    orderForHandOver(population_);
 }
 
 /******************************************************************************/
@@ -918,6 +919,35 @@ std::size_t GOptimizationAlgorithmBase::getDefaultPopulationSize() const {
  */
 std::size_t GOptimizationAlgorithmBase::getPopulationSize() const {
     return this->size();
+}
+
+/******************************************************************************/
+/**
+ * @brief Adds an individual to the population; a null pointer is refused
+ *
+ * @param individual The individual
+ */
+void GOptimizationAlgorithmBase::push_back(std::unique_ptr<Genome::GGenome> individual) {
+    Gem::Common::checkThat(individual != nullptr, "An algorithm was given a null individual");
+    population_.push_back(std::move(individual));
+}
+
+/******************************************************************************/
+/** @brief @return The number of individuals in the population */
+std::size_t GOptimizationAlgorithmBase::size() const noexcept {
+    return population_.size();
+}
+
+/******************************************************************************/
+/** @brief @return Whether the population is empty */
+bool GOptimizationAlgorithmBase::empty() const noexcept {
+    return population_.empty();
+}
+
+/******************************************************************************/
+/** @brief Drops the individuals of the population */
+void GOptimizationAlgorithmBase::clear() noexcept {
+    population_.clear();
 }
 
 /******************************************************************************/
@@ -1065,7 +1095,7 @@ void GOptimizationAlgorithmBase::updateGlobalBestsPQ_(
     // We simply offer all individuals to the archive -- it admits only the processed ones, keeps only
     // the best, and holds independent copies, so a later generation cannot mutate what was recorded.
     // Unless the queue has an unlimited size, it will be trimmed to its maximum allowed size.
-    best_individuals.addClone(this->data_cnt_, DO_NOT_REPLACE);
+    best_individuals.addClone(population_, DO_NOT_REPLACE);
 }
 
 /******************************************************************************/
@@ -1085,7 +1115,7 @@ void GOptimizationAlgorithmBase::updateIterationBestsPQ_(
     checkThat(not this->empty(), "Tried to retrieve the best individuals of an empty population");
 
     // We simply offer all individuals to the archive. They will automatically be sorted.
-    best_individuals.addClone(this->data_cnt_, REPLACE);
+    best_individuals.addClone(population_, REPLACE);
 }
 
 /******************************************************************************/
@@ -1105,7 +1135,7 @@ void GOptimizationAlgorithmBase::addCleanStoredBests(
     // processed ones (its own isValid() rule), keeps only the best, and stores independent copies --
     // this population goes on evolving and must not be aliased by the archive. Unless the queue has
     // an unlimited size, it will be trimmed to its maximum allowed size.
-    for(auto const &ind_ptr : *this) {
+    for(auto const &ind_ptr : population_) {
         best_individuals.addClone(ind_ptr);
     }
 }
@@ -1179,13 +1209,13 @@ void GOptimizationAlgorithmBase::discardUnusableItems_(
     const Gem::Courtier::submission_status_t &status
 ) {
     if(not status.is_complete) {
-        std::erase_if(data_cnt_, [](const std::unique_ptr<Genome::GGenome> &p) -> bool {
+        std::erase_if(population_, [](const std::unique_ptr<Genome::GGenome> &p) -> bool {
             return (p->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS);
         });
     }
 
     if(status.has_errors) {
-        std::erase_if(data_cnt_, [](const auto &p) -> bool { return p->has_errors(); });
+        std::erase_if(population_, [](const auto &p) -> bool { return p->has_errors(); });
     }
 }
 
@@ -1202,7 +1232,7 @@ void GOptimizationAlgorithmBase::discardUnusableItems_(
  */
 Gem::Courtier::submission_status_t
 GOptimizationAlgorithmBase::workOnPopulation(std::size_t start, std::size_t end) {
-    return this->workOn(this->data_cnt_, start, end);
+    return this->workOn(population_, start, end);
 }
 
 /******************************************************************************/
@@ -1307,7 +1337,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
     // Pre-load the de-dup set with the UUIDs already represented in the LIVE population, so a late
     // return whose lineage is still present (a re-dispatched individual whose fresh copy already
     // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
-    auto seen = *this |
+    auto seen = population_ |
                 std::views::transform([](const auto &p) { return p->getSubmissionUuid(); }) |
                 std::ranges::to<std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>>();
     retainIntegrableLateReturns(items, seen);
@@ -1463,7 +1493,7 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
  */
 void GOptimizationAlgorithmBase::setIndividualPersonalities() {
     const std::string oa_mnemonic = this->getAlgorithmMnemonic();
-    for(auto const &ind : *this) {
+    for(auto const &ind : population_) {
         // The rich personality OBJECT is OA scratch -- it rides on the individual itself. Each individual
         // gets its own (getPersonalityTraits_() returns a fresh instance per call). On a checkpoint resume,
         // however, the individual already carries its restored personality (e.g. a swarm's personal-best
@@ -1492,7 +1522,7 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
  * @brief Resets the individual's personality types
  */
 void GOptimizationAlgorithmBase::resetIndividualPersonalities() {
-    for(auto const &ind : *this) {
+    for(auto const &ind : population_) {
         // Drop the individual's OA-owned scratch -- BOTH the personality OBJECT and the per-group adaption
         // POD state ride on the individual, so resetPersonality() (which clears the whole GAuxiliaryStore)
         // performs the algorithm-boundary teardown (an EA's sigma / personality is meaningless to a
@@ -1558,7 +1588,7 @@ void GOptimizationAlgorithmBase::finalize() {
  * cycle.
  */
 void GOptimizationAlgorithmBase::markIteration() {
-    for(auto const &ind_ptr : *this) {
+    for(auto const &ind_ptr : population_) {
         ind_ptr->setAssignedIteration(iteration_);
     }
 }
@@ -1572,7 +1602,7 @@ void GOptimizationAlgorithmBase::markIteration() {
  * GPositionPersonalityTraits base that the personality traits of every algorithm derive from.
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
-    for(auto const &[pos, individual] : data_cnt_ | std::views::enumerate) {
+    for(auto const &[pos, individual] : population_ | std::views::enumerate) {
         individual->getPersonalityTraits<GPositionPersonalityTraits>().setPopulationPosition(
             static_cast<std::size_t>(pos)
         );
@@ -1589,7 +1619,7 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  */
 void GOptimizationAlgorithmBase::updateStallCounter(const std::tuple<double, double> &best_eval) {
     // We assume the same maxMode for all individuals
-    const auto m = this->at(0)->settings().max_mode;
+    const auto m = population_.at(0)->settings().max_mode;
     if(isStrictlyBetter(
            std::get<G_TRANSFORMED_FITNESS>(best_eval),
            std::get<G_TRANSFORMED_FITNESS>(best_known_primary_fitness_),
@@ -1651,7 +1681,7 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
         return false;
     }
     // We assume the same maxMode for all individuals
-    const auto m = this->at(0)->settings().max_mode;
+    const auto m = population_.at(0)->settings().max_mode;
     if(isBetterOrEqual(
            std::get<G_RAW_FITNESS>(
                best_known_primary_fitness_
@@ -2021,7 +2051,7 @@ bool GOptimizationAlgorithmBase::stallCounterThresholdReached() const {
  * @return Whether the algorithm was changed (always true)
  */
 bool GOptimizationAlgorithmBase::modifyForTest() {
-    for(auto const &o_ptr : *this) {
+    for(auto const &o_ptr : population_) {
         o_ptr->modifyForTest();
     }
 

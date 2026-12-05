@@ -44,7 +44,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /**
  * The tests' access to what GOptimizationAlgorithmBase keeps from a program: the run state that the
- * halt criteria and the stall action read, and the calls of the run loop. One definition for every
+ * halt criteria and the stall action read, the calls of the run loop and the population. One definition for every
  * test file of the executable.
  */
 struct GOptimizationAlgorithmBaseTestAccess {
@@ -71,6 +71,16 @@ struct GOptimizationAlgorithmBaseTestAccess {
     checkpointFits(GOptimizationAlgorithmBase const &alg, std::filesystem::path const &cp) {
         return alg.checkpointFits(cp);
     }
+    /** @return The population of @p alg, to read and to change */
+    static std::vector<std::unique_ptr<Genome::GGenome>> &
+    population(GOptimizationAlgorithmBase &alg) {
+        return alg.population();
+    }
+    /** @return The population of @p alg, to read */
+    static const std::vector<std::unique_ptr<Genome::GGenome>> &
+    population(const GOptimizationAlgorithmBase &alg) {
+        return alg.population();
+    }
     /** The filter of late returns, without a consumer (see the class) */
     static void retainIntegrableLateReturns(
         std::vector<std::unique_ptr<Genome::GGenome>> &items,
@@ -88,3 +98,20 @@ struct GOptimizationAlgorithmBaseTestAccess {
 };
 
 } /* namespace Gem::Geneva::OptimizationAlgorithms */
+
+namespace Gem::Tests {
+/**
+ * @brief The population of an algorithm, for a test that sets up or inspects individuals directly
+ * @param alg The algorithm
+ * @return Its population
+ */
+inline std::vector<std::unique_ptr<Geneva::Genome::GGenome>> &
+populationOf(Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+    return Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBaseTestAccess::population(alg);
+}
+/** @brief The population of an algorithm, to read @param alg The algorithm @return Its population */
+inline const std::vector<std::unique_ptr<Geneva::Genome::GGenome>> &
+populationOf(const Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+    return Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBaseTestAccess::population(alg);
+}
+} /* namespace Gem::Tests */

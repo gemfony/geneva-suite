@@ -57,7 +57,6 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
-#include "common/GContainerT.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
@@ -377,7 +376,6 @@ class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-func
   : public Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
         Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
-  , public Gem::Common::GUniquePtrContainerT<Genome::GGenome>
   , public Interface::GOptimizerIT<GOptimizationAlgorithmBase> {
 private:
     ///////////////////////////////////////////////////////////////////////
@@ -400,10 +398,8 @@ private:
      *
      * The two members that are NOT plain-and-serialized are expressed through their own
      * descriptor kinds, so the whole class still derives from this one list:
-     *  - the population held by the GUniquePtrContainerT<GGenome> base is tied in
-     *    as data_cnt_ via make_cloneable_container_member() (deep-cloned on load, element-wise
-     *    compared, serialized as a member) -- so that container stays a behaviour-only base and
-     *    needs no base_object handling, mirroring GBaseScanParT;
+     *  - the population population_ uses make_cloneable_container_member() (deep-cloned on load,
+     *    element-wise compared);
      *  - best_iteration_individuals_pq_ is transient (per iteration) and must never be
      *    persisted, yet two live algorithms are only equal if they agree on it, so it uses
      *    make_transient_member() (skipped by serialize, copied on load, still compared).
@@ -416,8 +412,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            // The population held by the GUniquePtrContainerT base, tied in as a member (see above).
-            Gem::Common::make_cloneable_container_member("data_cnt_", self.data_cnt_),
+            Gem::Common::make_cloneable_container_member("population_", self.population_),
             Gem::Common::make_member("iteration_", self.iteration_),
             Gem::Common::make_member("offset_", self.offset_),
             Gem::Common::make_member("chain_offset_", self.chain_offset_),
@@ -494,11 +489,9 @@ private:
     }
 
     /**
-     * @brief Disambiguating serialize(): both stateful bases in the inheritance set (the GReflectiveInterfaceBaseT
-     * mixin and the GUniquePtrContainerT base) declare a serialize(), so this one-liner resolves the
-     * ambiguity and emits the single member list -- which ties in the container's population as
-     * data_cnt_ and skips the transient best_iteration_individuals_pq_. The stateless GCommonInterfaceT
-     * root and GOptimizerIT interface contribute nothing.
+     * @brief Emits the single member list -- which skips the transient best_iteration_individuals_pq_ --
+     * and gives that archive the loaded capacity. The stateless GCommonInterfaceT root and the
+     * GOptimizerIT interface contribute nothing.
      * @tparam archive_type The archive type used for (de-)serialization
      * @param ar The archive to serialize to / from
      * @param version The (unused) serialization format version
@@ -525,10 +518,40 @@ public:
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
     /***************************************************************************/
-    // The population element IS the work item (Genome::GGenome), which carries its own OA
-    // scratch. A user adds bare individuals straight into the population; the inherited push_back
-    // overloads are re-exposed so callers can grow the population directly.
-    using Gem::Common::GUniquePtrContainerT<Genome::GGenome>::push_back;
+    // The population. The algorithm holds it; a program gives it its start individuals and reads
+    // the results with getBest...(), as from GOptimizer; a monitor reads the individuals of an
+    // iteration. The algorithms reach the population through population().
+
+    /**
+     * @brief Adds an individual to the population; the algorithm owns it. A null pointer is refused.
+     * @param individual The individual
+     */
+    void push_back(std::unique_ptr<Genome::GGenome> individual);
+    /**
+     * @brief @return The number of individuals in the population: those given before a run, the
+     * algorithm's last population after it. Not the number of results: those come from
+     * getBestGlobalIndividuals().
+     */
+    [[nodiscard]] std::size_t size() const noexcept;
+    /** @brief @return Whether the population is empty (see size()) */
+    [[nodiscard]] bool empty() const noexcept;
+    /** @brief Drops the individuals of the population */
+    void clear() noexcept;
+    /**
+     * @brief The start of the population, read-only: a monitor iterates over the individuals of
+     * the iteration (`for(const auto &ind_ptr : *goa)`). The run reorders and replaces them, so a
+     * reader keeps no iterator or reference beyond its call.
+     * @return An iterator to the first individual
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator
+    begin() const noexcept {
+        return population_.cbegin();
+    }
+    /** @brief The end of the population, read-only (see begin()) @return The end iterator */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator
+    end() const noexcept {
+        return population_.cend();
+    }
 
     /**
      * @brief The copy constructor.
@@ -723,7 +746,10 @@ public:
         // individual transiently, so hand back a NON-OWNING shared_ptr view (no-op deleter) of the live
         // individual rather than co-owning or cloning it -- the population element outlives the call.
         // Does error checks on the conversion internally.
-        std::shared_ptr<Genome::GGenome> const view(&(*this->at(pos)), [](Genome::GGenome *) {});
+        std::shared_ptr<Genome::GGenome> const view(
+            population_.at(pos).get(),
+            [](Genome::GGenome *) {}
+        );
         return Gem::Common::g_ptr_conversion<Genome::GGenome, target_type>(view);
     }
 
@@ -748,6 +774,20 @@ public:
     bool modifyForTest();
 
 protected:
+    /***************************************************************************/
+    /**
+     * @brief The population, for the algorithms: the individuals they evolve, in the order the
+     * algorithm keeps them
+     * @return The population
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> &population() noexcept {
+        return population_;
+    }
+    /** @brief The population, read-only (see the non-const overload) @return The population */
+    [[nodiscard]] const std::vector<std::unique_ptr<Genome::GGenome>> &population() const noexcept {
+        return population_;
+    }
+
     /***************************************************************************/
     // Some data
 
@@ -781,8 +821,8 @@ protected:
     void resizePopulation_(std::size_t n_slots, SlotFill fill);
 
     // load_(), compare_() and name_() are generated by the Gem::Common::GReflectiveInterfaceBaseT base from
-    // class_name and the single localMembers_() declaration (which ties in the container base'es
-    // population as data_cnt_ and the transient best_iteration_individuals_pq_). clone_() stays pure
+    // class_name and the single localMembers_() declaration (which holds the population and the
+    // transient best_iteration_individuals_pq_). clone_() stays pure
     // here -- this is the abstract category root; each concrete algorithm supplies it via GReflectiveInterfaceT.
 
     /** @brief Resets the class to the state before the optimize call. */
@@ -1254,6 +1294,8 @@ private:
     /***************************************************************************/
     // Data
 
+    std::vector<std::unique_ptr<Genome::GGenome>>
+        population_;              ///< The individuals of the run (population())
     std::uint32_t iteration_ = 0; ///< The current iteration
     std::uint32_t offset_ =
         DEFAULTOFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file

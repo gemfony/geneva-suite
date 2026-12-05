@@ -464,7 +464,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::s
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::size_t n_simplices = DEFAULTNMSIMPLICES
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::uint32_t restart_threshold = DEFAULTNMRESTARTTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GContainerT<T, UniquePtrStorage<T, container_type>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
@@ -475,7 +474,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Gem::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected compare_ (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected data_cnt_ (from Gem::Common::GContainerT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected const std::vector<std::unique_ptr<Genome::GGenome>>& population() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GCommonInterfaceT)
@@ -485,6 +484,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postL
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<std::unique_ptr<Genome::GGenome>>& population() noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable Gem::Hap::GRandom gr_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::uniform_real_distribution<double> uniform_real_distribution_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
@@ -508,103 +508,42 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GCom
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ContainerType (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GContainerT (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase() =default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public StoredType (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ValueType (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public assign (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public at (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public attachViewTo (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public back (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public begin (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool afterFirstIteration() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool empty() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool halted() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool hasMonitors() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool inFirstIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool modifyForTest()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool progress() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool resumedFromCheckpoint() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public capacity (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public cbegin (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public cend (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clear (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone_at (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone_into_stored (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare_base (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_iterator (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_reference (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const_reverse_iterator (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public count (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crbegin (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crend (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public crossOver (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public data (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public difference_type (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace_back (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public emplace_front (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public empty (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public end (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public erase (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public filteredView (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public find (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromString (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public front (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getAlgorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getDataCopy (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getIteration (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert_clone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public insert_noclone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public iterator (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public load (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public max_size (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public name (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator!= (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator<=> (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator= (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator= (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator== (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator[] (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public optimize (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pop_back (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pop_front (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-virtual GOptimizationAlgorithmSettings& settings() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public pure-virtual const GOptimizationAlgorithmSettings& settings() const =0
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back_clone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_back_noclone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public push_front (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public rbegin (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public readConfigFile (from Gem::Common::GConfigurableI)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reference (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public rend (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reserve (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_clone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_empty (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public resize_noclone (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public reverse_iterator (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public shrink_to_fit (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public size_type (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getDefaultPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t getPopulationSize() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestCurrentPrimaryFitness() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::tuple<double, double> getBestKnownPrimaryFitness() const
@@ -612,24 +551,25 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uin
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStallCounter() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStartIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint64_t getNEvaluations() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator begin() const noexcept
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator end() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename target_type> std::shared_ptr<target_type> individual_cast(std::size_t) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename visitor_type> void visitBestGlobalIndividuals(visitor_type) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename visitor_type> void visitBestIterationIndividuals(visitor_type) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public value_type (from Gem::Common::GContainerT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public viewCast_ (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void clear() noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void loadCheckpoint(std::filesystem::path const&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void push_back(std::unique_ptr<Genome::GGenome>)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void registerMonitor(const std::shared_ptr<GBasePluggableOM>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void resetMonitors()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void resetToOptimizationStart()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void saveCheckpoint(std::filesystem::path const&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void setChainOffset(std::uint32_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public writeConfigFile (from Gem::Common::GConfigurableI)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GContainerT (from Gem::Common::GContainerT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GOptimizationAlgorithmBase() override=default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public bool operator==(const GOptimizationAlgorithmSettings&) const =default

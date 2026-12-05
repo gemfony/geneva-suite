@@ -141,7 +141,7 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
  * genome on assignment (no clamping in the algorithm).
  */
 void GSepCmaEvolutionStrategy::determineDimension() {
-    n_ = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     if(n_ == 0) {
         throw Gem::Common::gem_exception(
@@ -259,7 +259,7 @@ void GSepCmaEvolutionStrategy::init() {
     // silently held at their start values for the whole run. Use a different algorithm (e.g. the EA) for
     // problems with integer or boolean parameters.
     if(not this->empty()) {
-        const auto &ind = (*this->at(0));
+        const auto &ind = (*population().at(0));
         const std::size_t n_int = ind.countParameters<std::int32_t>(activityMode::ACTIVEONLY);
         const std::size_t n_bool = ind.countParameters<bool>(activityMode::ACTIVEONLY);
         if(n_int + n_bool > 0) {
@@ -278,12 +278,12 @@ void GSepCmaEvolutionStrategy::init() {
 
     // The dimension / constants were established in adjustPopulation_(); refresh if the dimension is
     // unset or no longer matches the genome (e.g. a resumed run carrying a stale value).
-    if(n_ == 0 || n_ != this->at(0)->countFPParameters(activityMode::ACTIVEONLY)) {
+    if(n_ == 0 || n_ != population().at(0)->countFPParameters(activityMode::ACTIVEONLY)) {
         determineDimension();
         setUpStrategyParameters();
     }
 
-    auto const mean = this->at(0)->internalFPValues(activityMode::ACTIVEONLY);
+    auto const mean = population().at(0)->internalFPValues(activityMode::ACTIVEONLY);
 
     if(not state_initialized_) {
         // Fresh start (not resumed from a checkpoint): seed the distribution.
@@ -356,7 +356,7 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
         // folded back into range by the genome on assignment (no clamping needed here); an unbounded one
         // roams freely. The assignment marks it due for evaluation.
-        this->at(k)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
+        population().at(k)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
     }
 }
 
@@ -384,7 +384,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
     std::ranges::iota(idx, 0);
 
     std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
-        return this->at(i).get();
+        return population().at(i).get();
     });
 
     return idx;
@@ -400,7 +400,7 @@ std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulation() const {
 std::vector<std::size_t> GSepCmaEvolutionStrategy::rankPopulationPareto() const {
     std::vector<const Genome::GGenome *> pop;
     pop.reserve(this->size());
-    for(const auto &i : *this) {
+    for(const auto &i : population()) {
         pop.push_back(&(*i));
     }
     return nonDominatedRank(pop);
@@ -421,7 +421,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     std::vector<std::vector<double>> selected(mu);
     double w_used = 0.;
     for(std::size_t i = 0; i < mu; ++i) {
-        selected[i] = this->at(ranked[i])->internalFPValues(activityMode::ACTIVEONLY);
+        selected[i] = population().at(ranked[i])->internalFPValues(activityMode::ACTIVEONLY);
         w_used += weights_[i];
     }
     if(not(w_used > 0.)) {
@@ -525,7 +525,7 @@ std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
     updateDistribution(ranked);
 
     // 4) Report the best fitness of this iteration by the first criterion.
-    return bestFitness(*this);
+    return bestFitness(population());
 }
 //! [algo-ea:sepcma-cycle]
 

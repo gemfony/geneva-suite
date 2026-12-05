@@ -297,7 +297,7 @@ std::tuple<double, double> GParameterScan::cycleLogic_() {
     evaluatePopulation_();
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
-    return bestFitness(*this);
+    return bestFitness(population());
 }
 
 /******************************************************************************/
@@ -349,7 +349,7 @@ void GParameterScan::updateSelectedParameters() {
         {
             // Fill the parameter set data into the current individual.
             // Read/write the parameter values through the genome-agnostic value channels.
-            auto &ind = (*this->at(ind_pos));
+            auto &ind = (*population().at(ind_pos));
 
             // Retrieve the parameter vectors (empty for a type the genome does not have)
             auto const values = [&ind]<typename T>(std::type_identity<T>) {
@@ -425,7 +425,7 @@ void GParameterScan::updateSelectedParameters() {
             this->resetParameterObjects();
 
             // Resize the population, so we only have modified individuals
-            this->resize(ind_pos + 1);
+            population().resize(ind_pos + 1);
 
             // Terminate the loop
             break;
@@ -454,7 +454,7 @@ void GParameterScan::randomInitPopulation() {
 
     while(true) {
         // Randomly (re-)initialize the current individual, which marks it due for evaluation.
-        this->at(ind_pos)->randomInit(activityMode::ACTIVEONLY);
+        population().at(ind_pos)->randomInit(activityMode::ACTIVEONLY);
 
         // Count this initialized work item.
         ++scans_performed_;
@@ -473,7 +473,7 @@ void GParameterScan::randomInitPopulation() {
             this->resetParameterObjects();
 
             // Resize the population, so we only have modified individuals
-            this->resize(ind_pos + 1);
+            population().resize(ind_pos + 1);
 
             // Terminate the loop
             break;
@@ -643,7 +643,7 @@ void GParameterScan::evaluatePopulation_() {
     using namespace Gem::Courtier;
 
     GEM_DEBUG_CHECK(
-        std::ranges::all_of(*this, [](auto const &p) { return p->is_due_for_processing(); }),
+        std::ranges::all_of(population(), [](auto const &p) { return p->is_due_for_processing(); }),
         "an individual is not due for processing"
     );
 
@@ -652,7 +652,7 @@ void GParameterScan::evaluatePopulation_() {
 
     // An incomplete or errored return cannot be accepted in a parameter scan: the strict submission
     // policy (getSubmissionPolicy_()) ends the run then.
-    this->workOnPopulation(0, this->data_cnt_.size());
+    this->workOnPopulation(0, population().size());
 }
 
 /******************************************************************************/
@@ -896,7 +896,7 @@ void GParameterScan::buildScanParameters_() {
     Genome::GParameterPropertyParser const ppp(settings_.parameter_options);
     simple_scan_items_ = ppp.getNSimpleScanItems();
     if(0 == simple_scan_items_) {
-        auto const &start = *this->at(0);
+        auto const &start = *population().at(0);
         const Genome::GGenomeLayout &layout = *start.getLayout();
         appendCheckedScanParameters(
             d_cnt_,
@@ -937,7 +937,7 @@ void GParameterScan::buildScanParameters_() {
  * unbounded, with the standard deviation taken from its initialization range.
  */
 void GParameterScan::buildScanParametersFromBounds_() {
-    auto const &start = *this->at(0);
+    auto const &start = *population().at(0);
     const Genome::GGenomeLayout &layout = *start.getLayout();
     auto d_specs = specsFromBounds(layout.d);
     auto f_specs = specsFromBounds(layout.f);

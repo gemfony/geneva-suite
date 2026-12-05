@@ -159,7 +159,7 @@ std::tuple<double, double> GConjugateGradientDescent::cycleLogic_() {
     evaluatePopulation_();
 
     // The best of the starting points; their difference-quotient children are not reported
-    return bestFitness(std::span(this->data_cnt_).first(this->settings().n_starting_points));
+    return bestFitness(std::span(population()).first(this->settings().n_starting_points));
 }
 
 /******************************************************************************/
@@ -184,10 +184,10 @@ void GConjugateGradientDescent::updateChildParameters() {
     const std::size_t n_probes = settings_.central_differences ? 2 : 1;
     const std::size_t children_per_sp = n_fp_parms_first_ * n_probes;
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
-        if(this->afterFirstIteration() && not this->at(i)->is_due_for_processing()) {
+        if(this->afterFirstIteration() && not population().at(i)->is_due_for_processing()) {
             continue; // unmoved: its children are its evaluated difference quotients
         }
-        auto parm_vec = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto parm_vec = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
             const double orig_parm_val = parm_vec[j];
@@ -196,12 +196,12 @@ void GConjugateGradientDescent::updateChildParameters() {
                     settings_.n_starting_points + (i * children_per_sp) + (j * n_probes) + probe;
 
                 // Load the current "parent" into the "child"
-                this->at(child_pos)->load(this->at(i));
+                population().at(child_pos)->load(population().at(i));
 
                 // probe 0 = forward (+h); probe 1 (central only) = backward (-h)
                 const double sign = (probe == 0) ? 1. : -1.;
                 parm_vec[j] = orig_parm_val + (sign * adjusted_finite_step_);
-                this->at(child_pos)->assignFPValueVectorInternal(
+                population().at(child_pos)->assignFPValueVectorInternal(
                     parm_vec,
                     activityMode::ACTIVEONLY
                 );
@@ -253,21 +253,21 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         (n_fp_parms_first_ > 0) && (this->getIteration() % n_fp_parms_first_ == 0);
 
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
-        auto const parm_vec = this->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto const parm_vec = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
 
         checkThat(
-            not this->at(i)->is_due_for_processing() && not this->at(i)->has_errors(),
+            not population().at(i)->is_due_for_processing() && not population().at(i)->has_errors(),
             "individual ",
             i,
             " is unprocessed or has errors"
         );
 
-        const double parent_fitness = minOnly_transformed_fitness((*this->at(i)));
+        const double parent_fitness = minOnly_transformed_fitness((*population().at(i)));
 
         // The conjugate-gradient memory for this starting point lives on its central individual's slot
         // scratch (position i); ensureGradientScratch_() installs any blocks a freshly spliced-in slot
         // is missing, so it restarts cleanly with steepest descent.
-        auto &cg_scratch = this->at(i)->scratch();
+        auto &cg_scratch = population().at(i)->scratch();
         this->ensureGradientScratch_(cg_scratch);
         std::span<double> const prev_gradient =
             cg_scratch.metaRecords<double>(AUXKEY_CGD_PREV_GRADIENT);
@@ -333,7 +333,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         //    effectively converged (zero gradient) or sits where the current direction cannot
         //    improve it. It keeps its result and is not evaluated again, nor are its children.
         if(lr.success) {
-            this->at(i)->assignFPValueVectorInternal(lr.x_new, activityMode::ACTIVEONLY);
+            population().at(i)->assignFPValueVectorInternal(lr.x_new, activityMode::ACTIVEONLY);
         }
 
         // 6) Remember gradient/direction for the next conjugate step (on the slot's scratch).
@@ -426,9 +426,9 @@ std::vector<double> GConjugateGradientDescent::computeProxyGradient_(
         }
         const std::size_t fwd =
             settings_.n_starting_points + (starting_point * children_per_sp) + (j * n_probes);
-        const double f_fwd = minOnly_transformed_fitness((*this->at(fwd)));
+        const double f_fwd = minOnly_transformed_fitness((*population().at(fwd)));
         if(settings_.central_differences) {
-            const double f_bwd = minOnly_transformed_fitness((*this->at(fwd + 1)));
+            const double f_bwd = minOnly_transformed_fitness((*population().at(fwd + 1)));
             gradient[j] = (f_fwd - f_bwd) / (2. * h);
         }
         else {
@@ -681,7 +681,7 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
     std::vector<std::unique_ptr<Genome::GGenome>> probes;
     probes.reserve(points.size());
     for(auto const &pt : points) {
-        auto probe = this->at(starting_point)->clone();
+        auto probe = population().at(starting_point)->clone();
         probe->assignFPValueVectorInternal(pt, activityMode::ACTIVEONLY);
         probes.push_back(std::move(probe));
     }
@@ -716,7 +716,7 @@ void GConjugateGradientDescent::evaluatePopulation_() {
 
     // A conjugate-gradient method needs a complete set of evaluated solutions: the strict submission
     // policy (getSubmissionPolicy_()) ends the run otherwise.
-    this->workOnPopulation(0, this->data_cnt_.size());
+    this->workOnPopulation(0, population().size());
 }
 
 /******************************************************************************/
@@ -783,7 +783,7 @@ void GConjugateGradientDescent::initRunState_() {
     // Add the difference-quotient children for every starting point
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
         for(std::size_t k = 0; k < children_per_sp; k++) {
-            this->push_back(this->at(i)->clone());
+            this->push_back(population().at(i)->clone());
         }
     }
 
@@ -811,7 +811,7 @@ void GConjugateGradientDescent::resetCGState() {
     // central individual slot (position == starting point). Install a zeroed g_{k-1} / d_{k-1} double
     // block and a "history invalid" flag on each, so the first cgStep falls back to steepest descent.
     for(std::size_t i = 0; i < settings_.n_starting_points && i < this->size(); ++i) {
-        auto &scratch = this->at(i)->scratch();
+        auto &scratch = population().at(i)->scratch();
         scratch.installAuxBlock<double>(
             AUXKEY_CGD_PREV_GRADIENT,
             n_fp_parms_first_,
@@ -889,16 +889,16 @@ void GConjugateGradientDescent::finalize() {
        not this->empty()) {
         // Pick the best starting point (the lowest min-only fitness).
         std::size_t best = 0;
-        double best_fitness = minOnly_transformed_fitness((*this->at(0)));
+        double best_fitness = minOnly_transformed_fitness((*population().at(0)));
         for(std::size_t i = 1; i < settings_.n_starting_points && i < this->size(); ++i) {
-            const double f = minOnly_transformed_fitness((*this->at(i)));
+            const double f = minOnly_transformed_fitness((*population().at(i)));
             if(f < best_fitness) {
                 best_fitness = f;
                 best = i;
             }
         }
 
-        auto const x_min = this->at(best)->internalFPValues(activityMode::ACTIVEONLY);
+        auto const x_min = population().at(best)->internalFPValues(activityMode::ACTIVEONLY);
 
         GHesseErrorOptions opts;
         opts.up = settings_.error_definition;
@@ -979,7 +979,7 @@ void GConjugateGradientDescent::adjustPopulation_() {
 
     GEM_DEBUG_CHECK(
         std::ranges::all_of(
-            *this,
+            population(),
             [this](auto const &p) {
                 return p->countFPParameters(activityMode::ACTIVEONLY) == n_fp_parms_first_;
             }

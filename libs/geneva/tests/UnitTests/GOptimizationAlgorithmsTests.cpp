@@ -32,7 +32,7 @@
  * GGenome individual, not just the EA. Each algorithm only ever touches an individual through the
  * storage-agnostic channel interface (parameterValues / assignValueVector / boundaries / countParameters /
  * adapt / randomInit) + population-level access + personality traits -- and the OA populations already
- * hold a GUniquePtrContainerT<GGenome>, so the flat genome drops in with ZERO OA changes.
+ * hold GGenome individuals, so the flat genome drops in with ZERO OA changes.
  * These tests prove it by running each OA serially on a flat-genome sphere and asserting convergence.
  *
  * This is the flat counterpart of the OA validation the full test suite already performs on the tree
@@ -126,6 +126,8 @@
 #include "GSphereTestIndividual.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+
+using Gem::Tests::populationOf;
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -787,7 +789,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
 
-    auto &ind0 = pop->at(0);
+    auto &ind0 = populationOf(*pop).at(0);
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
     auto const cfg = Gem::Tests::lineFitAdaption(*ind0);
     OA::seedAdaptionState(ind0->scratch(), *cfg);
@@ -805,7 +807,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     resumed->loadCheckpoint(cp);
 
     REQUIRE(resumed->size() == pop->size());
-    auto &rind0 = resumed->at(0);
+    auto &rind0 = populationOf(*resumed).at(0);
     REQUIRE(rind0->scratch().hasAux(AUXKEY_GAUSS_DOUBLE)); // the POD scratch block rode along
     auto const rstates = rind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not rstates.empty());
@@ -821,7 +823,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     resumed->settings().report_interval = 100000;
     // The resumed algorithm adapts through the OA-owned config (the genome is structure-only); the
     // restored per-individual scratch is preserved, not re-seeded, by the resume path.
-    resumed->setAdaptionConfig(Gem::Tests::lineFitAdaption(*resumed->at(0)));
+    resumed->setAdaptionConfig(Gem::Tests::lineFitAdaption(*populationOf(*resumed).at(0)));
     resumed->optimize();
 
     auto best = resumed->getBestGlobalIndividual<Individuals::GLineFitIndividual>();
@@ -851,10 +853,12 @@ TEST_CASE(
         pop->push_back(proto.clone());
     }
     REQUIRE(pop->size() == 4);
-    pop->at(0)->settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE;
-    pop->at(0)->settings().steepness = 2.5;
+    populationOf(*pop).at(0)->settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE;
+    populationOf(*pop).at(0)->settings().steepness = 2.5;
     for(auto const &ind : *pop) {
-        REQUIRE(ind->getPolicy() == pop->at(0)->getPolicy()); // shared before the checkpoint
+        REQUIRE(
+            ind->getPolicy() == populationOf(*pop).at(0)->getPolicy()
+        ); // shared before the checkpoint
     }
 
     const std::filesystem::path cp =
@@ -866,7 +870,7 @@ TEST_CASE(
     std::filesystem::remove(cp);
 
     REQUIRE(resumed->size() == pop->size());
-    auto const shared = resumed->at(0)->getPolicy();
+    auto const shared = populationOf(*resumed).at(0)->getPolicy();
     for(auto const &ind : *resumed) {
         CHECK(ind->getPolicy() == shared); // one object again
         CHECK(
@@ -875,7 +879,7 @@ TEST_CASE(
         CHECK(ind->settings().steepness == 2.5);
     }
 
-    resumed->at(3)->settings().max_mode = Gem::Geneva::maxMode::MINIMIZE;
+    populationOf(*resumed).at(3)->settings().max_mode = Gem::Geneva::maxMode::MINIMIZE;
     for(auto const &ind : *resumed) {
         CHECK(
             ind->settings().max_mode == Gem::Geneva::maxMode::MINIMIZE
@@ -904,7 +908,7 @@ TEST_CASE(
         pop->settings().n_parents = 6;
         pop->settings().max_iterations = 5;
         pop->settings().report_interval = 100000;
-        pop->setAdaptionConfig(Gem::Tests::lineFitAdaption(*pop->at(0)));
+        pop->setAdaptionConfig(Gem::Tests::lineFitAdaption(*populationOf(*pop).at(0)));
         pop->settings().cp_interval = cp_interval;
         pop->settings().cp_directory = cp_dir.string();
         pop->settings().cp_base_name = "lazy.cp";
@@ -993,7 +997,7 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 3; // iterations 0, 1 and 2
     ea->settings().report_interval = 0;
-    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(*ea->at(0)));
+    ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(*populationOf(*ea).at(0)));
     ea->settings().cp_interval = 1;
     ea->settings().cp_overwrite = false; // keep the numbered checkpoints beside the final one
     ea->settings().cp_directory = cp_dir.string();
@@ -2327,7 +2331,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
         nm.push_back(Individuals::GLineFitIndividual(data_points).clone());
         auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
         personality->setPopulationPosition(i + 7);
-        nm.at(i)->setPersonality(personality);
+        populationOf(nm).at(i)->setPersonality(personality);
     }
 
     auto const cp = Gem::Common::Testing::processScratchPath("nm-position-personality.cp");
@@ -2339,7 +2343,7 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     REQUIRE(resumed.size() == 3);
     for(std::size_t i = 0; i < 3; ++i) {
         auto const &personality =
-            resumed.at(i)->getPersonalityTraits<OA::GPositionPersonalityTraits>();
+            populationOf(resumed).at(i)->getPersonalityTraits<OA::GPositionPersonalityTraits>();
         CHECK(personality.name() == "GPositionPersonalityTraits");
         CHECK(personality.getPopulationPosition() == i + 7);
     }
@@ -3144,17 +3148,17 @@ public:
         for(std::size_t i = 0; i < this->size(); ++i) {
             auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
-            this->at(i)->setPersonality(personality);
+            this->population().at(i)->setPersonality(personality);
         }
     }
 
     void place(std::size_t pos, double x, double y) {
-        this->at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
+        this->population().at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
     }
 
     /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
     void evaluateDue() {
-        for(auto &ind : *this) {
+        for(auto &ind : this->population()) {
             if(ind->is_due_for_processing()) {
                 ind->process();
             }
@@ -3162,7 +3166,7 @@ public:
     }
 
     std::vector<double> vertex(std::size_t v) const {
-        return this->at(v)->internalFPValues(activityMode::ACTIVEONLY);
+        return this->population().at(v)->internalFPValues(activityMode::ACTIVEONLY);
     }
 };
 
@@ -3241,9 +3245,9 @@ TEST_CASE("Simulated annealing accepts a child that ties its parent at infinity"
         sa->settings().max_iterations = 3;
         sa->settings().report_interval = 0;
         sa->push_back(InfiniteEnergy(sign).clone());
-        auto const start = sa->at(0)->parameterValues<double>();
+        auto const start = populationOf(*sa).at(0)->parameterValues<double>();
         sa->optimize();
-        CHECK(sa->at(0)->parameterValues<double>() != start);
+        CHECK(populationOf(*sa).at(0)->parameterValues<double>() != start);
     }
 }
 
@@ -6711,11 +6715,12 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
-        auto const parent = cgd->at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto const parent = populationOf(*cgd).at(i)->internalFPValues(activityMode::ACTIVEONLY);
         for(std::size_t j = 0; j < N_DIM; ++j) {
             auto expected = parent;
             expected[j] += h;
-            auto const child = cgd->at(STARTING_POINTS + (i * N_DIM) + j)
+            auto const child = populationOf(*cgd)
+                                   .at(STARTING_POINTS + (i * N_DIM) + j)
                                    ->internalFPValues(activityMode::ACTIVEONLY);
             REQUIRE(child.size() == expected.size());
             for(std::size_t k = 0; k < N_DIM; ++k) {
@@ -7061,4 +7066,39 @@ TEST_CASE("The calls of an algorithm's run loop are its own", "[oa]") {
     STATIC_REQUIRE_FALSE(CallsAddCleanStoredBests<OA::GEvolutionaryAlgorithm>);
     STATIC_REQUIRE_FALSE(CallsGetNProcessableItems<OA::GEvolutionaryAlgorithm>);
     STATIC_REQUIRE_FALSE(CallsInformationUpdate<OA::GOptimizationAlgorithmBase>);
+}
+
+/******************************************************************************/
+namespace {
+template <typename alg_type>
+concept IndexesPopulation = requires(alg_type &alg) { alg.at(0); };
+template <typename alg_type>
+concept ResizesPopulation = requires(alg_type &alg) { alg.resize(1); };
+template <typename alg_type>
+concept CrossesPopulation = requires(alg_type &alg, alg_type &other) { alg.crossOver(other, 0); };
+} // namespace
+
+TEST_CASE(
+    "An algorithm holds its population and a program only adds or drops individuals",
+    "[oa]"
+) {
+    // The population is no container a program changes: an index, a resize or a cross-over of the
+    // population from outside the run would look like results or disturb the run
+    STATIC_REQUIRE_FALSE(IndexesPopulation<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(ResizesPopulation<OA::GEvolutionaryAlgorithm>);
+    STATIC_REQUIRE_FALSE(CrossesPopulation<OA::GEvolutionaryAlgorithm>);
+    // A monitor reads the individuals of an iteration
+    STATIC_REQUIRE(std::ranges::range<const OA::GEvolutionaryAlgorithm>);
+
+    const SphereOA src;
+    OA::GEvolutionaryAlgorithm ea;
+    CHECK(ea.empty());
+    ea.push_back(src.clone());
+    ea.push_back(std::make_unique<SphereOA>());
+    CHECK(ea.size() == 2);
+    CHECK(std::ranges::distance(std::as_const(ea)) == 2);
+    CHECK_THROWS(ea.push_back(std::unique_ptr<Gem::Geneva::Genome::GGenome>{}));
+    CHECK(ea.size() == 2);
+    ea.clear();
+    CHECK(ea.empty());
 }

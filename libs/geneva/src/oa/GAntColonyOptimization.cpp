@@ -146,7 +146,7 @@ void GAntColonyOptimization::init() {
     // ACOR samples in the normalized internal coordinate (boundary-agnostic): a bounded parameter occupies
     // the unit interval and an out-of-range sample is folded back by the genome on assignment, so only the
     // count of active floating point parameters is needed.
-    n_fp_parms_ = this->at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -199,7 +199,7 @@ void GAntColonyOptimization::seedInitialArchive() {
     // Members 1..k-1: random restarts within the bounds (reuses the genome's randomInit channel).
     // Member 0 is the (user-supplied) start individual and stays untouched.
     for(std::size_t l = 1; l < settings_.archive_size; ++l) {
-        this->at(l)->randomInit(activityMode::ACTIVEONLY);
+        population().at(l)->randomInit(activityMode::ACTIVEONLY);
     }
 }
 
@@ -211,7 +211,7 @@ void GAntColonyOptimization::seedInitialArchive() {
  * transparently (the archive is always ranked as a minimization).
  */
 ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
-    const auto &ind = (*this->at(pos));
+    const auto &ind = (*population().at(pos));
 
     ACOSolution sol;
     sol.parms = ind.internalFPValues(activityMode::ACTIVEONLY);
@@ -358,7 +358,7 @@ void GAntColonyOptimization::constructAnts() {
         // Write the sampled vector through the genome; the constrained parameter
         // objects fold/clamp it into the feasible box automatically. The assignment marks the
         // slot due for evaluation.
-        this->at(a)->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
+        population().at(a)->assignFPValueVectorInternal(x_new, activityMode::ACTIVEONLY);
     }
 }
 //! [acor-construct-ants]
@@ -432,7 +432,7 @@ std::tuple<double, double> GAntColonyOptimization::cycleLogic_() {
     }
 
     // Report the best (raw, transformed) fitness among the individuals evaluated in this iteration
-    return bestFitness(std::span(this->data_cnt_).first(n_eval));
+    return bestFitness(std::span(population()).first(n_eval));
 }
 
 /******************************************************************************/

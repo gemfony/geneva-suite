@@ -172,8 +172,7 @@ void GParChild::doRecombine() {
     // Parallel fast path: when no cross-over can occur (amalgamation disabled) and a derived algorithm
     // supplies a thread pool, run only the heavy load() deep-copies in parallel (see recombineParallel()).
     const Gem::Common::Concurrency::GThreadPool *tp = this->tp_ptr_.get();
-    const std::size_t n_children =
-        GOptimizationAlgorithmBase::data_cnt_.size() - this->settings().n_parents;
+    const std::size_t n_children = population().size() - this->settings().n_parents;
     if(tp != nullptr && this->settings().amalgamation_likelihood <= 0. && n_children > 1) {
         recombineParallel(threshold);
         return;
@@ -225,8 +224,7 @@ std::vector<double> GParChild::buildRecombinationThresholds() const {
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
  */
 void GParChild::recombineParallel(const std::vector<double> &threshold) {
-    const std::size_t n_children =
-        GOptimizationAlgorithmBase::data_cnt_.size() - this->settings().n_parents;
+    const std::size_t n_children = population().size() - this->settings().n_parents;
 
     // (1) sequential parent selection on the orchestration thread, then (2) the heavy load() deep-copies
     // in parallel (parents are read-only and each child slot is written by exactly one task -> no races).
@@ -304,9 +302,8 @@ void GParChild::copyParentsIntoChildrenParallel(const std::vector<std::size_t> &
         const std::size_t child_idx = this->settings().n_parents + c;
         const std::size_t pp = parent_pos[c];
         futures_cnt.push_back(tp->async_schedule([this, child_idx, pp] {
-            std::unique_ptr<Genome::GGenome> &child =
-                GOptimizationAlgorithmBase::data_cnt_[child_idx];
-            child->load(GOptimizationAlgorithmBase::data_cnt_[pp]);
+            std::unique_ptr<Genome::GGenome> &child = population()[child_idx];
+            child->load(population()[pp]);
             child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setParentId(pp);
         }));
     }
@@ -332,9 +329,7 @@ void GParChild::recombineSerial(const std::vector<double> &threshold) {
     ); // true with a likelihood of amalgamation_likelihood
 
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(it = GOptimizationAlgorithmBase::data_cnt_.begin() + this->settings().n_parents;
-        it != GOptimizationAlgorithmBase::data_cnt_.end();
-        ++it) {
+    for(it = population().begin() + this->settings().n_parents; it != population().end(); ++it) {
         recombineOneSerial(*it, threshold, amalgamation_wanted);
     }
 }
@@ -357,19 +352,20 @@ void GParChild::recombineOneSerial(
     // If we do perform cross-over, we always cross the best individual with another random parent
     if(this->settings().n_parents > 1 &&
        amalgamation_wanted(this->gr_)) { // Create individuals using a cross-over scheme
-        const Genome::GGenome &best_parent = (*this->front());
+        const Genome::GGenome &best_parent = (*population().front());
         const Genome::GGenome &combiner =
             (this->settings().n_parents > 2)
-                ? (*(
-                      *(this->begin() + this->uniform_int_distribution_(
-                                            this->gr_,
-                                            std::uniform_int_distribution<std::size_t>::param_type(
-                                                1,
-                                                this->settings().n_parents - 1
-                                            )
-                                        ))
-                  ))
-                : (*(*(this->begin() + 1)));
+                ? (
+                      *(*(population().begin() +
+                          this->uniform_int_distribution_(
+                              this->gr_,
+                              std::uniform_int_distribution<std::size_t>::param_type(
+                                  1,
+                                  this->settings().n_parents - 1
+                              )
+                          )))
+                  )
+                : (*(*(population().begin() + 1)));
 
         // The child slot becomes the best parent, then takes the other's tails in place
         child->load(best_parent);
@@ -394,7 +390,7 @@ void GParChild::duplicateForChild(
     const std::vector<double> &threshold
 ) {
     const std::size_t parent_pos = selectParentForChild(threshold);
-    child->load(*(GOptimizationAlgorithmBase::data_cnt_.begin() + parent_pos));
+    child->load(*(population().begin() + parent_pos));
     child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setParentId(parent_pos);
 }
 
@@ -410,7 +406,8 @@ void GParChild::actOnStalls_() {
         // Update parent individuals. We leave the best parent untouched. Reset the per-group
         // adaption state to its seeds via the OA-owned config (the data-oriented twin of the individual's
         // updateAdaptorsOnStall()), so otherwise-successful adaptor settings are not carried into a stall.
-        for(auto it = this->begin() + 1; it != this->begin() + this->getNParents(); ++it) {
+        for(auto it = population().begin() + 1; it != population().begin() + this->getNParents();
+            ++it) {
             resetAdaptionState((*it)->scratch(), *adaption_config_);
         }
     }
@@ -430,7 +427,8 @@ void GParChild::adaptChildren_() {
     std::vector<std::future<std::size_t>> futures_cnt;
 
     // Loop over all requested individuals and perform the adaption
-    for(auto it = (this->begin() + std::get<0>(range)); it != (this->begin() + std::get<1>(range));
+    for(auto it = (population().begin() + std::get<0>(range));
+        it != (population().begin() + std::get<1>(range));
         ++it) {
         futures_cnt.push_back(tp_ptr_->async_schedule(
             // Note: may not pass it as a reference, as it is a local variable in the loop and might
@@ -491,7 +489,7 @@ void GParChild::fixAfterJobSubmission() {
 
     // Make sure that parents are at the beginning of the array. The sort is stable: the parents keep
     // their order (position 0 is the best parent, and a child's parent id is a position).
-    std::ranges::stable_sort(*this, std::ranges::greater{}, [](const auto &p) {
+    std::ranges::stable_sort(population(), std::ranges::greater{}, [](const auto &p) {
         return p->template getPersonalityTraits<GBaseParChildPersonalityTraits>().isParent();
     });
 
@@ -521,7 +519,7 @@ void GParChild::fixAfterJobSubmission() {
     }
 
     // Check that the last individual is not unprocessed. This is a severe error.
-    if(this->back()->is_due_for_processing()) {
+    if(population().back()->is_due_for_processing()) {
         throw Gem::Common::gem_exception(
             Gem::Common::g_error_streamer()
             << "The last individual in the population is unprocessed" << '\n'
@@ -535,15 +533,15 @@ void GParChild::fixAfterJobSubmission() {
         const std::size_t fix_size = this->getDefaultPopulationSize() - this->size();
         for(std::size_t i = 0; i < fix_size; i++) {
             // This function will create a clone of its argument
-            this->push_back_clone(this->back());
+            population().push_back(population().back()->clone());
         }
     }
 
     // Mark the first np individuals as parents and the rest as children, so we have a sane population.
-    for(auto it = this->begin(); it != this->begin() + np; ++it) {
+    for(auto it = population().begin(); it != population().begin() + np; ++it) {
         (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
     }
-    for(auto it = this->begin() + np; it != this->end(); ++it) {
+    for(auto it = population().begin() + np; it != population().end(); ++it) {
         (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
     }
 
@@ -606,9 +604,7 @@ std::tuple<std::size_t, std::size_t> GParChild::getAdaptionRange() const {
  */
 void GParChild::markParents() {
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(it = GOptimizationAlgorithmBase::data_cnt_.begin();
-        it != GOptimizationAlgorithmBase::data_cnt_.begin() + this->settings().n_parents;
-        ++it) {
+    for(it = population().begin(); it != population().begin() + this->settings().n_parents; ++it) {
         (*it)->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsParent();
     }
 }
@@ -618,8 +614,7 @@ void GParChild::markParents() {
  * @brief This helper function marks the individuals behind the parents as children
  */
 void GParChild::markChildren() {
-    for(auto const &child :
-        GOptimizationAlgorithmBase::data_cnt_ | std::views::drop(this->settings().n_parents)) {
+    for(auto const &child : population() | std::views::drop(this->settings().n_parents)) {
         child->template getPersonalityTraits<GBaseParChildPersonalityTraits>().setIsChild();
     }
 }
@@ -650,10 +645,13 @@ std::tuple<double, double> GParChild::cycleLogic_() {
     // find out the best individuals of the population
     selectBest_();
 
-    checkThat(this->at(0)->is_processed(), "Expected a processed individual in the best position");
+    checkThat(
+        population().at(0)->is_processed(),
+        "Expected a processed individual in the best position"
+    );
 
     // Return the primary fitness of the best individual in the collection
-    return this->at(0)->getFitnessTuple();
+    return population().at(0)->getFitnessTuple();
 }
 //! [algo-ea:cycle-logic]
 
@@ -685,7 +683,7 @@ void GParChild::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
 
     if(adaption_config_) {
-        for(auto const &slot : *this) {
+        for(auto const &slot : population()) {
             seedAdaptionState(slot->scratch(), *adaption_config_);
         }
     }
@@ -762,7 +760,7 @@ void GParChild::adjustPopulation_() {
     // genome, and the log says so.
     adaption_config_.reset();
     if(not this->empty()) {
-        const Genome::GGenome &genome = *this->at(0);
+        const Genome::GGenome &genome = *population().at(0);
         if(provided_adaption_config_) {
             provided_adaption_config_->checkConsistency(genome);
             checkActiveGroupsHaveAdaptors(*provided_adaption_config_, getAlgorithmMnemonic());
@@ -891,8 +889,7 @@ std::optional<std::uint64_t> GParChild::nextIterationEvaluations_() const {
     auto const [start, end] = this->getEvaluationRange_();
     std::size_t const next_end =
         (this->afterFirstIteration() && this->populationGrowthDue_())
-            ? this->getDefaultPopulationSize() +
-                  this->settings().growth_rate // resize_clone() to the grown size
+            ? this->getDefaultPopulationSize() + this->settings().growth_rate // grown to this size
             : end;
     return static_cast<std::uint64_t>(next_end - start);
 }
@@ -912,10 +909,10 @@ void GParChild::performScheduledPopulationGrowth() {
         settings.population_size += settings.growth_rate;
 
         // Add missing items as copies of the first individual
-        this->resize_clone(
-            GOptimizationAlgorithmBase::getDefaultPopulationSize(),
-            GOptimizationAlgorithmBase::data_cnt_[0]
-        );
+        auto &individuals = population();
+        while(individuals.size() < GOptimizationAlgorithmBase::getDefaultPopulationSize()) {
+            individuals.push_back(individuals.front()->clone());
+        }
     }
 }
 

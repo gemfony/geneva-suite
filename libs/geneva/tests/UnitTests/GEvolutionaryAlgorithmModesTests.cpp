@@ -312,9 +312,10 @@ protected:
             return;
         }
         for(std::size_t i = 0; i < parent_sigmas.size(); ++i) {
-            auto const states = this->at(i)->scratch().metaRecords<Genome::GaussState<double>>(
-                Genome::AUXKEY_GAUSS_DOUBLE
-            );
+            auto const states =
+                this->population().at(i)->scratch().metaRecords<Genome::GaussState<double>>(
+                    Genome::AUXKEY_GAUSS_DOUBLE
+                );
             for(std::size_t gi = 0; gi < parent_sigmas[i].size(); ++gi) {
                 states[gi].sigma = parent_sigmas[i][gi];
             }
@@ -323,7 +324,7 @@ protected:
         for(std::size_t ci = this->getNParents(); ci < this->size(); ++ci) {
             child_sigmas.push_back(
                 OA::readAdaptionSigmas(
-                    this->at(ci)->scratch(),
+                    this->population().at(ci)->scratch(),
                     *this->getAdaptionConfig(),
                     "GDoubleGaussAdaptor"
                 )
