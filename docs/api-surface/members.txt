@@ -30,11 +30,11 @@ Gem::Common::GSettingT: public typedef value_type member_type
 Gem::Common::GSettingT: public value_type struct_type::* member() const
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE activityMode {ACTIVEONLY, ALLPARAMETERS, INACTIVEONLY, DEFAULTACTIVITYMODE}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE adaptionMode {ALWAYS, WITHPROBABILITY, NEVER}
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE duplicationScheme {RANDOMDUPLICATIONSCHEME, VALUEDUPLICATIONSCHEME, DUPLICATIONSCHEME_LAST}
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE evaluationPolicy {USESIMPLEEVALUATION, USEWORSTCASEFORINVALID, USESIGMOID, EVALUATIONPOLICY_LAST}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE duplicationScheme {RANDOMDUPLICATIONSCHEME, VALUEDUPLICATIONSCHEME}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE evaluationPolicy {USESIMPLEEVALUATION, USEWORSTCASEFORINVALID, USESIGMOID}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE maxMode {MINIMIZE, MAXIMIZE}
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE sortingMode {MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO, MUCOMMANU_PARETO, SORTINGMODE_LAST}
-Gem::Geneva: public enum Gem::Common::ENUMBASETYPE updateRule {SWARM_UPDATERULE_LINEAR, SWARM_UPDATERULE_CLASSIC, UPDATERULE_LAST}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE sortingMode {MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO, MUCOMMANU_PARETO}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE updateRule {SWARM_UPDATERULE_LINEAR, SWARM_UPDATERULE_CLASSIC}
 Gem::Geneva: public int runOptimization(int, char**, GOptimizationProgram)
 Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
 Gem::Geneva::GOptimizationDescription: base public Gem::Courtier::GProducerDescriptionI
@@ -205,8 +205,8 @@ Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> 
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const
 Gem::Geneva::OptimizationAlgorithms: public enum std::uint8_t stepControl {SELF_ADAPT, SELF_ADAPT_SCALED, ONE_FIFTH, CSA}
-Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Detail::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
-Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Detail::GGenome&)
+Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Genome::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
+Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto automatic
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public static auto settings()
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_delta = automatic
@@ -910,5 +910,5 @@ Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle(std::vector<GroupSpec<T>*>)
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const
 Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public typedef adaption_fp_t<T> adfp
-Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public StandaloneAdapter(const Detail::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
-Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public std::size_t adapt(Detail::GGenome&)
+Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public StandaloneAdapter(const Genome::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
+Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public std::size_t adapt(Genome::GGenome&)

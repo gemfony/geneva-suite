@@ -302,8 +302,6 @@ enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
         ,
     USESIGMOID =
         2 // Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
-        ,
-    EVALUATIONPOLICY_LAST = evaluationPolicy::USESIGMOID
 };
 
 // * Note that this might be accompanied by assistance from the optimization algorithm
@@ -318,8 +316,7 @@ enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
     RANDOMDUPLICATIONSCHEME = 1,
-    VALUEDUPLICATIONSCHEME = 2,
-    DUPLICATIONSCHEME_LAST = duplicationScheme::VALUEDUPLICATIONSCHEME
+    VALUEDUPLICATIONSCHEME = 2
 };
 
 /******************************************************************************/
@@ -330,8 +327,7 @@ enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
 enum class infoMode : Gem::Common::ENUMBASETYPE {
     INFOINIT = 0,
     INFOPROCESSING = 1,
-    INFOEND = 2,
-    INFOMODE_LAST = infoMode::INFOEND
+    INFOEND = 2
 };
 
 /******************************************************************************/
@@ -348,8 +344,7 @@ enum class sortingMode : Gem::Common::ENUMBASETYPE {
     MUCOMMANU_SINGLEEVAL = 1,
     MUNU1PRETAIN_SINGLEEVAL = 2,
     MUPLUSNU_PARETO = 3,
-    MUCOMMANU_PARETO = 4,
-    SORTINGMODE_LAST = sortingMode::MUCOMMANU_PARETO
+    MUCOMMANU_PARETO = 4
 };
 
 /******************************************************************************/
@@ -404,8 +399,7 @@ constexpr std::size_t DEFAULTNNEIGHBORHOODMEMBERS =
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class updateRule : Gem::Common::ENUMBASETYPE {
     SWARM_UPDATERULE_LINEAR = 0,
-    SWARM_UPDATERULE_CLASSIC = 1,
-    UPDATERULE_LAST = SWARM_UPDATERULE_CLASSIC
+    SWARM_UPDATERULE_CLASSIC = 1
 };
 
 /******************************************************************************/

@@ -1889,6 +1889,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GSwarmAlgorithm_PersonalityTraits::registerPersonalBest()` takes `const GGenome &` (was
   `const std::shared_ptr<GGenome> &`) and loads the individual into the stored best in place; the
   caller keeps it. A caller that passed a clone passes the individual: `registerPersonalBest(*p)`.
+- **What the API freeze covers is cleaned up first** (source-breaking):
+  - The enumerators `EVALUATIONPOLICY_LAST`, `DUPLICATIONSCHEME_LAST`, `INFOMODE_LAST`,
+    `SORTINGMODE_LAST` and `UPDATERULE_LAST` are gone: aliases of the last value, used nowhere.
+  - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
+    functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
+    `Detail::GGenome` (the same type).
 
 ## 8. Checkpointing
 
