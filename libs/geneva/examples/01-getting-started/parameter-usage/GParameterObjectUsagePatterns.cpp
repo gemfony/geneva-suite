@@ -59,7 +59,6 @@
 #include "geneva/oa/GAdaption.hpp"
 
 using namespace Gem::Geneva;
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 /******************************************************************************/
 /**
@@ -70,8 +69,8 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
  */
 class GDemoIndividual : public Genome::GGenomeT<GDemoIndividual> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only =
+        true; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "GDemoIndividual";
 
     GDemoIndividual() {
@@ -105,16 +104,16 @@ protected:
  * individual, which describes only its parameters.
  */
 //! [adaptors-mixed-channels]
-std::shared_ptr<OA::GAdaptionConfig> demoAdaptionConfig(const GDemoIndividual &ind) {
+OA::GAdaptionConfig demoAdaptionConfig(const GDemoIndividual &ind) {
     auto cfg = OA::makeAdaptionConfig(ind);
-    cfg->groupDouble(0).gauss(
+    cfg.groupDouble(0).gauss(
         {.sigma = 0.5,
          .sigma_sigma = 0.8,
          .min_sigma = 1e-3,
          .max_sigma = 2.,
          .adaption_probability = 1.}
     );
-    cfg->groupInt32(0).flip({.adaption_probability = 1.});
+    cfg.groupInt32(0).flip({.adaption_probability = 1.});
     return cfg;
 }
 //! [adaptors-mixed-channels]
@@ -163,7 +162,7 @@ int main(int argc, char *const *argv) {
     // creates/rewrites ./config/GFunctionIndividual.json from code defaults.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -174,9 +173,7 @@ int main(int argc, char *const *argv) {
     //    config; toJSON() serialises that genome's parameters.
 
     {
-        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-            Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-        );
+        auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
         std::shared_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
 
@@ -214,9 +211,9 @@ int main(int argc, char *const *argv) {
         b.addDoubles(3, Genome::Bounds{.lower = -5., .upper = 5.});
         b.addDoubles(2, Genome::Bounds{.lower = -1., .upper = 1.}).separateGroups();
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
+        OA::GAdaptionConfig cfg(*genome.layout());
+        for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
+            cfg.groupDouble(i).gauss(
                 {.sigma = 0.5,
                  .sigma_sigma = 0.8,
                  .min_sigma = 1e-3,
@@ -233,8 +230,8 @@ int main(int argc, char *const *argv) {
         b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
         b.addDoubles(4, Genome::Unbounded{.init_range = {-10., 10.}});
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        cfg->groupDouble(1).gauss(
+        OA::GAdaptionConfig cfg(*genome.layout());
+        cfg.groupDouble(1).gauss(
             {.sigma = 0.025,
              .sigma_sigma = 0.1,
              .min_sigma = 0.,
@@ -248,8 +245,8 @@ int main(int argc, char *const *argv) {
         Genome::GGenomeBuilder b;
         b.addFloat(Genome::Bounds{.lower = -2.f, .upper = 2.f}).init(0.f);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        cfg->groupFloat(0).gauss(
+        OA::GAdaptionConfig cfg(*genome.layout());
+        cfg.groupFloat(0).gauss(
             {.sigma = 0.5f,
              .sigma_sigma = 0.8f,
              .min_sigma = 1e-3f,
@@ -263,8 +260,8 @@ int main(int argc, char *const *argv) {
         Genome::GGenomeBuilder b;
         b.addDouble(Genome::Bounds{.lower = -10., .upper = 10.}).init(0.);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        cfg->groupDouble(0).biGauss(
+        OA::GAdaptionConfig cfg(*genome.layout());
+        cfg.groupDouble(0).biGauss(
             {.sigma1 = 0.5,
              .sigma_sigma1 = 0.8,
              .min_sigma1 = 1e-3,
@@ -287,15 +284,15 @@ int main(int argc, char *const *argv) {
         b.addInt32(Genome::Bounds{.lower = -100, .upper = 100}).init(0);
         b.addInt32s(3, Genome::Bounds{.lower = 0, .upper = 9});
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        cfg->groupInt32(0).int32Gauss(
+        OA::GAdaptionConfig cfg(*genome.layout());
+        cfg.groupInt32(0).int32Gauss(
             {.sigma = 2.,
              .sigma_sigma = 0.8,
              .min_sigma = 1.,
              .max_sigma = 5.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(1).flip({.adaption_probability = 1.});
+        cfg.groupInt32(1).flip({.adaption_probability = 1.});
         printGenome("Constrained int32 (gauss + flip):", genome);
     }
 
@@ -304,9 +301,9 @@ int main(int argc, char *const *argv) {
         b.addBool().init(true);
         b.addBools(4);
         auto const genome = b.build();
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
-        cfg->groupBool(0).flip({.adaption_probability = 1.});
-        cfg->groupBool(1).flip({.adaption_probability = 0.5});
+        OA::GAdaptionConfig cfg(*genome.layout());
+        cfg.groupBool(0).flip({.adaption_probability = 1.});
+        cfg.groupBool(1).flip({.adaption_probability = 0.5});
         printGenome("Booleans (single + group):", genome);
     }
 
@@ -321,10 +318,10 @@ int main(int argc, char *const *argv) {
         //! [problem-handle-tuning#3]
         auto const genome = b.build();
         //! [problem-handle-tuning#3]
-        auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout());
+        OA::GAdaptionConfig cfg(*genome.layout());
         // Author the Gauss adaptor on every group; the adaption kernel skips the fixed group regardless.
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
+        for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
+            cfg.groupDouble(i).gauss(
                 {.sigma = 0.5,
                  .sigma_sigma = 0.8,
                  .min_sigma = 1e-3,

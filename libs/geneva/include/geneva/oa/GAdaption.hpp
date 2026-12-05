@@ -463,12 +463,12 @@ inline std::vector<double> readAdaptionSigmas(
 /**
  * @brief The convenience factory for an OA-owned adaption config, built from a representative genome so it
  * describes exactly the groups that exist. The genome (structure-only) supplies the group SKELETON, and the
- * caller authors the adaptors onto the returned config via its fluent API (cfg->groupDouble(i).gauss(...) /
- * cfg->forLabel(...).gauss(...)). It is an oa-side factory because GAdaptionConfig lives in geneva/oa/ while
+ * caller authors the adaptors onto the returned config via its fluent API (cfg.groupDouble(i).gauss(...) /
+ * cfg.forLabel(...).gauss(...)). It is an oa-side factory because GAdaptionConfig lives in geneva/oa/ while
  * GGenomeBuilder lives in geneva/genome/ (oa depends on ind, not the reverse).
  */
-inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Genome::GGenome &genome) {
-    return std::make_shared<GAdaptionConfig>(genome);
+[[nodiscard]] inline GAdaptionConfig makeAdaptionConfig(const Genome::GGenome &genome) {
+    return GAdaptionConfig(genome);
 }
 
 /******************************************************************************/
@@ -485,23 +485,23 @@ inline std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Genome::GGenome
  * @param flip The numbers of the flip adaptors (bool groups)
  * @return A configuration with an adaptor on every group
  */
-inline std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(
+[[nodiscard]] inline GAdaptionConfig defaultAdaptionConfig(
     const Genome::GGenome &genome,
     const GaussSettings &gauss = {},
     const FlipSettings &flip = {}
 ) {
     auto cfg = makeAdaptionConfig(genome);
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss(gauss);
+    for(std::size_t i = 0; i < cfg.doubleGroups().size(); ++i) {
+        cfg.groupDouble(i).gauss(gauss);
     }
-    for(std::size_t i = 0; i < cfg->floatGroups().size(); ++i) {
-        cfg->groupFloat(i).gauss(gauss);
+    for(std::size_t i = 0; i < cfg.floatGroups().size(); ++i) {
+        cfg.groupFloat(i).gauss(gauss);
     }
-    for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-        cfg->groupInt32(i).int32Gauss(gauss);
+    for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
+        cfg.groupInt32(i).int32Gauss(gauss);
     }
-    for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
-        cfg->groupBool(i).flip(flip);
+    for(std::size_t i = 0; i < cfg.boolGroups().size(); ++i) {
+        cfg.groupBool(i).flip(flip);
     }
     return cfg;
 }
@@ -690,10 +690,7 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fall
 //! [adaptors-standalone]
 class GStandaloneAdaptor {
 public:
-    GStandaloneAdaptor(
-        const Genome::GGenome &ind,
-        const std::shared_ptr<GAdaptionConfig> &cfg
-    );
+    GStandaloneAdaptor(const Genome::GGenome &ind, GAdaptionConfig cfg);
 
     std::size_t adapt(Genome::GGenome &ind) {
         return adaptIndividual(ind, scratch_, cfg_);

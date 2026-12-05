@@ -498,7 +498,7 @@ location, so it may be moved, installed with "cmake --install --prefix", or
 staged with DESTDIR and used from there. With the four INSTALL_PREFIX_*
 variables set, the exported targets name those absolute directories.
 
-libs/geneva/quickstart/ is a working project of exactly this shape and the
+libs/geneva/project-template/ is a working project of exactly this shape and the
 recommended starting point: it is not built by the in-tree build, it locates
 Geneva only through the installed package, and it can be copied out of the tree
 as-is. Its README has the step-by-step standalone build.

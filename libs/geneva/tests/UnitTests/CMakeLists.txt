@@ -68,6 +68,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GIndividualKitTests.cpp
 	GParetoTests.cpp
 	GPopulationToolsTests.cpp
+	GGlobalNamesTests.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}
@@ -115,7 +116,7 @@ ENDIF ()
 
 #
 # Deliberately broken modules, for the loader's negative paths. Each is a real shared object, built with
-# exactly the recipe a genuine module uses (GENEVA_ADD_INDIVIDUAL_MODULE: no Geneva libraries linked,
+# exactly the recipe a genuine module uses (_geneva_add_individual_module: no Geneva libraries linked,
 # pinned ABI flags), carrying one specific defect. The unit tests really dlopen them, so the
 # rejection is proved through the whole loader path rather than against a hand-made in-process struct.
 # Their paths are handed to the test executable as compile definitions -- nothing has to be installed, and
@@ -134,7 +135,7 @@ SET(GENEVA_BAD_MODULES
 	GMnemonicMismatchModule)
 
 FOREACH(_bad_module ${GENEVA_BAD_MODULES})
-	GENEVA_ADD_INDIVIDUAL_MODULE(${_bad_module} badmodules/${_bad_module}.cpp)
+	_geneva_add_individual_module(${_bad_module} badmodules/${_bad_module}.cpp)
 	ADD_DEPENDENCIES(${EXECUTABLENAME} ${_bad_module})
 ENDFOREACH()
 

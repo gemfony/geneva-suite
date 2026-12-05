@@ -528,7 +528,7 @@ public:
      * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
-    GGenomeData build() const {
+    [[nodiscard]] GGenomeData build() const {
         GGenomeData g;
         g.doubles_ = startValues(layout_.d, dv_, given_[0]);
         g.floats_ = startValues(layout_.f, fv_, given_[1]);
@@ -545,7 +545,7 @@ public:
      * @brief Produces the shared layout only (for factories that bind value arrays separately).
      * @return A std::shared_ptr<const GGenomeLayout> to a freshly interned copy of the built structure.
      */
-    std::shared_ptr<const GGenomeLayout> buildLayout() const {
+    [[nodiscard]] std::shared_ptr<const GGenomeLayout> buildLayout() const {
         return std::make_shared<const GGenomeLayout>(layout_);
     }
 

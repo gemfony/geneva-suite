@@ -49,7 +49,7 @@ namespace Gem::Tests {
  * @param genome The genome
  * @return The configuration
  */
-inline std::shared_ptr<Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig>
+inline Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig
 lineFitAdaption(const Gem::Geneva::Genome::GGenome &genome) {
     return Gem::Geneva::OptimizationAlgorithms::GAdaptionRules(
                GENEVA_ADAPTION_DIR "/GLineFitIndividual.json"

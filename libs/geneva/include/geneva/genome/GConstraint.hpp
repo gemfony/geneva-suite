@@ -227,10 +227,10 @@ public:
     GConstraintCombiner &operator=(const GConstraintCombiner &cp);
 
     /**
-     * @brief Adds a constraint to the group; it is cloned. A null pointer throws.
-     * @param c_ptr The constraint to add
+     * @brief Adds a constraint to the group; it is cloned.
+     * @param constraint The constraint to add
      */
-    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr);
+    void addConstraint(const GConstraint &constraint);
 
     /** @brief Sets how the constraints are combined @param combiner_policy The policy */
     void setCombinerPolicy(validityCheckCombinerPolicy combiner_policy) {

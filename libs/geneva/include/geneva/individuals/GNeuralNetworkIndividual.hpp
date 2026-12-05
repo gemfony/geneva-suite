@@ -312,12 +312,30 @@ enum class trainingDataType : Gem::Common::ENUMBASETYPE {
     AXISCENTRIC = 3,
     SINUS = 4
 };
+
+/** @brief The names of the kinds of training data, as the command line takes them */
+constexpr auto gem_enum_names(trainingDataType) {
+    return std::to_array<std::pair<trainingDataType, std::string_view>>(
+        {{trainingDataType::TDTNONE, "TDTNONE"},
+         {trainingDataType::HYPERCUBE, "HYPERCUBE"},
+         {trainingDataType::HYPERSPHERE, "HYPERSPHERE"},
+         {trainingDataType::AXISCENTRIC, "AXISCENTRIC"},
+         {trainingDataType::SINUS, "SINUS"}}
+    );
+}
 /** @brief Allows to specify whether we want to use a sigmoidal transfer function or a radial basis function */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 enum class transferFunction : Gem::Common::ENUMBASETYPE {
     SIGMOID = 0,
     RBF = 1
 };
+
+/** @brief The names of the transfer functions, as a configuration file holds them */
+constexpr auto gem_enum_names(transferFunction) {
+    return std::to_array<std::pair<transferFunction, std::string_view>>(
+        {{transferFunction::SIGMOID, "SIGMOID"}, {transferFunction::RBF, "RBF"}}
+    );
+}
 
 /******************************************************************************/
 // trainingDataType and transferFunction stream as their underlying numeric
@@ -327,36 +345,7 @@ enum class transferFunction : Gem::Common::ENUMBASETYPE {
 // operators so ADL finds them in this namespace.
 
 } /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::trainingDataType> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::trainingDataType::TDTNONE,
-        Gem::Geneva::Individuals::trainingDataType::SINUS>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::transferFunction> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::transferFunction::SIGMOID,
-        Gem::Geneva::Individuals::transferFunction::RBF>();
-/** @brief The names of the kinds of training data, as the command line takes them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::trainingDataType> =
-    std::to_array<std::pair<Gem::Geneva::Individuals::trainingDataType, std::string_view>>(
-        {{Gem::Geneva::Individuals::trainingDataType::TDTNONE, "TDTNONE"},
-         {Gem::Geneva::Individuals::trainingDataType::HYPERCUBE, "HYPERCUBE"},
-         {Gem::Geneva::Individuals::trainingDataType::HYPERSPHERE, "HYPERSPHERE"},
-         {Gem::Geneva::Individuals::trainingDataType::AXISCENTRIC, "AXISCENTRIC"},
-         {Gem::Geneva::Individuals::trainingDataType::SINUS, "SINUS"}}
-    );
-
-/** @brief The names of the transfer functions, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::transferFunction> =
-    std::to_array<std::pair<Gem::Geneva::Individuals::transferFunction, std::string_view>>(
-        {{Gem::Geneva::Individuals::transferFunction::SIGMOID, "SIGMOID"},
-         {Gem::Geneva::Individuals::transferFunction::RBF, "RBF"}}
-    );
-} /* namespace Gem::Common */
+namespace Gem::Common {} /* namespace Gem::Common */
 namespace Gem::Geneva::Individuals {
 
 using Gem::Common::operator<<;
@@ -1075,14 +1064,6 @@ private:
  */
 using GNeuralNetworkIndividualFactory =
     Gem::Geneva::Genome::GIndividualFactoryT<GNeuralNetworkIndividual>;
-
-/**
- * The configuration file of GNeuralNetworkIndividual, relative to the working directory, for the
- * programs that do not name another one. A character array, so that it can also be the
- * configuration argument of the module manifest.
- */
-inline constexpr char GNEURALNETWORKINDIVIDUALCONFIGFILE[] =
-    "./config/GNeuralNetworkIndividual.json";
 
 /******************************************************************************/
 

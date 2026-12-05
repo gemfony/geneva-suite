@@ -36,10 +36,9 @@
 namespace Gem::Courtier {
 
 /******************************************************************************/
-// The numeric enum stream operators (GFrameKind,
-// consumerType) are supplied by the shared numeric_enum_values_v machinery in
-// GCommonEnums.hpp. Only processingStatus needs operators of its own (its
-// insertion operator prints the value's name, see enum_names_v, for diagnostics).
+// The numeric enum stream operators are supplied by the shared machinery in GCommonEnums.hpp.
+// Only processingStatus has an insertion operator of its own (it prints the value's name, for
+// diagnostics).
 
 /******************************************************************************/
 /**
@@ -52,21 +51,6 @@ namespace Gem::Courtier {
 std::ostream &operator<<(std::ostream &o, const Gem::Courtier::processingStatus &srm) {
     o << "processingStatus::" << Gem::Common::enumName(srm);
     return o;
-}
-
-/******************************************************************************/
-/**
- * Reads a Gem::Courtier::processingStatus item from a stream
- *
- * @param i The stream the item should be read from
- * @param srm The item read from the stream
- * @return The std::istream object used to read the item from
- */
-std::istream &operator>>(std::istream &i, Gem::Courtier::processingStatus &srm) {
-    Gem::Common::ENUMBASETYPE tmp = 0;
-    i >> tmp;
-    srm = static_cast<Gem::Courtier::processingStatus>(tmp);
-    return i;
 }
 
 /******************************************************************************/

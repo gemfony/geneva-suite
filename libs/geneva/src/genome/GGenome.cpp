@@ -837,7 +837,7 @@ void GGenome::setResult(const std::size_t id, const double value) {
  * @param boundaries One boundary value per fitness criterion
  * @return true if every raw fitness is at least as good as its boundary, false otherwise
  */
-bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
+bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
     checkThat(
         boundaries.size() == this->numberOfResults(),
         "Number of boundaries does not match the number of results"

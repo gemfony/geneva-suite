@@ -126,21 +126,15 @@ enum class FitnessMeasure {
     MS_SSIM = 3
 };
 
-} /* namespace Gem::Geneva::MonaLisa */
-
-namespace Gem::Common {
-/** @brief The names of the fitness measures, as the configuration names them (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::MonaLisa::FitnessMeasure> =
-    std::to_array<std::pair<Gem::Geneva::MonaLisa::FitnessMeasure, std::string_view>>(
-        {{Gem::Geneva::MonaLisa::FitnessMeasure::PIXEL, "pixel"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::MULTI_RESOLUTION, "multi_resolution"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::SSIM, "ssim"},
-         {Gem::Geneva::MonaLisa::FitnessMeasure::MS_SSIM, "ms_ssim"}}
+/** @brief The names of the fitness measures, as the configuration names them */
+constexpr auto gem_enum_names(FitnessMeasure) {
+    return std::to_array<std::pair<FitnessMeasure, std::string_view>>(
+        {{FitnessMeasure::PIXEL, "pixel"},
+         {FitnessMeasure::MULTI_RESOLUTION, "multi_resolution"},
+         {FitnessMeasure::SSIM, "ssim"},
+         {FitnessMeasure::MS_SSIM, "ms_ssim"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Geneva::MonaLisa {
+}
 
 /** @brief The edge of the blocks of the coarse levels of multi_resolution, in pixels */
 constexpr int LEVEL1_EDGE = 2;

@@ -88,8 +88,8 @@
  * @c void @c check() @c const of the struct refuses values that do not fit (it throws; it never
  * corrects them), and runs after readSettings() has read the file.
  *
- * A member is a value of the parser's kinds (a number, a bool, a string, an enumeration with
- * names, a std::chrono::duration with an integral count, a GHmsDuration, a GNumberOrAuto: a
+ * A member is a value of the parser's kinds (a number, a bool, a string, a std::filesystem::path
+ * (its text), an enumeration with names, a std::chrono::duration with an integral count, a GHmsDuration, a GNumberOrAuto: a
  * number or "auto"), a std::vector or a
  * std::array of one, or a std::optional of one: a value that may be "not set", JSON null in the
  * file (an empty string is refused there), the option left out on the command line, where the
@@ -303,7 +303,7 @@ private:
             }
         };
         if constexpr(Detail::is_optional_v<value_type>) {
-            hide(gpb.registerCLParameter(name, member, comment_));
+            hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
         else if constexpr(Detail::is_vector_v<value_type>) {
             hide(gpb.registerCLRepeatableParameter(

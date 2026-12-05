@@ -38,8 +38,7 @@
 GENEVA_DECLARE_INDIVIDUAL(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
-    MODULE  MyProblemModule.cpp        # the glue TU above; into the module .so ONLY
-    CONFIG  ./config/MyProblem.json)   # recorded for config materialization
+    GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 #! [guide-declare-individual]
 
 ADD_EXECUTABLE ( MyOptimizer MyOptimizer.cpp )

@@ -70,14 +70,27 @@ TEMPLATE_TEST_CASE(
 
 // What only a problem class can get wrong: evaluation, copies through the archives, random start
 // inside the bounds, registration; on individuals made with start values and bounds.
+namespace {
+/**
+ * @brief An individual made as the factory makes it, from a configuration
+ * @param config The start values, bounds and target function
+ * @return The individual
+ */
+std::shared_ptr<GStarterIndividual> makeStarter(const GStarterIndividual::Config &config) {
+    auto p = std::make_shared<GStarterIndividual>();
+    p->setGenome(GStarterIndividual::buildGenome(config));
+    GStarterIndividual::applyConfig(*p, config);
+    return p;
+}
+} // namespace
+
 TEST_CASE("checkIndividual -- GStarterIndividual", "[examples][starter][standard]") {
     Gem::Geneva::Testing::checkIndividual<GStarterIndividual>({.make_individual = [] {
         constexpr std::size_t N_ENTRIES = 10;
-        return std::make_shared<GStarterIndividual>(
-            0, // the first individual
-            std::vector<double>(N_ENTRIES, 1.),
-            std::vector<double>(N_ENTRIES, -5.),
-            std::vector<double>(N_ENTRIES, 5.)
+        return makeStarter(
+            {.start_values = std::vector<double>(N_ENTRIES, 1.),
+             .lower_boundaries = std::vector<double>(N_ENTRIES, -5.),
+             .upper_boundaries = std::vector<double>(N_ENTRIES, 5.)}
         );
     }});
 }
@@ -93,11 +106,10 @@ TEST_CASE(
 
     std::shared_ptr<GStarterIndividual> p_test;
     CHECK_NOTHROW(
-        p_test = std::make_shared<GStarterIndividual>(
-            0, // the first individual
-            start_values,
-            lower_boundaries,
-            upper_boundaries
+        p_test = makeStarter(
+            {.start_values = start_values,
+             .lower_boundaries = lower_boundaries,
+             .upper_boundaries = upper_boundaries}
         )
     );
     REQUIRE(p_test);

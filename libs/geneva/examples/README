@@ -7,8 +7,8 @@ of its own that says what the topic is about and in which order to read its
 examples; each example directory has a README and a main source file named
 after the program.
 
-If you are looking for a starting point for your own work, use the quickstart
-in ../quickstart instead: it is a self-contained project that consumes an
+If you are looking for a starting point for your own work, use the project
+template in ../project-template instead: it is a self-contained project that consumes an
 *installed* Geneva via find_package(Geneva) and can be copied out of this tree
 as-is. The examples below are built as part of the Geneva tree and illustrate
 individual aspects of the library.
@@ -22,9 +22,6 @@ The examples, in reading order
 |                        | simple-optimizer      | Standard test functions and algorithms from the command line; main() in the short form |
 |                        | paraboloid-2d         | How a problem is specified (GParaboloidIndividual2D); main() in the long form |
 |                        | parameter-usage       | Geneva's parameter objects and the flat genome |
-|                        | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
-|                        | direct-sa             | Simulated annealing driven directly |
-|                        | direct-swarm          | A swarm algorithm driven directly |
 | 02-problems            | multi-criterion       | Several criteria and a Pareto front, as a module |
 |                        | function-minimizer    | A stripped-down GFunctionIndividual with options of its own, as a module |
 |                        | dependent-constraints | Constraints between parameters (x + y + z < C) |
@@ -41,6 +38,9 @@ The examples, in reading order
 |                        | loadable-gpu          | One loadable module with an individual and its GPU marshaller |
 | 06-modules             | loadable-individual   | A runtime-loadable optimization problem, run by geneva-optimize |
 |                        | loadable-oa           | A runtime-loadable optimization algorithm |
+| 07-without-goptimizer  | direct-ea             | An evolutionary algorithm driven directly, without GOptimizer |
+|                        | direct-sa             | Simulated annealing driven directly |
+|                        | direct-swarm          | A swarm algorithm driven directly |
 
 04-mpi is built only when the MPI consumer is (GEM_BUILD_WITH_MPI_CONSUMER),
 05-gpu only when the GPU consumer is; the GPU examples need a CUDA device to run
@@ -51,14 +51,14 @@ The two forms of main()
 
 Every example program's main() has one of two forms (the manual's chapter on GOptimizer
 explains them):
-o The short form: Gem::Geneva::runOptimization(argc, argv, {.produce = ...}). Geneva's
+o The short form: Gem::Geneva::runOptimization(argc, argv, {.optimize = ...}). Geneva's
   description is handed to courtier's launcher, which owns the command line, the consumer and
-  the role of the process; the producing function runs on the submitter only, with a
-  GOptimizer built for it. This is the form to use unless the program sets something on the launcher.
+  the role of the process; the optimization (a function taking the GOptimizer) runs on the
+  submitter only, with a GOptimizer built for it. This is the form to use unless the program sets something on the launcher.
   simple-optimizer shows it.
 o The long form: the program builds Geneva's description (GOptimizationDescription) and
-  courtier's launcher (Gem::Courtier::GLauncherT<GGenome>) in main() and hands the producing
-  function to launcher.run(description, {...}). It is needed when something is set on the
+  courtier's launcher (Gem::Courtier::GLauncherT<GGenome>) in main() and hands its steps
+  to launcher.run(description, {.produce = ...}). It is needed when something is set on the
   launcher before it runs -- a consumer chosen in code (external-evaluator), a module path,
   the item processor of a client (mpi-subclients). paraboloid-2d shows it next to
   simple-optimizer.
@@ -75,4 +75,4 @@ Compilation
 All the examples in this folder are compiled as part of the Geneva tree when it is
 configured with GEM_BUILD_EXAMPLES=TRUE; they use targets of the tree and cannot
 be built on their own. A project that builds against an installed Geneva starts
-from ../quickstart, whose README shows the steps.
+from ../project-template, whose README shows the steps.

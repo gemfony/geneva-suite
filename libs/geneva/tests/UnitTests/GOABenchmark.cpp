@@ -83,16 +83,15 @@ enum class BenchFn : int {
     ROSENBROCK = 2
 };
 
-} // namespace
+constexpr auto gem_enum_names(BenchFn) {
+    return std::to_array<std::pair<BenchFn, std::string_view>>(
+        {{BenchFn::SPHERE, "Sphere"},
+         {BenchFn::RASTRIGIN, "Rastrigin"},
+         {BenchFn::ROSENBROCK, "Rosenbrock"}}
+    );
+}
 
-namespace Gem::Common {
-template <>
-inline constexpr auto enum_names_v<BenchFn> = std::to_array<std::pair<BenchFn, std::string_view>>(
-    {{BenchFn::SPHERE, "Sphere"},
-     {BenchFn::RASTRIGIN, "Rastrigin"},
-     {BenchFn::ROSENBROCK, "Rosenbrock"}}
-);
-} /* namespace Gem::Common */
+} // namespace
 
 namespace {
 
@@ -155,9 +154,9 @@ public:
     }
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

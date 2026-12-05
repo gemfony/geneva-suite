@@ -47,9 +47,6 @@
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<
-            Gem::Geneva::Individuals::GNeuralNetworkIndividual>,
-        Gem::Geneva::Individuals::GNEURALNETWORKINDIVIDUALCONFIGFILE,
-        "GNeuralNetworkIndividual">();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<
+        Gem::Geneva::Individuals::GNeuralNetworkIndividual>>();
 }

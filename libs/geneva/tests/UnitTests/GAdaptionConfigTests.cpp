@@ -500,7 +500,7 @@ TEST_CASE(
     in_code.setMaxRetriesUntilValid(3);
 
     const auto from_file = rules.resolve(ind);
-    CHECK(*from_file == in_code);
+    CHECK(from_file == in_code);
     // The named form is the positional one
     OA::GAdaptionConfig named(ind);
     OA::GAdaptionConfig positional(ind);
@@ -526,12 +526,12 @@ TEST_CASE(
     CHECK_FALSE(named == OA::GAdaptionConfig(ind));
     // Not equal by accident: one number apart, the two differ
     in_code.groupDouble(2).gauss({.sigma = 0.2, .sigma_sigma = 0.3, .adaption_probability = 0.81});
-    CHECK_FALSE(*from_file == in_code);
+    CHECK_FALSE(from_file == in_code);
 
     // The empty file is the default an algorithm derives from the genome when it was given none
     CHECK(
-        *OA::GAdaptionRules(adaptionFile("empty.json", "{}")).resolve(ind) ==
-        *OA::defaultAdaptionConfig(ind)
+        OA::GAdaptionRules(adaptionFile("empty.json", "{}")).resolve(ind) ==
+        OA::defaultAdaptionConfig(ind)
     );
 }
 
@@ -679,7 +679,7 @@ TEST_CASE(
     in_code.groupDouble(2).gauss({.sigma = 0.3});
     in_code.forLabel("count").int32Gauss({.sigma = 0.4});
     in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
-    CHECK(*rules.resolve(ind) == in_code);
+    CHECK(rules.resolve(ind) == in_code);
 
     // One group is resolved from its value type and label alone, as one met later in a run would be
     CHECK(std::get<OA::BiGaussSettings>(rules.settingsFor("double", "position")).delta == 0.2);
@@ -702,7 +702,7 @@ TEST_CASE(
     expected.groupDouble(2).gauss({});
     expected.groupInt32(0).flip({.adaption_probability = 0.2});
     expected.groupBool(0).flip({});
-    CHECK(*flipped.resolve(ind) == expected);
+    CHECK(flipped.resolve(ind) == expected);
 }
 
 TEST_CASE(
@@ -717,7 +717,7 @@ TEST_CASE(
     OA::GAdaptionConfig in_code(ind);
     in_code.groupFloat(0).gauss({.sigma = 0.2, .max_sigma = 0.7});
     in_code.forLabel("fine").gauss({.sigma = 0.01, .max_sigma = 0.7});
-    CHECK(*rules.resolve(ind) == in_code);
+    CHECK(rules.resolve(ind) == in_code);
 }
 
 TEST_CASE(

@@ -108,7 +108,7 @@ public:
      * @throws gem_exception naming the file: a label the genome does not have, an adaptor or a key
      *         of a label's entry that does not fit a group carrying the label
      */
-    [[nodiscard]] std::shared_ptr<GAdaptionConfig> resolve(const Genome::GGenome &genome) const;
+    [[nodiscard]] GAdaptionConfig resolve(const Genome::GGenome &genome) const;
 
     /**
      * @brief The adaptor and its settings for one group, from its value type and label alone: the

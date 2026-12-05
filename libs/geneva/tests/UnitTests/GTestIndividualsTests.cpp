@@ -83,9 +83,9 @@ namespace {
 void runKernelsOnly(Individuals::GTestIndividual1 &ind) {
     auto const cfg = ind.testAdaptionConfig();
     Genome::GAuxiliaryStore scratch;
-    OA::seedAdaptionState(scratch, *cfg);
+    OA::seedAdaptionState(scratch, cfg);
     auto const gr_lease = Gem::Hap::randomLeasePool().acquire();
-    OA::runAdaptionKernels(ind, scratch, *cfg, *gr_lease);
+    OA::runAdaptionKernels(ind, scratch, cfg, *gr_lease);
 }
 
 /** @brief Makes sure an individual is processed. */

@@ -80,8 +80,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.userOptions = user_options,
-         .produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.user_options = user_options, .optimize = [&](GOptimizer &go) -> int {
              //---------------------------------------------------------------------
              // Read the delay-individual configuration for reference measurements ...
              auto const delay_config_ref =

@@ -363,7 +363,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
   the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
   well, its help shows the default by name and lists the names. A program's own enumeration in a
-  configuration file or on the command line needs a name table (`Gem::Common::enum_names_v`,
+  configuration file or on the command line needs a name table (`gem_enum_names()`, see
   `common/GCommonEnums.hpp`); without one it does not compile. Removed for it:
   `Gem::Common::serializationModeChoices()` (the generic `enumNameList<E>()` gives the names) and
   `Gem::Courtier::GPU::backendKindFromString()` (`GGPUConsumerConfig::backend` is a `BackendKind`).
@@ -394,7 +394,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   configured values are gone (`setMaxIteration()`, `setPopulationSizes()`, `setCheckpointBaseName()`,
   `setMaxTime()`, the parameter scan's `setParameterSpecs()` and `setNSimpleScans()` -- a simple
   scan is `parameter_options: "s(N)"` --, ...). A member is named after its former member, the key
-  is unchanged (`max_duration` is a `Gem::Common::GHmsDuration`, `cp_directory` a string). A struct's
+  is unchanged (`max_duration` is a `Gem::Common::GHmsDuration`, `cp_directory` a `std::filesystem::path`). A struct's
   `check()` refuses what does not fit and corrects nothing: a cooling timescale below 1, an L-BFGS
   memory of 0, no swarm neighborhood, fewer than two neighborhood members, which the setters raised,
   are refused now. It runs after the factory read the file and at the start of every run. A
@@ -499,8 +499,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `std::optional` member was an option of the command line only). An empty string is refused in a
   file and on the command line, with a message that names the key or the option; the help shows no
   default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
-  returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
-  `std::optional<std::string>` that acts whenever it is set; the
+  returns a `std::optional<std::filesystem::path>`; `GOptimizationAlgorithmSettings::termination_file` is a
+  `std::optional<std::filesystem::path>` that acts whenever it is set; the
   constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
   keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
   or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
@@ -550,7 +550,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   back into its range. A floating-point range may still end on the upper bound.
 - **A quality threshold and a termination file act when they are set** (no switch beside them):
   `quality_threshold` is a `std::optional<double>` (`null` in a file: no threshold) and
-  `termination_file` a `std::optional<std::string>`; the keys stand directly in an algorithm's file.
+  `termination_file` a `std::optional<std::filesystem::path>`; the keys stand directly in an algorithm's file.
   `has_quality_threshold`, `terminate_on_file_modification`, the groups `quality_termination` and
   `touched_termination` and the constant `DEFAULTQUALITYTHRESHOLD` are gone; a file that still names
   them is refused.
@@ -589,8 +589,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   is now, in the short form,
   ```cpp
   return Gem::Geneva::runOptimization(argc, argv, {
-      .userOptions = [&](Gem::Common::GParserBuilder &gpb) { /* gpb.registerCLParameter(...) */ },
-      .produce = [&](GOptimizer &go, const GOptimizationDescription &) { /* ... */
+      .user_options = [&](Gem::Common::GParserBuilder &gpb) { Gem::Common::registerCLSettings(gpb, options); },
+      .optimize = [&](GOptimizer &go) { /* ... */
     go.optimize();
     return 0; }});
   ```
@@ -602,7 +602,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     GOptimizer go(geneva); /* ... */
     return 0; }});`
   (the examples simple-optimizer and paraboloid-2d show the two forms, external-evaluator a choice
-  made on the launcher). The producing function runs on the submitter only; `prepare(role)` runs in
+  made on the launcher). The optimization (`optimize`, in the long form `produce`) runs on the submitter only; `prepare(role)` runs in
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
   `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
@@ -616,7 +616,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `addConfigurationOptions()` and `getNProducerThreads()`; `GOptimizer()` and
   `GOptimizer(const GOptimizationDescription &)` remain. The keys of `GOptimizer.json` are unchanged
   (`consumer` and `module_paths` are the launcher's, the others Geneva's). A program's own options register into
-  the launcher's `GParserBuilder` (`userOptions`), not into a `boost::program_options` group.
+  the launcher's `GParserBuilder` (`user_options`), not into a `boost::program_options` group.
 - **One consumer per process.** A process uses a single consumer held in a process-global
   `GConsumerRegistry`; an algorithm submits to it and gets back a fully-evaluated
   population, transport-agnostic. The former per-algorithm broker/executor injection —
@@ -1165,12 +1165,14 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   and its keys, the keys of configuration files and the command-line options of programs, and
   everything of the geneva library (`Gem::Geneva`).
 
-- **geneva's namespace aliases are `OA`, `Genome`, `Individuals` and `Benchmarks`** (were
-  `oa`, `gen`, `gind` and `gbm`), declared in `geneva/GNamespaceAliases.hpp` for
-  `Gem::Geneva::OptimizationAlgorithms`, `::Genome`, `::Individuals` and `::Benchmarks`:
-  `OA::GEvolutionaryAlgorithm`, `Genome::GGenomeBuilder`. The old names are gone; a program
-  that used them replaces them. Under `using namespace Gem::Geneva;` the alias `Genome` and
-  the namespace `Gem::Geneva::Genome` name the same namespace, so `Genome::` is not ambiguous.
+- **geneva's short namespace names are `OA`, `Genome`, `Individuals` and `Benchmarks`, inside
+  `Gem::Geneva`** (were the global aliases `oa`, `gen`, `gind` and `gbm`, then `OA`, `Genome`,
+  `Individuals` and `Benchmarks` in the global namespace): `Gem::Geneva::OA` is an alias of
+  `Gem::Geneva::OptimizationAlgorithms` (`geneva/GNamespaceAliases.hpp`), the other three are the
+  namespaces themselves. A program writes `using namespace Gem::Geneva;` (or aliases of its own)
+  and then `OA::GEvolutionaryAlgorithm`, `Genome::GGenomeBuilder`; Geneva declares nothing in the
+  global namespace, so a program may have a `Genome` or `Benchmarks` of its own there. The store
+  of the algorithms' factories, `oaFactoryStore()` and `GOAStore`, is `Gem::Geneva::` as well.
   The archive of `GMetaOptimizerIndividualT` tags its genome base `GGenome` (was `gen::GGenome`),
   as every other class tags a base by its bare name; a checkpoint written before does not load.
 
@@ -1182,9 +1184,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
   `GScanParInterface::getVarIndex()` replaces `getVarAddress()`.
 
-- **The genome-only marker is `using genome_only = void;`** (was
-  `using gemfony_flat_individual = void;`). A leaf individual whose state is its genome
-  declares it to opt into the generated empty member list; the meaning is unchanged.
+- **The genome-only marker is `static constexpr bool genome_only = true;`** (was
+  `using gemfony_flat_individual = void;`, then `using genome_only = void;`, which stays valid
+  during the beta). A leaf individual whose state is its genome declares it to opt into the
+  generated empty member list; the meaning is unchanged.
 
 - **The best-individual accessors hand out sole ownership** (source-breaking; the return type
   changed, the semantics did not — these accessors always returned a fresh clone). On every
@@ -1399,16 +1402,16 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 - **A custom optimization algorithm no longer has to override `actOnStalls_()`.** The
   hook now has an empty default on `GOptimizationAlgorithmBase`; override it only when
   the algorithm actually reacts to a stall (as the parent-child EA base does).
-- **Geneva's enums stream through one shared, opt-in operator template**
-  (`Gem::Common::numeric_enum_values_v` in `GCommonEnums.hpp`) instead of per-enum
-  hand-written `operator<<`/`operator>>` pairs. The textual form (the underlying
-  number) is unchanged, so configuration files and archives are unaffected; only code
-  that took the address of one of the old operator functions needs adjusting. A
-  user-defined enum opts into the same machinery by specializing `numeric_enum_values_v`
-  with the list of its values (`numeric_enum_range<FIRST, LAST>()` for a contiguous enum);
-  the reader fails on a number that is none of them.
-- **The names of an enum's values are written once, in a table next to the enum**
-  (`Gem::Common::enum_names_v` in `GCommonEnums.hpp`), and read by `enumName(value)` and
+- **Geneva's enums stream through one shared operator template** (`GCommonEnums.hpp`)
+  instead of per-enum hand-written `operator<<`/`operator>>` pairs. The textual form (the
+  underlying number) is unchanged, so configuration files and archives are unaffected; only
+  code that took the address of one of the old operator functions needs adjusting. Every enum
+  with a name table (below) streams this way; its values are those of the table, and the
+  reader fails on a number that is none of them. courtier's own `operator>>` for
+  `processingStatus`, which took any number, is gone.
+- **The names of an enum's values are written once, in a table next to the enum**: a
+  `constexpr` function `gem_enum_names(E)` in the enum's own namespace, found by
+  argument-dependent lookup (`GCommonEnums.hpp`), read by `enumName(value)` and
   `enumFromName<E>(text)`; the per-enum functions that spelled the names out again are gone.
   The printed names are unchanged. Removed: `Gem::Common::serModeToString()`,
   `Gem::Common::Record::to_string(columnType)`, courtier's `psToStr()`, `fkToStr()` and
@@ -1416,8 +1419,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   and the meta-optimizer's protected `getClearTextMOT()` -- call `Gem::Common::enumName()`
   instead. A number cast to an
   enum that is none of its values prints as `<invalid value N>`. A user-defined enum gets names
-  by specializing `enum_names_v` with its value/name pairs; where it also lists its values in
-  `numeric_enum_values_v`, a table that misses one does not compile. A test pins the names with
+  by a `gem_enum_names()` that returns its value/name pairs; a table that names a value or uses a
+  name twice does not compile. The table is the enum's value range: the separate value list
+  `Gem::Common::SERIALIZATIONMODES` is gone. A test pins the names with
   `Gem::Common::Testing::checkEnumNames<E>()` (`common/testing/GStandardTests.hpp`).
 - **dietrich: `project<I>()`/`projectX..W()` on a non-all-double collector is now a
   compile-time error** (it used to compile and throw at run time), and the projections
@@ -1815,7 +1819,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
   | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
   | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold`, a `std::optional<double>` (no value: no threshold) |
-  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file`, a `std::optional<std::string>` (no value: no file) |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file`, a `std::optional<std::filesystem::path>` (no value: no file) |
   | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
@@ -1939,8 +1943,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
-- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::addConstraint()`
-  takes a `const std::shared_ptr<...> &`; `GBaseScanParT`'s constructor takes `const
+- **geneva: parameters follow clang-tidy's value/reference rules.** `GBaseScanParT`'s constructor takes `const
   parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
   `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
   `GSwarmAlgorithm::pruneVelocity()` is `const`. The constructors `GLineFitIndividual(data_points)`
@@ -1948,7 +1951,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   unchanged, except an implicit conversion to one of the two now-explicit types (write the
   constructor call).
 - **Geneva's examples are ordered by topic.** `libs/geneva/examples/` holds `01-getting-started` to
-  `06-modules`, the example directories have names without numbers (`14_GCUDAWorker` is
+  `07-without-goptimizer` (the algorithms driven without GOptimizer, `direct-ea`, `direct-sa`,
+  `direct-swarm`), the example directories have names without numbers (`14_GCUDAWorker` is
   `05-gpu/cuda-worker`), and `libs/geneva/examples/README` maps them; program names are unchanged.
 
 - **One name per thing before the API is frozen** (source-breaking). Each old name has exactly one
@@ -1961,7 +1965,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
   | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `RANDOMDUPLICATIONSCHEME`, which it meant and which is the default now |
   | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
-  | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning `std::shared_ptr<GAdaptionConfig>` |
+  | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning a `GAdaptionConfig` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
   | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
   | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfResults(n)`, one way; a floating-point number does not compile |
@@ -2082,6 +2086,37 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | the factory hook `postProcess_(std::unique_ptr<prod_type> &)` | `configureProduct_(...)`, apart from the post-processor that runs after an evaluation (`registerPostProcessor()`); `GGenomeFactory`'s `pre_processor_` / `post_processor_` are private |
   | a settings struct's `static auto settings()` (its description; `settings()` of an algorithm or an individual is the values) | `static auto keys()` |
   | `GSettingT::registerFile()` / `registerCL()` / `merge()` / `serialize()`, `isEssential()` | private (the functions of `GSettings.hpp` reach them); `isSecondary()` |
+- **What the library copies is taken by reference; paths are paths** (source-breaking):
+
+  | Before | Now |
+  |---|---|
+  | `OA::makeAdaptionConfig(genome)`, `OA::defaultAdaptionConfig(genome)`, `GAdaptionRules::resolve(genome)` return `std::shared_ptr<GAdaptionConfig>` | they return a `GAdaptionConfig`; `cfg.groupDouble(0).gauss({...})` |
+  | `setAdaptionConfig(std::shared_ptr<GAdaptionConfig>)` (the object was copied when the run started; a null pointer cleared it) | `setAdaptionConfig(const GAdaptionConfig &)`, copied at the call; `setAdaptionRules(nullptr)` clears both |
+  | `OA::GStandaloneAdaptor(genome, std::shared_ptr<GAdaptionConfig>)` | `OA::GStandaloneAdaptor(genome, GAdaptionConfig)` (a copy) |
+  | `addConstraint(std::shared_ptr<GConstraint>)` of `GGenome`, `GProblemPolicy` and `GConstraintCombiner` (a null pointer threw) | `addConstraint(const GConstraint &)`, cloned: `p->addConstraint(GSphereConstraint(3.))` |
+  | `GGenomeFactory::registerPreProcessor()` / `registerPostProcessor()` with a `std::shared_ptr` (kept, and cloned into each product) | with a `const GSerializableFunctionObjectT<GGenome> &`, cloned at the call |
+  | an algorithm's `individual_cast<T>(pos)`, a `std::shared_ptr<T>` that owned nothing | `individualAs<T>(pos)`, a `const T &`, valid until the population changes |
+  | `GGenome::isGoodEnough()` not `const` | `const` |
+  | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **First contact: a problem's name is written once** (source-breaking where a name below is gone):
+
+  | Before | Now |
+  |---|---|
+  | `GIndividualFactoryT<MyProblem>("./config/MyProblem.json")` | `GIndividualFactoryT<MyProblem>()` reads `./config/<class_name>.json` (`Gem::Common::defaultConfigFile()`, as an algorithm's factory does); a path still names another file |
+  | `individualManifest<Factory, "./config/MyProblem.json", "MyProblem">()` | `individualManifest<Factory>()`: file and module name from the `class_name`; both may still be given |
+  | `GENEVA_DECLARE_INDIVIDUAL(... CONFIG ./config/<name>.json)` | `CONFIG` defaults to `./config/<name>.json` |
+  | `runOptimization(argc, argv, GOptimizationProgram{.configFile, .userOptions, .prepare, .produce = [](GOptimizer &, const GOptimizationDescription &) {...}})` | `runOptimization(argc, argv, OptimizationSteps{.config_file, .user_options, .prepare, .optimize = [](GOptimizer &go) {...}})`; `optimize` may also take the description as its second parameter |
+  | courtier: `GLauncherT<T>::Program{.userOptions, .prepare, .produce}` | `GLauncherT<T>::Steps{.user_options, .prepare, .produce}` |
+  | `gpb.registerCLParameter(...)` for a program's own options | a settings struct with `keys()` and `Gem::Common::registerCLSettings(gpb, options)`; `registerCLParameter` is the parser's internal entry. `setting(...).implicitValue(v)` works for a `std::optional` member too. The examples' short options are gone: `GDirectEA`/`GDirectSA` `-p`, `-s` (`--parallelization_mode`, `--server_mode`), `GDirectSwarm` `-c` (`--client`), `GConfigFileCreation` `-c`, `-o`, `-f` (`--creation_switcher`, `--use_operator`, `--file_name`) |
+  | `libs/geneva/quickstart/` (the downstream template; two things were called "quickstart") | `libs/geneva/project-template/`; `01-getting-started/quickstart` stays the first example |
+  | `examples/01-getting-started/direct-ea`, `direct-sa`, `direct-swarm` | `examples/07-without-goptimizer/` (an algorithm driven without GOptimizer) |
+  | the template's `GStarterIndividual(prod_id, start, lower, upper)` and `addContent()` | gone: the individual is made by its factory (`buildGenome()`, `applyConfig()`) |
+  | the marker `using genome_only = void;` | `static constexpr bool genome_only = true;` (the alias stays valid during the beta) |
+  | `GGenomeT::archiveTag()` public | private (the registration's call; the tag is the `class_name`) |
+  | CMake: `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <sources>)`; `GENEVA_DECLARE_INDIVIDUAL(... MODULE <glue.cpp>)`; the variables `GENEVA_INDIVIDUAL_TARGET`, `GENEVA_INDIVIDUAL_ABI_OPTIONS` | `GENEVA_DECLARE_INDIVIDUAL(<name> MODE load [SOURCES ...] GLUE <glue.cpp>)` only (`SOURCES` may be left out for `MODE load`); `_GENEVA_INDIVIDUAL_TARGET`, `_GENEVA_INDIVIDUAL_ABI_OPTIONS` are internal |
+  | side-effect-free queries without `[[nodiscard]]` (`GGenomeBuilder::build()`, `GFactoryT::get()`, an algorithm's `halted()`, ...) | `[[nodiscard]]`: a dropped result is a compiler warning |
+  | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
+  | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
 
 ## 8. Checkpointing
 

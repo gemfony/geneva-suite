@@ -1577,21 +1577,16 @@ enum class OneToFour : Gem::Common::ENUMBASETYPE {
     THREE = 3,
     FOUR = 4
 };
-} // namespace
 
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<OneToFour> =
-    numeric_enum_range<OneToFour::ONE, OneToFour::FOUR>();
-template <>
-inline constexpr auto enum_names_v<OneToFour> =
-    std::to_array<std::pair<OneToFour, std::string_view>>(
+constexpr auto gem_enum_names(OneToFour) {
+    return std::to_array<std::pair<OneToFour, std::string_view>>(
         {{OneToFour::ONE, "ONE"},
          {OneToFour::TWO, "TWO"},
          {OneToFour::THREE, "THREE"},
          {OneToFour::FOUR, "FOUR"}}
     );
-} /* namespace Gem::Common */
+}
+} // namespace
 
 TEST_CASE(
     "GParserBuilder: a value outside the range of its type is refused",

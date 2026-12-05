@@ -24,6 +24,8 @@ demonstrate and check the libraries, but do not show the full range of their use
 - **The libraries below Geneva on their own.** courtier distributes compute tasks, hap supplies random
   numbers, weft serializes objects, dietrich plots collected data, and common holds the shared
   foundation; each can be used without any optimization.
+- **Further fields, planned.** A platform for artificial neural networks and deep learning, built on the
+  same libraries, is planned as the next field of use; it is not part of the current release.
 - **Extension at run time.** Users add individuals, algorithms and consumers as modules loaded at
   start-up, on an equal footing with the shipped ones.
 - **Watching and recording a run.** Recorded data go to files that other tools read (CSV, JSON Lines,

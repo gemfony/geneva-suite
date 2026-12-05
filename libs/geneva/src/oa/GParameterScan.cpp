@@ -662,7 +662,7 @@ void GParameterScanSettings::check() const {
         static_cast<void>(Genome::GParameterPropertyParser(parameter_options));
     }
     Gem::Common::checkThat(
-        std::ranges::contains(Gem::Common::numeric_enum_values_v<ScanMode>, scan_mode),
+        std::ranges::contains(Gem::Common::Detail::enum_values_v<ScanMode>, scan_mode),
         "The parameter scan's scan_mode is ",
         Gem::Common::enumName(scan_mode),
         "; it is one of ",

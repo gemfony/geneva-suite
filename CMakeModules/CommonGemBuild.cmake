@@ -362,12 +362,12 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLinkClosure.cmake)
 
 ###############################################################################
 # Runtime-loadable / compiled-in individual packaging helpers
-# (GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL). The function bodies live in the shared,
+# (GENEVA_DECLARE_INDIVIDUAL). The function bodies live in the shared,
 # installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
 # that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
 # compile requirements of the geneva library target: here the in-tree one, in the installed
 # GenevaConfig.cmake Geneva::geneva.
-SET(GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
+SET(_GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
 # ABI-affecting compile options a loadable individual module MUST match: it links none of the Geneva
 # libraries, so it inherits none of their build flags and would otherwise pick up the consumer's toolchain
@@ -378,7 +378,7 @@ SET(GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 # of the consumer's own build type. (A sanitizer / _GLIBCXX_DEBUG build would be carried the same way, since
 # those flags are in the build-type flags too.)
 STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gi_bt_u)
-SEPARATE_ARGUMENTS(GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
+SEPARATE_ARGUMENTS(_GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
 	"${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gi_bt_u}}")
 
 INCLUDE(GenevaIndividualModule)

@@ -58,6 +58,13 @@ enum class maxMode : Gem::Common::ENUMBASETYPE {
     MAXIMIZE = 1
 };
 
+/** @brief The names of the directions of an optimization, as a configuration file holds them */
+constexpr auto gem_enum_names(maxMode) {
+    return std::to_array<std::pair<maxMode, std::string_view>>(
+        {{maxMode::MINIMIZE, "MINIMIZE"}, {maxMode::MAXIMIZE, "MAXIMIZE"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * The default number of individuals to be monitored by GFitnessMonitorT<>
@@ -90,6 +97,14 @@ enum class ActivityMode : Gem::Common::ENUMBASETYPE {
     ADAPTED = 1, ///< the parameters the algorithms adapt
     FIXED = 2    ///< the parameters fixed with GParameterHandle::fixed()
 };
+
+constexpr auto gem_enum_names(ActivityMode) {
+    return std::to_array<std::pair<ActivityMode, std::string_view>>(
+        {{ActivityMode::ALL, "ALL"},
+         {ActivityMode::ADAPTED, "ADAPTED"},
+         {ActivityMode::FIXED, "FIXED"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -279,6 +294,14 @@ enum class validityCheckCombinerPolicy : Gem::Common::ENUMBASETYPE {
     ADDINVALID = 1 // Adds all invalid checks or returns 0, if all checks are valid
 };
 
+/** @brief The names of the ways several violated constraints combine, as a configuration file holds them */
+constexpr auto gem_enum_names(validityCheckCombinerPolicy) {
+    return std::to_array<std::pair<validityCheckCombinerPolicy, std::string_view>>(
+        {{validityCheckCombinerPolicy::MULTIPLYINVALID, "MULTIPLYINVALID"},
+         {validityCheckCombinerPolicy::ADDINVALID, "ADDINVALID"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * Selection of policy for evaluation
@@ -293,6 +316,17 @@ enum class evaluationPolicy : Gem::Common::ENUMBASETYPE {
     USESIGMOID =
         2 // Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
 };
+
+/**
+ * @brief The names of the evaluation policies, as an individual's JSON report carries them
+ */
+constexpr auto gem_enum_names(evaluationPolicy) {
+    return std::to_array<std::pair<evaluationPolicy, std::string_view>>(
+        {{evaluationPolicy::USESIMPLEEVALUATION, "USESIMPLEEVALUATION"},
+         {evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},
+         {evaluationPolicy::USESIGMOID, "USESIGMOID"}}
+    );
+}
 
 // * Note that this might be accompanied by assistance from the optimization algorithm
 
@@ -309,6 +343,14 @@ enum class duplicationScheme : Gem::Common::ENUMBASETYPE {
     VALUEDUPLICATIONSCHEME = 2
 };
 
+/** @brief The names of the recombination methods, as a configuration file holds them */
+constexpr auto gem_enum_names(duplicationScheme) {
+    return std::to_array<std::pair<duplicationScheme, std::string_view>>(
+        {{duplicationScheme::RANDOMDUPLICATIONSCHEME, "RANDOMDUPLICATIONSCHEME"},
+         {duplicationScheme::VALUEDUPLICATIONSCHEME, "VALUEDUPLICATIONSCHEME"}}
+    );
+}
+
 /******************************************************************************/
 /**
  * When a monitor is called (GMonitorBase::observe_())
@@ -318,6 +360,12 @@ enum class InfoMode : Gem::Common::ENUMBASETYPE {
     ITERATION = 1, ///< after a reported iteration (setting report_interval)
     END = 2        ///< at the end of an algorithm
 };
+
+constexpr auto gem_enum_names(InfoMode) {
+    return std::to_array<std::pair<InfoMode, std::string_view>>(
+        {{InfoMode::INIT, "INIT"}, {InfoMode::ITERATION, "ITERATION"}, {InfoMode::END, "END"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -335,6 +383,19 @@ enum class sortingMode : Gem::Common::ENUMBASETYPE {
     MUPLUSNU_PARETO = 3,
     MUCOMMANU_PARETO = 4
 };
+
+/**
+ * @brief The names of the sorting modes, as a configuration file holds them
+ */
+constexpr auto gem_enum_names(sortingMode) {
+    return std::to_array<std::pair<sortingMode, std::string_view>>(
+        {{sortingMode::MUPLUSNU_SINGLEEVAL, "MUPLUSNU_SINGLEEVAL"},
+         {sortingMode::MUCOMMANU_SINGLEEVAL, "MUCOMMANU_SINGLEEVAL"},
+         {sortingMode::MUNU1PRETAIN_SINGLEEVAL, "MUNU1PRETAIN_SINGLEEVAL"},
+         {sortingMode::MUPLUSNU_PARETO, "MUPLUSNU_PARETO"},
+         {sortingMode::MUCOMMANU_PARETO, "MUCOMMANU_PARETO"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -367,6 +428,15 @@ enum class adaptionMode : Gem::Common::ENUMBASETYPE {
     NEVER = 2
 };
 
+/** @brief The names of the adaption modes, as an adaption file holds them */
+constexpr auto gem_enum_names(adaptionMode) {
+    return std::to_array<std::pair<adaptionMode, std::string_view>>(
+        {{adaptionMode::ALWAYS, "ALWAYS"},
+         {adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
+         {adaptionMode::NEVER, "NEVER"}}
+    );
+}
+
 /******************************************************************************/
 
 constexpr double DEFAULTCPERSONAL = 1.49; ///< Default multiplier for personal distances (swarm)
@@ -391,6 +461,14 @@ enum class updateRule : Gem::Common::ENUMBASETYPE {
     SWARM_UPDATERULE_CLASSIC = 1
 };
 
+/** @brief The names of the swarm update rules, as a configuration file holds them */
+constexpr auto gem_enum_names(updateRule) {
+    return std::to_array<std::pair<updateRule, std::string_view>>(
+        {{updateRule::SWARM_UPDATERULE_LINEAR, "SWARM_UPDATERULE_LINEAR"},
+         {updateRule::SWARM_UPDATERULE_CLASSIC, "SWARM_UPDATERULE_CLASSIC"}}
+    );
+}
+
 /******************************************************************************/
 
 const updateRule DEFAULTUPDATERULE =
@@ -398,118 +476,12 @@ const updateRule DEFAULTUPDATERULE =
 
 /******************************************************************************/
 
-// Re-export the shared numeric enum stream operators (see numeric_enum_values_v in
-// GCommonEnums.hpp) into Gem::Geneva, so that argument-dependent lookup finds
-// them for the optimization enums above (and for enums of individuals living in
-// this namespace). The opt-in marker specializations follow the namespace end.
+// Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
+// Gem::Geneva, so that argument-dependent lookup finds them for the optimization
+// enums above (and for enums of individuals living in this namespace).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
 
 } /* namespace Gem::Geneva */
-
-/******************************************************************************/
-// All optimization enums stream as their underlying numeric value through the
-// shared machinery in GCommonEnums.hpp.
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::maxMode> =
-    numeric_enum_range<Gem::Geneva::maxMode::MINIMIZE, Gem::Geneva::maxMode::MAXIMIZE>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::ActivityMode> =
-    numeric_enum_range<Gem::Geneva::ActivityMode::ALL, Gem::Geneva::ActivityMode::FIXED>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::validityCheckCombinerPolicy> =
-    numeric_enum_range<
-        Gem::Geneva::validityCheckCombinerPolicy::MULTIPLYINVALID,
-        Gem::Geneva::validityCheckCombinerPolicy::ADDINVALID>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::evaluationPolicy> = numeric_enum_range<
-    Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION,
-    Gem::Geneva::evaluationPolicy::USESIGMOID>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::duplicationScheme> = numeric_enum_range<
-    Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME,
-    Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::InfoMode> =
-    numeric_enum_range<Gem::Geneva::InfoMode::INIT, Gem::Geneva::InfoMode::END>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::sortingMode> = numeric_enum_range<
-    Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL,
-    Gem::Geneva::sortingMode::MUCOMMANU_PARETO>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::updateRule> = numeric_enum_range<
-    Gem::Geneva::updateRule::SWARM_UPDATERULE_LINEAR,
-    Gem::Geneva::updateRule::SWARM_UPDATERULE_CLASSIC>();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::adaptionMode> =
-    numeric_enum_range<Gem::Geneva::adaptionMode::ALWAYS, Gem::Geneva::adaptionMode::NEVER>();
-
-/** @brief The names of the adaption modes, as an adaption file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::adaptionMode> =
-    std::to_array<std::pair<Gem::Geneva::adaptionMode, std::string_view>>(
-        {{Gem::Geneva::adaptionMode::ALWAYS, "ALWAYS"},
-         {Gem::Geneva::adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
-         {Gem::Geneva::adaptionMode::NEVER, "NEVER"}}
-    );
-
-/**
- * @brief The names of the evaluation policies, as an individual's JSON report carries them (see
- * enum_names_v in GCommonEnums.hpp)
- */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::evaluationPolicy> =
-    std::to_array<std::pair<Gem::Geneva::evaluationPolicy, std::string_view>>(
-        {{Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION, "USESIMPLEEVALUATION"},
-         {Gem::Geneva::evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},
-         {Gem::Geneva::evaluationPolicy::USESIGMOID, "USESIGMOID"}}
-    );
-
-/** @brief The names of the ways several violated constraints combine, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::validityCheckCombinerPolicy> =
-    std::to_array<std::pair<Gem::Geneva::validityCheckCombinerPolicy, std::string_view>>(
-        {{Gem::Geneva::validityCheckCombinerPolicy::MULTIPLYINVALID, "MULTIPLYINVALID"},
-         {Gem::Geneva::validityCheckCombinerPolicy::ADDINVALID, "ADDINVALID"}}
-    );
-
-/** @brief The names of the directions of an optimization, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::maxMode> =
-    std::to_array<std::pair<Gem::Geneva::maxMode, std::string_view>>(
-        {{Gem::Geneva::maxMode::MINIMIZE, "MINIMIZE"}, {Gem::Geneva::maxMode::MAXIMIZE, "MAXIMIZE"}}
-    );
-
-/** @brief The names of the recombination methods, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::duplicationScheme> =
-    std::to_array<std::pair<Gem::Geneva::duplicationScheme, std::string_view>>(
-        {{Gem::Geneva::duplicationScheme::RANDOMDUPLICATIONSCHEME, "RANDOMDUPLICATIONSCHEME"},
-         {Gem::Geneva::duplicationScheme::VALUEDUPLICATIONSCHEME, "VALUEDUPLICATIONSCHEME"}}
-    );
-
-/** @brief The names of the swarm update rules, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::updateRule> =
-    std::to_array<std::pair<Gem::Geneva::updateRule, std::string_view>>(
-        {{Gem::Geneva::updateRule::SWARM_UPDATERULE_LINEAR, "SWARM_UPDATERULE_LINEAR"},
-         {Gem::Geneva::updateRule::SWARM_UPDATERULE_CLASSIC, "SWARM_UPDATERULE_CLASSIC"}}
-    );
-
-/**
- * @brief The names of the sorting modes, as a configuration file holds them (see enum_names_v in
- * GCommonEnums.hpp)
- */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::sortingMode> =
-    std::to_array<std::pair<Gem::Geneva::sortingMode, std::string_view>>(
-        {{Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL, "MUPLUSNU_SINGLEEVAL"},
-         {Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL, "MUCOMMANU_SINGLEEVAL"},
-         {Gem::Geneva::sortingMode::MUNU1PRETAIN_SINGLEEVAL, "MUNU1PRETAIN_SINGLEEVAL"},
-         {Gem::Geneva::sortingMode::MUPLUSNU_PARETO, "MUPLUSNU_PARETO"},
-         {Gem::Geneva::sortingMode::MUCOMMANU_PARETO, "MUCOMMANU_PARETO"}}
-    );
-} /* namespace Gem::Common */

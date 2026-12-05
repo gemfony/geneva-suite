@@ -81,12 +81,12 @@ TEST_CASE(
     ConstraintPoint point;
     CHECK(point.checkConstraints() == 0.); // no constraint: valid
 
-    point.addConstraint(std::make_shared<GSphereConstraint>(2.5)); // (5 / 2.5)^2 = 4
-    point.addConstraint(std::make_shared<GSphereConstraint>(10.)); // holds
+    point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
+    point.addConstraint(GSphereConstraint(10.)); // holds
     CHECK(point.checkConstraints() == 4.);
 
-    point.addConstraint(std::make_shared<GDoubleSumConstraint>(3.5)); // 7 / 3.5 = 2
-    CHECK(point.checkConstraints() == 8.); // MULTIPLYINVALID, the default
+    point.addConstraint(GDoubleSumConstraint(3.5)); // 7 / 3.5 = 2
+    CHECK(point.checkConstraints() == 8.);          // MULTIPLYINVALID, the default
     point.settings().constraint_combiner_policy = validityCheckCombinerPolicy::ADDINVALID;
     CHECK(point.checkConstraints() == 6.);
 
@@ -96,14 +96,17 @@ TEST_CASE(
 
 TEST_CASE("a constraint combiner combines its group by a policy of its own", "[constraint]") {
     ConstraintPoint point;
-    auto const combiner = std::make_shared<Genome::GConstraintCombiner>();
-    combiner->addConstraint(std::make_shared<GSphereConstraint>(2.5));
-    combiner->addConstraint(std::make_shared<GDoubleSumConstraint>(3.5));
-    combiner->setCombinerPolicy(validityCheckCombinerPolicy::ADDINVALID);
+    Genome::GConstraintCombiner combiner;
+    combiner.addConstraint(GSphereConstraint(2.5));
+    combiner.addConstraint(GDoubleSumConstraint(3.5));
+    combiner.setCombinerPolicy(validityCheckCombinerPolicy::ADDINVALID);
     point.addConstraint(combiner); // the individual's own policy stays MULTIPLYINVALID
     CHECK(point.checkConstraints() == 6.);
-    CHECK_THROWS(combiner->addConstraint(nullptr));
-    CHECK_THROWS(point.addConstraint(nullptr));
+
+    // The individual holds a copy: a later change of the given combiner does not reach it
+    combiner.addConstraint(GSphereConstraint(1.));
+    combiner.setCombinerPolicy(validityCheckCombinerPolicy::MULTIPLYINVALID);
+    CHECK(point.checkConstraints() == 6.);
 }
 
 /******************************************************************************/
@@ -118,8 +121,8 @@ TEST_CASE(
 ) {
     Genome::GConstraintCombiner original;
     original.setCombinerPolicy(validityCheckCombinerPolicy::ADDINVALID); // non-default
-    original.addConstraint(std::make_shared<GSphereConstraint>(2.5));
-    original.addConstraint(std::make_shared<GDoubleSumConstraint>(1.25));
+    original.addConstraint(GSphereConstraint(2.5));
+    original.addConstraint(GDoubleSumConstraint(1.25));
 
     for(auto const mode :
         {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
@@ -145,7 +148,7 @@ TEST_CASE(
 ) {
     ConstraintPoint point;
     point.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION;
-    point.addConstraint(std::make_shared<GSphereConstraint>(2.5)); // (5 / 2.5)^2 = 4
+    point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
     point.process();
     CHECK(point.validityLevel() == 4.);
     CHECK_FALSE(point.isFeasible());

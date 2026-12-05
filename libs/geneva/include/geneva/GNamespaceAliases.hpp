@@ -31,20 +31,16 @@
 
 /**
  * @file
- * Geneva's namespace aliases: `OA` for the optimization algorithms, `Genome` for the genome,
- * `Individuals` for the individuals and `Benchmarks` for the benchmarks. Every Geneva header that
- * uses one of them includes this file, and so does the root of the genome classes
- * (genome/GGenome.hpp). A header provides the aliases if it includes one of these, directly or
- * through another header -- GOptimizer.hpp and the headers of the individuals' and the algorithms'
- * classes do. Not every Geneva header does (genome/GGenomeBuilder.hpp, GOptimizationEnums.hpp
- * and oa/GLineSearch.hpp, for example): a program that uses an alias and includes only such
- * headers includes this file itself. The target namespaces are only declared here, which adds
- * no dependency.
- * (The namespace Gem::Geneva::Interface has no alias; it is named in full.)
+ * Geneva's short namespace names: the alias `Gem::Geneva::OA` for the optimization algorithms, and
+ * the namespaces `Gem::Geneva::Genome`, `Gem::Geneva::Individuals` and `Gem::Geneva::Benchmarks`.
+ * Code inside `Gem::Geneva` reaches all four unqualified; a program writes
+ * `using namespace Gem::Geneva;` (or an alias of its own) and then names `OA::`, `Genome::`,
+ * `Individuals::` and `Benchmarks::` the same way. Nothing is declared in the global namespace, so
+ * a program is free to have a `Genome` or `Benchmarks` of its own there.
  *
- * The aliases are Geneva's alone: the lower libraries of the collection (weft, common, hap,
- * dietrich, courtier) neither declare nor use them, so a program built on those alone is free
- * to use these names for itself.
+ * Every Geneva header that uses the alias includes this file, and so does the root of the genome
+ * classes (genome/GGenome.hpp). The target namespaces are only declared here, which adds no
+ * dependency. (The namespace Gem::Geneva::Interface has no alias; it is named in full.)
  */
 
 namespace Gem::Geneva::OptimizationAlgorithms {}
@@ -52,7 +48,6 @@ namespace Gem::Geneva::Genome {}
 namespace Gem::Geneva::Individuals {}
 namespace Gem::Geneva::Benchmarks {}
 
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
-namespace Genome = Gem::Geneva::Genome;
-namespace Individuals = Gem::Geneva::Individuals;
-namespace Benchmarks = Gem::Geneva::Benchmarks;
+namespace Gem::Geneva {
+namespace OA = OptimizationAlgorithms;
+} /* namespace Gem::Geneva */

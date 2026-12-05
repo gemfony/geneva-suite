@@ -76,6 +76,20 @@ enum class gradientMethod : std::uint8_t {
 // NOLINTEND(readability-identifier-naming)
 
 /**
+ * @brief The names of the search-direction rules, as a configuration file holds them
+ */
+constexpr auto gem_enum_names(gradientMethod) {
+    return std::to_array<std::pair<gradientMethod, std::string_view>>(
+        {{gradientMethod::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
+         {gradientMethod::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
+         {gradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
+         {gradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
+         {gradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
+         {gradientMethod::LBFGS, "LBFGS"}}
+    );
+}
+
+/**
  * Selects whether (and how thoroughly) a MINUIT-style parameter-error estimate is computed at the
  * minimum once the descent has converged. Opt-in (off by default).
  */
@@ -89,51 +103,15 @@ enum class errorEstimationMode : std::uint8_t {
         3 ///< MINOS asymmetric errors: profiled (re-minimised) UP-contour bounds, low dimension only
 };
 
-// Numeric streaming opt-in for the two enums above; must precede their first
-// streaming use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Gem::Geneva::OptimizationAlgorithms */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms::gradientMethod> =
-    numeric_enum_range<
-        Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_PR_PLUS,
-        Gem::Geneva::OptimizationAlgorithms::gradientMethod::LBFGS>();
-template <>
-inline constexpr auto
-    numeric_enum_values_v<Gem::Geneva::OptimizationAlgorithms::errorEstimationMode> =
-        numeric_enum_range<
-            Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::NONE,
-            Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::MINOS>();
-
-/**
- * @brief The names of the search-direction rules, as a configuration file holds them (see
- * enum_names_v in GCommonEnums.hpp)
- */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::gradientMethod> =
-    std::to_array<std::pair<Gem::Geneva::OptimizationAlgorithms::gradientMethod, std::string_view>>(
-        {{Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_PR_PLUS,
-          "CONJUGATE_PR_PLUS"},
-         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::STEEPEST_DESCENT,
-          "STEEPEST_DESCENT"},
-         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
-         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
-         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
-         {Gem::Geneva::OptimizationAlgorithms::gradientMethod::LBFGS, "LBFGS"}}
-    );
-
 /** @brief The names of the error-estimation modes, as a configuration file holds them */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::OptimizationAlgorithms::errorEstimationMode> =
-    std::to_array<
-        std::pair<Gem::Geneva::OptimizationAlgorithms::errorEstimationMode, std::string_view>>(
-        {{Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::NONE, "NONE"},
-         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::DIAGONAL, "DIAGONAL"},
-         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::FULL, "FULL"},
-         {Gem::Geneva::OptimizationAlgorithms::errorEstimationMode::MINOS, "MINOS"}}
+constexpr auto gem_enum_names(errorEstimationMode) {
+    return std::to_array<std::pair<errorEstimationMode, std::string_view>>(
+        {{errorEstimationMode::NONE, "NONE"},
+         {errorEstimationMode::DIAGONAL, "DIAGONAL"},
+         {errorEstimationMode::FULL, "FULL"},
+         {errorEstimationMode::MINOS, "MINOS"}}
     );
-} /* namespace Gem::Common */
-namespace Gem::Geneva::OptimizationAlgorithms {
+}
 
 // The operator re-export for Gem::Geneva::OptimizationAlgorithms lives in
 // GOptimizationAlgorithmBase.hpp (included above).

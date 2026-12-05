@@ -54,7 +54,7 @@
 class MyProblem : public Gem::Geneva::Genome::GGenomeT<MyProblem> {
 public:
     /** @brief No data members beyond the genome */
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     /** @brief The class name, also its archive tag */
     static constexpr std::string_view class_name = "MyProblem";
 

@@ -301,7 +301,7 @@ int main(int argc, char **argv) {
     // factory's) from code defaults, then exit without running the benchmark.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Individuals::GFunctionIndividualFactory(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE).get();
+        (void)Individuals::GFunctionIndividualFactory().get();
         Gem::Common::finishConfigEmission();
         return 0;
     }
@@ -361,7 +361,7 @@ int main(int argc, char **argv) {
     //***************************************************************************
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    Individuals::GFunctionIndividualFactory gfi(Individuals::GFUNCTIONINDIVIDUALCONFIGFILE);
+    Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
     std::vector<std::shared_ptr<Genome::GGenome>> parent_individuals;
@@ -417,8 +417,8 @@ int main(int argc, char **argv) {
     // shared genome geometry), not of the genome layout. Hand it to the population.
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parent_individuals[0]);
-        auto const cfg = OA::makeAdaptionConfig(flat0);
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(flat0);
+        cfg.groupDouble(0).gauss(
             {.sigma = sigma,
              .sigma_sigma = sigma_sigma,
              .min_sigma = min_sigma,

@@ -29,6 +29,8 @@
 
 #include "geneva/oa/GAdaption.hpp"
 
+#include <utility>
+
 #include "GAdaptionConfigInternals.hpp"
 
 /******************************************************************************/
@@ -44,11 +46,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @param ind The individual whose genome the configuration describes
  * @param cfg The configuration
  */
-GStandaloneAdaptor::GStandaloneAdaptor(
-    const Genome::GGenome &ind,
-    const std::shared_ptr<GAdaptionConfig> &cfg
-)
-  : cfg_(*cfg) {
+GStandaloneAdaptor::GStandaloneAdaptor(const Genome::GGenome &ind, GAdaptionConfig cfg)
+  : cfg_(std::move(cfg)) {
     cfg_.checkConsistency(ind);
     checkActiveGroupsHaveAdaptors(cfg_, "GStandaloneAdaptor");
     resolveAutomaticRates(cfg_);

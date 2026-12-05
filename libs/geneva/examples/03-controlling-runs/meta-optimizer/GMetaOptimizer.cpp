@@ -38,6 +38,8 @@
 
 // Geneva header files go here
 #include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GSettings.hpp"
 #include "geneva/GOptimizer.hpp"
 
 // The individuals that should be optimized: the umbrellas of the in-process and of the process mode
@@ -65,19 +67,19 @@ using namespace Gem::Geneva;
  * @param sample A meta genome
  * @return The adaption configuration
  */
-std::shared_ptr<OA::GAdaptionConfig> metaAdaptionConfig(const Genome::GGenome &sample) {
+OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
-    const std::int32_t n_parents = cfg->labelId(OA::ea_tunable::n_parents);
-    for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-        if(n_parents >= 0 and cfg->int32Groups()[i].label_id == n_parents) {
-            cfg->groupInt32(i).flip({.adaption_probability = 1.});
+    const std::int32_t n_parents = cfg.labelId(OA::ea_tunable::n_parents);
+    for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
+        if(n_parents >= 0 and cfg.int32Groups()[i].label_id == n_parents) {
+            cfg.groupInt32(i).flip({.adaption_probability = 1.});
         }
         else {
-            cfg->groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
+            cfg.groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
         }
     }
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss({.max_sigma = 0.5});
+    for(std::size_t i = 0; i < cfg.doubleGroups().size(); ++i) {
+        cfg.groupDouble(i).gauss({.max_sigma = 0.5});
     }
     return cfg;
 }
@@ -133,9 +135,7 @@ int optimize(GOptimizer &go) {
     //---------------------------------------------------------------------------
     // Create a factory for GFunctionIndividual objects and perform
     // any necessary initial work.
-    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    auto const gfi_ptr = std::make_shared<Individuals::GFunctionIndividualFactory>();
 
     // Create a factory for GMetaOptimizerIndividual objects and perform
     // any necessary initial work.
@@ -160,7 +160,7 @@ int optimize(GOptimizer &go) {
     // actually runs (not during a config refresh), so materialize them directly here -- the sub-problem
     // individual config and the (sub-)evolutionary-algorithm config the umbrella individuals run.
     if(Gem::Common::GParserBuilder::updateInPlace()) {
-        gfi_ptr->get();
+        (void)gfi_ptr->get();
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(
             Individuals::GMETAOPT_DEF_SUBEACONFIG
         )
@@ -204,27 +204,33 @@ int optimize(GOptimizer &go) {
 
 /******************************************************************************/
 
+/** The program's own options, in the launcher's command line and help text */
+struct ProgramOptions {
+    bool tune_program = false; ///< --tune_program
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        return std::make_tuple(
+            Gem::Common::setting(
+                "tune_program",
+                &ProgramOptions::tune_program,
+                "Tune a finished program, which config/GMetaOptimizerTuning.json names, "
+                "instead of an EA in this process"
+            )
+        );
+    }
+};
+
 int main(int argc, char **argv) {
-    bool tune_program = false;
+    ProgramOptions options;
     return runOptimization(
         argc,
         argv,
-        {.userOptions =
-             [&tune_program](Gem::Common::GParserBuilder &gpb) {
-                 gpb.registerCLParameter<bool>(
-                     "tune_program",
-                     tune_program,
-                     false,
-                     "Tune a finished program, which config/GMetaOptimizerTuning.json names, "
-                     "instead "
-                     "of an EA in this process",
-                     Gem::Common::GCL_IMPLICIT_ALLOWED,
-                     true
-                 );
-             },
-         .produce =
-             [&tune_program](GOptimizer &go, const auto &) {
-                 return tune_program ? optimizeProgram(go) : optimize(go);
-             }}
+        {.user_options = [&options](
+                             Gem::Common::GParserBuilder &gpb
+                         ) { Gem::Common::registerCLSettings(gpb, options); },
+         .optimize = [&options](
+                         GOptimizer &go
+                     ) { return options.tune_program ? optimizeProgram(go) : optimize(go); }}
     );
 }

@@ -143,14 +143,10 @@ GConstraintCombiner &GConstraintCombiner::operator=(const GConstraintCombiner &c
 
 /******************************************************************************/
 /**
- * @brief Adds a constraint to the group; it is cloned. A null pointer throws.
+ * @brief Adds a constraint to the group; it is cloned.
  */
-void GConstraintCombiner::addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
-    Gem::Common::checkThat(
-        c_ptr != nullptr,
-        "GConstraintCombiner::addConstraint(): got no constraint"
-    );
-    constraints_.push_back(c_ptr->clone());
+void GConstraintCombiner::addConstraint(const GConstraint &constraint) {
+    constraints_.push_back(constraint.clone());
 }
 
 /******************************************************************************/

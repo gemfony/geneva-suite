@@ -62,9 +62,7 @@ int main(int argc, char **argv) {
 
         // Create a factory for GExternalEvaluatorIndividual objects and perform
         // any necessary initial work.
-        auto const geei_ptr = std::make_shared<Individuals::GExternalEvaluatorIndividualFactory>(
-            Individuals::GEXTERNALEVALUATORINDIVIDUALCONFIGFILE
-        );
+        auto const geei_ptr = std::make_shared<Individuals::GExternalEvaluatorIndividualFactory>();
 
         // Add a content creator so GOptimizer can generate its own individuals, if necessary. How the
         // adapting algorithms (EA / SA) change the active variables is given with the algorithm,

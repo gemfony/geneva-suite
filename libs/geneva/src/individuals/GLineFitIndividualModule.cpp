@@ -55,7 +55,5 @@
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::Individuals::GLineFitIndividual>,
-        "./config/GLineFitIndividual.json",
-        "GLineFitIndividual">();
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::Individuals::GLineFitIndividual>>();
 }

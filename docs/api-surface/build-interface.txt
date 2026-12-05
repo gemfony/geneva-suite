@@ -2,12 +2,9 @@ GemConfigMaterialization.cmake: GEM_MATERIALIZE_CONFIGS(2 arguments, more)
 GemProgramStamp.cmake: GEM_STAMP_PROGRAM(1 arguments) IDENTITY
 GenevaConfig.cmake: package Geneva
 GenevaConfig.cmake: variable GENEVA_GPU
-GenevaConfig.cmake: variable GENEVA_INDIVIDUAL_ABI_OPTIONS
-GenevaConfig.cmake: variable GENEVA_INDIVIDUAL_TARGET
 GenevaConfig.cmake: variable GENEVA_LIBRARIES
 GenevaConfig.cmake: variable GENEVA_MPI
-GenevaIndividualModule.cmake: GENEVA_ADD_INDIVIDUAL_MODULE(1 arguments, more)
-GenevaIndividualModule.cmake: GENEVA_DECLARE_INDIVIDUAL(1 arguments) CONFIG MODE MODULE SOURCES
+GenevaIndividualModule.cmake: GENEVA_DECLARE_INDIVIDUAL(1 arguments) CONFIG GLUE MODE SOURCES
 GenevaTargets.cmake: Geneva::common shared
 GenevaTargets.cmake: Geneva::courtier shared
 GenevaTargets.cmake: Geneva::courtier-mpi shared

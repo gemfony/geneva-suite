@@ -141,14 +141,27 @@ enum class DistType : Gem::Common::ENUMBASETYPE {
 };
 
 /************************************************************************************************/
-// DistType streams as its underlying numeric value through the shared machinery
-// in GCommonEnums.hpp; the using-declaration makes its operator<< reachable for
-// this global-namespace enum (argument-dependent lookup searches the global namespace).
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<DistType> =
-    numeric_enum_range<DistType::GAUSSIAN, DistType::EXPGAUSS16>();
-} // namespace Gem::Common
+// DistType streams as its underlying numeric value through the shared machinery in
+// GCommonEnums.hpp, which takes its values from the name table; the using-declaration makes its
+// operator<< reachable for this global-namespace enum (argument-dependent lookup searches the
+// global namespace).
+constexpr auto gem_enum_names(DistType) {
+    return std::to_array<std::pair<DistType, std::string_view>>(
+        {{DistType::GAUSSIAN, "GAUSSIAN"},
+         {DistType::DOUBLEGAUSSIAN, "DOUBLEGAUSSIAN"},
+         {DistType::EVEN, "EVEN"},
+         {DistType::EVENWITHBOUNDARIES, "EVENWITHBOUNDARIES"},
+         {DistType::DISCRETE, "DISCRETE"},
+         {DistType::DISCRETEBOUND, "DISCRETEBOUND"},
+         {DistType::BITPROB, "BITPROB"},
+         {DistType::BITSIMPLE, "BITSIMPLE"},
+         {DistType::EXPGAUSS01, "EXPGAUSS01"},
+         {DistType::EXPGAUSS02, "EXPGAUSS02"},
+         {DistType::EXPGAUSS04, "EXPGAUSS04"},
+         {DistType::EXPGAUSS08, "EXPGAUSS08"},
+         {DistType::EXPGAUSS16, "EXPGAUSS16"}}
+    );
+}
 // The operator is found from inside g_error_streamer's template, which the check does not count as a use
 using Gem::Common::operator<<; // NOLINT(misc-unused-using-decls)
 

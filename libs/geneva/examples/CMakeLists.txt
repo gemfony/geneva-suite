@@ -106,6 +106,7 @@ IF(GEM_GPU_CONSUMER_ENABLED)
 ENDIF()
 
 ADD_SUBDIRECTORY( 06-modules )
+ADD_SUBDIRECTORY( 07-without-goptimizer )
 
 # ---------------------------------------------------------------------------------------------------
 # config-reference: (re)generate the single, version-controlled configuration REFERENCE tree in

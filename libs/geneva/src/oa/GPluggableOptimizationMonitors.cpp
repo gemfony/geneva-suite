@@ -488,14 +488,14 @@ void GAllSolutionsMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
     using Gem::Common::Record::columnType;
     std::vector<Gem::Common::Record::GColumn> columns;
     columns.push_back({.name = "individual", .type = columnType::UNSIGNED});
-    auto const first = algorithm.individual_cast<Genome::GGenome>(0);
+    auto const &first = algorithm.individualAs<Genome::GGenome>(0);
     std::size_t k = 0;
     // The values are read as recordPopulation_() reads them, so the columns are theirs
     auto const add = [&columns, &k, &first]<typename T>(std::type_identity<T>, columnType type) {
-        if(first->template countParameters<T>() == 0) {
+        if(first.template countParameters<T>() == 0) {
             return; // the genome has no parameters of this type
         }
-        auto const values = first->template parameterValues<T>();
+        auto const values = first.template parameterValues<T>();
         for(std::size_t i = 0; i < values.size(); ++i, ++k) {
             columns.push_back({.name = "var" + Gem::Common::to_string(k), .type = type});
         }
@@ -506,7 +506,7 @@ void GAllSolutionsMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         add(std::type_identity<std::int32_t>{}, columnType::INTEGER);
         add(std::type_identity<bool>{}, columnType::BOOLEAN);
     }
-    for(std::size_t i = 0; i < first->numberOfResults(); ++i) {
+    for(std::size_t i = 0; i < first.numberOfResults(); ++i) {
         columns.push_back(
             {.name = "fitness_" + Gem::Common::to_string(i), .type = columnType::FLOATING}
         );
@@ -527,21 +527,20 @@ void GAllSolutionsMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
  */
 void GAllSolutionsMonitor::recordPopulation_(OA::GOptimizationAlgorithmBase const &algorithm) {
     for(std::size_t pos = 0; pos < algorithm.size(); pos++) {
-        std::shared_ptr<Genome::GGenome> const ind =
-            algorithm.individual_cast<Genome::GGenome>(pos);
+        auto const &ind = algorithm.individualAs<Genome::GGenome>(pos);
 
         // Note that isGoodEnough may throw if it acts on an individual that was not evaluated
-        if(fitness_thresholds_ && not ind->isGoodEnough(*fitness_thresholds_)) {
+        if(fitness_thresholds_ && not ind.isGoodEnough(*fitness_thresholds_)) {
             continue;
         }
 
         Gem::Common::Record::GRow row = stream_.row(algorithm);
         row.emplace_back(static_cast<std::uint64_t>(pos));
         auto const add = [&row, &ind]<typename T>(std::type_identity<T>) {
-            if(ind->template countParameters<T>() == 0) {
+            if(ind.template countParameters<T>() == 0) {
                 return; // the genome has no parameters of this type
             }
-            auto const values = ind->template parameterValues<T>();
+            auto const values = ind.template parameterValues<T>();
             for(T const value : values) {
                 if constexpr(std::is_same_v<T, bool>) {
                     row.emplace_back(value);
@@ -560,19 +559,17 @@ void GAllSolutionsMonitor::recordPopulation_(OA::GOptimizationAlgorithmBase cons
             add(std::type_identity<std::int32_t>{});
             add(std::type_identity<bool>{});
         }
-        const bool processed = ind->is_processed();
-        for(std::size_t i = 0; i < ind->numberOfResults(); ++i) {
+        const bool processed = ind.is_processed();
+        for(std::size_t i = 0; i < ind.numberOfResults(); ++i) {
             if(not processed) {
                 row.emplace_back(std::numeric_limits<double>::quiet_NaN());
             }
             else {
-                row.emplace_back(
-                    use_raw_fitness_ ? ind->rawFitness(i) : ind->transformedFitness(i)
-                );
+                row.emplace_back(use_raw_fitness_ ? ind.rawFitness(i) : ind.transformedFitness(i));
             }
         }
         if(show_validity_ && not fitness_only_) {
-            row.emplace_back(processed && ind->isValid());
+            row.emplace_back(processed && ind.isValid());
         }
         stream_.append(std::move(row));
     }
@@ -757,7 +754,7 @@ void GNAdaptionsMonitor::recordAdaptions_(
     }
     else {
         for(std::size_t pos = 0; pos < algorithm.size(); pos++) {
-            record(pos, *algorithm.individual_cast<Genome::GGenome>(pos));
+            record(pos, algorithm.individualAs<Genome::GGenome>(pos));
         }
     }
 }
@@ -950,7 +947,7 @@ void GProcessingTimesMonitor::observe_(
     case Gem::Geneva::InfoMode::ITERATION:
         for(std::size_t pos = 0; pos < algorithm.size(); pos++) {
             auto const [pre, main, post] =
-                algorithm.individual_cast<Genome::GGenome>(pos)->getProcessingTimes();
+                algorithm.individualAs<Genome::GGenome>(pos).getProcessingTimes();
             Gem::Common::Record::GRow row = stream_.row(algorithm);
             row.emplace_back(static_cast<std::uint64_t>(pos));
             row.emplace_back(pre);

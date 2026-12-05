@@ -358,6 +358,32 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     CHECK_THAT(help, not ContainsSubstring("--file arg (="));
 }
 
+TEST_CASE(
+    "A std::optional member takes its implicit value when its option is given alone",
+    "[common][settings]"
+) {
+    // Guards against implicitValue() being dropped for a std::optional member, where --log alone is refused
+    struct WithImplicit {
+        std::optional<std::string> log;
+        static auto keys() {
+            return std::make_tuple(
+                setting("log", &WithImplicit::log, "A log").implicitValue("all")
+            );
+        }
+    };
+    const auto parse = [](std::vector<std::string> args) {
+        GParserBuilder gpb;
+        WithImplicit bound;
+        registerCLSettings(gpb, bound);
+        CommandLine argv(std::move(args));
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        return bound;
+    };
+    CHECK_FALSE(parse({}).log.has_value());
+    CHECK(parse({"--log"}).log == "all");
+    CHECK(parse({"--log=mine"}).log == "mine");
+}
+
 TEST_CASE("A std::optional member is null in a file when it is not set", "[common][settings]") {
     // A value that is not set is JSON null; written and read back it stays as it was
     const auto path = scratchPath("optional.json");
@@ -855,5 +881,59 @@ TEST_CASE("A number or auto in a file and on the command line", "[common][settin
         registerCLSettings(wrong, other);
         CommandLine bad({"--rate", "fast"});
         CHECK_THROWS_AS(wrong.parseCommandLine(bad.argc(), bad.argv()), GCommandLineError);
+    }
+}
+
+/******************************************************************************/
+// A path: its text as given, in a file and on the command line
+
+namespace {
+
+struct Placed {
+    std::filesystem::path directory = "./some dir/";
+    std::optional<std::filesystem::path> file;
+
+    static auto keys() {
+        return std::make_tuple(
+            setting("directory", &Placed::directory, "A directory"),
+            setting("file", &Placed::file, "A file (not set: none)")
+        );
+    }
+};
+
+} // namespace
+
+TEST_CASE("A path in a file and on the command line", "[common][settings]") {
+    SECTION("the text is the path as given, without quotes") {
+        CHECK(Gem::Common::to_string(std::filesystem::path("a b/c.json")) == "a b/c.json");
+        CHECK(
+            parseWhole<std::filesystem::path>("a b/c.json") == std::filesystem::path("a b/c.json")
+        );
+    }
+
+    SECTION("a file holds the path as a JSON string and reads it back") {
+        const auto path = scratchPath("placed.json");
+        writeSettings(path, Placed{.directory = "/tmp/x y", .file = "z w.txt"});
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("directory").at("value") == boost::json::value("/tmp/x y"));
+        const auto back = readSettings<Placed>(path);
+        CHECK(back.directory == std::filesystem::path("/tmp/x y"));
+        CHECK(back.file == std::filesystem::path("z w.txt"));
+    }
+
+    SECTION("an empty path in a file is refused: not set is null") {
+        const auto path = scratchPath("placed_empty.json");
+        writeText(path, R"({ "file": { "value": "" } })");
+        CHECK_THROWS_WITH(readSettings<Placed>(path), ContainsSubstring("null"));
+    }
+
+    SECTION("the command line takes the path with its blanks") {
+        GParserBuilder gpb;
+        Placed bound;
+        registerCLSettings(gpb, bound);
+        CommandLine argv({"--directory", "a dir/b", "--file", "c d.json"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.directory == std::filesystem::path("a dir/b"));
+        CHECK(bound.file == std::filesystem::path("c d.json"));
     }
 }

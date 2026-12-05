@@ -77,65 +77,154 @@ using ENUMBASETYPE = std::uint16_t;
 
 /******************************************************************************/
 /**
- * Opt-in numeric stream insertion/extraction for Geneva's enum classes (needed
- * for streaming / Gem::Common::fromString<>).
+ * The values of an enum and their names, written once, right after the enum: a constexpr function
+ * gem_enum_names() in the enum's own namespace, which takes the enum (the argument only selects
+ * the overload) and returns one pair of a value and its name per value. The collection finds it by
+ * argument-dependent lookup, so an enum of any namespace names itself there, without opening
+ * namespace Gem::Common. Its value range is the table: enumName() reads a value's name from it,
+ * enumFromName() the value of a name, and the numeric stream operators below refuse a number that
+ * is none of its values; no enum needs a function of its own that spells its names out again.
  *
- * Nearly every Geneva enum streams as its underlying numeric value. An enum
- * opts in by specializing the variable template below with the list of its
- * valid values (in namespace Gem::Common, right next to the enum's definition),
- * and the two constrained operator templates that follow supply the one shared
- * implementation. The reader refuses a number that is none of the listed values
- * (it fails the stream), so a configuration value or an option such as "7" for
- * a two-valued enum is refused where it is read instead of becoming an
- * enumerator that does not exist. A contiguous enum lists its values with
- * numeric_enum_range(); one with gaps lists them one by one. A namespace other
- * than Gem::Common additionally re-exports the operators once via
- * using-declarations so that ADL finds them for its own enums.
+ * The name is the text a value is known by where it is printed or read: mostly the enumerator's
+ * own spelling, otherwise the word that files, scripts or the manual use for it. An enum has one
+ * table; a sentence that describes a value in a message is not its name and stays with the
+ * message.
  *
- * Enums with textual (non-numeric) streaming -- such enums of the libraries
- * above common -- simply do not opt in and keep their hand-written operators.
+ * Checked at compile time wherever enumName() or enumFromName() is used: no value and no name
+ * appears twice.
  *
  * @code
- * template <> inline constexpr auto numeric_enum_values_v<sortOrder>
- *     = numeric_enum_range<sortOrder::LOWERISBETTER, sortOrder::HIGHERISBETTER>();
+ * namespace MyProblem {
+ * enum class Shape : std::uint8_t { SQUARE = 0, CIRCLE = 1 };
+ * constexpr auto gem_enum_names(Shape) {
+ *     return std::to_array<std::pair<Shape, std::string_view>>(
+ *         {{Shape::SQUARE, "SQUARE"}, {Shape::CIRCLE, "CIRCLE"}}
+ *     );
+ * }
+ * } // namespace MyProblem
  * @endcode
  */
 template <typename enum_type>
-inline constexpr auto numeric_enum_values_v = std::array<enum_type, 0>{};
-
-/** @brief Satisfied by enum types that opted into numeric streaming via numeric_enum_values_v */
-template <typename enum_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept numeric_io_enum =
-    std::is_enum_v<enum_type> && (numeric_enum_values_v<enum_type>.size() > 0);
+concept named_enum =
+    std::is_enum_v<enum_type> && requires { gem_enum_names(std::declval<enum_type>()); };
+
+namespace Detail {
+/**
+ * @brief The name table of an enum: what its gem_enum_names() returns. The argument only selects
+ * the overload and is not read, so any value of the enum serves, also one that is none of its
+ * enumerators.
+ */
+template <named_enum enum_type>
+inline constexpr auto enum_names_v = gem_enum_names(static_cast<enum_type>(0));
+
+/** @brief The values of an enum, in the order of its name table */
+template <named_enum enum_type>
+inline constexpr auto enum_values_v = []<std::size_t... POS>(std::index_sequence<POS...>) {
+    return std::array<enum_type, sizeof...(POS)>{enum_names_v<enum_type>.at(POS).first...};
+}(std::make_index_sequence<enum_names_v<enum_type>.size()>{});
+} /* namespace Detail */
 
 /**
- * @brief Every value of a contiguous enum from FIRST to LAST, for numeric_enum_values_v
- * @tparam FIRST The enumerator with the smallest value
- * @tparam LAST The enumerator with the largest value
- * @return The values FIRST, FIRST + 1, ..., LAST
+ * @brief Whether the name table of an enum is unambiguous (see gem_enum_names() above)
+ * @tparam enum_type An enum with a name table
+ * @return true if no value and no name appears twice
  */
-template <auto FIRST, auto LAST>
-    requires std::is_enum_v<decltype(FIRST)> && std::is_same_v<decltype(FIRST), decltype(LAST)>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-consteval auto numeric_enum_range() {
-    using enum_type = decltype(FIRST);
-    static_assert(std::to_underlying(FIRST) <= std::to_underlying(LAST));
-    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization): every element is set by the loop below
-    std::array<enum_type, std::to_underlying(LAST) - std::to_underlying(FIRST) + 1> values{};
-    for(std::size_t pos = 0; pos < values.size(); ++pos) {
-        values.at(pos) = static_cast<enum_type>(std::to_underlying(FIRST) + pos);
+template <named_enum enum_type>
+consteval bool enumNamesAreComplete() {
+    auto const &names = Detail::enum_names_v<enum_type>;
+    for(std::size_t pos = 0; pos < names.size(); ++pos) {
+        for(std::size_t other = pos + 1; other < names.size(); ++other) {
+            if(names.at(pos).first == names.at(other).first ||
+               names.at(pos).second == names.at(other).second) {
+                return false;
+            }
+        }
     }
-    return values;
+    return true;
 }
 
 /**
- * @brief Writes an opted-in enum to a stream as its underlying numeric value
+ * @brief The name of an enum's value, from its table (see gem_enum_names() above). A number cast
+ * to the enum that is none of its values is not refused but named "<invalid value N>", since names
+ * are printed mostly in log lines and error messages. (Building the text allocates, so it is not
+ * noexcept.)
+ * @param value The value
+ * @return Its name, or "<invalid value N>" for a value without one
+ */
+template <named_enum enum_type>
+[[nodiscard]] constexpr std::string enumName(enum_type value) {
+    static_assert(
+        enumNamesAreComplete<enum_type>(),
+        "gem_enum_names() names a value twice or uses a name twice"
+    );
+    for(auto const &[candidate, name] : Detail::enum_names_v<enum_type>) {
+        if(candidate == value) {
+            return std::string(name);
+        }
+    }
+    return "<invalid value " +
+           std::to_string(static_cast<std::int64_t>(std::to_underlying(value))) + ">";
+}
+
+/**
+ * @brief The value of an enum with the given name, from its table (see gem_enum_names() above)
+ * @tparam enum_type The enum
+ * @param name A name, spelled exactly as in the table
+ * @return The value, or nothing if no value has this name
+ */
+template <named_enum enum_type>
+[[nodiscard]] constexpr std::optional<enum_type> enumFromName(std::string_view name) noexcept {
+    static_assert(
+        enumNamesAreComplete<enum_type>(),
+        "gem_enum_names() names a value twice or uses a name twice"
+    );
+    for(auto const &[value, candidate] : Detail::enum_names_v<enum_type>) {
+        if(candidate == name) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
+/**
+ * @brief The names of an enum for a message, from its table (see gem_enum_names() above): "A, B
+ * or C"
+ * @tparam enum_type The enum whose names are listed
+ * @return The names in the order of the table, separated by commas and a final "or"
+ */
+template <named_enum enum_type>
+[[nodiscard]] std::string enumNameList() {
+    auto const &names = Detail::enum_names_v<enum_type>;
+    std::string text;
+    for(std::size_t pos = 0; pos < names.size(); ++pos) {
+        if(pos > 0) {
+            text += (pos + 1 == names.size()) ? " or " : ", ";
+        }
+        text += names.at(pos).second;
+    }
+    return text;
+}
+
+/******************************************************************************/
+/**
+ * Numeric stream insertion and extraction for every enum with a name table (needed for streaming
+ * and Gem::Common::fromString<>): an enum streams as its underlying numeric value. The reader
+ * refuses a number that is none of the values of the name table (it fails the stream), so that a
+ * value such as "7" for a two-valued enum is refused where it is read instead of becoming an
+ * enumerator that does not exist. A namespace other than Gem::Common re-exports the operators once
+ * via using-declarations so that argument-dependent lookup finds them for its own enums. An enum
+ * that streams as text keeps a hand-written operator in its own namespace, which overload
+ * resolution prefers to these templates.
+ */
+
+/**
+ * @brief Writes an enum to a stream as its underlying numeric value
  * @param o The output stream to write to
  * @param x The enum value to be streamed out
  * @return A reference to the output stream
  */
-template <numeric_io_enum enum_type>
+template <named_enum enum_type>
 std::ostream &operator<<(std::ostream &o, enum_type const &x) {
     // The wide intermediate keeps a std::uint8_t-based enum printing as a
     // number rather than as a single character
@@ -144,13 +233,13 @@ std::ostream &operator<<(std::ostream &o, enum_type const &x) {
 }
 
 /**
- * @brief Reads an opted-in enum from a stream as its underlying numeric value. A number that is
- * none of the enum's values (see numeric_enum_values_v) fails the stream, as text does.
+ * @brief Reads an enum from a stream as its underlying numeric value. A number that is none of the
+ * values of the enum's name table fails the stream, as text does.
  * @param i The input stream to read from
  * @param x The enum value to be filled from the stream (unchanged if the stream fails)
  * @return A reference to the input stream
  */
-template <numeric_io_enum enum_type>
+template <named_enum enum_type>
 std::istream &operator>>(std::istream &i, enum_type &x) {
     // Wide intermediate for the same reason as in operator<< (a std::uint8_t
     // would otherwise be read as a single character)
@@ -158,7 +247,7 @@ std::istream &operator>>(std::istream &i, enum_type &x) {
     if(not(i >> value)) {
         return i;
     }
-    for(enum_type const candidate : numeric_enum_values_v<enum_type>) {
+    for(enum_type const candidate : Detail::enum_values_v<enum_type>) {
         if(std::cmp_equal(value, std::to_underlying(candidate))) {
             x = candidate;
             return i;
@@ -169,146 +258,19 @@ std::istream &operator>>(std::istream &i, enum_type &x) {
 }
 
 /**
- * @brief The values of an opted-in enum for a message: "0, 1 or 2"
- * @tparam enum_type The enum whose values are listed (see numeric_enum_values_v)
+ * @brief The numeric values of an enum for a message, in the order of its name table: "0, 1 or 2"
+ * @tparam enum_type The enum whose values are listed
  * @return The numeric values, separated by commas and a final "or"
  */
-template <numeric_io_enum enum_type>
+template <named_enum enum_type>
 std::string numericEnumValueList() {
-    auto const &values = numeric_enum_values_v<enum_type>;
+    auto const &values = Detail::enum_values_v<enum_type>;
     std::string text;
     for(std::size_t pos = 0; pos < values.size(); ++pos) {
         if(pos > 0) {
             text += (pos + 1 == values.size()) ? " or " : ", ";
         }
         text += std::to_string(static_cast<std::int64_t>(std::to_underlying(values.at(pos))));
-    }
-    return text;
-}
-
-/******************************************************************************/
-/**
- * The names of an enum's values, written once, next to the enum: one pair of a value and its name
- * per value, specialized (in namespace Gem::Common, as numeric_enum_values_v) right after the
- * enum's definition. enumName() reads a value's name from the table and enumFromName() the value
- * of a name, so that no enum needs a function of its own that spells its names out again.
- *
- * The name is the text a value is known by where it is printed or read: mostly the enumerator's
- * own spelling, otherwise the word that files, scripts or the manual use for it. An enum has one
- * table; a sentence that describes a value in a message is not its name and stays with the
- * message.
- *
- * Checked at compile time wherever enumName() or enumFromName() is used: no value and no name
- * appears twice, and an enum that lists its values in numeric_enum_values_v names exactly these.
- *
- * @code
- * template <>
- * inline constexpr auto enum_names_v<sortOrder> = std::to_array<std::pair<sortOrder, std::string_view>>(
- *     {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
- * );
- * @endcode
- */
-template <typename enum_type>
-inline constexpr auto enum_names_v = std::array<std::pair<enum_type, std::string_view>, 0>{};
-
-/** @brief Satisfied by enum types whose values are named in enum_names_v */
-template <typename enum_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept named_enum = std::is_enum_v<enum_type> && (enum_names_v<enum_type>.size() > 0);
-
-/**
- * @brief Whether the name table of an enum is complete and unambiguous (see enum_names_v)
- * @tparam enum_type An enum with a name table
- * @return true if no value and no name appears twice and, where numeric_enum_values_v lists the
- *         enum's values, the table names exactly these
- */
-template <named_enum enum_type>
-consteval bool enumNamesAreComplete() {
-    auto const &names = enum_names_v<enum_type>;
-    for(std::size_t pos = 0; pos < names.size(); ++pos) {
-        for(std::size_t other = pos + 1; other < names.size(); ++other) {
-            if(names.at(pos).first == names.at(other).first ||
-               names.at(pos).second == names.at(other).second) {
-                return false;
-            }
-        }
-    }
-    if constexpr(numeric_io_enum<enum_type>) {
-        auto const &values = numeric_enum_values_v<enum_type>;
-        if(values.size() != names.size()) {
-            return false;
-        }
-        for(enum_type const value : values) {
-            bool named = false;
-            for(auto const &entry : names) {
-                named = named || entry.first == value;
-            }
-            if(not named) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-/**
- * @brief The name of an enum's value, from its table (see enum_names_v). A number cast to the enum
- * that is none of its values is not refused but named "<invalid value N>", since names are printed
- * mostly in log lines and error messages. (Building the text allocates, so it is not noexcept.)
- * @param value The value
- * @return Its name, or "<invalid value N>" for a value without one
- */
-template <named_enum enum_type>
-[[nodiscard]] constexpr std::string enumName(enum_type value) {
-    static_assert(
-        enumNamesAreComplete<enum_type>(),
-        "enum_names_v names a value twice, uses a name twice, or does not name exactly the values "
-        "of numeric_enum_values_v"
-    );
-    for(auto const &[candidate, name] : enum_names_v<enum_type>) {
-        if(candidate == value) {
-            return std::string(name);
-        }
-    }
-    return "<invalid value " +
-           std::to_string(static_cast<std::int64_t>(std::to_underlying(value))) + ">";
-}
-
-/**
- * @brief The value of an enum with the given name, from its table (see enum_names_v)
- * @tparam enum_type The enum
- * @param name A name, spelled exactly as in the table
- * @return The value, or nothing if no value has this name
- */
-template <named_enum enum_type>
-[[nodiscard]] constexpr std::optional<enum_type> enumFromName(std::string_view name) noexcept {
-    static_assert(
-        enumNamesAreComplete<enum_type>(),
-        "enum_names_v names a value twice, uses a name twice, or does not name exactly the values "
-        "of numeric_enum_values_v"
-    );
-    for(auto const &[value, candidate] : enum_names_v<enum_type>) {
-        if(candidate == name) {
-            return value;
-        }
-    }
-    return std::nullopt;
-}
-
-/**
- * @brief The names of an enum for a message, from its table (see enum_names_v): "A, B or C"
- * @tparam enum_type The enum whose names are listed
- * @return The names in the order of the table, separated by commas and a final "or"
- */
-template <named_enum enum_type>
-[[nodiscard]] std::string enumNameList() {
-    auto const &names = enum_names_v<enum_type>;
-    std::string text;
-    for(std::size_t pos = 0; pos < names.size(); ++pos) {
-        if(pos > 0) {
-            text += (pos + 1 == names.size()) ? " or " : ", ";
-        }
-        text += names.at(pos).second;
     }
     return text;
 }
@@ -330,17 +292,12 @@ enum class sortOrder : Gem::Common::ENUMBASETYPE {
     HIGHERISBETTER = 1
 };
 
-/** @brief sortOrder streams as its underlying numeric value (see numeric_enum_values_v) */
-template <>
-inline constexpr auto numeric_enum_values_v<sortOrder> =
-    numeric_enum_range<sortOrder::LOWERISBETTER, sortOrder::HIGHERISBETTER>();
-
 /** @brief The names of the sort orders, as a configuration file holds them */
-template <>
-inline constexpr auto enum_names_v<sortOrder> =
-    std::to_array<std::pair<sortOrder, std::string_view>>(
+constexpr auto gem_enum_names(sortOrder) {
+    return std::to_array<std::pair<sortOrder, std::string_view>>(
         {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
     );
+}
 
 /******************************************************************************/
 /**
@@ -358,23 +315,19 @@ enum class logType : Gem::Common::ENUMBASETYPE {
     EXIT = 7 ///< A deliberate, clean program exit with a chosen return code (see GEM_LOGEXIT)
 };
 
-/** @brief logType streams as its underlying numeric value (see numeric_enum_values_v) */
-template <>
-inline constexpr auto numeric_enum_values_v<logType> =
-    numeric_enum_range<logType::ERROR_REPORT, logType::EXIT>();
-
 /** @brief The names of the logType values, e.g. as a recorded log's column "severity" holds them */
-template <>
-inline constexpr auto enum_names_v<logType> = std::to_array<std::pair<logType, std::string_view>>(
-    {{logType::ERROR_REPORT, "ERROR_REPORT"},
-     {logType::TERMINATION, "TERMINATION"},
-     {logType::WARNING, "WARNING"},
-     {logType::LOGGING, "LOGGING"},
-     {logType::FILE, "FILE"},
-     {logType::STDOUT, "STDOUT"},
-     {logType::STDERR, "STDERR"},
-     {logType::EXIT, "EXIT"}}
-);
+constexpr auto gem_enum_names(logType) {
+    return std::to_array<std::pair<logType, std::string_view>>(
+        {{logType::ERROR_REPORT, "ERROR_REPORT"},
+         {logType::TERMINATION, "TERMINATION"},
+         {logType::WARNING, "WARNING"},
+         {logType::LOGGING, "LOGGING"},
+         {logType::FILE, "FILE"},
+         {logType::STDOUT, "STDOUT"},
+         {logType::STDERR, "STDERR"},
+         {logType::EXIT, "EXIT"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -394,26 +347,16 @@ enum class serializationMode : Gem::Common::ENUMBASETYPE {
     GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
 };
 
-/** @brief Every serialization mode there is: the one list the parser reads */
-inline constexpr std::array<serializationMode, 2> SERIALIZATIONMODES{
-    serializationMode::GEM_BINARY,
-    serializationMode::GEM_JSON
-};
-
 /**
- * @brief serializationMode streams as its underlying numeric value (see numeric_enum_values_v); a
- * value that names no mode (a number that is none of the enumerators) fails the stream, so that an
- * option or a configuration that names one is refused where it is read
+ * @brief The names of the serialization modes, and with them every mode there is: a number that
+ * names no mode fails the stream, so that an option or a configuration that names one is refused
+ * where it is read
  */
-template <>
-inline constexpr auto numeric_enum_values_v<serializationMode> = SERIALIZATIONMODES;
-
-/** @brief The names of the serialization modes */
-template <>
-inline constexpr auto enum_names_v<serializationMode> =
-    std::to_array<std::pair<serializationMode, std::string_view>>(
+constexpr auto gem_enum_names(serializationMode) {
+    return std::to_array<std::pair<serializationMode, std::string_view>>(
         {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
     );
+}
 
 /******************************************************************************/
 /**
@@ -435,19 +378,14 @@ enum class expectation : Gem::Common::ENUMBASETYPE {
     INEQUALITY = 2 // at least one checked component differs
 };
 
-/** @brief expectation streams as its underlying numeric value (see numeric_enum_values_v) */
-template <>
-inline constexpr auto numeric_enum_values_v<expectation> =
-    numeric_enum_range<expectation::EQUALITY, expectation::INEQUALITY>();
-
 /** @brief The names of the expectations, as the expectation checks report them */
-template <>
-inline constexpr auto enum_names_v<expectation> =
-    std::to_array<std::pair<expectation, std::string_view>>(
+constexpr auto gem_enum_names(expectation) {
+    return std::to_array<std::pair<expectation, std::string_view>>(
         {{expectation::EQUALITY, "EQUALITY"},
          {expectation::FP_SIMILARITY, "FP_SIMILARITY"},
          {expectation::INEQUALITY, "INEQUALITY"}}
     );
+}
 
 /******************************************************************************/
 /**

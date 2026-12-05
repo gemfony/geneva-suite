@@ -140,7 +140,7 @@ ENDIF()
 
 # A real module for GModuleLoaderTests, built with the recipe of a genuine one (it links no
 # library of the collection). Its path reaches the test as a compile definition.
-GENEVA_ADD_INDIVIDUAL_MODULE(GTwoContributionsModule modules/GTwoContributionsModule.cpp)
+_geneva_add_individual_module(GTwoContributionsModule modules/GTwoContributionsModule.cpp)
 ADD_DEPENDENCIES(GModuleLoaderTests GTwoContributionsModule)
 TARGET_COMPILE_DEFINITIONS(GModuleLoaderTests PRIVATE
 	"GEM_TEST_MODULE_TWO_CONTRIBUTIONS=\"$<TARGET_FILE:GTwoContributionsModule>\""

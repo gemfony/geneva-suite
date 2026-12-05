@@ -52,7 +52,8 @@ namespace Gem::Geneva::Genome {
  * The sole CRTP base a concrete flat individual derives. It is a thin adaptor over the GReflectiveInterfaceT
  * mixin (with GGenome as the parent, so the generated clone_ returns the hierarchy root): clone_, name_,
  * load_, compare_ and serialize are all GENERATED, so a minimal flat individual is just a constructor that
- * builds its genome, an evaluate(), the marker `using genome_only = void;` and a class_name of its own.
+ * builds its genome, an evaluate(), the marker `static constexpr bool genome_only = true;` and a
+ * class_name of its own.
  *
  * The class_name is required (a compile-time check in the destructor names the line to write).
  * GGenomeT registers derived_type for checkpoints and the network under its class_name, during the
@@ -63,9 +64,9 @@ namespace Gem::Geneva::Genome {
  *
  * Because GGenome holds all genome state generically, a genome-only individual adds no members of its own.
  * It opts into GGenomeT's generated empty member list by declaring the marker
- * `using genome_only = void;`. An individual that genuinely carries extra (non-genome) members
- * instead declares its OWN localMembers_(), listing them. A leaf that does NEITHER is a compile error (see
- * localMembers_() below) -- so extra state can never be silently dropped from serialize/compare/load.
+ * `static constexpr bool genome_only = true;`. An individual that genuinely carries extra (non-genome)
+ * members instead declares its OWN localMembers_(), listing them. A leaf that does NEITHER is a compile
+ * error (see localMembers_() below) -- so extra state can never be silently dropped from serialize/compare/load.
  *
  * evaluate() reads the sizes of the genome from the genome (the number of values parameterValues<T>()
  * returns, countParameters<T>(), the architecture view), never from a constant of its own: the structure
@@ -75,7 +76,7 @@ namespace Gem::Geneva::Genome {
  * @code
  *   class MyIndividual : public GGenomeT<MyIndividual> {
  *   public:
- *       using genome_only = void; // opt into the generated empty member list
+ *       static constexpr bool genome_only = true; // opt into the generated empty member list
  *       MyIndividual() {
  *           GGenomeBuilder b;
  *           b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
@@ -106,8 +107,9 @@ class GGenomeT : public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome
 
     /**
      * @brief A genome-only leaf carries no data beyond its genome, so it opts into this generated empty
-     * member list by declaring the public marker `using genome_only = void;` (which satisfies
-     * the requires-clause below). The GReflectiveInterfaceT mixin then generates clone_ / name_ / load_ / compare_ /
+     * member list by declaring the public marker `static constexpr bool genome_only = true;` (which
+     * satisfies the requires-clause below; the older form `using genome_only = void;` does too). The
+     * GReflectiveInterfaceT mixin then generates clone_ / name_ / load_ / compare_ /
      * serialize from it (serialize additionally emits base_object<GGenome>; clone_ returns GGenome*
      * covariantly). A leaf that genuinely adds non-genome members declares its OWN localMembers_() instead
      * (which hides this one) and MUST NOT declare the marker.
@@ -120,7 +122,10 @@ class GGenomeT : public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome
      * reflection can enumerate members automatically, this opt-in marker is the only compile-time guard.
      */
     template <typename self_type>
-        requires requires { typename self_type::genome_only; }
+        requires (
+            requires { requires self_type::genome_only; } or
+            requires { typename self_type::genome_only; }
+        )
     auto localMembers_(this self_type &) {
         return std::make_tuple();
     }
@@ -149,13 +154,19 @@ public:
         );
         static_assert(
             requires(derived_type &d) { Gem::Common::GReflectiveInterfaceAccess::members(d); },
-            "A class derived from GGenomeT says what it adds to the genome: using genome_only = "
-            "void; if the genome is all its state, or a localMembers_() of its own that lists its "
+            "A class derived from GGenomeT says what it adds to the genome: static constexpr bool "
+            "genome_only = true; if the genome is all its state, or a localMembers_() of its own "
+            "that lists its "
             "members (if that function is private, with friend struct "
             "Gem::Common::GReflectiveInterfaceAccess;)"
         );
         static_cast<void>(archive_registration_);
     }
+
+private:
+    // Weft's registration macro reads the tag of a class that names one
+    template <typename T>
+    friend constexpr std::string_view Gem::Weft::Detail::macroTag(std::string_view spelled);
 
     /**
      * @brief The tag under which derived_type travels in checkpoints and over the network.
@@ -165,7 +176,6 @@ public:
         return derived_type::class_name;
     }
 
-private:
     /**
      * @brief Registers derived_type for checkpoints and the network under archiveTag(). It runs
      * during the static initialization of the program, or of a module when it is loaded. A

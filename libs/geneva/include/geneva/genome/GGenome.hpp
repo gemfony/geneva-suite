@@ -324,7 +324,7 @@ public:
      * @brief Direct, shared access to the structural layout (problem metadata).
      * @return A shared handle to the immutable layout describing bounds, grouping and adaption config
      */
-    std::shared_ptr<const GGenomeLayout> getLayout() const noexcept {
+    [[nodiscard]] std::shared_ptr<const GGenomeLayout> getLayout() const noexcept {
         return layout_;
     }
 
@@ -401,7 +401,7 @@ public:
     // Algorithm-facing genome operations.
 
     /** @brief Transformation of the individual's parameters into a JSON object. */
-    virtual boost::json::object toJSON() const;
+    [[nodiscard]] virtual boost::json::object toJSON() const;
 
     /**
      * @brief Perform a cross-over operation between this genome and another (a GGenome): a copy of
@@ -495,7 +495,7 @@ private:
      * @param type_idx The channel index (0 double, 1 float, 2 int32, 3 bool)
      * @param am The activity mode. @return The number of matching parameters
      */
-    std::size_t cachedCount(std::size_t type_idx, ActivityMode am) const {
+    [[nodiscard]] std::size_t cachedCount(std::size_t type_idx, ActivityMode am) const {
         if(counts_layout_sp_.get() != layout_.get()) {
             // Recompute all 4 channels x 3 activity modes for the current layout.
             for(std::size_t a = 0; a < 3; ++a) {
@@ -755,7 +755,7 @@ private:
      * @return The number of matching parameters
      */
     template <typename T>
-    std::size_t countImpl(ChannelLayout<T> const &ch, ActivityMode am) const {
+    [[nodiscard]] std::size_t countImpl(ChannelLayout<T> const &ch, ActivityMode am) const {
         std::size_t n = 0;
         for(std::uint8_t const a : ch.active) {
             if(amMatch(a, am)) {
@@ -1022,7 +1022,7 @@ public:
     /**
      * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
      */
-    bool isGoodEnough(std::vector<double> const &boundaries);
+    [[nodiscard]] bool isGoodEnough(std::vector<double> const &boundaries) const;
 
     /***************************************************************************/
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
@@ -1120,10 +1120,10 @@ public:
      * @brief Adds a constraint to the problem policy this individual shares with its population (the
      * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
      * constraint_combiner_policy (settings()).
-     * @param c_ptr The constraint to add (must not be empty)
+     * @param constraint The constraint to add (copied)
      */
-    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
-        policy_->addConstraint(c_ptr);
+    void addConstraint(const GConstraint &constraint) {
+        policy_->addConstraint(constraint);
     }
 
     /** @brief Removes every constraint of the problem policy this individual shares with its population */

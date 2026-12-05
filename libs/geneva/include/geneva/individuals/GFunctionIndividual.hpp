@@ -244,12 +244,36 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
     ZAKHAROV = 14
 };
 
+/**
+ * @brief The names of the demo functions: their identifiers, as a benchmark configuration names
+ * them (the labels of a report come from GFunctionIndividual::getStringRepresentation())
+ */
+constexpr auto gem_enum_names(solverFunction) {
+    using enum solverFunction;
+    return std::to_array<std::pair<solverFunction, std::string_view>>(
+        {{PARABOLA, "PARABOLA"},
+         {NOISYPARABOLA, "NOISYPARABOLA"},
+         {ROSENBROCK, "ROSENBROCK"},
+         {ACKLEY, "ACKLEY"},
+         {RASTRIGIN, "RASTRIGIN"},
+         {SCHWEFEL, "SCHWEFEL"},
+         {SALOMON, "SALOMON"},
+         {NEGPARABOLA, "NEGPARABOLA"},
+         {ACKLEY_CANONICAL, "ACKLEY_CANONICAL"},
+         {GRIEWANK, "GRIEWANK"},
+         {LEVY, "LEVY"},
+         {STYBLINSKI_TANG, "STYBLINSKI_TANG"},
+         {ELLIPSOID, "ELLIPSOID"},
+         {MICHALEWICZ, "MICHALEWICZ"},
+         {ZAKHAROV, "ZAKHAROV"}}
+    );
+}
+
 const solverFunction MAXDEMOFUNCTION = solverFunction::ZAKHAROV;
 
-// solverFunction and parameterType stream as their underlying numeric values
-// through the shared machinery in GCommonEnums.hpp (marker specializations at
-// the end of this header). Re-export the operators so ADL finds them for this
-// namespace's enums.
+// solverFunction and parameterType stream as their underlying numeric values through the shared
+// machinery in GCommonEnums.hpp. Re-export the operators so ADL finds them for this namespace's
+// enums.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -267,58 +291,15 @@ enum class parameterType : Gem::Common::ENUMBASETYPE {
     BOUNDED_PER_PARAMETER = 3    ///< bounded parameters, one adaptor group per parameter
 };
 
-// Numeric streaming opt-in for the two enums above; must precede their first
-// streaming use (see numeric_enum_values_v in GCommonEnums.hpp).
-} /* namespace Gem::Geneva::Individuals */
-namespace Gem::Common {
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::solverFunction> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::solverFunction::PARABOLA,
-        Gem::Geneva::Individuals::solverFunction::ZAKHAROV>();
-/** @brief The names of the genome structures, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::parameterType> =
-    std::to_array<std::pair<Gem::Geneva::Individuals::parameterType, std::string_view>>(
-        {{Gem::Geneva::Individuals::parameterType::UNBOUNDED_SHARED, "UNBOUNDED_SHARED"},
-         {Gem::Geneva::Individuals::parameterType::BOUNDED_SHARED, "BOUNDED_SHARED"},
-         {Gem::Geneva::Individuals::parameterType::UNBOUNDED_PER_PARAMETER,
-          "UNBOUNDED_PER_PARAMETER"},
-         {Gem::Geneva::Individuals::parameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
+/** @brief The names of the genome structures, as a configuration file holds them */
+constexpr auto gem_enum_names(parameterType) {
+    return std::to_array<std::pair<parameterType, std::string_view>>(
+        {{parameterType::UNBOUNDED_SHARED, "UNBOUNDED_SHARED"},
+         {parameterType::BOUNDED_SHARED, "BOUNDED_SHARED"},
+         {parameterType::UNBOUNDED_PER_PARAMETER, "UNBOUNDED_PER_PARAMETER"},
+         {parameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
     );
-/**
- * @brief The names of the demo functions: their identifiers, as a benchmark configuration names
- * them (see enum_names_v in GCommonEnums.hpp; the labels of a report come from
- * GFunctionIndividual::getStringRepresentation())
- */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Individuals::solverFunction> = [] {
-    using enum Gem::Geneva::Individuals::solverFunction;
-    return std::to_array<std::pair<Gem::Geneva::Individuals::solverFunction, std::string_view>>(
-        {{PARABOLA, "PARABOLA"},
-         {NOISYPARABOLA, "NOISYPARABOLA"},
-         {ROSENBROCK, "ROSENBROCK"},
-         {ACKLEY, "ACKLEY"},
-         {RASTRIGIN, "RASTRIGIN"},
-         {SCHWEFEL, "SCHWEFEL"},
-         {SALOMON, "SALOMON"},
-         {NEGPARABOLA, "NEGPARABOLA"},
-         {ACKLEY_CANONICAL, "ACKLEY_CANONICAL"},
-         {GRIEWANK, "GRIEWANK"},
-         {LEVY, "LEVY"},
-         {STYBLINSKI_TANG, "STYBLINSKI_TANG"},
-         {ELLIPSOID, "ELLIPSOID"},
-         {MICHALEWICZ, "MICHALEWICZ"},
-         {ZAKHAROV, "ZAKHAROV"}}
-    );
-}();
-template <>
-inline constexpr auto numeric_enum_values_v<Gem::Geneva::Individuals::parameterType> =
-    numeric_enum_range<
-        Gem::Geneva::Individuals::parameterType::UNBOUNDED_SHARED,
-        Gem::Geneva::Individuals::parameterType::BOUNDED_PER_PARAMETER>();
-} /* namespace Gem::Common */
-namespace Gem::Geneva::Individuals {
+}
 
 /******************************************************************************/
 constexpr std::size_t GFI_DEF_PARDIM = 2;
@@ -668,13 +649,6 @@ std::ostream &operator<<(
  * registerContentCreator() and serialization via GMetaOptimizer.
  */
 using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFunctionIndividual>;
-
-/**
- * The configuration file of GFunctionIndividual, relative to the working directory, for the
- * programs that do not name another one. A character array, so that it can also be the
- * configuration argument of the module manifest.
- */
-inline constexpr char GFUNCTIONINDIVIDUALCONFIGFILE[] = "./config/GFunctionIndividual.json";
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

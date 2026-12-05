@@ -97,40 +97,23 @@ public:
 
     /***************************************************************************/
     /**
-	  * Registration of pre-processor function objects
-	  *
-	  * @param p A shared pointer to a pre-processor function object to be cloned into each produced individual; must not be empty
-	  */
-    void registerPreProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &p
-    ) {
-        if(p) {
-            pre_processor_ = p;
-        }
-        else {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Got empty pre-processor" << '\n'
-            );
-        }
+     * @brief Registers the pre-processor that is cloned into each produced individual
+     * @param pre_processor The pre-processor (copied)
+     */
+    void
+    registerPreProcessor(const Gem::Common::GSerializableFunctionObjectT<GGenome> &pre_processor) {
+        pre_processor_ = pre_processor.clone();
     }
 
     /***************************************************************************/
     /**
-	  * Registration of post-processor function objects
-	  *
-	  * @param p A shared pointer to a post-processor function object to be cloned into each produced individual; must not be empty
-	  */
+     * @brief Registers the post-processor that is cloned into each produced individual
+     * @param post_processor The post-processor (copied)
+     */
     void registerPostProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<GGenome>> &p
+        const Gem::Common::GSerializableFunctionObjectT<GGenome> &post_processor
     ) {
-        if(p) {
-            post_processor_ = p;
-        }
-        else {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Got empty post-processor" << '\n'
-            );
-        }
+        post_processor_ = post_processor.clone();
     }
 
     /**

@@ -59,21 +59,15 @@ enum class TerminationReason : std::uint8_t {
     UNKNOWN
 };
 
-} /* namespace Gem::Geneva::Benchmarks */
-
-namespace Gem::Common {
-/** @brief The short names of the termination reasons, for CSV output (see enum_names_v) */
-template <>
-inline constexpr auto enum_names_v<Gem::Geneva::Benchmarks::TerminationReason> =
-    std::to_array<std::pair<Gem::Geneva::Benchmarks::TerminationReason, std::string_view>>(
-        {{Gem::Geneva::Benchmarks::TerminationReason::MAX_ITERATIONS, "max_iter"},
-         {Gem::Geneva::Benchmarks::TerminationReason::STALL_THRESHOLD, "stall"},
-         {Gem::Geneva::Benchmarks::TerminationReason::QUALITY_THRESHOLD, "target_reached"},
-         {Gem::Geneva::Benchmarks::TerminationReason::UNKNOWN, "unknown"}}
+/** @brief The short names of the termination reasons, for CSV output */
+constexpr auto gem_enum_names(TerminationReason) {
+    return std::to_array<std::pair<TerminationReason, std::string_view>>(
+        {{TerminationReason::MAX_ITERATIONS, "max_iter"},
+         {TerminationReason::STALL_THRESHOLD, "stall"},
+         {TerminationReason::QUALITY_THRESHOLD, "target_reached"},
+         {TerminationReason::UNKNOWN, "unknown"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Geneva::Benchmarks {
+}
 
 /******************************************************************************/
 /**

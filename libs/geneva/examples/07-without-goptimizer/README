@@ -1,0 +1,13 @@
+07-without-goptimizer
+=====================
+
+An optimization algorithm driven directly, without GOptimizer: the program
+builds its consumer, its algorithm and its command line itself. These are the
+longest programs of the examples; they show what GOptimizer otherwise does for
+a program. A program of your own normally uses GOptimizer (01-getting-started).
+
+Read them in this order:
+
+  1. direct-ea     -- an evolutionary algorithm driven directly
+  2. direct-sa     -- simulated annealing driven directly
+  3. direct-swarm  -- a swarm algorithm driven directly

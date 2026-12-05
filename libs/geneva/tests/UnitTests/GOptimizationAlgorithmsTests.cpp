@@ -169,9 +169,9 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
@@ -265,11 +265,11 @@ public:
     }
 
     /** @brief The OA-owned bi-gaussian adaption config for this genome's single double group. */
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
-        cfg->groupDouble(0).biGauss(
+        cfg.groupDouble(0).biGauss(
             {.sigma1 = 0.5,
              .sigma_sigma1 = 0.8,
              .min_sigma1 = 1e-3,
@@ -319,9 +319,9 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single int32 group. */
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).flip({.adaption_probability = 1.0});
+        cfg.groupInt32(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -356,9 +356,9 @@ public:
     }
 
     /** @brief The OA-owned flip adaption config for this genome's single bool group. */
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupBool(0).flip({.adaption_probability = 0.25});
+        cfg.groupBool(0).flip({.adaption_probability = 0.25});
         return cfg;
     }
 
@@ -800,7 +800,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     auto &ind0 = populationOf(*pop).at(0);
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
     auto const cfg = Gem::Tests::lineFitAdaption(*ind0);
-    OA::seedAdaptionState(ind0->scratch(), *cfg);
+    OA::seedAdaptionState(ind0->scratch(), cfg);
     auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
     REQUIRE(not states.empty());
     states[0].sigma = 0.123456;
@@ -1613,6 +1613,39 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("an algorithm keeps a copy of the adaption configuration it is given", "[oa]") {
+    // Guards against the algorithm sharing the user's object: a change after setAdaptionConfig()
+    // does not reach the run
+    const SphereOA src;
+    auto given = src.testAdaptionConfig();
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 1;
+    ea->settings().report_interval = 0;
+    ea->push_back(src.clone());
+    ea->setAdaptionConfig(given);
+    given.groupDouble(0).gauss({.sigma = 0.25});
+    REQUIRE_NOTHROW(ea->optimize());
+    REQUIRE(ea->getAdaptionConfig());
+    CHECK(ea->getAdaptionConfig()->doubleGroups()[0].start_sigma == 0.5);
+}
+
+TEST_CASE("individualAs() reads an individual of the population as its type", "[oa]") {
+    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 4;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = 1;
+    ea->settings().report_interval = 0;
+    ea->push_back(SphereOA().clone());
+    REQUIRE_NOTHROW(ea->optimize());
+    REQUIRE(ea->size() == 4);
+    auto const &first = ea->individualAs<SphereOA>(0);
+    CHECK(first.is_processed());
+    CHECK(&ea->individualAs<Genome::GGenome>(3) == &*populationOf(*ea).at(3));
+    CHECK_THROWS(ea->individualAs<SphereOA>(4));
+}
+
 TEST_CASE(
     "each algorithm of a GOptimizer chain adapts with its own copy of a configuration given to "
     "both",
@@ -1646,20 +1679,19 @@ TEST_CASE(
 
     // The EA ran with CSA on a configuration of its own
     REQUIRE(ea->getAdaptionConfig());
-    CHECK(ea->getAdaptionConfig() != registered);
     CHECK(ea->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
 
     // The user's object is as it was authored
     CHECK(
-        registered->doubleGroups()[0].gauss.sigma_sigma ==
-        authored->doubleGroups()[0].gauss.sigma_sigma
+        registered.doubleGroups()[0].gauss.sigma_sigma ==
+        authored.doubleGroups()[0].gauss.sigma_sigma
     );
 
     // The SA after the EA adapts with the authored sigma_sigma
     REQUIRE(sa->getAdaptionConfig());
     CHECK(
         sa->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
-        authored->doubleGroups()[0].gauss.sigma_sigma
+        authored.doubleGroups()[0].gauss.sigma_sigma
     );
 }
 
@@ -1764,9 +1796,9 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> makeCommaEA() {
 }
 
 /** @brief An adaption config for SphereOA with a large step that does not adapt */
-std::shared_ptr<OA::GAdaptionConfig> largeFixedStep(SphereOA const &src) {
+OA::GAdaptionConfig largeFixedStep(SphereOA const &src) {
     auto cfg = OA::makeAdaptionConfig(src);
-    cfg->groupDouble(0).gauss(
+    cfg.groupDouble(0).gauss(
         {.sigma = 0.3,
          .sigma_sigma = 0.,
          .min_sigma = 1e-3,
@@ -2325,7 +2357,7 @@ TEST_CASE("an algorithm states its identity once and on itself", "[oa]") {
     CHECK(nm.getAlgorithmName() == "Nelder-Mead Simplex");
     CHECK(OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead>{}.getMnemonic() == "nm");
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> stored;
-    REQUIRE(oaFactoryStore()->get("nm", stored));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("nm", stored));
     REQUIRE(stored);
     CHECK(stored->getMnemonic() == "nm");
 
@@ -2515,8 +2547,8 @@ TEST_CASE("EA adopts an externally-provided adaption config", "[flat][oa]") {
 
     auto ind = SphereOA().clone();
     auto const &flat = dynamic_cast<Genome::GGenome &>(*ind);
-    auto const cfg = std::make_shared<OA::GAdaptionConfig>(flat);
-    cfg->groupDouble(0).gauss(
+    OA::GAdaptionConfig cfg(flat);
+    cfg.groupDouble(0).gauss(
         {.sigma = 0.5,
          .sigma_sigma = 0.8,
          .min_sigma = 1e-3,
@@ -2553,7 +2585,7 @@ TEST_CASE("EA rejects an adaption config built for a different genome", "[flat][
         std::vector<std::tuple<double, double>>{{0., 0.}, {1., 1.}}
     );
     auto const &oflat = dynamic_cast<Genome::GGenome &>(other);
-    auto const cfg = std::make_shared<OA::GAdaptionConfig>(oflat);
+    OA::GAdaptionConfig const cfg(oflat);
 
     pop->setAdaptionConfig(cfg);
     CHECK_THROWS(pop->optimize()); // checkConsistency rejects the mismatched config at init()
@@ -2583,13 +2615,13 @@ TEST_CASE("An adapting algorithm without an adaption config derives the default"
 
 TEST_CASE("defaultAdaptionConfig() gives every group of every channel an adaptor", "[flat][oa]") {
     auto const cfg = OA::defaultAdaptionConfig(AllChannelsOA());
-    CHECK(std::ranges::all_of(cfg->doubleGroups(), [](auto const &x) { return x.has_gauss; }));
-    CHECK(std::ranges::all_of(cfg->floatGroups(), [](auto const &x) { return x.has_gauss; }));
-    CHECK(std::ranges::all_of(cfg->int32Groups(), [](auto const &x) { return x.has_gauss; }));
-    CHECK(std::ranges::all_of(cfg->boolGroups(), [](auto const &x) { return x.has_flip; }));
+    CHECK(std::ranges::all_of(cfg.doubleGroups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg.floatGroups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg.int32Groups(), [](auto const &x) { return x.has_gauss; }));
+    CHECK(std::ranges::all_of(cfg.boolGroups(), [](auto const &x) { return x.has_flip; }));
     // The group the genome marks NEVER keeps its mark
-    CHECK_FALSE(cfg->doubleGroups().back().active);
-    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(*cfg, "ea"));
+    CHECK_FALSE(cfg.doubleGroups().back().active);
+    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(cfg, "ea"));
 }
 
 /******************************************************************************/
@@ -2621,9 +2653,9 @@ TEST_CASE(
     }
 
     // The second way out: the group is marked as fixed on the configuration
-    auto const fixed = OA::makeAdaptionConfig(src);
-    fixed->groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
-    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(*fixed, "ea"));
+    auto fixed = OA::makeAdaptionConfig(src);
+    fixed.groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+    CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(fixed, "ea"));
 }
 
 /******************************************************************************/
@@ -4829,9 +4861,9 @@ public:
     }
 
     /** @brief Gauss adaption config for the stock EA (sepcma needs none -- it owns its own distribution). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
@@ -4881,9 +4913,9 @@ public:
     }
 
     /** @brief A Gauss adaption config for the EA (sep-CMA needs none). */
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
@@ -5728,7 +5760,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
 
     // The mnemonic's own factory still reads its own file
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
-    REQUIRE(oaFactoryStore()->get("ea", p));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("ea", p));
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
@@ -5780,7 +5812,7 @@ struct GParsedDescription {
  */
 void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_iterations) {
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
-    REQUIRE(oaFactoryStore()->get("ea", p));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("ea", p));
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
@@ -7127,4 +7159,24 @@ TEST_CASE(
     CHECK(ea.size() == 2);
     ea.clear();
     CHECK(ea.empty());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The optimization of a program takes the GOptimizer alone or with the description",
+    "[goptimizer]"
+) {
+    Gem::Geneva::GOptimizer go;
+    Gem::Geneva::GOptimizationDescription const description;
+    Gem::Geneva::GOptimizationCall alone = [](Gem::Geneva::GOptimizer &) { return 3; };
+    Gem::Geneva::GOptimizationCall with_description =
+        [&description](Gem::Geneva::GOptimizer &, const Gem::Geneva::GOptimizationDescription &d) {
+            return &d == &description ? 4 : 5;
+        };
+    Gem::Geneva::GOptimizationCall const none;
+    CHECK(alone(go, description) == 3);
+    CHECK(with_description(go, description) == 4);
+    CHECK_FALSE(none);
+    CHECK(Gem::Geneva::OptimizationSteps{}.config_file == Gem::Geneva::GOPTIMIZERCONFIGFILE);
 }

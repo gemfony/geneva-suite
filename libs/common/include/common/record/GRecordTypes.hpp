@@ -84,23 +84,17 @@ enum class columnType {
     TIMESTAMP ///< A point in time of the wall clock (GTimeStamp)
 };
 
-} /* namespace Gem::Common::Record */
-
-namespace Gem::Common {
 /** @brief The names of the column types, for messages */
-template <>
-inline constexpr auto enum_names_v<Record::columnType> =
-    std::to_array<std::pair<Record::columnType, std::string_view>>(
-        {{Record::columnType::INTEGER, "integer"},
-         {Record::columnType::UNSIGNED, "unsigned"},
-         {Record::columnType::FLOATING, "floating"},
-         {Record::columnType::BOOLEAN, "boolean"},
-         {Record::columnType::TEXT, "text"},
-         {Record::columnType::TIMESTAMP, "timestamp"}}
+constexpr auto gem_enum_names(columnType) {
+    return std::to_array<std::pair<columnType, std::string_view>>(
+        {{columnType::INTEGER, "integer"},
+         {columnType::UNSIGNED, "unsigned"},
+         {columnType::FLOATING, "floating"},
+         {columnType::BOOLEAN, "boolean"},
+         {columnType::TEXT, "text"},
+         {columnType::TIMESTAMP, "timestamp"}}
     );
-} /* namespace Gem::Common */
-
-namespace Gem::Common::Record {
+}
 
 /** @brief A time stamp: a point in time of the wall clock */
 using GTimeStamp = std::chrono::system_clock::time_point;

@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     return runOptimization(
         argc,
         argv,
-        {.produce = [&](GOptimizer &go, const GOptimizationDescription &) -> int {
+        {.optimize = [&](GOptimizer &go) -> int {
             // --update_configs: GOptimizer forces the local thread-pool consumer for a config
             // refresh, so the GPU consumer -- and hence GGPUConsumer.json -- would otherwise be
             // skipped. Materialize it directly (created with defaults if absent; the example's

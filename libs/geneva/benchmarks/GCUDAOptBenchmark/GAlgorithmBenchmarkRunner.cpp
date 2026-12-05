@@ -55,7 +55,7 @@ namespace {
 /******************************************************************************/
 /**
  * @brief Maps a benchmark-function name (e.g. "PARABOLA", "ackley_canonical") to the corresponding
- * GFunctionIndividual demo function. The names are solverFunction's names (its enum_names_v: the
+ * GFunctionIndividual demo function. The names are solverFunction's names (its gem_enum_names(): the
  * identifiers, and the Gem::Geneva::Benchmarks::FUNC_* ids, 0..14), in any case. A plain integer id
  * is also accepted. An unrecognised value is a fatal config error.
  */

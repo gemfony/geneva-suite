@@ -72,9 +72,7 @@ namespace {
  */
 void *makeIndividual() {
     return new Gem::Geneva::GIndividualFactoryPtr(
-        std::make_shared<Gem::Geneva::Genome::GIndividualFactoryT<GGPUParaboloid>>(
-            "./config/GGPUParaboloid.json"
-        )
+        std::make_shared<Gem::Geneva::Genome::GIndividualFactoryT<GGPUParaboloid>>()
     );
 }
 

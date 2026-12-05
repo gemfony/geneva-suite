@@ -7,7 +7,7 @@ This example instantiates the GMPIConsumerT directly, which is not very convenie
 we advise you to have a look at the GOptimizer class which wraps all consumers including the GMPIConsumerT. Most other examples
 use the GOptimizer class, so you might want to look at those.  
 This example however shows you how to use GMPIConsumerT directly without GOptimizer and is similar to the example
-[direct-ea](../../01-getting-started/direct-ea).
+[direct-ea](../../07-without-goptimizer/direct-ea).
 
 ## Run the example:
 

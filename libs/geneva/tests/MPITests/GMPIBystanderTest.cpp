@@ -78,9 +78,7 @@ constexpr std::chrono::seconds SHUTDOWNLIMIT{5};
  * @param go The GOptimizer of the run
  */
 void optimize(GOptimizer &go) {
-    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>(
-        Individuals::GFUNCTIONINDIVIDUALCONFIGFILE
-    );
+    const auto factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
     go.registerContentCreator(factory);
 
     const auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
