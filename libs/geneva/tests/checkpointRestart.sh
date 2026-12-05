@@ -59,7 +59,7 @@ case $mnemonic in
 ea|sa) population='"population": { "size": { "value": 8 }, "n_parents": { "value": 2 } },' ;;
 swarm) population='"neighborhoods": { "count": { "value": 2 }, "members": { "value": 4 } },' ;;
 spso2011) population='"swarm_size": { "value": 8 },' ;;
-ps) population='"size": { "value": 8 },' ;;
+ps) population='"population": { "size": { "value": 8 } },' ;;
 *) population= ;;
 esac
 mkdir -p "$(dirname "$oa_config")"
@@ -70,8 +70,7 @@ write_oa_config() {
   $population
   "max_iterations": { "value": $1 },
   "max_stall_iterations": { "value": 0 },
-  "cp_interval": { "value": 1 },
-  "cp_serialization_mode": { "value": "$ser_mode" }
+  "checkpoint": { "interval": { "value": 1 }, "format": { "value": "$ser_mode" } }
 }
 JSON
 }

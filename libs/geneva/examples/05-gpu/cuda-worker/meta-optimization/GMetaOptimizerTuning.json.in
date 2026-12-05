@@ -25,7 +25,7 @@
             "start_size": -1
         },
         "GEvolutionaryAlgorithm.json": {
-            "cp_interval": 0,
+            "checkpoint": { "interval": 0 },
             "population": { "size": 768 },
             // The threads that vary the candidates while the GPU waits: 24 was the fastest on a host
             // with 32 hardware threads (8: 122.7 ms per iteration, 24: 112.8 ms); it depends on the host

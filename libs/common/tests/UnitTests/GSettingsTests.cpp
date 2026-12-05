@@ -434,7 +434,7 @@ struct Lists {
             setting("start", &Lists::start, "The start values"),
             setting("modes", &Lists::modes, "The modes"),
             setting("block", &Lists::block, "The block"),
-            settingPair(
+            settingGroup(
                 "throw_behaviour",
                 setting("may_throw", &Lists::may_throw, "Whether it may throw"),
                 setting("throw_likelihood", &Lists::likelihood, "How likely")
@@ -613,6 +613,68 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
     }
 }
 
+namespace {
+
+/** A group of three entries of three kinds and a group of one */
+struct Grouped {
+    std::int32_t interval = 0;
+    std::string base_name = "cp";
+    serializationMode format = serializationMode::GEM_BINARY;
+    std::size_t size = 10;
+
+    static auto keys() {
+        return std::make_tuple(
+            settingGroup(
+                "checkpoint",
+                setting("interval", &Grouped::interval, "The interval"),
+                setting("base_name", &Grouped::base_name, "The base name"),
+                setting("format", &Grouped::format, "The format")
+            ),
+            settingGroup("population", setting("size", &Grouped::size, "The size"))
+        );
+    }
+    bool operator==(const Grouped &) const = default;
+};
+
+} // namespace
+
+TEST_CASE("A group holds one or more entries under its key", "[common][settings]") {
+    const auto path = scratchPath("grouped.json");
+    SECTION("each entry under the group's key in the file; the values round-trip") {
+        const Grouped values{
+            .interval = -1,
+            .base_name = "run",
+            .format = serializationMode::GEM_JSON,
+            .size = 3
+        };
+        writeSettings(path, values);
+        const auto doc = parseJsonFile(path);
+        CHECK(doc.at("checkpoint").as_object().size() == 3);
+        CHECK(doc.at("checkpoint").at("format").at("value").as_string() == "GEM_JSON");
+        CHECK(doc.at("population").at("size").at("value").to_number<std::size_t>() == 3);
+        CHECK_FALSE(doc.as_object().contains("interval"));
+        CHECK(readSettings<Grouped>(path) == values);
+    }
+    SECTION("an entry left out keeps its default; an unknown key in the group is refused") {
+        writeText(path, R"({ "checkpoint": { "base_name": { "value": "x" } } })");
+        const auto read = readSettings<Grouped>(path);
+        CHECK(read.base_name == "x");
+        CHECK(read.interval == 0);
+        writeText(path, R"({ "checkpoint": { "intervall": { "value": 5 } } })");
+        CHECK_THROWS_WITH(readSettings<Grouped>(path), ContainsSubstring("interval"));
+    }
+    SECTION("on the command line each entry is an option of its own key") {
+        GParserBuilder gpb;
+        Grouped bound;
+        registerCLSettings(gpb, bound);
+        CommandLine argv({"--interval", "7", "--size", "4"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        CHECK(bound.interval == 7);
+        CHECK(bound.size == 4);
+        CHECK(bound.base_name == "cp");
+    }
+}
+
 TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
     const auto read = [](const std::string &text) { return parseWhole<GHmsDuration>(text); };
     CHECK(read("00:00:00") == GHmsDuration{});
@@ -725,7 +787,7 @@ struct Archived : BaseSettings {
         return std::tuple_cat(
             BaseSettings::keys(),
             std::make_tuple(
-                settingPair(
+                settingGroup(
                     "termination",
                     setting("file", &Archived::file, "The file"),
                     setting("active", &Archived::active, "Whether it is used")

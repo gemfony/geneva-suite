@@ -116,7 +116,7 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  *
  * A configuration is a JSON object whose members are either **parameter nodes** (objects carrying a
  * @c "value" member) or **groups** (objects whose members are themselves parameter nodes or nested
- * groups, e.g. @c checkpoint_location). An override document mirrors that shape but carries, for
+ * groups, e.g. @c checkpoint). An override document mirrors that shape but carries, for
  * each parameter it changes, only the bare replacement value (a group is a nested object recursing
  * into it). For every key in @p overrides:
  *

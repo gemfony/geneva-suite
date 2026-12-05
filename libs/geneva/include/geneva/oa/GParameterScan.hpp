@@ -800,10 +800,14 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GParameterScanSettings;
         using Gem::Common::setting;
+        using Gem::Common::settingGroup;
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
-                setting("size", &S::population_size, "The total size of the population"),
+                settingGroup(
+                    "population",
+                    setting("size", &S::population_size, "The total size of the population")
+                ),
                 setting(
                     "parameter_options",
                     &S::parameter_options,

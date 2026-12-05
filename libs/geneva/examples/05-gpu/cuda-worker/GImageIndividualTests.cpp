@@ -331,7 +331,7 @@ TEST_CASE(
 
             auto const &ea = files["GEvolutionaryAlgorithm.json"];
             CHECK(valueAt(files["GImageGeneral.json"], "log_images") == boost::json::value(false));
-            CHECK(valueAt(ea, "cp_interval").to_number<std::int64_t>() == 0);
+            CHECK(valueAt(ea, "checkpoint/interval").to_number<std::int64_t>() == 0);
             CHECK(valueAt(ea, "max_stall_iterations").to_number<std::int64_t>() == 0);
             // The budget is in iterations and reaches every sub-run; no limit on evaluations
             // ends a run before it

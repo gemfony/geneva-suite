@@ -922,7 +922,7 @@ TEST_CASE(
         Gem::Common::Testing::processScratchPath("geneva-lazy-checkpoint-dir-test");
     Fs::remove_all(cp_dir);
 
-    auto const make_run = [&](std::int32_t cp_interval) {
+    auto const make_run = [&](std::int32_t checkpoint_interval) {
         auto pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
         pop->push_back(Individuals::GLineFitIndividual(data_points).clone());
         pop->settings().population_size = 18;
@@ -930,9 +930,9 @@ TEST_CASE(
         pop->settings().max_iterations = 5;
         pop->settings().report_interval = 100000;
         pop->setAdaptionConfig(Gem::Tests::lineFitAdaption(*populationOf(*pop).at(0)));
-        pop->settings().cp_interval = cp_interval;
-        pop->settings().cp_directory = cp_dir.string();
-        pop->settings().cp_base_name = "lazy.cp";
+        pop->settings().checkpoint_interval = checkpoint_interval;
+        pop->settings().checkpoint_directory = cp_dir.string();
+        pop->settings().checkpoint_base_name = "lazy.cp";
         return pop;
     };
 
@@ -942,8 +942,8 @@ TEST_CASE(
     auto const idle = make_run(0);
     CHECK(not Fs::exists(cp_dir)); // configuring created nothing
 
-    // With checkpointing disabled (cp_interval == 0) a full run must still create nothing --
-    // including no "final" checkpoint (checkpoint()'s halted() branch is gated on cp_interval != 0).
+    // With checkpointing disabled (checkpoint_interval == 0) a full run must still create nothing --
+    // including no "final" checkpoint (checkpoint()'s halted() branch is gated on checkpoint_interval != 0).
     idle->optimize();
     CHECK(not Fs::exists(cp_dir));
 
@@ -987,9 +987,9 @@ TEST_CASE(
     ea.settings().max_iterations = 2;
     ea.settings().report_interval = 0;
     ea.setAdaptionConfig(SphereOA().testAdaptionConfig());
-    ea.settings().cp_interval = 1;
-    ea.settings().cp_directory = cp_dir.string();
-    ea.settings().cp_base_name = "unregistered.cp";
+    ea.settings().checkpoint_interval = 1;
+    ea.settings().checkpoint_directory = cp_dir.string();
+    ea.settings().checkpoint_base_name = "unregistered.cp";
     CHECK_THROWS_WITH(
         ea.optimize(),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
@@ -1019,10 +1019,11 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     ea->settings().max_iterations = 3; // iterations 0, 1 and 2
     ea->settings().report_interval = 0;
     ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(*populationOf(*ea).at(0)));
-    ea->settings().cp_interval = 1;
-    ea->settings().cp_overwrite = false; // keep the numbered checkpoints beside the final one
-    ea->settings().cp_directory = cp_dir.string();
-    ea->settings().cp_base_name = "iteration.cp";
+    ea->settings().checkpoint_interval = 1;
+    ea->settings().checkpoint_overwrite =
+        false; // keep the numbered checkpoints beside the final one
+    ea->settings().checkpoint_directory = cp_dir.string();
+    ea->settings().checkpoint_base_name = "iteration.cp";
     ea->optimize();
 
     Fs::path numbered;
@@ -1077,9 +1078,9 @@ TEST_CASE(
     job1->settings().max_iterations = 3;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = (base / "checkpoints").string();
-    job1->settings().cp_base_name = "settings.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = (base / "checkpoints").string();
+    job1->settings().checkpoint_base_name = "settings.cp";
     job1->optimize();
     Fs::path final_checkpoint;
     for(const auto &entry : Fs::directory_iterator(base / "checkpoints")) {
@@ -1109,7 +1110,7 @@ TEST_CASE(
                                           job2->settings().n_parents = 2;
                                           job2->settings().max_iterations = 6;
                                           job2->settings().report_interval = 0;
-                                          job2->settings().cp_interval = 0;
+                                          job2->settings().checkpoint_interval = 0;
                                           job2->setAdaptionConfig(adaption_config);
                                           go.addAlgorithm(job2);
                                           REQUIRE_NOTHROW(go.optimize());
@@ -1120,7 +1121,7 @@ TEST_CASE(
     CHECK(job2->getStartIteration() == 3); // the iteration after the checkpoint's
     CHECK(job2->getIteration() == 6);      // ran on to job 2's own limit
     CHECK(job2->settings().max_iterations == 6);
-    CHECK(job2->settings().cp_interval == 0);
+    CHECK(job2->settings().checkpoint_interval == 0);
     CHECK(not Fs::exists(base / "checkpoints")); // job 2 wrote no checkpoint
 
     Fs::remove_all(base);
@@ -1199,9 +1200,9 @@ TEST_CASE(
     job1->setAdaptionConfig(adaption_config);
     job1->registerMonitor(std::make_shared<GResumeCountingMonitor>());
     job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = base.string();
-    job1->settings().cp_base_name = "monitors.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = base.string();
+    job1->settings().checkpoint_base_name = "monitors.cp";
     job1->optimize();
     recorder.closeAll();                  // the end of job 1, as its launcher would end it
     REQUIRE(data_rows().size() == 1 + 3); // the header and iterations 0, 1 and 2
@@ -1241,7 +1242,7 @@ TEST_CASE(
                              job2->settings().n_parents = 2;
                              job2->settings().max_iterations = 6;
                              job2->settings().report_interval = 1;
-                             job2->settings().cp_interval = 0;
+                             job2->settings().checkpoint_interval = 0;
                              job2->setAdaptionConfig(adaption_config);
                              go.addAlgorithm(job2);
                              REQUIRE_NOTHROW(go.optimize());
@@ -1305,10 +1306,10 @@ TEST_CASE(
     job1->settings().report_interval = 1;
     job1->setAdaptionConfig(adaption_config);
     job1->registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = base.string();
-    job1->settings().cp_base_name = "older.cp";
-    job1->settings().cp_overwrite = false; // keep the older checkpoints
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = base.string();
+    job1->settings().checkpoint_base_name = "older.cp";
+    job1->settings().checkpoint_overwrite = false; // keep the older checkpoints
     job1->optimize();
     recorder.closeAll();
     Fs::path older_checkpoint; // the one of iteration 2
@@ -1527,10 +1528,10 @@ TEST_CASE(
 
     // Job 1: EA (iterations 0-2 = chain 0-2), then SA (0-3 = chain 3-6) with a checkpoint each
     auto const sa1 = algorithm(std::make_shared<OA::GSimulatedAnnealing>(), 4);
-    sa1->settings().cp_interval = 1;
-    sa1->settings().cp_directory = base.string();
-    sa1->settings().cp_base_name = "chain.cp";
-    sa1->settings().cp_overwrite = false;
+    sa1->settings().checkpoint_interval = 1;
+    sa1->settings().checkpoint_directory = base.string();
+    sa1->settings().checkpoint_base_name = "chain.cp";
+    sa1->settings().checkpoint_overwrite = false;
     REQUIRE(run_job({algorithm(std::make_shared<OA::GEvolutionaryAlgorithm>(), 3), sa1}, "") == 0);
     Fs::path sa_checkpoint; // the one of SA's iteration 1 = chain iteration 4
     for(const auto &entry : Fs::directory_iterator(base)) {
@@ -2060,16 +2061,16 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     ea->setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
     const Fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-capacity-test");
     Fs::remove_all(cp_dir);
-    ea->settings().cp_interval = 1;
-    ea->settings().cp_directory = cp_dir.string();
-    ea->settings().cp_base_name = "capacity.cp";
+    ea->settings().checkpoint_interval = 1;
+    ea->settings().checkpoint_directory = cp_dir.string();
+    ea->settings().checkpoint_base_name = "capacity.cp";
     ea->optimize();
     CHECK(ea->getBestIterationIndividuals<Genome::GGenome>().size() == N_RECORD);
     CHECK(ea->getBestGlobalIndividuals<Genome::GGenome>().size() == N_RECORD);
 
     // One more iteration of an algorithm that continues the run
     auto const one_more_iteration = [&src](OA::GEvolutionaryAlgorithm &alg) {
-        alg.settings().cp_interval = 0;
+        alg.settings().checkpoint_interval = 0;
         alg.settings().max_iterations = alg.getIteration() + 2;
         alg.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
         alg.optimize(alg.getIteration() + 1);
@@ -2116,9 +2117,9 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job1->setAdaptionConfig(adaption_config);
     const Fs::path cp_dir = Gem::Common::Testing::processScratchPath("geneva-record-resume-test");
     Fs::remove_all(cp_dir);
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = cp_dir.string();
-    job1->settings().cp_base_name = "record.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = cp_dir.string();
+    job1->settings().checkpoint_base_name = "record.cp";
     job1->optimize();
     Fs::path cp;
     for(const auto &entry : Fs::directory_iterator(cp_dir)) {
@@ -2145,7 +2146,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     OA::GEvolutionaryAlgorithm job2;
     job2.loadCheckpoint(cp);
     Fs::remove_all(cp_dir);
-    job2.settings().cp_interval = 0;
+    job2.settings().checkpoint_interval = 0;
     job2.settings().max_iterations = job2.getIteration() + 2; // one iteration
     job2.settings().max_stall_iterations = 0;
     job2.setAdaptionConfig(adaption_config);
@@ -2180,9 +2181,9 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-reset-after-resume-test");
     Fs::remove_all(cp_dir);
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = cp_dir.string();
-    job1->settings().cp_base_name = "reset.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = cp_dir.string();
+    job1->settings().checkpoint_base_name = "reset.cp";
     job1->optimize();
     Fs::path cp;
     for(const auto &entry : Fs::directory_iterator(cp_dir)) {
@@ -2200,7 +2201,7 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     CHECK_FALSE(job2.resumedFromCheckpoint());
 
     job2.push_back(proto.clone());
-    job2.settings().cp_interval = 0;
+    job2.settings().checkpoint_interval = 0;
     job2.settings().max_iterations = 3;
     job2.settings().max_stall_iterations = 0;
     job2.settings().report_interval = 0;
@@ -2286,7 +2287,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
         INFO("serialization mode " << Gem::Common::enumName(mode));
         auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-foreign-commit.cp");
         OA::GEvolutionaryAlgorithm ea;
-        ea.settings().cp_serialization_mode = mode;
+        ea.settings().checkpoint_format = mode;
         ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
         ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
         ea.saveCheckpoint(cp);
@@ -2297,7 +2298,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
         writeFileText(cp, text);
 
         OA::GEvolutionaryAlgorithm resumed;
-        resumed.settings().cp_serialization_mode = mode;
+        resumed.settings().checkpoint_format = mode;
         CHECK(OA::GOptimizationAlgorithmBaseTestAccess::checkpointFits(resumed, cp));
         REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
         CHECK(resumed.size() == ea.size());
@@ -2313,7 +2314,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-damaged.cp");
 
     OA::GEvolutionaryAlgorithm ea;
-    ea.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
+    ea.settings().checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
     ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
     ea.saveCheckpoint(cp);
 
@@ -2324,7 +2325,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     writeFileText(cp, text.substr(0, end_of_head + (text.size() - end_of_head) / 2));
 
     OA::GEvolutionaryAlgorithm resumed;
-    resumed.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_BINARY;
+    resumed.settings().checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
     const std::string both = std::format(
         "written by Geneva {} ({}), this is {} ({})",
         GEM_VERSION_STRING,
@@ -2423,14 +2424,14 @@ TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two"
 
     OA::GEvolutionaryAlgorithm ea;
     ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
-    ea.settings().cp_serialization_mode = Gem::Common::serializationMode::GEM_JSON;
+    ea.settings().checkpoint_format = Gem::Common::serializationMode::GEM_JSON;
     ea.saveCheckpoint(cp);
 
-    ea.settings().cp_serialization_mode = unknown;
+    ea.settings().checkpoint_format = unknown;
     CHECK_THROWS_AS(ea.saveCheckpoint(cp), Gem::Common::gem_exception);
 
     OA::GEvolutionaryAlgorithm resumed;
-    resumed.settings().cp_serialization_mode = unknown;
+    resumed.settings().checkpoint_format = unknown;
     CHECK_THROWS_WITH(
         resumed.loadCheckpoint(cp),
         Catch::Matchers::ContainsSubstring("unknown serialization mode")
@@ -2485,9 +2486,9 @@ TEST_CASE(
     job1->settings().max_iterations = 2;
     job1->settings().report_interval = 0;
     job1->setAdaptionConfig(adaption_config);
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = (base / "checkpoints").string();
-    job1->settings().cp_base_name = "resume.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = (base / "checkpoints").string();
+    job1->settings().checkpoint_base_name = "resume.cp";
     job1->optimize();
     Fs::path final_checkpoint;
     for(const auto &entry : Fs::directory_iterator(base / "checkpoints")) {
@@ -4284,9 +4285,9 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
     first->settings().max_iterations = 5; // 35 of the 150 points
     first->settings().max_stall_iterations = 0;
     first->settings().report_interval = 0;
-    first->settings().cp_interval = 1000; // the first iteration and the final one
-    first->settings().cp_directory = cp_dir.string();
-    first->settings().cp_base_name = "grid.cp";
+    first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first->settings().checkpoint_directory = cp_dir.string();
+    first->settings().checkpoint_base_name = "grid.cp";
     first->push_back(ScanGridProbe().clone());
     first->optimize();
     CHECK(recordedPoints().size() == 35);
@@ -4303,7 +4304,7 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
     resumed->loadCheckpoint(final_checkpoint);
     Fs::remove_all(cp_dir);
     resumed->settings().max_iterations = 100000;
-    resumed->settings().cp_interval = 0;
+    resumed->settings().checkpoint_interval = 0;
     resumed->settings().report_interval = 0;
     resumed->optimize(resumed->getIteration() + 1);
 
@@ -4684,9 +4685,9 @@ TEST_CASE(
     first->settings().population_size = 1000;
     first->settings().max_iterations = 3; // 3000 of the 10000 points
     first->settings().report_interval = 0;
-    first->settings().cp_interval = 1000; // the first iteration and the final one
-    first->settings().cp_directory = cp_dir.string();
-    first->settings().cp_base_name = "around.cp";
+    first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first->settings().checkpoint_directory = cp_dir.string();
+    first->settings().checkpoint_base_name = "around.cp";
     first->push_back(ScanGridProbe().clone());
     first->optimize();
     CHECK(recordedPoints().size() == 3000);
@@ -4706,7 +4707,7 @@ TEST_CASE(
     CHECK(resumed->settings().scan_mode == OA::ScanMode::AROUND_START);
     CHECK(resumed->settings().scan_sigma == 0.01);
     resumed->settings().max_iterations = 100000;
-    resumed->settings().cp_interval = 0;
+    resumed->settings().checkpoint_interval = 0;
     resumed->optimize(resumed->getIteration() + 1);
 
     auto const points = recordedPoints();
@@ -6560,9 +6561,9 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     const Fs::path cp_dir =
         Gem::Common::Testing::processScratchPath("geneva-evaluations-resume-test");
     Fs::remove_all(cp_dir);
-    job1->settings().cp_interval = 1;
-    job1->settings().cp_directory = cp_dir.string();
-    job1->settings().cp_base_name = "evaluations.cp";
+    job1->settings().checkpoint_interval = 1;
+    job1->settings().checkpoint_directory = cp_dir.string();
+    job1->settings().checkpoint_base_name = "evaluations.cp";
     job1->optimize();
     REQUIRE(job1->getNEvaluations() == 42);
     const auto final_checkpoint = [&cp_dir] {
@@ -6584,9 +6585,9 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     job2->settings().max_evaluations = 123; // the job's own setting, not the checkpoint's 0
     CHECK(job2->settings().max_evaluations == 123);
     Fs::remove_all(cp_dir);
-    job2->settings().cp_interval = -1;
-    job2->settings().cp_directory = cp_dir.string();
-    job2->settings().cp_base_name = "evaluations.cp";
+    job2->settings().checkpoint_interval = -1;
+    job2->settings().checkpoint_directory = cp_dir.string();
+    job2->settings().checkpoint_base_name = "evaluations.cp";
     job2->optimize(job2->getIteration() + 1);
     CHECK(job2->getNEvaluations() == 122);
     CHECK(job2->getIteration() == 6);
@@ -6598,7 +6599,7 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     job3->loadCheckpoint(cp2);
     Fs::remove_all(cp_dir);
     CHECK(job3->getNEvaluations() == 122);
-    job3->settings().cp_interval = 0;
+    job3->settings().checkpoint_interval = 0;
     REQUIRE_NOTHROW(job3->optimize(job3->getIteration() + 1));
     CHECK(job3->getNEvaluations() == 122);
     CHECK(job3->getIteration() == 6);
@@ -7045,9 +7046,9 @@ TEST_CASE(
                                     ea->settings().max_stall_iterations = 0;
                                     // The monitor is called at the end of a run that reports
                                     ea->settings().report_interval = 1000;
-                                    ea->settings().cp_interval = 1;
-                                    ea->settings().cp_directory = base.string();
-                                    ea->settings().cp_base_name = "chain.cp";
+                                    ea->settings().checkpoint_interval = 1;
+                                    ea->settings().checkpoint_directory = base.string();
+                                    ea->settings().checkpoint_base_name = "chain.cp";
                                     go.addAlgorithm(ea);
                                 }
                                 auto const nm = std::make_shared<OA::GNelderMead>();

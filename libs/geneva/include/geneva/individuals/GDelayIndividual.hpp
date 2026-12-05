@@ -226,7 +226,7 @@ public:
                     &Config::inter_measurement_delay,
                     "The amount of seconds to wait between two measurements"
                 ),
-                Gem::Common::settingPair(
+                Gem::Common::settingGroup(
                     "throw_behaviour",
                     setting(
                         "may_throw",

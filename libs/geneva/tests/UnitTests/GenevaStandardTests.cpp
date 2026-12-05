@@ -515,7 +515,7 @@ TEST_CASE(
 
 // OA::GOptimizationAlgorithmBase is the central serialised class for all optimization algorithms
 // (checkpoints + network transport). This test sets several OA::GOptimizationAlgorithmBase settings
-// -- settings().cp_directory, a path, among them -- to NON-DEFAULT values and verifies they survive
+// -- settings().checkpoint_directory, a path, among them -- to NON-DEFAULT values and verifies they survive
 // a round-trip in both modes, guarding against silently dropping a member.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent serialization sweep (BINARY/JSON) for OA::GOptimizationAlgorithmBase's members
 TEST_CASE(
@@ -529,9 +529,9 @@ TEST_CASE(
         OA::GEvolutionaryAlgorithm original;
         // Set several OA::GOptimizationAlgorithmBase settings to non-default values through settings().
         // "." is an always-existing directory, so the checkpoint location creates nothing.
-        original.settings().cp_directory = ".";
-        original.settings().cp_base_name = "custom_checkpoint_base";
-        original.settings().cp_interval = 7;
+        original.settings().checkpoint_directory = ".";
+        original.settings().checkpoint_base_name = "custom_checkpoint_base";
+        original.settings().checkpoint_interval = 7;
         original.settings().max_iterations = 4242;
         original.settings().report_interval = 13;
         original.settings().max_stall_iterations = 99;
@@ -545,9 +545,9 @@ TEST_CASE(
 
         // Explicit getter checks: these would catch a dropped member that the
         // structural compare might otherwise tolerate.
-        CHECK(restored.settings().cp_directory == original.settings().cp_directory);
-        CHECK(restored.settings().cp_base_name == original.settings().cp_base_name);
-        CHECK(restored.settings().cp_interval == 7);
+        CHECK(restored.settings().checkpoint_directory == original.settings().checkpoint_directory);
+        CHECK(restored.settings().checkpoint_base_name == original.settings().checkpoint_base_name);
+        CHECK(restored.settings().checkpoint_interval == 7);
         CHECK(restored.settings().max_iterations == 4242);
         CHECK(restored.settings().report_interval == 13);
         CHECK(restored.settings().max_stall_iterations == 99);

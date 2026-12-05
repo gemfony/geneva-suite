@@ -235,9 +235,9 @@ Fs::path runToCheckpoint(oa_type &alg) {
     alg.settings().max_iterations = 4;
     alg.settings().max_stall_iterations = 0;
     alg.settings().report_interval = 0;
-    alg.settings().cp_interval = 1000; // the first iteration and the final one
-    alg.settings().cp_directory = cp_dir.string();
-    alg.settings().cp_base_name = "resume.cp";
+    alg.settings().checkpoint_interval = 1000; // the first iteration and the final one
+    alg.settings().checkpoint_directory = cp_dir.string();
+    alg.settings().checkpoint_base_name = "resume.cp";
     alg.optimize();
 
     for(auto const &entry : Fs::directory_iterator(cp_dir)) {
@@ -362,7 +362,7 @@ oa_type oneMoreIteration(
     oa_type alg;
     alg.loadCheckpoint(cp);
     configure(alg);
-    alg.settings().cp_interval = 0;
+    alg.settings().checkpoint_interval = 0;
     alg.settings().report_interval = 0;
     alg.settings().max_iterations = alg.getIteration() + 2; // one iteration
     GCountingScope const counting;
@@ -698,7 +698,7 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     fresh.push_back(lineFit().clone());
     fresh.settings().max_iterations = 2;
     fresh.settings().report_interval = 0;
-    fresh.settings().cp_interval = 0;
+    fresh.settings().checkpoint_interval = 0;
     fresh.optimize();
     CHECK(fresh.fresh_starts == 1);
 
@@ -709,7 +709,7 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     GRunStateCounter<OA::GStandardPSO2011> resumed;
     resumed.loadCheckpoint(cp);
     Fs::remove_all(cp.parent_path());
-    resumed.settings().cp_interval = 0;
+    resumed.settings().checkpoint_interval = 0;
     resumed.settings().report_interval = 0;
     resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
     resumed.optimize(resumed.getIteration() + 1);

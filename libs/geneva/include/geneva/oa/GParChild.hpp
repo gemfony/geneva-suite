@@ -96,7 +96,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GParChildSettings;
         using Gem::Common::setting;
-        using Gem::Common::settingPair;
+        using Gem::Common::settingGroup;
         return std::tuple_cat(
             GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
@@ -106,7 +106,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "The likelihood for parent individuals to be \"fused\" together\n"
                     "rather than \"just\" being created through duplication schemes"
                 ),
-                settingPair(
+                settingGroup(
                     "population",
                     setting("size", &S::population_size, "The total size of the population "),
                     setting("n_parents", &S::n_parents, "The number of parents in the population")
@@ -119,7 +119,7 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "default)\n"
                     "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
                 ),
-                settingPair(
+                settingGroup(
                     "population_growth",
                     setting(
                         "growth_rate",

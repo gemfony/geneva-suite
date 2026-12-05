@@ -288,9 +288,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
+- **The checkpoint keys of an algorithm form one group** (a breaking change for configuration files):
+  `"checkpoint": {"interval", "directory", "base_name", "overwrite", "format"}` replaces `cp_interval`,
+  `checkpoint_location.cp_directory`, `checkpoint_location.cp_base_name`, `cp_overwrite` and
+  `cp_serialization_mode`; the members of the settings struct are `checkpoint_interval`,
+  `checkpoint_directory`, `checkpoint_base_name`, `checkpoint_overwrite` and `checkpoint_format`. The
+  parameter scan's `size` is `"population": {"size"}`, as for EA and SA. `settingGroup(label,
+  entries...)` holds one or more entries under a group key and replaces `settingPair()`; the parser's
+  `registerFileGroup()` and `resetFileGroupDefaults()` replace its two-parameter registration. An old
+  key is refused, naming the nearest known one.
 - **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
   authors): a struct's `static auto keys()` returns its entries (`setting(key, &S::member,
-  comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
+  comment)`, `settingGroup()` for members under one group key), and `registerFileSettings()`,
   `registerCLSettings()` (with a prefix per instance), `mergeGivenSettings()`, `readSettings()` and
   `writeSettings()` follow from it; its optional `check()` refuses values that do not fit and never
   corrects them. An individual's `Config::keys()` replaces `describeConfig()`, and

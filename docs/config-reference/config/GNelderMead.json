@@ -100,49 +100,48 @@
         "default": 10,
         "value": 10
     },
-    "cp_interval": {
-        "comment": [
-            "The number of iterations after which a checkpoint should be written.",
-            "-1 means: Write a checkpoint file whenever an improvement was encountered",
-            "0 means: Never emit checkpoint files."
-        ],
-        "default": 0,
-        "value": 0
-    },
-    "checkpoint_location": {
-        "cp_directory": {
+    "checkpoint": {
+        "interval": {
             "comment": [
-                "The directory where checkpoint files should be stored."
+                "The number of iterations after which a checkpoint is written",
+                "(-1: at every improvement, 0: never)"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "directory": {
+            "comment": [
+                "The directory of the checkpoint files, created when the first one",
+                "is written"
             ],
             "default": "./checkpoints/",
             "value": "./checkpoints/"
         },
-        "cp_base_name": {
+        "base_name": {
             "comment": [
-                "The significant part of the checkpoint file name."
+                "The significant part of a checkpoint's file name"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"
+        },
+        "overwrite": {
+            "comment": [
+                "Whether a new checkpoint file replaces the last one"
+            ],
+            "default": true,
+            "value": true
+        },
+        "format": {
+            "comment": [
+                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+            ],
+            "names": [
+                "GEM_BINARY",
+                "GEM_JSON"
+            ],
+            "default": "GEM_JSON",
+            "value": "GEM_JSON"
         }
-    },
-    "cp_overwrite": {
-        "comment": [
-            "When set to \"true\", old checkpoint files will not be kept"
-        ],
-        "default": true,
-        "value": true
-    },
-    "cp_serialization_mode": {
-        "comment": [
-            "The format of checkpoint files:",
-            "GEM_BINARY or GEM_JSON"
-        ],
-        "names": [
-            "GEM_BINARY",
-            "GEM_JSON"
-        ],
-        "default": "GEM_JSON",
-        "value": "GEM_JSON"
     },
     "quality_threshold": {
         "comment": [

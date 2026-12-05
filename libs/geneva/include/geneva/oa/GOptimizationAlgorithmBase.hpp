@@ -152,14 +152,14 @@ struct GOptimizationAlgorithmSettings {
      */
     std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
-    std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
+    std::int32_t checkpoint_interval = DEFAULTCHECKPOINTIT;
     /// The directory of the checkpoint files, created when the first one is written
-    std::filesystem::path cp_directory = DEFAULTCPDIR;
-    std::string cp_base_name =
-        DEFAULTCPBASENAME;    ///< The significant part of a checkpoint's file name
-    bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
+    std::filesystem::path checkpoint_directory = DEFAULTCPDIR;
+    std::string checkpoint_base_name =
+        DEFAULTCPBASENAME;            ///< The significant part of a checkpoint's file name
+    bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
-    Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
+    Gem::Common::serializationMode checkpoint_format = DEFAULTCPSERMODE;
     /**
      * A raw fitness at or beyond which the run stops: equal to it or better in the direction of the
      * optimization (not set: none)
@@ -187,7 +187,7 @@ struct GOptimizationAlgorithmSettings {
     static auto keys() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;
-        using Gem::Common::settingPair;
+        using Gem::Common::settingGroup;
         return std::make_tuple(
             setting(
                 "n_adaption_threads",
@@ -263,35 +263,35 @@ struct GOptimizationAlgorithmSettings {
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
                 "non-dominated individuals of the whole run."
             ),
-            setting(
-                "cp_interval",
-                &S::cp_interval,
-                "The number of iterations after which a checkpoint should be written.\n"
-                "-1 means: Write a checkpoint file whenever an improvement was encountered\n"
-                " 0 means: Never emit checkpoint files."
-            ),
-            settingPair(
-                "checkpoint_location",
+            settingGroup(
+                "checkpoint",
                 setting(
-                    "cp_directory",
-                    &S::cp_directory,
-                    "The directory where checkpoint files should be stored."
+                    "interval",
+                    &S::checkpoint_interval,
+                    "The number of iterations after which a checkpoint is written\n"
+                    "(-1: at every improvement, 0: never)"
                 ),
                 setting(
-                    "cp_base_name",
-                    &S::cp_base_name,
-                    "The significant part of the checkpoint file name."
+                    "directory",
+                    &S::checkpoint_directory,
+                    "The directory of the checkpoint files, created when the first one\n"
+                    "is written"
+                ),
+                setting(
+                    "base_name",
+                    &S::checkpoint_base_name,
+                    "The significant part of a checkpoint's file name"
+                ),
+                setting(
+                    "overwrite",
+                    &S::checkpoint_overwrite,
+                    "Whether a new checkpoint file replaces the last one"
+                ),
+                setting(
+                    "format",
+                    &S::checkpoint_format,
+                    "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
                 )
-            ),
-            setting(
-                "cp_overwrite",
-                &S::cp_overwrite,
-                "When set to \"true\", old checkpoint files will not be kept"
-            ),
-            setting(
-                "cp_serialization_mode",
-                &S::cp_serialization_mode,
-                "The format of checkpoint files:\nGEM_BINARY or GEM_JSON"
             ),
             setting(
                 "quality_threshold",
@@ -474,12 +474,12 @@ private:
             settings.min_duration,
             settings.quality_threshold,
             settings.termination_file,
-            settings.cp_interval,
-            settings.cp_base_name,
-            settings.cp_directory,
+            settings.checkpoint_interval,
+            settings.checkpoint_base_name,
+            settings.checkpoint_directory,
             self.cp_last_,
-            settings.cp_overwrite,
-            settings.cp_serialization_mode,
+            settings.checkpoint_overwrite,
+            settings.checkpoint_format,
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,

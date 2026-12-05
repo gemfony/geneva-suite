@@ -93,9 +93,9 @@
  * number or "auto"), a std::vector or a
  * std::array of one, or a std::optional of one: a value that may be "not set", JSON null in the
  * file (an empty string is refused there), the option left out on the command line, where the
- * help shows no default. Two members may share a group key in the file (settingPair()). Tuples of
- * three or more values under one key, and nested structs, are not supported: the parser has no
- * such entry, and nothing needs one.
+ * help shows no default. Members of scalar kinds may share a group key in the file
+ * (settingGroup()); nested groups and nested structs are not supported: the parser has no such
+ * entry, and nothing needs one.
  *
  * Where the keys are known only at run time, a GSettingsListT holds the description as data; the
  * same functions take it in place of keys().
@@ -129,7 +129,7 @@ inline constexpr bool is_array_v<std::array<T, N>> = true;
 
 /**
  * @brief The way of the functions of this header to the work of an entry (setting(),
- * settingPair(), an entry of a GSettingsListT): registering its file parameter and its option,
+ * settingGroup(), an entry of a GSettingsListT): registering its file parameter and its option,
  * merging an option given explicitly and serializing the member. The entries keep that work
  * private, so a settings struct shows only its description.
  */
@@ -417,26 +417,25 @@ setting(std::string key, value_type struct_type::*member, std::string comment) {
 
 /******************************************************************************/
 /**
- * @brief Two entries that the configuration file holds under one group key
- * (`"label": { "first": {...}, "second": {...} }`); on the command line they are two options of
- * their own keys. Made by settingPair().
+ * @brief Entries that the configuration file holds under one group key
+ * (`"label": { "first": {...}, "second": {...}, ... }`); on the command line each is an option of
+ * its own key. Made by settingGroup().
  *
- * @tparam first_type The first entry (a GSettingT)
- * @tparam second_type The second entry (a GSettingT)
+ * @tparam entry_type The entries (GSettingT, of scalar members)
  */
-template <typename first_type, typename second_type>
-class GSettingPairT {
+template <typename... entry_type>
+class GSettingGroupT {
+    static_assert(sizeof...(entry_type) > 0, "A group holds at least one entry");
+
 public:
     /**
-     * @brief Groups two entries under a label
+     * @brief Groups entries under a label
      * @param label The group key of the file
-     * @param first The first entry
-     * @param second The second entry
+     * @param entries The entries
      */
-    GSettingPairT(std::string label, first_type first, second_type second)
+    explicit GSettingGroupT(std::string label, entry_type... entries)
       : label_(std::move(label))
-      , first_(std::move(first))
-      , second_(std::move(second)) { /* nothing */
+      , entries_(std::move(entries)...) { /* nothing */
     }
 
     /** @brief The group key @return It */
@@ -447,44 +446,61 @@ public:
 private:
     friend struct Detail::GSettingAccess;
 
+    /** @brief Calls @p f with every entry @param f The function, called as f(entry) */
+    template <typename function_type>
+    void each(const function_type &f) const {
+        std::apply([&f](const auto &...entry) { (f(entry), ...); }, entries_);
+    }
+
     /**
-     * @brief Registers both members as one combined parameter of the file
+     * @brief Registers the members as one group of the file; it is secondary if its first entry is
      * @param gpb The parser @param settings The struct @param defaults The struct whose members
      * are the defaults
      */
     template <typename target_type>
     void
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
-        using value1_type = first_type::member_type;
-        using value2_type = second_type::member_type;
-        gpb.registerFileParameter<value1_type, value2_type>(
-            first_.key(),
-            second_.key(),
-            defaults.*first_.member(),
-            defaults.*second_.member(),
-            [&settings,
-             m1 = first_.member(),
-             m2 = second_.member()](value1_type v1, value2_type v2) {
-                settings.*m1 = std::move(v1);
-                settings.*m2 = std::move(v2);
-            },
+        std::vector<std::string> names;
+        std::vector<std::string> comments;
+        each([&](const auto &entry) {
+            names.push_back(entry.key());
+            comments.push_back(entry.comment());
+        });
+        gpb.registerFileGroup<typename entry_type::member_type...>(
             label_,
-            not first_.isSecondary(),
-            first_.comment(),
-            second_.comment()
+            names,
+            std::apply(
+                [&defaults](const auto &...entry) {
+                    return std::make_tuple(defaults.*entry.member()...);
+                },
+                entries_
+            ),
+            [&settings,
+             members = std::apply(
+                 [](const auto &...entry) { return std::make_tuple(entry.member()...); },
+                 entries_
+             )](entry_type::member_type... values) {
+                std::apply(
+                    [&](auto... member) { ((settings.*member = std::move(values)), ...); },
+                    members
+                );
+            },
+            not std::get<0>(entries_).isSecondary(),
+            comments
         );
     }
     /**
-     * @brief Registers both members as command-line options of their own keys
+     * @brief Registers the members as command-line options of their own keys
      * @param gpb The parser @param settings The struct @param prefix Put before the keys
      */
     template <typename target_type>
     void registerCL(GParserBuilder &gpb, target_type &settings, const std::string &prefix) const {
-        Detail::GSettingAccess::registerCL(first_, gpb, settings, prefix);
-        Detail::GSettingAccess::registerCL(second_, gpb, settings, prefix);
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::registerCL(entry, gpb, settings, prefix);
+        });
     }
     /**
-     * @brief Merges both members (see GSettingT::merge()) @param gpb The parser after its parse
+     * @brief Merges the members (see GSettingT::merge()) @param gpb The parser after its parse
      * @param parsed The parsed struct @param target The target @param prefix Put before the keys
      */
     template <typename target_type>
@@ -494,40 +510,33 @@ private:
         target_type &target,
         const std::string &prefix
     ) const {
-        Detail::GSettingAccess::merge(first_, gpb, parsed, target, prefix);
-        Detail::GSettingAccess::merge(second_, gpb, parsed, target, prefix);
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::merge(entry, gpb, parsed, target, prefix);
+        });
     }
     /**
-     * @brief Serializes both members, each under its own key (see GSettingT::serialize())
+     * @brief Serializes the members, each under its own key (see GSettingT::serialize())
      * @param ar The archive @param settings The struct
      */
     template <typename archive_type, typename target_type>
     void serialize(archive_type &ar, target_type &settings) const {
-        Detail::GSettingAccess::serialize(first_, ar, settings);
-        Detail::GSettingAccess::serialize(second_, ar, settings);
+        each([&](const auto &entry) { Detail::GSettingAccess::serialize(entry, ar, settings); });
     }
 
-    std::string label_;  ///< The group key
-    first_type first_;   ///< The first entry
-    second_type second_; ///< The second entry
+    std::string label_;                 ///< The group key
+    std::tuple<entry_type...> entries_; ///< The entries
 };
 
 /******************************************************************************/
 /**
- * @brief Two entries under one group key of the file (see GSettingPairT)
+ * @brief Entries under one group key of the file (see GSettingGroupT)
  * @param label The group key
- * @param first The first entry (setting())
- * @param second The second entry (setting())
- * @return The pair
+ * @param entries The entries (setting()), one or more
+ * @return The group
  */
-template <typename first_type, typename second_type>
-[[nodiscard]] GSettingPairT<first_type, second_type>
-settingPair(std::string label, first_type first, second_type second) {
-    return GSettingPairT<first_type, second_type>(
-        std::move(label),
-        std::move(first),
-        std::move(second)
-    );
+template <typename... entry_type>
+[[nodiscard]] GSettingGroupT<entry_type...> settingGroup(std::string label, entry_type... entries) {
+    return GSettingGroupT<entry_type...>(std::move(label), std::move(entries)...);
 }
 
 /******************************************************************************/
@@ -543,7 +552,7 @@ template <typename struct_type>
 class GSettingsListT {
 public:
     /**
-     * @brief Adds an entry of the static form (setting(), settingPair()); the translation unit
+     * @brief Adds an entry of the static form (setting(), settingGroup()); the translation unit
      * that calls it includes common/GCommandLineParser.hpp (see the file comment)
      * @param entry The entry
      * @return This list
@@ -650,7 +659,7 @@ public:
 private:
     /** @brief One entry, its three operations bound */
     struct Entry {
-        std::string key; ///< The key (the group key of a pair)
+        std::string key; ///< The key (the group key of a group)
         /// Registers the file parameter
         std::function<void(GParserBuilder &, struct_type &, const struct_type &)> file;
         /// Registers the command-line option
@@ -691,7 +700,7 @@ private:
 /******************************************************************************/
 /**
  * @brief A settings struct that describes its keys: a static keys() that returns a tuple of
- * setting() and settingPair() entries
+ * setting() and settingGroup() entries
  */
 template <typename settings_type>
 concept DescribedSettings =
@@ -699,7 +708,7 @@ concept DescribedSettings =
     requires { std::tuple_size<decltype(settings_type::keys())>::value; };
 
 /**
- * @brief A description: a tuple of setting() and settingPair() entries (what keys() returns), or
+ * @brief A description: a tuple of setting() and settingGroup() entries (what keys() returns), or
  * a GSettingsListT
  */
 template <typename description_type>
@@ -947,7 +956,7 @@ void writeSettings(
 /******************************************************************************/
 /**
  * @brief Serializes a settings struct through its description: each member is written to the
- * archive, or read from it, under its key (a pair's two members each under their own). The
+ * archive, or read from it, under its key (the members of a group each under their own). The
  * description is the one list of the struct's members, so serializing, comparing (the struct's
  * operator==) and reading its file cannot drift apart. A struct calls it from a one-line
  * serialize() member:

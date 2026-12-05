@@ -121,7 +121,7 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
 
     With the default config Geneva's checkpoint_interval is 0 (never). The check
     therefore: (1) lets the example regenerate its default config, (2) flips
-    cp_interval to 1 in the EA config so a checkpoint is written every iteration,
+    checkpoint/interval to 1 in the EA config so a checkpoint is written every iteration,
     (3) runs the example so checkpoint files accumulate under ./checkpoints/, (4)
     picks the most recent one, (5) re-runs with ``-f <cp_file>`` which makes GOptimizer
     load that checkpoint before the run (see GOptimizer::cp_personality_fits +
@@ -144,16 +144,16 @@ def checkpoint_identity(ctx: JobContext) -> CheckResult:
         "mkdir -p config && rm -f config/*.json && rm -rf checkpoints\n"
         # Run once to regenerate the default config files.
         f"{_SIMPLE} >/dev/null 2>&1\n"
-        # Flip cp_interval inside the cp_interval block from 0 to 1 (a JSON number) so the
+        # Flip checkpoint/interval inside its block from 0 to 1 (a JSON number) so the
         # algorithm writes a checkpoint every iteration. awk is portable and
         # scoped to the block, so it cannot accidentally touch other "value":
         # "0" entries elsewhere in the JSON.
         "awk 'BEGIN{in_cp=0} "
-        '/\"cp_interval\"/{in_cp=1} '
+        '/\"interval\"/{in_cp=1} '
         'in_cp && /\"value\"/{sub(/: *0/, ": 1"); in_cp=0} '
         "{print}' config/GEvolutionaryAlgorithm.json > config/_cp.json && "
         "mv config/_cp.json config/GEvolutionaryAlgorithm.json\n"
-        'grep -A8 cp_interval config/GEvolutionaryAlgorithm.json | grep value\n'
+        'grep -A8 \\"interval\\" config/GEvolutionaryAlgorithm.json | grep value\n'
         # Save-side run: writes checkpoints to ./checkpoints/.
         "rm -rf checkpoints\n"
         f"{_SIMPLE} >/tmp/cp_save.log 2>&1\n"
