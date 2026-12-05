@@ -656,6 +656,14 @@ Gem::Geneva::Genome::ParamHandle: public ParamHandle& label(const std::string&)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& perimeter(T, T)
 Gem::Geneva::Genome::ParamHandle: public ParamHandle& separateGroups()
 Gem::Geneva::Genome::Unbounded: public variable T init_range
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_(std::uint32_t) =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::string getAlgorithmName_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::uint32_t getIteration_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::unique_ptr<Genome::GGenome> getBestGlobalIndividual_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestGlobalIndividuals_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const =0
+Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual void evaluatePopulation_() =0
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT() =default
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT(GOptimizerIT<optimizer_type> const&) =default
 Gem::Geneva::Interface::GOptimizerIT: protected GOptimizerIT<optimizer_type>& operator=(GOptimizerIT<optimizer_type> const&) =default
@@ -769,6 +777,7 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t n_ants = DEFAULTACORNANTS
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: base public Gem::Common::GReflectiveInterfaceBaseT<GBasePluggableOM, Gem::Common::GCommonInterfaceT<GBasePluggableOM>>
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: hook private pure-virtual void informationFunction_(infoMode, GOptimizationAlgorithmBase const*) =0
 Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -977,6 +986,17 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::u
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::string getAlgorithmMnemonic_() const =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual std::tuple<double, double> cycleLogic_() =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void adjustPopulation_() =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void checkSettings_() const =0
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool customHalt_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t defaultPopulationSize_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t getNProcessableItems_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual void actOnStalls_()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)

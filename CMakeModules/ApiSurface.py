@@ -296,6 +296,20 @@ def signature(member):
     return line
 
 
+def entry(member):
+    """The line of a member of a listed class, or None: a public or protected member as signature()
+    gives it; a private virtual function the class declares (it overrides none) as a hook, since a
+    user's class overrides it (the hook of a monitor, informationFunction_())."""
+    if member.get("kind") == "friend":
+        return None
+    if member.get("prot") in ("public", "protected"):
+        return signature(member)
+    if (member.get("prot") == "private" and member.get("virt") in ("virtual", "pure-virtual")
+            and member.find("reimplements") is None):
+        return "hook " + signature(member)
+    return None
+
+
 def members(doxygen, doxyfile, inputs, work):
     """Part 4: Doxygen's XML of the libraries' headers, with the configuration of doc-<library>."""
     out = work / "doxygen"
@@ -326,8 +340,8 @@ def members(doxygen, doxyfile, inputs, work):
         for base in compound.findall("basecompoundref"):
             found.append(f"{compound_name}: base {base.get('prot')} {text(base)}")
         for member in compound.iter("memberdef"):
-            if member.get("prot") in ("public", "protected") and member.get("kind") != "friend":
-                add(member.findtext("name"), signature(member))
+            if (line := entry(member)) is not None:
+                add(member.findtext("name"), line)
         for member in compound.iter("member"):  # inherited: by name (its base's list has more)
             base = member.get("refid").rsplit("_1", 1)[0]
             if member.get("prot") in ("public", "protected") and base != refids[compound_name]:

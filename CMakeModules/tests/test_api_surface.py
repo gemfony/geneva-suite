@@ -26,7 +26,8 @@
 # collection for a list of contributors and copyright information.
 #
 ################################################################################
-"""Unit tests of the driver ApiSurface.py: how it reads the help texts of geneva-optimize."""
+"""Unit tests of the driver ApiSurface.py: how it reads the help texts of geneva-optimize and the
+members of the classes it lists."""
 
 import pathlib
 import sys
@@ -117,6 +118,32 @@ class VariableDefaults(unittest.TestCase):
     def test_an_initializer_of_one_line_is_listed_as_it_is(self) -> None:
         self.assertEqual(ApiSurface.signature(self.variable("= 1.5")),
                          "public variable double steepness = 1.5")
+
+
+class Hooks(unittest.TestCase):
+    """A private virtual function a class declares is a hook a user's class overrides, and is listed
+    as one; guards against the hook of a monitor (informationFunction_()) being outside the list."""
+
+    @staticmethod
+    def function(prot, virt, reimplements=False):
+        return ElementTree.fromstring(
+            f'<memberdef kind="function" prot="{prot}" static="no" virt="{virt}"><type>void</type>'
+            '<name>informationFunction_</name><argsstring>(infoMode im)</argsstring>'
+            '<param><type>infoMode</type></param>'
+            + ('<reimplements refid="x">informationFunction_</reimplements>' if reimplements else '')
+            + '</memberdef>')
+
+    def test_a_private_pure_virtual_declaration_is_listed_as_a_hook(self) -> None:
+        self.assertEqual(ApiSurface.entry(self.function("private", "pure-virtual")),
+                         "hook private pure-virtual void informationFunction_(infoMode)")
+
+    def test_a_private_override_and_a_private_function_are_not_listed(self) -> None:
+        self.assertIsNone(ApiSurface.entry(self.function("private", "virtual", reimplements=True)))
+        self.assertIsNone(ApiSurface.entry(self.function("private", "non-virtual")))
+
+    def test_a_public_function_is_listed_as_before(self) -> None:
+        self.assertEqual(ApiSurface.entry(self.function("public", "non-virtual")),
+                         "public void informationFunction_(infoMode)")
 
 
 if __name__ == "__main__":
