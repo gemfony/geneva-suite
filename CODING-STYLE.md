@@ -16,7 +16,7 @@ disagrees, this file wins and the manual is regenerated.
 
 This complements [`DEVELOPMENT-INVARIANTS.md`](DEVELOPMENT-INVARIANTS.md) (architecture-level rules) — in
 particular Inv 16 (write to the highest configured C++ standard), Inv 23 (a complete public API is the
-contract), and the config-key-stability rule below.
+contract), and the freeze of public names and configuration keys (§4.4).
 
 > **Key points**
 > 1. The house style is captured in `.clang-format` (layout) and `.clang-tidy` (naming, modernization,
@@ -185,12 +185,12 @@ concerns Doxygen comments only; a `//` explanation of several lines inside a fun
 
 ```cpp
 /// The default port of the server
-constexpr unsigned short DEFAULTPORT = 10000;
+constexpr unsigned short DEFAULT_PORT = 10000;
 /**
  * How long a stopping server waits for its connections to end, after it has told every client that
  * the run has ended
  */
-constexpr std::chrono::milliseconds STOPGRACE{10'000};
+constexpr std::chrono::milliseconds STOP_GRACE{10'000};
 ```
 
 A data member that is **not serialized** says so in its comment, beginning with `transient:` and the reason
@@ -252,7 +252,7 @@ Each kind of identifier has a fixed case:
 | Private / protected member | `snake_case_` (trailing underscore) | `client_mode_` |
 | Public member (plain data structs) | `snake_case`, no trailing underscore | `probes_per_round` |
 | Mutable global, static or `thread_local` variable (rare, §6) | `snake_case`, a `g_` / `t_` prefix allowed | `t_worker_pool` |
-| Enum constant | `UPPER_CASE` | `GEM_BINARY` |
+| Enum constant | `UPPER_CASE`, without the type's name (§4.7) | `AROUND_START` (of `ScanMode`) |
 | Macro; a global / static / class constant or `constexpr` variable that holds a value | `UPPER_CASE` | `CONFIG_EMISSION_FLAG` |
 | Type alias, typedef | unconstrained | `value_type` |
 
@@ -282,7 +282,8 @@ Two points deserve emphasis. First, **local variables and function parameters ar
 camel case. Second, **private and protected data members are `snake_case` with a trailing underscore**: the
 body of the name is lower-case. Public data members, found in
 plain settings, spec and C-ABI structs, are `snake_case` without the trailing underscore
-(`probes_per_round`); a member that backs a configuration key does not change the key (§4.4).
+(`probes_per_round`); renaming a member that backs a configuration key does not by itself rename the key,
+which follows §4.4.
 
 ```cpp
 // From GOptimizer (excerpt): a camelBack method, a snake_case parameter, a snake_case_ member.
@@ -341,29 +342,37 @@ The type-alias row above is deliberately unconstrained. Geneva's container templ
 library surface (`value_type`, `const_iterator`, `size_type`, …), and forcing those into `CamelCase` would
 break the contract that lets the containers be used as drop-in replacements.
 
-### 4.3 The `G` / `T` / `I` conventions (not machine-enforced)
+### 4.3 The `G` / `T` / `I` affixes
 
-Three conventions are **not** machine-enforced, because they hold "usually" / "where appropriate" and
-enforcing them trips over code that interfaces with external libraries: core-framework classes begin with an
-upper-case `G` (`GParserBuilder`); template classes end with an upper-case `T` (`GSingletonT`); and the rare
-interface class ends with an upper-case `I` (`GGPUEvaluableI`). New code follows these where it sensibly can.
+A class with behaviour begins with an upper-case `G` (`GParserBuilder`, `GOptimizer`), a class template
+ends with an upper-case `T` as well (`GSingletonT`, `GGenomeT`), and an interface class, which only declares
+what a derived class supplies, ends with an upper-case `I` (`GProducerDescriptionI`, `GMPIPollReceiverI`). A
+class has behaviour when it keeps invariants of its own or offers member functions beyond reading and writing
+its members. A plain value struct -- settings, bounds, a result -- has neither and carries no `G`: `Bounds`,
+`Unbounded`, a `GaussSettings`, a `Fitness`. The affixes are binding but not machine-checked: whether a class
+has behaviour is nothing clang-tidy can see (§8). A name fixed by a contract (above) keeps its form.
 
-### 4.4 Stability: config keys and public API names are frozen (from the invariants, not the linter)
+### 4.4 Stability: names are aligned before the freeze and frozen after it
 
-Style convergence must never break a caller or a config file. The following are **frozen** — never renamed to
-satisfy a naming rule, and never mass-renamed by a lint sweep:
+Until the API is frozen, the rules of this section apply to the whole tree, public names and configuration
+keys included. A name that does not follow them is renamed at every place that names it -- callers,
+documentation, examples, configuration files and the configuration reference -- in one change (Invariants 11
+and 20).
 
-- **Configuration-option keys** — every string key read from a JSON config or `program_options`
-  (`add_options()` keys, JSON member names, checkpoint field names). Renaming a config key silently
-  incapacitates existing configuration files; a config key is a format contract, not code style. If a method
-  that *backs* a key is renamed, the **key string stays put**.
-- **Public API names** — a method reachable by an out-of-tree consumer is the contract (Inv 23); its name is
-  not churned for style. A grandfathered public name that predates a rule is left alone, not renamed.
+The freeze begins with stage 2 of the API freeze, for release 2.0. From then on the names that the lists in
+`docs/api-surface/` record -- public classes and members, configuration keys and their values, command-line
+options, algorithm mnemonics, the build interface -- are a contract with the users of the collection: a
+renamed configuration key silently disables an existing configuration file, a renamed member breaks a
+caller's build. Such a name is renamed only with the maintainer's approval, and the commit that renames it
+carries the lists regenerated by the target `api-surface` (the tests `ApiSurfaceUnchanged` and
+`ApiSurfaceMembersUnchanged` show the difference).
 
-Consequently there is **no standalone identifier-rename sweep**: the naming rules govern new and modified code;
-the existing tree converges only as files are touched for other reasons, and never across a config key or a
-public signature. The one exception is the collection-neutral `gem` naming of the libraries below geneva
-and of the build system (`gem_exception`, the `GEM_*` build options, and so on).
+A name that does not yet follow the rules carries the marker
+`NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)` (or a `NOLINTBEGIN` /
+`NOLINTEND` pair around several). The test `FrozenNameMarkersCapped` counts these markers under `libs/` and
+fails when there are more than the ceiling kept beside the test in `CMakeLists.txt`: a new name follows the
+rules instead of carrying a marker, and a change that aligns names lowers the ceiling to the new count, down
+to 0 -- or to markers each of which states why its name stays.
 
 ### 4.5 Short, telling names
 
@@ -371,7 +380,59 @@ A name says what the thing *is*, in the reader's terms: `best_parameters`, not `
 `vector_of_best_parameter_values_found`. Prefer the shortest name that still tells; a reader should not have
 to look up a declaration to know what a variable holds. Single letters and terse names are fine where they
 mirror a formula the code implements (`dx`, `dy` for x - 1 and y + 2) or index a short loop. This is a
-judgment rule, not a linter rule, and like every naming rule it applies to new and modified code (§4.4).
+judgment rule, not a linter rule.
+
+### 4.6 Properties: read by their name, written with `set`
+
+A property is read by its name, without a `get`, and written by `set` and the same name:
+`nProducerThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
+`nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool reads as a statement about its
+object, as a rule `isX()` or `hasX()`: `isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
+call that computes or copies something costly, so that the prefix tells the reader the call is more than a
+read: `getBestGlobalIndividual()` returns a copy of the best individual of the run.
+
+### 4.7 Enumerations
+
+An enumeration type is `CamelCase`, as every type: `ScanMode`, `SlotFill`, and so `SortingMode`,
+`MaxMode`, `StepControl`. The enumeration of an algorithm's setting lives in
+`Gem::Geneva::OptimizationAlgorithms`, beside the algorithm, so that the settings of one algorithm are all
+named from one namespace. An enumerator is `UPPER_CASE` with its words separated by underscores, and does not
+repeat its type's name, which stands beside it anyway -- in code as the type (`ScanMode::AROUND_START`), in a
+configuration file as the key:
+
+```cpp
+// Not this:  sortingMode::MUPLUSNU_SINGLEEVAL, duplicationScheme::RANDOMDUPLICATIONSCHEME
+// but this:  SortingMode::MU_PLUS_NU,          DuplicationScheme::RANDOM
+```
+
+An enumerator that a configuration file names is a configuration value: it is renamed together with the
+configuration reference (§4.4).
+
+### 4.8 Defaults and named constants
+
+The default of a setting is written as a number (a string as its text) in the initializer of its member in
+the settings struct,
+which is the one place the configuration file is written from:
+
+```cpp
+// Not this:  constexpr std::uint32_t DEFAULTMAXIT = 1000; ... std::uint32_t max_iterations = DEFAULTMAXIT;
+// but this:
+std::uint32_t max_iterations = 1000; ///< The maximum number of iterations (0: none)
+```
+
+A named constant with a single use is written at that use instead. A constant used in several places is an
+`inline constexpr` variable (§6), a string one a `std::string_view` (never a `std::string` at namespace
+scope, which is one object per translation unit, built at start-up), and its name separates its words:
+`DEFAULT_SIGMA_SIGMA`, not `DEFAULTSIGMASIGMA`.
+
+### 4.9 "No limit": 0 or not set
+
+A setting that limits a quantity takes 0 for "no limit" where 0 is no sensible limit: `max_iterations`,
+`max_evaluations`, `max_duration`. Where 0 is a value the setting can really have, "none" is "not set": the
+member is a `std::optional`, null in the configuration file, as `quality_threshold`, for which a fitness of 0
+is a real threshold. The comment of every such member says which of the two applies, right after what the
+member is: "The maximum number of iterations (0: none)", "A raw fitness at or beyond which the run stops
+... (not set: none)".
 
 ## 5. Layout and control flow
 
@@ -417,11 +478,11 @@ its own local variables in a block:
 
 ```cpp
 switch(mode) {
-case serializationMode::GEM_BINARY:
+case ScanMode::RANDOM:
     // ...
     break;
 
-case serializationMode::GEM_JSON: {
+case ScanMode::GRID: {
     std::string buffer; // a case-local variable needs its own block
     // ...
 } break;
@@ -577,9 +638,12 @@ responsibility of the author and the reviewer (they are also noted at the foot o
 - the exact license banner at the top of each file;
 - no `using namespace` at file or namespace scope of a header (its check would also flag the uses that are allowed);
 - the preference for `typename` over `class` in template parameter lists;
-- the `G` prefix and the `T` / `I` suffixes, which are conventions rather than rules;
+- the `G` prefix and the `T` / `I` suffixes (§4.3), since whether a class has behaviour is a judgment;
+- the rules of §4.6 to §4.9 for properties, enumerators and defaults (clang-tidy checks only the case of a
+  name);
 - the file-naming and one-class-per-file rules, which live at the filesystem level;
-- the config-key / public-API name freeze (§4.4), which is a project invariant rather than a lint rule.
+- the freeze of public names and configuration keys (§4.4), which the lists in `docs/api-surface/` and
+  their tests guard rather than a lint rule.
 
 None of these is onerous, and all of them repay the small effort: together with the machine-checked rules,
 they are what lets a newcomer read any file in the collection and find it already familiar.

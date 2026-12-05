@@ -1129,6 +1129,17 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(MultiLineDocCommentsAreBlocks PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(MultiLineDocCommentsAreBlocks S)
 
+	# The names under libs/ that do not yet follow the naming rules carry a "frozen public name"
+	# NOLINT marker (CODING-STYLE.md, section 4.4); their number is at most this ceiling. A change
+	# that aligns names lowers the ceiling to the new count, down to 0.
+	ADD_TEST(
+		NAME FrozenNameMarkersCapped
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=209
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFrozenNameMarkers.cmake
+	)
+	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(FrozenNameMarkersCapped S)
+
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc
 	# targets.
