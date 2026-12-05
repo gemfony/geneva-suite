@@ -67,6 +67,10 @@ namespace Gem::Geneva::Genome {
  * instead declares its OWN localMembers_(), listing them. A leaf that does NEITHER is a compile error (see
  * localMembers_() below) -- so extra state can never be silently dropped from serialize/compare/load.
  *
+ * evaluate() reads the sizes of the genome from the genome (the number of values parameterValues<T>()
+ * returns, countParameters<T>(), the architecture view), never from a constant of its own: the structure
+ * belongs to the genome. parameterValues<T, N>() checks N on every call and throws when it differs.
+ *
  * Usage (genome-only):
  * @code
  *   class MyIndividual : public GGenomeT<MyIndividual> {

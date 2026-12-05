@@ -693,7 +693,8 @@ void GGenome::runEvaluation_(
     evaluation_function *evaluation
 ) {
     // Find out whether this is a valid solution (must be called first, to fill validity_level_).
-    if(this->fulfillsConstraints(validity_level_) ||
+    validity_level_ = this->checkConstraints();
+    if(this->isFeasible() ||
        evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
@@ -755,7 +756,8 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         this->numberOfResults()
     );
 
-    if(this->fulfillsConstraints(validity_level_) ||
+    validity_level_ = this->checkConstraints();
+    if(this->isFeasible() ||
        evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         std::vector<individual_processing_result> processing_results(
             f_cnt.size(),
@@ -857,8 +859,8 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
 
 /******************************************************************************/
 /**
- * @brief Checks whether this candidate is a valid solution (meant for processed candidates).
- * @return true if the validity level is <= 1 (all constraints fulfilled)
+ * @brief Checks whether this candidate is processed and feasible.
+ * @return true if the validity level stored by the evaluation is <= 1 (all constraints fulfilled)
  */
 bool GGenome::isValid() const {
     checkThat(
@@ -1023,7 +1025,7 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     // (taken by the base above) and the feasibility (validity) level. Everything else the server already
     // holds correctly and keeps: the genome and OA scratch (kept by not re-copying them), and the config
     // veto flags / assigned iteration (unchanged by processing, so identical on both sides).
-    this->setValidityLevel(p_load->getValidityLevel());
+    this->setValidityLevel(p_load->validityLevel());
 }
 
 /******************************************************************************/

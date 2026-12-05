@@ -77,17 +77,13 @@ void GProblemPolicy::addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
 
 /******************************************************************************/
 /**
- * @brief Checks whether a candidate fulfils the constraints, combined by the setting
- * constraint_combiner_policy. Without constraints the candidate is always valid and the validity level
- * is 0.
+ * @brief The validity level of a candidate: its constraints, combined by the setting
+ * constraint_combiner_policy. Without constraints the level is 0.
  * @param genome The genome whose feasibility is checked
- * @param validity_level Out-parameter receiving the combined validity level (0 or a value > 1)
- * @return true if the candidate satisfies every constraint (or there is none), false otherwise
+ * @return The combined validity level (<= 1: feasible)
  */
-bool GProblemPolicy::fulfillsConstraints(const GGenome &genome, double &validity_level) const {
-    validity_level =
-        combineConstraints(constraints_, settings_.constraint_combiner_policy, &genome);
-    return validity_level <= 1.;
+double GProblemPolicy::checkConstraints(const GGenome &genome) const {
+    return combineConstraints(constraints_, settings_.constraint_combiner_policy, &genome);
 }
 
 /******************************************************************************/

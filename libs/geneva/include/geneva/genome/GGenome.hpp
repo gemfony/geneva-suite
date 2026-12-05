@@ -108,8 +108,8 @@ namespace Gem::Geneva::Genome {
  * objective function, GPU marshaller and user inspection read the scaled external value. The fold lives at WRITE time, not read
  * time. Integer parameters are not normalized (§2.7): they keep the closed-range integer fold on read.
  *
- * Feasibility is a concrete operation on the base (GGenome::fulfillsConstraints), reading this
- * genome's values through the shared GProblemPolicy's constraint -- the genome adds no feasibility hook.
+ * Feasibility is a concrete operation on the base (GGenome::checkConstraints()), reading this
+ * genome's values through the shared GProblemPolicy's constraints -- the genome adds no feasibility hook.
  *
  * As courtier's work item, GGenome derives courtier's GTypedProcessableT (the result store and the
  * pre-/post-processors), not GProcessingContainerT: it supplies its own process(), which adds the
@@ -1069,20 +1069,26 @@ public:
         return policy_->getBestCase();
     }
 
-    /** @brief @return The computed validity level of this candidate (<= 1 means feasible) */
-    [[nodiscard]] double getValidityLevel() const {
+    /**
+     * @brief @return The validity level stored by the last evaluation (<= 1 means feasible), as
+     * checkConstraints() computed it then
+     */
+    [[nodiscard]] double validityLevel() const {
         return validity_level_;
     }
-    /** @brief @return true if this candidate fulfils its constraints (validity level <= 1) */
-    [[nodiscard]] bool constraintsFulfilled() const {
+    /**
+     * @brief @return Whether the validity level stored by the last evaluation is feasible (<= 1);
+     * for a candidate whose values changed since, checkConstraints() says it anew
+     */
+    [[nodiscard]] bool isFeasible() const {
         return validity_level_ <= 1.;
     }
-    /** @brief @return true if this candidate is a valid solution (meant for processed candidates) */
+    /**
+     * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
+     * changed since, and inside its constraints
+     * @throws gem_exception if the candidate is not processed or its evaluation failed
+     */
     [[nodiscard]] bool isValid() const;
-    /** @brief @return true if this candidate is an invalid solution */
-    [[nodiscard]] bool isInValid() const {
-        return not this->isValid();
-    }
 
     /***************************************************************************/
     // Iteration bookkeeping (per individual). The stall count and best-known fitness are OA state and
@@ -1107,15 +1113,13 @@ public:
     }
 
     /**
-     * @brief Public constraint check used by the OA-owned adaption retry loop. Feasibility is a concrete
-     * base operation: it reads this entity's parameter values (fpParameterValues, below) through the shared
-     * policy's constraint. Returns true if the entity satisfies its constraints and writes the validity
-     * level to the out-parameter.
-     * @param validity_level Out-parameter receiving the computed validity level
-     * @return true if the candidate satisfies its constraints, false otherwise
+     * @brief Computes the validity level of the current parameter values from the constraints of the
+     * shared policy, combined by its settings, without storing it (the evaluation stores it, see
+     * validityLevel()). The adaption retry loop of the algorithms uses it.
+     * @return The validity level: 0 without constraints, <= 1 when every constraint holds
      */
-    bool fulfillsConstraints(double &validity_level) const {
-        return policy_->fulfillsConstraints(*this, validity_level);
+    [[nodiscard]] double checkConstraints() const {
+        return policy_->checkConstraints(*this);
     }
 
     /**
@@ -1554,7 +1558,7 @@ protected:
     void setFitness_(std::vector<double> const &f_cnt);
 
     /**
-     * @brief Records the feasibility (validity) level -- normally filled by fulfillsConstraints() during
+     * @brief Records the feasibility (validity) level -- normally filled by checkConstraints() during
      * evaluation; exposed here so a return reconciliation can carry the worker-computed value.
      * @param validity_level The validity level (<= 1 == feasible)
      */
