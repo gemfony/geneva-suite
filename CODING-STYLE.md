@@ -256,6 +256,17 @@ Each kind of identifier has a fixed case:
 | Macro; a global / static / class constant or `constexpr` variable that holds a value | `UPPER_CASE` | `CONFIG_EMISSION_FLAG` |
 | Type alias, typedef | unconstrained | `value_type` |
 
+**Naming a new thing, in four questions:**
+
+1. Is it a type? A `class` if it has behaviour, a `struct` if it is a plain value. The keyword decides the
+   affixes (§4.3): a `class` begins with `G` (a class template ends with `T`, an interface with `I`); a
+   `struct` carries none, a struct template included.
+2. Is it a function? A property is read by its name and written with `set` (§4.6); `get` only for a call
+   that computes or copies.
+3. Is it a value? `UPPER_CASE` with its words separated; a default is written as a number in its settings
+   struct (§4.8).
+4. Does a contract fix the name? Then the contract's form (below).
+
 Template parameters follow their own rule. A type parameter -- also a
 constrained one, `template <std::integral int_type>`, and a template template parameter -- is `snake_case`
 and ends in `_type`, so a reader sees at once that the name stands for a type: `archive_type`,
@@ -310,11 +321,15 @@ purpose). clang-tidy cannot tell the second kind from a constant, so its declara
 **Namespaces** are `CamelCase` without exception: a namespace alias (`namespace OA =
 Gem::Geneva::OptimizationAlgorithms`) and a namespace for implementation details (`Detail`) as well.
 
-**Names fixed by a contract** keep the form the contract gives them: the members a class supplies to a
-Geneva concept (`class_name`, `genome_only`, `oa_mnemonic`, `oa_algorithm_name`), the traits of an archive (`is_saving`,
-`is_loading`), and the names that mirror the standard library (`param_type`, `is_...` traits, `..._v`
-variable templates, the free functions `to_string` and `from_string`, the `default_seed` of a random
-engine). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point
+**Names fixed by a contract** keep the form the contract gives them, but only names a contract *requires*:
+the members the standard library requires of a type (`param_type`, `result_type`, `value_type`, ...), the
+members a class supplies to a Geneva concept (`class_name`, `genome_only`, `oa_mnemonic`,
+`oa_algorithm_name`), the traits of an archive (`is_saving`, `is_loading`), and the `is_...` traits,
+`..._v` variable templates, the free functions `to_string` and `from_string` and the `default_seed` of a
+random engine. A class that merely resembles a standard or third-party class is named by the rules
+(`GNormalDistributionT`, not `g_normal_distribution`); the names of a library the collection no longer
+uses are no contract (weft: `Nvp`, `makeNvp`, `GAccess`); an old project or company name goes
+(`CommonInterface`). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point
 of a module, an archive hook or an enumeration's name table found by ADL -- carries the prefix
 `gem_` and is `snake_case` (`gem_module_manifest`, `gem_archive_serialize`, `gem_enum_names`).
 
@@ -344,14 +359,18 @@ break the contract that lets the containers be used as drop-in replacements.
 
 ### 4.3 The `G` / `T` / `I` affixes
 
-A class with behaviour begins with an upper-case `G` (`GParserBuilder`, `GOptimizer`), a class template
-ends with an upper-case `T` as well (`GSingletonT`, `GGenomeT`), and an interface class, which only declares
-what a derived class supplies, ends with an upper-case `I` (`GProducerDescriptionI`, `GMPIPollReceiverI`);
-an interface that is a class template ends with `IT` (`GOptimizerIT`). A
-class has behaviour when it keeps invariants of its own or offers member functions beyond reading and writing
-its members. A plain value struct -- settings, bounds, a result -- has neither and carries no `G`: `Bounds`,
-`Unbounded`, a `GaussSettings`, a `Fitness`. The affixes are binding but not machine-checked: whether a class
-has behaviour is nothing clang-tidy can see (§8). A name fixed by a contract (above) keeps its form.
+The keyword decides the affixes. A `class` has behaviour and begins with an upper-case `G`
+(`GParserBuilder`, `GOptimizer`), a class template ends with an upper-case `T` as well (`GSingletonT`,
+`GGenomeT`), and an interface class, which only declares what a derived class supplies, ends with an
+upper-case `I` (`GProducerDescriptionI`, `GMPIPollReceiverI`); an interface that is a class template ends
+with `IT` (`GOptimizerIT`). A class has behaviour when it keeps invariants of its own or offers member
+functions beyond reading and writing its members. A plain value -- settings, bounds, a result -- is a
+`struct` and carries no affix, a struct template included: `Bounds`, `Unbounded`, a `GaussSettings`, a
+`Fitness`. The affixes apply in tests, examples, benchmarks and documentation programs as in the libraries,
+since users copy them. A name that would collide with an existing name takes a more specific one
+(`GCapturedReport`, not a second `GCapturedLog`). clang-tidy checks the `G` of every `class`
+(`ClassPrefix`); the `T` of a class template and the enumerator rule of §4.7 are checked by the tests
+`ClassTemplatesEndInT` and `EnumeratorsNotRepeatingType`. A name fixed by a contract (above) keeps its form.
 
 ### 4.4 Stability: names are aligned before the freeze and frozen after it
 
@@ -382,15 +401,17 @@ to 0 -- or to markers each of which states why its name stays.
 A name says what the thing *is*, in the reader's terms: `best_parameters`, not `xy` or `p`, and not
 `vector_of_best_parameter_values_found`. Prefer the shortest name that still tells; a reader should not have
 to look up a declaration to know what a variable holds. Single letters and terse names are fine where they
-mirror a formula the code implements (`dx`, `dy` for x - 1 and y + 2) or index a short loop. This is a
-judgment rule, not a linter rule.
+mirror a formula the code implements (`dx`, `dy` for x - 1 and y + 2) or index a short loop. A name does not begin with a digit and is no single letter outside a formula or a short
+loop (`temperature()`, not `t()`; `drawOption()`, not `2DOpt()`). This is a judgment rule, not a linter rule.
 
 ### 4.6 Properties: read by their name, written with `set`
 
 A property is read by its name, without a `get`, and written by `set` and the same name:
 `nProducerThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
-`nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool reads as a statement about its
-object, as a rule `isX()` or `hasX()`: `isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
+`nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool property with a setter is read by the
+setter's word (`setDrawLines()` / `drawLines()`, `setCopyBestIndividualsOnly()` /
+`copyBestIndividualsOnly()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
+`isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
 call that computes or copies something costly, so that the prefix tells the reader the call is more than a
 read: `getBestGlobalIndividual()` returns a copy of the best individual of the run.
 
@@ -399,7 +420,8 @@ read: `getBestGlobalIndividual()` returns a copy of the best individual of the r
 An enumeration type is `CamelCase`, as every type: `ScanMode`, `SlotFill`, and so `SortingMode`,
 `MaxMode`, `StepControl`. The enumeration of an algorithm's setting lives in
 `Gem::Geneva::OptimizationAlgorithms`, beside the algorithm, so that the settings of one algorithm are all
-named from one namespace. An enumerator is `UPPER_CASE` with its words separated by underscores, and does not
+named from one namespace. The enumerator rule is for scoped enums (`enum class`); an unscoped enum is rare and needs a reason. An
+enumerator is `UPPER_CASE` with its words separated by underscores, and does not
 repeat its type's name, which stands beside it anyway -- in code as the type (`ScanMode::AROUND_START`), in a
 configuration file as the key:
 
@@ -409,7 +431,9 @@ configuration file as the key:
 ```
 
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as
-its C++ name (one name table, no mapping of case or spelling between the two), and it is renamed
+its C++ name (one name table, no mapping of case or spelling between the two; this holds for a name table whose file is
+no configuration file as well, record and plot files included -- only a string another program fixes keeps
+that program's spelling, as ROOT's draw options of `DrawOption2D`), and it is renamed
 together with the configuration reference (§4.4). Where enumerators of one type differ by a property,
 each of them names it, so that none reads as the general case: the sorting modes of the EA say on
 both sides whether they rank by one evaluation criterion or by Pareto dominance
@@ -431,7 +455,12 @@ std::uint32_t max_iterations = 1000; ///< The maximum number of iterations (0: n
 A named constant with a single use is written at that use instead. A constant used in several places is an
 `inline constexpr` variable (§6), a string one a `std::string_view` (never a `std::string` at namespace
 scope, which is one object per translation unit, built at start-up), and its name separates its words:
-`DEFAULT_SIGMA_SIGMA`, not `DEFAULTSIGMASIGMA`.
+`DEFAULT_SIGMA_SIGMA`, not `DEFAULTSIGMASIGMA`. A constant carries no library letter
+(`CONSUMER_DEFAULT_PORT`, not `GCONSUMERDEFAULTPORT`; the namespace names the library) but keeps a prefix that
+names its class or file (`GEEI_...`); a constant without a use is removed. Where one default sets several
+members and means one fact, it is written once and the other place reads the struct's default
+(`GParameterScanSettings{}.population_size`). A name that a user's program or script names (an environment
+variable) stays a public `std::string_view` constant even with one use.
 
 ### 4.9 "No limit": 0 or not set
 
@@ -646,8 +675,9 @@ responsibility of the author and the reviewer (they are also noted at the foot o
 - the exact license banner at the top of each file;
 - no `using namespace` at file or namespace scope of a header (its check would also flag the uses that are allowed);
 - the preference for `typename` over `class` in template parameter lists;
-- the `G` prefix and the `T` / `I` suffixes (§4.3), since whether a class has behaviour is a judgment;
-- the rules of §4.6 to §4.9 for properties, enumerators and defaults (clang-tidy checks only the case of a
+- whether a type is a `class` or a `struct` (§4.3), a judgment; once it is a `class`, clang-tidy checks the
+  `G`, and two tests check the `T` of class templates and the enumerators of §4.7;
+- the rules of §4.6, §4.8 and §4.9 for properties and defaults (clang-tidy checks only the case of a
   name);
 - the file-naming and one-class-per-file rules, which live at the filesystem level;
 - the freeze of public names and configuration keys (§4.4), which the lists in `docs/api-surface/` and
