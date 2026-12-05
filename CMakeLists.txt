@@ -727,7 +727,7 @@ WRITE_BASIC_PACKAGE_VERSION_FILE(
 
 SET(GEM_INSTALLED_CMAKE_MODULES
 	# The individual-packaging helpers, so an out-of-tree consumer's find_package(Geneva) exposes
-	# GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_INDIVIDUAL (GenevaConfig.cmake includes this file).
+	# GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_MODULE (GenevaConfig.cmake includes this file).
 	${PROJECT_SOURCE_DIR}/CMakeModules/GenevaIndividualModule.cmake
 	# The config-materialization helper (GEM_MATERIALIZE_CONFIGS) and the quiet-run script it drives,
 	# so an out-of-tree consumer materializes its configs from code defaults the same way the in-tree

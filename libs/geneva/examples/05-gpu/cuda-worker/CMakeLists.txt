@@ -58,7 +58,7 @@ ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
 # Star (example loadable-gpu). It links none of the Geneva libraries (their symbols resolve from the
 # host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
 # against the process-wide target and never touches PNG I/O.
-GENEVA_DECLARE_INDIVIDUAL(GImageIndividual
+GENEVA_DECLARE_MODULE(GImageIndividual
 	MODE    load
 	SOURCES GImageIndividual.cpp
 	GLUE    GImageIndividualModule.cpp)

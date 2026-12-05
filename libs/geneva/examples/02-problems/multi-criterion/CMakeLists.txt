@@ -29,7 +29,7 @@
 
 # Load-from-disk model: the multi-criterion problem is a runtime-loadable module optimized by the generic
 # optimizer geneva-optimize (libs/geneva/apps) via --individual, not by a bespoke main.
-GENEVA_DECLARE_INDIVIDUAL(GMultiCriterionParabolaIndividual
+GENEVA_DECLARE_MODULE(GMultiCriterionParabolaIndividual
 	MODE    load
 	SOURCES GMultiCriterionParabolaIndividual.cpp
 	GLUE    GMultiCriterionParabolaIndividualModule.cpp)

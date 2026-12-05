@@ -30,12 +30,12 @@
 # The code of docs/writing-optimization-problems.md, compiled (Invariant 27): each marked region of
 # these files is a code block of the guide, which the test ApiSurfaceUnchanged compares with the guide.
 # guide_sections.cpp holds sections 1 to 5, MyOptimizer.cpp the program of section 4, MyProblem* the
-# problem of section 6, built by the guide's own GENEVA_DECLARE_INDIVIDUAL (below) as the object
+# problem of section 6, built by the guide's own GENEVA_DECLARE_MODULE (below) as the object
 # library MyProblem-obj and the module libMyProblem.so. The guide's calls of GEM_STAMP_PROGRAM are
 # alternatives; here they run one after the other on MyOptimizer, so that each is configured.
 
 #! [guide-declare-individual]
-GENEVA_DECLARE_INDIVIDUAL(MyProblem
+GENEVA_DECLARE_MODULE(MyProblem
     MODE    both                       # load | compile | both
     SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY

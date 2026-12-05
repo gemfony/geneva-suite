@@ -888,7 +888,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   libraries and loadable modules), not compiled into `gemfony-geneva`; there is no separate
   `geneva-individuals` library.
 - **Individuals, optimization algorithms and GPU marshallers can be shipped as
-  runtime-loadable `.so` modules** (`GENEVA_DECLARE_INDIVIDUAL` /
+  runtime-loadable `.so` modules** (`GENEVA_DECLARE_MODULE` /
   `GENEVA_ADD_INDIVIDUAL_MODULE`, `individualManifest<>` / `oaManifest<>` /
   `marshallerManifest<>`, and courtier's `consumerManifest<>` for a consumer -- Geneva's consumers
   are such modules),
@@ -1064,7 +1064,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
   What stays: the package (`find_package(Geneva)`, the `Geneva::` targets and every result
   variable of the package, `GENEVA_VERSION` included), `GENEVA_ADD_INDIVIDUAL_MODULE()` and
-  `GENEVA_DECLARE_INDIVIDUAL()`, install paths, image and package names, `genevaConfig.gcfg`
+  `GENEVA_DECLARE_MODULE()`, install paths, image and package names, `genevaConfig.gcfg`
   and its keys, the keys of configuration files and the command-line options of programs, and
   everything of the geneva library (`Gem::Geneva`).
 
@@ -2010,7 +2010,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the template's `GStarterIndividual(prod_id, start, lower, upper)` and `addContent()` | gone: the individual is made by its factory (`buildGenome()`, `applyConfig()`) |
   | the marker `using genome_only = void;` | `static constexpr bool genome_only = true;` (the alias stays valid during the beta) |
   | `GGenomeT::archiveTag()` public | private (the registration's call; the tag is the `class_name`) |
-  | CMake: `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <sources>)`; `GENEVA_DECLARE_INDIVIDUAL(... MODULE <glue.cpp>)`; the variables `GENEVA_INDIVIDUAL_TARGET`, `GENEVA_INDIVIDUAL_ABI_OPTIONS` | `GENEVA_DECLARE_INDIVIDUAL(<name> MODE load [SOURCES ...] GLUE <glue.cpp>)` only (`SOURCES` may be left out for `MODE load`); `_GENEVA_INDIVIDUAL_TARGET`, `_GENEVA_INDIVIDUAL_ABI_OPTIONS` are internal |
+  | CMake: `GENEVA_ADD_INDIVIDUAL_MODULE(<target> <sources>)`; `GENEVA_DECLARE_INDIVIDUAL(... MODULE <glue.cpp>)`; the variables `GENEVA_INDIVIDUAL_TARGET`, `GENEVA_INDIVIDUAL_ABI_OPTIONS` | `GENEVA_DECLARE_MODULE(<name> MODE load [SOURCES ...] GLUE <glue.cpp>)` only (`SOURCES` may be left out for `MODE load`); `_GENEVA_INDIVIDUAL_TARGET`, `_GENEVA_INDIVIDUAL_ABI_OPTIONS` are internal |
+  | `GENEVA_DECLARE_INDIVIDUAL(...)` (it packages algorithms and GPU problems as well) | `GENEVA_DECLARE_MODULE(...)`, the same arguments; the old name is gone |
   | side-effect-free queries without `[[nodiscard]]` (`GGenomeBuilder::build()`, `GFactoryT::get()`, an algorithm's `halted()`, ...) | `[[nodiscard]]`: a dropped result is a compiler warning |
   | `GFUNCTIONINDIVIDUALCONFIGFILE`, `GNEURALNETWORKINDIVIDUALCONFIGFILE`, `GEXTERNALEVALUATORINDIVIDUALCONFIGFILE` | gone: the factory's default constructor reads the file they named |
   | `enum_names_v<E>` / `numeric_enum_values_v<E>` specialised in `Gem::Common` | `constexpr auto gem_enum_names(E)` in the enum's namespace, found by ADL; the values follow from it |
