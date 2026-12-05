@@ -28,15 +28,293 @@ Gem::Common::GSettingT: public template<typename target_type> void registerFile(
 Gem::Common::GSettingT: public typedef struct_type owner_type
 Gem::Common::GSettingT: public typedef value_type member_type
 Gem::Common::GSettingT: public value_type struct_type::* member() const
+Gem::Courtier::GLauncherT: public GLauncherT& addModulePath(std::filesystem::path)
+Gem::Courtier::GLauncherT: public GLauncherT& registerItemProcessor(GItemProcessorT<processable_type>)
+Gem::Courtier::GLauncherT: public GLauncherT& setClientMode(bool)
+Gem::Courtier::GLauncherT: public GLauncherT& setConsumer(std::move_only_function<consumer_ptr()>)
+Gem::Courtier::GLauncherT: public GLauncherT& setConsumerModules(GConsumerModules)
+Gem::Courtier::GLauncherT: public GLauncherT& setMaxClientTime(std::chrono::duration<double>)
+Gem::Courtier::GLauncherT: public GLauncherT(int, char**, std::filesystem::path = GLAUNCHERCONFIGFILE)
+Gem::Courtier::GLauncherT: public bool helpRequested() const
+Gem::Courtier::GLauncherT: public int run(GProducerDescriptionI&, Program)
+Gem::Courtier::GLauncherT: public int run(Program)
+Gem::Courtier::GLauncherT: public processRole role() const
+Gem::Courtier::GLauncherT: public template<ConsumerConfig> GLauncherT& setConsumer(const config_type&)
+Gem::Courtier::GLauncherT: public typedef std::shared_ptr<GBaseConsumerT<processable_type>> consumer_ptr
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE activityMode {ACTIVEONLY, ALLPARAMETERS, INACTIVEONLY, DEFAULTACTIVITYMODE}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE adaptionMode {ALWAYS, WITHPROBABILITY, NEVER}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE duplicationScheme {RANDOMDUPLICATIONSCHEME, VALUEDUPLICATIONSCHEME}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE evaluationPolicy {USESIMPLEEVALUATION, USEWORSTCASEFORINVALID, USESIGMOID}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE infoMode {INFOINIT, INFOPROCESSING, INFOEND}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE maxMode {MINIMIZE, MAXIMIZE}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE sortingMode {MUPLUSNU_SINGLEEVAL, MUCOMMANU_SINGLEEVAL, MUNU1PRETAIN_SINGLEEVAL, MUPLUSNU_PARETO, MUCOMMANU_PARETO}
 Gem::Geneva: public enum Gem::Common::ENUMBASETYPE updateRule {SWARM_UPDATERULE_LINEAR, SWARM_UPDATERULE_CLASSIC}
+Gem::Geneva: public enum Gem::Common::ENUMBASETYPE validityCheckCombinerPolicy {MULTIPLYINVALID, ADDINVALID}
 Gem::Geneva: public int runOptimization(int, char**, GOptimizationProgram)
 Gem::Geneva: public template<typename factory_type, GFixedString, GFixedString> const GemModuleManifest* individualManifest()
+Gem::Geneva: public typedef GProgressPlotterT<double> GProgressPlotter
+Gem::Geneva::GAdaptorPropertyLoggerT: base public Gem::Common::GReflectiveInterfaceT<GAdaptorPropertyLoggerT<num_type>, OA::GBasePluggableOM>
+Gem::Geneva::GAdaptorPropertyLoggerT: public GAdaptorPropertyLoggerT() =default
+Gem::Geneva::GAdaptorPropertyLoggerT: public GAdaptorPropertyLoggerT(const GAdaptorPropertyLoggerT<num_type>&) =default
+Gem::Geneva::GAdaptorPropertyLoggerT: public GAdaptorPropertyLoggerT(std::string, std::string)
+Gem::Geneva::GAdaptorPropertyLoggerT: public bool getAddPrintCommand() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public bool getMonitorBestOnly() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public static variable std::string_view class_name = "GAdaptorPropertyLoggerT"
+Gem::Geneva::GAdaptorPropertyLoggerT: public std::string getAdaptorName() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public std::string getPropertyName() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public std::string getStreamName() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setAdaptorName(std::string)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setAddPrintCommand(bool)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setMonitorBestOnly(bool = true)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setPropertyName(std::string)
+Gem::Geneva::GAdaptorPropertyLoggerT: public void setStreamName(std::string)
+Gem::Geneva::GAdaptorPropertyLoggerT: public ~GAdaptorPropertyLoggerT() override=default
+Gem::Geneva::GAllSolutionFileLogger: base public Gem::Common::GReflectiveInterfaceT<GAllSolutionFileLogger, OA::GBasePluggableOM>
+Gem::Geneva::GAllSolutionFileLogger: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAllSolutionFileLogger: public GAllSolutionFileLogger() =default
+Gem::Geneva::GAllSolutionFileLogger: public GAllSolutionFileLogger(const GAllSolutionFileLogger&) =default
+Gem::Geneva::GAllSolutionFileLogger: public GAllSolutionFileLogger(const std::vector<double>&)
+Gem::Geneva::GAllSolutionFileLogger: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: public bool boundariesActive() const
+Gem::Geneva::GAllSolutionFileLogger: public bool getFitnessOnly() const
+Gem::Geneva::GAllSolutionFileLogger: public bool getPrintInitial() const
+Gem::Geneva::GAllSolutionFileLogger: public bool getShowValidity() const
+Gem::Geneva::GAllSolutionFileLogger: public bool getUseTrueFitness() const
+Gem::Geneva::GAllSolutionFileLogger: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GAllSolutionFileLogger: public static variable std::string_view class_name = "GAllSolutionFileLogger"
+Gem::Geneva::GAllSolutionFileLogger: public std::string getStreamName() const
+Gem::Geneva::GAllSolutionFileLogger: public std::vector<double> getBoundaries() const
+Gem::Geneva::GAllSolutionFileLogger: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionFileLogger: public void setBoundaries(const std::vector<double>&)
+Gem::Geneva::GAllSolutionFileLogger: public void setBoundariesInactive()
+Gem::Geneva::GAllSolutionFileLogger: public void setFitnessOnly(bool = true)
+Gem::Geneva::GAllSolutionFileLogger: public void setPrintInitial(bool = true)
+Gem::Geneva::GAllSolutionFileLogger: public void setShowValidity(bool = true)
+Gem::Geneva::GAllSolutionFileLogger: public void setStreamName(std::string)
+Gem::Geneva::GAllSolutionFileLogger: public void setUseTrueFitness(bool = true)
+Gem::Geneva::GAllSolutionFileLogger: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAllSolutionFileLogger: public ~GAllSolutionFileLogger() override=default
+Gem::Geneva::GAllSolutionFileLogger: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: base public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GBasePluggableOM>
+Gem::Geneva::GCollectiveMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GCollectiveMonitor: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public GCollectiveMonitor& operator=(GCollectiveMonitor&&) noexcept=default
+Gem::Geneva::GCollectiveMonitor: public GCollectiveMonitor& operator=(const GCollectiveMonitor&)
+Gem::Geneva::GCollectiveMonitor: public GCollectiveMonitor() =default
+Gem::Geneva::GCollectiveMonitor: public GCollectiveMonitor(GCollectiveMonitor&&) noexcept=default
+Gem::Geneva::GCollectiveMonitor: public GCollectiveMonitor(const GCollectiveMonitor&)
+Gem::Geneva::GCollectiveMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: public bool hasMonitors() const
+Gem::Geneva::GCollectiveMonitor: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public static variable std::string_view class_name = "GCollectiveMonitor"
+Gem::Geneva::GCollectiveMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM>&)
+Gem::Geneva::GCollectiveMonitor: public void resetMonitors()
+Gem::Geneva::GCollectiveMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GCollectiveMonitor: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GCollectiveMonitor: public ~GCollectiveMonitor() override=default
+Gem::Geneva::GFitnessMonitor: base public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, OA::GBasePluggableOM>
+Gem::Geneva::GFitnessMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GFitnessMonitor: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public GFitnessMonitor() =default
+Gem::Geneva::GFitnessMonitor: public GFitnessMonitor(const GFitnessMonitor&) =default
+Gem::Geneva::GFitnessMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public static variable std::string_view class_name = "GFitnessMonitor"
+Gem::Geneva::GFitnessMonitor: public std::size_t getNMonitorIndividuals() const
+Gem::Geneva::GFitnessMonitor: public std::string getStreamName() const
+Gem::Geneva::GFitnessMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public void setNMonitorIndividuals(const std::size_t&)
+Gem::Geneva::GFitnessMonitor: public void setStreamName(std::string)
+Gem::Geneva::GFitnessMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GFitnessMonitor: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GFitnessMonitor: public ~GFitnessMonitor() override=default
+Gem::Geneva::GMetaOptimizationMonitor: base public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, OA::GBasePluggableOM>
+Gem::Geneva::GMetaOptimizationMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GMetaOptimizationMonitor: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public GMetaOptimizationMonitor() =default
+Gem::Geneva::GMetaOptimizationMonitor: public GMetaOptimizationMonitor(const GMetaOptimizationMonitor&) =default
+Gem::Geneva::GMetaOptimizationMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public static variable std::string_view class_name = "GMetaOptimizationMonitor"
+Gem::Geneva::GMetaOptimizationMonitor: public std::size_t getNBest() const
+Gem::Geneva::GMetaOptimizationMonitor: public std::string getStreamName() const
+Gem::Geneva::GMetaOptimizationMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public void setNBest(std::size_t)
+Gem::Geneva::GMetaOptimizationMonitor: public void setStreamName(std::string)
+Gem::Geneva::GMetaOptimizationMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GMetaOptimizationMonitor: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GMetaOptimizationMonitor: public ~GMetaOptimizationMonitor() override=default
+Gem::Geneva::GNAdpationsLogger: base public Gem::Common::GReflectiveInterfaceT<GNAdpationsLogger, OA::GBasePluggableOM>
+Gem::Geneva::GNAdpationsLogger: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GNAdpationsLogger: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public GNAdpationsLogger() =default
+Gem::Geneva::GNAdpationsLogger: public GNAdpationsLogger(const GNAdpationsLogger&) =default
+Gem::Geneva::GNAdpationsLogger: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: public bool getAddPrintCommand() const
+Gem::Geneva::GNAdpationsLogger: public bool getMonitorBestOnly() const
+Gem::Geneva::GNAdpationsLogger: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public static variable std::string_view class_name = "GNAdpationsLogger"
+Gem::Geneva::GNAdpationsLogger: public std::string getStreamName() const
+Gem::Geneva::GNAdpationsLogger: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GNAdpationsLogger: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdpationsLogger: public void setAddPrintCommand(bool)
+Gem::Geneva::GNAdpationsLogger: public void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>)
+Gem::Geneva::GNAdpationsLogger: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
+Gem::Geneva::GNAdpationsLogger: public void setMonitorBestOnly(bool = true)
+Gem::Geneva::GNAdpationsLogger: public void setStreamName(std::string)
+Gem::Geneva::GNAdpationsLogger: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GNAdpationsLogger: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GNAdpationsLogger: public ~GNAdpationsLogger() override=default
 Gem::Geneva::GOptimizationDescription: base public Gem::Courtier::GProducerDescriptionI
 Gem::Geneva::GOptimizationDescription: public GIndividualFactoryPtr loadedIndividual() const
 Gem::Geneva::GOptimizationDescription: public GOptimizationDescription()
@@ -92,8 +370,197 @@ Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&
 Gem::Geneva::GOptimizer: public void registerMonitor(const std::shared_ptr<OA::GBasePluggableOM>&)
 Gem::Geneva::GOptimizer: public void resetMonitors()
 Gem::Geneva::GOptimizer: public void setCopyBestIndividualsOnly(bool)
+Gem::Geneva::GProcessingTimesLogger: base public Gem::Common::GReflectiveInterfaceT<GProcessingTimesLogger, OA::GBasePluggableOM>
+Gem::Geneva::GProcessingTimesLogger: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProcessingTimesLogger: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public GProcessingTimesLogger() =default
+Gem::Geneva::GProcessingTimesLogger: public GProcessingTimesLogger(const GProcessingTimesLogger&) =default
+Gem::Geneva::GProcessingTimesLogger: public GProcessingTimesLogger(std::size_t, std::size_t)
+Gem::Geneva::GProcessingTimesLogger: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public static variable std::string_view class_name = "GProcessingTimesLogger"
+Gem::Geneva::GProcessingTimesLogger: public std::size_t getNBinsX() const
+Gem::Geneva::GProcessingTimesLogger: public std::size_t getNBinsY() const
+Gem::Geneva::GProcessingTimesLogger: public std::string getStreamName() const
+Gem::Geneva::GProcessingTimesLogger: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GProcessingTimesLogger: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesLogger: public void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>)
+Gem::Geneva::GProcessingTimesLogger: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
+Gem::Geneva::GProcessingTimesLogger: public void setNBinsX(std::size_t)
+Gem::Geneva::GProcessingTimesLogger: public void setNBinsY(std::size_t)
+Gem::Geneva::GProcessingTimesLogger: public void setStreamName(std::string)
+Gem::Geneva::GProcessingTimesLogger: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProcessingTimesLogger: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProcessingTimesLogger: public ~GProcessingTimesLogger() override=default
+Gem::Geneva::GProgressPlotterT: base public Gem::Common::GReflectiveInterfaceT<GProgressPlotterT<fp_type>, OA::GBasePluggableOM>
+Gem::Geneva::GProgressPlotterT: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GProgressPlotterT: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public GProgressPlotterT& operator=(const GProgressPlotterT<fp_type>&)
+Gem::Geneva::GProgressPlotterT: public GProgressPlotterT() =default
+Gem::Geneva::GProgressPlotterT: public GProgressPlotterT(bool, bool)
+Gem::Geneva::GProgressPlotterT: public GProgressPlotterT(const GProgressPlotterT<fp_type>&)
+Gem::Geneva::GProgressPlotterT: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: public bool getAddPrintCommand() const
+Gem::Geneva::GProgressPlotterT: public bool getMonitorBestOnly() const
+Gem::Geneva::GProgressPlotterT: public bool getMonitorValidOnly() const
+Gem::Geneva::GProgressPlotterT: public bool getObserveBoundaries() const
+Gem::Geneva::GProgressPlotterT: public bool parameterProfileCreationRequested() const
+Gem::Geneva::GProgressPlotterT: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public static variable std::string_view class_name = "GProgressPlotterT<fp_type>"
+Gem::Geneva::GProgressPlotterT: public std::size_t getLandscapeResolution() const
+Gem::Geneva::GProgressPlotterT: public std::size_t nProfileVars() const
+Gem::Geneva::GProgressPlotterT: public std::string getCanvasLabel() const
+Gem::Geneva::GProgressPlotterT: public std::string getLabel(const Genome::parPropSpec<fp_type>&) const
+Gem::Geneva::GProgressPlotterT: public std::string getStreamName() const
+Gem::Geneva::GProgressPlotterT: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GProgressPlotterT: public std::vector<std::string> const& getVariableNames() const
+Gem::Geneva::GProgressPlotterT: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotterT: public void setAddPrintCommand(bool)
+Gem::Geneva::GProgressPlotterT: public void setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>)
+Gem::Geneva::GProgressPlotterT: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
+Gem::Geneva::GProgressPlotterT: public void setCanvasLabel(const std::string&)
+Gem::Geneva::GProgressPlotterT: public void setLandscapeResolution(std::size_t)
+Gem::Geneva::GProgressPlotterT: public void setMonitorBestOnly(bool = true)
+Gem::Geneva::GProgressPlotterT: public void setMonitorValidOnly(bool = true)
+Gem::Geneva::GProgressPlotterT: public void setObserveBoundaries(bool)
+Gem::Geneva::GProgressPlotterT: public void setProfileSpec(std::string const&)
+Gem::Geneva::GProgressPlotterT: public void setStreamName(std::string)
+Gem::Geneva::GProgressPlotterT: public void setVariableNames(std::vector<std::string>)
+Gem::Geneva::GProgressPlotterT: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GProgressPlotterT: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GProgressPlotterT: public ~GProgressPlotterT() override=default
+Gem::Geneva::GStandardMonitor: base public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, OA::GBasePluggableOM>
+Gem::Geneva::GStandardMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GStandardMonitor: public GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public GStandardMonitor() =default
+Gem::Geneva::GStandardMonitor: public GStandardMonitor(const GStandardMonitor&) =default
+Gem::Geneva::GStandardMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public informationFunction (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public operator= (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public static variable std::string_view class_name = "GStandardMonitor"
+Gem::Geneva::GStandardMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GStandardMonitor: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
+Gem::Geneva::GStandardMonitor: public ~GStandardMonitor() override=default
 Gem::Geneva::Genome::Bounds: public variable T lower
 Gem::Geneva::Genome::Bounds: public variable T upper
+Gem::Geneva::Genome::GConstraint: base public Gem::Common:: GReflectiveInterfaceBaseT<GConstraint, Gem::Common::GCommonInterfaceT<GConstraint>>
+Gem::Geneva::Genome::GConstraint: protected pure-virtual double check_(const GGenome*) const =0
+Gem::Geneva::Genome::GConstraint: protected template<typename self_type> auto localMembers_(this self_type&)
+Gem::Geneva::Genome::GConstraint: protected void addConfigurationOptions_(Gem::Common::GParserBuilder&) override
+Gem::Geneva::Genome::GConstraint: public GConstraint() =default
+Gem::Geneva::Genome::GConstraint: public GConstraint(const GConstraint&) =default
+Gem::Geneva::Genome::GConstraint: public bool getAllowNegative() const
+Gem::Geneva::Genome::GConstraint: public bool isInvalid(const GGenome*, double&) const
+Gem::Geneva::Genome::GConstraint: public bool isValid(const GGenome*, double&) const
+Gem::Geneva::Genome::GConstraint: public bool modifyForTest()
+Gem::Geneva::Genome::GConstraint: public double check(const GGenome*) const
+Gem::Geneva::Genome::GConstraint: public static variable std::string_view class_name = "GConstraint"
+Gem::Geneva::Genome::GConstraint: public void setAllowNegative(bool)
+Gem::Geneva::Genome::GConstraint: public ~GConstraint() override=default
+Gem::Geneva::Genome::GConstraintCombiner: base public Gem::Common::GReflectiveInterfaceT<GConstraintCombiner, GConstraint>
+Gem::Geneva::Genome::GConstraintCombiner: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: protected double check_(const GGenome*) const override
+Gem::Geneva::Genome::GConstraintCombiner: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: protected template<typename self_type> auto localMembers_(this self_type&)
+Gem::Geneva::Genome::GConstraintCombiner: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner& operator=(const GConstraintCombiner&)
+Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner() =default
+Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner(const GConstraintCombiner&)
+Gem::Geneva::Genome::GConstraintCombiner: public static variable std::string_view class_name = "GConstraintCombiner"
+Gem::Geneva::Genome::GConstraintCombiner: public validityCheckCombinerPolicy getCombinerPolicy() const
+Gem::Geneva::Genome::GConstraintCombiner: public void addConstraint(const std::shared_ptr<GConstraint>&)
+Gem::Geneva::Genome::GConstraintCombiner: public void setCombinerPolicy(validityCheckCombinerPolicy)
+Gem::Geneva::Genome::GConstraintCombiner: public ~GConstraintCombiner() override=default
 Gem::Geneva::Genome::GGenome: base public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
 Gem::Geneva::Genome::GGenome: base public Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>
 Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
@@ -301,6 +768,50 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t archive_size = DEFAULTACORARCHIVESIZE
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t n_ants = DEFAULTACORNANTS
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: base public Gem::Common::GReflectiveInterfaceBaseT<GBasePluggableOM, Gem::Common::GCommonInterfaceT<GBasePluggableOM>>
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected compare_ (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected load_ (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected template<typename self_type> auto localMembers_(this self_type&)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected variable bool use_raw_evaluation_ = false
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public GBasePluggableOM& operator=(GBasePluggableOM const&) =default
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public GBasePluggableOM& operator=(GBasePluggableOM&&) =default
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public GBasePluggableOM() =default
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public GBasePluggableOM(GBasePluggableOM const&) =default
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public GBasePluggableOM(GBasePluggableOM&&) =default
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public bool getUseRawEvaluation() const
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public bool modifyForTest()
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public static variable std::string_view class_name = "GBasePluggableOM"
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public void informationFunction(infoMode, GOptimizationAlgorithmBase const*)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public void setUseRawEvaluation(bool)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public writeConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM: public ~GBasePluggableOM() override=default
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GConjugateGradientDescent>
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view class_name = "GConjugateGradientDescent"
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view oa_algorithm_name = "Conjugate Gradient Descent"

@@ -218,11 +218,15 @@ ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
 ALGORITHMS = ["GEvolutionaryAlgorithm", "GSimulatedAnnealing", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
               "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
+MONITORS = ["GStandardMonitor", "GFitnessMonitor", "GCollectiveMonitor", "GProgressPlotterT",
+            "GAllSolutionFileLogger", "GNAdpationsLogger", "GAdaptorPropertyLoggerT",
+            "GProcessingTimesLogger", "GMetaOptimizationMonitor"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::GOptimizationProgram": None, f"{GENEVA}::GOptimizationDescription": None,
     GENEVA: ("runOptimization", "individualManifest", "maxMode", "activityMode", "adaptionMode",
-             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule"),
+             "sortingMode", "duplicationScheme", "evaluationPolicy", "updateRule", "infoMode",
+             "validityCheckCombinerPolicy", "GProgressPlotter"),
     f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::ParamHandle": None, f"{GENOME}::Bounds": None,
     f"{GENOME}::Unbounded": None, f"{GENOME}::GenomeData": None, f"{GENOME}::GGenomeT": None,
     f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactory": None,
@@ -240,6 +244,11 @@ ENTRIES = {
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
     f"{OA}::GAdaptionRules": None, f"{OA}::GroupConfigHandle": None, f"{OA}::GLabelConfigHandle": None,
     f"{OA}::StandaloneAdapter": None,
+    # The monitors a program registers or derives from, the constraints a problem adds, the launcher
+    f"{OA}::GBasePluggableOM": None,
+    **{f"{GENEVA}::{m}": None for m in MONITORS},
+    f"{GENOME}::GConstraint": None, f"{GENOME}::GConstraintCombiner": None,
+    "Gem::Courtier::GLauncherT": None,
     **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
     **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
 }

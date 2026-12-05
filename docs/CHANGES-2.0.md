@@ -2024,6 +2024,10 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     `population()`. `alg[0]`, `at()`, `resize_clone()`, `crossOver()` and the other container
     calls are gone; *migration*: read the results with `getBest...()`, add a clone with
     `push_back(ind.clone())` instead of a `std::shared_ptr`.
+  - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
+    the monitors (`OA::GBasePluggableOM` and the monitors of Geneva), the constraint classes
+    `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
+    enumerations `infoMode` and `validityCheckCombinerPolicy`.
 
 ## 8. Checkpointing
 
