@@ -42,8 +42,6 @@
 #include "GMonaLisaProblem.hpp"
 #include "geneva/genome/GBaseGPUMarshallerT.hpp" // generic flatten/scatter/itemDimension scaffolding
 
-namespace Genome = Gem::Geneva::Genome;
-
 namespace Gem::Geneva::MonaLisa {
 
 /******************************************************************************/

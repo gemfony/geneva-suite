@@ -80,8 +80,6 @@
 
 using namespace Gem::Geneva;
 namespace GPU = Gem::Courtier::GPU;
-namespace Genome = Gem::Geneva::Genome;
-namespace Individuals = Gem::Geneva::Individuals;
 
 namespace {
 

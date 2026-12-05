@@ -32,8 +32,8 @@
 #include "common/GGlobalDefines.hpp"
 
 // common is the base of every library of the collection, so it must not take global names
-// from a user. The names OA, Genome, Individuals and Benchmarks belong to Geneva (its namespace aliases,
-// geneva/GNamespaceAliases.hpp); a program built on common alone may use them for its own
+// from a user. The names OA, Genome, Individuals and Benchmarks are Geneva's short namespace names
+// (inside Gem::Geneva, geneva/GNamespaceAliases.hpp); a program may use them for its own
 // globals. A global variable and a namespace alias of the same name cannot coexist, so this
 // file does not compile while common/GGlobalDefines.hpp declares any of the four aliases.
 // These names are the point of the test, hence the suppressed naming check.

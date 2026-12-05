@@ -101,7 +101,7 @@ public:
         Gem::Geneva::Genome::GGenomeBuilder b;
         b.addDoubles(
             c.par_dim,
-            Genome::Bounds{.lower = c.min, .upper = c.max}
+            Gem::Geneva::Genome::Bounds{.lower = c.min, .upper = c.max}
         ); // structure only; the adaptor lives on the OA config
         return b.build();
     }

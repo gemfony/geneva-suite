@@ -20,7 +20,7 @@ Canonical examples: `quickstart/` (minimal), `examples/01-getting-started/parame
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 
-namespace Genome = Gem::Geneva::Genome;
+using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
@@ -167,8 +167,6 @@ In code, the same numbers go into the settings aggregates -- `GaussSettings`, `B
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
 MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
 cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults

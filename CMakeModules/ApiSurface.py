@@ -269,6 +269,9 @@ def base_entry(compound_name, base):
     if ":: " in name:
         sys.exit(f"api-surface: the base {name} of {compound_name} is split after '::' in the source; "
                  "write its qualified name in one piece (Doxygen does not resolve it otherwise)")
+    if re.search(r"(?<![\w:])OA::", name):
+        sys.exit(f"api-surface: the base {name} of {compound_name} names the alias OA::, which Doxygen "
+                 "does not resolve inside Gem::Geneva; write Gem::Geneva::OptimizationAlgorithms::")
     return f"{compound_name}: base {base.get('prot')} {name}"
 
 

@@ -66,6 +66,7 @@
 
 namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+namespace Genome = Gem::Geneva::Genome;
 using Gem::Common::serializationMode;
 using Gem::Geneva::Genome::GGenome;
 using Gem::Geneva::Genome::GGenomeBuilder;

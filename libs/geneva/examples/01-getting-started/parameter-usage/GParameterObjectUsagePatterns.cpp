@@ -59,7 +59,6 @@
 #include "geneva/oa/GAdaption.hpp"
 
 using namespace Gem::Geneva;
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 /******************************************************************************/
 /**

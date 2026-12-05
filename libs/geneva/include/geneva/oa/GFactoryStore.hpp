@@ -47,7 +47,9 @@
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
-// A global store for optimization-algorithm providers. A provider here IS the algorithm's
+namespace Gem::Geneva {
+
+// The store of optimization-algorithm providers. A provider here IS the algorithm's
 // config-file-driven factory (GOAFactoryT implements Gem::Common::GProviderT), so every provide() call
 // produces a freshly configured algorithm. This is the optimization-algorithm instantiation of the shared
 // common/ provider-store template.
@@ -61,8 +63,6 @@ using GOAStore = Gem::Common::GProviderStoreT<OA::GOptimizationAlgorithmBase>;
 [[nodiscard]] inline std::shared_ptr<GOAStore::STYPE> oaFactoryStore() {
     return GOAStore::instance();
 }
-
-namespace Gem::Geneva {
 
 /******************************************************************************/
 /**

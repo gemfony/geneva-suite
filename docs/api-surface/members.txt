@@ -52,25 +52,61 @@ Gem::Geneva: public typedef GProgressPlotMonitorT<double> GProgressPlotMonitor
 Gem::Geneva::Fitness: public bool operator==(const Fitness&) const =default
 Gem::Geneva::Fitness: public variable double raw = 0.
 Gem::Geneva::Fitness: public variable double transformed = 0.
-Gem::Geneva::GAdaptorPropertyMonitorT: base public Gem::Common::GReflectiveInterfaceT<GAdaptorPropertyMonitorT<num_type>, OA::GMonitorBase>
+Gem::Geneva::GAdaptorPropertyMonitorT: base public Gem::Common::GReflectiveInterfaceT<GAdaptorPropertyMonitorT<num_type>, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
+Gem::Geneva::GAdaptorPropertyMonitorT: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected Root (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected operator= (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected operator= (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected use_raw_evaluation_ (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected ~GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected ~GConfigurableI (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAdaptorPropertyMonitorT: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public GAdaptorPropertyMonitorT() =default
 Gem::Geneva::GAdaptorPropertyMonitorT: public GAdaptorPropertyMonitorT(const GAdaptorPropertyMonitorT<num_type>&) =default
 Gem::Geneva::GAdaptorPropertyMonitorT: public GAdaptorPropertyMonitorT(std::string, std::string)
+Gem::Geneva::GAdaptorPropertyMonitorT: public GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: public addConfigurationOptions (from Gem::Common::GConfigurableI)
 Gem::Geneva::GAdaptorPropertyMonitorT: public bool getAddPrintCommand() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public bool getMonitorBestOnly() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public clone (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public fromFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public fromStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public fromString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: public load (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: public name (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public observe (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAdaptorPropertyMonitorT: public readConfigFile (from Gem::Common::GConfigurableI)
+Gem::Geneva::GAdaptorPropertyMonitorT: public report (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public static variable std::string_view class_name = "GAdaptorPropertyMonitorT"
 Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getAdaptorName() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getPropertyName() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getStreamName() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public toFile (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public toStream (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public toString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setAdaptorName(std::string)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setAddPrintCommand(bool)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setMonitorBestOnly(bool = true)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setPropertyName(std::string)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setStreamName(std::string)
+Gem::Geneva::GAdaptorPropertyMonitorT: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GAdaptorPropertyMonitorT: public ~GAdaptorPropertyMonitorT() override=default
-Gem::Geneva::GAllSolutionsMonitor: base public Gem::Common::GReflectiveInterfaceT<GAllSolutionsMonitor, OA::GMonitorBase>
+Gem::Geneva::GAdaptorPropertyMonitorT: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
+Gem::Geneva::GAllSolutionsMonitor: base public Gem::Common::GReflectiveInterfaceT<GAllSolutionsMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GAllSolutionsMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GAllSolutionsMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -124,7 +160,7 @@ Gem::Geneva::GAllSolutionsMonitor: public void setUseRawFitness(bool = true)
 Gem::Geneva::GAllSolutionsMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GAllSolutionsMonitor: public ~GAllSolutionsMonitor() override=default
 Gem::Geneva::GAllSolutionsMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
-Gem::Geneva::GCollectiveMonitor: base public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GMonitorBase>
+Gem::Geneva::GCollectiveMonitor: base public Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GCollectiveMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GCollectiveMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -171,7 +207,7 @@ Gem::Geneva::GCollectiveMonitor: public void resetMonitors()
 Gem::Geneva::GCollectiveMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GCollectiveMonitor: public ~GCollectiveMonitor() override=default
 Gem::Geneva::GCollectiveMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
-Gem::Geneva::GFitnessMonitor: base public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, OA::GMonitorBase>
+Gem::Geneva::GFitnessMonitor: base public Gem::Common::GReflectiveInterfaceT<GFitnessMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GFitnessMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GFitnessMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -216,7 +252,7 @@ Gem::Geneva::GFitnessMonitor: public void setStreamName(std::string)
 Gem::Geneva::GFitnessMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GFitnessMonitor: public ~GFitnessMonitor() override=default
 Gem::Geneva::GFitnessMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
-Gem::Geneva::GMetaOptimizationMonitor: base public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, OA::GMonitorBase>
+Gem::Geneva::GMetaOptimizationMonitor: base public Gem::Common::GReflectiveInterfaceT<GMetaOptimizationMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GMetaOptimizationMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GMetaOptimizationMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -261,7 +297,7 @@ Gem::Geneva::GMetaOptimizationMonitor: public void setStreamName(std::string)
 Gem::Geneva::GMetaOptimizationMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GMetaOptimizationMonitor: public ~GMetaOptimizationMonitor() override=default
 Gem::Geneva::GMetaOptimizationMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
-Gem::Geneva::GNAdaptionsMonitor: base public Gem::Common::GReflectiveInterfaceT<GNAdaptionsMonitor, OA::GMonitorBase>
+Gem::Geneva::GNAdaptionsMonitor: base public Gem::Common::GReflectiveInterfaceT<GNAdaptionsMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GNAdaptionsMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GNAdaptionsMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -365,7 +401,7 @@ Gem::Geneva::GOptimizer: public void registerDefaultAlgorithm(std::string const&
 Gem::Geneva::GOptimizer: public void registerMonitor(const std::shared_ptr<OA::GMonitorBase>&)
 Gem::Geneva::GOptimizer: public void resetMonitors()
 Gem::Geneva::GOptimizer: public void setCopyBestIndividualsOnly(bool)
-Gem::Geneva::GProcessingTimesMonitor: base public Gem::Common::GReflectiveInterfaceT<GProcessingTimesMonitor, OA::GMonitorBase>
+Gem::Geneva::GProcessingTimesMonitor: base public Gem::Common::GReflectiveInterfaceT<GProcessingTimesMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GProcessingTimesMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GProcessingTimesMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -415,7 +451,7 @@ Gem::Geneva::GProcessingTimesMonitor: public void setStreamName(std::string)
 Gem::Geneva::GProcessingTimesMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GProcessingTimesMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProcessingTimesMonitor: public ~GProcessingTimesMonitor() override=default
-Gem::Geneva::GProgressPlotMonitorT: base public Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase>
+Gem::Geneva::GProgressPlotMonitorT: base public Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GProgressPlotMonitorT: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GProgressPlotMonitorT: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -480,7 +516,7 @@ Gem::Geneva::GProgressPlotMonitorT: public void setVariableNames(std::vector<std
 Gem::Geneva::GProgressPlotMonitorT: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GProgressPlotMonitorT: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProgressPlotMonitorT: public ~GProgressPlotMonitorT() override=default
-Gem::Geneva::GStandardMonitor: base public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, OA::GMonitorBase>
+Gem::Geneva::GStandardMonitor: base public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase>
 Gem::Geneva::GStandardMonitor: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::GStandardMonitor: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)

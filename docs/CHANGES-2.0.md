@@ -1165,12 +1165,14 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   and its keys, the keys of configuration files and the command-line options of programs, and
   everything of the geneva library (`Gem::Geneva`).
 
-- **geneva's namespace aliases are `OA`, `Genome`, `Individuals` and `Benchmarks`** (were
-  `oa`, `gen`, `gind` and `gbm`), declared in `geneva/GNamespaceAliases.hpp` for
-  `Gem::Geneva::OptimizationAlgorithms`, `::Genome`, `::Individuals` and `::Benchmarks`:
-  `OA::GEvolutionaryAlgorithm`, `Genome::GGenomeBuilder`. The old names are gone; a program
-  that used them replaces them. Under `using namespace Gem::Geneva;` the alias `Genome` and
-  the namespace `Gem::Geneva::Genome` name the same namespace, so `Genome::` is not ambiguous.
+- **geneva's short namespace names are `OA`, `Genome`, `Individuals` and `Benchmarks`, inside
+  `Gem::Geneva`** (were the global aliases `oa`, `gen`, `gind` and `gbm`, then `OA`, `Genome`,
+  `Individuals` and `Benchmarks` in the global namespace): `Gem::Geneva::OA` is an alias of
+  `Gem::Geneva::OptimizationAlgorithms` (`geneva/GNamespaceAliases.hpp`), the other three are the
+  namespaces themselves. A program writes `using namespace Gem::Geneva;` (or aliases of its own)
+  and then `OA::GEvolutionaryAlgorithm`, `Genome::GGenomeBuilder`; Geneva declares nothing in the
+  global namespace, so a program may have a `Genome` or `Benchmarks` of its own there. The store
+  of the algorithms' factories, `oaFactoryStore()` and `GOAStore`, is `Gem::Geneva::` as well.
   The archive of `GMetaOptimizerIndividualT` tags its genome base `GGenome` (was `gen::GGenome`),
   as every other class tags a base by its bare name; a checkpoint written before does not load.
 

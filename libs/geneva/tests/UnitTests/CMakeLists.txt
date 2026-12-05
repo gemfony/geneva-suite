@@ -68,6 +68,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 	GIndividualKitTests.cpp
 	GParetoTests.cpp
 	GPopulationToolsTests.cpp
+	GGlobalNamesTests.cpp
 )
 
 ADD_EXECUTABLE(${EXECUTABLENAME}

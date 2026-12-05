@@ -46,7 +46,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 
-namespace Genome = Gem::Geneva::Genome;
+using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
 public:
@@ -78,8 +78,6 @@ private:
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-
-namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 /**
  * The genome of section 2: each kind of parameter the builder adds
@@ -122,8 +120,6 @@ std::shared_ptr<OA::GAdaptionConfig> authorAdaption() {
     using MyProblem = BuilderTour; // the structure section 3 reads is the one section 2 built
     // clang-format off
     //! [guide-adaption]
-    namespace OA = Gem::Geneva::OptimizationAlgorithms;
-
     MyProblem const proto;                                             // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
     cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults

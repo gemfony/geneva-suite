@@ -106,7 +106,7 @@ public:
     static Gem::Geneva::Genome::GGenomeData buildGenome(const Config &c) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         // Structure only; the adaptor lives on the OA config.
-        b.addDoubles(c.par_dim, Genome::Bounds{.lower = c.min, .upper = c.max});
+        b.addDoubles(c.par_dim, Gem::Geneva::Genome::Bounds{.lower = c.min, .upper = c.max});
         return b.build();
     }
     //! [modules-individual-hooks]

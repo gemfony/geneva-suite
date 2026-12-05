@@ -2325,7 +2325,7 @@ TEST_CASE("an algorithm states its identity once and on itself", "[oa]") {
     CHECK(nm.getAlgorithmName() == "Nelder-Mead Simplex");
     CHECK(OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead>{}.getMnemonic() == "nm");
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> stored;
-    REQUIRE(oaFactoryStore()->get("nm", stored));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("nm", stored));
     REQUIRE(stored);
     CHECK(stored->getMnemonic() == "nm");
 
@@ -5728,7 +5728,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
 
     // The mnemonic's own factory still reads its own file
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
-    REQUIRE(oaFactoryStore()->get("ea", p));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("ea", p));
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
@@ -5780,7 +5780,7 @@ struct GParsedDescription {
  */
 void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_iterations) {
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
-    REQUIRE(oaFactoryStore()->get("ea", p));
+    REQUIRE(Gem::Geneva::oaFactoryStore()->get("ea", p));
     auto const factory =
         std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(p);
     REQUIRE(factory);
