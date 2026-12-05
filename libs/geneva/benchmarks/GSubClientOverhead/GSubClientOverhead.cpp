@@ -188,7 +188,7 @@ int measure(GOptimizer &go, const Settings &settings) {
         return SpeedupMeasurement::Schedule{
             .delays = GSleepGroupIndividual::evaluationTimes(c),
             .n_measurements = c.n_measurements,
-            .inter_measurement_delay = c.inter_measurement_delay
+            .inter_measurement_delay = c.inter_measurement_delay.value
         };
     };
     const auto &config = settings.reference_run ? config_ref : config_par;

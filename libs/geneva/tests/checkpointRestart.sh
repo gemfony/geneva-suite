@@ -59,7 +59,7 @@ case $mnemonic in
 ea|sa) population='"population": { "size": { "value": 8 }, "n_parents": { "value": 2 } },' ;;
 swarm) population='"neighborhoods": { "count": { "value": 2 }, "members": { "value": 4 } },' ;;
 spso2011) population='"swarm_size": { "value": 8 },' ;;
-ps) population='"size": { "value": 8 },' ;;
+ps) population='"population": { "size": { "value": 8 } },' ;;
 *) population= ;;
 esac
 mkdir -p "$(dirname "$oa_config")"
@@ -70,8 +70,7 @@ write_oa_config() {
   $population
   "max_iterations": { "value": $1 },
   "max_stall_iterations": { "value": 0 },
-  "cp_interval": { "value": 1 },
-  "cp_serialization_mode": { "value": "$ser_mode" }
+  "checkpoint": { "interval": { "value": 1 }, "format": { "value": "$ser_mode" } }
 }
 JSON
 }
@@ -155,7 +154,7 @@ echo "OK: job 1 left $newest (iteration $from)"
 
 # --- job 2
 write_oa_config "$limit2"
-timeout -k 10 60 "$@" $algorithm --cp_file "$checkpoint" > job2.log 2>&1 || fail "job 2 ended with $?"
+timeout -k 10 60 "$@" $algorithm --checkpoint "$checkpoint" > job2.log 2>&1 || fail "job 2 ended with $?"
 first=$(iterations job2.log | head -n 1); last=$(iterations job2.log | tail -n 1)
 [ "$first" = "$((from + 1))" ] || fail "job 2 started at iteration $first, not $((from + 1))"
 [ "$last" = "$((limit2 - 1))" ] || fail "job 2 ended at iteration $last, not $((limit2 - 1))"

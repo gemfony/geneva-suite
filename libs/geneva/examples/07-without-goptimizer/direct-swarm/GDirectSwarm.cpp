@@ -89,7 +89,7 @@ struct ProgramOptions {
     double c_velocity = 0.4;
     updateRule ur = DEFAULTUPDATERULE;
     bool all_random_init = true;
-    std::uint16_t n_producer_threads = 10;
+    std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
     std::uint32_t max_iterations = 200;
     std::uint32_t report_iteration = 1;
@@ -146,8 +146,8 @@ struct ProgramOptions {
                 "in one neighborhood will have the same start value"
             ),
             setting(
-                "n_producer_threads",
-                &ProgramOptions::n_producer_threads,
+                "n_random_number_threads",
+                &ProgramOptions::n_random_number_threads,
                 "The amount of random number producer threads"
             ),
             setting(
@@ -227,7 +227,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_producer_threads);
+    randomFactory()->setNProducerThreads(options.n_random_number_threads);
 
     /****************************************************************************/
     // If this is a client in networked mode, we can just start the listener and

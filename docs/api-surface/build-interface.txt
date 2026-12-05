@@ -4,7 +4,7 @@ GenevaConfig.cmake: package Geneva
 GenevaConfig.cmake: variable GENEVA_GPU
 GenevaConfig.cmake: variable GENEVA_LIBRARIES
 GenevaConfig.cmake: variable GENEVA_MPI
-GenevaIndividualModule.cmake: GENEVA_DECLARE_INDIVIDUAL(1 arguments) CONFIG GLUE MODE SOURCES
+GenevaIndividualModule.cmake: GENEVA_DECLARE_MODULE(1 arguments) CONFIG GLUE MODE SOURCES
 GenevaTargets.cmake: Geneva::common shared
 GenevaTargets.cmake: Geneva::courtier shared
 GenevaTargets.cmake: Geneva::courtier-mpi shared

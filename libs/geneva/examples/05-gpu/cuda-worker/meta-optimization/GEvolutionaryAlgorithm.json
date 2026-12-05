@@ -4,5 +4,5 @@
     "max_iterations": { "value": 12 },
     "max_stall_iterations": { "value": 0 },
     "max_duration": { "value": "20:00:00" },
-    "cp_interval": { "value": 1 }
+    "checkpoint": { "interval": { "value": 1 } }
 }

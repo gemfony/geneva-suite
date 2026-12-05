@@ -41,7 +41,8 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GCommonEnums.hpp" // serializationMode
+#include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // GCLIENTFIRSTCONTACTLIMIT, GMPICONSUMERSESSIONTHREADS
 
@@ -75,7 +76,7 @@ struct MPIConsumerConfig {
      * often; a rank not heard from for more than twice that long is lost, and the job is ended
      * where MPI would be finalized. The clients take it from the HELLO.
      */
-    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
+    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
     /**
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
@@ -92,7 +93,7 @@ struct MPIConsumerConfig {
      * Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
      * as it runs)
      */
-    std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
+    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -139,7 +140,8 @@ struct MPIConsumerConfig {
                 "mpi_ping_interval",
                 &config_type::pingInterval,
                 "[mpi] Keep-alive of the submitter: every rank is sent a sign of life this "
-                "often (in seconds); a rank not heard from for more than twice that time is "
+                "often (hh:mm:ss, mm:ss or seconds); a rank not heard from for more than twice "
+                "that time is "
                 "lost, and the job is ended when the run is over (0 == off). The clients take "
                 "it from the submitter"
             )
@@ -147,7 +149,7 @@ struct MPIConsumerConfig {
             setting(
                 "mpi_first_contact_limit",
                 &config_type::clientFirstContactLimit,
-                "[mpi] Seconds a client waits for the submitter's greeting before it gives up "
+                "[mpi] How long a client waits for the submitter's greeting before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden()

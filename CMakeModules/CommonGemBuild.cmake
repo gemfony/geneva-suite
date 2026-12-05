@@ -367,7 +367,7 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLinkClosure.cmake)
 
 ###############################################################################
 # Runtime-loadable / compiled-in individual packaging helpers
-# (GENEVA_DECLARE_INDIVIDUAL). The function bodies live in the shared,
+# (GENEVA_DECLARE_MODULE). The function bodies live in the shared,
 # installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
 # that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
 # compile requirements of the geneva library target: here the in-tree one, in the installed

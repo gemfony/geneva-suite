@@ -209,7 +209,7 @@ TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][
 
 namespace {
 // A representative generated configuration: a scalar parameter, an array-valued parameter,
-// a parameter left at its default, and a nested group (mirroring checkpoint_location).
+// a parameter left at its default, and a nested group (mirroring checkpoint).
 Json::value sampleConfig() {
     return Json::parse(R"({
         "consumer": {
@@ -227,13 +227,13 @@ Json::value sampleConfig() {
             "default": 1000,
             "value": 1000
         },
-        "checkpoint_location": {
-            "cp_directory": {
+        "checkpoint": {
+            "checkpoint_directory": {
                 "comment": ["The directory of the checkpoints"],
                 "default": "checkpoints",
                 "value": "checkpoints"
             },
-            "cp_overwrite": {
+            "checkpoint_overwrite": {
                 "comment": ["Whether a new checkpoint replaces the last one"],
                 "default": false,
                 "value": false
@@ -284,13 +284,13 @@ TEST_CASE(
 TEST_CASE("applyConfigOverrides: recurses into a group node", "[common][json-io][override]") {
     Json::value cfg = sampleConfig();
     applyConfigOverrides(cfg, Json::parse(R"({
-        "checkpoint_location": { "cp_overwrite": true }
+        "checkpoint": { "checkpoint_overwrite": true }
     })"));
 
-    auto const &group = cfg.get_object().at("checkpoint_location").get_object();
-    CHECK(group.at("cp_overwrite").get_object().at("value").as_bool() == true);
+    auto const &group = cfg.get_object().at("checkpoint").get_object();
+    CHECK(group.at("checkpoint_overwrite").get_object().at("value").as_bool() == true);
     // The sibling parameter in the group is left untouched.
-    CHECK(group.at("cp_directory").get_object().at("value").as_string() == "checkpoints");
+    CHECK(group.at("checkpoint_directory").get_object().at("value").as_string() == "checkpoints");
 }
 
 TEST_CASE(
@@ -321,9 +321,9 @@ TEST_CASE(
     "[common][json-io][override][error]"
 ) {
     Json::value cfg = sampleConfig();
-    // checkpoint_location is a group; a scalar override cannot target it.
+    // checkpoint is a group; a scalar override cannot target it.
     CHECK_THROWS_AS(
-        applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint_location": 3 })")),
+        applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint": 3 })")),
         gem_exception
     );
 }

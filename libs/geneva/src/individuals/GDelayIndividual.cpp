@@ -133,14 +133,14 @@ void GDelayIndividual::setFixedSleepTime(const std::chrono::duration<double> &sl
  * @brief Indicate that the fitness function may crash at the end of the sleep time, and set the likelihood for such a crash.
  *
  * @param may_crash If true, the fitness function may throw at the end of the sleep time
- * @param throw_likelihood The probability of a throw, enforced into the range [0, 1] (0 = never, 1 = always)
+ * @param throw_probability The probability of a throw, enforced into the range [0, 1] (0 = never, 1 = always)
  */
-void GDelayIndividual::setMayCrash(bool may_crash, double throw_likelihood) {
+void GDelayIndividual::setMayCrash(bool may_crash, double throw_probability) {
     may_crash_ = may_crash;
 
-    // Enforce a throw_likelihood in the allowed value range
+    // Enforce a throw_probability in the allowed value range
     throw_likelihood_ = Gem::Common::enforceRangeConstraint(
-        throw_likelihood,
+        throw_probability,
         0.,
         1.,
         "GDelayIndividual::setMayCrash()"
@@ -260,7 +260,7 @@ GDelayIndividual::create(const Config &c, const std::chrono::duration<double> &s
     auto p = std::make_shared<GDelayIndividual>();
 
     p->setFixedSleepTime(sleep_time);
-    p->setMayCrash(c.may_crash, c.throw_likelihood);
+    p->setMayCrash(c.may_crash, c.throw_probability);
     p->setRandomSleep(
         c.sleep_randomly,
         std::tuple<double, double>(c.lower_rand_sleep_boundary, c.upper_rand_sleep_boundary)

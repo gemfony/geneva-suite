@@ -40,7 +40,8 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GCommonEnums.hpp" // serializationMode
+#include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // GBEASTCONSUMERPINGINTERVAL, GCONSUMERDEFAULTPORT
 
@@ -90,7 +91,7 @@ struct GWebsocketConsumerConfig {
      * time without inbound data (0: off). The server names its value to its clients; on a client
      * the value holds until its server has named its own in the HELLO.
      */
-    std::chrono::seconds pingInterval = GBEASTCONSUMERPINGINTERVAL;
+    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
     /// Both: whether ping, pong and close frames are announced in the log
     bool verboseControlFrames = false;
     /**
@@ -109,12 +110,12 @@ struct GWebsocketConsumerConfig {
      * Client: how long it tries to reach the server before its first contact with it (0: for as
      * long as it runs)
      */
-    std::chrono::seconds clientFirstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
+    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
     /**
      * Client: how long it tries to reach the server again after it has lost its connection (0:
      * for as long as it runs)
      */
-    std::chrono::seconds clientReconnectLimit = GCLIENTRECONNECTLIMIT;
+    Gem::Common::GHmsDuration clientReconnectLimit{GCLIENTRECONNECTLIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -153,7 +154,7 @@ struct GWebsocketConsumerConfig {
             setting(
                 "beast_ping_interval",
                 &config_type::pingInterval,
-                "[beast] Keep-alive, for server and client: seconds of silence after which "
+                "[beast] Keep-alive, for server and client: the silence after which "
                 "a ping is sent; the connection is closed after twice that time without any "
                 "inbound data (0 == off). The server names its value to its clients; on a "
                 "client the value holds until its server has named its own in the HELLO"
@@ -184,14 +185,14 @@ struct GWebsocketConsumerConfig {
             setting(
                 "beast_first_contact_limit",
                 &config_type::clientFirstContactLimit,
-                "[beast] Seconds a client tries to reach its server before it gives up "
+                "[beast] How long a client tries to reach its server before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden(),
             setting(
                 "beast_reconnect_limit",
                 &config_type::clientReconnectLimit,
-                "[beast] Seconds a client that has lost its connection tries to reach its "
+                "[beast] How long a client that has lost its connection tries to reach its "
                 "server again (0 == for as long as it runs)"
             )
                 .hidden()

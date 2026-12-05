@@ -79,7 +79,7 @@
 #            measurement's clock starts when they are all connected, not when the
 #            server starts. A consumer that cannot tell how many clients it has
 #            is not waited for; its log says so.
-#   CLIENT_WAIT_LIMIT  seconds the server waits for them (--client_wait_limit,
+#   CLIENT_WAIT_LIMIT  how long the server waits for them (--client_wait_limit, seconds or hh:mm:ss,
 #            default 600); with fewer clients by then the server ends with an error
 #   LAST_CLIENT_DELAY  seconds the last networked client is started after the
 #            server has begun to wait for its clients (default 0: with the others)

@@ -181,29 +181,24 @@ int main(int argc, char **argv) {
     const double d3_default = 3.;
 
     if(options.use_operator) {
-        gpb.registerFileParameter<int, double>(
-            "i_option3",
-            "d_option1",
-            i3_default,
-            d3_default,
-            tvfo,
-            "combined_label"
+        gpb.registerFileGroup<int, double>(
+            "combined_label",
+            {"i_option3", "d_option1"},
+            std::tuple<int, double>{i3_default, d3_default},
+            tvfo
         ) << "A comment concerning the first option"
           << nextComment() // commentLevel(1) would be another option
           << "A comment concerning the second option\nwith a second line";
     }
     else {
-        gpb.registerFileParameter<int, double>(
-            "i_option3",
-            "d_option1",
-            i3_default,
-            d3_default,
-            tvfo,
+        gpb.registerFileGroup<int, double>(
             "combined_label",
-            Gem::Common::VAR_IS_ESSENTIAL // Could also be VAR_IS_SECONDARY
-            ,
-            "A comment concerning the first option",
-            "A comment concerning the second option\nwith a second line"
+            {"i_option3", "d_option1"},
+            std::tuple<int, double>{i3_default, d3_default},
+            tvfo,
+            Gem::Common::VAR_IS_ESSENTIAL, // Could also be VAR_IS_SECONDARY
+            {"A comment concerning the first option",
+             "A comment concerning the second option\nwith a second line"}
         );
     }
 

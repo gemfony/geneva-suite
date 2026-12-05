@@ -485,7 +485,7 @@ public:
                << "population::population size = " << npar + nch << '\n'
                << "population::n_parents = " << npar << '\n'
                << "population::n_children = " << nch << '\n'
-               << "population::amalgamation_likelihood = " << amalgamation << '\n'
+               << "population::amalgamation_probability = " << amalgamation << '\n'
                << "individual::ad_prob_range = " << ad_prob_range << '\n'
                << "individual::ad_prob_start_percentage_ptr = " << ad_prob_start_percentage << '\n'
                << "individual::ad_prob = "
@@ -609,7 +609,7 @@ protected:
         std::uint32_t n_parents,
         std::uint32_t n_children,
         const OA::GAdaptionConfig &sub_adaption_config,
-        double amalgamation_likelihood,
+        double amalgamation_probability,
         SubRunMeasurements &measurements
     ) {
         // The inner optimization submits to the one process-wide work consumer (the default). This is
@@ -619,7 +619,7 @@ protected:
         std::unique_ptr<OA::GEvolutionaryAlgorithm> const ea_ptr =
             ea.get<OA::GEvolutionaryAlgorithm>();
 
-        populateSubEA(*ea_ptr, pop_size, n_parents, sub_adaption_config, amalgamation_likelihood);
+        populateSubEA(*ea_ptr, pop_size, n_parents, sub_adaption_config, amalgamation_probability);
         configureSubEAStopCriteria(*ea_ptr);
 
         // Make sure the optimization is quiet, then run it.
@@ -653,7 +653,7 @@ protected:
         std::uint32_t pop_size,
         std::uint32_t n_parents,
         const OA::GAdaptionConfig &sub_adaption_config,
-        double amalgamation_likelihood
+        double amalgamation_probability
     ) {
         //! [meta.populatesubea]
         ea.settings().population_size = pop_size;
@@ -666,7 +666,7 @@ protected:
         // likelihood for work items to be produced through cross-over rather than
         // mutation alone.
         ea.setAdaptionConfig(sub_adaption_config);
-        ea.settings().amalgamation_likelihood = amalgamation_likelihood;
+        ea.settings().amalgamation_probability = amalgamation_probability;
         //! [meta.populatesubea]
     }
 
@@ -719,7 +719,7 @@ protected:
         auto n_children = static_cast<std::uint32_t>(v.at(Knob::n_children));
         auto n_parents = static_cast<std::uint32_t>(v.at(Knob::n_parents));
         std::uint32_t const pop_size = n_parents + n_children;
-        double const amalgamation_likelihood = v.at(Knob::amalgamation);
+        double const amalgamation_probability = v.at(Knob::amalgamation);
 
         SubRunMeasurements measurements;
 
@@ -732,7 +732,7 @@ protected:
                 n_parents,
                 n_children,
                 sub_adaption_config,
-                amalgamation_likelihood,
+                amalgamation_probability,
                 measurements
             );
         }

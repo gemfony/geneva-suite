@@ -136,19 +136,19 @@ Each algorithm entry points to its own JSON config file. The provided defaults a
 
 | File | Algorithm | Key tuning parameters |
 |------|-----------|----------------------|
-| `config/GEvolutionaryAlgorithm.json` | Evolutionary Algorithm | `population/size`, `population/nParents`, `maxIteration`, `maxStallIteration` |
-| `config/GSimulatedAnnealing.json` | Simulated Annealing | `nNeighbourhoods`, `maxIteration`, `maxStallIteration` |
-| `config/GSwarmAlgorithm.json` | Swarm Algorithm | `nNeighbourhoods`, `maxIteration`, `maxStallIteration` |
-| `config/GConjugateGradientDescent.json` | Conjugate Gradient Descent | `nStartingPoints`, `maxIteration` |
+| `config/GEvolutionaryAlgorithm.json` | Evolutionary Algorithm | `population/size`, `population/n_parents`, `max_iterations`, `max_stall_iterations` |
+| `config/GSimulatedAnnealing.json` | Simulated Annealing | `population/size`, `t0`, `max_iterations`, `max_stall_iterations` |
+| `config/GSwarmAlgorithm.json` | Swarm Algorithm | `neighborhoods/count`, `max_iterations`, `max_stall_iterations` |
+| `config/GConjugateGradientDescent.json` | Conjugate Gradient Descent | `n_starting_points`, `max_iterations` |
 | `config/GFunctionIndividual.json` | Individual | Parameter bounds and adaptor settings |
 
-Termination is controlled per algorithm via `maxIteration` (hard upper bound) and
-`maxStallIteration` (convergence proxy: stops when the best fitness has not improved for
+Termination is controlled per algorithm via `max_iterations` (hard upper bound) and
+`max_stall_iterations` (convergence proxy: stops when the best fitness has not improved for
 this many consecutive iterations).
 
 ### Supported functions
 
-The `benchmarkFunction` key must match one of the `solverFunction` enum names from
+The `benchmark_function` key must match one of the `solverFunction` enum names, spelled exactly as in C++, from
 `GFunctionIndividual`:
 
 | Name | Description |
@@ -286,5 +286,5 @@ each try to release the process consumer on destruction.
 2. Ensure the `solverFunction` enum in `GFunctionIndividual.hpp` has a matching
    entry at the same integer position, so that `getDemoFunction()` returns the
    correct `funcId` for the kernel.
-3. Use the new `solverFunction` name as the `benchmarkFunction` value in the
+3. Use the new `solverFunction` name as the `benchmark_function` value in the
    top-level config.

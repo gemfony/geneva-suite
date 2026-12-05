@@ -87,7 +87,7 @@ OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
 /**
  * The meta level: the meta-EA, with the settings of the configured EA -- the file
  * config/GEvolutionaryAlgorithm.json and the --ea... options --, so that a meta-run is limited and
- * checkpointed like any EA run, and resumed with --cp_file.
+ * checkpointed like any EA run, and resumed with --checkpoint.
  *
  * @return The meta-EA
  */

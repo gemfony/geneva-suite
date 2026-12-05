@@ -388,7 +388,7 @@ void GOptimizer::claimContentCreator_(
  * object (either on the command line or by passing a mnemonic or smart pointer),
  * a default algorithm will be used. Check the @c \#define @c DEFAULTOPTALG for information
  * on the type of algorithm being used. The default algorithm may also be altered
- * by the user. A chain given with -a or the key algorithms replaces every algorithm set
+ * by the user. A chain given with -a or the key optimization_algorithms replaces every algorithm set
  * in code, the default algorithm included (takeCommandLineChain_()).
  *
  * The first algorithm starts at iteration 0, or, when it resumes from a checkpoint, right after
@@ -397,7 +397,7 @@ void GOptimizer::claimContentCreator_(
  * @return This object (after the optimization has run), as GOptimizerIT requires
  */
 GOptimizer &GOptimizer::optimize_() {
-    // The chain of -a (else of the key algorithms) replaces the one set in code, once
+    // The chain of -a (else of the key optimization_algorithms) replaces the one set in code, once
     if(not chain_resolved_) {
         chain_resolved_ = true;
         if(not cl_algorithms_.empty()) {
@@ -605,7 +605,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
             << "individuals have been registered. Provide one or both of:" << '\n'
             << "  (1) a content creator: compile an individual in and call" << '\n'
             << "      registerContentCreator(), or load one at runtime with" << '\n'
-            << "      --individual <path>.so (or the individual_module_path config-file" << '\n'
+            << "      --individual <path>.so (or the individual config-file" << '\n'
             << "      setting);" << '\n'
             << "  (2) start individuals (seeds) via push_back(); a content creator fills" << '\n'
             << "      the rest of the start population." << '\n'
@@ -869,7 +869,7 @@ std::string GOptimizer::getAlgorithmName_() const {
 
 /******************************************************************************/
 /**
- * @brief Makes the chain of -a (or the key algorithms) the chain of the run.
+ * @brief Makes the chain of -a (or the key optimization_algorithms) the chain of the run.
  *
  * It names the whole chain: an algorithm added in code (by mnemonic or as an object) and the
  * default algorithm are dropped, and a log line names them.

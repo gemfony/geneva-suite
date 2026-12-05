@@ -211,7 +211,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
                        << "saved, and a new run starts from the beginning" << '\n'
                        << GEM_LOGGING;
             first_iteration_dropped_ = true;
-            this->settings().cp_interval = 0;
+            this->settings().checkpoint_interval = 0;
             double const worst = population().at(0)->getWorstCase();
             best = Fitness{.raw = worst, .transformed = worst};
         }

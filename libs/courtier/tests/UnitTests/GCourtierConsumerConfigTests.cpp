@@ -194,7 +194,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(beast.port == 0);
     CHECK(beast.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
     CHECK(beast.nThreads == Gem::Courtier::GCONSUMERLISTENERTHREADS);
-    CHECK(beast.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(beast.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
     CHECK_FALSE(beast.verboseControlFrames);
     CHECK(beast.clientPrefetchDepth == 1);
     CHECK(beast.ip == Gem::Courtier::GCONSUMERDEFAULTSERVER);
@@ -207,7 +207,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(mqtt.ip == "127.0.0.1");
     CHECK(mqtt.port == 1883);
     CHECK(mqtt.topic == "gem");
-    CHECK(mqtt.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(mqtt.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
     CHECK(mqtt.clientPrefetchDepth == 1);
     CHECK(mqtt.clientParallelEvaluations == 1);
 
@@ -218,8 +218,8 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(mpi.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
     CHECK(mpi.clientPrefetchDepth == 2);
     CHECK(mpi.clientParallelEvaluations == 1);
-    CHECK(mpi.clientFirstContactLimit == std::chrono::seconds(0));
-    CHECK(mpi.pingInterval == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(mpi.clientFirstContactLimit.value == std::chrono::seconds(0));
+    CHECK(mpi.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
 }
 
 /******************************************************************************/

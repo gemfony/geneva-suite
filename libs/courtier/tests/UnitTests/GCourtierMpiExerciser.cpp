@@ -697,7 +697,7 @@ int main(int argc, char **argv) {
     // The keep-alive of the scenarios of a lost rank is short, so that the loss is found at once
     Courtier::Consumers::MPIConsumerConfig consumer_config{};
     if(scenario == "client-stops" || scenario == "submitter-stops") {
-        consumer_config.pingInterval = std::chrono::seconds(1);
+        consumer_config.pingInterval.value = std::chrono::seconds(1);
     }
     auto consumer = std::make_shared<consumer_type>(environment, consumer_config);
 

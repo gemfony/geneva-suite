@@ -30,14 +30,14 @@
 # test (GTestIndividual1: adaption, processing and personality; GTestIndividual2: serialization size and
 # random walks; GTestIndividual3: plain-data access). None is part of the geneva library or its installed
 # headers. Each is an object library <name>-obj that its consumers link; they include "<name>.hpp".
-GENEVA_DECLARE_INDIVIDUAL(GTestIndividual1
+GENEVA_DECLARE_MODULE(GTestIndividual1
 	MODE    compile
 	SOURCES GTestIndividual1.cpp)
 
-GENEVA_DECLARE_INDIVIDUAL(GTestIndividual2
+GENEVA_DECLARE_MODULE(GTestIndividual2
 	MODE    compile
 	SOURCES GTestIndividual2.cpp)
 
-GENEVA_DECLARE_INDIVIDUAL(GTestIndividual3
+GENEVA_DECLARE_MODULE(GTestIndividual3
 	MODE    compile
 	SOURCES GTestIndividual3.cpp)

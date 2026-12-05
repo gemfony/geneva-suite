@@ -58,7 +58,7 @@ ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
 # Star (example loadable-gpu). It links none of the Geneva libraries (their symbols resolve from the
 # host process at load via RTLD_GLOBAL) and needs no libpng: the individual's evaluate() scores
 # against the process-wide target and never touches PNG I/O.
-GENEVA_DECLARE_INDIVIDUAL(GImageIndividual
+GENEVA_DECLARE_MODULE(GImageIndividual
 	MODE    load
 	SOURCES GImageIndividual.cpp
 	GLUE    GImageIndividualModule.cpp)
@@ -105,7 +105,7 @@ ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
 	--module $<TARGET_FILE:GImageIndividual> )
 # The adaption file joins the materialized configuration (after it, as POST_BUILD steps run in
-# order), so that the key algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
+# order), so that the key optimization_algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
 # the meta-optimization's sub-runs get it with the other files
 ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json

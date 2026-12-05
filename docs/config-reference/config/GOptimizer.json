@@ -11,14 +11,14 @@
         "default": "stc",
         "value": "stc"
     },
-    "module_paths": {
+    "modules": {
         "comment": [
             "Modules (.so) loaded at the start, e.g. consumer modules. Repeated --module options add to this list."
         ],
         "default": [],
         "value": []
     },
-    "n_producer_threads": {
+    "n_random_number_threads": {
         "comment": [
             "The number of threads simultaneously producing random numbers"
         ],
@@ -33,7 +33,7 @@
         "default": true,
         "value": true
     },
-    "individual_module_path": {
+    "individual": {
         "comment": [
             "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at startup,",
             "or the plain name of one shipped with Geneva (e.g. GExternalEvaluatorIndividual).",
@@ -43,13 +43,21 @@
         "default": null,
         "value": null
     },
-    "algorithms": {
+    "optimization_algorithms": {
         "comment": [
             "The chain of algorithms of a run, written as the value of -a, e.g.",
             "\"ea(adaption=./mut.json, settings=./ea1.json),nm,cgd\": a mnemonic per entry, optionally",
             "with named files in parentheses. null (the default) names none here. -a on the command",
             "line wins over it.",
             "Given, it replaces the algorithms the program sets in code."
+        ],
+        "default": null,
+        "value": null
+    },
+    "checkpoint": {
+        "comment": [
+            "null: none. A checkpoint file (with its path) of the first algorithm of the chain.",
+            "The run continues from the state it holds. --checkpoint wins over it"
         ],
         "default": null,
         "value": null

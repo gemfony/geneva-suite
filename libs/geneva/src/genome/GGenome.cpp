@@ -44,7 +44,6 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -929,66 +928,6 @@ void GGenome::setAllFitnessTo(const double raw_value, const double transformed_v
         this->modifyStoredResult(i).reset(raw_value);
         this->modifyStoredResult(i).setTransformedFitnessTo(transformed_value);
     }
-}
-
-/******************************************************************************/
-/**
- * @brief @return The sum of all stored transformed fitness values.
- */
-double GGenome::sumCombiner() const {
-    double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += this->transformedFitness(id);
-    }
-    return result;
-}
-
-/******************************************************************************/
-/**
- * @brief @return The sum of the absolute values of all stored transformed fitness values.
- */
-double GGenome::fabsSumCombiner() const {
-    double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += std::abs(this->transformedFitness(id));
-    }
-    return result;
-}
-
-/******************************************************************************/
-/**
- * @brief @return The square root of the sum of squares of all stored transformed fitness values.
- */
-double GGenome::squaredSumCombiner() const {
-    double result = 0.;
-    for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += Gem::Common::gsquared(this->transformedFitness(id));
-    }
-    return sqrt(result);
-}
-
-/******************************************************************************/
-/**
- * @brief Combines the stored transformed fitness values as a weighed square root of the sum of squares.
- *
- * @param weights The per-criterion weights (size must match the criteria count)
- * @return The square root of the weighed sum of squares
- */
-double GGenome::weighedSquaredSumCombiner(std::vector<double> const &weights) const {
-    if(this->numberOfResults() != weights.size()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Sizes of results and the weights vector don't match: " << this->numberOfResults()
-            << " / " << weights.size() << '\n'
-        );
-    }
-
-    double result = 0.;
-    for(auto const &[id, weight] : weights | std::views::enumerate) {
-        result +=
-            Gem::Common::gsquared(weight * this->transformedFitness(static_cast<std::size_t>(id)));
-    }
-    return sqrt(result);
 }
 
 /******************************************************************************/

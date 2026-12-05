@@ -1035,10 +1035,9 @@ public:
     }
 
     /**
-     * @brief The settings of this candidate: the optimization direction and the treatment of
-     * invalid solutions (the keys eval_policy, steepness, barrier and max_mode). They live in the
-     * shared problem policy, so a change reaches every candidate that shares it; it is checked when
-     * a run starts. @return The settings
+     * @brief The settings of this candidate (GGenomeSettings, which says where they live); a change
+     * through this reference is checked when a run starts, or at once by checkSettings()
+     * @return The settings
      */
     [[nodiscard]] GGenomeSettings &settings() {
         return policy_->settings();
@@ -1047,12 +1046,9 @@ public:
     [[nodiscard]] const GGenomeSettings &settings() const {
         return policy_->settings();
     }
-    /**
-     * @brief Checks settings (GGenomeSettings::check()) and takes them over into the shared
-     * problem policy @param settings The settings
-     */
-    void setSettings(const GGenomeSettings &settings) {
-        policy_->setSettings(settings);
+    /** @brief Refuses settings that do not fit (GGenomeSettings::check()); it never corrects them */
+    void checkSettings() const {
+        policy_->settings().check();
     }
     /** @brief @return The worst-case evaluation value for the current direction */
     [[nodiscard]] virtual double getWorstCase() const {
@@ -1568,18 +1564,6 @@ protected:
     [[nodiscard]] const GProblemPolicy &policy() const {
         return *policy_;
     }
-
-    /***************************************************************************/
-    // Secondary-result combiners (the user's evaluate() may return one of these).
-
-    /** @brief @return The sum of all stored transformed fitness values */
-    [[nodiscard]] double sumCombiner() const;
-    /** @brief @return The sum of the absolute values of all stored transformed fitness values */
-    [[nodiscard]] double fabsSumCombiner() const;
-    /** @brief @return The square root of the sum of squares of all stored transformed fitness values */
-    [[nodiscard]] double squaredSumCombiner() const;
-    /** @brief Combines the stored transformed fitness values as a weighed square root of the sum of squares */
-    [[nodiscard]] double weighedSquaredSumCombiner(std::vector<double> const &weights) const;
 
     /***************************************************************************/
     // GCommonInterfaceT / configuration contract.

@@ -70,7 +70,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
    your factory. The registrations are the same ones a compiled-in algorithm needs, so a checkpoint written
    with the module loaded resumes with it loaded.
 
-3. **Package it** with `GENEVA_DECLARE_INDIVIDUAL(... MODE load SOURCES ... GLUE ...)` (see `CMakeLists.txt`
+3. **Package it** with `GENEVA_DECLARE_MODULE(... MODE load SOURCES ... GLUE ...)` (see `CMakeLists.txt`
    — the helper is kind-agnostic).
    The module links **none** of the Geneva libraries: it needs only their headers and resolves their symbols
    from the host process at load time.
