@@ -19,7 +19,6 @@ GAntColonyOptimization.json: n_record_best_individuals integer
 GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
-GAntColonyOptimization.json: stall_counter_threshold integer
 GAntColonyOptimization.json: termination_file null
 GAntColonyOptimization.json: xi number
 GConjugateGradientDescent.json: central_differences bool
@@ -48,7 +47,6 @@ GConjugateGradientDescent.json: n_record_best_individuals integer
 GConjugateGradientDescent.json: n_starting_points integer
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
-GConjugateGradientDescent.json: stall_counter_threshold integer
 GConjugateGradientDescent.json: step_size number
 GConjugateGradientDescent.json: termination_file null
 GEvolutionaryAlgorithm.json: amalgamation_likelihood number
@@ -114,7 +112,6 @@ GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
 GGeneralizedSimulatedAnnealing.json: reannealing_steps integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
-GGeneralizedSimulatedAnnealing.json: stall_counter_threshold integer
 GGeneralizedSimulatedAnnealing.json: t0 number
 GGeneralizedSimulatedAnnealing.json: termination_file null
 GNelderMead.json: alpha number
@@ -143,7 +140,6 @@ GNelderMead.json: report_interval integer
 GNelderMead.json: restart_threshold integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
-GNelderMead.json: stall_counter_threshold integer
 GNelderMead.json: termination_file null
 GNetworkedConsumer.json: give_up_window_ms integer
 GNetworkedConsumer.json: reclaim_lease_ms integer
@@ -181,7 +177,6 @@ GParameterScan.json: scan_flip_probability number
 GParameterScan.json: scan_mode enum random|grid|around_start
 GParameterScan.json: scan_sigma number
 GParameterScan.json: scan_sigma_absolute bool
-GParameterScan.json: stall_counter_threshold integer
 GParameterScan.json: termination_file null
 GSepCmaEvolutionStrategy.json: checkpoint.base_name string
 GSepCmaEvolutionStrategy.json: checkpoint.directory string
@@ -205,7 +200,6 @@ GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
 GSepCmaEvolutionStrategy.json: pareto_mode bool
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
-GSepCmaEvolutionStrategy.json: stall_counter_threshold integer
 GSepCmaEvolutionStrategy.json: termination_file null
 GSepCmaEvolutionStrategy.json: use_diagonal_cma bool
 GSimulatedAnnealing.json: alpha number
@@ -255,7 +249,6 @@ GStandardPSO2011.json: n_informants integer
 GStandardPSO2011.json: n_record_best_individuals integer
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
-GStandardPSO2011.json: stall_counter_threshold integer
 GStandardPSO2011.json: swarm_size integer
 GStandardPSO2011.json: termination_file null
 GSwarmAlgorithm.json: c_global number
@@ -284,7 +277,6 @@ GSwarmAlgorithm.json: quality_threshold null
 GSwarmAlgorithm.json: random_fill_up bool
 GSwarmAlgorithm.json: report_interval integer
 GSwarmAlgorithm.json: repulsion_threshold integer
-GSwarmAlgorithm.json: stall_counter_threshold integer
 GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum SWARM_UPDATERULE_LINEAR|SWARM_UPDATERULE_CLASSIC
 GSwarmAlgorithm.json: velocity_range_percentage number

@@ -84,10 +84,10 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                 setting(
                     "lambda",
                     &S::lambda,
-                    "The number of offspring sampled per generation (lambda).\n"
-                    "A value of 0 selects the textbook default 4 + floor(3*ln(n))."
+                    "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
+                    "sampled per generation (lambda)"
                 ),
-                setting("mu", &S::mu, "The number of selected parents (mu). 0 means lambda/2."),
+                setting("mu", &S::mu, "0: lambda/2. The number of selected parents (mu)"),
                 setting(
                     "use_diagonal_cma",
                     &S::use_diagonal_cma,

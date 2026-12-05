@@ -288,6 +288,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
+- **A key stands only where it acts, and its comment says first what 0 means.**
+  `stall_counter_threshold` (reset the adaption state of all parents but the best after that many
+  iterations without improvement; 0: never) is a key of EA and SA only (`GParChildSettings`); the
+  files of the other algorithms, which never acted on it, no longer hold it. Every key whose 0 has a
+  meaning says so at the start of its comment (`0: none`, `0: no limit`, `-1: at every improvement,
+  0: never`, ...). A configuration file spells an enumerator exactly as its C++ name: the benchmark
+  `GCUDAOptBenchmark` no longer reads `benchmark_function` in any case.
 - **An option and the key of the same setting have one name** (a breaking change for
   configuration files and command lines): in `GOptimizer.json`, `individual_module_path` is
   `individual` (`--individual`, `-i`), `module_paths` is `modules` (`--module`, `-m`, repeatable) and

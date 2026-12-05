@@ -88,6 +88,11 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size up to which the population grows, if growth_rate is set
     std::size_t max_population_size = 0;
+    /**
+     * The number of iterations without improvement after which the adaption state of the parents,
+     * all but the best, is reset (0: never)
+     */
+    std::uint32_t stall_counter_threshold = 0;
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -132,6 +137,12 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                         "Specifies the maximum amount of individuals in the population\n"
                         "if growth is enabled"
                     )
+                ),
+                setting(
+                    "stall_counter_threshold",
+                    &S::stall_counter_threshold,
+                    "0: never. The number of iterations without improvement after which\n"
+                    "the adaption state of the parents, all but the best, is reset"
                 )
             )
         );
@@ -466,6 +477,10 @@ private:
 
     /** @brief Gives individuals an opportunity to update their internal structures */
     void actOnStalls_() override;
+    /** @brief The setting stall_counter_threshold @return It */
+    [[nodiscard]] std::uint32_t stallActionThreshold_() const override {
+        return settings().stall_counter_threshold;
+    }
 
     /**
      * @brief The evaluations of the next iteration: its evaluation range, grown by a scheduled

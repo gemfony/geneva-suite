@@ -34,7 +34,6 @@
 #include "GAlgorithmBenchmarkRunner.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <iostream>
 #include <ranges>
 #include <sstream>
@@ -56,15 +55,12 @@ namespace {
 /**
  * @brief Maps a benchmark-function name (e.g. "PARABOLA", "ackley_canonical") to the corresponding
  * GFunctionIndividual demo function. The names are solverFunction's names (its gem_enum_names(): the
- * identifiers, and the Gem::Geneva::Benchmarks::FUNC_* ids, 0..14), in any case. A plain integer id
- * is also accepted. An unrecognised value is a fatal config error.
+ * identifiers, and the Gem::Geneva::Benchmarks::FUNC_* ids, 0..14), spelled exactly as in C++, as
+ * every enumerator a configuration file names. A plain integer id is also accepted. An unrecognised
+ * value is a fatal config error.
  */
 Individuals::solverFunction parseBenchmarkFunction(const std::string &name) {
-    std::string up = name;
-    std::ranges::transform(up, up.begin(), [](unsigned char c) {
-        return static_cast<char>(std::toupper(c));
-    });
-    if(const auto function = Gem::Common::enumFromName<Individuals::solverFunction>(up)) {
+    if(const auto function = Gem::Common::enumFromName<Individuals::solverFunction>(name)) {
         return *function;
     }
     // Integer fallback: accept the numbers of the functions as well.

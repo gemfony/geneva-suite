@@ -132,11 +132,6 @@ struct GOptimizationAlgorithmSettings {
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
     /// A file which, when modified after the start of the run, ends it (not set: none)
     std::optional<std::filesystem::path> termination_file;
-    /**
-     * The number of iterations without improvement after which an algorithm with parents and
-     * children resets the adaption state of its parents, all but the best (0: never)
-     */
-    std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD;
     /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
     std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL;
     /**
@@ -192,8 +187,8 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "n_adaption_threads",
                 &S::n_adaption_threads,
-                "The number of threads used to simultaneously adapt and recombine individuals\n"
-                "0 means one per hardware thread assigned to the process. A small problem\n"
+                "0: one per hardware thread assigned to the process. The number of threads\n"
+                "used to simultaneously adapt and recombine individuals. A small problem\n"
                 "may run slightly faster with a small fixed number; lower it when clients\n"
                 "or MPI ranks share the host"
             ),
@@ -213,13 +208,13 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "max_stall_iterations",
                 &S::max_stall_iterations,
-                "The maximum allowed number of iterations without improvement\n"
-                "0 means: no constraint."
+                "0: none. The maximum number of iterations without improvement, after\n"
+                "which the run stops"
             ),
             setting(
                 "max_evaluations",
                 &S::max_evaluations,
-                "0: no limit. The maximum number of evaluations of the run. It ends\n"
+                "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
@@ -230,13 +225,6 @@ struct GOptimizationAlgorithmSettings {
                 "null: no such file. The name of a file which, when modified after the\n"
                 "start of an optimization run, ends the run after the current iteration\n"
                 "(\"touch\" the file to end the run)"
-            ),
-            setting(
-                "stall_counter_threshold",
-                &S::stall_counter_threshold,
-                "The number of iterations without improvement after which\n"
-                "an algorithm with parents and children resets the adaption state of\n"
-                "its parents, all but the best. A value of 0 disables this check"
             ),
             setting(
                 "late_return_ttl",
@@ -258,8 +246,8 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "n_record_best_individuals",
                 &S::n_record_best_individuals,
-                "Indicates how many \"best\" individuals should be recorded in each iteration.\n"
-                "0 means: no limit. The global archive then keeps every distinct individual\n"
+                "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
+                "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
                 "non-dominated individuals of the whole run."
             ),
@@ -268,8 +256,8 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "interval",
                     &S::checkpoint_interval,
-                    "The number of iterations after which a checkpoint is written\n"
-                    "(-1: at every improvement, 0: never)"
+                    "-1: at every improvement, 0: never. The number of iterations after which\n"
+                    "a checkpoint is written"
                 ),
                 setting(
                     "directory",
@@ -1143,6 +1131,14 @@ private:
      */
     virtual void actOnStalls_() { /* nothing */
     }
+    /**
+     * @brief The number of iterations without improvement after which actOnStalls_() runs (0:
+     * never); 0 here, an algorithm that acts on stalls returns its setting
+     * @return The threshold
+     */
+    [[nodiscard]] virtual std::uint32_t stallActionThreshold_() const {
+        return 0;
+    }
 
     /**
      * @brief The number of evaluations the next iteration will request, or an upper bound of it;
@@ -1255,7 +1251,8 @@ private:
     [[nodiscard]] bool qualityThresholdHaltSet() const;
 
     /**
-     * @brief Indicates whether the stall counter has reached stall_counter_threshold.
+     * @brief Whether the stall counter has reached the algorithm's stall-action threshold
+     * (stallActionThreshold_(); never if it is 0)
      */
     [[nodiscard]] bool stallCounterThresholdReached() const;
 

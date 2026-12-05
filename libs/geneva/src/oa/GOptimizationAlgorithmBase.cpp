@@ -720,7 +720,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Give derived classes an opportunity to act on stalls. NOTE that no action
         // may be taken that affects the "dirty" state of individuals
-        if(this->settings().stall_counter_threshold && stallCounterThresholdReached()) {
+        if(stallCounterThresholdReached()) {
             actOnStalls_();
         }
 
@@ -2032,13 +2032,15 @@ bool GOptimizationAlgorithmBase::qualityThresholdHaltSet() const {
 
 /******************************************************************************/
 /**
- * @brief Indicates whether the stall counter has reached the setting stall_counter_threshold, the
- * same boundary at which max_stall_iterations ends a run (stallHalt())
+ * @brief Indicates whether the stall counter has reached the algorithm's stall-action threshold
+ * (stallActionThreshold_(); never if it is 0), the same boundary at which max_stall_iterations ends
+ * a run (stallHalt())
  *
  * @return A boolean indicating whether the current stall counter is at least the configured threshold
  */
 bool GOptimizationAlgorithmBase::stallCounterThresholdReached() const {
-    return stall_counter_ >= this->settings().stall_counter_threshold;
+    const std::uint32_t threshold = stallActionThreshold_();
+    return threshold != 0 && stall_counter_ >= threshold;
 }
 
 /******************************************************************************/
