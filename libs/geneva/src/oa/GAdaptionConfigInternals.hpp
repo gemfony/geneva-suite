@@ -147,8 +147,8 @@ inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::strin
             << "The adaption configuration given to \"" << user << "\" leaves the " << channel
             << " group " << gi << label << " without an adaptor, so it would never change." << '\n'
             << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
-            << "(...), or mark it as fixed with .adaptionMode(adaptionMode::NEVER) (in the "
-               "genome builder or on the configuration)."
+            << "(...), or mark it as fixed: .fixed() in the genome builder, or "
+               ".adaptionMode(adaptionMode::NEVER) on the configuration."
             << '\n'
         );
     };

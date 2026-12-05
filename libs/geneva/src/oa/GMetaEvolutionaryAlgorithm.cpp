@@ -185,7 +185,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
  * @return The best fitness of the iteration, of the restored population, or the worst case after
  * a dropped first iteration
  */
-std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
+Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
     auto const started = std::chrono::steady_clock::now();
     std::vector<std::unique_ptr<Genome::GGenome>> before;
     before.reserve(this->size());
@@ -193,7 +193,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
         before.push_back(ind->clone());
     }
 
-    std::tuple<double, double> best;
+    Fitness best;
     try {
         best = GEvolutionaryAlgorithm::cycleLogic_();
     }
@@ -203,7 +203,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
             this->push_back(std::move(ind));
         }
         if(this->afterFirstIteration()) {
-            best = population().at(0)->getFitnessTuple();
+            best = population().at(0)->fitness();
         }
         else {
             // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
@@ -213,7 +213,7 @@ std::tuple<double, double> GMetaEvolutionaryAlgorithm::cycleLogic_() {
             first_iteration_dropped_ = true;
             this->settings().cp_interval = 0;
             double const worst = population().at(0)->getWorstCase();
-            best = std::make_tuple(worst, worst);
+            best = Fitness{.raw = worst, .transformed = worst};
         }
     }
     last_iteration_ = std::chrono::steady_clock::now() - started;

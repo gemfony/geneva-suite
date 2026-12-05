@@ -304,8 +304,8 @@ std::vector<double> GFunctionIndividual::evaluate() {
  * The five parameter-type modes differ in constrained-vs-unbounded and
  * whether the parameters share one adaption group (a *collection*) or each carry their own (a collection
  * of *objects* / individual objects). How the values change is the adapting algorithm's (its
- * adaption file), not the genome's. The start value is the lower
- * perimeter; the optimization algorithm random-initialises within [min, max].
+ * adaption file), not the genome's. The start value is the middle of the init
+ * range; the optimization algorithm random-initialises within [min, max].
  *
  * @param c The Config supplying the parameter dimension (par_dim), the init range (min_var, max_var) and the parameter-object type (p_t)
  * @return The flat genome structure (GenomeData) for the selected parameter type
@@ -422,7 +422,7 @@ GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path cons
 std::ostream &operator<<(std::ostream &s, const Gem::Geneva::Individuals::GFunctionIndividual &f) {
     auto const par_vec = f.parameterValues<double>();
 
-    s << '\n' << "Raw fitness: " << f.raw_fitness(0) << '\n' << '\n';
+    s << '\n' << "Raw fitness: " << f.rawFitness(0) << '\n' << '\n';
     s << "Parameter values of best individual:" << '\n';
     for(const auto &[pos, val] : par_vec | std::views::enumerate) {
         s << pos << ": " << val << '\n';

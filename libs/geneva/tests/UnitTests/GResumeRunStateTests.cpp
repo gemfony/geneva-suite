@@ -88,7 +88,7 @@ public:
 
 private:
     /** @brief Keeps the algorithm and ends the run. @return Never returns */
-    std::tuple<double, double> cycleLogic_() override {
+    Gem::Geneva::Fitness cycleLogic_() override {
         after_setup.emplace(static_cast<oa_type const &>(*this));
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal that ends the run, which no error handler may take
         throw SetupDone{};
@@ -380,7 +380,7 @@ template <typename oa_type>
 std::vector<std::vector<double>> positions(oa_type const &alg) {
     std::vector<std::vector<double>> result;
     for(auto const &ind : alg) {
-        result.push_back(ind->internalFPValues());
+        result.push_back(ind->internalFpValues());
     }
     return result;
 }
@@ -599,9 +599,9 @@ TEST_CASE("A resumed swarm goes on with its neighborhood bests", "[oa][resume]")
         INFO("neighborhood " << n);
         CHECK(
             resumed.getBestNeighborhoodIndividual<Gem::Geneva::Genome::GGenome>(n)
-                ->transformed_fitness(0) <=
+                ->transformedFitness(0) <=
             saved.getBestNeighborhoodIndividual<Gem::Geneva::Genome::GGenome>(n)
-                ->transformed_fitness(0)
+                ->transformedFitness(0)
         );
     }
 

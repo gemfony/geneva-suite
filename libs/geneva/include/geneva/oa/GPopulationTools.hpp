@@ -89,7 +89,7 @@ const Genome::GGenome &genomeOf(const item_type &item) {
  */
 template <std::ranges::forward_range range_type>
 // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): the range is only read, in place
-[[nodiscard]] std::tuple<double, double> bestFitness(range_type &&individuals) {
+[[nodiscard]] Fitness bestFitness(range_type &&individuals) {
     Gem::Common::checkThat(
         not std::ranges::empty(individuals),
         "bestFitness(): the range of individuals is empty"
@@ -101,7 +101,7 @@ template <std::ranges::forward_range range_type>
         ),
         "bestFitness(): an individual of the range is not evaluated"
     );
-    return Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).getFitnessTuple();
+    return Detail::genomeOf(*std::ranges::min_element(individuals, GBestFirst{})).fitness();
 }
 
 /******************************************************************************/
@@ -140,8 +140,8 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
     // order, and ordering an ordered population changes nothing.
     auto const by_criteria = [&members](std::size_t a, std::size_t b) {
         return std::ranges::lexicographical_compare(
-            members[a]->transformed_fitness_vec(),
-            members[b]->transformed_fitness_vec(),
+            members[a]->transformedFitnesses(),
+            members[b]->transformedFitnesses(),
             Gem::Common::ascendingNaNLast
         );
     };

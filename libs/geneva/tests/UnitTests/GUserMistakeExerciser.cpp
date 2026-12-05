@@ -96,7 +96,7 @@ protected:
         if(g_mistake == "evaluation_throws") {
             throw std::runtime_error("my simulation failed");
         }
-        auto const [x, y] = this->parameters<double, 2>();
+        auto const [x, y] = this->parameterValues<double, 2>();
         if(g_mistake == "no_result") {
             return {};
         }
@@ -134,7 +134,7 @@ int solve(Geneva::GOptimizer &go) {
         go.push_back(problem);
     }
     auto const best = go.optimize().getBestGlobalIndividual<GMistakenProblem>();
-    std::cout << "best: f = " << best->raw_fitness(0) << '\n';
+    std::cout << "best: f = " << best->rawFitness(0) << '\n';
     return 0;
 }
 

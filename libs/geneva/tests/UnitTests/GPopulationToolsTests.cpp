@@ -269,24 +269,24 @@ struct GSwarmAlgorithmTestAccess {
 TEST_CASE("bestFitness returns the fitness of the best individual of a range", "[oa][population]") {
     SECTION("minimization, with handles, raw pointers and the individuals themselves") {
         auto const pop = population({3., 1., 2.});
-        CHECK(OA::bestFitness(pop) == std::tuple<double, double>{1., 1.});
+        CHECK(OA::bestFitness(pop) == Gem::Geneva::Fitness{.raw = 1., .transformed = 1.});
         std::vector<Genome::GGenome const *> pointers;
         for(auto const &p : pop) {
             pointers.push_back(p.get());
         }
-        CHECK(std::get<0>(OA::bestFitness(pointers)) == 1.);
+        CHECK(OA::bestFitness(pointers).raw == 1.);
         std::vector<FitnessPoint> const values{FitnessPoint({5.}), FitnessPoint({4.})};
-        CHECK(std::get<0>(OA::bestFitness(values)) == 4.);
+        CHECK(OA::bestFitness(values).raw == 4.);
     }
 
     SECTION("maximization") {
-        CHECK(std::get<0>(OA::bestFitness(population({1., 3., 2.}, maxMode::MAXIMIZE))) == 3.);
+        CHECK(OA::bestFitness(population({1., 3., 2.}, maxMode::MAXIMIZE)).raw == 3.);
     }
 
     SECTION("a NaN fitness is worse than every number; it is the best only when all have one") {
-        CHECK(std::get<0>(OA::bestFitness(population({NAN_MARK, 2., 1.}))) == 1.);
-        CHECK(std::get<0>(OA::bestFitness(population({NAN_MARK, 2.}, maxMode::MAXIMIZE))) == 2.);
-        CHECK(std::isnan(std::get<0>(OA::bestFitness(population({NAN_MARK, NAN_MARK})))));
+        CHECK(OA::bestFitness(population({NAN_MARK, 2., 1.})).raw == 1.);
+        CHECK(OA::bestFitness(population({NAN_MARK, 2.}, maxMode::MAXIMIZE)).raw == 2.);
+        CHECK(std::isnan(OA::bestFitness(population({NAN_MARK, NAN_MARK})).raw));
     }
 
     SECTION("an empty range is refused") {
@@ -720,7 +720,7 @@ TEST_CASE(
 
     std::vector<std::pair<double, double>> sorted; // (fitness, tag)
     for(auto const &p : swarm) {
-        sorted.emplace_back(p->raw_fitness(0), dynamic_cast<FitnessPoint const &>(*p).tag());
+        sorted.emplace_back(p->rawFitness(0), dynamic_cast<FitnessPoint const &>(*p).tag());
     }
     CHECK(std::ranges::is_sorted(sorted)); // by fitness, and the tags of equal ones ascending
 }
@@ -1226,8 +1226,8 @@ TEST_CASE("SPSO-2011 and sep-CMA-ES end a run in hand-over order", "[oa][populat
         REQUIRE(pso->size() > 1);
         CHECK(std::ranges::is_sorted(*pso, Gem::Geneva::GBestFirst{}));
         CHECK(
-            populationOf(*pso).front()->raw_fitness(0) ==
-            pso->getBestIterationIndividual<Genome::GGenome>()->raw_fitness(0)
+            populationOf(*pso).front()->rawFitness(0) ==
+            pso->getBestIterationIndividual<Genome::GGenome>()->rawFitness(0)
         );
     }
     SECTION("sep-CMA-ES") {

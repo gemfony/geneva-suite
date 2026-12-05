@@ -631,7 +631,8 @@ static Genome::GenomeData authorFlatGenomeFromSetup(
                               .upper = std::max(1.0001 * init_value, init_value + 0.0001)
                           }
                     )
-                        .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+                        .init(init_value)
+                        .fixed();
                 }
                 else {
                     gb.addDouble(Genome::Bounds{.lower = min_var, .upper = max_var})
@@ -712,7 +713,7 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
     ind.setEvaluationTimeLimit(c.evaluation_time_limit);
     ind.setRunId(c.run_id);
     if(c.random_start) {
-        ind.randomInit(activityMode::ACTIVEONLY);
+        ind.randomInit(ActivityMode::ADAPTED);
     }
 }
 

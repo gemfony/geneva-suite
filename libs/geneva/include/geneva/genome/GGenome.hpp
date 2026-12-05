@@ -40,6 +40,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -103,12 +104,12 @@ namespace Gem::Geneva::Genome {
  * storage layout. A floating-point parameter is stored in the NORMALIZED INTERNAL coordinate (magnitude
  * ~ 1, confined to [-0.5, 0.5) for a bounded parameter); the user-facing EXTERNAL value is its affine
  * image (normalized-genome architecture, §2). This realizes the two-reader split: the OAs read/write the
- * raw internal value (internalFPValues()/assignFPValueVectorInternal() or the internal spans), while the
+ * raw internal value (internalFpValues()/setInternalFpValues() or the internal spans), while the
  * objective function, GPU marshaller and user inspection read the scaled external value. The fold lives at WRITE time, not read
  * time. Integer parameters are not normalized (§2.7): they keep the closed-range integer fold on read.
  *
- * Feasibility is a concrete operation on the base (GGenome::fulfillsConstraints), reading this
- * genome's values through the shared GProblemPolicy's constraint -- the genome adds no feasibility hook.
+ * Feasibility is a concrete operation on the base (GGenome::checkConstraints()), reading this
+ * genome's values through the shared GProblemPolicy's constraints -- the genome adds no feasibility hook.
  *
  * As courtier's work item, GGenome derives courtier's GTypedProcessableT (the result store and the
  * pre-/post-processors), not GProcessingContainerT: it supplies its own process(), which adds the
@@ -363,17 +364,26 @@ public:
     /**
      * @brief Writes the external values of the par_type channel into a caller buffer, without allocating.
      * @tparam par_type The parameter value type (double, float or std::int32_t)
-     * @param dst The destination buffer (must hold countParameters<par_type>(am) values)
+     * @param dst The destination buffer, at least countParameters<par_type>(am) values long
      * @param am The activity mode selecting which parameters are written
      * @return The number of values written into dst
+     * @throws gem_exception if dst is shorter than the number of values (nothing is written)
      */
     template <typename par_type>
-    std::size_t copyParameterValuesTo(
-        par_type *dst,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) const {
+    std::size_t
+    copyParameterValuesTo(std::span<par_type> dst, ActivityMode am = ActivityMode::ALL) const {
+        Gem::Common::checkThat(
+            dst.size() >= countParameters<par_type>(am),
+            "copyParameterValuesTo(): a buffer of ",
+            dst.size(),
+            " values for ",
+            countParameters<par_type>(am),
+            " ",
+            CHANNEL_NAME<par_type>,
+            " parameter(s)"
+        );
         return copyParameterValuesToImpl<par_type>(
-            dst,
+            dst.data(),
             channelLayout<par_type>(),
             channelStore<par_type>(),
             am
@@ -393,7 +403,13 @@ public:
     /** @brief Transformation of the individual's parameters into a JSON object. */
     virtual boost::json::object toJSON() const;
 
-    /** @brief Perform a cross-over operation between this genome and another (a GGenome). */
+    /**
+     * @brief Perform a cross-over operation between this genome and another (a GGenome): a copy of
+     * this genome takes the tail of each value channel of the other (crossOverInPlace()).
+     *
+     * A channel in which the two genomes hold a different number of values is not crossed: the copy
+     * keeps its own values there, without a message.
+     */
     [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 
     /**
@@ -448,9 +464,17 @@ protected:
     // protocol.
 
     /** @brief Random initialization of the genome's parameter values. */
-    virtual bool randomInit_(activityMode const &am);
+    virtual bool randomInit_(ActivityMode am);
 
 private:
+    /**
+     * The values setParameterValues<T>() takes: a span, for bool the std::vector<bool> that
+     * parameterValues<bool>() returns (a vector of bools is no contiguous array of them).
+     */
+    template <typename T>
+    using input_values_type =
+        std::conditional_t<std::is_same_v<T, bool>, std::vector<bool> const &, std::span<const T>>;
+
     /**
      * @brief Installs a new shared layout and invalidates the parameter-count cache.
      * @param layout The new shared, immutable layout (the count cache is re-keyed to it)
@@ -463,19 +487,11 @@ private:
     }
 
     /**
-     * @brief Maps an activity mode to a cache column (0 == ALL, 1 == ACTIVEONLY, 2 == INACTIVEONLY).
+     * @brief Maps an activity mode to a cache column: its value (0 == ALL, 1 == ADAPTED, 2 == FIXED).
      * @param am The activity mode. @return The cache column index
      */
-    static std::size_t amIndex(activityMode const &am) {
-        switch(am) {
-        case activityMode::ACTIVEONLY:
-            return 1;
-        case activityMode::INACTIVEONLY:
-            return 2;
-        case activityMode::ALLPARAMETERS: // == DEFAULTACTIVITYMODE
-        default:
-            return 0;
-        }
+    static std::size_t amIndex(ActivityMode am) {
+        return static_cast<std::size_t>(am);
     }
 
     /**
@@ -485,17 +501,11 @@ private:
      * @param type_idx The channel index (0 double, 1 float, 2 int32, 3 bool)
      * @param am The activity mode. @return The number of matching parameters
      */
-    std::size_t cachedCount(std::size_t type_idx, activityMode const &am) const {
-        // The activity mode of each cache column, the inverse of amIndex()
-        static constexpr std::array<activityMode, 3> COUNT_MODES{
-            activityMode::ALLPARAMETERS,
-            activityMode::ACTIVEONLY,
-            activityMode::INACTIVEONLY
-        };
+    std::size_t cachedCount(std::size_t type_idx, ActivityMode am) const {
         if(counts_layout_sp_.get() != layout_.get()) {
             // Recompute all 4 channels x 3 activity modes for the current layout.
             for(std::size_t a = 0; a < 3; ++a) {
-                const activityMode m = COUNT_MODES[a];
+                const auto m = static_cast<ActivityMode>(a); // the inverse of amIndex()
                 counts_cache_[0][a] = countImpl<double>(layout_->d, m);
                 counts_cache_[1][a] = countImpl<float>(layout_->f, m);
                 counts_cache_[2][a] = countImpl<std::int32_t>(layout_->i, m);
@@ -518,13 +528,13 @@ private:
      * @param am The requested activity mode
      * @return true if the parameter should be included under the given activity mode
      */
-    static bool amMatch(std::uint8_t active, activityMode const &am) {
+    static bool amMatch(std::uint8_t active, ActivityMode am) {
         switch(am) {
-        case activityMode::ACTIVEONLY:
+        case ActivityMode::ADAPTED:
             return active != 0;
-        case activityMode::INACTIVEONLY:
+        case ActivityMode::FIXED:
             return active == 0;
-        case activityMode::ALLPARAMETERS: // == DEFAULTACTIVITYMODE
+        case ActivityMode::ALL:
         default:
             return true;
         }
@@ -620,7 +630,7 @@ private:
     static std::size_t forSelected(
         std::size_t n,
         std::vector<std::uint8_t> const &active,
-        activityMode const &am,
+        ActivityMode am,
         visitor_type const &visit
     ) {
         if(amIndex(am) == 0) {
@@ -651,7 +661,7 @@ private:
         T *dst,
         ChannelLayout<T> const &ch,
         std::vector<T> const &store,
-        activityMode const &am
+        ActivityMode am
     ) {
         return forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             dst[pos] = externalValue<T>(ch, store[k], k);
@@ -687,9 +697,9 @@ private:
         std::span<T const> in,
         ChannelLayout<T> const &ch,
         std::vector<T> &store,
-        activityMode const &am
+        ActivityMode am
     ) {
-        // The length of in was checked once for the whole channel by the caller (assignValueVector())
+        // The length of in was checked once for the whole channel by the caller (setParameterValues())
         forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             if constexpr(std::is_floating_point_v<T>) {
                 store[k] = externalToInternalChecked<T>(ch, in[pos], k);
@@ -711,7 +721,7 @@ private:
         std::vector<double> &out,
         ChannelLayout<T> const &ch,
         std::vector<T> const &store,
-        activityMode const &am
+        ActivityMode am
     ) {
         for(std::size_t k = 0; k < store.size(); ++k) {
             if(amMatch(ch.active[k], am)) {
@@ -730,7 +740,7 @@ private:
         std::span<T const> in,
         ChannelLayout<T> const &ch,
         std::vector<T> &store,
-        activityMode const &am
+        ActivityMode am
     ) {
         static_assert(std::is_floating_point_v<T>, "the internal write is FP-only");
         std::size_t pos = 0;
@@ -751,7 +761,7 @@ private:
      * @return The number of matching parameters
      */
     template <typename T>
-    std::size_t countImpl(ChannelLayout<T> const &ch, activityMode const &am) const {
+    std::size_t countImpl(ChannelLayout<T> const &ch, ActivityMode am) const {
         std::size_t n = 0;
         for(std::uint8_t const a : ch.active) {
             if(amMatch(a, am)) {
@@ -762,32 +772,25 @@ private:
     }
 
     /**
-     * @brief Collects the lower/upper bounds of a channel's active parameters.
-     * @tparam T The channel's value type. @param l Lower bounds out. @param u Upper bounds out
-     * @param ch The channel layout. @param am The activity mode
+     * @brief Appends the bounds of a channel's selected parameters, an empty optional for a parameter
+     * without bounds.
+     * @tparam T The channel's value type. @tparam out_type The value type of the bounds appended
+     * @param out The bounds, appended to. @param ch The channel layout. @param am The activity mode
      */
-    template <typename T>
-    void boundariesImpl(
-        std::vector<T> &l,
-        std::vector<T> &u,
+    template <typename T, typename out_type>
+    static void appendBounds(
+        std::vector<std::optional<Bounds<out_type>>> &out,
         ChannelLayout<T> const &ch,
-        activityMode const &am
-    ) const {
-        l.clear();
-        u.clear();
-        for(std::size_t k = 0; k < ch.size(); ++k) {
-            if(not amMatch(ch.active[k], am)) {
-                continue;
-            }
+        ActivityMode am
+    ) {
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t) {
             if(ch.fold[k]) {
-                l.push_back(ch.lower[k]);
-                u.push_back(ch.upper[k]);
+                out.push_back(Bounds<out_type>{.lower = ch.lower[k], .upper = ch.upper[k]});
             }
             else {
-                l.push_back(std::numeric_limits<T>::lowest());
-                u.push_back(std::numeric_limits<T>::max());
+                out.emplace_back(std::nullopt);
             }
-        }
+        });
     }
 
     /***************************************************************************/
@@ -797,7 +800,7 @@ private:
      * @brief Collects the active bool parameters from the byte storage.
      * @param am The activity mode. @return The values of the matching bool parameters
      */
-    [[nodiscard]] std::vector<bool> boolParameterValues(activityMode const &am) const {
+    [[nodiscard]] std::vector<bool> boolParameterValues(ActivityMode am) const {
         std::vector<bool> out;
         for(std::size_t k = 0; k < bv_.size(); ++k) {
             if(amMatch(layout_->b.active[k], am)) {
@@ -810,25 +813,11 @@ private:
      * @brief Writes a bool vector back into the active slots of the byte storage.
      * @param in The incoming bool values. @param am The activity mode
      */
-    void assignBool(std::vector<bool> const &in, activityMode const &am) {
+    void assignBool(std::vector<bool> const &in, ActivityMode am) {
         std::size_t pos = 0;
         for(std::size_t k = 0; k < bv_.size(); ++k) {
             if(amMatch(layout_->b.active[k], am)) {
                 bv_[k] = in.at(pos++) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
-            }
-        }
-    }
-    /**
-     * @brief Collects the bounds of the active bool parameters (always [false, true]).
-     * @param l Lower bounds out. @param u Upper bounds out. @param am The activity mode
-     */
-    void boundariesBool(std::vector<bool> &l, std::vector<bool> &u, activityMode const &am) const {
-        l.clear();
-        u.clear();
-        for(std::size_t k = 0; k < layout_->b.size(); ++k) {
-            if(amMatch(layout_->b.active[k], am)) {
-                l.push_back(false);
-                u.push_back(true);
             }
         }
     }
@@ -841,13 +830,13 @@ private:
     bool randomInitFP(
         std::vector<T> &store,
         ChannelLayout<T> const &ch,
-        activityMode const &am,
+        ActivityMode am,
         Gem::Hap::GRandomBase &gr
     );
     /** @brief Randomly initialises the int32 channel's active parameters. */
-    bool randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr);
+    bool randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr);
     /** @brief Randomly initialises the bool channel's active parameters. */
-    bool randomInitBool(activityMode const &am, Gem::Hap::GRandomBase &gr);
+    bool randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr);
 
     /***************************************************************************/
     // The channel of a value type, chosen at compile time (normalized-genome architecture, §2). The bool
@@ -859,8 +848,7 @@ private:
      * @tparam T The parameter value type. @param am The activity mode. @return The values
      */
     template <typename T>
-    [[nodiscard]] std::vector<T>
-    channelValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::vector<T> channelValues(ActivityMode am = ActivityMode::ALL) const {
         if constexpr(std::is_same_v<T, bool>) {
             return boolParameterValues(am);
         }
@@ -957,7 +945,7 @@ private:
     /// transient: the layout the cache is keyed to (re-keyed after a load, see postLoad_())
     mutable std::shared_ptr<const GGenomeLayout> counts_layout_sp_;
     /**
-     * transient: the cached counts [channel: d/f/i/b][activity mode: ALL/ACTIVEONLY/INACTIVEONLY],
+     * transient: the cached counts [channel: d/f/i/b][activity mode: ALL/ADAPTED/FIXED],
      * recomputed from the layout
      */
     mutable std::array<std::array<std::size_t, 3>, 4> counts_cache_{};
@@ -1038,10 +1026,6 @@ public:
         return this->numberOfResults() > 1;
     }
     /**
-     * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
-     */
-    [[nodiscard]] std::tuple<double, double> getFitnessTuple(std::uint32_t id = 0) const;
-    /**
      * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
      */
     bool isGoodEnough(std::vector<double> const &boundaries);
@@ -1085,20 +1069,26 @@ public:
         return policy_->getBestCase();
     }
 
-    /** @brief @return The computed validity level of this candidate (<= 1 means feasible) */
-    [[nodiscard]] double getValidityLevel() const {
+    /**
+     * @brief @return The validity level stored by the last evaluation (<= 1 means feasible), as
+     * checkConstraints() computed it then
+     */
+    [[nodiscard]] double validityLevel() const {
         return validity_level_;
     }
-    /** @brief @return true if this candidate fulfils its constraints (validity level <= 1) */
-    [[nodiscard]] bool constraintsFulfilled() const {
+    /**
+     * @brief @return Whether the validity level stored by the last evaluation is feasible (<= 1);
+     * for a candidate whose values changed since, checkConstraints() says it anew
+     */
+    [[nodiscard]] bool isFeasible() const {
         return validity_level_ <= 1.;
     }
-    /** @brief @return true if this candidate is a valid solution (meant for processed candidates) */
+    /**
+     * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
+     * changed since, and inside its constraints
+     * @throws gem_exception if the candidate is not processed or its evaluation failed
+     */
     [[nodiscard]] bool isValid() const;
-    /** @brief @return true if this candidate is an invalid solution */
-    [[nodiscard]] bool isInValid() const {
-        return not this->isValid();
-    }
 
     /***************************************************************************/
     // Iteration bookkeeping (per individual). The stall count and best-known fitness are OA state and
@@ -1123,15 +1113,13 @@ public:
     }
 
     /**
-     * @brief Public constraint check used by the OA-owned adaption retry loop. Feasibility is a concrete
-     * base operation: it reads this entity's parameter values (fpParameterValues, below) through the shared
-     * policy's constraint. Returns true if the entity satisfies its constraints and writes the validity
-     * level to the out-parameter.
-     * @param validity_level Out-parameter receiving the computed validity level
-     * @return true if the candidate satisfies its constraints, false otherwise
+     * @brief Computes the validity level of the current parameter values from the constraints of the
+     * shared policy, combined by its settings, without storing it (the evaluation stores it, see
+     * validityLevel()). The adaption retry loop of the algorithms uses it.
+     * @return The validity level: 0 without constraints, <= 1 when every constraint holds
      */
-    bool fulfillsConstraints(double &validity_level) const {
-        return policy_->fulfillsConstraints(*this, validity_level);
+    [[nodiscard]] double checkConstraints() const {
+        return policy_->checkConstraints(*this);
     }
 
     /**
@@ -1268,28 +1256,31 @@ public:
      * @brief The external values (in their declared units) of all parameters of type par_type.
      * A genome without parameters of this type is refused: reading such a channel is a mistake of
      * the caller (e.g. float on a genome of doubles), which an empty vector would hide.
+     *
+     * The number of values is the genome's: an evaluation reads it from the values returned (or from
+     * countParameters()), never from a constant of its own, so it stays right for every structure the
+     * genome may have.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
      * @throws gem_exception if the genome has no parameter of type par_type
      */
     template <typename par_type>
-    [[nodiscard]] std::vector<par_type>
-    parameterValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::vector<par_type> parameterValues(ActivityMode am = ActivityMode::ALL) const {
         Gem::Common::checkThat(
-            countParameters<par_type>(activityMode::ALLPARAMETERS) > 0,
+            countParameters<par_type>(ActivityMode::ALL) > 0,
             "parameterValues<",
             CHANNEL_NAME<par_type>,
             ">(): the genome has no ",
             CHANNEL_NAME<par_type>,
             " parameters; it has ",
-            countParameters<double>(activityMode::ALLPARAMETERS),
+            countParameters<double>(ActivityMode::ALL),
             " double, ",
-            countParameters<float>(activityMode::ALLPARAMETERS),
+            countParameters<float>(ActivityMode::ALL),
             " float, ",
-            countParameters<std::int32_t>(activityMode::ALLPARAMETERS),
+            countParameters<std::int32_t>(ActivityMode::ALL),
             " std::int32_t and ",
-            countParameters<bool>(activityMode::ALLPARAMETERS),
+            countParameters<bool>(ActivityMode::ALL),
             " bool parameter(s)"
         );
         return channelValues<par_type>(am);
@@ -1298,15 +1289,17 @@ public:
     /**
      * @brief The external values of exactly N parameters of type par_type, for a genome of fixed size
      * (read into a structured binding, such as the two doubles x and y of a problem in the plane).
+     * The size is checked on every call, so a genome of another size is refused, not misread.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @tparam N The number of parameters of this type the caller expects
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
-     * @throws gem_exception if the genome has no parameter of type par_type, or not N of them
+     * @throws gem_exception if the genome has no parameter of type par_type, or not N of them (the
+     *         message names N and the number the genome has)
      */
     template <typename par_type, std::size_t N>
     [[nodiscard]] std::array<par_type, N>
-    parameters(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    parameterValues(ActivityMode am = ActivityMode::ALL) const {
         auto const values = parameterValues<par_type>(am);
         Gem::Common::checkThat(
             values.size() == N,
@@ -1324,29 +1317,78 @@ public:
     }
 
     /**
-     * @brief Assigns values from a vector to the parameters of type par_type (marks the item for
-     * reprocessing).
+     * @brief The external values of the parameters of type par_type whose group carries a label
+     * (ParamHandle::label()), in the order of the parameters in the genome.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
-     * @param par_vec The values of the parameters am selects, one per parameter, in genome order
-     * @param am The activity mode controlling which parameters are written
+     * @param label The label
+     * @param am The activity mode controlling which parameters are included
+     * @return The values; empty if no parameter of this type carries the label
+     * @throws gem_exception if no group of the genome carries the label
      */
     template <typename par_type>
-    void assignValueVector(
-        std::vector<par_type> const &par_vec,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) {
+    [[nodiscard]] std::vector<par_type>
+    parameterValues(std::string_view label, ActivityMode am = ActivityMode::ALL) const {
+        auto const &labels = layout_->labels;
+        auto const it = std::ranges::find(labels, label);
         Gem::Common::checkThat(
-            countParameters<par_type>(am) == par_vec.size(),
+            it != labels.end(),
+            "parameterValues<",
+            CHANNEL_NAME<par_type>,
+            ">(\"",
+            label,
+            "\"): the genome has no parameters of this label"
+        );
+        const auto id = static_cast<std::int32_t>(std::distance(labels.begin(), it));
+        std::vector<par_type> out;
+        const auto append = [&](auto const &ch, auto const &value_of) {
+            for(auto const &g : ch.groups) {
+                if(g.label_id != id) {
+                    continue;
+                }
+                for(std::size_t k = g.start; k < g.start + g.len; ++k) {
+                    if(amMatch(ch.active[k], am)) {
+                        out.push_back(value_of(k));
+                    }
+                }
+            }
+        };
+        if constexpr(std::is_same_v<par_type, bool>) {
+            append(layout_->b, [&](std::size_t k) { return bv_[k] != 0; });
+        }
+        else {
+            auto const &ch = channelLayout<par_type>();
+            auto const &store = channelStore<par_type>();
+            append(ch, [&](std::size_t k) { return externalValue<par_type>(ch, store[k], k); });
+        }
+        return out;
+    }
+
+    /**
+     * @brief Writes external values to the parameters of type par_type (marks the item for
+     * reprocessing).
+     * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
+     * @param values The values of the parameters am selects, one per parameter, in genome order: a
+     * span (a std::vector converts to it), for bool the std::vector<bool> parameterValues<bool>()
+     * returns
+     * @param am The activity mode controlling which parameters are written
+     * @throws gem_exception if the number of values is not the number of parameters am selects, or a
+     *         value lies outside the bounds of its parameter
+     */
+    template <typename par_type>
+    void
+    setParameterValues(input_values_type<par_type> values, ActivityMode am = ActivityMode::ALL) {
+        Gem::Common::checkThat(
+            countParameters<par_type>(am) == values.size(),
             "Sizes don't match: ",
             countParameters<par_type>(am),
             " / ",
-            par_vec.size()
+            values.size()
         );
         if constexpr(std::is_same_v<par_type, bool>) {
-            assignBool(par_vec, am);
+            assignBool(values, am);
         }
         else {
-            assignImpl<par_type>(par_vec, channelLayout<par_type>(), channelStore<par_type>(), am);
+            assignImpl<par_type>(values, channelLayout<par_type>(), channelStore<par_type>(), am);
         }
         // As we have modified our internal data sets, make sure the item is reprocessed
         this->mark_as_due_for_processing();
@@ -1359,31 +1401,25 @@ public:
      * @return The number of parameters of the requested type
      */
     template <typename par_type>
-    [[nodiscard]] std::size_t
-    countParameters(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::size_t countParameters(ActivityMode am = ActivityMode::ALL) const {
         static_assert(CHANNEL_INDEX<par_type> < 4, "countParameters: unsupported parameter type");
         return cachedCount(CHANNEL_INDEX<par_type>, am);
     }
 
     /**
-     * @brief Lower/upper boundaries of all parameters of type par_type (cleared first).
-     * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
-     * @param l_bnd_vec The vector the lower boundaries are written into (cleared first)
-     * @param u_bnd_vec The vector the upper boundaries are written into (cleared first)
+     * @brief The bounds of the parameters of type par_type, in genome order: Bounds{lower, upper} for
+     * a bounded parameter, an empty optional for one without bounds (it may take any value; its init
+     * range is no bound). A bool has no bounds.
+     * @tparam par_type The parameter value type (double, float or std::int32_t)
      * @param am The activity mode controlling which parameters are included
+     * @return One entry per parameter am selects
      */
-    template <typename par_type>
-    void boundaries(
-        std::vector<par_type> &l_bnd_vec,
-        std::vector<par_type> &u_bnd_vec,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) const {
-        if constexpr(std::is_same_v<par_type, bool>) {
-            boundariesBool(l_bnd_vec, u_bnd_vec, am);
-        }
-        else {
-            boundariesImpl<par_type>(l_bnd_vec, u_bnd_vec, channelLayout<par_type>(), am);
-        }
+    template <RangedParameter par_type>
+    [[nodiscard]] std::vector<std::optional<Bounds<par_type>>>
+    bounds(ActivityMode am = ActivityMode::ALL) const {
+        std::vector<std::optional<Bounds<par_type>>> out;
+        appendBounds(out, channelLayout<par_type>(), am);
+        return out;
     }
 
     /***************************************************************************/
@@ -1391,8 +1427,7 @@ public:
     // here on top of the per-type channels above, so every genome layout gets it for free.
 
     /** @brief @param am The activity mode. @return The combined count of double and float parameters */
-    [[nodiscard]] std::size_t
-    countFPParameters(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::size_t countFpParameters(ActivityMode am = ActivityMode::ALL) const {
         return countParameters<double>(am) + countParameters<float>(am);
     }
 
@@ -1400,8 +1435,7 @@ public:
      * @brief The external values of all FP parameters in one double vector: the double-typed first, then
      * the float-typed widened to double. @param am The activity mode. @return The values
      */
-    [[nodiscard]] std::vector<double>
-    fpParameterValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::vector<double> fpParameterValues(ActivityMode am = ActivityMode::ALL) const {
         std::vector<double> par_vec = this->channelValues<double>(am);
         // each float implicitly widened to double
         par_vec.append_range(this->channelValues<float>(am));
@@ -1409,61 +1443,47 @@ public:
     }
 
     /**
-     * @brief Scatters a double vector ordered as fpParameterValues() back onto the FP parameters.
-     * @param par_vec The combined double vector. @param am The activity mode
+     * @brief Writes external values, ordered as fpParameterValues() returns them, to the FP parameters.
+     * @param values The values of the double and then the float parameters. @param am The activity mode
+     * @throws gem_exception as setParameterValues() does
      */
-    void assignFPValueVector(
-        std::vector<double> const &par_vec,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) {
+    void setFpParameterValues(std::span<const double> values, ActivityMode am = ActivityMode::ALL) {
         const std::size_t n_double = countParameters<double>(am);
         const std::size_t n_float = countParameters<float>(am);
 
         Gem::Common::checkThat(
-            n_double + n_float == par_vec.size(),
+            n_double + n_float == values.size(),
             "Sizes don't match: ",
             n_double + n_float,
             " / ",
-            par_vec.size()
+            values.size()
         );
 
         if(n_double > 0) {
-            // The double values are the head of par_vec, whose length was checked above: written in place
-            assignImpl<double>(std::span(par_vec).first(n_double), layout_->d, dv_, am);
+            // The double values are the head of values, whose length was checked above: written in place
+            assignImpl<double>(values.first(n_double), layout_->d, dv_, am);
             this->mark_as_due_for_processing();
         }
         if(n_float > 0) {
             std::vector<float> float_vec;
             float_vec.append_range(
-                par_vec | std::views::drop(n_double)
-            ); // each double implicitly narrowed to float
-            this->assignValueVector<float>(float_vec, am);
+                values | std::views::drop(n_double)
+            ); // each double narrowed to float
+            this->setParameterValues<float>(float_vec, am);
         }
     }
 
     /**
-     * @brief Lower/upper boundaries of all FP parameters (matching fpParameterValues() ordering).
-     * @param l_bnd_vec Lower bounds out (cleared). @param u_bnd_vec Upper bounds out (cleared). @param am The activity mode
+     * @brief The bounds of all FP parameters, ordered as fpParameterValues() returns the values (float
+     * bounds widened to double); an empty optional for a parameter without bounds.
+     * @param am The activity mode. @return One entry per parameter am selects
      */
-    void boundariesFP(
-        std::vector<double> &l_bnd_vec,
-        std::vector<double> &u_bnd_vec,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) const {
-        std::vector<double> l_double;
-        std::vector<double> u_double;
-        this->boundaries<double>(l_double, u_double, am);
-
-        std::vector<float> l_float;
-        std::vector<float> u_float;
-        this->boundaries<float>(l_float, u_float, am);
-
-        l_bnd_vec.clear();
-        u_bnd_vec.clear();
-        l_bnd_vec.append_range(l_double);
-        l_bnd_vec.append_range(l_float); // each float implicitly widened to double
-        u_bnd_vec.append_range(u_double);
-        u_bnd_vec.append_range(u_float); // each float implicitly widened to double
+    [[nodiscard]] std::vector<std::optional<Bounds<double>>>
+    fpBounds(ActivityMode am = ActivityMode::ALL) const {
+        std::vector<std::optional<Bounds<double>>> out;
+        appendBounds(out, layout_->d, am);
+        appendBounds(out, layout_->f, am);
+        return out;
     }
 
     /***************************************************************************/
@@ -1477,8 +1497,7 @@ public:
      * @brief The raw INTERNAL values of all FP parameters in one double vector (double-typed first, then
      * float-typed widened to double). @param am The activity mode. @return The values
      */
-    [[nodiscard]] std::vector<double>
-    internalFPValues(activityMode const &am = activityMode::DEFAULTACTIVITYMODE) const {
+    [[nodiscard]] std::vector<double> internalFpValues(ActivityMode am = ActivityMode::ALL) const {
         std::vector<double> par_vec;
         appendInternalValues<double>(par_vec, layout_->d, dv_, am);
         appendInternalValues<float>(par_vec, layout_->f, fv_, am);
@@ -1486,35 +1505,33 @@ public:
     }
 
     /**
-     * @brief Scatters a vector of raw INTERNAL values back onto the FP parameters (folds bounded values,
-     * never range-validates). @param par_vec The combined internal-value vector. @param am The activity mode
+     * @brief Writes raw INTERNAL values, ordered as internalFpValues() returns them, to the FP
+     * parameters (folds bounded values, never range-validates). @param values The internal values
+     * @param am The activity mode
      */
-    void assignFPValueVectorInternal(
-        std::vector<double> const &par_vec,
-        activityMode const &am = activityMode::DEFAULTACTIVITYMODE
-    ) {
+    void setInternalFpValues(std::span<const double> values, ActivityMode am = ActivityMode::ALL) {
         const std::size_t n_double = countParameters<double>(am);
         const std::size_t n_float = countParameters<float>(am);
 
         Gem::Common::checkThat(
-            n_double + n_float == par_vec.size(),
+            n_double + n_float == values.size(),
             "Sizes don't match: ",
             n_double + n_float,
             " / ",
-            par_vec.size()
+            values.size()
         );
 
         if(n_double > 0) {
-            assignInternalImpl<double>(std::span(par_vec).first(n_double), layout_->d, dv_, am);
+            assignInternalImpl<double>(values.first(n_double), layout_->d, dv_, am);
         }
         if(n_float > 0) {
             std::vector<float> float_vec;
             float_vec.append_range(
-                par_vec | std::views::drop(n_double)
-            ); // each double implicitly narrowed to float
+                values | std::views::drop(n_double)
+            ); // each double narrowed to float
             assignInternalImpl<float>(float_vec, layout_->f, fv_, am);
         }
-        // As with the external assign, modifying the parameters marks the item for reprocessing.
+        // As with the external write, modifying the parameters marks the item for reprocessing.
         this->mark_as_due_for_processing();
     }
 
@@ -1525,10 +1542,8 @@ public:
     /***************************************************************************/
     // Randomization.
 
-    /**
-     * @brief Randomly initializes the parameters (marking the item for reprocessing on change).
-     */
-    bool randomInit(activityMode const &am);
+    /** @brief Draws new values for the parameters an activity mode selects, inside their init range. */
+    bool randomInit(ActivityMode am = ActivityMode::ALL);
 
 protected:
     /***************************************************************************/
@@ -1543,7 +1558,7 @@ protected:
     void setFitness_(std::vector<double> const &f_cnt);
 
     /**
-     * @brief Records the feasibility (validity) level -- normally filled by fulfillsConstraints() during
+     * @brief Records the feasibility (validity) level -- normally filled by checkConstraints() during
      * evaluation; exposed here so a return reconciliation can carry the worker-computed value.
      * @param validity_level The validity level (<= 1 == feasible)
      */
@@ -1611,17 +1626,17 @@ private:
     // GRateableI surface (read the stored results).
 
     /** @brief @param id The criterion index. @return The stored raw fitness for that criterion */
-    [[nodiscard]] double raw_fitness_(std::size_t id) const final {
+    [[nodiscard]] double rawFitness_(std::size_t id) const final {
         return this->getStoredResult(id).rawFitness();
     }
     /** @brief @param id The criterion index. @return The stored transformed fitness for that criterion */
-    [[nodiscard]] double transformed_fitness_(std::size_t id) const final {
+    [[nodiscard]] double transformedFitness_(std::size_t id) const final {
         return this->getStoredResult(id).transformedFitness();
     }
     /** @brief @return A vector of all stored raw fitness results */
-    [[nodiscard]] std::vector<double> raw_fitness_vec_() const final;
+    [[nodiscard]] std::vector<double> rawFitnesses_() const final;
     /** @brief @return A vector of all stored transformed fitness results */
-    [[nodiscard]] std::vector<double> transformed_fitness_vec_() const final;
+    [[nodiscard]] std::vector<double> transformedFitnesses_() const final;
 
     /***************************************************************************/
     /**

@@ -52,7 +52,7 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011) /
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 
 /******************************************************************************/
 /** The SPSO-2011 inertia / acceleration constants */
@@ -133,9 +133,9 @@ void GStandardPSO2011::resetToOptimizationStart_() {
 void GStandardPSO2011::adjustPopulation_() {
     this->resizePopulation_(settings_.swarm_size, SlotFill::CLONE);
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
-    // occupies the unit interval [-0.5, 0.5) and an unbounded one its perimeter image, so no per-parameter
+    // occupies the unit interval [-0.5, 0.5) and an unbounded one its init-range image, so no per-parameter
     // bounds are needed -- only the count of active floating point parameters.
-    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -197,7 +197,7 @@ void GStandardPSO2011::initRunState_() {
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        auto pos = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto pos = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
         // Particle 0 keeps the registered start individual; all others are randomized uniformly within the
         // normalized unit interval [-0.5, 0.5) (an out-of-range value is folded back by the genome).
@@ -208,7 +208,7 @@ void GStandardPSO2011::initRunState_() {
                     std::uniform_real_distribution<double>::param_type(-0.5, 0.5)
                 );
             }
-            population().at(i)->assignFPValueVectorInternal(pos, activityMode::ACTIVEONLY);
+            population().at(i)->setInternalFpValues(pos, ActivityMode::ADAPTED);
         }
 
         // Half-diff velocity initialization: v_d = (U(-0.5, 0.5) - x_d) / 2 (SPSO-2011, normalized box).
@@ -314,7 +314,7 @@ void GStandardPSO2011::updatePositions() {
     std::normal_distribution<double> gauss(0., 1.);
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
-        auto x = population().at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto x = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
         const std::vector<double> &p = personal_bests_[i];
         const std::vector<double> &l = localBest(i);
@@ -393,7 +393,7 @@ void GStandardPSO2011::updatePositions() {
 
         // A coordinate that left its range is folded back by the genome on assignment (continuous
         // reflection); no explicit boundary confinement here.
-        population().at(i)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
+        population().at(i)->setInternalFpValues(x, ActivityMode::ADAPTED);
     }
 }
 
@@ -403,7 +403,7 @@ void GStandardPSO2011::updatePositions() {
  * Returns the best (raw, transformed) fitness tuple of this iteration and sets the global_best_improved_
  * flag for the next iteration's topology decision.
  */
-std::tuple<double, double> GStandardPSO2011::updateBests() {
+Fitness GStandardPSO2011::updateBests() {
     global_best_improved_ = false;
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
@@ -413,13 +413,13 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
         // Update the personal best (lower minimization fitness is always better).
         if(fit < personal_best_fitness_[i]) {
             personal_best_fitness_[i] = fit;
-            personal_bests_[i] = ind.internalFPValues(activityMode::ACTIVEONLY);
+            personal_bests_[i] = ind.internalFpValues(ActivityMode::ADAPTED);
         }
 
         // Update the global best.
         if(fit < global_best_fitness_) {
             global_best_fitness_ = fit;
-            global_best_ = ind.internalFPValues(activityMode::ACTIVEONLY);
+            global_best_ = ind.internalFpValues(ActivityMode::ADAPTED);
             global_best_improved_ = true;
         }
     }
@@ -440,7 +440,7 @@ std::tuple<double, double> GStandardPSO2011::updateBests() {
  * @return The best fitness found in this iteration
  */
 //! [spso-cycle]
-std::tuple<double, double> GStandardPSO2011::cycleLogic_() {
+Fitness GStandardPSO2011::cycleLogic_() {
     if(not global_best_improved_) {
         buildTopology();
     }

@@ -316,7 +316,7 @@ TEST_CASE(
     for(int candidate = 0; candidate < 10; ++candidate) {
         auto const ind = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
         if(candidate > 0) { // the first one holds the start values
-            ind->randomInit(activityMode::ALLPARAMETERS);
+            ind->randomInit(ActivityMode::ALL);
         }
         for(std::uint32_t const g : {0U, 4U, 11U, 30U}) {
             INFO("candidate " << candidate << ", meta-iteration " << g << ":\n" << ind->print());

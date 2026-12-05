@@ -180,7 +180,7 @@ void GMetaOptimizationMonitor::informationFunction_(
             }
             Gem::Common::Record::GRow row = stream_.row(*goa);
             row.emplace_back(static_cast<std::uint64_t>(rank));
-            row.emplace_back(best.raw_fitness(0));
+            row.emplace_back(best.rawFitness(0));
             for(auto const &[name, value] : umbrellaOf(best).knobs()) {
                 row.emplace_back(value);
             }

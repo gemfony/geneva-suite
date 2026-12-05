@@ -49,9 +49,17 @@ private:
 checkpoints and the network under its `class_name`: no registration line is written. The `class_name` is
 required and unique among the problem classes of a program (a class template builds one per instantiation
 with `Gem::Common::templateClassName<"MyProblem", N>()`). Your genome is a
-flat set of value channels (double / float / int32 / bool); read it with `parameters<T, N>()` (a
-fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — for a structured genome
-— a `GGenomeArchitecture` decoder (see the example neural-network).
+flat set of value channels (double / float / int32 / bool); read it with `parameterValues<T, N>()` (a
+fixed number of values), `parameterValues<T>()`, `parameterValues<T>("label")` (the parameters of a
+label, section 2), `fpParameterValues()`, or — for a structured genome — a `GGenomeArchitecture`
+decoder (see the example neural-network). The writers carry the same names with `set` in front
+(`setParameterValues<T>()`), and `bounds<T>()` returns the bounds of each parameter, an empty
+`std::optional` for one without bounds.
+
+`evaluate()` reads the sizes of the genome from the genome -- the number of values a reader returns,
+`countParameters<T>()`, the architecture view -- and assumes no constant of its own: the structure
+belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
+every call and throws a `gem_exception` that names N and the number of values the genome has.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -81,12 +89,17 @@ a range for a bool. A count of 0 and a range with `lower > upper` are refused wh
 `ParamHandle` modifiers (chainable, in any order):
 
 - `.init(v)` or `.init(std::vector)` — start values, one for all or one per parameter. Without a
-  start value a parameter starts at the lower end of its range; `randomInit()` draws it inside the
-  range, as the algorithms do for every individual they add to their population.
+  start value a parameter starts in the middle of its init range (a bool as `false`); `randomInit()`
+  draws it inside the init range, as the algorithms do for every individual they add to their
+  population.
 - `.separateGroups()` — one adaption group per parameter. It is called before further parameters of
   the same type are added.
-- `.perimeter(lo, hi)` — bounded parameters only, see below.
-- `.label(name)`, `.adaptionMode(mode)`.
+- `.initRange(lo, hi)` — bounded parameters only, see below.
+- `.fixed()` — the parameters keep their start value: no algorithm adapts them, and `randomInit()`
+  leaves them alone. The reading and writing calls select them with `ActivityMode::FIXED`, the
+  others with `ActivityMode::ADAPTED`; their default is `ActivityMode::ALL`.
+- `.label(name)` — a name for the parameters, by which the adaption configuration addresses them
+  (section 3) and `parameterValues<T>("name")` reads their values, in genome order.
 
 ### Bounded vs unbounded, and the normalized coordinate model
 
@@ -100,7 +113,7 @@ deal with the internal coordinate directly; the model only changes how you think
   range, and assigning an out-of-range external value (including exactly `upper`) **throws**. An
   unbounded parameter (`Genome::Unbounded{.init_range = {lo, hi}}`) has no wall — it may roam ℝ; its
   init range is only where a random start is drawn and the mutation scale (e.g. a neural-net weight
-  seeded in `[-10,10]` may reach 200). `.perimeter(lo, hi)` narrows the random-init region of a bounded
+  seeded in `[-10,10]` may reach 200). `.initRange(lo, hi)` narrows the init range of a bounded
   parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
   parameter it is refused, because the init range already says it.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
@@ -173,7 +186,8 @@ start of a run states the value chosen.
 `makeAdaptionConfig(genome)` returns a `shared_ptr<GAdaptionConfig>` sized to the genome's groups.
 The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
-both ways out -- an adaptor, or `.adaptionMode(adaptionMode::NEVER)` for a group meant to stay fixed.
+both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(adaptionMode::NEVER)` on the
+configuration) for a group meant to stay fixed.
 
 ## 4. Giving the configuration to the algorithm
 
@@ -230,7 +244,7 @@ configuration from any of the ways above derives one from the genome, `OA::defau
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
 adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
 neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automatic self-adaption rates
-(section 3); a group marked `NEVER` stays fixed.
+(section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
 `GaussSettings` and a `FlipSettings`) is a quick way to a configuration for an algorithm object:
 

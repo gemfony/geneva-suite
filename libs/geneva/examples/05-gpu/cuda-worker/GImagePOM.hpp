@@ -208,7 +208,7 @@ private:
  * picture is reconstructed purely from the candidate's parameters.
  *
  * It reads the best candidate through the flat-genome base (Genome::GGenome): only parameterValues() and
- * raw_fitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
+ * rawFitness() are needed, so the monitor is problem-type-agnostic and can be registered by a program
  * that loads the concrete image individual from a runtime module (it never names GImageIndividual).
  */
 class GImagePOM final : public OA::GBasePluggableOM {
@@ -386,9 +386,7 @@ private:
             // can be checked to start alike; written to start_population_file_ if that is new
             std::vector<std::vector<gimage_fp_t>> individuals;
             for(auto const &ind : *goa) {
-                individuals.push_back(
-                    ind->parameterValues<gimage_fp_t>(activityMode::ALLPARAMETERS)
-                );
+                individuals.push_back(ind->parameterValues<gimage_fp_t>(ActivityMode::ALL));
             }
             std::string const text = MonaLisa::startPopulationText(individuals);
             GEM_LOGGER << "GImagePOM: start population of " << individuals.size()
@@ -466,7 +464,7 @@ private:
     bestOfIteration_(OA::GOptimizationAlgorithmBase const &goa) {
         std::pair<std::vector<gimage_fp_t>, double> snapshot{{}, 0.};
         goa.visitBestIterationIndividuals([&snapshot](Genome::GGenome const &best) {
-            snapshot = {best.parameterValues<gimage_fp_t>(), best.raw_fitness(0)};
+            snapshot = {best.parameterValues<gimage_fp_t>(), best.rawFitness(0)};
             return false; // the best only
         });
         return snapshot;

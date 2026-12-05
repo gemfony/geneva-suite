@@ -137,7 +137,7 @@ int main(int argc, char **argv) {
         auto fi_ptr = gfi.get_as<Individuals::GFunctionIndividual>();
 
         // Randomly initialize the object
-        fi_ptr->randomInit(activityMode::ALLPARAMETERS);
+        fi_ptr->randomInit(ActivityMode::ALL);
 
         // Add the object to a new WORK frame
         Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc1(

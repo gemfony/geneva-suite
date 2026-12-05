@@ -144,7 +144,7 @@ void gem_archive_serialize(archive_type &ar, GroupStructure<T> &g) {
 // ChannelLayout transport encoding -- "layout interning" (the per-item layout payload is the same for
 // every individual in a population and dominates the wire size for large genomes). A channel's per-value
 // arrays (lower / upper / init_lower / init_upper / fold) are UNIFORM within each group by construction
-// (a group is built with one bound + one perimeter + one fold bit), and `active` mirrors the group flag.
+// (a group is built with one bound + one init range + one fold bit), and `active` mirrors the group flag.
 // So when every group is uniform
 // we serialise ONE representative value-set PER GROUP -- O(groups) instead of O(values) -- and
 // reconstruct the per-value arrays on load. ESCAPE ROUTE: a channel whose groups are NOT uniform (a

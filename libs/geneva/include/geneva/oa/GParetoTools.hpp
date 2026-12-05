@@ -80,8 +80,8 @@ paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome
 
     bool strictly_better_somewhere = false;
     for(std::size_t c = 0; c < n_crit; ++c) {
-        const double va = a.transformed_fitness(c);
-        const double vb = b.transformed_fitness(c);
+        const double va = a.transformedFitness(c);
+        const double vb = b.transformedFitness(c);
         // A tie leaves a criterion neutral: neither strictly worse nor strictly better
         if(isStrictlyWorse(va, vb, m)) {
             return false; // a is worse on some criterion -> cannot dominate
@@ -116,7 +116,7 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
         // The members sorted by criterion c; equal values keep their order
         std::vector<std::size_t> by_c(n);
         std::ranges::iota(by_c, 0);
-        const auto val = [&](std::size_t i) { return members[i]->transformed_fitness(c); };
+        const auto val = [&](std::size_t i) { return members[i]->transformedFitness(c); };
         std::ranges::stable_sort(by_c, Gem::Common::ascendingNaNLast, val);
         crowd[by_c.front()] = std::numeric_limits<double>::infinity();
         crowd[by_c.back()] = std::numeric_limits<double>::infinity();

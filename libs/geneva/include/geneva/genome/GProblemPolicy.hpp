@@ -160,7 +160,7 @@ struct GGenomeSettings {
  * stays on GGenome. Only the population-uniform rules live here.
  *
  * A constraint reads parameter values via the genome value API (e.g. fpParameterValues) declared on
- * GGenome; fulfillsConstraints() therefore takes a GGenome and is defined in the .cpp, where GGenome
+ * GGenome; checkConstraints() therefore takes a GGenome and is defined in the .cpp, where GGenome
  * is a complete type.
  *
  * This is a plain serialisable holder (not a GCommonInterfaceT category root): it is shared, not
@@ -292,11 +292,11 @@ public:
     }
 
     /**
-     * @brief Checks whether a candidate fulfils the constraints, combined by the setting
-     * constraint_combiner_policy (combineConstraints()). Without constraints the candidate is always
-     * valid and the validity level is 0. Defined in the .cpp, where GGenome is a complete type.
+     * @brief The validity level of a candidate: its constraints, combined by the setting
+     * constraint_combiner_policy (combineConstraints()); <= 1 is feasible. Without constraints the
+     * level is 0. Defined in the .cpp, where GGenome is a complete type.
      */
-    bool fulfillsConstraints(const GGenome &genome, double &validity_level) const;
+    [[nodiscard]] double checkConstraints(const GGenome &genome) const;
 
 private:
     /***************************************************************************/

@@ -77,7 +77,7 @@
 #include "courtier/gpu/GGPUConsumer.hpp" // the GPU path, on a host stand-in backend
 #include "geneva/genome/GBaseGPUMarshallerT.hpp"
 
-using namespace Gem::Geneva; // activityMode, serializationMode helpers
+using namespace Gem::Geneva; // ActivityMode, serializationMode helpers
 using namespace Gem::Geneva::Genome;
 using Catch::Approx;
 
@@ -220,8 +220,8 @@ TEST_CASE("GGenome: a fresh flat individual evaluates and reaches PROCESSED", "[
     CHECK(ind.is_processed());
     // sum of squares of three 1.0 values == 3.0
     CHECK(first.rawFitness() == Approx(3.0));
-    CHECK(ind.raw_fitness(0) == Approx(3.0));
-    CHECK(ind.transformed_fitness(0) == Approx(3.0)); // USESIMPLEEVALUATION: transformed == raw
+    CHECK(ind.rawFitness(0) == Approx(3.0));
+    CHECK(ind.transformedFitness(0) == Approx(3.0)); // USESIMPLEEVALUATION: transformed == raw
 }
 
 /******************************************************************************/
@@ -263,14 +263,14 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: parameterValues / assignValueVector round-trip", "[candidate]") {
+TEST_CASE("GGenome: parameterValues / setParameterValues round-trip", "[candidate]") {
     NewSphere ind(4, 0, 0);
 
     auto const before = ind.parameterValues<double>();
     REQUIRE(before.size() == 4);
 
     std::vector<double> written{-3.5, 0.0, 2.25, 9.99};
-    ind.assignValueVector<double>(written);
+    ind.setParameterValues<double>(written);
 
     auto const after = ind.parameterValues<double>();
     REQUIRE(after.size() == written.size());
@@ -291,8 +291,8 @@ TEST_CASE("GGenome: an external evaluation result is accepted verbatim", "[candi
     ind.process(std::vector<individual_processing_result>{individual_processing_result(injected)});
 
     CHECK(ind.is_processed());
-    CHECK(ind.raw_fitness(0) == Approx(injected));
-    CHECK(ind.transformed_fitness(0) == Approx(injected)); // USESIMPLEEVALUATION
+    CHECK(ind.rawFitness(0) == Approx(injected));
+    CHECK(ind.transformedFitness(0) == Approx(injected)); // USESIMPLEEVALUATION
 }
 
 /******************************************************************************/
@@ -317,7 +317,7 @@ TEST_CASE(
         CHECK(restored.countParameters<bool>() == ind.countParameters<bool>());
         // Results preserved
         REQUIRE(restored.is_processed());
-        CHECK(restored.raw_fitness(0) == Approx(ind.raw_fitness(0)));
+        CHECK(restored.rawFitness(0) == Approx(ind.rawFitness(0)));
         // Values preserved
         auto const a = ind.parameterValues<double>();
         auto const b = restored.parameterValues<double>();
@@ -340,7 +340,7 @@ TEST_CASE("GGenome: clone is independent of the original", "[candidate]") {
     REQUIRE(clone);
 
     // Mutating the clone must not touch the original.
-    clone->randomInit(activityMode::ALLPARAMETERS);
+    clone->randomInit(ActivityMode::ALL);
 
     auto const orig_v = ind.parameterValues<double>();
     auto const clone_v = clone->parameterValues<double>();
@@ -363,7 +363,7 @@ TEST_CASE(
             CHECK(ind.countParameters<float>() == 0u);
             CHECK(ind.countParameters<std::int32_t>() == 2u);
             CHECK(ind.countParameters<bool>() == 4u);
-            CHECK(ind.countFPParameters() == 3u);
+            CHECK(ind.countFpParameters() == 3u);
         }
     }
 
@@ -412,7 +412,7 @@ TEST_CASE(
     "[candidate][evaluator]"
 ) {
     SeamSphere a;
-    a.assignValueVector<double>(std::vector<double>{2.0, -3.0, 4.0}); // sum of squares == 29
+    a.setParameterValues<double>(std::vector<double>{2.0, -3.0, 4.0}); // sum of squares == 29
     CHECK(a.process().rawFitness() == Approx(29.0));
 
     NewSphere b(3, 0, 0); // three doubles initialised to 1.0 -> sum of squares == 3
@@ -429,15 +429,15 @@ TEST_CASE(
     "[candidate][evaluator]"
 ) {
     SeamMulti ind;
-    ind.assignValueVector<double>(
+    ind.setParameterValues<double>(
         std::vector<double>{2.0, 3.0, 4.0}
     ); // criteria: {4, 2*9=18, 3*16=48}
     REQUIRE(ind.numberOfResults() == 3u);
     ind.process();
 
-    CHECK(ind.raw_fitness(0) == Approx(4.0));
-    CHECK(ind.raw_fitness(1) == Approx(18.0));
-    CHECK(ind.raw_fitness(2) == Approx(48.0));
+    CHECK(ind.rawFitness(0) == Approx(4.0));
+    CHECK(ind.rawFitness(1) == Approx(18.0));
+    CHECK(ind.rawFitness(2) == Approx(48.0));
 }
 
 /******************************************************************************/
@@ -448,7 +448,7 @@ TEST_CASE(
  */
 TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][evaluator]") {
     SeamSphere parent;
-    parent.assignValueVector<double>(std::vector<double>{1.0, 2.0, 2.0}); // 1+4+4 == 9
+    parent.setParameterValues<double>(std::vector<double>{1.0, 2.0, 2.0}); // 1+4+4 == 9
 
     auto child = parent.clone<SeamSphere>();
     REQUIRE(child);
@@ -568,7 +568,7 @@ TEST_CASE("GGenome: a result that is not a number is an evaluation error", "[can
     CHECK(ind.has_errors());
     CHECK_FALSE(ind.is_processed());
     // The NaN is not readable as a result: an individual that is not processed has none
-    CHECK_THROWS(ind.raw_fitness(0));
+    CHECK_THROWS(ind.rawFitness(0));
 
     // The same holds for a result computed elsewhere and handed in
     Gem::Tests::NaNSphere external;
@@ -601,11 +601,11 @@ TEST_CASE(
                 REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
                     return std::vector<double>{raw};
                 }));
-                CHECK(ind.raw_fitness(0) == raw);
+                CHECK(ind.rawFitness(0) == raw);
                 double const expected = (policy == evaluationPolicy::USESIGMOID)
                                           ? std::copysign(ind.settings().barrier, raw)
                                           : raw;
-                CHECK(ind.transformed_fitness(0) == expected);
+                CHECK(ind.transformedFitness(0) == expected);
                 CHECK_FALSE(std::isnan(minOnly_transformed_fitness(ind)));
             }
         }
@@ -645,8 +645,8 @@ protected:
 TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") {
     Gem::Tests::OneBoolSphere const a;
     Gem::Tests::OneBoolSphere b;
-    b.assignValueVector<double>(std::vector<double>{2., 2., 2.});
-    b.assignValueVector<bool>(std::vector<bool>{false});
+    b.setParameterValues<double>(std::vector<double>{2., 2., 2.});
+    b.setParameterValues<bool>(std::vector<bool>{false});
 
     std::shared_ptr<Gem::Geneva::Genome::GGenome> child;
     REQUIRE_NOTHROW(child = a.crossOverWith(b));
@@ -718,7 +718,7 @@ public:
 protected:
     bool process_(GGenome &p) override {
         supplied_evaluation_log.order.emplace_back("pre");
-        p.assignValueVector<double>(std::vector<double>(p.countParameters<double>(), 2.0));
+        p.setParameterValues<double>(std::vector<double>(p.countParameters<double>(), 2.0));
         return true;
     }
 
@@ -754,7 +754,7 @@ TEST_CASE(
             return std::vector<double>{42.};
         });
         CHECK(ind.getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK(ind.raw_fitness(0) == 42.);
+        CHECK(ind.rawFitness(0) == 42.);
         CHECK(evaluation_calls == 1);
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
@@ -780,7 +780,7 @@ TEST_CASE(
             return std::vector<double>{1.};
         }));
         CHECK(evaluation_calls == 0);
-        CHECK(ind.raw_fitness(0) == ind.getWorstCase());
+        CHECK(ind.rawFitness(0) == ind.getWorstCase());
     }
 
     SECTION("the timing") {
@@ -1077,7 +1077,7 @@ TEST_CASE(
         );
         for(const auto &item : batch) {
             CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
-            CHECK(item->raw_fitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
+            CHECK(item->rawFitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
             CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // covers the device evaluation
         }
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
@@ -1196,7 +1196,7 @@ TEST_CASE(
         CHECK(batch[1]->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
         CHECK(batch[1]->getStoredErrorDescriptions().contains("processor failed"));
         CHECK(batch[2]->getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK(batch[2]->raw_fitness(0) == 3.);
+        CHECK(batch[2]->rawFitness(0) == 3.);
     }
 
     SECTION("a completion needs a beginning and results") {
@@ -1319,7 +1319,7 @@ inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < n_items; ++i) {
         auto item = std::make_unique<MixedGenome>(n);
-        item->randomInit(activityMode::ALLPARAMETERS);
+        item->randomInit(ActivityMode::ALL);
         item->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
     }
@@ -1463,10 +1463,10 @@ public:
         for(auto &&k : b) {
             k = (seed % 2 == 0);
         }
-        this->assignValueVector(d);
-        this->assignValueVector(f);
-        this->assignValueVector(i);
-        this->assignValueVector(b);
+        this->setParameterValues<double>(d);
+        this->setParameterValues<float>(f);
+        this->setParameterValues<std::int32_t>(i);
+        this->setParameterValues<bool>(b);
     }
 
 protected:

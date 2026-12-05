@@ -161,7 +161,7 @@ void GSwarmAlgorithm_PersonalityTraits::registerPersonalBest(const Genome::GGeno
     best->resetPersonality();
     personal_best_ = std::move(best);
 
-    personal_best_quality_ = p.getFitnessTuple();
+    personal_best_quality_ = p.fitness();
 }
 
 /* ----------------------------------------------------------------------------------
@@ -189,11 +189,11 @@ std::shared_ptr<Genome::GGenome> GSwarmAlgorithm_PersonalityTraits::getPersonalB
 /******************************************************************************/
 /**
  * @brief Resets the personally best individual by clearing the stored pointer and
- * resetting the stored quality tuple to (0., 0.).
+ * resetting the stored quality to (0., 0.).
  */
 void GSwarmAlgorithm_PersonalityTraits::resetPersonalBest() {
     personal_best_ = std::shared_ptr<Genome::GGenome>(); // empty
-    personal_best_quality_ = std::make_tuple(0., 0.);
+    personal_best_quality_ = Fitness{};
 }
 
 /* ----------------------------------------------------------------------------------
@@ -207,7 +207,7 @@ void GSwarmAlgorithm_PersonalityTraits::resetPersonalBest() {
  *
  * @return A tuple holding the raw and transformed fitness of the personally best individual
  */
-std::tuple<double, double> GSwarmAlgorithm_PersonalityTraits::getPersonalBestQuality() const {
+Fitness GSwarmAlgorithm_PersonalityTraits::getPersonalBestQuality() const {
     return personal_best_quality_;
 }
 

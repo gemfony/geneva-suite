@@ -346,7 +346,8 @@ break the contract that lets the containers be used as drop-in replacements.
 
 A class with behaviour begins with an upper-case `G` (`GParserBuilder`, `GOptimizer`), a class template
 ends with an upper-case `T` as well (`GSingletonT`, `GGenomeT`), and an interface class, which only declares
-what a derived class supplies, ends with an upper-case `I` (`GProducerDescriptionI`, `GMPIPollReceiverI`). A
+what a derived class supplies, ends with an upper-case `I` (`GProducerDescriptionI`, `GMPIPollReceiverI`);
+an interface that is a class template ends with `IT` (`GOptimizerIT`). A
 class has behaviour when it keeps invariants of its own or offers member functions beyond reading and writing
 its members. A plain value struct -- settings, bounds, a result -- has neither and carries no `G`: `Bounds`,
 `Unbounded`, a `GaussSettings`, a `Fitness`. The affixes are binding but not machine-checked: whether a class
@@ -402,11 +403,16 @@ configuration file as the key:
 
 ```cpp
 // Not this:  sortingMode::MUPLUSNU_SINGLEEVAL, duplicationScheme::RANDOMDUPLICATIONSCHEME
-// but this:  SortingMode::MU_PLUS_NU,          DuplicationScheme::RANDOM
+// but this:  SortingMode::MU_PLUS_NU_SINGLE,   DuplicationScheme::RANDOM
 ```
 
-An enumerator that a configuration file names is a configuration value: it is renamed together with the
-configuration reference (§4.4).
+An enumerator that a configuration file names is a configuration value: the file spells it exactly as
+its C++ name (one name table, no mapping of case or spelling between the two), and it is renamed
+together with the configuration reference (§4.4). Where enumerators of one type differ by a property,
+each of them names it, so that none reads as the general case: the sorting modes of the EA say on
+both sides whether they rank by one evaluation criterion or by Pareto dominance
+(`SortingMode::MU_COMMA_NU_SINGLE` beside `SortingMode::MU_COMMA_NU_PARETO`, where `SINGLE` means one
+evaluation criterion).
 
 ### 4.8 Defaults and named constants
 

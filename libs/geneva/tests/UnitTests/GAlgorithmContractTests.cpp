@@ -78,7 +78,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        auto const [x, y] = this->parameters<double, 2>();
+        auto const [x, y] = this->parameterValues<double, 2>();
         return {sign_ * ((x - 1.) * (x - 1.) + (y + 2.) * (y + 2.))};
     }
 
@@ -114,8 +114,8 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode m
     auto const best = go.optimize().getBestGlobalIndividual<ContractBowl>();
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
-    auto const [x, y] = best->parameters<double, 2>();
-    return {.x = x, .y = y, .f = best->raw_fitness(0)};
+    auto const [x, y] = best->parameterValues<double, 2>();
+    return {.x = x, .y = y, .f = best->rawFitness(0)};
 }
 
 } /* anonymous namespace */

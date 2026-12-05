@@ -121,9 +121,9 @@ namespace {
  *   2. Clone each genome for the GPU BEFORE evaluating on the CPU (both process() calls store their
  *      result on the item, so the two paths must run on separate copies of the same genome).
  *   3. CPU reference: run each individual's own evaluation via the public process() path (which invokes
- *      evaluate() and stores the result) and read raw_fitness(0) -- exactly what a CPU consumer does.
+ *      evaluate() and stores the result) and read rawFitness(0) -- exactly what a CPU consumer does.
  *   4. GPU: build the marshaller + device consumer directly (the same GGPUConsumerT the "gpu" mnemonic
- *      builds) and evaluate the whole batch in one bulk launch via processBatch(); read raw_fitness(0) back.
+ *      builds) and evaluate the whole batch in one bulk launch via processBatch(); read rawFitness(0) back.
  *   5. Report per-item and summary RELATIVE errors and a best-of-N PASS/FAIL verdict.
  *
  * Parity is tolerance-based (see the head of the file), so the criterion is a fraction of items within
@@ -216,7 +216,7 @@ int runParityCheck(
     for(int i = 0; i < n; ++i) {
         cpu_inds[i]->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
         cpu_inds[i]->process();
-        fitness_cpu[i] = cpu_inds[i]->raw_fitness(0);
+        fitness_cpu[i] = cpu_inds[i]->rawFitness(0);
     }
 
     // GPU: build the device marshaller + consumer directly (the same GGPUConsumerT the "gpu" mnemonic
@@ -231,7 +231,7 @@ int runParityCheck(
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        fitness_gpu[i] = gpu_batch[i]->raw_fitness(0);
+        fitness_gpu[i] = gpu_batch[i]->rawFitness(0);
     }
 
     // Per-item relative error, plus per-item report for the first few.
@@ -410,7 +410,7 @@ int main(int argc, char **argv) {
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
                      std::shared_ptr<Genome::GGenome> const seed = (*factory)();
-                     seed->assignValueVector<gimage_fp_t>(values, activityMode::ALLPARAMETERS);
+                     seed->setParameterValues<gimage_fp_t>(values, ActivityMode::ALL);
                      go.push_back(seed);
                  }
                  GEM_LOGGER << "cuda-worker: " << individuals.size()
@@ -439,7 +439,7 @@ int main(int argc, char **argv) {
              // best individual is read back through the flat-genome base, so this program stays problem-agnostic.
              auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
 
-             GEM_LOGGER << "cuda-worker finished. Best fitness: " << best->raw_fitness(0) << '\n'
+             GEM_LOGGER << "cuda-worker finished. Best fitness: " << best->rawFitness(0) << '\n'
                         << GEM_LOGGING;
 
              return 0;

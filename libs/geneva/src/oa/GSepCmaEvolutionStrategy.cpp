@@ -56,7 +56,7 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStr
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 
 /******************************************************************************/
 /**
@@ -141,7 +141,7 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
  * genome on assignment (no clamping in the algorithm).
  */
 void GSepCmaEvolutionStrategy::determineDimension() {
-    n_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_ == 0) {
         throw Gem::Common::gem_exception(
@@ -260,8 +260,8 @@ void GSepCmaEvolutionStrategy::init() {
     // problems with integer or boolean parameters.
     if(not this->empty()) {
         const auto &ind = (*population().at(0));
-        const std::size_t n_int = ind.countParameters<std::int32_t>(activityMode::ACTIVEONLY);
-        const std::size_t n_bool = ind.countParameters<bool>(activityMode::ACTIVEONLY);
+        const std::size_t n_int = ind.countParameters<std::int32_t>(ActivityMode::ADAPTED);
+        const std::size_t n_bool = ind.countParameters<bool>(ActivityMode::ADAPTED);
         if(n_int + n_bool > 0) {
             GEM_LOGGER
                 << "The individual has " << n_int << " active integer and " << n_bool
@@ -278,12 +278,12 @@ void GSepCmaEvolutionStrategy::init() {
 
     // The dimension / constants were established in adjustPopulation_(); refresh if the dimension is
     // unset or no longer matches the genome (e.g. a resumed run carrying a stale value).
-    if(n_ == 0 || n_ != population().at(0)->countFPParameters(activityMode::ACTIVEONLY)) {
+    if(n_ == 0 || n_ != population().at(0)->countFpParameters(ActivityMode::ADAPTED)) {
         determineDimension();
         setUpStrategyParameters();
     }
 
-    auto const mean = population().at(0)->internalFPValues(activityMode::ACTIVEONLY);
+    auto const mean = population().at(0)->internalFpValues(ActivityMode::ADAPTED);
 
     if(not state_initialized_) {
         // Fresh start (not resumed from a checkpoint): seed the distribution.
@@ -356,7 +356,7 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
         // folded back into range by the genome on assignment (no clamping needed here); an unbounded one
         // roams freely. The assignment marks it due for evaluation.
-        population().at(k)->assignFPValueVectorInternal(x, activityMode::ACTIVEONLY);
+        population().at(k)->setInternalFpValues(x, ActivityMode::ADAPTED);
     }
 }
 
@@ -421,7 +421,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     std::vector<std::vector<double>> selected(mu);
     double w_used = 0.;
     for(std::size_t i = 0; i < mu; ++i) {
-        selected[i] = population().at(ranked[i])->internalFPValues(activityMode::ACTIVEONLY);
+        selected[i] = population().at(ranked[i])->internalFpValues(ActivityMode::ADAPTED);
         w_used += weights_[i];
     }
     if(not(w_used > 0.)) {
@@ -506,7 +506,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
  * The actual business logic performed during each iteration.
  */
 //! [algo-ea:sepcma-cycle]
-std::tuple<double, double> GSepCmaEvolutionStrategy::cycleLogic_() {
+Fitness GSepCmaEvolutionStrategy::cycleLogic_() {
     // 1) Sample lambda offspring from the current distribution.
     sampleOffspring();
 

@@ -30,7 +30,7 @@
 /**
  * End-to-end checks that EVERY optimization algorithm can drive a
  * GGenome individual, not just the EA. Each algorithm only ever touches an individual through the
- * storage-agnostic channel interface (parameterValues / assignValueVector / boundaries / countParameters /
+ * storage-agnostic channel interface (parameterValues / setParameterValues / boundaries / countParameters /
  * adapt / randomInit) + population-level access + personality traits -- and the OA populations already
  * hold GGenome individuals, so the flat genome drops in with ZERO OA changes.
  * These tests prove it by running each OA serially on a flat-genome sphere and asserting convergence.
@@ -133,7 +133,7 @@ namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 using Gem::Common::Testing::GCapturedLog;
-using Gem::Geneva::activityMode;
+using Gem::Geneva::ActivityMode;
 
 namespace {
 
@@ -678,9 +678,7 @@ public:
         b.addFloats(2, Genome::Bounds{-1.f, 1.f});
         b.addInt32s(2, Genome::Bounds{0, 9});
         b.addBools(2).separateGroups();
-        b.addDouble(Genome::Bounds{-1., 1.})
-            .init(0.)
-            .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+        b.addDouble(Genome::Bounds{-1., 1.}).init(0.).fixed();
         this->setGenome(b.build());
     }
 
@@ -1986,7 +1984,7 @@ TEST_CASE(
 
     CHECK(
         fitnessOf(*go.getBestIterationIndividual<SphereOA>()) ==
-        std::get<Gem::Geneva::G_TRANSFORMED_FITNESS>(second->getBestCurrentPrimaryFitness())
+        second->getBestCurrentPrimaryFitness().transformed
     );
     auto const go_bests = go.getBestIterationIndividuals<SphereOA>();
     auto const second_bests = second->getBestIterationIndividuals<SphereOA>();
@@ -2094,7 +2092,7 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
         const auto from = at + key.size() + 3;
         content.replace(from, content.find(end, from) - from, by);
     };
-    replace_value("best_known_primary_fitness_", ']', R"(["-1","-1")");
+    replace_value("best_known_primary_fitness_", '}', R"({"raw":"-1","transformed":"-1")");
     replace_value("stall_counter_", ',', "7");
     {
         std::ofstream out(cp, std::ofstream::trunc);
@@ -2110,8 +2108,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job2.setAdaptionConfig(adaption_config);
     job2.optimize(job2.getIteration() + 1);
 
-    CHECK(std::get<0>(job2.getBestKnownPrimaryFitness()) == -1.); // the record went on
-    CHECK(job2.getStallCounter() == 8);                           // and so did the stall count
+    CHECK(job2.getBestKnownPrimaryFitness().raw == -1.); // the record went on
+    CHECK(job2.getStallCounter() == 8);                  // and so did the stall count
 }
 
 /******************************************************************************/
@@ -2166,11 +2164,11 @@ TEST_CASE("a reset after a loaded checkpoint starts a run of its own", "[oa]") {
     job2.setAdaptionConfig(adaption_config);
     job2.optimize();
 
-    const double record = std::get<0>(job2.getBestKnownPrimaryFitness());
+    const double record = job2.getBestKnownPrimaryFitness().raw;
     CHECK(record > 0.); // a fitness of this run, not the reset value
     const auto best = job2.getBestGlobalIndividual<Individuals::GLineFitIndividual>();
     REQUIRE(best);
-    CHECK(record == best->raw_fitness(0));
+    CHECK(record == best->rawFitness(0));
 }
 
 /******************************************************************************/
@@ -2789,10 +2787,10 @@ TEST_CASE(
     REQUIRE_FALSE(original_values.empty());
 
     // Mutate the handed-out copy (within the sphere's bounded range [-5,5), which
-    // assignValueVector enforces); the algorithm's stored best must not see it
+    // setParameterValues enforces); the algorithm's stored best must not see it
     std::vector<double> mutated = original_values;
     mutated[0] = (original_values[0] < 0.25) ? 4.5 : -4.5; // guaranteed different, in range
-    first->assignValueVector<double>(mutated);
+    first->setParameterValues<double>(mutated);
 
     auto second = pop->getBestNeighborhoodIndividual<SphereOA>(0);
     REQUIRE(second);
@@ -3136,7 +3134,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        auto const v = this->internalFPValues(activityMode::ACTIVEONLY);
+        auto const v = this->internalFpValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
 };
@@ -3166,7 +3164,10 @@ public:
     }
 
     void place(std::size_t pos, double x, double y) {
-        this->population().at(pos)->assignFPValueVectorInternal({x, y}, activityMode::ACTIVEONLY);
+        this->population().at(pos)->setInternalFpValues(
+            std::vector<double>{x, y},
+            ActivityMode::ADAPTED
+        );
     }
 
     /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
@@ -3179,7 +3180,7 @@ public:
     }
 
     std::vector<double> vertex(std::size_t v) const {
-        return this->population().at(v)->internalFPValues(activityMode::ACTIVEONLY);
+        return this->population().at(v)->internalFpValues(ActivityMode::ADAPTED);
     }
 };
 
@@ -3878,9 +3879,7 @@ public:
             b.addBool().init(false);
         }
         else {
-            b.addDouble(Genome::Bounds{-4., 4.})
-                .init(2.5)
-                .adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+            b.addDouble(Genome::Bounds{-4., 4.}).init(2.5).fixed();
             b.addFloat(Genome::Bounds{-1.F, 1.F}).init(0.F);
             b.addInt32(Genome::Unbounded<std::int32_t>{.init_range = {2, 4}}).init(3);
             b.addBool();
@@ -4531,7 +4530,7 @@ TEST_CASE(
     // reflected into it: started at 100, its points stay around 100. The inactive double keeps
     // its value.
     auto start = ScanGridProbe(GridGenome::SMALL);
-    start.assignValueVector<std::int32_t>({100});
+    start.setParameterValues<std::int32_t>(std::vector<std::int32_t>{100});
     auto const pop = runAroundStart(start);
     auto const points = recordedPoints();
     REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
@@ -4579,7 +4578,7 @@ TEST_CASE(
     auto const ea_bests = ea->getBestGlobalIndividuals<Genome::GGenome>();
     REQUIRE(ea_bests.size() > 1);
     auto const centre = point_of(*ea_bests.front());
-    double const ea_best = ea_bests.front()->raw_fitness();
+    double const ea_best = ea_bests.front()->rawFitness();
 
     clearGridSamples();
     auto const ps = std::make_shared<OA::GParameterScan>();
@@ -4607,7 +4606,7 @@ TEST_CASE(
     CHECK(off_centre == 0);
 
     auto const ps_bests = ps->getBestGlobalIndividuals<Genome::GGenome>();
-    double const ps_best = ps_bests.front()->raw_fitness();
+    double const ps_best = ps_bests.front()->rawFitness();
     CHECK(ps_best <= ea_best);
     auto const next = std::make_shared<OA::GEvolutionaryAlgorithm>();
     next->settings().population_size = 10;
@@ -4619,7 +4618,7 @@ TEST_CASE(
     }
     next->setAdaptionConfig(OA::defaultAdaptionConfig(proto));
     next->optimize();
-    CHECK(next->getBestGlobalIndividual<Genome::GGenome>()->raw_fitness() <= ps_best);
+    CHECK(next->getBestGlobalIndividual<Genome::GGenome>()->rawFitness() <= ps_best);
 }
 
 TEST_CASE(
@@ -4942,9 +4941,9 @@ TEST_CASE(
 
         double best_f1 = std::numeric_limits<double>::max();
         for(auto const &ind : *pop) {
-            best_f1 = std::min(best_f1, ind->raw_fitness(0));
+            best_f1 = std::min(best_f1, ind->rawFitness(0));
         }
-        CHECK(std::get<0>(pop->getBestCurrentPrimaryFitness()) == best_f1);
+        CHECK(pop->getBestCurrentPrimaryFitness().raw == best_f1);
     }
 }
 
@@ -5119,10 +5118,10 @@ TEST_CASE(
         // instead of hinging on whether a run's mutations happen to discover a corner (adjustPopulation_
         // keeps pre-added individuals as-is; only fill-up clones are randomly initialized).
         BiObjective corner_f1; // x == 0 everywhere -> (f1, f2) = (0, 20)
-        corner_f1.assignValueVector<double>(std::vector<double>(N_DIM, 0.0));
+        corner_f1.setParameterValues<double>(std::vector<double>(N_DIM, 0.0));
         pop->push_back(corner_f1.clone());
         BiObjective corner_f2; // x == 2 everywhere -> (f1, f2) = (20, 0)
-        corner_f2.assignValueVector<double>(std::vector<double>(N_DIM, 2.0));
+        corner_f2.setParameterValues<double>(std::vector<double>(N_DIM, 2.0));
         pop->push_back(corner_f2.clone());
         pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
@@ -5142,7 +5141,7 @@ TEST_CASE(
             if(std::ranges::none_of(members, [ind](const auto *other) {
                    return OA::paretoDominates(*other, *ind);
                })) {
-                pts.emplace_back(ind->transformed_fitness(0), ind->transformed_fitness(1));
+                pts.emplace_back(ind->transformedFitness(0), ind->transformedFitness(1));
             }
         }
         REQUIRE(pts.size() >= 2);
@@ -5505,10 +5504,10 @@ TEST_CASE(
             maxMode::MINIMIZE == m ? std::vector<double>{-inf, 1., 1., 1., 2., 3., 3., inf}
                                    : std::vector<double>{inf, 3., 3., 2., 1., 1., 1., -inf};
         for(std::size_t i = 0; i < best_first.size(); ++i) {
-            CHECK(population[i]->raw_fitness(0) == best_first[i]);
+            CHECK(population[i]->rawFitness(0) == best_first[i]);
         }
-        CHECK(std::isnan(population[8]->raw_fitness(0)));
-        CHECK(std::isnan(population[9]->raw_fitness(0)));
+        CHECK(std::isnan(population[8]->rawFitness(0)));
+        CHECK(std::isnan(population[9]->rawFitness(0)));
         auto const offered_at = [&](std::size_t i) {
             return std::ranges::find(offered, population[i].get()) - offered.begin();
         };
@@ -5527,9 +5526,9 @@ TEST_CASE(
             raw.push_back(shared.back().get());
         }
         std::ranges::sort(shared, GBestFirst{});
-        CHECK(shared.front()->raw_fitness(0) == best_first.front());
-        CHECK(std::isnan(shared.back()->raw_fitness(0)));
-        CHECK((*std::ranges::min_element(raw, GBestFirst{}))->raw_fitness(0) == best_first.front());
+        CHECK(shared.front()->rawFitness(0) == best_first.front());
+        CHECK(std::isnan(shared.back()->rawFitness(0)));
+        CHECK((*std::ranges::min_element(raw, GBestFirst{}))->rawFitness(0) == best_first.front());
         CHECK(GBestFirst{}(*raw.front(), *shared.back())); // two individuals by reference
     }
 }
@@ -5643,7 +5642,7 @@ TEST_CASE(
     seed_test_start_population.clear();
 
     SphereOA seed;
-    seed.assignValueVector<double>(std::vector<double>(N_DIM, 1.), activityMode::ALLPARAMETERS);
+    seed.setParameterValues<double>(std::vector<double>(N_DIM, 1.), ActivityMode::ALL);
     auto const creator = std::make_shared<CountingSphereFactory>(config_file);
     Gem::Geneva::GOptimizer go;
     go.push_back(seed.clone());
@@ -6682,7 +6681,7 @@ std::uint64_t runRepeatProbe(
         auto fresh = ind->clone();
         fresh->mark_as_due_for_processing();
         fresh->process();
-        CHECK(fresh->raw_fitness(0) == ind->raw_fitness(0));
+        CHECK(fresh->rawFitness(0) == ind->rawFitness(0));
     }
     return evaluations;
 }
@@ -6728,13 +6727,13 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
-        auto const parent = populationOf(*cgd).at(i)->internalFPValues(activityMode::ACTIVEONLY);
+        auto const parent = populationOf(*cgd).at(i)->internalFpValues(ActivityMode::ADAPTED);
         for(std::size_t j = 0; j < N_DIM; ++j) {
             auto expected = parent;
             expected[j] += h;
             auto const child = populationOf(*cgd)
                                    .at(STARTING_POINTS + (i * N_DIM) + j)
-                                   ->internalFPValues(activityMode::ACTIVEONLY);
+                                   ->internalFpValues(ActivityMode::ADAPTED);
             REQUIRE(child.size() == expected.size());
             for(std::size_t k = 0; k < N_DIM; ++k) {
                 CHECK(std::abs(child[k] - expected[k]) < 1e-12);
@@ -6759,7 +6758,7 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     CHECK(repeat_probe_evaluations == 0);
     for(auto const &ind : *resumed) {
         CHECK(ind->is_processed());
-        CHECK(ind->raw_fitness(0) == 1.);
+        CHECK(ind->rawFitness(0) == 1.);
     }
     // On the sphere it moves, and is evaluated where it moved to
     auto const moving = std::make_shared<OA::GConjugateGradientDescent>();
@@ -6856,9 +6855,9 @@ TEST_CASE("a seed with a result set by hand is evaluated", "[oa][due][seed]") {
     CHECK(repeat_probe_evaluations == 6); // the seed and the five individuals made from it
     for(auto const &ind : *ea) {
         REQUIRE(ind->is_processed());
-        CHECK(ind->raw_fitness(0) >= 0.); // the sphere; -1 would be the value set by hand
+        CHECK(ind->rawFitness(0) >= 0.); // the sphere; -1 would be the value set by hand
     }
-    CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) >= 0.);
+    CHECK(ea->getBestKnownPrimaryFitness().raw >= 0.);
 }
 
 TEST_CASE("a seed marked processed with raw results only is refused", "[oa][due][seed]") {
@@ -6884,7 +6883,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5); // only the individuals made from the seed
         CHECK(repeat_probe_repeats == 0);
-        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= N_DIM * 9.);
+        CHECK(ea->getBestKnownPrimaryFitness().raw <= N_DIM * 9.);
     }
     SECTION("its known raw result handed over with process(results)") {
         // A known solution whose value the user has: process(results) applies the evaluation
@@ -6894,7 +6893,7 @@ TEST_CASE("an evaluated seed is taken as it is and not evaluated again", "[oa][d
         auto const ea = oneIterationOn(seed);
         ea->optimize();
         CHECK(repeat_probe_evaluations == 5);
-        CHECK(std::get<0>(ea->getBestKnownPrimaryFitness()) <= 0.5);
+        CHECK(ea->getBestKnownPrimaryFitness().raw <= 0.5);
     }
 }
 
@@ -6924,7 +6923,7 @@ std::vector<chain_member> chainMembers(range_type const &individuals) {
     std::vector<chain_member> members;
     members.reserve(individuals.size());
     for(auto const &ind : individuals) {
-        members.emplace_back(ind->template parameterValues<double>(), ind->raw_fitness(0));
+        members.emplace_back(ind->template parameterValues<double>(), ind->rawFitness(0));
     }
     std::ranges::sort(members);
     return members;

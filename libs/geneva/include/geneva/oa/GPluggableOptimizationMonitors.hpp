@@ -965,13 +965,16 @@ private:
         // The grid covers the profiled range, narrowed to the range the parameter itself may take.
         // Its points sit at the centres of n x n cells, so none lies on the excluded upper boundary
         // of a half-open parameter range.
-        std::vector<fp_type> lower;
-        std::vector<fp_type> upper;
-        probe->template boundaries<fp_type>(lower, upper);
-        const double x_lo = std::max<double>(fp_prof_var_vec_[0].lowerBoundary, lower.at(ix));
-        const double x_hi = std::min<double>(fp_prof_var_vec_[0].upperBoundary, upper.at(ix));
-        const double y_lo = std::max<double>(fp_prof_var_vec_[1].lowerBoundary, lower.at(iy));
-        const double y_hi = std::min<double>(fp_prof_var_vec_[1].upperBoundary, upper.at(iy));
+        const auto bounds = probe->template bounds<fp_type>();
+        const auto narrowed = [&](std::size_t i, auto const &var) {
+            const auto &b = bounds.at(i); // without bounds the profiled range stays as it is
+            return std::pair{
+                b ? std::max<double>(var.lowerBoundary, b->lower) : var.lowerBoundary,
+                b ? std::min<double>(var.upperBoundary, b->upper) : var.upperBoundary
+            };
+        };
+        const auto [x_lo, x_hi] = narrowed(ix, fp_prof_var_vec_[0]);
+        const auto [y_lo, y_hi] = narrowed(iy, fp_prof_var_vec_[1]);
         const auto n = static_cast<double>(landscape_resolution_);
         grid.reserve(landscape_resolution_ * landscape_resolution_);
         for(std::size_t i = 0; i < landscape_resolution_; ++i) {
@@ -980,11 +983,11 @@ private:
                 const double y = y_lo + (y_hi - y_lo) * (static_cast<double>(j) + 0.5) / n;
                 values[ix] = static_cast<fp_type>(x);
                 values[iy] = static_cast<fp_type>(y);
-                probe->template assignValueVector<fp_type>(values);
+                probe->template setParameterValues<fp_type>(values);
                 probe->process();
                 const double f = OA::GBasePluggableOM::use_raw_evaluation_
-                                   ? probe->raw_fitness(0)
-                                   : probe->transformed_fitness(0);
+                                   ? probe->rawFitness(0)
+                                   : probe->transformedFitness(0);
                 grid.push_back({x, y, f});
             }
         }
@@ -1016,8 +1019,8 @@ private:
             row.emplace_back(static_cast<double>(v));
         }
         row.emplace_back(
-            OA::GBasePluggableOM::use_raw_evaluation_ ? ind.raw_fitness(0)
-                                                      : ind.transformed_fitness(0)
+            OA::GBasePluggableOM::use_raw_evaluation_ ? ind.rawFitness(0)
+                                                      : ind.transformedFitness(0)
         );
         stream_.append(std::move(row));
     }
@@ -1659,7 +1662,7 @@ private:
     void recordProperty_(OA::GOptimizationAlgorithmBase const &goa) {
         std::optional<double> best_fitness;
         goa.visitBestGlobalIndividuals([&best_fitness](Genome::GGenome const &best) {
-            best_fitness = best.raw_fitness(0);
+            best_fitness = best.rawFitness(0);
             return false; // the best only
         });
         std::shared_ptr<const OA::GAdaptionConfig> const cfg_ptr = goa.getAdaptionConfig();

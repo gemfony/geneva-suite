@@ -33,48 +33,91 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard header files go here
+#include <cstddef>
+#include <ostream>
 #include <sstream>
 #include <vector>
 
 // Boost header files go here
 
 // Geneva header files go here
+#include "weft/GArchive.hpp"
+
+namespace Gem::Geneva {
+/******************************************************************************/
+/**
+ * The fitness of one evaluation criterion: the raw value evaluate() returned, and the transformed
+ * value the algorithms rank by (the raw value, or what the evaluation policy made of it for a
+ * candidate that violates its constraints). It reads into a structured binding:
+ *
+ *     auto const [raw, transformed] = individual.fitness();
+ */
+struct Fitness {
+    double raw = 0.;         ///< the value evaluate() returned
+    double transformed = 0.; ///< the value the algorithms rank by
+
+    /** @brief Two fitnesses with equal values are equal. */
+    bool operator==(const Fitness &) const = default;
+};
+
+/**
+ * @brief Writes a fitness as "(raw, transformed)".
+ * @param stream The stream. @param f The fitness. @return The stream
+ */
+inline std::ostream &operator<<(std::ostream &stream, const Fitness &f) {
+    return stream << '(' << f.raw << ", " << f.transformed << ')';
+}
+
+/**
+ * @brief Writes a fitness to an archive, or reads it from one (found by argument-dependent lookup).
+ * @param ar The archive. @param f The fitness
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, Fitness &f) {
+    ar &Gem::Weft::make_nvp("raw", f.raw);
+    ar &Gem::Weft::make_nvp("transformed", f.transformed);
+}
+} /* namespace Gem::Geneva */
 
 namespace Gem::Geneva::Interface {
 /******************************************************************************/
 /**
      * @brief A simple interface class for objects that can be evaluated.
      *
-     * Defines the public accessors for raw and transformed fitness values (single value by id
-     * or the full vector). The evaluation hook itself (the virtual evaluate()) lives on
+     * Defines the public accessors for raw and transformed fitness values (of one criterion, as a
+     * Fitness or one value of it, or of all criteria as a vector). The evaluation hook itself (the virtual evaluate()) lives on
      * GGenome, which derives this interface.
      */
 class GRateableI {
 public:
     /**
-     * @brief Retrieves the stored raw fitness with a given id.
+     * @brief The stored raw and transformed fitness of an evaluation criterion.
+     */
+    [[nodiscard]] Fitness fitness(std::size_t criterion = 0) const;
+    /**
+     * @brief The stored raw fitness of an evaluation criterion.
      */
     //! [constraints:fitness-accessors#1]
-    [[nodiscard]] double raw_fitness(std::size_t pos = 0) const;
+    [[nodiscard]] double rawFitness(std::size_t criterion = 0) const;
     //! [constraints:fitness-accessors#1]
     /**
-     * @brief Retrieves the stored transformed fitness with a given id.
+     * @brief The stored transformed fitness of an evaluation criterion.
      */
     //! [constraints:fitness-accessors#2]
-    [[nodiscard]] double transformed_fitness(std::size_t pos = 0) const;
+    [[nodiscard]] double transformedFitness(std::size_t criterion = 0) const;
     //! [constraints:fitness-accessors#2]
 
     /**
      * @brief Returns all raw fitness results in a std::vector.
      */
     //! [constraints:fitness-accessors#3]
-    [[nodiscard]] std::vector<double> raw_fitness_vec() const;
+    [[nodiscard]] std::vector<double> rawFitnesses() const;
     //! [constraints:fitness-accessors#3]
     /**
      * @brief Returns all transformed fitness results in a std::vector.
      */
     //! [constraints:fitness-accessors#4]
-    [[nodiscard]] std::vector<double> transformed_fitness_vec() const;
+    [[nodiscard]] std::vector<double> transformedFitnesses() const;
     //! [constraints:fitness-accessors#4]
 
 protected:
@@ -103,7 +146,7 @@ private:
      *
      * @return The raw (untransformed) fitness value for the requested criterion
      */
-    [[nodiscard]] virtual double raw_fitness_(std::size_t) const = 0;
+    [[nodiscard]] virtual double rawFitness_(std::size_t) const = 0;
     /**
      * @brief Retrieves the stored transformed fitness with a given id.
      *
@@ -111,20 +154,20 @@ private:
      *
      * @return The transformed fitness value for the requested criterion
      */
-    [[nodiscard]] virtual double transformed_fitness_(std::size_t) const = 0;
+    [[nodiscard]] virtual double transformedFitness_(std::size_t) const = 0;
 
     /**
      * @brief Returns all raw fitness results in a std::vector.
      *
      * @return A vector holding the raw (untransformed) fitness value of every criterion
      */
-    [[nodiscard]] virtual std::vector<double> raw_fitness_vec_() const = 0;
+    [[nodiscard]] virtual std::vector<double> rawFitnesses_() const = 0;
     /**
      * @brief Returns all transformed fitness results in a std::vector.
      *
      * @return A vector holding the transformed fitness value of every criterion
      */
-    [[nodiscard]] virtual std::vector<double> transformed_fitness_vec_() const = 0;
+    [[nodiscard]] virtual std::vector<double> transformedFitnesses_() const = 0;
 };
 
 /******************************************************************************/

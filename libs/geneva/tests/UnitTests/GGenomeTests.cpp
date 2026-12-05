@@ -40,6 +40,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <random>
 #include <ranges>
 #include <span>
@@ -573,31 +574,30 @@ TEST_CASE(
 ) {
     // parameterValues<T>(), copyParameterValuesTo() and fpParameterValues() read the EXTERNAL values: the
     // internal (normalized) values of the internal spans, mapped by the layout's affine image of each
-    // parameter (int32 and bool are stored as they are). internalFPValues() reads the internal values
+    // parameter (int32 and bool are stored as they are). internalFpValues() reads the internal values
     // themselves. Each channel has an active and an inactive group, so every activity mode selects a
     // different subset; bounded and unbounded doubles are both present.
     GGenomeBuilder b;
     b.addDoubles(3, Genome::Bounds{-10., 10.});
     b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 3.}});
-    b.addDoubles(2, Genome::Bounds{5., 7.}).adaptionMode(adaptionMode::NEVER);
+    b.addDoubles(2, Genome::Bounds{5., 7.}).fixed();
     b.addFloats(2, Genome::Bounds{-5.f, 5.f});
-    b.addFloats(1, Genome::Bounds{0.f, 1.f}).adaptionMode(adaptionMode::NEVER);
+    b.addFloats(1, Genome::Bounds{0.f, 1.f}).fixed();
     b.addInt32s(3, Genome::Bounds{0, 9});
-    b.addInt32s(2, Genome::Bounds{-4, 4}).adaptionMode(adaptionMode::NEVER);
+    b.addInt32s(2, Genome::Bounds{-4, 4}).fixed();
     b.addBools(2);
-    b.addBools(1).adaptionMode(adaptionMode::NEVER);
+    b.addBools(1).fixed();
     Sphere ind;
     ind.setGenome(b.build());
-    ind.randomInit(activityMode::ALLPARAMETERS); // vary the stored values, so the map does work
+    ind.randomInit(ActivityMode::ALL); // vary the stored values, so the map does work
 
     auto const &layout = *ind.getLayout();
-    auto const matches = [](std::uint8_t active, activityMode am) {
-        return am == activityMode::ALLPARAMETERS ||
-               (am == activityMode::ACTIVEONLY) == (active != 0);
+    auto const matches = [](std::uint8_t active, ActivityMode am) {
+        return am == ActivityMode::ALL || (am == ActivityMode::ADAPTED) == (active != 0);
     };
     // The external values, computed here from the internal spans and the layout
     auto const expected_fp =
-        [&]<typename T>(ChannelLayout<T> const &ch, std::span<T const> internal, activityMode am) {
+        [&]<typename T>(ChannelLayout<T> const &ch, std::span<T const> internal, ActivityMode am) {
             std::vector<T> out;
             for(std::size_t k = 0; k < internal.size(); ++k) {
                 if(matches(ch.active[k], am)) {
@@ -611,7 +611,7 @@ TEST_CASE(
     auto const expected_raw = [&]<typename T, typename U>(
                                   ChannelLayout<T> const &ch,
                                   std::span<U const> internal,
-                                  activityMode am
+                                  ActivityMode am
                               ) {
         std::vector<T> out;
         for(std::size_t k = 0; k < internal.size(); ++k) {
@@ -622,9 +622,9 @@ TEST_CASE(
         return out;
     };
     // copyParameterValuesTo() writes exactly the values parameterValues() returns, and nothing past them
-    auto const check_copy = [&]<typename T>(std::vector<T> const &values, activityMode am) {
+    auto const check_copy = [&]<typename T>(std::vector<T> const &values, ActivityMode am) {
         std::vector<T> buffer(values.size() + 1, T(-99)); // +1 sentinel to catch an overrun
-        CHECK(ind.copyParameterValuesTo(buffer.data(), am) == values.size());
+        CHECK(ind.copyParameterValuesTo(std::span{buffer}, am) == values.size());
         CHECK(std::ranges::equal(buffer | std::views::take(values.size()), values));
         CHECK(buffer.back() == T(-99));
     };
@@ -635,8 +635,7 @@ TEST_CASE(
         }
     };
 
-    for(activityMode const am :
-        {activityMode::ALLPARAMETERS, activityMode::ACTIVEONLY, activityMode::INACTIVEONLY}) {
+    for(ActivityMode const am : {ActivityMode::ALL, ActivityMode::ADAPTED, ActivityMode::FIXED}) {
         INFO("activity mode " << static_cast<int>(am));
         auto const d = ind.parameterValues<double>(am);
         auto const f = ind.parameterValues<float>(am);
@@ -684,8 +683,8 @@ TEST_CASE(
             std::span<float const>{ind.internalFloatValues()},
             am
         ));
-        CHECK(ind.internalFPValues(am) == internal_fp);
-        CHECK(fp.size() == ind.countFPParameters(am));
+        CHECK(ind.internalFpValues(am) == internal_fp);
+        CHECK(fp.size() == ind.countFpParameters(am));
     }
 }
 
@@ -724,24 +723,24 @@ TEST_CASE(
     "GGenome: the bulk reads and writes of a channel give the per-value map bit for bit",
     "[flat]"
 ) {
-    // parameterValues(), copyParameterValuesTo() and assignValueVector() convert a whole channel in one
+    // parameterValues(), copyParameterValuesTo() and setParameterValues() convert a whole channel in one
     // loop. Their results must be those of the per-value map, bit for bit: computed here value by value
     // from the layout with the same helpers (affine image, half-open clamp of a bounded value, fold of a
     // constrained integer), for every channel kind, with inactive values and in every activity mode.
     GGenomeBuilder b;
     b.addDoubles(4, Genome::Bounds{-10., 10.});
     b.addDoubles(3, Genome::Unbounded{.init_range = {-1., 3.}});
-    b.addDoubles(2, Genome::Bounds{5., 7.}).adaptionMode(adaptionMode::NEVER);
+    b.addDoubles(2, Genome::Bounds{5., 7.}).fixed();
     b.addFloats(4, Genome::Bounds{-5.f, 5.f});
     b.addFloats(2, Genome::Unbounded{.init_range = {0.f, 2.f}});
-    b.addFloats(2, Genome::Bounds{0.f, 1.f}).adaptionMode(adaptionMode::NEVER);
+    b.addFloats(2, Genome::Bounds{0.f, 1.f}).fixed();
     b.addInt32s(3, Genome::Bounds{0, 9});
-    b.addInt32s(2, Genome::Bounds{-4, 4}).adaptionMode(adaptionMode::NEVER);
+    b.addInt32s(2, Genome::Bounds{-4, 4}).fixed();
     b.addBools(2);
-    b.addBools(1).adaptionMode(adaptionMode::NEVER);
+    b.addBools(1).fixed();
     Sphere ind;
     ind.setGenome(b.build());
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     // Integers outside of their bounds (stored unfolded; folded on read), and stored values near the
     // upper end of the internal interval, where the half-open clamp of the external value can act
     ind.internalInt32Values()[0] = 23;
@@ -750,12 +749,11 @@ TEST_CASE(
     ind.internalFloatValues()[1] = std::nextafter(0.5F, 0.F);
 
     auto const &layout = *ind.getLayout();
-    auto const selected = [](std::uint8_t active, activityMode am) {
-        return am == activityMode::ALLPARAMETERS ||
-               (am == activityMode::ACTIVEONLY) == (active != 0);
+    auto const selected = [](std::uint8_t active, ActivityMode am) {
+        return am == ActivityMode::ALL || (am == ActivityMode::ADAPTED) == (active != 0);
     };
     auto const per_value =
-        [&]<typename T>(ChannelLayout<T> const &ch, std::span<T const> stored, activityMode am) {
+        [&]<typename T>(ChannelLayout<T> const &ch, std::span<T const> stored, ActivityMode am) {
             std::vector<T> out;
             for(std::size_t k = 0; k < stored.size(); ++k) {
                 if(selected(ch.active[k], am)) {
@@ -764,14 +762,13 @@ TEST_CASE(
             }
             return out;
         };
-    auto const via_copy = [&]<typename T>(activityMode am) {
+    auto const via_copy = [&]<typename T>(ActivityMode am) {
         std::vector<T> buffer(ind.countParameters<T>(am));
-        CHECK(ind.copyParameterValuesTo(buffer.data(), am) == buffer.size());
+        CHECK(ind.copyParameterValuesTo(std::span{buffer}, am) == buffer.size());
         return buffer;
     };
 
-    for(activityMode const am :
-        {activityMode::ALLPARAMETERS, activityMode::ACTIVEONLY, activityMode::INACTIVEONLY}) {
+    for(ActivityMode const am : {ActivityMode::ALL, ActivityMode::ADAPTED, ActivityMode::FIXED}) {
         INFO("activity mode " << static_cast<int>(am));
         auto const want_d =
             per_value(layout.d, std::span<double const>{ind.internalDoubleValues()}, am);
@@ -816,7 +813,7 @@ TEST_CASE(
         return ngExternalToInternal<T>(x, scale, anchor);
     };
     auto const check_write =
-        [&]<typename T>(ChannelLayout<T> const &ch, auto stored_of, activityMode am) {
+        [&]<typename T>(ChannelLayout<T> const &ch, auto stored_of, ActivityMode am) {
             INFO("write, activity mode " << static_cast<int>(am));
             // New external values: inside the bounds of a bounded slot, moved from the old value for one without
             std::vector<T> values = ind.parameterValues<T>(am);
@@ -835,11 +832,10 @@ TEST_CASE(
                     want[k] = internal(ch, values[pos++], k);
                 }
             }
-            ind.assignValueVector(values, am);
+            ind.setParameterValues<T>(values, am);
             CHECK(identical(std::vector<T>(stored_of().begin(), stored_of().end()), want));
         };
-    for(activityMode const am :
-        {activityMode::ALLPARAMETERS, activityMode::ACTIVEONLY, activityMode::INACTIVEONLY}) {
+    for(ActivityMode const am : {ActivityMode::ALL, ActivityMode::ADAPTED, ActivityMode::FIXED}) {
         check_write
             .template operator()<double>(layout.d, [&] { return ind.internalDoubleValues(); }, am);
         check_write
@@ -988,7 +984,7 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: value round-trip (parameterValues / assignValueVector)", "[flat]") {
+TEST_CASE("GGenome: value round-trip (parameterValues / setParameterValues)", "[flat]") {
     Sphere ind(4);
 
     auto const v = ind.parameterValues<double>();
@@ -996,7 +992,7 @@ TEST_CASE("GGenome: value round-trip (parameterValues / assignValueVector)", "[f
     CHECK(ind.countParameters<double>() == 4);
 
     const std::vector<double> assigned{2., 3., -4., 5.};
-    ind.assignValueVector<double>(assigned);
+    ind.setParameterValues<double>(assigned);
     CHECK(
         ind.parameterValues<double>() == assigned
     ); // in-range constrained values round-trip identically
@@ -1016,34 +1012,131 @@ TEST_CASE("GGenome: parameterValues refuses a channel the genome does not have",
     CHECK_THROWS_AS(ind.parameterValues<bool>(), Gem::Common::gem_exception);
     // The generic readers over all channels still work on a genome of doubles only
     CHECK(ind.fpParameterValues().size() == 4);
-    CHECK(ind.parameterValues<double>(activityMode::INACTIVEONLY).empty());
+    CHECK(ind.parameterValues<double>(ActivityMode::FIXED).empty());
 }
 
 /******************************************************************************/
 // The checked accessor of fixed size: the values when the count matches, a named count otherwise.
-TEST_CASE("GGenome: parameters<T N>() reads a genome of fixed size", "[flat]") {
+TEST_CASE("GGenome: parameterValues<T N>() reads a genome of fixed size", "[flat]") {
     Sphere ind(2);
-    ind.assignValueVector<double>(std::vector<double>{1.5, -2.5});
-    auto const [x, y] = ind.parameters<double, 2>();
+    ind.setParameterValues<double>(std::vector<double>{1.5, -2.5});
+    auto const [x, y] = ind.parameterValues<double, 2>();
     CHECK(x == 1.5);
     CHECK(y == -2.5);
     CHECK_THROWS_WITH(
-        (ind.parameters<double, 3>()),
+        (ind.parameterValues<double, 3>()),
         Catch::Matchers::ContainsSubstring("the genome has 2 double parameter(s), 3 were asked for")
     );
-    CHECK_THROWS_WITH((ind.parameters<float, 2>()), Catch::Matchers::ContainsSubstring("no float"));
+    CHECK_THROWS_WITH(
+        (ind.parameterValues<float, 2>()),
+        Catch::Matchers::ContainsSubstring("no float")
+    );
+}
+
+/******************************************************************************/
+// An evaluation that assumes a size the genome does not have is refused in every build, with a
+// gem_exception that names both sizes, not read past the values.
+TEST_CASE("GGenome: parameterValues<T N>() refuses a genome of another size", "[flat]") {
+    Sphere ind(3);
+    CHECK_THROWS_AS((ind.parameterValues<double, 2>()), Gem::Common::gem_exception);
+    CHECK_THROWS_WITH(
+        (ind.parameterValues<double, 4>()),
+        Catch::Matchers::ContainsSubstring("the genome has 3 double parameter(s), 4 were asked for")
+    );
+}
+
+/******************************************************************************/
+// The parameters of a label are read by it, in genome order, across the groups that carry it.
+TEST_CASE("GGenome: parameterValues<T>(label) reads the parameters of a label", "[flat]") {
+    GGenomeBuilder b;
+    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.).label("position");
+    b.addDoubles(1, Genome::Bounds{-10., 10.}).init(2.).label("weights");
+    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(3.).label("position").fixed();
+    b.addInt32s(2, Genome::Bounds{0, 9}).init(7).label("weights");
+    b.addBools(1).init(true).label("position");
+    Sphere ind;
+    ind.setGenome(b.build());
+
+    CHECK(ind.parameterValues<double>("position") == std::vector<double>{1., 1., 3., 3.});
+    CHECK(ind.parameterValues<double>("weights") == std::vector<double>{2.});
+    CHECK(
+        ind.parameterValues<double>("position", ActivityMode::FIXED) == std::vector<double>{3., 3.}
+    );
+    CHECK(ind.parameterValues<std::int32_t>("weights") == std::vector<std::int32_t>{7, 7});
+    CHECK(ind.parameterValues<std::int32_t>("position").empty());
+    CHECK(ind.parameterValues<bool>("position") == std::vector<bool>{true});
+    CHECK_THROWS_WITH(
+        ind.parameterValues<double>("velocity"),
+        Catch::Matchers::ContainsSubstring("no parameters of this label")
+    );
+}
+
+/******************************************************************************/
+// A parameter without bounds has none: no limits of its type that a caller would compute with.
+TEST_CASE("GGenome: bounds<T>() and fpBounds() say which parameters have bounds", "[flat]") {
+    GGenomeBuilder b;
+    b.addDouble(Genome::Bounds{-2., 3.});
+    b.addDouble(Genome::Unbounded{.init_range = {-1., 1.}});
+    b.addFloat(Genome::Bounds{0.f, 0.5f}).fixed();
+    b.addInt32(Genome::Bounds{1, 4});
+    Sphere ind;
+    ind.setGenome(b.build());
+
+    using Genome::Bounds;
+    CHECK(
+        ind.bounds<double>() ==
+        std::vector<std::optional<Bounds<double>>>{Bounds{-2., 3.}, std::nullopt}
+    );
+    // an int32 range includes its upper end
+    CHECK(
+        ind.bounds<std::int32_t>() == std::vector<std::optional<Bounds<std::int32_t>>>{Bounds{1, 4}}
+    );
+    // the doubles first, then the floats widened
+    CHECK(
+        ind.fpBounds() ==
+        std::vector<std::optional<Bounds<double>>>{Bounds{-2., 3.}, std::nullopt, Bounds{0., 0.5}}
+    );
+    CHECK(ind.fpBounds(ActivityMode::ADAPTED).size() == 2);
+    CHECK(ind.bounds<float>(ActivityMode::ADAPTED).empty());
+}
+
+/******************************************************************************/
+// fitness() is the pair of rawFitness() and transformedFitness() of one criterion, and it reads into a
+// structured binding.
+TEST_CASE("GGenome: fitness() holds the raw and the transformed fitness of a criterion", "[flat]") {
+    Sphere ind(2);
+    ind.setParameterValues<double>(std::vector<double>{1., 2.});
+    ind.process();
+    auto const [raw, transformed] = ind.fitness();
+    CHECK(raw == 5.);
+    CHECK(raw == ind.rawFitness(0));
+    CHECK(transformed == ind.transformedFitness(0));
+    CHECK(ind.fitness(0) == Gem::Geneva::Fitness{.raw = 5., .transformed = transformed});
+    CHECK(ind.rawFitnesses() == std::vector<double>{5.});
+}
+
+/******************************************************************************/
+// A buffer too short for the values is refused before anything is written into it.
+TEST_CASE("GGenome: copyParameterValuesTo() refuses a buffer that is too short", "[flat]") {
+    Sphere ind(4);
+    std::vector<double> buffer(3, -99.);
+    CHECK_THROWS_WITH(
+        ind.copyParameterValuesTo(std::span{buffer}),
+        Catch::Matchers::ContainsSubstring("a buffer of 3 values for 4 double parameter(s)")
+    );
+    CHECK(buffer == std::vector<double>(3, -99.));
 }
 
 /******************************************************************************/
 // The size check runs in every build, not only in Debug builds.
-TEST_CASE("GGenome: assignValueVector with the wrong number of values throws", "[flat]") {
+TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", "[flat]") {
     Sphere ind(4);
     CHECK_THROWS_AS(
-        ind.assignValueVector<double>(std::vector<double>{1., 2., 3.}),
+        ind.setParameterValues<double>(std::vector<double>{1., 2., 3.}),
         Gem::Common::gem_exception
     );
     CHECK_THROWS_AS(
-        ind.assignValueVector<double>(std::vector<double>(5, 1.)),
+        ind.setParameterValues<double>(std::vector<double>(5, 1.)),
         Gem::Common::gem_exception
     );
 }
@@ -1051,20 +1144,20 @@ TEST_CASE("GGenome: assignValueVector with the wrong number of values throws", "
 /******************************************************************************/
 // The size check counted every parameter whatever the activity mode, so the values of the active
 // parameters alone were refused as the wrong number of values.
-TEST_CASE("GGenome: assignValueVector writes the parameters of its activity mode", "[flat]") {
+TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mode", "[flat]") {
     GGenomeBuilder b;
     b.addDoubles(2, Genome::Bounds{-10., 10.});
-    b.addDoubles(1, Genome::Bounds{5., 7.}).adaptionMode(adaptionMode::NEVER);
+    b.addDoubles(1, Genome::Bounds{5., 7.}).fixed();
     Sphere ind;
     ind.setGenome(b.build());
-    auto const inactive = ind.parameterValues<double>(activityMode::INACTIVEONLY);
+    auto const inactive = ind.parameterValues<double>(ActivityMode::FIXED);
 
     std::vector<double> const active{1., -2.};
-    ind.assignValueVector<double>(active, activityMode::ACTIVEONLY);
-    CHECK(ind.parameterValues<double>(activityMode::ACTIVEONLY) == active);
-    CHECK(ind.parameterValues<double>(activityMode::INACTIVEONLY) == inactive);
+    ind.setParameterValues<double>(active, ActivityMode::ADAPTED);
+    CHECK(ind.parameterValues<double>(ActivityMode::ADAPTED) == active);
+    CHECK(ind.parameterValues<double>(ActivityMode::FIXED) == inactive);
     CHECK_THROWS_AS(
-        ind.assignValueVector<double>(std::vector<double>(3, 1.), activityMode::ACTIVEONLY),
+        ind.setParameterValues<double>(std::vector<double>(3, 1.), ActivityMode::ADAPTED),
         Gem::Common::gem_exception
     );
 }
@@ -1110,7 +1203,7 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
     ));
 
     // Mutating the clone leaves the original untouched.
-    twin->randomInit(activityMode::ALLPARAMETERS);
+    twin->randomInit(ActivityMode::ALL);
 
     auto const orig = ind.parameterValues<double>();
     auto const mutated = twin->parameterValues<double>();
@@ -1133,7 +1226,7 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
 /******************************************************************************/
 TEST_CASE("GGenome: serialization round-trip", "[flat]") {
     Sphere ind(5);
-    ind.assignValueVector<double>(std::vector<double>{1., -2., 3., -4., 5.});
+    ind.setParameterValues<double>(std::vector<double>{1., -2., 3., -4., 5.});
 
     const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
 
@@ -1161,7 +1254,7 @@ TEST_CASE(
     Sphere ind(5);
     // Place the genome where the true sphere fitness is a known NON-zero value (five 1.0s -> 5.0), so
     // an injected result that differs proves the external value was taken, not locally computed.
-    ind.assignValueVector<double>(std::vector<double>{1., 1., 1., 1., 1.});
+    ind.setParameterValues<double>(std::vector<double>{1., 1., 1., 1., 1.});
 
     const std::size_t n = ind.numberOfResults();
     REQUIRE(n >= 1);
@@ -1191,7 +1284,7 @@ TEST_CASE(
 
     for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
         Sphere ind(5);
-        ind.assignValueVector<double>(vals);
+        ind.setParameterValues<double>(vals);
 
         Sphere restored;
         REQUIRE_NOTHROW(restored.fromString(ind.toString(m), m));
@@ -1270,7 +1363,7 @@ TEST_CASE(
     // Binary codec.
     {
         GemSphere ind(5);
-        ind.assignValueVector<double>(vals);
+        ind.setParameterValues<double>(vals);
 
         GBinaryOArchive oa;
         oa &make_nvp("ind", ind);
@@ -1291,7 +1384,7 @@ TEST_CASE(
     // JSON codec (human-readable checkpoint form).
     {
         GemSphere ind(5);
-        ind.assignValueVector<double>(vals);
+        ind.setParameterValues<double>(vals);
 
         GJsonOArchive oa;
         oa &make_nvp("ind", ind);
@@ -1325,7 +1418,7 @@ TEST_CASE(
     for(const auto mode :
         {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
         GemSphere ind(5);
-        ind.assignValueVector<double>(vals);
+        ind.setParameterValues<double>(vals);
 
         const std::string serialized = ind.toString(mode);
         REQUIRE_FALSE(serialized.empty());
@@ -1361,7 +1454,7 @@ TEST_CASE(
 
     auto const make_populated = [&] {
         auto ind = std::make_unique<GemSphere>(5);
-        ind->assignValueVector<double>(vals);
+        ind->setParameterValues<double>(vals);
         ind->addConstraint(std::make_shared<GConstraintCombiner>());
         REQUIRE(ind->getPolicy()->hasConstraint());
         return ind;
@@ -1421,7 +1514,7 @@ TEST_CASE("GGenome: randomInit stays within bounds and changes values", "[flat]"
 
     auto const before = ind.parameterValues<double>();
 
-    CHECK(ind.randomInit(activityMode::ALLPARAMETERS));
+    CHECK(ind.randomInit(ActivityMode::ALL));
 
     auto const after = ind.parameterValues<double>();
     CHECK(before != after);
@@ -1859,7 +1952,7 @@ TEST_CASE(
     auto const v1_before = inds[1]->parameterValues<double>();
     CHECK(v0_before == v1_before); // same start values out of the shared genome
 
-    inds[0]->randomInit(activityMode::ALLPARAMETERS);
+    inds[0]->randomInit(ActivityMode::ALL);
 
     auto const v0_after = inds[0]->parameterValues<double>();
     auto const v1_after = inds[1]->parameterValues<double>();
@@ -1928,8 +2021,8 @@ TEST_CASE(
 
     ManyGroups a(64);
     ManyGroups c(64);
-    a.randomInit(activityMode::ALLPARAMETERS);
-    c.randomInit(activityMode::ALLPARAMETERS);
+    a.randomInit(ActivityMode::ALL);
+    c.randomInit(ActivityMode::ALL);
     // Two independently-built genomes of the same shape share one content id.
     REQUIRE(widOf(a) == widOf(c));
     const std::vector<double> a_vals = valuesOf(a);
@@ -2015,7 +2108,7 @@ TEST_CASE(
     using mode = Gem::Common::serializationMode;
 
     ManyGroups a(32);
-    a.randomInit(activityMode::ALLPARAMETERS);
+    a.randomInit(ActivityMode::ALL);
     const std::vector<double> a_vals = valuesOf(a);
 
     // No active scope -> the self-contained full-layout form (the checkpoint / file path).
@@ -2054,13 +2147,13 @@ TEST_CASE(
     //   - absorbResultsFrom(): the server keeps THIS element's genome (+ scratch) and takes only results;
     //   - loadContentFrom():   a full in-place deep copy (genome + results) without relocation.
     ManyGroups server_item(24);
-    server_item.randomInit(activityMode::ALLPARAMETERS);
+    server_item.randomInit(ActivityMode::ALL);
     const std::vector<double> server_vals = valuesOf(server_item);
 
     // A returned worker result with a DIFFERENT genome (independent RNG draw off the shared stream), so
     // "genome kept" vs "genome taken" is observable; processed, so it carries a result + status.
     auto returned = server_item.clone<ManyGroups>();
-    returned->randomInit(activityMode::ALLPARAMETERS);
+    returned->randomInit(ActivityMode::ALL);
     returned->process();
     REQUIRE(returned->is_processed());
     const std::vector<double> returned_vals = valuesOf(*returned);
@@ -2078,7 +2171,7 @@ TEST_CASE(
     // loadContentFrom(): full in-place deep copy; the object is not relocated (its address is fixed here,
     // documenting the contract the networked refill relies on) and returns true for a geneva individual.
     ManyGroups failed(24);
-    failed.randomInit(activityMode::ALLPARAMETERS);
+    failed.randomInit(ActivityMode::ALL);
     const GGenome *failed_addr = &failed;
     const bool did_load = failed.loadContentFrom(*returned);
     CHECK(did_load);                          // geneva supports in-place substitution
@@ -2148,13 +2241,13 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     using mode = Gem::Common::serializationMode;
 
     ManyGroups server_item(16);
-    server_item.randomInit(activityMode::ALLPARAMETERS);
+    server_item.randomInit(ActivityMode::ALL);
     const std::vector<double> server_vals = valuesOf(server_item);
     server_item.setCorrelationId(4711);
 
     // The worker's copy is evaluated on a DIFFERENT genome, so "the server keeps its own" is observable.
     auto worker_copy = server_item.clone<ManyGroups>();
-    worker_copy->randomInit(activityMode::ALLPARAMETERS);
+    worker_copy->randomInit(ActivityMode::ALL);
     worker_copy->process();
     const double worker_fitness = worker_copy->getStoredResult(0).rawFitness();
 
@@ -2215,7 +2308,7 @@ TEST_CASE(
     // about them: they are checked one by one.
     using mode = Gem::Common::serializationMode;
     Gem::Tests::TwoCriteria ind;
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     ind.vetoPostProcessing(true);
     ind.process();
     REQUIRE(ind.is_processed());
@@ -2262,7 +2355,7 @@ TEST_CASE(
     using mode = Gem::Common::serializationMode;
 
     Gem::Tests::TwoCriteria server_item;
-    server_item.randomInit(activityMode::ALLPARAMETERS);
+    server_item.randomInit(ActivityMode::ALL);
     server_item.vetoPostProcessing(true);
     server_item.mark_as_due_for_processing();
 
@@ -2357,7 +2450,7 @@ TEST_CASE(
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<ManyGroups>(8);
-        ind->randomInit(activityMode::ALLPARAMETERS);
+        ind->randomInit(ActivityMode::ALL);
         batch.push_back(std::move(ind));
     }
     auto const victim_vals = batch[VICTIM]->parameterValues<double>();
@@ -2429,7 +2522,7 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     using mode = Gem::Common::serializationMode;
 
     ManyGroups original(40);
-    original.randomInit(activityMode::ALLPARAMETERS);
+    original.randomInit(ActivityMode::ALL);
 
     GWireBlobRegistry server_reg;
     GWireSerializationContext server_ctx;
@@ -2489,7 +2582,7 @@ TEST_CASE("Wire send-once: large-genome wire-size before/after", "[flat][wire]")
     using mode = Gem::Common::serializationMode;
 
     ManyGroups big(2000);
-    big.randomInit(activityMode::ALLPARAMETERS);
+    big.randomInit(ActivityMode::ALL);
 
     // --- submit direction ---
     // Self-contained full encoding (no scope) -- the size before send-once.
@@ -2543,7 +2636,7 @@ TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[
     items.reserve(N);
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<ManyGroups>(40); // all share one layout structure -> one id
-        ind->randomInit(activityMode::ALLPARAMETERS);
+        ind->randomInit(ActivityMode::ALL);
         items.push_back(std::move(ind));
     }
 
@@ -2630,7 +2723,7 @@ TEST_CASE(
     items.reserve(N);
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<ManyGroups>(16);
-        ind->randomInit(activityMode::ALLPARAMETERS);
+        ind->randomInit(ActivityMode::ALL);
         items.push_back(std::move(ind));
     }
 
@@ -2723,7 +2816,7 @@ TEST_CASE(
     items.reserve(N);
     for(std::size_t i = 0; i < N; ++i) {
         auto ind = std::make_unique<ManyGroups>(sizes[i % sizes.size()]);
-        ind->randomInit(activityMode::ALLPARAMETERS);
+        ind->randomInit(ActivityMode::ALL);
         items.push_back(std::move(ind));
     }
 
@@ -3578,7 +3671,7 @@ TEST_CASE(
     std::ofstream(config) << R"({ "max_iterations": { "value": 3 } })" << '\n';
 
     Sphere ind(3);
-    ind.randomInit(activityMode::ALLPARAMETERS);
+    ind.randomInit(ActivityMode::ALL);
     ind.process();
     REQUIRE(ind.is_processed());
     constexpr AuxKey OUTER_SCRATCH = 0x5eedu;
@@ -3603,7 +3696,7 @@ TEST_CASE(
     // admits only processed individuals.
     auto const make_processed = [] {
         std::unique_ptr<GGenome> ind = std::make_unique<Gem::Tests::Sphere>(3);
-        ind->randomInit(activityMode::ALLPARAMETERS);
+        ind->randomInit(ActivityMode::ALL);
         ind->process();
         REQUIRE(ind->is_processed());
         return ind;
@@ -3660,7 +3753,7 @@ TEST_CASE(
         q.add(make_processed());
         REQUIRE(q.size() == 2);
         CHECK_FALSE(q.firstDirtyPosition().has_value());
-        raw->randomInit(activityMode::ALLPARAMETERS);
+        raw->randomInit(ActivityMode::ALL);
         REQUIRE_FALSE(raw->is_processed());
         std::size_t const position = &q.at(0) == raw ? 0 : 1;
         REQUIRE(&q.at(position) == raw);
@@ -3670,7 +3763,7 @@ TEST_CASE(
     SECTION("an unprocessed individual is never admitted") {
         GGenomeFixedSizePriorityQueue q(5);
         std::unique_ptr<GGenome> dirty = std::make_unique<Gem::Tests::Sphere>(3);
-        dirty->randomInit(activityMode::ALLPARAMETERS);
+        dirty->randomInit(ActivityMode::ALL);
         REQUIRE_FALSE(dirty->is_processed());
         q.addClone(dirty);
         CHECK(q.empty());

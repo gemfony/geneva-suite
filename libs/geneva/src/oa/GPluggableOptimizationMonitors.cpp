@@ -201,7 +201,7 @@ void GFitnessMonitor::informationFunction_(
         // The fitness of the best entries of both archives, read in place
         const auto collect = [this](std::vector<double> &fitnesses) {
             return [this, &fitnesses](Genome::GGenome const &ind) {
-                fitnesses.push_back(ind.raw_fitness(0));
+                fitnesses.push_back(ind.rawFitness(0));
                 return fitnesses.size() < n_monitor_inds_;
             };
         };
@@ -589,7 +589,7 @@ void GAllSolutionFileLogger::recordPopulation_(OA::GOptimizationAlgorithmBase co
             }
             else {
                 row.emplace_back(
-                    use_raw_fitness_ ? ind->raw_fitness(i) : ind->transformed_fitness(i)
+                    use_raw_fitness_ ? ind->rawFitness(i) : ind->transformedFitness(i)
                 );
             }
         }
@@ -786,7 +786,7 @@ void GNAdpationsLogger::recordAdaptions_(
         Gem::Common::Record::GRow row = stream_.row(goa);
         row.emplace_back(static_cast<std::uint64_t>(individual));
         row.emplace_back(static_cast<std::uint64_t>(ind.getNAdaptions()));
-        row.emplace_back(best.raw_fitness(0));
+        row.emplace_back(best.rawFitness(0));
         stream_.append(std::move(row));
     };
     if(monitor_best_only_) {

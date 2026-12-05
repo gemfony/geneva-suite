@@ -253,7 +253,7 @@ T ngClampHalfOpen(T x, const T &lo, const T &hi) {
  * a longer group a collection). This is structure ONLY -- the adaptor configuration (Gauss / bi-Gauss /
  * flip rates and seeds) is NOT here; it lives on the OA-owned GAdaptionConfig (a GroupSpec, below). The
  * layout therefore carries no adaption intent at all, staying a pure, shared, immutable structural
- * descriptor. `active` is structural (whether the group is mutable at all -- adaptionMode::NEVER), so it
+ * descriptor. `active` is structural (whether the group is mutable at all -- false for ParamHandle::fixed()), so it
  * stays here and is copied into the config when one is built from the genome. A parameter's natural scale
  * is NOT stored: it is the single `scale` concept of the normalized model, computed on demand from the
  * channel's bounds (ngScale) wherever it is needed -- there is no redundant `range` field.
@@ -264,7 +264,7 @@ struct GroupStructure {
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
         -1;             ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true; ///< false ⇔ adaptionMode::NEVER (the group is never adapted / mutated)
+    bool active = true; ///< false ⇔ ParamHandle::fixed() (the group is never adapted / mutated)
 
     /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
     bool operator==(const GroupStructure &) const = default;
@@ -285,7 +285,7 @@ struct GroupSpec {
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
         -1;                 ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true;     ///< false ⇔ adaptionMode::NEVER (the group is never adapted)
+    bool active = true;     ///< false ⇔ fixed in the builder or adaptionMode::NEVER (never adapted)
     bool has_gauss = false; ///< whether a Gauss adaptor is configured (FP groups only)
     GaussConfig<adaption_fp_t<T>> gauss{}; ///< the static Gauss configuration (valid iff has_gauss)
     adaption_fp_t<T> start_sigma =
@@ -324,7 +324,7 @@ struct GroupSpec {
 /******************************************************************************/
 /**
  * The structural description of one value channel (all parameters of a single type). Per-value: the
- * hard bound [lower, upper], the init perimeter [init_lower, init_upper], a `fold` bit and an active
+ * hard bound [lower, upper], the init range [init_lower, init_upper], a `fold` bit and an active
  * flag; plus the list of adaption groups tiling the channel. Held by the shared GGenomeLayout; the
  * per-individual GGenome only stores the value array and a handle to this.
  *
@@ -333,8 +333,8 @@ struct GroupSpec {
  *                              upper] (int); an external write out of range throws. The mutation scale
  *                              is the bound width (upper - lower).
  *   - fold == false (unbounded): there is NO hard bound (lower/upper are unused as a constraint); the
- *                              value may roam ℝ. The mutation scale is the init-perimeter width.
- * The init perimeter [init_lower, init_upper] is the random-init region; for a bounded parameter it may
+ *                              value may roam ℝ. The mutation scale is the init-range width.
+ * The init range [init_lower, init_upper] is the random-init region; for a bounded parameter it may
  * be narrower than the bound (a tight start within a wide box) and is the scale only for unbounded
  * parameters (where there is no bound to scale by).
  */
@@ -345,9 +345,9 @@ struct ChannelLayout {
     std::vector<T>
         upper; ///< per value: upper bound (fold ceiling if folding; unused as a constraint otherwise)
     std::vector<T>
-        init_lower; ///< per value: lower random-init perimeter (and the mutation scale for unbounded)
+        init_lower; ///< per value: lower end of the init range (and the mutation scale for unbounded)
     std::vector<T>
-        init_upper; ///< per value: upper random-init perimeter (and the mutation scale for unbounded)
+        init_upper; ///< per value: upper end of the init range (and the mutation scale for unbounded)
     std::vector<std::uint8_t>
         fold; ///< per value: 1 ⇔ the value folds into [lower,upper) (bounded); 0 ⇔ unbounded
     std::vector<std::uint8_t> active; ///< per value: mirrors the owning group's active flag (1/0)
@@ -362,7 +362,7 @@ struct ChannelLayout {
 
 /******************************************************************************/
 // Per-value scale / anchor for the normalized internal coordinate (§2.1). A bounded parameter is scaled
-// by its hard bound [lower, upper); an unbounded one (no hard bound) by its init perimeter
+// by its hard bound [lower, upper); an unbounded one (no hard bound) by its init range
 // [init_lower, init_upper). No separate state is stored -- these are computed from the arrays present.
 
 /**
@@ -372,7 +372,7 @@ struct ChannelLayout {
 template <typename T>
 using ng_scale_type = std::conditional_t<std::is_integral_v<T>, std::int64_t, T>;
 
-/** @brief The mutation scale of value k: the bound width (folding) or the init-perimeter width (unbounded). */
+/** @brief The mutation scale of value k: the bound width (folding) or the init-range width (unbounded). */
 template <typename T>
 ng_scale_type<T> ngScale(ChannelLayout<T> const &ch, std::size_t k) {
     using S = ng_scale_type<T>;

@@ -57,7 +57,7 @@ GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
         ); // structure only; the adaptor is the algorithm's
     }
     this->setGenome(builder.build());
-    this->randomInit(activityMode::ALLPARAMETERS);
+    this->randomInit(ActivityMode::ALL);
 }
 
 /******************************************************************************/

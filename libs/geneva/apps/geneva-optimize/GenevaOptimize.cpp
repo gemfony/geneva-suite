@@ -84,7 +84,7 @@ int main(int argc, char **argv) {
             // The best individual is read through the genome's base class, so the program does not
             // know the problem's type.
             auto best = go.optimize().getBestGlobalIndividual<Genome::GGenome>();
-            const auto [raw, transformed] = best->getFitnessTuple();
+            const auto [raw, transformed] = best->fitness();
 
             std::cout << "Best result found (raw fitness = " << raw << "):" << '\n';
             // A problem with several criteria stores one raw result per criterion; the raw fitness
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
             // non-dominated front.)
             if(const std::size_t n_criteria = best->numberOfResults(); n_criteria > 1) {
                 for(std::size_t c = 0; c < n_criteria; ++c) {
-                    std::cout << "  raw fitness[" << c << "] = " << best->raw_fitness(c) << '\n';
+                    std::cout << "  raw fitness[" << c << "] = " << best->rawFitness(c) << '\n';
                 }
             }
             // Every channel the genome has parameters in: double ones as x[i], the others under the

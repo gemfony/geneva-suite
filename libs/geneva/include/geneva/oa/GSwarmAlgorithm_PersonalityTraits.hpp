@@ -134,7 +134,7 @@ public:
     /**
      * @brief Retrieve quality of personally best individual
      */
-    [[nodiscard]] std::tuple<double, double> getPersonalBestQuality() const;
+    [[nodiscard]] Fitness getPersonalBestQuality() const;
 
     /**
      * @brief Changes these traits for the standard tests: the base's change and the neighborhood.
@@ -162,7 +162,7 @@ private:
     /** @brief Holds the personally best GGenome */
     std::shared_ptr<Genome::GGenome> personal_best_;
     /** @brief The quality of the personally best individual */
-    std::tuple<double, double> personal_best_quality_{0., 0.};
+    Fitness personal_best_quality_;
 };
 
 /******************************************************************************/

@@ -80,7 +80,7 @@ public:
 protected:
     /** @brief The evaluation: one number per criterion, here a single one */
     std::vector<double> evaluate() override {
-        auto const [x, y] = this->parameters<double, 2>(); // in the units declared above
+        auto const [x, y] = this->parameterValues<double, 2>(); // in the units declared above
         const double dx = x - 1.;
         const double dy = y + 2.;
         return {dx * dx + dy * dy};
@@ -113,9 +113,9 @@ int solve(Geneva::GOptimizer &go) {
 
     // Run, then read the best candidate found.
     auto best = go.optimize().getBestGlobalIndividual<First::GFirstProblem>();
-    auto const [x, y] = best->parameters<double, 2>();
+    auto const [x, y] = best->parameterValues<double, 2>();
     std::cout << "best solution: x = " << x << ", y = " << y
-              << ", f = " << best->raw_fitness(0) << '\n';
+              << ", f = " << best->rawFitness(0) << '\n';
 
     // Check the answer against the known minimum at (1, -2) -- with a tolerance, as
     // the search is stochastic.

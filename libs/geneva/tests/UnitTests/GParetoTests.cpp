@@ -82,12 +82,12 @@ criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_
         x.size(),
         n_criteria > 0 ? n_criteria : GParetoBenchmarkIndividual::numberOfCriteria(problem)
     );
-    ind.assignValueVector<double>(x);
+    ind.setParameterValues<double>(x);
     ind.process();
     std::vector<double> f;
     f.reserve(ind.numberOfResults());
     for(std::size_t c = 0; c < ind.numberOfResults(); ++c) {
-        f.push_back(ind.raw_fitness(c));
+        f.push_back(ind.rawFitness(c));
     }
     return f;
 }
@@ -674,8 +674,8 @@ MemberList trimComputingEveryShare(MemberList members, std::size_t n_keep) {
 std::vector<std::size_t> handOverByRepeatedTrims(MemberList const &members) {
     auto const by_criteria = [&members](std::size_t a, std::size_t b) {
         return std::ranges::lexicographical_compare(
-            members[a]->transformed_fitness_vec(),
-            members[b]->transformed_fitness_vec(),
+            members[a]->transformedFitnesses(),
+            members[b]->transformedFitnesses(),
             Gem::Common::ascendingNaNLast
         );
     };

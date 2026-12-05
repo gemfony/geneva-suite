@@ -239,7 +239,7 @@ protected:
      * @brief One iteration of the EA; an interrupted one is dropped (see the class)
      * @return The best fitness of the iteration, or of the restored population
      */
-    std::tuple<double, double> cycleLogic_() override;
+    Fitness cycleLogic_() override;
     /** @brief The EA's update of the global bests, skipped after a dropped first iteration */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief The EA's update of the iteration's bests, skipped after a dropped first iteration */

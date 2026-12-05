@@ -158,7 +158,7 @@ int main(int argc, char **argv) {
                     }
 
                     // Add the fitness to the result vector
-                    best_result.push_back(p->raw_fitness(0));
+                    best_result.push_back(p->rawFitness(0));
 
                     // Add timing information to the result vector
                     time_consumed.push_back(

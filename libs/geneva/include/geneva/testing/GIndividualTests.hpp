@@ -157,7 +157,7 @@ inline std::vector<double> evaluatedRawResults(Genome::GGenome &candidate) {
     );
     REQUIRE_NOTHROW(candidate.process());
     REQUIRE(candidate.is_processed());
-    return candidate.raw_fitness_vec();
+    return candidate.rawFitnesses();
 }
 
 /******************************************************************************/
@@ -261,7 +261,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
         );
         REQUIRE(restored);
         CHECK(restored->is_processed());
-        CHECK(restored->raw_fitness_vec() == results);
+        CHECK(restored->rawFitnesses() == results);
     }
 }
 
@@ -274,23 +274,23 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
  */
 template <typename par_type>
 void checkInsideBounds(Genome::GGenome const &candidate, char const *what) {
-    if(candidate.countParameters<par_type>(activityMode::ALLPARAMETERS) == 0) {
+    if(candidate.countParameters<par_type>(ActivityMode::ALL) == 0) {
         return;
     }
-    std::vector<par_type> const values =
-        candidate.parameterValues<par_type>(activityMode::ALLPARAMETERS);
-    std::vector<par_type> lower;
-    std::vector<par_type> upper;
-    candidate.boundaries<par_type>(lower, upper, activityMode::ALLPARAMETERS);
-    REQUIRE(lower.size() == values.size());
-    REQUIRE(upper.size() == values.size());
+    std::vector<par_type> const values = candidate.parameterValues<par_type>(ActivityMode::ALL);
+    auto const bounds = candidate.bounds<par_type>(ActivityMode::ALL);
+    REQUIRE(bounds.size() == values.size());
     for(std::size_t i = 0; i < values.size(); ++i) {
+        const auto &b = bounds[i];
+        if(not b) {
+            continue; // a parameter without bounds may take any value
+        }
         INFO(
             "The " << what << " parameter " << i << " is " << values[i] << ", outside its bounds ["
-                   << lower[i] << ", " << upper[i] << "]"
+                   << b->lower << ", " << b->upper << "]"
         );
-        CHECK(lower[i] <= values[i]);
-        CHECK(values[i] <= upper[i]);
+        CHECK(b->lower <= values[i]);
+        CHECK(values[i] <= b->upper);
     }
 }
 
@@ -305,7 +305,7 @@ template <typename T>
 void testRandomInitInsideBounds(GIndividualCheckSettings<T> const &settings) {
     std::shared_ptr<T> const candidate = makeIndividualForCheck(settings);
     for(std::size_t n = 0; n < settings.n_random_inits; ++n) {
-        REQUIRE_NOTHROW(candidate->randomInit(activityMode::ALLPARAMETERS));
+        REQUIRE_NOTHROW(candidate->randomInit(ActivityMode::ALL));
         checkInsideBounds<double>(*candidate, "double");
         checkInsideBounds<float>(*candidate, "float");
         checkInsideBounds<std::int32_t>(*candidate, "std::int32_t");

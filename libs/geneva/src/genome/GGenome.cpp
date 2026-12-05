@@ -121,7 +121,7 @@ void GGenome::setGenome(GenomeData const &g) {
  * @param am The activity mode that selects which parameters are initialized
  * @return true if at least one parameter value was modified, false otherwise
  */
-bool GGenome::randomInit_(activityMode const &am) {
+bool GGenome::randomInit_(ActivityMode am) {
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this initialization.
     const auto lease = Gem::Hap::randomLeasePool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
@@ -156,7 +156,7 @@ template <typename T>
 bool GGenome::randomInitFP(
     std::vector<T> &store,
     ChannelLayout<T> const &ch,
-    activityMode const &am,
+    ActivityMode am,
     Gem::Hap::GRandomBase &gr
 ) {
     bool modified = false;
@@ -186,13 +186,13 @@ bool GGenome::randomInitFP(
 
 /******************************************************************************/
 /**
- * @brief Randomly (re-)initializes the active entries of the int32 value channel, each from the closed
- * range of its init perimeter.
+ * @brief Randomly (re-)initializes the active entries of the int32 value channel, each from its init
+ * range (closed).
  * @param am The activity mode that selects which entries are initialized
  * @param gr The leased random proxy to draw from
  * @return true if at least one entry was modified, false otherwise
  */
-bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
+bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
     bool modified = false;
     std::uniform_int_distribution<std::int32_t> dist;
     const ChannelLayout<std::int32_t> &ch = layout_->i;
@@ -201,7 +201,7 @@ bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
             continue;
         }
         // The region of the random start, as for the floating-point channels: the bounds of a bounded
-        // parameter unless its perimeter was narrowed, the init range of one without bounds
+        // parameter unless initRange() narrowed it, the init range of one without bounds
         std::int32_t lo = ch.init_lower[k];
         std::int32_t hi = ch.init_upper[k];
         if(hi < lo) {
@@ -220,7 +220,7 @@ bool GGenome::randomInitInt(activityMode const &am, Gem::Hap::GRandomBase &gr) {
  * @param gr The leased random proxy to draw from
  * @return true if at least one entry was modified, false otherwise
  */
-bool GGenome::randomInitBool(activityMode const &am, Gem::Hap::GRandomBase &gr) {
+bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
     bool modified = false;
     std::bernoulli_distribution dist(0.5);
     const ChannelLayout<bool> &ch = layout_->b;
@@ -346,7 +346,7 @@ void GGenome::cannibalize(GGenome &cp_base) {
     cp.iv_.clear();
     cp.bv_.clear();
 
-    this->setFitness_(cp.raw_fitness_vec());
+    this->setFitness_(cp.rawFitnesses());
 }
 
 /******************************************************************************/
@@ -404,9 +404,9 @@ boost::json::object GGenome::toJSON() const {
     Json::array results;
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         const double raw_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->raw_fitness(i);
+            (dirty_flag || has_errors) ? this->getWorstCase() : this->rawFitness(i);
         const double transformed_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformed_fitness(i);
+            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformedFitness(i);
         Json::object result;
         result["result"] = transformed_fitness;
         result["rawResult"] = raw_fitness;
@@ -423,7 +423,7 @@ boost::json::object GGenome::toJSON() const {
  * @return Whether the genome was changed (always true)
  */
 bool GGenome::modifyForTest() {
-    this->randomInit(activityMode::ALLPARAMETERS);
+    this->randomInit(ActivityMode::ALL);
 
     // Guarantee an observable change to a compared member even for individuals with no randomisable
     // parameters (e.g. GDelayIndividual), so the clone-independence / serialize-round-trip tests remain
@@ -693,7 +693,8 @@ void GGenome::runEvaluation_(
     evaluation_function *evaluation
 ) {
     // Find out whether this is a valid solution (must be called first, to fill validity_level_).
-    if(this->fulfillsConstraints(validity_level_) ||
+    validity_level_ = this->checkConstraints();
+    if(this->isFeasible() ||
        evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
@@ -755,7 +756,8 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         this->numberOfResults()
     );
 
-    if(this->fulfillsConstraints(validity_level_) ||
+    validity_level_ = this->checkConstraints();
+    if(this->isFeasible() ||
        evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
         std::vector<individual_processing_result> processing_results(
             f_cnt.size(),
@@ -823,16 +825,6 @@ void GGenome::setResult(const std::size_t id, const double value) {
 
 /******************************************************************************/
 /**
- * @brief Retrieve the (raw, transformed) fitness tuple at a given evaluation position.
- * @param id The evaluation position (fitness criterion index); defaults to 0
- * @return A (raw, transformed) fitness tuple at the requested position
- */
-std::tuple<double, double> GGenome::getFitnessTuple(const std::uint32_t id) const {
-    return std::make_tuple<double, double>(this->raw_fitness(id), this->transformed_fitness(id));
-}
-
-/******************************************************************************/
-/**
  * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
  * @param boundaries One boundary value per fitness criterion
  * @return true if every raw fitness is at least as good as its boundary, false otherwise
@@ -849,14 +841,14 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
 
     if(maxMode::MAXIMIZE == this->settings().max_mode) {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->raw_fitness(i) < boundaries.at(i)) {
+            if(this->rawFitness(i) < boundaries.at(i)) {
                 return false;
             }
         }
     }
     else {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
-            if(this->raw_fitness(i) > boundaries.at(i)) {
+            if(this->rawFitness(i) > boundaries.at(i)) {
                 return false;
             }
         }
@@ -867,8 +859,8 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) {
 
 /******************************************************************************/
 /**
- * @brief Checks whether this candidate is a valid solution (meant for processed candidates).
- * @return true if the validity level is <= 1 (all constraints fulfilled)
+ * @brief Checks whether this candidate is processed and feasible.
+ * @return true if the validity level stored by the evaluation is <= 1 (all constraints fulfilled)
  */
 bool GGenome::isValid() const {
     checkThat(
@@ -881,11 +873,12 @@ bool GGenome::isValid() const {
 
 /******************************************************************************/
 /**
- * @brief Randomly initializes the parameters (marking the item for reprocessing on change).
- * @param am The activity mode selecting which parameters are (re-)initialized
- * @return true if at least one parameter was changed
+ * @brief Draws new values for the parameters @p am selects, each inside its init range (marking the item
+ * for reprocessing on change).
+ * @param am The activity mode selecting the parameters to draw (default: all of them)
+ * @return Whether a value was drawn (false for a genome without such parameters)
  */
-bool GGenome::randomInit(activityMode const &am) {
+bool GGenome::randomInit(ActivityMode am) {
     bool const modifications_made = this->randomInit_(am);
     if(modifications_made) {
         this->mark_as_due_for_processing();
@@ -898,9 +891,9 @@ bool GGenome::randomInit(activityMode const &am) {
  * @brief Returns all raw fitness results in a std::vector.
  * @return A vector of all stored raw fitness results
  */
-std::vector<double> GGenome::raw_fitness_vec_() const {
+std::vector<double> GGenome::rawFitnesses_() const {
     return std::views::iota(std::size_t{0}, this->numberOfResults()) |
-           std::views::transform([this](std::size_t const i) { return this->raw_fitness(i); }) |
+           std::views::transform([this](std::size_t const i) { return this->rawFitness(i); }) |
            std::ranges::to<std::vector<double>>();
 }
 
@@ -909,10 +902,10 @@ std::vector<double> GGenome::raw_fitness_vec_() const {
  * @brief Returns all transformed fitness results in a std::vector.
  * @return A vector of all stored transformed fitness results
  */
-std::vector<double> GGenome::transformed_fitness_vec_() const {
+std::vector<double> GGenome::transformedFitnesses_() const {
     return std::views::iota(std::size_t{0}, this->numberOfResults()) |
            std::views::transform([this](std::size_t const i) {
-               return this->transformed_fitness(i);
+               return this->transformedFitness(i);
            }) |
            std::ranges::to<std::vector<double>>();
 }
@@ -937,7 +930,7 @@ void GGenome::setAllFitnessTo(const double raw_value, const double transformed_v
 double GGenome::sumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += this->transformed_fitness(id);
+        result += this->transformedFitness(id);
     }
     return result;
 }
@@ -949,7 +942,7 @@ double GGenome::sumCombiner() const {
 double GGenome::fabsSumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += std::abs(this->transformed_fitness(id));
+        result += std::abs(this->transformedFitness(id));
     }
     return result;
 }
@@ -961,7 +954,7 @@ double GGenome::fabsSumCombiner() const {
 double GGenome::squaredSumCombiner() const {
     double result = 0.;
     for(std::size_t id = 0; id < this->numberOfResults(); id++) {
-        result += Gem::Common::gsquared(this->transformed_fitness(id));
+        result += Gem::Common::gsquared(this->transformedFitness(id));
     }
     return sqrt(result);
 }
@@ -985,7 +978,7 @@ double GGenome::weighedSquaredSumCombiner(std::vector<double> const &weights) co
     double result = 0.;
     for(auto const &[id, weight] : weights | std::views::enumerate) {
         result +=
-            Gem::Common::gsquared(weight * this->transformed_fitness(static_cast<std::size_t>(id)));
+            Gem::Common::gsquared(weight * this->transformedFitness(static_cast<std::size_t>(id)));
     }
     return sqrt(result);
 }
@@ -1032,7 +1025,7 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     // (taken by the base above) and the feasibility (validity) level. Everything else the server already
     // holds correctly and keeps: the genome and OA scratch (kept by not re-copying them), and the config
     // veto flags / assigned iteration (unchanged by processing, so identical on both sides).
-    this->setValidityLevel(p_load->getValidityLevel());
+    this->setValidityLevel(p_load->validityLevel());
 }
 
 /******************************************************************************/

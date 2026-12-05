@@ -110,7 +110,7 @@ std::string GStarterIndividual::print() {
            << (target_function_ == TargetFunction::PARABOLA ? " PARABOLA"
                                                            : " NOISY PARABOLA")
            << '\n'
-           << "and raw fitness " << this->raw_fitness(0)
+           << "and raw fitness " << this->rawFitness(0)
            << " has the following parameter values:" << '\n';
 
     for(auto const& [i, x] : std::views::enumerate(par_vec)) {

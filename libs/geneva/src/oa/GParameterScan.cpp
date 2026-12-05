@@ -282,7 +282,7 @@ void GParameterScan::resetToOptimizationStart_() {
  *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
-std::tuple<double, double> GParameterScan::cycleLogic_() {
+Fitness GParameterScan::cycleLogic_() {
     // Apply all necessary modifications to individuals
     if(0 == simple_scan_items_) { // We have been asked to deal with specific parameters
         updateSelectedParameters();
@@ -387,29 +387,23 @@ void GParameterScan::updateSelectedParameters() {
             // parameter is half-open [lower, upper) -- so a grid endpoint sitting exactly on a parameter's
             // upper bound is not a representable value and an external write would (correctly) reject it.
             // Snap such an endpoint to the largest representable value just inside the bound, so a "scan up
-            // to the boundary" samples the boundary instead of throwing. Unbounded parameters report
-            // ±max() bounds, so they are left untouched.
-            const auto snap_half_open = [](auto &data, const auto &l, const auto &u) {
+            // to the boundary" samples the boundary instead of throwing. Unbounded parameters have no
+            // bounds, so they are left untouched.
+            const auto snap_half_open = [](auto &data, const auto &bounds) {
                 for(std::size_t k = 0; k < data.size(); ++k) {
-                    if(data[k] >= u[k]) {
-                        data[k] = std::nextafter(u[k], l[k]);
+                    if(bounds[k] && data[k] >= bounds[k]->upper) {
+                        data[k] = std::nextafter(bounds[k]->upper, bounds[k]->lower);
                     }
                 }
             };
-            std::vector<double> d_lo;
-            std::vector<double> d_hi;
-            ind.boundaries<double>(d_lo, d_hi);
-            snap_half_open(d_data, d_lo, d_hi);
-            std::vector<float> f_lo;
-            std::vector<float> f_hi;
-            ind.boundaries<float>(f_lo, f_hi);
-            snap_half_open(f_data, f_lo, f_hi);
+            snap_half_open(d_data, ind.bounds<double>());
+            snap_half_open(f_data, ind.bounds<float>());
 
             // Copy the data back into the individual
-            ind.assignValueVector<bool>(b_data);
-            ind.assignValueVector<std::int32_t>(i_data);
-            ind.assignValueVector<float>(f_data);
-            ind.assignValueVector<double>(d_data);
+            ind.setParameterValues<bool>(b_data);
+            ind.setParameterValues<std::int32_t>(i_data);
+            ind.setParameterValues<float>(f_data);
+            ind.setParameterValues<double>(d_data);
         }
 
         // We were successful
@@ -454,7 +448,7 @@ void GParameterScan::randomInitPopulation() {
 
     while(true) {
         // Randomly (re-)initialize the current individual, which marks it due for evaluation.
-        population().at(ind_pos)->randomInit(activityMode::ACTIVEONLY);
+        population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
 
         // Count this initialized work item.
         ++scans_performed_;

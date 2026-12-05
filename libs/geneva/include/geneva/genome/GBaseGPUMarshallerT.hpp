@@ -279,7 +279,7 @@ private:
                            << GEM_ERROR;
             }
             // The consumer checked the uniform dimension before the pre-processors ran; a
-            // pre-processor that changed it would make copyParameterValuesTo() write past the item's row.
+            // pre-processor that changed it would not fit the item's row.
             if(const std::size_t item_dim = this->itemDimension(items[i]); item_dim != dim) {
                 throw Gem::Common::gem_exception(
                     Gem::Common::g_error_streamer()
@@ -291,7 +291,7 @@ private:
             }
             // copyParameterValuesTo() writes the external (range-folded) values of the scalar_type
             // channel straight into the item's row -- no per-item temporary.
-            flat->copyParameterValuesTo(params_out + i * dim);
+            flat->copyParameterValuesTo(std::span<scalar_type>(params_out + (i * dim), dim));
         }
     }
 

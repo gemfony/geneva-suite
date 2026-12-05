@@ -256,7 +256,7 @@ using Gem::Common::operator>>;
 /**
  * @brief Selects the flat-genome structure a GFunctionIndividual is built with, along two orthogonal
  * axes: whether the parameters are bounded (folded into [min_var, max_var]) or unbounded (that range is
- * only the initialisation perimeter), and whether they share one adaptor group (one common sigma) or get
+ * only the init range), and whether they share one adaptor group (one common sigma) or get
  * one group each (a per-parameter sigma).
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)

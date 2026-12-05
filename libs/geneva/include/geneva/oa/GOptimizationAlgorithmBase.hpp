@@ -716,11 +716,11 @@ public:
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
      */
-    std::tuple<double, double> getBestKnownPrimaryFitness() const;
+    Fitness getBestKnownPrimaryFitness() const;
     /**
      * @brief Retrieves the best value found in the current iteration.
      */
-    std::tuple<double, double> getBestCurrentPrimaryFitness() const;
+    Fitness getBestCurrentPrimaryFitness() const;
 
     /******************************************************************************/
     /**
@@ -1064,7 +1064,7 @@ private:
      * @brief The actual business logic to be performed during each iteration.
      * @return A tuple holding the best achieved fitness (raw, transformed) of this iteration
      */
-    virtual std::tuple<double, double> cycleLogic_() = 0;
+    virtual Fitness cycleLogic_() = 0;
 
     /**
      * @brief Retrieve the current iteration of the optimization run.
@@ -1173,7 +1173,7 @@ private:
     /**
      * @brief Update the stall counter.
      */
-    void updateStallCounter(const std::tuple<double, double> &best_eval);
+    void updateStallCounter(const Fitness &best_eval);
 
     /**
      * @brief This function returns true once a given time has passed.
@@ -1318,12 +1318,8 @@ private:
      * by its run (see defaultPopulationSize_())
      */
     std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
-    std::tuple<double, double> best_known_primary_fitness_ =
-        std::tuple<double, double>(0., 0.); ///< Records the best primary fitness found so far
-    std::tuple<double, double> best_current_primary_fitness_ = std::tuple<double, double>(
-        0.,
-        0.
-    ); ///< Records the best fitness found in the current iteration
+    Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
+    Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 
     std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
 

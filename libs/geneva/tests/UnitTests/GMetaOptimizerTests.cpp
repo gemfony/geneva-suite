@@ -188,7 +188,7 @@ public:
     static constexpr std::string_view oa_algorithm_name = "An EA that stops before it evaluates";
 
 protected:
-    std::tuple<double, double> cycleLogic_() override {
+    Fitness cycleLogic_() override {
         Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
         double const worst = this->population().at(0)->getWorstCase();
         return {worst, worst};
@@ -216,7 +216,7 @@ TEST_CASE("Meta-optimizer: the sub-EA stops as its configuration file says", "[g
         R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
     );
     umbrella->process();
-    CHECK(umbrella->raw_fitness(0) == 21.);
+    CHECK(umbrella->rawFitness(0) == 21.);
 }
 
 /******************************************************************************/
@@ -360,7 +360,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
         CHECK(ind->is_processed());
         CHECK(not ind->has_errors());
     }
-    CHECK(populationOf(*meta).at(0)->getFitnessTuple() == meta->getBestKnownPrimaryFitness());
+    CHECK(populationOf(*meta).at(0)->fitness() == meta->getBestKnownPrimaryFitness());
 }
 
 /******************************************************************************/
@@ -517,7 +517,7 @@ TEST_CASE(
     // over ordered by fitness, so these stand first.
     std::vector<double> fitness;
     for(auto const &ind : *meta) {
-        fitness.push_back(ind->raw_fitness(0));
+        fitness.push_back(ind->rawFitness(0));
     }
     CHECK(fitness == std::vector<double>{2., 2., 4., 4.});
 }
@@ -582,12 +582,12 @@ TEST_CASE(
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
 
     // The genome holds -3.30 .. -1.30, two decades of equal width; the run sees the value itself
-    std::vector<double> lower;
-    std::vector<double> upper;
-    umbrella->boundaries<double>(lower, upper);
-    REQUIRE(lower.size() == 1);
-    CHECK(std::abs(lower[0] - std::log10(0.0005)) < 1e-12);
-    CHECK(std::abs(upper[0] - std::log10(0.05)) < 1e-12);
+    auto const bounds = umbrella->bounds<double>();
+    REQUIRE(bounds.size() == 1);
+    REQUIRE(bounds[0].has_value());
+    auto const b = bounds[0].value_or(Genome::Bounds<double>{});
+    CHECK(std::abs(b.lower - std::log10(0.0005)) < 1e-12);
+    CHECK(std::abs(b.upper - std::log10(0.05)) < 1e-12);
     CHECK(std::abs(umbrella->parameterValues<double>().at(0) - std::log10(0.005)) < 1e-12);
     REQUIRE(umbrella->knobs().size() == 1);
     CHECK(std::abs(umbrella->knobs()[0].second - 0.005) < 1e-12);

@@ -179,20 +179,20 @@ Genome::GenomeData GImageIndividual::buildGenome(const Config &c) {
         );
         main_gauss(ca);
         if(not c.mutate_alpha_channel) {
-            ca.adaptionMode(adaptionMode::NEVER);
+            ca.fixed();
         }
     }
 
     //---------------------------------------------------------------------------
     // Add the three background colours (the last three values of the genome). A negative bg* means
     // random init; otherwise it seeds the value. When background colours are not adapted, the groups
-    // are inactive (NEVER) and keep their seed across the whole population (randomInit skips them).
+    // are fixed and keep their seed across the whole population (randomInit skips them).
     auto const add_bg = [&](double bg_val) {
         const auto init = static_cast<gimage_fp_t>(bg_val >= 0. ? bg_val : 0.);
         auto h = add_param(init, static_cast<gimage_fp_t>(0), static_cast<gimage_fp_t>(1));
         main_gauss(h);
         if(not c.change_bg_color) {
-            h.adaptionMode(adaptionMode::NEVER);
+            h.fixed();
         }
     };
     add_bg(c.bg_red);
@@ -220,17 +220,17 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
     ind.mutate_alpha_channel_ = c.mutate_alpha_channel;
     ind.change_bg_color_ = c.change_bg_color;
 
-    ind.randomInit(activityMode::ACTIVEONLY);
+    ind.randomInit(ActivityMode::ADAPTED);
 
     // Among the active values a triangle has 9, or 10 when its alpha is mutated (buildGenome()); the
     // radius is the third of them.
     if(c.start_size >= 0.) {
         const std::size_t stride = c.mutate_alpha_channel ? 10 : 9;
-        auto values = ind.parameterValues<gimage_fp_t>(activityMode::ACTIVEONLY);
+        auto values = ind.parameterValues<gimage_fp_t>(ActivityMode::ADAPTED);
         for(std::size_t t_cnt = 0; t_cnt < c.n_triangles; t_cnt++) {
             values.at(t_cnt * stride + 2) = static_cast<gimage_fp_t>(c.start_size);
         }
-        ind.assignValueVector(values, activityMode::ACTIVEONLY);
+        ind.setParameterValues<gimage_fp_t>(values, ActivityMode::ADAPTED);
     }
 }
 

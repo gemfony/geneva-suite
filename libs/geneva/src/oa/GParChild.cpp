@@ -627,7 +627,7 @@ void GParChild::markChildren() {
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 //! [algo-ea:cycle-logic]
-std::tuple<double, double> GParChild::cycleLogic_() {
+Fitness GParChild::cycleLogic_() {
     // After the first iteration, check whether the population needs to grow
     if(GOptimizationAlgorithmBase::afterFirstIteration()) {
         performScheduledPopulationGrowth();
@@ -651,7 +651,7 @@ std::tuple<double, double> GParChild::cycleLogic_() {
     );
 
     // Return the primary fitness of the best individual in the collection
-    return population().at(0)->getFitnessTuple();
+    return population().at(0)->fitness();
 }
 //! [algo-ea:cycle-logic]
 

@@ -35,24 +35,35 @@ namespace Gem::Geneva::Interface {
 
 /******************************************************************************/
 /**
- * @brief Retrieves the stored raw fitness with a given id
+ * @brief The stored raw and transformed fitness of an evaluation criterion
  *
- * @param pos The position / id of the raw fitness to be retrieved
- * @return The stored raw fitness at the requested position
+ * @param criterion The index of the criterion (0: the main criterion)
+ * @return The fitness of the criterion
  */
-double GRateableI::raw_fitness(std::size_t pos) const {
-    return raw_fitness_(pos);
+Fitness GRateableI::fitness(std::size_t criterion) const {
+    return {.raw = rawFitness_(criterion), .transformed = transformedFitness_(criterion)};
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves the stored transformed fitness with a given id
+ * @brief The stored raw fitness of an evaluation criterion
  *
- * @param pos The position / id of the transformed fitness to be retrieved
- * @return The stored transformed fitness at the requested position
+ * @param criterion The index of the criterion (0: the main criterion)
+ * @return The stored raw fitness of the criterion
  */
-double GRateableI::transformed_fitness(std::size_t pos) const {
-    return transformed_fitness_(pos);
+double GRateableI::rawFitness(std::size_t criterion) const {
+    return rawFitness_(criterion);
+}
+
+/******************************************************************************/
+/**
+ * @brief The stored transformed fitness of an evaluation criterion
+ *
+ * @param criterion The index of the criterion (0: the main criterion)
+ * @return The stored transformed fitness of the criterion
+ */
+double GRateableI::transformedFitness(std::size_t criterion) const {
+    return transformedFitness_(criterion);
 }
 
 /******************************************************************************/
@@ -61,8 +72,8 @@ double GRateableI::transformed_fitness(std::size_t pos) const {
  *
  * @return A std::vector holding all stored raw fitness results
  */
-std::vector<double> GRateableI::raw_fitness_vec() const {
-    return raw_fitness_vec_();
+std::vector<double> GRateableI::rawFitnesses() const {
+    return rawFitnesses_();
 }
 
 /******************************************************************************/
@@ -71,8 +82,8 @@ std::vector<double> GRateableI::raw_fitness_vec() const {
  *
  * @return A std::vector holding all stored transformed fitness results
  */
-std::vector<double> GRateableI::transformed_fitness_vec() const {
-    return transformed_fitness_vec_();
+std::vector<double> GRateableI::transformedFitnesses() const {
+    return transformedFitnesses_();
 }
 
 /******************************************************************************/

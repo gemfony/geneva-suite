@@ -316,7 +316,6 @@ inline std::size_t adaptIndividual(
     std::size_t n_adaption_attempts = 0;
     std::size_t n_adaptions = 0;
     std::size_t n_invalid_adaptions = 0;
-    double validity = 0;
 
     while(true) {
         // Make sure at least one modification is performed.
@@ -330,7 +329,7 @@ inline std::size_t adaptIndividual(
             }
         }
 
-        if(ind.fulfillsConstraints(validity) || ++n_invalid_adaptions > max_retries) {
+        if(ind.checkConstraints() <= 1. || ++n_invalid_adaptions > max_retries) {
             break;
         }
     }

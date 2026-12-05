@@ -250,14 +250,13 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
     const auto m = population().at(0)->settings().max_mode;
 
     // Update personal best only when the current position is better than the stored best. By design
-    // this swarm is single-objective: it compares on transformed_fitness(0) (the master criterion).
+    // this swarm is single-objective: it compares on transformedFitness(0) (the master criterion).
     // init() warns once if the individuals expose multiple criteria; the others are not considered here.
     if(isStrictlyBetter(
-           ind_ptr->transformed_fitness(0),
-           std::get<G_TRANSFORMED_FITNESS>(
-               ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                   .getPersonalBestQuality()
-           ),
+           ind_ptr->transformedFitness(0),
+           ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+               .getPersonalBestQuality()
+               .transformed,
            m
        )) {
         ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>().registerPersonalBest(
@@ -288,7 +287,7 @@ void GSwarmAlgorithm::init() {
 
     // The number of active floating point parameters fixes the per-particle velocity block size; the
     // swarm works in the normalized internal coordinate and needs no per-parameter bounds.
-    n_fp_parms_ = population().at(0)->countFPParameters(activityMode::ACTIVEONLY);
+    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     // The maximum velocity is a single dimensionless fraction of the normalized unit interval (the same
     // for every parameter), used to stabilize the velocities (pruneVelocity); positions are contained by
@@ -310,7 +309,7 @@ void GSwarmAlgorithm::init() {
     n_neighborhood_members_cnt_.resize(settings_.n_neighborhoods, settings_.n_neighborhood_members);
 
     // This swarm is a SINGLE-objective optimizer: personal-, neighborhood- and global-best are all
-    // compared on transformed_fitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
+    // compared on transformedFitness(0) (the master criterion). Multi-objective PSO (Pareto archive /
     // dominance) is not implemented. If the individuals expose more than one fitness criterion, only the
     // first is optimized and the others are silently ignored -- warn once so this is not mistaken for a
     // multi-objective run.
@@ -320,7 +319,7 @@ void GSwarmAlgorithm::init() {
             GEM_LOGGER
                 << "The individuals expose more than one fitness criterion, but the swarm" << '\n'
                 << "algorithm is single-objective: it optimizes only the first criterion" << '\n'
-                << "(transformed_fitness(0)) and ignores the rest. Multi-objective PSO is not"
+                << "(transformedFitness(0)) and ignores the rest. Multi-objective PSO is not"
                 << '\n'
                 << "implemented. Use an evolutionary algorithm in a PARETO sorting mode for true"
                 << '\n'
@@ -362,8 +361,8 @@ std::shared_ptr<GPersonalityTraits> GSwarmAlgorithm::getPersonalityTraits_() con
  * @return A tuple holding the best raw and transformed fitness values achieved in this iteration
  */
 //! [swarm-cycle]
-std::tuple<double, double> GSwarmAlgorithm::cycleLogic_() {
-    std::tuple<double, double> best_individual_fitness;
+Fitness GSwarmAlgorithm::cycleLogic_() {
+    Fitness best_individual_fitness;
 
     // First update the positions and neighborhood ids
     updatePositions();
@@ -461,7 +460,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                     );
 
                     // Randomly initialize the item and prevent position updates
-                    (*(population().begin() + first_ni_pos))->randomInit(activityMode::ACTIVEONLY);
+                    (*(population().begin() + first_ni_pos))->randomInit(ActivityMode::ADAPTED);
                     (*(population().begin() + first_ni_pos))
                         ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                         .setNoPositionUpdate();
@@ -642,10 +641,10 @@ void GSwarmAlgorithm::updateIndividualPositions(
 
     // Extract the vectors for the individual, the personal, neighborhood and global bests,
     // as well as the velocity
-    auto ind_vec = ind->internalFPValues(activityMode::ACTIVEONLY);
-    auto personal_best_vec = personal_best->internalFPValues(activityMode::ACTIVEONLY);
-    auto nbh_best_vec = neighborhood_best->internalFPValues(activityMode::ACTIVEONLY);
-    auto glb_best_vec = global_best->internalFPValues(activityMode::ACTIVEONLY);
+    auto ind_vec = ind->internalFpValues(ActivityMode::ADAPTED);
+    auto personal_best_vec = personal_best->internalFpValues(ActivityMode::ADAPTED);
+    auto nbh_best_vec = neighborhood_best->internalFpValues(ActivityMode::ADAPTED);
+    auto glb_best_vec = global_best->internalFpValues(ActivityMode::ADAPTED);
     std::vector<double> vel_vec(velocity.begin(), velocity.end());
 
     // Subtract the individual vector from the personal, neighborhood and global bests
@@ -739,7 +738,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     std::ranges::copy(vel_vec, velocity.begin());
 
     // Update the candidate solution
-    ind->assignFPValueVectorInternal(ind_vec, activityMode::ACTIVEONLY);
+    ind->setInternalFpValues(ind_vec, ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/
@@ -832,7 +831,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
  *
  * @return A tuple holding the best raw and transformed fitness values found
  */
-std::tuple<double, double> GSwarmAlgorithm::findBests() {
+Fitness GSwarmAlgorithm::findBests() {
     // We assume that the maxMode is the same for all individuals
     auto const mode = population().at(0)->settings().max_mode;
 
@@ -915,8 +914,8 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
         }
         else {
             if(isStrictlyBetter(
-                   (*(population().begin() + first_counter))->transformed_fitness(0),
-                   neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
+                   (*(population().begin() + first_counter))->transformedFitness(0),
+                   neighborhood_bests_cnt_.at(n)->transformedFitness(0),
                    mode
                )) {
                 neighborhood_bests_cnt_.at(n)->load((*(population().begin() + first_counter)));
@@ -937,18 +936,20 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
  */
 void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
     std::size_t best_local_id = 0;
-    std::tuple<double, double> best_local_fitness =
-        std::make_tuple(population().at(0)->getWorstCase(), population().at(0)->getWorstCase());
+    Fitness best_local_fitness{
+        .raw = population().at(0)->getWorstCase(),
+        .transformed = population().at(0)->getWorstCase()
+    };
 
     // Identify the best individuals among all neighborhood bests
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         if(isStrictlyBetter(
-               neighborhood_bests_cnt_.at(n)->transformed_fitness(0),
-               std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
+               neighborhood_bests_cnt_.at(n)->transformedFitness(0),
+               best_local_fitness.transformed,
                mode
            )) {
             best_local_id = n;
-            best_local_fitness = neighborhood_bests_cnt_.at(n)->getFitnessTuple();
+            best_local_fitness = neighborhood_bests_cnt_.at(n)->fitness();
         }
     }
 
@@ -959,8 +960,8 @@ void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
     }
     else {
         if(isStrictlyBetter(
-               std::get<G_TRANSFORMED_FITNESS>(best_local_fitness),
-               global_best_ptr_->transformed_fitness(0),
+               best_local_fitness.transformed,
+               global_best_ptr_->transformedFitness(0),
                mode
            )) {
             global_best_ptr_->load(neighborhood_bests_cnt_.at(best_local_id));
@@ -1013,7 +1014,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
             for(std::size_t k = current_size; k < default_pop_size; k++) {
                 this->push_back((*(population().begin() + (k % current_size)))->clone());
                 if(settings_.random_fill_up) {
-                    population().back()->randomInit(activityMode::ACTIVEONLY);
+                    population().back()->randomInit(ActivityMode::ADAPTED);
                 }
             }
         }
@@ -1078,7 +1079,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
             if(settings_.random_fill_up) {
                 checkThat(nullptr != *(population().begin() + n + 1), "Found empty position ", n);
 
-                (*(population().begin() + n + 1))->randomInit(activityMode::ACTIVEONLY);
+                (*(population().begin() + n + 1))->randomInit(ActivityMode::ADAPTED);
             }
         }
 

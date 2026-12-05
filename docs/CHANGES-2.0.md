@@ -186,12 +186,12 @@ the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes
   is renamed, and the readers return their values. *Migration:* `streamline<T>(vec, am)`
   becomes `vec = parameterValues<T>(am)`;
 `streamlineInto(dst, am)` becomes
-  `copyParameterValuesTo(dst, am)` (the same count returned);
+  `copyParameterValuesTo(std::span(dst, n), am)` (the same count returned; a span too short is refused);
 `streamlineFP(vec, am)` becomes
   `vec = fpParameterValues(am)`; `streamlineFPInternal(vec, am)` becomes
-  `vec = internalFPValues(am)`, or one of the spans `internalDoubleValues()` /
+  `vec = internalFpValues(am)`, or one of the spans `internalDoubleValues()` /
   `internalFloatValues()` where neither activity filtering nor the float channel matters. The
-  writers (`assignValueVector`, `assignFPValueVector`, ...) keep their names. The private
+  writers are renamed too (the table "Reading and writing a genome" in section 7). The private
   virtual channel functions behind them (`streamline_`, `assignValueVector_`,
   `countParameters*_`, `boundaries_`, `getVarVal_*_`, `streamlineInternal_`,
   `assignValueVectorInternal_`) are gone: the public templates choose the channel at compile
@@ -1127,8 +1127,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     inverted range of doubles was refused later, by `setGenome()`; equal ends stay a parameter
     fixed at that value);
   - `.separateGroups()` is called before further parameters of the same type are added;
-  - `.perimeter(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
-    without bounds it is refused: `addDouble(x).perimeter(lo, hi)` is written
+  - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
+    without bounds it is refused: `addDouble(x).initRange(lo, hi)` is written
     `addDouble(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
 
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
@@ -2000,6 +2000,30 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
     functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
     `Detail::GGenome` (the same type).
+- **Reading and writing a genome: one name per thing** (source-breaking):
+
+  | Before | Now |
+  |---|---|
+  | `activityMode::ALLPARAMETERS` / `ACTIVEONLY` / `INACTIVEONLY` / `DEFAULTACTIVITYMODE` | `ActivityMode::ALL` / `ADAPTED` / `FIXED` (the default `ALL`; passed by value) |
+  | builder `.adaptionMode(adaptionMode::NEVER)` | `.fixed()` (`.adaptionMode()` stays on the adaption configuration) |
+  | builder `.perimeter(lo, hi)` | `.initRange(lo, hi)` |
+  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit()` |
+  | `parameters<T, N>()` | `parameterValues<T, N>()` (throws a `gem_exception` naming N and the size on a mismatch) |
+  | `assignValueVector<T>(vec)` | `setParameterValues<T>(values)` (a `std::span`; for bool the `std::vector<bool>`) |
+  | `assignFPValueVector(vec)` / `assignFPValueVectorInternal(vec)` | `setFpParameterValues(values)` / `setInternalFpValues(values)` |
+  | `internalFPValues()` / `countFPParameters()` | `internalFpValues()` / `countFpParameters()` |
+  | `boundaries<T>(lower, upper)` / `boundariesFP(lower, upper)` | `bounds<T>()` / `fpBounds()`: one `std::optional<Genome::Bounds<T>>` per parameter, empty for one without bounds (no more type limits for it); none for bool |
+  | `copyParameterValuesTo(ptr)` | `copyParameterValuesTo(std::span(ptr, n))`, refused when too short |
+  | -- | `parameterValues<T>("label")`: the values of the parameters of a label |
+  | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
+  | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
+  | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | they return `Fitness` |
+  | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `validityLevel()` (what the last evaluation stored) |
+  | `fulfillsConstraints(double &level)` | `double checkConstraints()` (the level of the current values, not stored; feasible when <= 1) |
+  | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
+
+  A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
+  lower end (behaviour change: an individual given as a seed no longer sits in a corner).
   - The handles are made only by what hands them out: the constructors of `Genome::ParamHandle`
     (the add calls of `GGenomeBuilder`), `OA::GroupConfigHandle` and `OA::GLabelConfigHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not

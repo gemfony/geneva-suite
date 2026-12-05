@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
 
              // The evaluation policy of this example's configuration (USESIGMOID) makes an invalid
              // individual worse than every valid one, so the best one found fulfils the constraints.
-             if(p->isInValid()) {
+             if(not p->isValid()) {
                  std::cerr << "The best result found violates the constraints\n";
                  return 1;
              }
