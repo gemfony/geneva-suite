@@ -92,7 +92,7 @@ public:
         double max = 10.;        ///< the upper boundary of each parameter
 
         /** @brief The keys of this problem's configuration file, each bound to its member. */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),

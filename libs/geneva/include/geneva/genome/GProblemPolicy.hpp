@@ -79,7 +79,7 @@ struct GGenomeSettings {
      * @brief The description of the settings (the keys of the configuration file)
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GGenomeSettings;
         using Gem::Common::setting;
         return std::make_tuple(

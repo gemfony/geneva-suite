@@ -66,7 +66,7 @@ struct GStdThreadConsumerConfig {
      * members' unless an entry names its own (common/GSettings.hpp)
      * @return The description
      */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         using config_type = GStdThreadConsumerConfig;
         return std::make_tuple(

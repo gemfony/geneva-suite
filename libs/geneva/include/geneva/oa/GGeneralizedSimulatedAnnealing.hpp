@@ -91,11 +91,11 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GGeneralizedSimulatedAnnealingSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 setting("n_chains", &S::n_chains, "The number of independent Markov chains"),
                 setting(

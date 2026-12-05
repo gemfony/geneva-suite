@@ -374,11 +374,11 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
   ignores the key; `--update_configs` drops stale keys as before.
 - **A settings struct states each key once** (`common/GSettings.hpp`; a breaking change for problem
-  authors): a struct's `static auto settings()` returns its entries (`setting(key, &S::member,
+  authors): a struct's `static auto keys()` returns its entries (`setting(key, &S::member,
   comment)`, `settingPair()` for two members under one group key), and `registerFileSettings()`,
   `registerCLSettings()` (with a prefix per instance), `mergeGivenSettings()`, `readSettings()` and
   `writeSettings()` follow from it; its optional `check()` refuses values that do not fit and never
-  corrects them. An individual's `Config::settings()` replaces `describeConfig()`, and
+  corrects them. An individual's `Config::keys()` replaces `describeConfig()`, and
   `readSettings<X::Config>(path)` the `readConfig()` of GFunctionIndividual and GDelayIndividual; every
   courtier configuration struct describes its keys, and the consumers' durations are
   `std::chrono::seconds`. The parser reads `std::chrono` durations (the count of their unit, as before),
@@ -2079,6 +2079,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GFactoryT::operator()()` | `get()` (one way to produce) |
   | `GFactoryT::getConfigFileName()` / `getConfigFilePath()`, `setConfigFile(std::string)` | `configFile()` (a `const std::filesystem::path &`), `setConfigFile(std::filesystem::path)` |
   | the factory hook `postProcess_(std::unique_ptr<prod_type> &)` | `configureProduct_(...)`, apart from the post-processor that runs after an evaluation (`registerPostProcessor()`); `GGenomeFactory`'s `pre_processor_` / `post_processor_` are private |
+  | a settings struct's `static auto settings()` (its description; `settings()` of an algorithm or an individual is the values) | `static auto keys()` |
+  | `GSettingT::registerFile()` / `registerCL()` / `merge()` / `serialize()`, `isEssential()` | private (the functions of `GSettings.hpp` reach them); `isSecondary()` |
 
 ## 8. Checkpointing
 

@@ -102,7 +102,7 @@ class GAdaptionConfig;
 /**
  * @brief The settings every optimization algorithm has: its halt criteria, its checkpoints, its
  * reports and the threads of its organizational work. The settings struct of each algorithm derives
- * from it and joins its description (settings()); the algorithm holds the most derived struct and
+ * from it and joins its description (keys()); the algorithm holds the most derived struct and
  * hands it out through GOptimizationAlgorithmBase::settings().
  *
  * The values are the defaults of the configuration file as well (the description registers each
@@ -185,7 +185,7 @@ struct GOptimizationAlgorithmSettings {
      * @return A tuple of the entries
      */
     // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
-    static auto settings() {
+    static auto keys() {
         using S = GOptimizationAlgorithmSettings;
         using Gem::Common::setting;
         using Gem::Common::settingPair;

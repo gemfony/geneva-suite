@@ -16,15 +16,11 @@ Gem::Common::GSettingT: public GSettingT hidden() const
 Gem::Common::GSettingT: public GSettingT implicitValue(value_type) const
 Gem::Common::GSettingT: public GSettingT secondary() const
 Gem::Common::GSettingT: public GSettingT(std::string, value_type struct_type::*, std::string)
-Gem::Common::GSettingT: public bool isEssential() const
 Gem::Common::GSettingT: public bool isHidden() const
+Gem::Common::GSettingT: public bool isSecondary() const
 Gem::Common::GSettingT: public const std::optional<value_type>& commandLineDefault() const
 Gem::Common::GSettingT: public const std::string& comment() const
 Gem::Common::GSettingT: public const std::string& key() const
-Gem::Common::GSettingT: public template<typename archive_type, typename target_type> void serialize(archive_type&, target_type&) const
-Gem::Common::GSettingT: public template<typename target_type> void merge(const GParserBuilder&, const target_type&, target_type&, const std::string&) const
-Gem::Common::GSettingT: public template<typename target_type> void registerCL(GParserBuilder&, target_type&, const std::string&) const
-Gem::Common::GSettingT: public template<typename target_type> void registerFile(GParserBuilder&, target_type&, const target_type&) const
 Gem::Common::GSettingT: public typedef struct_type owner_type
 Gem::Common::GSettingT: public typedef value_type member_type
 Gem::Common::GSettingT: public value_type struct_type::* member() const
@@ -627,7 +623,7 @@ Gem::Geneva::Genome::GGenomeData: public const std::vector<float>& floats() cons
 Gem::Geneva::Genome::GGenomeData: public const std::vector<std::int32_t>& int32s() const noexcept
 Gem::Geneva::Genome::GGenomeData: public std::vector<bool> bools() const
 Gem::Geneva::Genome::GGenomeSettings: public bool operator==(const GGenomeSettings&) const =default
-Gem::Geneva::Genome::GGenomeSettings: public static auto settings()
+Gem::Geneva::Genome::GGenomeSettings: public static auto keys()
 Gem::Geneva::Genome::GGenomeSettings: public template<typename archive_type> void serialize(archive_type&, const unsigned int)
 Gem::Geneva::Genome::GGenomeSettings: public variable double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS
 Gem::Geneva::Genome::GGenomeSettings: public variable double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS
@@ -707,7 +703,7 @@ Gem::Geneva::OptimizationAlgorithms: public enum std::uint8_t stepControl {SELF_
 Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(const Genome::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
 Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GAdaptionConfig> makeAdaptionConfig(const Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto automatic
-Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_delta = automatic
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma1 = automatic
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma2 = automatic
@@ -728,7 +724,7 @@ Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sig
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double sigma2 = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adapt_adaption_probability = 0.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability = DEFAULTFLIPADPROB
@@ -794,7 +790,7 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public oper
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable double q = DEFAULTACORQ
@@ -829,7 +825,7 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public o
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
@@ -876,7 +872,7 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public qual
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public variable bool recombine_sigma = true
@@ -911,7 +907,7 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double cooling_timescale = DEFAULTGSACOOLING
@@ -1004,7 +1000,7 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public operator== (fro
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double alpha = DEFAULTNMALPHA
@@ -1136,7 +1132,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public writeCon
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GOptimizationAlgorithmBase() override=default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public bool operator==(const GOptimizationAlgorithmSettings&) const =default
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration max_duration {}
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration min_duration {}
@@ -1181,7 +1177,7 @@ Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public operator== (from 
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public variable double amalgamation_likelihood = DEFAULTAMALGAMATIONLIKELIHOOD
@@ -1217,7 +1213,7 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public operator== (
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable ScanMode scan_mode = ScanMode::RANDOM
@@ -1255,7 +1251,7 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public op
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public variable bool pareto_mode = false
@@ -1298,7 +1294,7 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public quality
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public recombination_method (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double alpha = SA_ALPHA
@@ -1333,7 +1329,7 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public operator==
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants = DEFAULTSPSOK
@@ -1366,7 +1362,7 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public operator== 
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public stall_counter_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable bool random_fill_up = true
@@ -1380,7 +1376,7 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable st
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable updateRule update_rule = DEFAULTUPDATERULE
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GaussSettings: public static auto settings()
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto sigma_sigma = automatic
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable adaptionMode mode = adaptionMode::WITHPROBABILITY
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adapt_adaption_probability = 0.

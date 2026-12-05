@@ -146,7 +146,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GImageIndividual> hooks. The individual supplies the static hooks the generic
-    // factory needs: Config::settings() (the configurable values), buildGenome
+    // factory needs: Config::keys() (the configurable values), buildGenome
     // (the labelled triangle + background genome structure) and applyConfig (the per-object members +
     // the random init). How the labelled groups change is the adapting algorithm's: the adaption file
     // GImageAdaption.json gives the "loc" and the "main" groups their numbers.
@@ -174,7 +174,7 @@ public:
          * @return The description
          */
         // NOLINTNEXTLINE(readability-function-size) -- a table, one entry per key
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -334,7 +334,7 @@ protected:
 /******************************************************************************/
 /**
      * A factory for GImageIndividual objects: an alias for the generic, config-driven
-     * GIndividualFactoryT, for which GImageIndividual supplies Config::settings() and the static
+     * GIndividualFactoryT, for which GImageIndividual supplies Config::keys() and the static
      * buildGenome / applyConfig hooks. Call sites use ctor(path) and get_as<>().
      */
 using GImageIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GImageIndividual>;

@@ -58,7 +58,7 @@ public:
     /** @brief The problem has no keys */
     struct Config {
         /** @brief No keys @return An empty tuple */
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple();
         }
     };

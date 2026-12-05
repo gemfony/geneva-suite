@@ -117,7 +117,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       struct Config {
  *           std::size_t par_dim = 5;
  *           double min = -10., max = 10., sigma = 0.5;
- *           static auto settings() {
+ *           static auto keys() {
  *               using Gem::Common::setting;
  *               return std::make_tuple(
  *                   setting("par_dim", &Config::par_dim, "Number of parameters"),
@@ -140,7 +140,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
  *
- * @tparam derived_type The concrete flat individual type, supplying the Config (with its settings()) and
+ * @tparam derived_type The concrete flat individual type, supplying the Config (with its keys()) and
  *         buildGenome hooks
  */
 template <class derived_type>
@@ -227,7 +227,7 @@ protected:
     /***************************************************************************/
     /**
      * Describes the local configuration options, bound to this factory's Config instance: the Config's
-     * description (settings()).
+     * description (keys()).
      *
      * @param gpb The parser builder the config-file options are registered on
      */

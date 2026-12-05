@@ -77,7 +77,7 @@ std::ostream &operator<<(std::ostream &os, const CircleTriangle &ct) {
 /******************************************************************************/
 /**
  * Checks the values as the factory parsed them from the configuration file, before buildGenome() uses
- * them; the allowed ranges are those the comments of Config::settings() state.
+ * them; the allowed ranges are those the comments of Config::keys() state.
  *
  * @throw gem_exception naming the first value out of range
  */

@@ -37,7 +37,7 @@
 #     optimized by Geneva's generic optimizer geneva-optimize (libs/geneva/apps) via --individual, with no
 #     bespoke driver. Configuration is auto-created from code defaults on first run.
 #
-# One source serves both: the individual supplies the config-driven factory hooks (Config with its settings() /
+# One source serves both: the individual supplies the config-driven factory hooks (Config with its keys() /
 # buildGenome) the module path needs while keeping its constructor for the compiled-in driver. The two artifacts are separate binaries (one process each),
 # so the single archive registration is never duplicated.
 

@@ -166,7 +166,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GStarterIndividual> hooks. The individual supplies the static hooks the
-    // generic factory needs: Config::settings() (the configurable values, including the target
+    // generic factory needs: Config::keys() (the configurable values, including the target
     // function), buildGenome (one constrained double per start value) and applyConfig (the
     // per-object, non-genome target function). How the parameters change is no part of the
     // problem: an adapting algorithm reads it from an adaption file (GStarterAdaption.json, given
@@ -185,7 +185,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -350,7 +350,7 @@ std::ostream &operator<<(std::ostream &, const std::unique_ptr<GStarterIndividua
 /******************************************************************************/
 /**
  * A factory for GStarterIndividual objects: an alias for the generic, config-driven
- * GIndividualFactoryT, for which GStarterIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GStarterIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
  * registerContentCreator().
  */

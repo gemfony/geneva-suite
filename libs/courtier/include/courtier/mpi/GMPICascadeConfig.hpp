@@ -113,7 +113,7 @@ struct GMPICascadeConfig {
      * program sets it.
      * @return The description (common/GSettings.hpp)
      */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         return std::make_tuple(
             setting(

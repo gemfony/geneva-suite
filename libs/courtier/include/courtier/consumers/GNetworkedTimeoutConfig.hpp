@@ -66,7 +66,7 @@ struct GNetworkedTimeoutConfig {
     std::chrono::milliseconds give_up_window{0};
 
     /** @brief The keys of the file (Gem::Common::GSettings.hpp) @return The description */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         return std::make_tuple(
             setting(

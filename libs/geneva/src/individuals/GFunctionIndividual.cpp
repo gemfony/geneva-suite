@@ -238,7 +238,7 @@ GFunctionIndividual::GFunctionIndividual(const solverFunction &d_f)
  */
 void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function. The demo_function option (and all other configurable values)
-    // is registered by Config::settings() and applied via applyConfig(), so the generic
+    // is registered by Config::keys() and applied via applyConfig(), so the generic
     // GIndividualFactoryT<GFunctionIndividual> handles all of this individual's configuration.
     Genome::GGenome::addConfigurationOptions_(gpb);
 }

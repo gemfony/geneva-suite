@@ -66,7 +66,7 @@ public:
          * @brief The keys of the configuration file
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple(
                 Gem::Common::setting(
                     "n_parameters",

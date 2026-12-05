@@ -187,7 +187,7 @@ void readInto(
     const std::string &where
 ) {
     Gem::Common::GParserBuilder gpb;
-    Gem::Common::registerFileSettings(gpb, settings, settings_type::settings());
+    Gem::Common::registerFileSettings(gpb, settings, settings_type::keys());
     gpb.registerFileParameter<std::optional<std::string>>(
         "adaptor",
         std::nullopt,

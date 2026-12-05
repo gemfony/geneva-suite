@@ -231,7 +231,7 @@ public:
          * @return The description
          */
         // NOLINTNEXTLINE(readability-function-size): a table, one entry per key
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -329,7 +329,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GExternalEvaluatorIndividual objects: an alias for the generic, config-driven
- * GIndividualFactoryT, for which GExternalEvaluatorIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GExternalEvaluatorIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig / finalize hooks (plus the static archive() helper).
  * Call sites use ctor(path), get_as<>() and registerContentCreator().
  */

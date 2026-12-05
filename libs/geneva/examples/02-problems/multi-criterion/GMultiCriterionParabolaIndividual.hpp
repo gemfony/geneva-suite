@@ -85,7 +85,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
-    // hooks the generic factory needs: Config::settings() (the configurable
+    // hooks the generic factory needs: Config::keys() (the configurable
     // values), buildGenome (one constrained-double group per minimum) and applyConfig (the number of
     // evaluation criteria and the per-criterion minima). How the parameters change is the adapting
     // algorithm's: it derives a Gauss adaptor with the library defaults from the genome.
@@ -100,7 +100,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_min", &Config::par_min, "The lower boundary of the parabola"),
@@ -132,7 +132,7 @@ protected:
 /**
  * A factory for GMultiCriterionParabolaIndividual objects: an alias for the generic, config-driven
  * GIndividualFactoryT, for which GMultiCriterionParabolaIndividual supplies the static
- * Config::settings() and buildGenome / applyConfig hooks. Call sites use ctor(path), get() and
+ * Config::keys() and buildGenome / applyConfig hooks. Call sites use ctor(path), get() and
  * registerContentCreator().
  */
 using GMultiCriterionParabolaIndividualFactory =

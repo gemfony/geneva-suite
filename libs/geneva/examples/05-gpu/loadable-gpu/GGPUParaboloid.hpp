@@ -64,7 +64,7 @@
  * marshaller flattens the batch and the device kernel evaluates it.
  *
  * It follows the config-driven flat-individual pattern GIndividualFactoryT<Derived> drives (a @c Config of
- * tunables, @c Config::settings() / @c buildGenome / @c evaluate; its serialize() is
+ * tunables, @c Config::keys() / @c buildGenome / @c evaluate; its serialize() is
  * generated from the @c genome_only marker).
  */
 class GGPUParaboloid : public Gem::Geneva::Genome::GGenomeT<GGPUParaboloid> {
@@ -86,7 +86,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),

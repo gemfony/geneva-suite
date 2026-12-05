@@ -976,7 +976,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -1069,7 +1069,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GNeuralNetworkIndividual objects: an alias for the generic, config-driven
- * GIndividualFactoryT, for which GNeuralNetworkIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GNeuralNetworkIndividual supplies Config::keys() and the static
  * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
  * registerContentCreator().
  */

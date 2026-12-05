@@ -49,7 +49,7 @@ public:
 
     struct Config {
         std::size_t n = 2;
-        static auto settings() {
+        static auto keys() {
             return std::make_tuple(
                 Gem::Common::setting("n", &Config::n, "The number of parameters")
             );

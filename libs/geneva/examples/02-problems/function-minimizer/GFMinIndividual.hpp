@@ -131,7 +131,7 @@ public:
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GFMinIndividual> hooks. The individual supplies the static hooks the generic
-    // factory needs: Config::settings() (the configurable values, including the
+    // factory needs: Config::keys() (the configurable values, including the
     // target function), buildGenome (one shared constrained-double group) and applyConfig (the target
     // function, a per-object, non-genome setting). How the group changes is the adapting algorithm's.
 
@@ -146,7 +146,7 @@ public:
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
          * @return The description
          */
-        static auto settings() {
+        static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
@@ -205,7 +205,7 @@ private:
 /******************************************************************************/
 /**
  * A factory for GFMinIndividual objects: an alias for the generic, config-driven GIndividualFactoryT,
- * for which GFMinIndividual supplies Config::settings() and the static buildGenome / applyConfig hooks.
+ * for which GFMinIndividual supplies Config::keys() and the static buildGenome / applyConfig hooks.
  * Call sites use ctor(path), operator() and get_as<>().
  */
 using GFMinIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFMinIndividual>;

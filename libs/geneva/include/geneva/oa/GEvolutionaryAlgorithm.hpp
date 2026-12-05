@@ -73,11 +73,11 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
      * @brief The description of the settings: GParChild's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         using S = GEvolutionaryAlgorithmSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GParChildSettings::settings(),
+            GParChildSettings::keys(),
             std::make_tuple(
                 setting(
                     "sorting_mode",

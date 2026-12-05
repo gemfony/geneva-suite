@@ -54,7 +54,7 @@ namespace Gem::Courtier {
  * Server and client are built from the same struct; each member says which side reads it. A
  * plain aggregate, to be copied freely. It includes no network library, so a program can name the
  * consumer by its configuration without seeing the consumer's header. Its command-line options
- * (--beast_*) are its description, settings() (common/GSettings.hpp). The settings of an encrypted
+ * (--beast_*) are its description, keys() (common/GSettings.hpp). The settings of an encrypted
  * connection (TLS) would join here and reach the transport through GWebsocketPeer::GOptions; there
  * are none yet.
  */
@@ -123,7 +123,7 @@ struct GWebsocketConsumerConfig {
      * meet on GCONSUMERDEFAULTPORT.
      * @return The description (common/GSettings.hpp)
      */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         using config_type = GWebsocketConsumerConfig;
         return std::make_tuple(

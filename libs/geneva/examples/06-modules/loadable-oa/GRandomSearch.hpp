@@ -69,9 +69,9 @@ struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
-    static auto settings() {
+    static auto keys() {
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::settings(),
+            GOptimizationAlgorithmSettings::keys(),
             std::make_tuple(
                 Gem::Common::setting(
                     "size",

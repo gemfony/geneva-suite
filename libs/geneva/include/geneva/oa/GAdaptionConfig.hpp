@@ -224,7 +224,7 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
  * default as its initializer: gauss({.sigma = 0.1, .adaption_probability = 0.5}) sets those two and leaves the
  * others at their defaults. A sigma is a fraction of the parameter's range (the normalized
  * coordinate, whose interval has width 1), so one number suits every group whatever its bounds. An
- * adaption file (GAdaptionRules) gives the same fields under the same names (settings()).
+ * adaption file (GAdaptionRules) gives the same fields under the same names (keys()).
  */
 struct GaussSettings {
     double sigma = DEFAULTSIGMA;           ///< the start sigma, a fraction of the parameter's range
@@ -259,7 +259,7 @@ struct GaussSettings {
     }
 
     /** @brief The fields as the keys of an adaption file @return The description */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         using S = GaussSettings;
         return std::make_tuple(
@@ -349,7 +349,7 @@ struct BiGaussSettings {
     }
 
     /** @brief The fields as the keys of an adaption file @return The description */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         using S = BiGaussSettings;
         return std::make_tuple(
@@ -424,7 +424,7 @@ struct FlipSettings {
     }
 
     /** @brief The fields as the keys of an adaption file @return The description */
-    static auto settings() {
+    static auto keys() {
         using Gem::Common::setting;
         using S = FlipSettings;
         return std::make_tuple(
