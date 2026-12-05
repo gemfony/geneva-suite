@@ -96,7 +96,7 @@ protected:
         if(g_mistake == "evaluation_throws") {
             throw std::runtime_error("my simulation failed");
         }
-        auto const [x, y] = this->parameters<double, 2>();
+        auto const [x, y] = this->parameterValues<double, 2>();
         if(g_mistake == "no_result") {
             return {};
         }

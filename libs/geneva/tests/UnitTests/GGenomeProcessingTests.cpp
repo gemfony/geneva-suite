@@ -263,14 +263,14 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-TEST_CASE("GGenome: parameterValues / assignValueVector round-trip", "[candidate]") {
+TEST_CASE("GGenome: parameterValues / setParameterValues round-trip", "[candidate]") {
     NewSphere ind(4, 0, 0);
 
     auto const before = ind.parameterValues<double>();
     REQUIRE(before.size() == 4);
 
     std::vector<double> written{-3.5, 0.0, 2.25, 9.99};
-    ind.assignValueVector<double>(written);
+    ind.setParameterValues<double>(written);
 
     auto const after = ind.parameterValues<double>();
     REQUIRE(after.size() == written.size());
@@ -363,7 +363,7 @@ TEST_CASE(
             CHECK(ind.countParameters<float>() == 0u);
             CHECK(ind.countParameters<std::int32_t>() == 2u);
             CHECK(ind.countParameters<bool>() == 4u);
-            CHECK(ind.countFPParameters() == 3u);
+            CHECK(ind.countFpParameters() == 3u);
         }
     }
 
@@ -412,7 +412,7 @@ TEST_CASE(
     "[candidate][evaluator]"
 ) {
     SeamSphere a;
-    a.assignValueVector<double>(std::vector<double>{2.0, -3.0, 4.0}); // sum of squares == 29
+    a.setParameterValues<double>(std::vector<double>{2.0, -3.0, 4.0}); // sum of squares == 29
     CHECK(a.process().rawFitness() == Approx(29.0));
 
     NewSphere b(3, 0, 0); // three doubles initialised to 1.0 -> sum of squares == 3
@@ -429,7 +429,7 @@ TEST_CASE(
     "[candidate][evaluator]"
 ) {
     SeamMulti ind;
-    ind.assignValueVector<double>(
+    ind.setParameterValues<double>(
         std::vector<double>{2.0, 3.0, 4.0}
     ); // criteria: {4, 2*9=18, 3*16=48}
     REQUIRE(ind.numberOfResults() == 3u);
@@ -448,7 +448,7 @@ TEST_CASE(
  */
 TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][evaluator]") {
     SeamSphere parent;
-    parent.assignValueVector<double>(std::vector<double>{1.0, 2.0, 2.0}); // 1+4+4 == 9
+    parent.setParameterValues<double>(std::vector<double>{1.0, 2.0, 2.0}); // 1+4+4 == 9
 
     auto child = parent.clone<SeamSphere>();
     REQUIRE(child);
@@ -645,8 +645,8 @@ protected:
 TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") {
     Gem::Tests::OneBoolSphere const a;
     Gem::Tests::OneBoolSphere b;
-    b.assignValueVector<double>(std::vector<double>{2., 2., 2.});
-    b.assignValueVector<bool>(std::vector<bool>{false});
+    b.setParameterValues<double>(std::vector<double>{2., 2., 2.});
+    b.setParameterValues<bool>(std::vector<bool>{false});
 
     std::shared_ptr<Gem::Geneva::Genome::GGenome> child;
     REQUIRE_NOTHROW(child = a.crossOverWith(b));
@@ -718,7 +718,7 @@ public:
 protected:
     bool process_(GGenome &p) override {
         supplied_evaluation_log.order.emplace_back("pre");
-        p.assignValueVector<double>(std::vector<double>(p.countParameters<double>(), 2.0));
+        p.setParameterValues<double>(std::vector<double>(p.countParameters<double>(), 2.0));
         return true;
     }
 
@@ -1463,10 +1463,10 @@ public:
         for(auto &&k : b) {
             k = (seed % 2 == 0);
         }
-        this->assignValueVector(d);
-        this->assignValueVector(f);
-        this->assignValueVector(i);
-        this->assignValueVector(b);
+        this->setParameterValues<double>(d);
+        this->setParameterValues<float>(f);
+        this->setParameterValues<std::int32_t>(i);
+        this->setParameterValues<bool>(b);
     }
 
 protected:

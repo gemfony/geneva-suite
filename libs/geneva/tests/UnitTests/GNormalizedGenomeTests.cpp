@@ -300,7 +300,7 @@ TEST_CASE(
     };
     for(const auto &bx : boxes) {
         NgBoxIndividual ind(bx.vals.size(), bx.lo, bx.hi);
-        ind.assignValueVector<double>(bx.vals);
+        ind.setParameterValues<double>(bx.vals);
         auto const out = ind.parameterValues<double>();
         REQUIRE(out.size() == bx.vals.size());
         // The round-trip is correctly-rounded w.r.t. the NORMALIZED store, whose resolution is
@@ -324,7 +324,7 @@ TEST_CASE("normalized-genome: bounded and unbounded coexist on one genome", "[no
     // First two are bounded [-1,1); next two unbounded -- an unbounded value beyond its
     // init range is legal (NN-weight reachability) and round-trips.
     const std::vector<double> vals{0.5, -0.5, 42.0, -100.0};
-    ind.assignValueVector<double>(vals);
+    ind.setParameterValues<double>(vals);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 4);
     for(std::size_t i = 0; i < 4; ++i) {
@@ -430,11 +430,11 @@ TEST_CASE(
     // lower bound throws too. (Mirrors the §2.6 worked example.)
     //! [constraints:half-open]
     NgBoxIndividual ind(1, -1., 10000.); // the half-open box [-1, 10000)
-    CHECK_NOTHROW(ind.assignValueVector<double>(std::vector<double>{9999.0}));
-    CHECK_NOTHROW(ind.assignValueVector<double>(std::vector<double>{-1.0}));   // lower: in
-    CHECK_THROWS(ind.assignValueVector<double>(std::vector<double>{10000.0})); // upper: out
-    CHECK_THROWS(ind.assignValueVector<double>(std::vector<double>{10001.0}));
-    CHECK_THROWS(ind.assignValueVector<double>(std::vector<double>{-1.5}));
+    CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{9999.0}));
+    CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{-1.0}));   // lower: in
+    CHECK_THROWS(ind.setParameterValues<double>(std::vector<double>{10000.0})); // upper: out
+    CHECK_THROWS(ind.setParameterValues<double>(std::vector<double>{10001.0}));
+    CHECK_THROWS(ind.setParameterValues<double>(std::vector<double>{-1.5}));
     //! [constraints:half-open]
 }
 
@@ -445,9 +445,9 @@ TEST_CASE(
 ) {
     NgMixedIndividual ind; // params 0,1 bounded [-1,1); params 2,3 unbounded (init range [-10,10])
     // A value far outside the unbounded params' init range is legal; the bounded ones stay in range.
-    CHECK_NOTHROW(ind.assignValueVector<double>(std::vector<double>{0.5, -0.5, 500.0, -500.0}));
+    CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{0.5, -0.5, 500.0, -500.0}));
     // But a bounded param out of range still throws, even mixed with legal unbounded values.
-    CHECK_THROWS(ind.assignValueVector<double>(std::vector<double>{1.0, -0.5, 500.0, -500.0}));
+    CHECK_THROWS(ind.setParameterValues<double>(std::vector<double>{1.0, -0.5, 500.0, -500.0}));
 }
 
 /******************************************************************************/
@@ -459,7 +459,7 @@ TEST_CASE(
     // After an external write of in-range values, the raw internal store must lie in the canonical
     // interval; after randomInit it must too. GGenome exposes the raw internal span directly.
     NgBoxIndividual ind(32, -3., 7.);
-    ind.assignValueVector<double>(std::vector<double>(32, 4.5)); // an interior value
+    ind.setParameterValues<double>(std::vector<double>(32, 4.5)); // an interior value
     for(double const u : ind.internalDoubleValues()) {
         CHECK(u >= -0.5);
         CHECK(u < 0.5);
@@ -484,12 +484,12 @@ TEST_CASE(
 
     // Read the current internal value, push it past the wall (+0.2 beyond 0.4999...), write it back
     // internally -- it must fold, and the external read must equal the affine image of the folded value.
-    auto const u = ind.internalFPValues();
+    auto const u = ind.internalFpValues();
     REQUIRE(u.size() == 1);
     const double overshoot = 0.45; // a deliberately out-of-[-0.5,0.5) internal coordinate
-    CHECK_NOTHROW(ind.assignFPValueVectorInternal(std::vector<double>{0.5 + overshoot}));
+    CHECK_NOTHROW(ind.setInternalFpValues(std::vector<double>{0.5 + overshoot}));
 
-    auto const u_after = ind.internalFPValues();
+    auto const u_after = ind.internalFpValues();
     REQUIRE(u_after.size() == 1);
     CHECK(u_after[0] >= -0.5);
     CHECK(u_after[0] < 0.5);
@@ -620,7 +620,7 @@ TEST_CASE(
     "normalized-genome: a combined FP vector is written as its double and float parts are",
     "[normalized-genome]"
 ) {
-    // assignFPValueVector() and assignFPValueVectorInternal() write the head of the vector to the doubles
+    // setFpParameterValues() and setInternalFpValues() write the head of the vector to the doubles
     // and the rest to the floats; the doubles are written from the vector itself, not from a copy of it.
     for(const std::size_t n_float : {std::size_t{0}, std::size_t{2}}) {
         INFO("floats: " << n_float);
@@ -633,8 +633,8 @@ TEST_CASE(
 
         NgFpIndividual combined(n_double, n_float);
         NgFpIndividual parts(combined);
-        combined.assignFPValueVector(x);
-        parts.assignValueVector<double>(
+        combined.setFpParameterValues(x);
+        parts.setParameterValues<double>(
             std::vector<double>(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n_double))
         );
         if(n_float > 0) {
@@ -642,7 +642,7 @@ TEST_CASE(
             for(std::size_t i = n_double; i < x.size(); ++i) {
                 xf.push_back(static_cast<float>(x[i]));
             }
-            parts.assignValueVector<float>(xf);
+            parts.setParameterValues<float>(xf);
         }
         CHECK(std::ranges::equal(combined.internalDoubleValues(), parts.internalDoubleValues()));
         CHECK(std::ranges::equal(combined.internalFloatValues(), parts.internalFloatValues()));
@@ -654,13 +654,13 @@ TEST_CASE(
             u_all.begin(),
             u_all.begin() + static_cast<std::ptrdiff_t>(n_double + n_float)
         );
-        combined.assignFPValueVectorInternal(u);
-        CHECK(combined.internalFPValues() == u);
+        combined.setInternalFpValues(u);
+        CHECK(combined.internalFpValues() == u);
 
         // A vector of the wrong length is refused
-        CHECK_THROWS(combined.assignFPValueVector(std::vector<double>(n_double + n_float + 1, 0.)));
         CHECK_THROWS(
-            combined.assignFPValueVectorInternal(std::vector<double>(n_double + n_float - 1, 0.))
+            combined.setFpParameterValues(std::vector<double>(n_double + n_float + 1, 0.))
         );
+        CHECK_THROWS(combined.setInternalFpValues(std::vector<double>(n_double + n_float - 1, 0.)));
     }
 }

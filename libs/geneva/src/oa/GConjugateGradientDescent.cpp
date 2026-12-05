@@ -187,7 +187,7 @@ void GConjugateGradientDescent::updateChildParameters() {
         if(this->afterFirstIteration() && not population().at(i)->is_due_for_processing()) {
             continue; // unmoved: its children are its evaluated difference quotients
         }
-        auto parm_vec = population().at(i)->internalFPValues(ActivityMode::ADAPTED);
+        auto parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
         for(std::size_t j = 0; j < n_fp_parms_first_; j++) {
             const double orig_parm_val = parm_vec[j];
@@ -201,10 +201,7 @@ void GConjugateGradientDescent::updateChildParameters() {
                 // probe 0 = forward (+h); probe 1 (central only) = backward (-h)
                 const double sign = (probe == 0) ? 1. : -1.;
                 parm_vec[j] = orig_parm_val + (sign * adjusted_finite_step_);
-                population().at(child_pos)->assignFPValueVectorInternal(
-                    parm_vec,
-                    ActivityMode::ADAPTED
-                );
+                population().at(child_pos)->setInternalFpValues(parm_vec, ActivityMode::ADAPTED);
             }
             // Restore the original value for the next direction
             parm_vec[j] = orig_parm_val;
@@ -253,7 +250,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         (n_fp_parms_first_ > 0) && (this->getIteration() % n_fp_parms_first_ == 0);
 
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
-        auto const parm_vec = population().at(i)->internalFPValues(ActivityMode::ADAPTED);
+        auto const parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
         checkThat(
             not population().at(i)->is_due_for_processing() && not population().at(i)->has_errors(),
@@ -333,7 +330,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         //    effectively converged (zero gradient) or sits where the current direction cannot
         //    improve it. It keeps its result and is not evaluated again, nor are its children.
         if(lr.success) {
-            population().at(i)->assignFPValueVectorInternal(lr.x_new, ActivityMode::ADAPTED);
+            population().at(i)->setInternalFpValues(lr.x_new, ActivityMode::ADAPTED);
         }
 
         // 6) Remember gradient/direction for the next conjugate step (on the slot's scratch).
@@ -682,7 +679,7 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
     probes.reserve(points.size());
     for(auto const &pt : points) {
         auto probe = population().at(starting_point)->clone();
-        probe->assignFPValueVectorInternal(pt, ActivityMode::ADAPTED);
+        probe->setInternalFpValues(pt, ActivityMode::ADAPTED);
         probes.push_back(std::move(probe));
     }
 
@@ -898,7 +895,7 @@ void GConjugateGradientDescent::finalize() {
             }
         }
 
-        auto const x_min = population().at(best)->internalFPValues(ActivityMode::ADAPTED);
+        auto const x_min = population().at(best)->internalFpValues(ActivityMode::ADAPTED);
 
         GHesseErrorOptions opts;
         opts.up = settings_.error_definition;
@@ -981,7 +978,7 @@ void GConjugateGradientDescent::adjustPopulation_() {
         std::ranges::all_of(
             population(),
             [this](auto const &p) {
-                return p->countFPParameters(ActivityMode::ADAPTED) == n_fp_parms_first_;
+                return p->countFpParameters(ActivityMode::ADAPTED) == n_fp_parms_first_;
             }
         ),
         "an individual has another number of floating point parameters than the first one"

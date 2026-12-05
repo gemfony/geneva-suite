@@ -192,7 +192,7 @@ private:
         }
 
         for(const auto &ind_ptr : *goa) {
-            auto const [x, y] = ind_ptr->parameters<double, 2>(); // the genome's two doubles
+            auto const [x, y] = ind_ptr->parameterValues<double, 2>(); // the genome's two doubles
             const double fitness = ind_ptr->raw_fitness(0);
 
             path_log_->append(path_, x, y, fitness);

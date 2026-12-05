@@ -49,9 +49,17 @@ private:
 checkpoints and the network under its `class_name`: no registration line is written. The `class_name` is
 required and unique among the problem classes of a program (a class template builds one per instantiation
 with `Gem::Common::templateClassName<"MyProblem", N>()`). Your genome is a
-flat set of value channels (double / float / int32 / bool); read it with `parameters<T, N>()` (a
-fixed number of values), `parameterValues<T>()`, `fpParameterValues()`, or — for a structured genome
-— a `GGenomeArchitecture` decoder (see the example neural-network).
+flat set of value channels (double / float / int32 / bool); read it with `parameterValues<T, N>()` (a
+fixed number of values), `parameterValues<T>()`, `parameterValues<T>("label")` (the parameters of a
+label, section 2), `fpParameterValues()`, or — for a structured genome — a `GGenomeArchitecture`
+decoder (see the example neural-network). The writers carry the same names with `set` in front
+(`setParameterValues<T>()`), and `bounds<T>()` returns the bounds of each parameter, an empty
+`std::optional` for one without bounds.
+
+`evaluate()` reads the sizes of the genome from the genome -- the number of values a reader returns,
+`countParameters<T>()`, the architecture view -- and assumes no constant of its own: the structure
+belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
+every call and throws a `gem_exception` that names N and the number of values the genome has.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -91,7 +99,7 @@ a range for a bool. A count of 0 and a range with `lower > upper` are refused wh
   leaves them alone. The reading and writing calls select them with `ActivityMode::FIXED`, the
   others with `ActivityMode::ADAPTED`; their default is `ActivityMode::ALL`.
 - `.label(name)` — a name for the parameters, by which the adaption configuration addresses them
-  (section 3).
+  (section 3) and `parameterValues<T>("name")` reads their values, in genome order.
 
 ### Bounded vs unbounded, and the normalized coordinate model
 

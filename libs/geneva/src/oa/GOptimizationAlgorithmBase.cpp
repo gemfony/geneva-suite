@@ -418,7 +418,7 @@ std::size_t
 GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algorithm_name) const {
     requireIndividuals_();
 
-    const std::size_t n_fp_parms = population_.at(0)->countFPParameters(ActivityMode::ADAPTED);
+    const std::size_t n_fp_parms = population_.at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms == 0) {
         throw Gem::Common::gem_exception(

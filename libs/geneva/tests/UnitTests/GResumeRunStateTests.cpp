@@ -380,7 +380,7 @@ template <typename oa_type>
 std::vector<std::vector<double>> positions(oa_type const &alg) {
     std::vector<std::vector<double>> result;
     for(auto const &ind : alg) {
-        result.push_back(ind->internalFPValues());
+        result.push_back(ind->internalFpValues());
     }
     return result;
 }

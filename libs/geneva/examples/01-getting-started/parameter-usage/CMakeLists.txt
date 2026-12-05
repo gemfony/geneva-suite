@@ -58,7 +58,7 @@ ADD_TEST(NAME ${EXECUTABLENAME}
 	COMMAND ${CMAKE_COMMAND}
 		-DCOMMAND=$<TARGET_FILE:${EXECUTABLENAME}>
 		-DEXPECT_EXIT=zero
-		"-DEXPECT=double values (6): 1 0 0 0 0 0 ;double values (5): 0.5 0 0 0 0 ;int32  values (4): 0 4 4 4 ;bool   values (5): 1 0 0 0 0 ;double values (6): 3 3 0 0 0 0 ;Double boundaries: [-10, 10] [-10, 10]"
+		"-DEXPECT=double values (6): 1 0 0 0 0 0 ;double values (5): 0.5 0 0 0 0 ;int32  values (4): 0 4 4 4 ;bool   values (5): 1 0 0 0 0 ;double values (6): 3 3 0 0 0 0 ;Double bounds: [-10, 10] [-10, 10]"
 		-DLIMIT=60
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

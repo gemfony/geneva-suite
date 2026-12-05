@@ -1190,9 +1190,17 @@ MetaSearchSpace producedSearchSpace(std::filesystem::path const &config_file) {
 
     MetaSearchSpace s;
     s.int_values = p->parameterValues<std::int32_t>();
-    p->boundaries<std::int32_t>(s.int_lower, s.int_upper);
+    for(auto const &b : p->bounds<std::int32_t>()) {
+        REQUIRE(b.has_value());
+        s.int_lower.push_back(b.value_or(Genome::Bounds<std::int32_t>{}).lower);
+        s.int_upper.push_back(b.value_or(Genome::Bounds<std::int32_t>{}).upper);
+    }
     s.values = p->parameterValues<double>();
-    p->boundaries<double>(s.lower, s.upper);
+    for(auto const &b : p->bounds<double>()) {
+        REQUIRE(b.has_value());
+        s.lower.push_back(b.value_or(Genome::Bounds<double>{}).lower);
+        s.upper.push_back(b.value_or(Genome::Bounds<double>{}).upper);
+    }
     return s;
 }
 

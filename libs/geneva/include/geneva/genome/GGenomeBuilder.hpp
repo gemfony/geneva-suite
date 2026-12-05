@@ -112,6 +112,9 @@ template <RangedParameter T>
 struct Bounds {
     T lower; ///< the lower end of the range, a value the parameter takes
     T upper; ///< the upper end: excluded for double and float, included for int32
+
+    /** @brief Equal ends are equal bounds. */
+    bool operator==(const Bounds &) const = default;
 };
 
 /******************************************************************************/

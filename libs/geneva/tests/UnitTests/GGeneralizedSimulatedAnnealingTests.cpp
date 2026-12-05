@@ -307,8 +307,8 @@ public:
 
     /** @brief Moves slot pos to the internal value x and gives it the result energy */
     void place(std::size_t pos, double x, double energy) {
-        this->population().at(pos)->assignFPValueVectorInternal(
-            {x},
+        this->population().at(pos)->setInternalFpValues(
+            std::vector<double>{x},
             Gem::Geneva::ActivityMode::ADAPTED
         );
         this->population().at(pos)->process([energy](const Genome::GGenome &) {
@@ -328,12 +328,12 @@ TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infin
         gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
         auto const proposal = populationOf(gsa)
                                   .at(OA::GSA_PROPOSAL)
-                                  ->internalFPValues(Gem::Geneva::ActivityMode::ADAPTED);
+                                  ->internalFpValues(Gem::Geneva::ActivityMode::ADAPTED);
         gsa.applyAcceptance();
         CHECK(
             populationOf(gsa)
                 .at(OA::GSA_CURRENT)
-                ->internalFPValues(Gem::Geneva::ActivityMode::ADAPTED) == proposal
+                ->internalFpValues(Gem::Geneva::ActivityMode::ADAPTED) == proposal
         );
     }
 }

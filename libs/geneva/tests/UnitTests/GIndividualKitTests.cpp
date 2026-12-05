@@ -74,7 +74,7 @@ public:
 protected:
     /** @brief x^2 + y^2 + offset @return The single criterion */
     std::vector<double> evaluate() override {
-        auto const [x, y] = this->parameters<double, 2>();
+        auto const [x, y] = this->parameterValues<double, 2>();
         return {x * x + y * y + offset_};
     }
 
@@ -102,7 +102,7 @@ public:
 protected:
     /** @brief x^2 + y^2 + the number of earlier evaluations @return The single criterion */
     std::vector<double> evaluate() override {
-        auto const [x, y] = this->parameters<double, 2>();
+        auto const [x, y] = this->parameterValues<double, 2>();
         return {x * x + y * y + static_cast<double>(n_evaluations_++)};
     }
 

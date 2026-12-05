@@ -582,12 +582,12 @@ TEST_CASE(
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
 
     // The genome holds -3.30 .. -1.30, two decades of equal width; the run sees the value itself
-    std::vector<double> lower;
-    std::vector<double> upper;
-    umbrella->boundaries<double>(lower, upper);
-    REQUIRE(lower.size() == 1);
-    CHECK(std::abs(lower[0] - std::log10(0.0005)) < 1e-12);
-    CHECK(std::abs(upper[0] - std::log10(0.05)) < 1e-12);
+    auto const bounds = umbrella->bounds<double>();
+    REQUIRE(bounds.size() == 1);
+    REQUIRE(bounds[0].has_value());
+    auto const b = bounds[0].value_or(Genome::Bounds<double>{});
+    CHECK(std::abs(b.lower - std::log10(0.0005)) < 1e-12);
+    CHECK(std::abs(b.upper - std::log10(0.05)) < 1e-12);
     CHECK(std::abs(umbrella->parameterValues<double>().at(0) - std::log10(0.005)) < 1e-12);
     REQUIRE(umbrella->knobs().size() == 1);
     CHECK(std::abs(umbrella->knobs()[0].second - 0.005) < 1e-12);

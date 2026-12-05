@@ -178,7 +178,7 @@ private:
             if(not ind_ptr->is_processed()) {
                 continue; // an individual without results says nothing about the search yet
             }
-            auto const [x, y] = ind_ptr->parameters<double, 2>();
+            auto const [x, y] = ind_ptr->parameterValues<double, 2>();
             const double fitness = ind_ptr->raw_fitness(0);
             log_->append(points_, x, y, map_z_);
             ++n_recorded_;
@@ -479,7 +479,7 @@ bool runShowcase(Showcase const &s) {
 
     auto proto = makeIndividual(problem);
     if(s.start.has_value()) {
-        proto->assignValueVector<double>({(*s.start)[0], (*s.start)[1]});
+        proto->setParameterValues<double>(*s.start);
     }
     auto const oa = s.make(*proto, problem);
     oa->settings().max_iterations = s.iterations;

@@ -149,7 +149,7 @@ void GGeneralizedSimulatedAnnealing::init() {
 
     // The chains move in the normalized internal coordinate, so no per-parameter bounds are needed; only
     // the count of active floating point parameters matters (the proposal jump is dimensionless).
-    n_fp_parms_ = population().at(0)->countFPParameters(ActivityMode::ADAPTED);
+    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -340,7 +340,7 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
         const double tqv = this->visitingTemperature(chain_step_[c]);
 
-        auto const x = population().at(currentPos(c))->internalFPValues(ActivityMode::ADAPTED);
+        auto const x = population().at(currentPos(c))->internalFpValues(ActivityMode::ADAPTED);
 
         const std::vector<double> dx = this->drawVisitingJump(tqv);
 
@@ -349,7 +349,7 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
             x_new[k] = x[k] + dx[k];
         }
 
-        population().at(proposalPos(c))->assignFPValueVectorInternal(x_new, ActivityMode::ADAPTED);
+        population().at(proposalPos(c))->setInternalFpValues(x_new, ActivityMode::ADAPTED);
     }
 }
 

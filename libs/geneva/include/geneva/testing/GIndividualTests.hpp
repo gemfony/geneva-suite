@@ -278,18 +278,19 @@ void checkInsideBounds(Genome::GGenome const &candidate, char const *what) {
         return;
     }
     std::vector<par_type> const values = candidate.parameterValues<par_type>(ActivityMode::ALL);
-    std::vector<par_type> lower;
-    std::vector<par_type> upper;
-    candidate.boundaries<par_type>(lower, upper, ActivityMode::ALL);
-    REQUIRE(lower.size() == values.size());
-    REQUIRE(upper.size() == values.size());
+    auto const bounds = candidate.bounds<par_type>(ActivityMode::ALL);
+    REQUIRE(bounds.size() == values.size());
     for(std::size_t i = 0; i < values.size(); ++i) {
+        const auto &b = bounds[i];
+        if(not b) {
+            continue; // a parameter without bounds may take any value
+        }
         INFO(
             "The " << what << " parameter " << i << " is " << values[i] << ", outside its bounds ["
-                   << lower[i] << ", " << upper[i] << "]"
+                   << b->lower << ", " << b->upper << "]"
         );
-        CHECK(lower[i] <= values[i]);
-        CHECK(values[i] <= upper[i]);
+        CHECK(b->lower <= values[i]);
+        CHECK(values[i] <= b->upper);
     }
 }
 

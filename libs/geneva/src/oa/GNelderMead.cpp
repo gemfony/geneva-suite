@@ -194,7 +194,7 @@ void GNelderMead::proposeTrials() {
             auto &ind = population().at(vertexPos(s, v));
             evaluated = not ind->is_due_for_processing();
             if(evaluated) {
-                vparm[v] = ind->internalFPValues(ActivityMode::ADAPTED);
+                vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
                 vfit[v] = minOnly_transformed_fitness((*ind));
             }
         }
@@ -237,16 +237,14 @@ void GNelderMead::proposeTrials() {
 
         population()
             .at(trialPos(s, NM_REFLECT))
-            ->assignFPValueVectorInternal(reflect, ActivityMode::ADAPTED);
-        population()
-            .at(trialPos(s, NM_EXPAND))
-            ->assignFPValueVectorInternal(expand, ActivityMode::ADAPTED);
+            ->setInternalFpValues(reflect, ActivityMode::ADAPTED);
+        population().at(trialPos(s, NM_EXPAND))->setInternalFpValues(expand, ActivityMode::ADAPTED);
         population()
             .at(trialPos(s, NM_CONTRACT))
-            ->assignFPValueVectorInternal(contract, ActivityMode::ADAPTED);
+            ->setInternalFpValues(contract, ActivityMode::ADAPTED);
         population()
             .at(trialPos(s, NM_OCONTRACT))
-            ->assignFPValueVectorInternal(ocontract, ActivityMode::ADAPTED);
+            ->setInternalFpValues(ocontract, ActivityMode::ADAPTED);
     }
 }
 
@@ -346,16 +344,16 @@ void GNelderMead::applyNelderMeadDecision() {
  */
 void GNelderMead::shrinkTowardsBest(std::size_t s, std::size_t b) {
     const std::size_t n_vert = n_fp_parms_first_ + 1;
-    auto const xb = population().at(vertexPos(s, b))->internalFPValues(ActivityMode::ADAPTED);
+    auto const xb = population().at(vertexPos(s, b))->internalFpValues(ActivityMode::ADAPTED);
     for(std::size_t v = 0; v < n_vert; v++) {
         if(v == b) {
             continue;
         }
-        auto xv = population().at(vertexPos(s, v))->internalFPValues(ActivityMode::ADAPTED);
+        auto xv = population().at(vertexPos(s, v))->internalFpValues(ActivityMode::ADAPTED);
         for(std::size_t k = 0; k < n_fp_parms_first_; k++) {
             xv[k] = xb[k] + (settings_.sigma * (xv[k] - xb[k]));
         }
-        population().at(vertexPos(s, v))->assignFPValueVectorInternal(xv, ActivityMode::ADAPTED);
+        population().at(vertexPos(s, v))->setInternalFpValues(xv, ActivityMode::ADAPTED);
         markVertexBorn(s, v);
     }
 }
@@ -514,7 +512,7 @@ void GNelderMead::initRunState_() {
  */
 void GNelderMead::buildInitialSimplices() {
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
-        auto const p0 = population().at(vertexPos(s, 0))->internalFPValues(ActivityMode::ADAPTED);
+        auto const p0 = population().at(vertexPos(s, 0))->internalFpValues(ActivityMode::ADAPTED);
 
         for(std::size_t v = 1; v <= n_fp_parms_first_; v++) {
             std::vector<double> p = p0;
@@ -525,13 +523,13 @@ void GNelderMead::buildInitialSimplices() {
             const double edge = settings_.initial_edge;
 
             p[k] += edge;
-            population().at(vertexPos(s, v))->assignFPValueVectorInternal(p, ActivityMode::ADAPTED);
+            population().at(vertexPos(s, v))->setInternalFpValues(p, ActivityMode::ADAPTED);
         }
 
         // The trial slots start as copies of the seed; they are overwritten by
         // proposeTrials() before they are first used for a decision.
         for(std::size_t t = 0; t < NM_NTRIALS; t++) {
-            population().at(trialPos(s, t))->assignFPValueVectorInternal(p0, ActivityMode::ADAPTED);
+            population().at(trialPos(s, t))->setInternalFpValues(p0, ActivityMode::ADAPTED);
         }
     }
 }
@@ -568,7 +566,7 @@ bool GNelderMead::restartSimplices() {
         std::vector<double> vfit(n_vert);
         for(std::size_t v = 0; v < n_vert; v++) {
             auto &ind = population().at(vertexPos(s, v));
-            vparm[v] = ind->internalFPValues(ActivityMode::ADAPTED);
+            vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
             vfit[v] = minOnly_transformed_fitness((*ind));
         }
         const std::size_t b = rankVertices(s, vfit).best;
@@ -607,7 +605,7 @@ bool GNelderMead::restartSimplices() {
             const double sign = (descent >= 0.) ? 1. : -1.;
             p[k] += sign * edge;
 
-            population().at(vertexPos(s, v))->assignFPValueVectorInternal(p, ActivityMode::ADAPTED);
+            population().at(vertexPos(s, v))->setInternalFpValues(p, ActivityMode::ADAPTED);
             markVertexBorn(s, v);
             k++;
         }

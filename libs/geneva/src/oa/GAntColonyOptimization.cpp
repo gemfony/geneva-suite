@@ -146,7 +146,7 @@ void GAntColonyOptimization::init() {
     // ACOR samples in the normalized internal coordinate (boundary-agnostic): a bounded parameter occupies
     // the unit interval and an out-of-range sample is folded back by the genome on assignment, so only the
     // count of active floating point parameters is needed.
-    n_fp_parms_ = population().at(0)->countFPParameters(ActivityMode::ADAPTED);
+    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::gem_exception(
@@ -214,7 +214,7 @@ ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
     const auto &ind = (*population().at(pos));
 
     ACOSolution sol;
-    sol.parms = ind.internalFPValues(ActivityMode::ADAPTED);
+    sol.parms = ind.internalFpValues(ActivityMode::ADAPTED);
     sol.fitness = minOnly_transformed_fitness(ind);
     return sol;
 }
@@ -358,7 +358,7 @@ void GAntColonyOptimization::constructAnts() {
         // Write the sampled vector through the genome; the constrained parameter
         // objects fold/clamp it into the feasible box automatically. The assignment marks the
         // slot due for evaluation.
-        population().at(a)->assignFPValueVectorInternal(x_new, ActivityMode::ADAPTED);
+        population().at(a)->setInternalFpValues(x_new, ActivityMode::ADAPTED);
     }
 }
 //! [acor-construct-ants]

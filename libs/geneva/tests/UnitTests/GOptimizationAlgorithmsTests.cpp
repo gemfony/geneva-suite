@@ -30,7 +30,7 @@
 /**
  * End-to-end checks that EVERY optimization algorithm can drive a
  * GGenome individual, not just the EA. Each algorithm only ever touches an individual through the
- * storage-agnostic channel interface (parameterValues / assignValueVector / boundaries / countParameters /
+ * storage-agnostic channel interface (parameterValues / setParameterValues / boundaries / countParameters /
  * adapt / randomInit) + population-level access + personality traits -- and the OA populations already
  * hold GGenome individuals, so the flat genome drops in with ZERO OA changes.
  * These tests prove it by running each OA serially on a flat-genome sphere and asserting convergence.
@@ -2787,10 +2787,10 @@ TEST_CASE(
     REQUIRE_FALSE(original_values.empty());
 
     // Mutate the handed-out copy (within the sphere's bounded range [-5,5), which
-    // assignValueVector enforces); the algorithm's stored best must not see it
+    // setParameterValues enforces); the algorithm's stored best must not see it
     std::vector<double> mutated = original_values;
     mutated[0] = (original_values[0] < 0.25) ? 4.5 : -4.5; // guaranteed different, in range
-    first->assignValueVector<double>(mutated);
+    first->setParameterValues<double>(mutated);
 
     auto second = pop->getBestNeighborhoodIndividual<SphereOA>(0);
     REQUIRE(second);
@@ -3134,7 +3134,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        auto const v = this->internalFPValues(ActivityMode::ADAPTED);
+        auto const v = this->internalFpValues(ActivityMode::ADAPTED);
         return {(v[0] * v[0]) + (4. * v[1] * v[1])};
     }
 };
@@ -3164,7 +3164,10 @@ public:
     }
 
     void place(std::size_t pos, double x, double y) {
-        this->population().at(pos)->assignFPValueVectorInternal({x, y}, ActivityMode::ADAPTED);
+        this->population().at(pos)->setInternalFpValues(
+            std::vector<double>{x, y},
+            ActivityMode::ADAPTED
+        );
     }
 
     /** @brief What the consumer does in an iteration: every individual that is due is evaluated */
@@ -3177,7 +3180,7 @@ public:
     }
 
     std::vector<double> vertex(std::size_t v) const {
-        return this->population().at(v)->internalFPValues(ActivityMode::ADAPTED);
+        return this->population().at(v)->internalFpValues(ActivityMode::ADAPTED);
     }
 };
 
@@ -4527,7 +4530,7 @@ TEST_CASE(
     // reflected into it: started at 100, its points stay around 100. The inactive double keeps
     // its value.
     auto start = ScanGridProbe(GridGenome::SMALL);
-    start.assignValueVector<std::int32_t>({100});
+    start.setParameterValues<std::int32_t>(std::vector<std::int32_t>{100});
     auto const pop = runAroundStart(start);
     auto const points = recordedPoints();
     REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
@@ -5115,10 +5118,10 @@ TEST_CASE(
         // instead of hinging on whether a run's mutations happen to discover a corner (adjustPopulation_
         // keeps pre-added individuals as-is; only fill-up clones are randomly initialized).
         BiObjective corner_f1; // x == 0 everywhere -> (f1, f2) = (0, 20)
-        corner_f1.assignValueVector<double>(std::vector<double>(N_DIM, 0.0));
+        corner_f1.setParameterValues<double>(std::vector<double>(N_DIM, 0.0));
         pop->push_back(corner_f1.clone());
         BiObjective corner_f2; // x == 2 everywhere -> (f1, f2) = (20, 0)
-        corner_f2.assignValueVector<double>(std::vector<double>(N_DIM, 2.0));
+        corner_f2.setParameterValues<double>(std::vector<double>(N_DIM, 2.0));
         pop->push_back(corner_f2.clone());
         pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
@@ -5639,7 +5642,7 @@ TEST_CASE(
     seed_test_start_population.clear();
 
     SphereOA seed;
-    seed.assignValueVector<double>(std::vector<double>(N_DIM, 1.), ActivityMode::ALL);
+    seed.setParameterValues<double>(std::vector<double>(N_DIM, 1.), ActivityMode::ALL);
     auto const creator = std::make_shared<CountingSphereFactory>(config_file);
     Gem::Geneva::GOptimizer go;
     go.push_back(seed.clone());
@@ -6724,13 +6727,13 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
-        auto const parent = populationOf(*cgd).at(i)->internalFPValues(ActivityMode::ADAPTED);
+        auto const parent = populationOf(*cgd).at(i)->internalFpValues(ActivityMode::ADAPTED);
         for(std::size_t j = 0; j < N_DIM; ++j) {
             auto expected = parent;
             expected[j] += h;
             auto const child = populationOf(*cgd)
                                    .at(STARTING_POINTS + (i * N_DIM) + j)
-                                   ->internalFPValues(ActivityMode::ADAPTED);
+                                   ->internalFpValues(ActivityMode::ADAPTED);
             REQUIRE(child.size() == expected.size());
             for(std::size_t k = 0; k < N_DIM; ++k) {
                 CHECK(std::abs(child[k] - expected[k]) < 1e-12);

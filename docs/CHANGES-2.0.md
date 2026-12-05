@@ -186,12 +186,12 @@ the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes
   is renamed, and the readers return their values. *Migration:* `streamline<T>(vec, am)`
   becomes `vec = parameterValues<T>(am)`;
 `streamlineInto(dst, am)` becomes
-  `copyParameterValuesTo(dst, am)` (the same count returned);
+  `copyParameterValuesTo(std::span(dst, n), am)` (the same count returned; a span too short is refused);
 `streamlineFP(vec, am)` becomes
   `vec = fpParameterValues(am)`; `streamlineFPInternal(vec, am)` becomes
-  `vec = internalFPValues(am)`, or one of the spans `internalDoubleValues()` /
+  `vec = internalFpValues(am)`, or one of the spans `internalDoubleValues()` /
   `internalFloatValues()` where neither activity filtering nor the float channel matters. The
-  writers (`assignValueVector`, `assignFPValueVector`, ...) keep their names. The private
+  writers are renamed too (the table "Reading and writing a genome" in section 7). The private
   virtual channel functions behind them (`streamline_`, `assignValueVector_`,
   `countParameters*_`, `boundaries_`, `getVarVal_*_`, `streamlineInternal_`,
   `assignValueVectorInternal_`) are gone: the public templates choose the channel at compile
@@ -2008,6 +2008,13 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | builder `.adaptionMode(adaptionMode::NEVER)` | `.fixed()` (`.adaptionMode()` stays on the adaption configuration) |
   | builder `.perimeter(lo, hi)` | `.initRange(lo, hi)` |
   | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit()` |
+  | `parameters<T, N>()` | `parameterValues<T, N>()` (throws a `gem_exception` naming N and the size on a mismatch) |
+  | `assignValueVector<T>(vec)` | `setParameterValues<T>(values)` (a `std::span`; for bool the `std::vector<bool>`) |
+  | `assignFPValueVector(vec)` / `assignFPValueVectorInternal(vec)` | `setFpParameterValues(values)` / `setInternalFpValues(values)` |
+  | `internalFPValues()` / `countFPParameters()` | `internalFpValues()` / `countFpParameters()` |
+  | `boundaries<T>(lower, upper)` / `boundariesFP(lower, upper)` | `bounds<T>()` / `fpBounds()`: one `std::optional<Genome::Bounds<T>>` per parameter, empty for one without bounds (no more type limits for it); none for bool |
+  | `copyParameterValuesTo(ptr)` | `copyParameterValuesTo(std::span(ptr, n))`, refused when too short |
+  | -- | `parameterValues<T>("label")`: the values of the parameters of a label |
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).

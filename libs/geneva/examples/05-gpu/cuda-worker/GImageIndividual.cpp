@@ -230,7 +230,7 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
         for(std::size_t t_cnt = 0; t_cnt < c.n_triangles; t_cnt++) {
             values.at(t_cnt * stride + 2) = static_cast<gimage_fp_t>(c.start_size);
         }
-        ind.assignValueVector(values, ActivityMode::ADAPTED);
+        ind.setParameterValues<gimage_fp_t>(values, ActivityMode::ADAPTED);
     }
 }
 

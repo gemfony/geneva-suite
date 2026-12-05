@@ -288,7 +288,7 @@ void GSwarmAlgorithm::init() {
 
     // The number of active floating point parameters fixes the per-particle velocity block size; the
     // swarm works in the normalized internal coordinate and needs no per-parameter bounds.
-    n_fp_parms_ = population().at(0)->countFPParameters(ActivityMode::ADAPTED);
+    n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     // The maximum velocity is a single dimensionless fraction of the normalized unit interval (the same
     // for every parameter), used to stabilize the velocities (pruneVelocity); positions are contained by
@@ -642,10 +642,10 @@ void GSwarmAlgorithm::updateIndividualPositions(
 
     // Extract the vectors for the individual, the personal, neighborhood and global bests,
     // as well as the velocity
-    auto ind_vec = ind->internalFPValues(ActivityMode::ADAPTED);
-    auto personal_best_vec = personal_best->internalFPValues(ActivityMode::ADAPTED);
-    auto nbh_best_vec = neighborhood_best->internalFPValues(ActivityMode::ADAPTED);
-    auto glb_best_vec = global_best->internalFPValues(ActivityMode::ADAPTED);
+    auto ind_vec = ind->internalFpValues(ActivityMode::ADAPTED);
+    auto personal_best_vec = personal_best->internalFpValues(ActivityMode::ADAPTED);
+    auto nbh_best_vec = neighborhood_best->internalFpValues(ActivityMode::ADAPTED);
+    auto glb_best_vec = global_best->internalFpValues(ActivityMode::ADAPTED);
     std::vector<double> vel_vec(velocity.begin(), velocity.end());
 
     // Subtract the individual vector from the personal, neighborhood and global bests
@@ -739,7 +739,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     std::ranges::copy(vel_vec, velocity.begin());
 
     // Update the candidate solution
-    ind->assignFPValueVectorInternal(ind_vec, ActivityMode::ADAPTED);
+    ind->setInternalFpValues(ind_vec, ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/

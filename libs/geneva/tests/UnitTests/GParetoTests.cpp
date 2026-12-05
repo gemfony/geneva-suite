@@ -82,7 +82,7 @@ criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_
         x.size(),
         n_criteria > 0 ? n_criteria : GParetoBenchmarkIndividual::numberOfCriteria(problem)
     );
-    ind.assignValueVector<double>(x);
+    ind.setParameterValues<double>(x);
     ind.process();
     std::vector<double> f;
     f.reserve(ind.numberOfResults());

@@ -528,6 +528,7 @@ Gem::Geneva::GStandardMonitor: public toString (from Gem::Common::GCommonInterfa
 Gem::Geneva::GStandardMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GStandardMonitor: public ~GBasePluggableOM (from Gem::Geneva::OptimizationAlgorithms::GBasePluggableOM)
 Gem::Geneva::GStandardMonitor: public ~GStandardMonitor() override=default
+Gem::Geneva::Genome::Bounds: public bool operator==(const Bounds&) const =default
 Gem::Geneva::Genome::Bounds: public variable T lower
 Gem::Geneva::Genome::Bounds: public variable T upper
 Gem::Geneva::Genome::GConstraint: base public Gem::Common:: GReflectiveInterfaceBaseT<GConstraint, Gem::Common::GCommonInterfaceT<GConstraint>>
@@ -573,11 +574,12 @@ Gem::Geneva::Genome::GGenome: public numberOfResults (from Gem::Courtier::GTyped
 Gem::Geneva::Genome::GGenome: public raw_fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public std::tuple<double, double> getFitnessTuple(std::uint32_t = 0) const
 Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(ActivityMode = ActivityMode::ALL) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameters(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<RangedParameter> std::vector<std::optional<Bounds<par_type>>> bounds(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
-Gem::Geneva::Genome::GGenome: public template<typename par_type> void assignValueVector(std::vector<par_type> const&, ActivityMode = ActivityMode::ALL)
-Gem::Geneva::Genome::GGenome: public template<typename par_type> void boundaries(std::vector<par_type>&, std::vector<par_type>&, ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(std::string_view, ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public transformed_fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GConstraint>&)
 Gem::Geneva::Genome::GGenome: public void clearConstraints()

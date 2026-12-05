@@ -354,12 +354,14 @@ int main(int argc, char *const *argv) {
         }
         std::cout << '\n';
 
-        std::vector<double> lower;
-        std::vector<double> upper;
-        ind.boundaries(lower, upper);
-        std::cout << "Double boundaries:";
-        for(auto const &[lo, hi] : std::views::zip(lower, upper)) {
-            std::cout << " [" << lo << ", " << hi << "]";
+        std::cout << "Double bounds:";
+        for(auto const &b : ind.bounds<double>()) { // an empty optional: a parameter without bounds
+            if(b) {
+                std::cout << " [" << b->lower << ", " << b->upper << "]";
+            }
+            else {
+                std::cout << " none";
+            }
         }
         std::cout << '\n';
 
