@@ -127,7 +127,7 @@ std::shared_ptr<OA::GAdaptionConfig> authorAdaption() {
     MyProblem const proto;                                             // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
     cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-    cfg->groupInt32(0).intGauss({.sigma = 0.5, .max_sigma = 2.});      // integer Gaussian
+    cfg->groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
     cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
     cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
     //! [guide-adaption]
@@ -143,8 +143,8 @@ void adaptStandalone() {
     auto const cfg = OA::defaultAdaptionConfig(genome);
     // clang-format off
     //! [guide-standalone]
-    OA::StandaloneAdapter adapter(genome, cfg);
-    adapter.adapt(genome);                              // mutates in place
+    OA::GStandaloneAdaptor adaptor(genome, cfg);
+    adaptor.adapt(genome);                              // mutates in place
     //! [guide-standalone]
     // clang-format on
 }

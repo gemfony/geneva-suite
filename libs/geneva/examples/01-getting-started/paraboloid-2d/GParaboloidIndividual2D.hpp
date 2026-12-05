@@ -78,7 +78,7 @@ public:
     //! [problem-declaration#2]
 
     //---------------------------------------------------------------------------
-    // The config-driven hooks enabling GIndividualFactory<GParaboloidIndividual2D>, so the SAME
+    // The config-driven hooks enabling GIndividualFactoryT<GParaboloidIndividual2D>, so the SAME
     // individual can also be packaged as a runtime-loadable module (the GParaboloid2D-module artifact) and
     // optimized by the generic optimizer. The compiled-in driver (the GParaboloid2D-fixed artifact) keeps
     // using the constructor; the example builds both. Both run with the adaption configuration the

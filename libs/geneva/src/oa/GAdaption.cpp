@@ -44,13 +44,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @param ind The individual whose genome the configuration describes
  * @param cfg The configuration
  */
-StandaloneAdapter::StandaloneAdapter(
+GStandaloneAdaptor::GStandaloneAdaptor(
     const Genome::GGenome &ind,
     const std::shared_ptr<GAdaptionConfig> &cfg
 )
   : cfg_(*cfg) {
     cfg_.checkConsistency(ind);
-    checkActiveGroupsHaveAdaptors(cfg_, "StandaloneAdapter");
+    checkActiveGroupsHaveAdaptors(cfg_, "GStandaloneAdaptor");
     resolveAutomaticRates(cfg_);
     seedAdaptionState(scratch_, cfg_);
 }

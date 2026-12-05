@@ -60,7 +60,7 @@
 #include <vector>
 
 // Every concrete type this translation unit defines is GArchive-registered, EXCEPT the factory:
-// GFunctionIndividualFactory (= GIndividualFactory<...>) is a config object, not a
+// GFunctionIndividualFactory (= GIndividualFactoryT<...>) is a config object, not a
 // GCommonInterfaceT-hierarchy type (no gemfony_common_root_t) and is never serialized through a
 // hierarchy-root pointer, so it takes no GArchive polymorphic registration.
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::Individuals::GDoubleSumConstraint)    // NOLINT
@@ -239,7 +239,7 @@ GFunctionIndividual::GFunctionIndividual(const solverFunction &d_f)
 void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function. The demo_function option (and all other configurable values)
     // is registered by Config::settings() and applied via applyConfig(), so the generic
-    // GIndividualFactory<GFunctionIndividual> handles all of this individual's configuration.
+    // GIndividualFactoryT<GFunctionIndividual> handles all of this individual's configuration.
     Genome::GGenome::addConfigurationOptions_(gpb);
 }
 

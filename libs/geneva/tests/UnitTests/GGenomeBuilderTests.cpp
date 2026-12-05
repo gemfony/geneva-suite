@@ -596,7 +596,7 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     // storage could not intern its labels, so its constructor is the builder's alone
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            ParamHandle<double>,
+            GParameterHandle<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t,
@@ -604,10 +604,10 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            ParamHandle<double>,
+            GParameterHandle<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t>
     );
-    STATIC_REQUIRE(std::is_copy_constructible_v<ParamHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<GParameterHandle<double>>);
 }

@@ -39,7 +39,7 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
 2. **Add one translation unit** (`GLoadableParaboloidModule.cpp`) with exactly two registrations:
 
    ```cpp
-   #include "geneva/genome/GIndividualFactory.hpp"
+   #include "geneva/genome/GIndividualFactoryT.hpp"
    #include "geneva/genome/GIndividualModule.hpp"
    #include "weft/GArchivePolymorphic.hpp"
    #include "MyProblem.hpp"
@@ -48,7 +48,7 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
 
    extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
        return Gem::Geneva::individualManifest<
-           Gem::Geneva::Genome::GIndividualFactory<MyProblem>,
+           Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
            "./config/MyProblem.json", "MyProblem">();               // factory / config file / name
    }
    ```

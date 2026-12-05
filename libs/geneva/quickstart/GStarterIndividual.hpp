@@ -52,7 +52,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -165,7 +165,7 @@ public:
     std::string print();
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GStarterIndividual> hooks. The individual supplies the static hooks the
+    // GIndividualFactoryT<GStarterIndividual> hooks. The individual supplies the static hooks the
     // generic factory needs: Config::settings() (the configurable values, including the target
     // function), buildGenome (one constrained double per start value) and applyConfig (the
     // per-object, non-genome target function). How the parameters change is no part of the
@@ -350,14 +350,14 @@ std::ostream &operator<<(std::ostream &, const std::unique_ptr<GStarterIndividua
 /******************************************************************************/
 /**
  * A factory for GStarterIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GStarterIndividual supplies Config::settings() and the static
+ * GIndividualFactoryT, for which GStarterIndividual supplies Config::settings() and the static
  * buildGenome / applyConfig hooks. Call sites use ctor(path), get_as<>() and
  * registerContentCreator().
  */
 // clang-format off
 //! [problem-factory-hooks#3]
 using GStarterIndividualFactory =
-    Gem::Geneva::Genome::GIndividualFactory<GStarterIndividual>;
+    Gem::Geneva::Genome::GIndividualFactoryT<GStarterIndividual>;
 //! [problem-factory-hooks#3]
 // clang-format on
 

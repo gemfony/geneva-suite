@@ -49,7 +49,7 @@
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -120,7 +120,7 @@ public:
     /** @brief The destructor */
     ~GMetaOptimizerProgramIndividual() override = default;
 
-    /** @brief The values of the configuration file (GIndividualFactory) */
+    /** @brief The values of the configuration file (GIndividualFactoryT) */
     struct Config {
         std::string tuning_file = "./config/GMetaOptimizerTuning.json"; ///< the tuning description
         std::size_t n_runs_per_optimization = 1; ///< the runs whose mean is the fitness
@@ -213,7 +213,7 @@ private:
 
 /** @brief The factory of GMetaOptimizerProgramIndividual, read from its configuration file */
 using GMetaOptimizerProgramIndividualFactory =
-    Genome::GIndividualFactory<GMetaOptimizerProgramIndividual>;
+    Genome::GIndividualFactoryT<GMetaOptimizerProgramIndividual>;
 
 /******************************************************************************/
 

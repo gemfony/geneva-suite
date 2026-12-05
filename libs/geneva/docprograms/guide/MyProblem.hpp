@@ -33,7 +33,7 @@
 
 /**
  * The problem of section 6 of docs/writing-optimization-problems.md: a config-driven problem, built by
- * GIndividualFactory from ./config/MyProblem.json, compiled into MyOptimizer and loaded as
+ * GIndividualFactoryT from ./config/MyProblem.json, compiled into MyOptimizer and loaded as
  * libMyProblem.so. Its evaluate() is the one of section 1.
  */
 

@@ -51,7 +51,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 namespace Gem::Geneva {
 
@@ -84,7 +84,7 @@ public:
     GMultiCriterionParabolaIndividual() = default;
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
+    // GIndividualFactoryT<GMultiCriterionParabolaIndividual> hooks. The individual supplies the static
     // hooks the generic factory needs: Config::settings() (the configurable
     // values), buildGenome (one constrained-double group per minimum) and applyConfig (the number of
     // evaluation criteria and the per-criterion minima). How the parameters change is the adapting
@@ -131,12 +131,12 @@ protected:
 /******************************************************************************/
 /**
  * A factory for GMultiCriterionParabolaIndividual objects: an alias for the generic, config-driven
- * GIndividualFactory, for which GMultiCriterionParabolaIndividual supplies the static
+ * GIndividualFactoryT, for which GMultiCriterionParabolaIndividual supplies the static
  * Config::settings() and buildGenome / applyConfig hooks. Call sites use ctor(path), get() and
  * registerContentCreator().
  */
 using GMultiCriterionParabolaIndividualFactory =
-    Gem::Geneva::Genome::GIndividualFactory<GMultiCriterionParabolaIndividual>;
+    Gem::Geneva::Genome::GIndividualFactoryT<GMultiCriterionParabolaIndividual>;
 
 /******************************************************************************/
 

@@ -63,7 +63,7 @@
  * stc) and a GPU run (@c --consumer @c gpu) agree. The GPU path never calls @c evaluate(): the
  * marshaller flattens the batch and the device kernel evaluates it.
  *
- * It follows the config-driven flat-individual pattern GIndividualFactory<Derived> drives (a @c Config of
+ * It follows the config-driven flat-individual pattern GIndividualFactoryT<Derived> drives (a @c Config of
  * tunables, @c Config::settings() / @c buildGenome / @c evaluate; its serialize() is
  * generated from the @c genome_only marker).
  */

@@ -62,7 +62,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 // Example-local headers
 #include "GImageScalar.hpp"
@@ -145,7 +145,7 @@ public:
     GImageIndividual() = default;
 
     //---------------------------------------------------------------------------
-    // GIndividualFactory<GImageIndividual> hooks. The individual supplies the static hooks the generic
+    // GIndividualFactoryT<GImageIndividual> hooks. The individual supplies the static hooks the generic
     // factory needs: Config::settings() (the configurable values), buildGenome
     // (the labelled triangle + background genome structure) and applyConfig (the per-object members +
     // the random init). How the labelled groups change is the adapting algorithm's: the adaption file
@@ -334,10 +334,10 @@ protected:
 /******************************************************************************/
 /**
      * A factory for GImageIndividual objects: an alias for the generic, config-driven
-     * GIndividualFactory, for which GImageIndividual supplies Config::settings() and the static
+     * GIndividualFactoryT, for which GImageIndividual supplies Config::settings() and the static
      * buildGenome / applyConfig hooks. Call sites use ctor(path) and get_as<>().
      */
-using GImageIndividualFactory = Gem::Geneva::Genome::GIndividualFactory<GImageIndividual>;
+using GImageIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GImageIndividual>;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

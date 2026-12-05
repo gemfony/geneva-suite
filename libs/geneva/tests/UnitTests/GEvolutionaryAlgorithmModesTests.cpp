@@ -1301,7 +1301,7 @@ std::shared_ptr<OA::GAdaptionConfig> rateConfig(
              .adaption_probability = 1.}
         );
     }
-    cfg->groupInt32(0).intGauss(
+    cfg->groupInt32(0).int32Gauss(
         {.sigma = 0.1,
          .sigma_sigma = integer,
          .min_sigma = 1e-3,

@@ -697,7 +697,7 @@ Genome::GenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
 /**
  * @brief Per-object post-config hook applying the external-program parameters and discovered metadata.
  *
- * Called by GIndividualFactory::postProcess_ after the genome is installed; applies the
+ * Called by GIndividualFactoryT::postProcess_ after the genome is installed; applies the
  * external-program parameters and the metadata discovered by buildGenome (run-id, expected result
  * count), and draws random start values within the bounds if the setup asked for them.
  *
@@ -721,7 +721,7 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
 /**
  * @brief Teardown hook giving the external evaluator program a chance to perform final work (--finalize).
  *
- * Called by GIndividualFactory's destructor once a genome has been produced. A failure is reported
+ * Called by GIndividualFactoryT's destructor once a genome has been produced. A failure is reported
  * (GEM_ERROR) and does not end the program: the caller's remaining work still runs.
  *
  * @param c The Config supplying the program name and custom options used to invoke the external program with --finalize

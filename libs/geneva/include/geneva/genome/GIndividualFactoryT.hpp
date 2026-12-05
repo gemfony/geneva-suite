@@ -135,7 +135,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       std::vector<double> evaluate() override { ... }
  *   };
  *
- *   GIndividualFactory<MyIndividual> f("config/MyIndividual.json");
+ *   GIndividualFactoryT<MyIndividual> f("config/MyIndividual.json");
  *   auto ind = f.get_as<MyIndividual>();
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.
@@ -144,7 +144,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *         buildGenome hooks
  */
 template <class derived_type>
-class GIndividualFactory // NOLINT(cppcoreguidelines-special-member-functions)
+class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
   : public GGenomeFactory {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::access;
@@ -172,7 +172,7 @@ public:
      *
      * @param config_file The path of the configuration file holding the genome parameters
      */
-    explicit GIndividualFactory(std::filesystem::path const &config_file)
+    explicit GIndividualFactoryT(std::filesystem::path const &config_file)
       : GGenomeFactory(config_file) { /* nothing */
     }
 
@@ -183,7 +183,7 @@ public:
      *
      * @param cp The factory to copy from (base state and parsed Config are copied)
      */
-    GIndividualFactory(const GIndividualFactory<derived_type> &cp)
+    GIndividualFactoryT(const GIndividualFactoryT<derived_type> &cp)
       : GGenomeFactory(cp)
       , config_(cp.config_) { /* nothing */
     }
@@ -195,10 +195,10 @@ public:
      * telling an external evaluator program to finalise). An individual without the hook gets the default
      * (trivial) teardown. A destructor must never propagate an exception, so the hook is shielded.
      */
-    ~GIndividualFactory() override {
+    ~GIndividualFactoryT() override {
         static_assert(
             not HasMemberNamedFinalize<derived_type> || HasFinalizeHook<derived_type>,
-            "GIndividualFactory: the problem's hook finalize must be declared as "
+            "GIndividualFactoryT: the problem's hook finalize must be declared as "
             "static void finalize(const Config &)"
         );
         if constexpr(HasFinalizeHook<derived_type>) {
@@ -220,7 +220,7 @@ public:
      * @return A shared pointer to a deep copy of this factory
      */
     std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
-        return std::make_shared<GIndividualFactory<derived_type>>(*this);
+        return std::make_shared<GIndividualFactoryT<derived_type>>(*this);
     }
 
 protected:
@@ -288,7 +288,7 @@ protected:
         // individual without the hook is simply left unconfigured.
         static_assert(
             not HasMemberNamedApplyConfig<derived_type> || HasApplyConfigHook<derived_type>,
-            "GIndividualFactory: the problem's hook applyConfig must be declared as "
+            "GIndividualFactoryT: the problem's hook applyConfig must be declared as "
             "static void applyConfig(<problem> &, const Config &)"
         );
         if constexpr(HasApplyConfigHook<derived_type>) {
@@ -323,7 +323,7 @@ private:
      * GFunctionIndividualFactory, serialized as part of a network-transported GMetaOptimizerIndividualT)
      * be reconstructed.
      */
-    GIndividualFactory()
+    GIndividualFactoryT()
       : GGenomeFactory("empty") { /* nothing */
     }
 

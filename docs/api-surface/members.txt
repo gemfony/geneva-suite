@@ -611,15 +611,15 @@ Gem::Geneva::Genome::GGenome: public void addConstraint(const std::shared_ptr<GC
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setSettings(const GGenomeSettings&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBool()
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<bool> addBools(ParameterCount auto)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<double> addDouble(const ParameterSpec<double> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<double> addDoubles(ParameterCount auto, const ParameterSpec<double> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<float> addFloat(const ParameterSpec<float> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<float> addFloats(ParameterCount auto, const ParameterSpec<float> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto&)
+Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandle<std::int32_t> addInt32s(ParameterCount auto, const ParameterSpec<std::int32_t> auto&)
 Gem::Geneva::Genome::GGenomeBuilder: public GenomeData build() const
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<bool> addBool()
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<bool> addBools(ParameterCount auto)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<double> addDouble(const ParameterSpec<double> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<double> addDoubles(ParameterCount auto, const ParameterSpec<double> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<float> addFloat(const ParameterSpec<float> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<float> addFloats(ParameterCount auto, const ParameterSpec<float> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public ParamHandle<std::int32_t> addInt32s(ParameterCount auto, const ParameterSpec<std::int32_t> auto&)
 Gem::Geneva::Genome::GGenomeBuilder: public std::shared_ptr<const GGenomeLayout> buildLayout() const
 Gem::Geneva::Genome::GGenomeSettings: public bool operator==(const GGenomeSettings&) const =default
 Gem::Geneva::Genome::GGenomeSettings: public static auto settings()
@@ -644,45 +644,45 @@ Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default
 Gem::Geneva::Genome::GGenomeT: public static std::string_view archiveTag()
 Gem::Geneva::Genome::GGenomeT: public ~GGenomeT() override
-Gem::Geneva::Genome::GIndividualFactory: base public Gem::Geneva::Genome::GGenomeFactory
-Gem::Geneva::Genome::GIndividualFactory: protected get_ (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: protected init_ (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: protected postProcess_ (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: protected post_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: protected pre_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: protected virtual void configurationLoaded_() override
-Gem::Geneva::Genome::GIndividualFactory: protected virtual void describeLocalOptions_(Gem::Common::GParserBuilder&) override
-Gem::Geneva::Genome::GIndividualFactory: protected void postProcess_(std::unique_ptr<GGenome>&) override
-Gem::Geneva::Genome::GIndividualFactory: public GFactoryT (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: public GIndividualFactory(const GIndividualFactory<derived_type>&)
-Gem::Geneva::Genome::GIndividualFactory: public GIndividualFactory(std::filesystem::path const&)
-Gem::Geneva::Genome::GIndividualFactory: public get (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public getConfigFileName (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public getConfigFilePath (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public get_as (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public load (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public operator() (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public operator= (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public registerPostProcessor (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: public setConfigFile (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
-Gem::Geneva::Genome::GIndividualFactory: public writeConfigFile (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public ~GFactoryT (from Gem::Common::GFactoryT)
-Gem::Geneva::Genome::GIndividualFactory: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
-Gem::Geneva::Genome::GIndividualFactory: public ~GIndividualFactory() override
+Gem::Geneva::Genome::GIndividualFactoryT: base public Gem::Geneva::Genome::GGenomeFactory
+Gem::Geneva::Genome::GIndividualFactoryT: protected get_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: protected init_ (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: protected postProcess_ (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: protected post_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: protected pre_processor_ (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: protected virtual void configurationLoaded_() override
+Gem::Geneva::Genome::GIndividualFactoryT: protected virtual void describeLocalOptions_(Gem::Common::GParserBuilder&) override
+Gem::Geneva::Genome::GIndividualFactoryT: protected void postProcess_(std::unique_ptr<GGenome>&) override
+Gem::Geneva::Genome::GIndividualFactoryT: public GFactoryT (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(const GIndividualFactoryT<derived_type>&)
+Gem::Geneva::Genome::GIndividualFactoryT: public GIndividualFactoryT(std::filesystem::path const&)
+Gem::Geneva::Genome::GIndividualFactoryT: public get (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public getConfigFileName (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public getConfigFilePath (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public get_as (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public load (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public operator() (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public operator= (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public registerPostProcessor (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public registerPreProcessor (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public setConfigFile (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public virtual std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override
+Gem::Geneva::Genome::GIndividualFactoryT: public writeConfigFile (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public ~GFactoryT (from Gem::Common::GFactoryT)
+Gem::Geneva::Genome::GIndividualFactoryT: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
+Gem::Geneva::Genome::GIndividualFactoryT: public ~GIndividualFactoryT() override
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& fixed()
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& init(T)
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& init(const std::vector<T>&)
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& initRange(T, T)
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& label(const std::string&)
+Gem::Geneva::Genome::GParameterHandle: public GParameterHandle& separateGroups()
 Gem::Geneva::Genome::GenomeData: public variable std::shared_ptr<const GGenomeLayout> layout
 Gem::Geneva::Genome::GenomeData: public variable std::vector<double> dv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<float> fv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<std::int32_t> iv
 Gem::Geneva::Genome::GenomeData: public variable std::vector<std::uint8_t> bv
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& fixed()
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(T)
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& init(const std::vector<T>&)
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& initRange(T, T)
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& label(const std::string&)
-Gem::Geneva::Genome::ParamHandle: public ParamHandle& separateGroups()
 Gem::Geneva::Genome::Unbounded: public variable T init_range
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual optimizer_type& optimize_(std::uint32_t) =0
 Gem::Geneva::Interface::GOptimizerIT: hook private pure-virtual std::string getAlgorithmName_() const =0
@@ -744,11 +744,11 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(GAd
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GAdaptionConfig&) =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GAdaptionConfig(const GGenomeLayout&)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandle<bool> groupBool(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandle<double> groupDouble(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandle<float> groupFloat(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandle<std::int32_t> groupInt32(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forLabel(const std::string&)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<bool> groupBool(std::size_t)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<double> groupDouble(std::size_t)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<float> groupFloat(std::size_t)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GroupConfigHandle<std::int32_t> groupInt32(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public bool operator==(const GAdaptionConfig&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<double>>& doubleGroups() const
@@ -923,11 +923,17 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::size_t n_chains = DEFAULTGSANCHAINS
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::uint32_t reannealing_steps = DEFAULTGSAREANNEAL
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public GGroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public GGroupConfigHandle& biGauss(const BiGaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public GGroupConfigHandle& flip(const FlipSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public GGroupConfigHandle& gauss(const GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public GGroupConfigHandle& int32Gauss(const Int32GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandle: public std::size_t size() const
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& biGauss(const BiGaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& flip(const FlipSettings&)
 Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& gauss(const GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& intGauss(const Int32GaussSettings&)
+Gem::Geneva::OptimizationAlgorithms::GLabelConfigHandle: public GLabelConfigHandle& int32Gauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: base public Gem::Common::GReflectiveInterfaceBaseT<GMonitorBase, Gem::Common::GCommonInterfaceT<GMonitorBase>>
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: hook private pure-virtual void observe_(InfoMode, GOptimizationAlgorithmBase const&) =0
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
@@ -1300,6 +1306,8 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public termina
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double alpha = SA_ALPHA
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public variable double t0 = SA_T0
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public void check() const
+Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public GStandaloneAdaptor(const Genome::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
+Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public std::size_t adapt(Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GStandardPSO2011>
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view class_name = "GStandardPSO2011"
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view oa_algorithm_name = "Standard PSO 2011"
@@ -1386,11 +1394,3 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_s
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = DEFAULTSIGMA
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()") const
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& adaptionMode(Gem::Geneva::adaptionMode)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& biGauss(const BiGaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& flip(const FlipSettings&)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& gauss(const GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public GroupConfigHandle& intGauss(const Int32GaussSettings&)
-Gem::Geneva::OptimizationAlgorithms::GroupConfigHandle: public std::size_t size() const
-Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public StandaloneAdapter(const Genome::GGenome&, const std::shared_ptr<GAdaptionConfig>&)
-Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter: public std::size_t adapt(Genome::GGenome&)

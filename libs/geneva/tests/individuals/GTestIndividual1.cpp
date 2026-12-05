@@ -118,13 +118,13 @@ std::vector<double> GTestIndividual1::evaluate() {
 /**
  * @brief Changes this individual for the standard tests: the genome's change and one adaption of its
  * values. The adaption state and logic are owned by the algorithms; a standalone individual drives them
- * with a self-owned scratch and configuration (StandaloneAdapter).
+ * with a self-owned scratch and configuration (GStandaloneAdaptor).
  *
  * @return Whether the individual was changed (always true)
  */
 bool GTestIndividual1::modifyForTest() {
     Genome::GGenome::modifyForTest();
-    Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(*this, testAdaptionConfig())
+    Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor(*this, testAdaptionConfig())
         .adapt(*this);
     return true;
 }

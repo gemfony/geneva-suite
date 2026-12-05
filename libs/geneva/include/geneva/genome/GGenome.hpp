@@ -1318,7 +1318,7 @@ public:
 
     /**
      * @brief The external values of the parameters of type par_type whose group carries a label
-     * (ParamHandle::label()), in the order of the parameters in the genome.
+     * (GParameterHandle::label()), in the order of the parameters in the genome.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param label The label
      * @param am The activity mode controlling which parameters are included

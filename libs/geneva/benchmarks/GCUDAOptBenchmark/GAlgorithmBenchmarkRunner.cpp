@@ -116,7 +116,7 @@ std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
                << GEM_LOGGING;
 
     // Individual configuration (shared across all runs). GFunctionIndividual is a flat individual driven
-    // by the generic GIndividualFactory; this benchmark needs a specific genome DIMENSION, so it builds
+    // by the generic GIndividualFactoryT; this benchmark needs a specific genome DIMENSION, so it builds
     // individuals directly through the static hooks rather than through the factory (whose par_dim is fixed
     // by the config file).
     Individuals::GFunctionIndividual::Config ind_cfg =

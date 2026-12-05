@@ -83,12 +83,12 @@ constexpr std::size_t DEFMAXRETRIESUNTILVALID = 10;
 /**
  * Which parameters of a genome a call that reads or writes values selects: all of them (the default of
  * every such call), those the algorithms adapt, or those fixed at their start value with the builder's
- * ParamHandle::fixed().
+ * GParameterHandle::fixed().
  */
 enum class ActivityMode : Gem::Common::ENUMBASETYPE {
     ALL = 0,     ///< every parameter
     ADAPTED = 1, ///< the parameters the algorithms adapt
-    FIXED = 2    ///< the parameters fixed with ParamHandle::fixed()
+    FIXED = 2    ///< the parameters fixed with GParameterHandle::fixed()
 };
 
 /******************************************************************************/

@@ -287,7 +287,7 @@ int main(int argc, char *const *argv) {
         b.addInt32s(3, Genome::Bounds{.lower = 0, .upper = 9});
         auto const genome = b.build();
         auto const cfg = std::make_shared<OA::GAdaptionConfig>(*genome.layout);
-        cfg->groupInt32(0).intGauss(
+        cfg->groupInt32(0).int32Gauss(
             {.sigma = 2.,
              .sigma_sigma = 0.8,
              .min_sigma = 1.,
@@ -366,9 +366,9 @@ int main(int argc, char *const *argv) {
         std::cout << '\n';
 
         // Mutate the parameters. The adaption state + logic are OA-owned; a standalone
-        // individual drives them via a self-owned scratch + the config it authors (StandaloneAdapter).
+        // individual drives them via a self-owned scratch + the config it authors (GStandaloneAdaptor).
         // We expect changes.
-        OA::StandaloneAdapter(ind, demoAdaptionConfig(ind)).adapt(ind);
+        OA::GStandaloneAdaptor(ind, demoAdaptionConfig(ind)).adapt(ind);
         auto const after = ind.parameterValues<double>();
         std::cout << "GDemoIndividual double values after adapt(): ";
         for(double const v : after) {

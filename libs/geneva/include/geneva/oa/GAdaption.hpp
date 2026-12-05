@@ -498,7 +498,7 @@ inline std::shared_ptr<GAdaptionConfig> defaultAdaptionConfig(
         cfg->groupFloat(i).gauss(gauss);
     }
     for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-        cfg->groupInt32(i).intGauss(gauss);
+        cfg->groupInt32(i).int32Gauss(gauss);
     }
     for(std::size_t i = 0; i < cfg->boolGroups().size(); ++i) {
         cfg->groupBool(i).flip(flip);
@@ -688,9 +688,9 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fall
  */
 // clang-format off
 //! [adaptors-standalone]
-class StandaloneAdapter {
+class GStandaloneAdaptor {
 public:
-    StandaloneAdapter(
+    GStandaloneAdaptor(
         const Genome::GGenome &ind,
         const std::shared_ptr<GAdaptionConfig> &cfg
     );

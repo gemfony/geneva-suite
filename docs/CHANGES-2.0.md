@@ -159,7 +159,7 @@ the headers `GMultiConstraintT.hpp`,
   `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.-
            **A factory hook with the wrong signature does not compile.*
                *A problem's `applyConfig` or
-  `finalize` that `GIndividualFactory` cannot call as `static void
+  `finalize` that `GIndividualFactoryT` cannot call as `static void
                applyConfig(<problem> &, const Config &)` or `static void finalize(
        const Config &
    )` (a forgotten parameter, a missing `static`)is refused with the expected signature; before, it was taken for a hook left out and never called.
@@ -222,7 +222,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   (`OA::GAdaptionRules`), resolved for the genome when the run starts. In code a typed algorithm
   object takes a `GAdaptionConfig` (`OA::makeAdaptionConfig(genome)` and the fluent API) with
   `setAdaptionConfig()`, or the rules of a file with `setAdaptionRules()`;
-  `OA::StandaloneAdapter` adapts a genome without an algorithm.An adapting algorithm with * * no *
+  `OA::GStandaloneAdaptor` adapts a genome without an algorithm.An adapting algorithm with * * no *
           *configuration derives the default from the genome(`OA::defaultAdaptionConfig()`) and
       logs that it does;
   a configuration that leaves an active group without an adaptor is refused at the start.Gone,
@@ -243,7 +243,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   *Migration:* move such keys into an adaption file (the files Geneva ships for its individuals lie
   in `libs/geneva/adaption/`, installed into `adaption/` below the data prefix) and name it with
   the algorithm;
-  a program with an algorithm object sets the configuration on it.- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `intGauss()` and
+  a program with an algorithm object sets the configuration on it.- **The adaptors take their numbers as named settings.** `gauss()`, `biGauss()`, `int32Gauss()` and
   `flip()` take one aggregate each, `GaussSettings`, `BiGaussSettings`, `Int32GaussSettings`,
   `FlipSettings`,
       whose fields carry the library defaults
@@ -270,13 +270,13 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
           *A rate(`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number
       or automatic : `OA::automatic` in place of the number in `gauss()`
     , `biGauss()`
-    , `intGauss()` (a
+    , `int32Gauss()` (a
   `Gem::Common::GNumberOrAuto`)
     , `"auto"` in a configuration file.Under the EA's default
   `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate;
   it is now used as written by every algorithm that self -
       adapts per group(EA under `SELF_ADAPT` and
-  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `StandaloneAdapter`)
+  `SELF_ADAPT_SCALED`, SA, a loaded algorithm, `GStandaloneAdaptor`)
           .An automatic rate gets the number used before : the dimension
       - scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on it only)
     , 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
@@ -1997,7 +1997,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 - **What the API freeze covers is cleaned up first** (source-breaking):
   - The enumerators `EVALUATIONPOLICY_LAST`, `DUPLICATIONSCHEME_LAST`, `INFOMODE_LAST`,
     `SORTINGMODE_LAST` and `UPDATERULE_LAST` are gone: aliases of the last value, used nowhere.
-  - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `StandaloneAdapter` and the adaption
+  - `makeAdaptionConfig()`, `defaultAdaptionConfig()`, `GStandaloneAdaptor` and the adaption
     functions of `geneva/oa/GAdaption.hpp` name the genome `Genome::GGenome`, not
     `Detail::GGenome` (the same type).
 - **Reading and writing a genome: one name per thing** (source-breaking):
@@ -2024,8 +2024,8 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).
-  - The handles are made only by what hands them out: the constructors of `Genome::ParamHandle`
-    (the add calls of `GGenomeBuilder`), `OA::GroupConfigHandle` and `OA::GLabelConfigHandle`
+  - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandle`
+    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandle` and `OA::GLabelConfigHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.
@@ -2035,7 +2035,7 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
     `AdaptionRateCounts` are internal to the library (a call of `suppressPerGroupSigmaSelfAdaption()`
     set every rate to 0 without a word); `adaptedDimension()` and `scaledSelfAdaptionRate()` are
     private. `applyScaledSelfAdaptionRate(c)`, which writes the scaled rates as given numbers,
-    stays. `StandaloneAdapter` seeds its own state as before.
+    stays. `GStandaloneAdaptor` seeds its own state as before.
   - The calls of an algorithm's run loop are private: `checkpoint()`, `informationUpdate()`,
     `addCleanStoredBests()`, `getNProcessableItems()` and `retainIntegrableLateReturns()`; a program
     or a monitor that called them ran the monitors or wrote a checkpoint out of turn.
@@ -2065,6 +2065,9 @@ mutation lives on the algorithm.**Adaptors are no longer attached to parameters,
   | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
   | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
   | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
+  | `Genome::ParamHandle`, `OA::GroupConfigHandle`, `OA::StandaloneAdapter` | `Genome::GParameterHandle`, `OA::GGroupConfigHandle`, `OA::GStandaloneAdaptor` (classes with behaviour carry G, CODING-STYLE 4.3) |
+  | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
+  | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
 
 ## 8. Checkpointing
 

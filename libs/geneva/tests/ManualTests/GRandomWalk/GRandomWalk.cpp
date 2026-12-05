@@ -96,10 +96,10 @@ int main() {
         // Create a GTestIndividual2 object of size 2
         auto const gti_ptr = std::make_shared<GTestIndividual2>(2, PERFOBJECTTYPE(o));
 
-        // One adapter held across the walk, so the self-adapting sigma persists between steps (the
+        // One adaptor held across the walk, so the self-adapting sigma persists between steps (the
         // adaption state + logic are OA-owned; a standalone individual drives them via a
         // self-owned scratch + the config the individual authors -- its genome carries only structure).
-        Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter adapter(
+        Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor adaptor(
             *gti_ptr,
             gti_ptr->testAdaptionConfig()
         );
@@ -136,7 +136,7 @@ int main() {
                 break;
             }
 
-            adapter.adapt(*gti_ptr);
+            adaptor.adapt(*gti_ptr);
         }
     }
 

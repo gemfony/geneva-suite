@@ -38,7 +38,7 @@
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 
 using namespace Gem::Geneva::Genome;
 
@@ -77,5 +77,5 @@ protected:
 };
 
 int main() {
-    GIndividualFactory<Problem> const factory("./config/CompileFailApplyConfigProblem.json");
+    GIndividualFactoryT<Problem> const factory("./config/CompileFailApplyConfigProblem.json");
 }

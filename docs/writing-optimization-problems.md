@@ -86,7 +86,7 @@ the type of the parameter (`-5.f` for a float, `0` for an int32). A call that co
 not compile: a floating-point number as the count, numbers without the name that says what they are,
 a range for a bool. A count of 0 and a range with `lower > upper` are refused when the call runs.
 
-`ParamHandle` modifiers (chainable, in any order):
+`GParameterHandle` modifiers (chainable, in any order):
 
 - `.init(v)` or `.init(std::vector)` — start values, one for all or one per parameter. Without a
   start value a parameter starts in the middle of its init range (a bool as `false`); `randomInit()`
@@ -172,7 +172,7 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
 cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-cfg->groupInt32(0).intGauss({.sigma = 0.5, .max_sigma = 2.});      // integer Gaussian
+cfg->groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
 cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
 cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
 ```
@@ -202,8 +202,8 @@ one:
 - **Self-driven adaption (no OA)** — to adapt a genome outside an algorithm:
   <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-standalone] -->
   ```cpp
-  OA::StandaloneAdapter adapter(genome, cfg);
-  adapter.adapt(genome);                              // mutates in place
+  OA::GStandaloneAdaptor adaptor(genome, cfg);
+  adaptor.adapt(genome);                              // mutates in place
   ```
 
 The program's `main()` hands Geneva to courtier's launcher, which owns the command line, the
@@ -214,7 +214,7 @@ the program gives it:
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.produce = [](GOptimizer &go, const auto &) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactory<MyProblem>>("./config/MyProblem.json");
+            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>("./config/MyProblem.json");
         go.registerContentCreator(factory);
         auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
         return 0;
@@ -278,8 +278,8 @@ from a single source:
 ### What a loadable individual needs
 
 To be built by the generic factory (and thus loadable), the individual is a **config-driven**
-flat individual — it supplies the static hooks `GIndividualFactory<derived_type>` calls (see the class comment
-of `GIndividualFactory.hpp` and the `GFunctionIndividual` / `GLineFitIndividual` examples):
+flat individual — it supplies the static hooks `GIndividualFactoryT<derived_type>` calls (see the class comment
+of `GIndividualFactoryT.hpp` and the `GFunctionIndividual` / `GLineFitIndividual` examples):
 
 - a public default constructor,
 - a nested `struct Config` holding the configurable values, whose `static auto settings()` names
@@ -311,14 +311,14 @@ The module adds one small **glue** TU carrying the fixed entry point the loader 
 ```cpp
 #include <boost/config.hpp>                     // BOOST_SYMBOL_EXPORT
 #include "common/GModuleManifest.hpp"           // GemModuleManifest
-#include "geneva/genome/GIndividualFactory.hpp"
+#include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp"  // Gem::Geneva::individualManifest<>
 #include "MyProblem.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Geneva::individualManifest<
-        Gem::Geneva::Genome::GIndividualFactory<MyProblem>,
+        Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>,
         "./config/MyProblem.json", "MyProblem">();
 }
 ```

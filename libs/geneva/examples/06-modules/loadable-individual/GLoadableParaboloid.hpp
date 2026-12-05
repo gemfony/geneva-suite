@@ -62,7 +62,7 @@
  *
  * The problem is an @f$ n @f$-dimensional paraboloid @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin.
  *
- * It follows the config-driven flat-individual pattern that GIndividualFactory<Derived> drives:
+ * It follows the config-driven flat-individual pattern that GIndividualFactoryT<Derived> drives:
  *  - a @c Config struct of tunables, which binds them to the config file by its @c settings();
  *  - @c buildGenome() turning the config into the (structure-only) genome (how it changes is the
  *    adapting algorithm's: the adaption file GLoadableParaboloidAdaption.json, given with -a);

@@ -553,7 +553,7 @@ public:
                this->template countParameters<double>() >
            0) {
             // The genome is structure-only; adapt it with the configuration derived from it.
-            Gem::Geneva::OptimizationAlgorithms::StandaloneAdapter(
+            Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor(
                 *this,
                 OA::defaultAdaptionConfig(*this)
             )
@@ -758,7 +758,7 @@ protected:
      * knobs. The genome carries RAW knobs (min + range + start percentage) so it always holds valid values;
      * the gauss bounds are derived here (max = min + range; start = min + percentage * range).
      *
-     * The config is built from a sample genome rather than via the factory because GIndividualFactory
+     * The config is built from a sample genome rather than via the factory because GIndividualFactoryT
      * re-applies its config file on every get_(), so programmatic setters on the factory would not stick.
      *
      * @param v The meta-optimised tunable parameters (by name; see readTuned())
@@ -971,7 +971,7 @@ tunableSettings(std::vector<OA::TunableParam> const &manifest) {
  * A factory for GMetaOptimizerIndividualT<ind_type> objects.
  *
  * This is intentionally a hand-written factory rather than the generic
- * Gem::Geneva::Genome::GIndividualFactory used by every other individual: a meta-optimizer
+ * Gem::Geneva::Genome::GIndividualFactoryT used by every other individual: a meta-optimizer
  * COMPOSES a sub-individual's own factory (registerIndividualFactory() clones and stores an
  * ind_type::FACTORYTYPE, which is then injected into each produced meta-individual so it can spawn the
  * inner population it optimises). That is per-factory-instance state handed to each product -- a capability
