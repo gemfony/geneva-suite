@@ -45,7 +45,7 @@ Start it like this for 4 local clients on port 10000: "startLocalJobs.sh ./GSimp
 "tail -f" on the server output, hence you need to stop it with a ctrl-c, when the example
 has run through.
 
-As Geneva is a toolkit rather than a stand-alone application, we strongly
-recommend that you have a look at the source code of this example. Please find the code
-for the GFunctionIndividual class in the directories libs/geneva/include/geneva/individuals
+As Geneva consists of libraries that programs link against rather than of a stand-alone
+application, we strongly recommend that you have a look at the source code of this example.
+Please find the code for the GFunctionIndividual class in the directories libs/geneva/include/geneva/individuals
 and libs/geneva/src/individuals of the Geneva source tree.
