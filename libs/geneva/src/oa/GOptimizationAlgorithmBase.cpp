@@ -111,10 +111,10 @@ void GOptimizationAlgorithmSettings::check() const {
         " is negative"
     );
     checkThat(not cp_base_name.empty(), "Invalid cp_base_name: \"", cp_base_name, "\"");
-    checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory, "\"");
+    checkThat(not cp_directory.empty(), "Invalid cp_directory: \"", cp_directory.string(), "\"");
     // A missing directory is created when the first checkpoint is written; an existing path must
     // be a directory
-    const std::filesystem::path dir(cp_directory);
+    const std::filesystem::path &dir = cp_directory;
     checkThat(
         not std::filesystem::exists(dir) || std::filesystem::is_directory(dir),
         dir.string(),
@@ -301,7 +301,7 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
 void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
     // Determine a suitable name for the checkpoint file
     std::filesystem::path output_file;
-    output_file = std::filesystem::path(this->settings().cp_directory) /
+    output_file = this->settings().cp_directory /
                   std::filesystem::path(
                       "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
                       (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
@@ -1843,7 +1843,7 @@ bool GOptimizationAlgorithmBase::touchHalt() const {
     if(not this->settings().termination_file) {
         return false;
     }
-    std::filesystem::path const p(*this->settings().termination_file);
+    std::filesystem::path const &p = *this->settings().termination_file;
 
     // Return if the file doesn't exist
     if(not std::filesystem::exists(p)) {

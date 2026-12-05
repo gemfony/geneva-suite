@@ -691,16 +691,16 @@ void GParChild::initRunState_() {
 
 /******************************************************************************/
 /**
- * @brief Stores the externally-supplied OA-owned adaption configuration. adjustPopulation_() adopts it
- * -- after checking that it fits the population's genome and gives every active group an adaptor --
- * by copying it into the algorithm's run config, so the given object is never changed by a run and
- * can be given to several algorithms; without a config provided, adjustPopulation_() derives the default
- * from the genome (defaultAdaptionConfig()) and logs that it does. Passing a null pointer clears it.
+ * @brief Stores a copy of the given adaption configuration. adjustPopulation_() adopts it -- after
+ * checking that it fits the population's genome and gives every active group an adaptor -- by
+ * copying it into the algorithm's run config, so the stored copy is never changed by a run; one
+ * object can be given to several algorithms. Without a config provided, adjustPopulation_() derives
+ * the default from the genome (defaultAdaptionConfig()) and logs that it does.
  *
- * @param config The OA-owned adaption configuration to store (shared ownership; a null pointer clears it)
+ * @param config The adaption configuration (copied)
  */
-void GParChild::setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) {
-    provided_adaption_config_ = std::move(config);
+void GParChild::setAdaptionConfig(const GAdaptionConfig &config) {
+    provided_adaption_config_ = std::make_shared<const GAdaptionConfig>(config);
     adaption_rules_.reset();
 }
 
@@ -710,6 +710,7 @@ void GParChild::setAdaptionConfig(std::shared_ptr<GAdaptionConfig> config) {
  * population's genome. They replace a configuration given with setAdaptionConfig().
  *
  * @param rules The rules (shared: several algorithms may run with one file); null clears them
+ *        and a configuration given with setAdaptionConfig(), so that the default is derived again
  */
 void GParChild::setAdaptionRules(std::shared_ptr<const GAdaptionRules> rules) {
     adaption_rules_ = std::move(rules);
@@ -771,7 +772,7 @@ void GParChild::adjustPopulation_() {
             adaption_config_ = std::make_shared<GAdaptionConfig>(*provided_adaption_config_);
         }
         else if(adaption_rules_) {
-            adaption_config_ = adaption_rules_->resolve(genome);
+            adaption_config_ = std::make_shared<GAdaptionConfig>(adaption_rules_->resolve(genome));
             checkActiveGroupsHaveAdaptors(*adaption_config_, getAlgorithmMnemonic());
             GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic()
                        << "\": the adaption configuration comes from the adaption file "
@@ -781,7 +782,8 @@ void GParChild::adjustPopulation_() {
         else {
             const GaussSettings gauss{};
             const FlipSettings flip{};
-            adaption_config_ = defaultAdaptionConfig(genome, gauss, flip);
+            adaption_config_ =
+                std::make_shared<GAdaptionConfig>(defaultAdaptionConfig(genome, gauss, flip));
             GEM_LOGGER << "Algorithm \"" << getAlgorithmMnemonic()
                        << "\": no adaption configuration was given, so the default is derived from "
                           "the genome: a Gauss adaptor (sigma "

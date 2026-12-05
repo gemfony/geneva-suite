@@ -162,7 +162,7 @@ public:
      */
     [[nodiscard]] std::string algorithmsSource() const;
     /** @brief The checkpoint named with --cp_file @return Its path; not set if none is named */
-    [[nodiscard]] const std::optional<std::string> &checkpointFile() const;
+    [[nodiscard]] const std::optional<std::filesystem::path> &checkpointFile() const;
     /**
      * @brief Whether only the best individuals pass from one algorithm to the next
      * @return The key copy_best_individuals_only
@@ -191,9 +191,9 @@ private:
     bool gpu_random_numbers_ = false;          ///< The key gpu_random_numbers, --gpu_random_numbers
     std::optional<std::string> cl_individual_; ///< --individual
     std::optional<std::string> cl_algorithms_; ///< -a, as given
-    std::optional<std::string> file_algorithms_; ///< The key algorithms, as given
-    std::optional<std::string> cp_file_;         ///< --cp_file
-    LoadedModule taken_;                         ///< What the modules contributed
+    std::optional<std::string> file_algorithms_;   ///< The key algorithms, as given
+    std::optional<std::filesystem::path> cp_file_; ///< --cp_file
+    LoadedModule taken_;                           ///< What the modules contributed
 };
 
 /******************************************************************************/

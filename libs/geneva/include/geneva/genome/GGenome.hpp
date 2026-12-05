@@ -1022,7 +1022,7 @@ public:
     /**
      * @brief Checks whether this candidate is at least as good as a set of raw boundaries.
      */
-    bool isGoodEnough(std::vector<double> const &boundaries);
+    [[nodiscard]] bool isGoodEnough(std::vector<double> const &boundaries) const;
 
     /***************************************************************************/
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
@@ -1120,10 +1120,10 @@ public:
      * @brief Adds a constraint to the problem policy this individual shares with its population (the
      * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
      * constraint_combiner_policy (settings()).
-     * @param c_ptr The constraint to add (must not be empty)
+     * @param constraint The constraint to add (copied)
      */
-    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
-        policy_->addConstraint(c_ptr);
+    void addConstraint(const GConstraint &constraint) {
+        policy_->addConstraint(constraint);
     }
 
     /** @brief Removes every constraint of the problem policy this individual shares with its population */

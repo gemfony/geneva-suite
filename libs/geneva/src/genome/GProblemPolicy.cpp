@@ -61,18 +61,11 @@ GProblemPolicy &GProblemPolicy::operator=(GProblemPolicy const &cp) {
 /******************************************************************************/
 /**
  * @brief Adds a constraint to this policy (the constraint is cloned, so the policy owns its own copy).
- * Throws on an empty pointer.
- * @param c_ptr The constraint to add (must not be empty)
+ * @param constraint The constraint to add
  */
-void GProblemPolicy::addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
-    if(not c_ptr) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Tried to add an empty constraint object" << '\n'
-        );
-    }
-
+void GProblemPolicy::addConstraint(const GConstraint &constraint) {
     // We store a clone, so two policies never share one constraint object.
-    constraints_.push_back(c_ptr->clone());
+    constraints_.push_back(constraint.clone());
 }
 
 /******************************************************************************/

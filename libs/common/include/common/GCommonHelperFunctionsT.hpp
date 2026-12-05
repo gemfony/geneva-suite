@@ -39,6 +39,7 @@
 #include <concepts>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <limits>
@@ -279,8 +280,8 @@ inline std::string generate_uuid_v4() {
  * outside the range of T ("1e400", "300" for std::uint8_t) and an empty text. Numbers are read with
  * std::from_chars, independent of any locale, so the text of to_string() reads back, "inf" and
  * "nan" included; a leading '+' is accepted. An 8-bit integer (std::int8_t, std::uint8_t) is read
- * as a number, a char as a character. A bool is "true", "false", "1" or "0". A std::string is the
- * text unchanged. Every other type is read through its stream extraction operator, in the classic
+ * as a number, a char as a character. A bool is "true", "false", "1" or "0". A std::string and a
+ * std::filesystem::path are the text unchanged. Every other type is read through its stream extraction operator, in the classic
  * "C" locale.
  *
  * @tparam T The type to read (arithmetic, std::string, or a type with a stream extraction operator)
@@ -289,8 +290,8 @@ inline std::string generate_uuid_v4() {
  */
 template <typename T>
 std::optional<T> parseWhole(std::string_view text) {
-    if constexpr(std::is_same_v<T, std::string>) {
-        return std::string(text);
+    if constexpr(std::is_same_v<T, std::string> || std::is_same_v<T, std::filesystem::path>) {
+        return T(text);
     }
     else {
         const std::string trimmed = trimWhitespace(text);
@@ -936,6 +937,18 @@ template <typename enum_type>
     requires (std::is_enum_v<enum_type> && !std::is_convertible_v<enum_type, int>)
 std::string to_string(enum_type val) {
     return std::to_string(std::to_underlying(val));
+}
+
+/******************************************************************************/
+/**
+ * @brief Converts a path to its text as given (a path's stream operator would put it in quotes);
+ * parseWhole() reads it back.
+ *
+ * @param val The path
+ * @return Its text
+ */
+inline std::string to_string(const std::filesystem::path &val) {
+    return val.string();
 }
 
 /******************************************************************************/

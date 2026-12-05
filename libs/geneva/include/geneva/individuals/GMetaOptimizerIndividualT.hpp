@@ -620,7 +620,7 @@ protected:
         std::uint32_t pop_size,
         std::uint32_t n_parents,
         std::uint32_t n_children,
-        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
+        const OA::GAdaptionConfig &sub_adaption_config,
         double amalgamation_likelihood,
         SubRunMeasurements &measurements
     ) {
@@ -664,7 +664,7 @@ protected:
         OA::GEvolutionaryAlgorithm &ea,
         std::uint32_t pop_size,
         std::uint32_t n_parents,
-        const std::shared_ptr<OA::GAdaptionConfig> &sub_adaption_config,
+        const OA::GAdaptionConfig &sub_adaption_config,
         double amalgamation_likelihood
     ) {
         //! [meta.populatesubea]
@@ -783,8 +783,8 @@ protected:
 
         auto sub_adaption_config =
             OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
-        for(std::size_t i = 0; i < sub_adaption_config->doubleGroups().size(); i++) {
-            sub_adaption_config->groupDouble(i).gauss(
+        for(std::size_t i = 0; i < sub_adaption_config.doubleGroups().size(); i++) {
+            sub_adaption_config.groupDouble(i).gauss(
                 {.sigma = start_sigma,
                  .sigma_sigma = sigma_sigma,
                  .min_sigma = min_sigma,

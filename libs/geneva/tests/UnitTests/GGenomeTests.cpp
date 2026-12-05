@@ -157,10 +157,10 @@ public:
     }
 
     /** @brief The OA-owned Gauss adaption config for this genome's double group(s). */
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+    OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        for(std::size_t i = 0; i < cfg->doubleGroups().size(); i++) {
-            cfg->groupDouble(i).gauss(
+        for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
+            cfg.groupDouble(i).gauss(
                 {.sigma = 0.5,
                  .sigma_sigma = 0.8,
                  .min_sigma = 1e-3,
@@ -316,15 +316,15 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     // The adaptor itself is authored on the OA-owned config (built from the genome's structure).
     Sphere ind;
     ind.setGenome(g);
-    auto const cfg = OA::makeAdaptionConfig(ind);
-    cfg->groupDouble(0).gauss(
+    auto cfg = OA::makeAdaptionConfig(ind);
+    cfg.groupDouble(0).gauss(
         {.sigma = 0.5,
          .sigma_sigma = 0.8,
          .min_sigma = 1e-3,
          .max_sigma = 2.,
          .adaption_probability = 1.}
     );
-    const GroupSpec<double> &cgrp = cfg->doubleGroups()[0];
+    const GroupSpec<double> &cgrp = cfg.doubleGroups()[0];
     CHECK(cgrp.has_gauss);
     CHECK(cgrp.start_sigma == 0.5);
     CHECK(cgrp.gauss.sigma_sigma == 0.8);
@@ -1455,7 +1455,7 @@ TEST_CASE(
     auto const make_populated = [&] {
         auto ind = std::make_unique<GemSphere>(5);
         ind->setParameterValues<double>(vals);
-        ind->addConstraint(std::make_shared<GConstraintCombiner>());
+        ind->addConstraint(GConstraintCombiner());
         REQUIRE(ind->getPolicy()->hasConstraint());
         return ind;
     };
@@ -1531,8 +1531,7 @@ TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     // The OA-owned config drives both the sigma readout and the stall-reset. It is the
     // config the individual authors; the per-group adaption STATE is OA-owned scratch (held in the
     // individual's own GAuxiliaryStore in a live run) -- here a standalone GAuxiliaryStore, seeded from the config.
-    auto const cfg_ptr = ind.getAdaptionConfig();
-    auto &cfg = *cfg_ptr;
+    auto cfg = ind.getAdaptionConfig();
     GAuxiliaryStore scratch;
     OA::seedAdaptionState(scratch, cfg);
 
@@ -1577,9 +1576,9 @@ public:
     }
 
     /** @brief The OA-owned config: a bi-Gauss adaptor on the FP group, flip adaptors on the int + bool groups. */
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+    OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).biGauss(
+        cfg.groupDouble(0).biGauss(
             {.sigma1 = 0.5,
              .sigma_sigma1 = 0.8,
              .min_sigma1 = 1e-3,
@@ -1594,8 +1593,8 @@ public:
              .max_delta = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(0).flip({.adaption_probability = 1.0});
-        cfg->groupBool(0).flip({.adaption_probability = 1.0});
+        cfg.groupInt32(0).flip({.adaption_probability = 1.0});
+        cfg.groupBool(0).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -1627,30 +1626,30 @@ public:
     }
 
     /** @brief The OA-owned config: an integer Gauss adaptor on groups 0..2, a flip adaptor on group 3. */
-    std::shared_ptr<OA::GAdaptionConfig> getAdaptionConfig() const {
+    OA::GAdaptionConfig getAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupInt32(0).int32Gauss(
+        cfg.groupInt32(0).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(1).int32Gauss(
+        cfg.groupInt32(1).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(2).int32Gauss(
+        cfg.groupInt32(2).int32Gauss(
             {.sigma = 0.2,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
              .max_sigma = 2.,
              .adaption_probability = 1.}
         );
-        cfg->groupInt32(3).flip({.adaption_probability = 1.0});
+        cfg.groupInt32(3).flip({.adaption_probability = 1.0});
         return cfg;
     }
 
@@ -3627,8 +3626,8 @@ TEST_CASE(
     Gem::Tests::ProbeFactory orig(
         std::filesystem::temp_directory_path() / "geneva_factory_proc_probe.json"
     );
-    orig.registerPreProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
-    orig.registerPostProcessor(std::make_shared<Gem::Tests::ProbeProcessor>());
+    orig.registerPreProcessor(Gem::Tests::ProbeProcessor());
+    orig.registerPostProcessor(Gem::Tests::ProbeProcessor());
     REQUIRE(orig.preProcessor());
     REQUIRE(orig.postProcessor());
 

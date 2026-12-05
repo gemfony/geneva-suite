@@ -132,7 +132,7 @@ struct GOptimizationAlgorithmSettings {
      */
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
     /// A file which, when modified after the start of the run, ends it (not set: none)
-    std::optional<std::string> termination_file;
+    std::optional<std::filesystem::path> termination_file;
     /**
      * The number of iterations without improvement after which an algorithm with parents and
      * children resets the adaption state of its parents, all but the best (0: never)
@@ -155,7 +155,7 @@ struct GOptimizationAlgorithmSettings {
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
     std::int32_t cp_interval = DEFAULTCHECKPOINTIT;
     /// The directory of the checkpoint files, created when the first one is written
-    std::string cp_directory = DEFAULTCPDIR;
+    std::filesystem::path cp_directory = DEFAULTCPDIR;
     std::string cp_base_name =
         DEFAULTCPBASENAME;    ///< The significant part of a checkpoint's file name
     bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
@@ -729,16 +729,18 @@ public:
 
     /******************************************************************************/
     /**
-     * This function converts an individual at a given position to the derived
-     * type and returns it. The function checks whether the
-     * requested position exists.
+     * @brief The individual at a position of the population, as its concrete type. The reference
+     * is valid until the population changes (the next iteration's sort or resize); a reader that
+     * keeps the individual copies it.
      *
-     * @tparam target_type The concrete individual type the entry should be converted to
-     * @param pos The position in our data array that shall be converted
-     * @return A converted version of the GGenome object, as required by the user
+     * @tparam T The concrete individual type (GGenome itself, or a class derived from it)
+     * @param pos The position in the population
+     * @return The individual at @p pos
+     * @throws gem_exception if @p pos is not a position of the population, or (in a build
+     *         without NDEBUG) if the individual is not a T
      */
-    template <typename target_type>
-    std::shared_ptr<target_type> individual_cast(std::size_t pos) const {
+    template <typename T>
+    [[nodiscard]] const T &individualAs(std::size_t pos) const {
         Gem::Common::checkThat(
             pos < this->size(),
             "position ",
@@ -746,16 +748,8 @@ public:
             " >= population size ",
             this->size()
         );
-
-        // The population owns each individual by unique_ptr. Callers (pluggable monitors) only read the
-        // individual transiently, so hand back a NON-OWNING shared_ptr view (no-op deleter) of the live
-        // individual rather than co-owning or cloning it -- the population element outlives the call.
-        // Does error checks on the conversion internally.
-        std::shared_ptr<Genome::GGenome> const view(
-            population_.at(pos).get(),
-            [](Genome::GGenome *) {}
-        );
-        return Gem::Common::g_ptr_conversion<Genome::GGenome, target_type>(view);
+        const Genome::GGenome *const individual = population_.at(pos).get();
+        return *Gem::Common::g_ptr_conversion<Genome::GGenome, T>(individual);
     }
 
     /***************************************************************************/

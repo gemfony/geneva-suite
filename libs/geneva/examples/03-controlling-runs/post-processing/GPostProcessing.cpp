@@ -92,15 +92,13 @@ int optimize(GOptimizer &go, const ProgramOptions &options) {
     // clang-format off
     //! [results-postprocessor]
     if(use_post_processor) {
-        auto const ea_post_optimizer_ptr = std::make_shared<GEvolutionaryAlgorithmPostOptimizer>(
-                POST_OPTIMIZER_CONFIG_FILE
-            );
+        GEvolutionaryAlgorithmPostOptimizer ea_post_optimizer(POST_OPTIMIZER_CONFIG_FILE);
 
         // Make sure only evolutionary algorithms may perform postprocessing
-        ea_post_optimizer_ptr->allowPostProcessingFor("ea");
+        ea_post_optimizer.allowPostProcessingFor("ea");
 
-        // Make the post-processor known to the factory
-        gfi_ptr->registerPostProcessor(ea_post_optimizer_ptr);
+        // Make the post-processor known to the factory (it clones it into each individual)
+        gfi_ptr->registerPostProcessor(ea_post_optimizer);
     }
     //! [results-postprocessor]
     // clang-format on

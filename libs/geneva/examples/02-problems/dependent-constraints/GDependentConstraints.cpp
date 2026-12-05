@@ -135,22 +135,18 @@ int main(int argc, char **argv) {
                      gfi_ptr->get_as<Individuals::GFunctionIndividual>();
 
                  // Create the constraint objects
-                 auto const doublesum_constraint_ptr =
-                     std::make_shared<Individuals::GDoubleSumConstraint>(1.);
-                 auto const sphere_constraint_ptr =
-                     std::make_shared<Individuals::GSphereConstraint>(3.);
-                 auto const gap_constraint = std::make_shared<Individuals::GDoubleSumGapConstraint>(
-                     1.,
-                     0.05
-                 ); // The sum of all variables must be 1 +/- 0.05
+                 Individuals::GDoubleSumConstraint const doublesum_constraint(1.);
+                 Individuals::GSphereConstraint const sphere_constraint(3.);
+                 // The sum of all variables must be 1 +/- 0.05
+                 Individuals::GDoubleSumGapConstraint const gap_constraint(1., 0.05);
 
                  // Give the constraints to the individual. Constraints are C++ objects (classes
                  // derived from Genome::GConstraint), the general, type-safe way to formulate
                  // arbitrary dependent constraints. Several are combined by the individual's setting
                  // constraint_combiner_policy (config/GFunctionIndividual.json; MULTIPLYINVALID by
                  // default: the product of the levels of the violated ones).
-                 p->addConstraint(doublesum_constraint_ptr);
-                 p->addConstraint(sphere_constraint_ptr);
+                 p->addConstraint(doublesum_constraint);
+                 p->addConstraint(sphere_constraint);
                  p->addConstraint(gap_constraint);
 
                  go.push_back(p);

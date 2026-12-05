@@ -140,7 +140,7 @@ void GMetaOptimizationMonitor::observe_(
             {.name = "fitness", .type = columnType::FLOATING}
         };
         for(auto const &[name, value] :
-            umbrellaOf(*algorithm.individual_cast<Genome::GGenome>(0)).knobs()) {
+            umbrellaOf(algorithm.individualAs<Genome::GGenome>(0)).knobs()) {
             columns.push_back({.name = name, .type = columnType::FLOATING});
         }
 
@@ -170,7 +170,7 @@ void GMetaOptimizationMonitor::observe_(
 
     case Gem::Geneva::InfoMode::ITERATION: {
         // A meta-iteration that was dropped before anything was evaluated has no best candidates
-        if(algorithm.empty() or not algorithm.individual_cast<Genome::GGenome>(0)->is_processed()) {
+        if(algorithm.empty() or not algorithm.individualAs<Genome::GGenome>(0).is_processed()) {
             break;
         }
         std::size_t rank = 0;

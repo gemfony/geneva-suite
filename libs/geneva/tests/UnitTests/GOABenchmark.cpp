@@ -155,9 +155,9 @@ public:
     }
 
     /** @brief A Gauss adaption config (only the EA and classic SA consume one; the others own their update). */
-    [[nodiscard]] std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    [[nodiscard]] OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

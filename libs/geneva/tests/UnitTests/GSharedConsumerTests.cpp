@@ -75,9 +75,9 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,
@@ -115,9 +115,9 @@ public:
         this->setGenome(b.build());
     }
 
-    std::shared_ptr<OA::GAdaptionConfig> testAdaptionConfig() const {
+    OA::GAdaptionConfig testAdaptionConfig() const {
         auto cfg = OA::makeAdaptionConfig(*this);
-        cfg->groupDouble(0).gauss(
+        cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

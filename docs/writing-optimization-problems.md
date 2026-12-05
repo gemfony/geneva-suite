@@ -169,10 +169,10 @@ In code, the same numbers go into the settings aggregates -- `GaussSettings`, `B
 ```cpp
 MyProblem const proto;                                             // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
-cfg->groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-cfg->groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
-cfg->groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-cfg->forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
+cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
+cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
 ```
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
@@ -181,8 +181,8 @@ uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a fi
 step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
 start of a run states the value chosen.
 
-`makeAdaptionConfig(genome)` returns a `shared_ptr<GAdaptionConfig>` sized to the genome's groups.
-The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
+`makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
+and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
 both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(adaptionMode::NEVER)` on the
 configuration) for a group meant to stay fixed.

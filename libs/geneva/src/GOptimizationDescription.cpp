@@ -450,7 +450,7 @@ std::string GOptimizationDescription::algorithmsSource() const {
     return file_algorithms_ ? "the key algorithms" : std::string();
 }
 
-const std::optional<std::string> &GOptimizationDescription::checkpointFile() const {
+const std::optional<std::filesystem::path> &GOptimizationDescription::checkpointFile() const {
     return cp_file_;
 }
 

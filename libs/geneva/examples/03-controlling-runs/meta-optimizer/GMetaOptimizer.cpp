@@ -65,19 +65,19 @@ using namespace Gem::Geneva;
  * @param sample A meta genome
  * @return The adaption configuration
  */
-std::shared_ptr<OA::GAdaptionConfig> metaAdaptionConfig(const Genome::GGenome &sample) {
+OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
-    const std::int32_t n_parents = cfg->labelId(OA::ea_tunable::n_parents);
-    for(std::size_t i = 0; i < cfg->int32Groups().size(); ++i) {
-        if(n_parents >= 0 and cfg->int32Groups()[i].label_id == n_parents) {
-            cfg->groupInt32(i).flip({.adaption_probability = 1.});
+    const std::int32_t n_parents = cfg.labelId(OA::ea_tunable::n_parents);
+    for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
+        if(n_parents >= 0 and cfg.int32Groups()[i].label_id == n_parents) {
+            cfg.groupInt32(i).flip({.adaption_probability = 1.});
         }
         else {
-            cfg->groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
+            cfg.groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
         }
     }
-    for(std::size_t i = 0; i < cfg->doubleGroups().size(); ++i) {
-        cfg->groupDouble(i).gauss({.max_sigma = 0.5});
+    for(std::size_t i = 0; i < cfg.doubleGroups().size(); ++i) {
+        cfg.groupDouble(i).gauss({.max_sigma = 0.5});
     }
     return cfg;
 }

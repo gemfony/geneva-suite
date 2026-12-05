@@ -417,8 +417,8 @@ int main(int argc, char **argv) {
     // shared genome geometry), not of the genome layout. Hand it to the population.
     {
         const auto &flat0 = dynamic_cast<const Genome::GGenome &>(*parent_individuals[0]);
-        auto const cfg = OA::makeAdaptionConfig(flat0);
-        cfg->groupDouble(0).gauss(
+        auto cfg = OA::makeAdaptionConfig(flat0);
+        cfg.groupDouble(0).gauss(
             {.sigma = sigma,
              .sigma_sigma = sigma_sigma,
              .min_sigma = min_sigma,

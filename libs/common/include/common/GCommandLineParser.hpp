@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <concepts>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -490,7 +491,10 @@ GCLParsableI &GParserBuilder::registerCLParameter(
             [&parameter, long_name, implicit_value] {
                 auto *semantic = ProgramOptions::value<parameter_type>()->notifier(
                     [&parameter, long_name](parameter_type const &value) {
-                        if constexpr(std::is_same_v<parameter_type, std::string>) {
+                        if constexpr(
+                            std::is_same_v<parameter_type, std::string> ||
+                            std::is_same_v<parameter_type, std::filesystem::path>
+                        ) {
                             // "Not set" is said by leaving the option out, never by an empty value
                             if(value.empty()) {
                                 throw ProgramOptions::error(
@@ -620,6 +624,27 @@ void validate(
         text
     );
 }
+/******************************************************************************/
+/**
+ * Reads the value of a command-line option that is a path: the text as given. The library's
+ * generic reading would take it through the stream operator of a path, which reads a quoted text
+ * and ends an unquoted one at its first blank. Found as the overload for enumerations above is.
+ *
+ * @param v Receives the value
+ * @param values The texts given for the option (one)
+ */
+// NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
+inline void validate(
+    boost::any &v,
+    std::vector<std::string> const &values,
+    std::filesystem::path * /* type tag */,
+    int
+) {
+    namespace ProgramOptions = boost::program_options;
+    ProgramOptions::validators::check_first_occurrence(v);
+    v = boost::any(std::filesystem::path(ProgramOptions::validators::get_single_string(values)));
+}
+
 /******************************************************************************/
 /**
  * Reads the value of a command-line option of an unsigned integral type or of a signed char

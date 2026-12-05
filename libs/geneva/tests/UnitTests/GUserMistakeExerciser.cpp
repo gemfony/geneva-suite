@@ -121,8 +121,8 @@ using Gem::Tests::UserMistakes::GMistakenProblem;
 int solve(Geneva::GOptimizer &go) {
     auto const problem = std::make_shared<GMistakenProblem>();
     if(g_mistake == "wrong_group") {
-        auto const config = OA::makeAdaptionConfig(*problem);
-        config->groupDouble(1).gauss(
+        auto config = OA::makeAdaptionConfig(*problem);
+        config.groupDouble(1).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
              .min_sigma = 1e-3,

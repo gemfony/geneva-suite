@@ -189,6 +189,9 @@ std::string cfgExpectedValue() {
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         return "a number or \"auto\"";
     }
+    else if constexpr(std::is_same_v<T, std::filesystem::path>) {
+        return "a path";
+    }
     else {
         return "a value of its type";
     }
@@ -460,7 +463,10 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         }
         using value_type = T::value_type;
         auto value = cfgScalarFromJson<value_type>(v, key);
-        if constexpr(std::is_same_v<value_type, std::string>) {
+        if constexpr(
+            std::is_same_v<value_type, std::string> ||
+            std::is_same_v<value_type, std::filesystem::path>
+        ) {
             checkThat(
                 not value.empty(),
                 "The configuration entry \"",
