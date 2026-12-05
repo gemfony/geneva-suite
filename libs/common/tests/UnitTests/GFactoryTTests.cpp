@@ -297,13 +297,13 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
     auto const p2 = makeConfig("load_dst");
 
     auto const src = std::make_shared<TestFactory>(p1);
-    src->get(); // trigger initialized_ = true
+    static_cast<void>(src->get()); // trigger initialized_ = true
 
     TestFactory dst(p2);
     dst.load(src);
     CHECK(dst.configFile() == p1);
     // After load(), a subsequent get() must not re-run init_() (initialized_ copied).
-    dst.get();
+    static_cast<void>(dst.get());
     // dst's init_calls counter is still zero — init_calls is counted in src.
     CHECK(dst.init_calls == 0);
 }
@@ -547,7 +547,7 @@ TEST_CASE(
         ts.emplace_back([&] {
             go.wait();
             try {
-                f.get();
+                static_cast<void>(f.get());
             }
             catch(...) {
                 failed_gets.fetch_add(1);

@@ -265,8 +265,8 @@ int main(int argc, char **argv) {
             if(Gem::Common::GParserBuilder::updateInPlace()) {
                 auto const marshaller = std::make_shared<FunctionGPU::GFunctionGPUMarshaller>();
                 GPU::GGPUConsumerT<Genome::GGenome, double>(consumer_config, marshaller);
-                Individuals::GFunctionIndividualFactory()
-                    .get_as<Individuals::GFunctionIndividual>();
+                static_cast<void>(Individuals::GFunctionIndividualFactory()
+                                      .get_as<Individuals::GFunctionIndividual>());
                 // refreshes GOptimizer's own configs, then exits; nothing device-dependent has run
                 go.optimize();
             }
