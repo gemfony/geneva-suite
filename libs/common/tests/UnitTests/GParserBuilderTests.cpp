@@ -1202,7 +1202,7 @@ TEST_CASE(
 
     std::string const description =
         "A threshold; the run stops once the best fitness equals it or is better.\n"
-        "It is used only when has_quality_threshold is true";
+        "null means: no threshold";
     std::string const header = "First header line; second header line";
     {
         GParserBuilder gpb;
@@ -1231,7 +1231,7 @@ TEST_CASE(
     CHECK(
         joined("threshold") ==
         "A threshold; the run stops once the best fitness equals it or is better. "
-        "It is used only when has_quality_threshold is true"
+        "null means: no threshold"
     );
     CHECK(root.at("threshold").as_object().at("comment").as_array().size() == 2);
     CHECK(joined("header") == header);

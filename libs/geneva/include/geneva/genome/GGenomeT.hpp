@@ -78,6 +78,8 @@ namespace Gem::Geneva::Genome {
  *           this->setGenome(b.build());
  *       }
  *       static constexpr std::string_view class_name = "MyIndividual";
+ *
+ *   protected:
  *       std::vector<double> evaluate() override { ... }
  *   };
  * @endcode

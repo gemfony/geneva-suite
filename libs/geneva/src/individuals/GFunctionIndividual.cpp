@@ -37,11 +37,10 @@
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
-#include "geneva/genome/GGenomeMultiConstraint.hpp"
-#include "geneva/genome/GMultiConstraintT.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "hap/GRandomT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
@@ -94,7 +93,7 @@ GDoubleSumConstraint::GDoubleSumConstraint(const double &c)
  */
 void GDoubleSumConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function
-    Genome::GGenomeConstraint::addConfigurationOptions_(gpb);
+    Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
 /******************************************************************************/
@@ -143,7 +142,7 @@ GDoubleSumGapConstraint::GDoubleSumGapConstraint(const double &c, const double &
  */
 void GDoubleSumGapConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function
-    Genome::GGenomeConstraint::addConfigurationOptions_(gpb);
+    Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
 /******************************************************************************/
@@ -189,7 +188,7 @@ GSphereConstraint::GSphereConstraint(const double &diameter)
  */
 void GSphereConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
     // Call our parent class'es function
-    Genome::GGenomeConstraint::addConfigurationOptions_(gpb);
+    Genome::GConstraint::addConfigurationOptions_(gpb);
 }
 
 /******************************************************************************/

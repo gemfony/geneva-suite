@@ -279,12 +279,6 @@ constexpr double DEFAULTPARSCANFLIPPROB = 0.1;
 
 /******************************************************************************/
 /**
- * The default quality threshold
- */
-constexpr double DEFAULTQUALITYTHRESHOLD = 0.;
-
-/******************************************************************************/
-/**
  * Selection of policy for validity-check combiner
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
@@ -490,6 +484,14 @@ inline constexpr auto enum_names_v<Gem::Geneva::evaluationPolicy> =
         {{Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION, "USESIMPLEEVALUATION"},
          {Gem::Geneva::evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},
          {Gem::Geneva::evaluationPolicy::USESIGMOID, "USESIGMOID"}}
+    );
+
+/** @brief The names of the ways several violated constraints combine, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */
+template <>
+inline constexpr auto enum_names_v<Gem::Geneva::validityCheckCombinerPolicy> =
+    std::to_array<std::pair<Gem::Geneva::validityCheckCombinerPolicy, std::string_view>>(
+        {{Gem::Geneva::validityCheckCombinerPolicy::MULTIPLYINVALID, "MULTIPLYINVALID"},
+         {Gem::Geneva::validityCheckCombinerPolicy::ADDINVALID, "ADDINVALID"}}
     );
 
 /** @brief The names of the directions of an optimization, as a configuration file holds them (see enum_names_v in GCommonEnums.hpp) */

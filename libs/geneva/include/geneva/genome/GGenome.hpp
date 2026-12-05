@@ -69,11 +69,11 @@
 #include "geneva/Interface/GRateableI.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GAuxiliaryStore.hpp" // the OA-owned scratch (personality + per-group adaption PODs)
+#include "geneva/genome/GConstraint.hpp" // the constraints of the shared policy
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/genome/GGenomeLayoutSerialization.hpp"
 #include "geneva/genome/GIndividualProcessingResult.hpp"
-#include "geneva/genome/GMultiConstraintT.hpp" // GPreEvaluationValidityCheckT (registered on the shared policy)
 #include "geneva/genome/GProblemPolicy.hpp"
 #include "hap/GRandomT.hpp"
 #include <random>
@@ -1135,12 +1135,18 @@ public:
     }
 
     /**
-     * @brief Registers a constraint with this entity's shared problem policy (the 1:N feasibility rule).
-     * Forwarded to GProblemPolicy::registerConstraint, which clones the constraint.
-     * @param c_ptr The validity-check constraint to register (must not be empty)
+     * @brief Adds a constraint to the problem policy this individual shares with its population (the
+     * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
+     * constraint_combiner_policy (settings()).
+     * @param c_ptr The constraint to add (must not be empty)
      */
-    void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> &c_ptr) {
-        policy_->registerConstraint(c_ptr);
+    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr) {
+        policy_->addConstraint(c_ptr);
+    }
+
+    /** @brief Removes every constraint of the problem policy this individual shares with its population */
+    void clearConstraints() {
+        policy_->clearConstraints();
     }
 
     /***************************************************************************/

@@ -4,8 +4,8 @@ individual and how they act on the search. It minimizes the library's
 GFunctionIndividual (a parabola in two dimensions by default,
 config/GFunctionIndividual.json) and registers with each of its ten start
 individuals three constraint objects of the library
-(geneva/individuals/GFunctionIndividual.hpp), combined by a GCheckCombinerT
-with the policy MULTIPLYINVALID:
+(geneva/individuals/GFunctionIndividual.hpp) with addConstraint(), combined by
+the individual's setting constraint_combiner_policy (MULTIPLYINVALID by default):
 
   GDoubleSumConstraint(1.)           the sum of the parameters is below 1
   GSphereConstraint(3.)              the parameters lie within a distance of 3
@@ -15,7 +15,7 @@ with the policy MULTIPLYINVALID:
 A constraint returns the validity level of a parameter set: 0 when it is
 fulfilled, above 1 when it is violated (the larger, the further from valid);
 a level never is below 0, and every level up to 1 counts as valid. A
-constraint of your own is a class derived from GGenomeConstraint.
+constraint of your own is a class derived from Genome::GConstraint.
 
 How the constraints act on the search is set by eval_policy in
 config/GFunctionIndividual.json. This example ships USESIGMOID (its

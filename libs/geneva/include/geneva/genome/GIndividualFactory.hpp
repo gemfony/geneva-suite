@@ -55,7 +55,9 @@ namespace Gem::Geneva::Genome {
 
 /******************************************************************************/
 // Optional static hooks a concrete flat individual may provide. The factory detects each via the
-// concept below and adapts: an individual that omits a hook simply gets the default behaviour.
+// concept below and adapts: an individual that omits a hook simply gets the default behaviour. A
+// member of a hook's name that does not fit the concept (a forgotten parameter, a missing static) is
+// refused at compile time with the expected signature, instead of being taken for a hook left out.
 
 /** @brief Satisfied if derived_type supplies a static finalize(const Config&) teardown hook. */
 template <typename derived_type>
@@ -65,6 +67,14 @@ concept HasFinalizeHook = requires(const derived_type::Config &c) { derived_type
 template <typename derived_type>
 concept HasApplyConfigHook =
     requires(derived_type &d, const derived_type::Config &c) { derived_type::applyConfig(d, c); };
+
+/** @brief Satisfied if derived_type has a member named finalize, whatever its signature */
+template <typename derived_type>
+concept HasMemberNamedFinalize = requires { &derived_type::finalize; };
+
+/** @brief Satisfied if derived_type has a member named applyConfig, whatever its signature */
+template <typename derived_type>
+concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -103,7 +113,6 @@ concept HasApplyConfigHook =
  *       static constexpr std::string_view class_name = "MyIndividual";
  *
  *       MyIndividual() = default;   // genome is installed by the factory
- *       std::vector<double> evaluate() override { ... }
  *
  *       struct Config {
  *           std::size_t par_dim = 5;
@@ -121,6 +130,9 @@ concept HasApplyConfigHook =
  *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
  *           return b.build();
  *       }
+ *
+ *   protected:
+ *       std::vector<double> evaluate() override { ... }
  *   };
  *
  *   GIndividualFactory<MyIndividual> f("config/MyIndividual.json");
@@ -184,6 +196,11 @@ public:
      * (trivial) teardown. A destructor must never propagate an exception, so the hook is shielded.
      */
     ~GIndividualFactory() override {
+        static_assert(
+            not HasMemberNamedFinalize<derived_type> || HasFinalizeHook<derived_type>,
+            "GIndividualFactory: the problem's hook finalize must be declared as "
+            "static void finalize(const Config &)"
+        );
         if constexpr(HasFinalizeHook<derived_type>) {
             if(genome_cell_.loaded()) {
                 try {
@@ -269,6 +286,11 @@ protected:
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome
         // settings parsed into config_ (e.g. a transfer function) beyond building the genome. An
         // individual without the hook is simply left unconfigured.
+        static_assert(
+            not HasMemberNamedApplyConfig<derived_type> || HasApplyConfigHook<derived_type>,
+            "GIndividualFactory: the problem's hook applyConfig must be declared as "
+            "static void applyConfig(<problem> &, const Config &)"
+        );
         if constexpr(HasApplyConfigHook<derived_type>) {
             derived_type::applyConfig(*static_cast<derived_type *>(fg), config_);
         }

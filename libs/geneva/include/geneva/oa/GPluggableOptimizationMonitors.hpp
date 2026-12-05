@@ -1647,12 +1647,12 @@ private:
     /**
      * @brief Records the property of the best individual or of all individuals.
      *
-     * The per-group adaption state (sigma, ...) is OA-owned scratch carried on each population slot
-     * and read via readAdaptionSigmas(); only the "sigma" property is exposed by the flat genome. The
-     * "best only" path reads the fitness of the globally best individual from the OA's archive and
-     * records the configured SEED sigma (a freshly seeded scratch). The "all individuals" path reads
-     * the live evolved sigma straight from the population slots. A non-adapting algorithm has no
-     * adaption config, and nothing is recorded.
+     * The per-group adaption state (sigma, ...) is OA-owned scratch carried on each individual and
+     * read via readAdaptionSigmas(); only the "sigma" property is exposed by the flat genome. The
+     * "best only" path records the evolved sigma of the globally best individual, read from its entry
+     * in the algorithm's archive, which carries its scratch. The "all individuals" path reads the
+     * evolved sigma of every individual of the population. Both record the best fitness beside it. A
+     * non-adapting algorithm has no adaption config, and nothing is recorded.
      *
      * @param goa The algorithm
      */
@@ -1673,12 +1673,13 @@ private:
             stream_.append(std::move(row));
         };
         if(monitor_best_only_) {
-            Genome::GAuxiliaryStore seed_scratch;
-            cfg_ptr->installInto(seed_scratch);
-            for(double const sigma :
-                OA::readAdaptionSigmas(seed_scratch, *cfg_ptr, adaptor_name_)) {
-                record(sigma);
-            }
+            goa.visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
+                for(double const sigma :
+                    OA::readAdaptionSigmas(best.scratch(), *cfg_ptr, adaptor_name_)) {
+                    record(sigma);
+                }
+                return false; // the best only
+            });
         }
         else {
             for(const auto &slot : goa) {

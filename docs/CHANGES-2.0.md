@@ -101,8 +101,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   declaring a matrix of typed virtuals that the genome implemented. They are now one
   class. *Migration:* replace every `GOptimizableEntity` with `GGenome`; the include
   `geneva/genome/GOptimizableEntity.hpp` becomes `geneva/genome/GGenome.hpp`. The
-  surrounding types follow (`GGenomeFactory`, `GGenomeConstraint`, …). Checkpoints written before this change do not load:
+  surrounding types follow (`GGenomeFactory`, …). Checkpoints written before this change do not load:
   the entity slice no longer travels under its own archive tag.
+- **An individual's constraints are added, not registered** (a behaviour change):
+  `GGenome::addConstraint()` appends a constraint, `clearConstraints()` removes them; several are
+  combined by the individual's setting `constraint_combiner_policy` (`MULTIPLYINVALID`, the default,
+  or `ADDINVALID`). Before, a second `registerConstraint()` replaced the first without a word. A
+  constraint derives from `Genome::GConstraint`; `Genome::GConstraintCombiner` (`addConstraint()`,
+  `setCombinerPolicy()`) combines a group by a policy of its own. *Migration:* `registerConstraint`
+  becomes `addConstraint`; `GPreEvaluationValidityCheckT<GGenome>` and `GGenomeConstraint` become
+  `GConstraint`; `GCheckCombinerT<GGenome>` with `addCheck()` becomes `GConstraintCombiner` with
+  `addConstraint()`; `GValidityCheckContainerT` is gone; the headers `GMultiConstraintT.hpp`,
+  `GGenomeMultiConstraint.hpp` and `GIndividualMultiConstraint.hpp` become `GConstraint.hpp`.
+- **A factory hook with the wrong signature does not compile.** A problem's `applyConfig` or
+  `finalize` that `GIndividualFactory` cannot call as `static void applyConfig(<problem> &, const
+  Config &)` or `static void finalize(const Config &)` (a forgotten parameter, a missing `static`)
+  is refused with the expected signature; before, it was taken for a hook left out and never called.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
   bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
@@ -399,7 +413,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   file and on the command line, with a message that names the key or the option; the help shows no
   default for such an option. What a program meets: `GOptimizationDescription::checkpointFile()`
   returns a `std::optional<std::string>`; `GOptimizationAlgorithmSettings::termination_file` is a
-  `std::optional<std::string>`, and `terminate_on_file_modification` without a file is refused; the
+  `std::optional<std::string>` that acts whenever it is set; the
   constants `DEFAULTTERMINATIONFILE`, `GEEI_DEF_CUSTOMOPTIONS` and `GEEI_DEF_RUNID` are gone; the
   keys `individual_module_path` and `algorithms` are `null` when not set. A file written before holds `""`
   or `"empty"` for these keys: `""` is refused, `"empty"` would now name a file of that name;
@@ -447,6 +461,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   a specification naming a parameter the individual does not have): such points were evaluated
   elsewhere than asked, a double clamped to its bound (several points at one value), an integer folded
   back into its range. A floating-point range may still end on the upper bound.
+- **A quality threshold and a termination file act when they are set** (no switch beside them):
+  `quality_threshold` is a `std::optional<double>` (`null` in a file: no threshold) and
+  `termination_file` a `std::optional<std::string>`; the keys stand directly in an algorithm's file.
+  `has_quality_threshold`, `terminate_on_file_modification`, the groups `quality_termination` and
+  `touched_termination` and the constant `DEFAULTQUALITYTHRESHOLD` are gone; a file that still names
+  them is refused.
 - **Ant colony optimization constructs 10 ants per iteration by default** (`n_ants`, was 2): with the
   shared stall limit of 20 iterations, 2 ants stopped 115 of 300 runs on a 2-D bowl early, far from its
   minimum; 10 ants met the tolerance in 300 of 300.
@@ -1230,8 +1250,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `&q.best()`; in a loop over a queue `item->f()` is `item.f()` and `item.get()` is `&item`.
 - **Several public headers moved to sit with the layer they belong to** (source-breaking
   `#include`-path changes; update the paths). The flat-genome / entity headers moved from
-  `geneva/ind/` to `geneva/genome/`; the entity multi-constraint headers (`GMultiConstraintT`,
-  `GIndividualMultiConstraint`) moved under `geneva/genome/`; the pluggable optimization
+  `geneva/ind/` to `geneva/genome/`; the constraint classes live in
+  `geneva/genome/GConstraint.hpp`; the pluggable optimization
   monitors (`GPluggableOptimizationMonitors`) and the nested-EA refiner (`GPostProcessorT`)
   moved under `geneva/oa/`.
 - **The vestigial "Flat" qualifier was dropped from the genome layer** (source-breaking;
@@ -1267,7 +1287,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - its modification for the generic tests becomes an optional, public, non-virtual
     `bool modifyForTest()`, always compiled. The roots carry one (`GGenome`,
     `GOptimizationAlgorithmBase`, `GPositionPersonalityTraits`, `GBasePluggableOM`,
-    `GPreEvaluationValidityCheckT`, `Gem::Dietrich::GBasePlotter`); a class that adds members
+    `GConstraint`, `Gem::Dietrich::GBasePlotter`); a class that adds members
     declares its own, calls its base's and changes its own members;
   - its `specificTests*` bodies become ordinary Catch2 test cases in its own test program;
   - the standard tests come from the installed header `common/testing/GStandardTests.hpp`
@@ -1694,8 +1714,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `Gem::Common::tribool`, `indeterminate()` | `std::optional<bool>` (no value: indeterminate) |
   | `time_point_to_milliseconds(tp)` | `std::chrono::duration_cast<std::chrono::milliseconds>(tp.time_since_epoch()).count()` |
   | `milliseconds_to_time_point(ms)` | `clock::time_point(std::chrono::milliseconds(ms))` |
-  | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold` and `settings().has_quality_threshold` |
-  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file` and `settings().terminate_on_file_modification` |
+  | `double getQualityThreshold(bool &has_quality_threshold)` | `settings().quality_threshold`, a `std::optional<double>` (no value: no threshold) |
+  | `std::string getTerminationFile(bool &terminate_on_file_modification)` | `settings().termination_file`, a `std::optional<std::string>` (no value: no file) |
   | `bool GGenomeFixedSizePriorityQueue::allClean(std::size_t &pos)` | `std::optional<std::size_t> firstDirtyPosition()` (no value: all clean) |
 - **common: `getMinMax()` answers a vector of one element.** Its one element (for a vector of
   tuples, its one entry) is both the minimum and the maximum; before, a vector of fewer than two
@@ -1814,7 +1834,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the common interface's pointers. geneva's `networkData::compare()` therefore checks the
   contents of its training sets (it checked their number), and `trainingSet::compare()` finds sets
   of different sizes unequal (it read past the end of the shorter one).
-- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::registerConstraint()`
+- **geneva: parameters follow clang-tidy's value/reference rules.** `GGenome::addConstraint()`
   takes a `const std::shared_ptr<...> &`; `GBaseScanParT`'s constructor takes `const
   parPropSpec<T> &` and its type description by value; `GParameterPropertyParser` and
   `GEvolutionaryAlgorithmPostOptimizer` take their string by value (and move it);
@@ -1848,12 +1868,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | the long options in camelCase or with hyphens: `--showAll`, `--update-configs`, `--ignore-unknown-keys`, `--waitForClients`, `--clientWaitLimit`, `--recordDir`, `--nWorkerThreads`, `--optimizationAlgorithms`, the consumers' `--beast_serializationMode`, `--beast_listenAddress`, `--beast_nListenerThreads`, `--beast_prefetchDepth`, ... (`mqtt_`, `mpi_` alike; they are keys of the files as well), and the options of the examples, benchmarks and test programs | snake_case: `--show_all`, `--update_configs`, `--ignore_unknown_keys`, `--wait_for_clients`, `--client_wait_limit`, `--record_dir`, `--n_worker_threads`, `--optimization_algorithms`, `--beast_serialization_mode`, `--beast_listen_address`, `--beast_n_listener_threads`, `--beast_prefetch_depth`, ...; an option that is a key has the key's name; the short forms `-a -c -i -m -f -h` stay |
   | the keys `useDiagonalCMA`, `paretoMode`, `initialSigma` of sep-CMA-ES | `use_diagonal_cma`, `pareto_mode`, `initial_sigma` |
   | key `n_adaption_threads`, member `n_threads` | `n_adaption_threads` (key and member) |
-  | key `touched_termination/touched_termination_active` | `touched_termination/terminate_on_file_modification` (as the member) |
+  | keys `touched_termination/termination_file`, `touched_termination/touched_termination_active` | `termination_file` (null: none; set, it acts), no switch |
   | key `individual_update_stall_counter_threshold` | `stall_counter_threshold` (as the member) |
   | member `n_recordbest_global_individuals` | `n_record_best_individuals` (as the key) |
   | member `cp_remove` | `cp_overwrite` (as the key) |
   | key `cp_ser_mode` | `cp_serialization_mode` (as the member) |
-  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_termination/quality_threshold`, `quality_termination/has_quality_threshold` (as the members) |
+  | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_threshold` (null: none; set, it acts), no switch |
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
   | member `error_up` of conjugate gradient descent | `error_definition` (as the key) |
@@ -2024,6 +2044,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   this change that holds such a monitor is not meant to load.
 - **Corrected on the way.** The progress plotter of a GOptimizer chain kept only the last algorithm's
   data; `GNAdpationsLogger` and `GAdaptorPropertyLoggerT` shared the default file `NAdaptions.C`.
+  `GAdaptorPropertyLoggerT` with `setMonitorBestOnly()` records the sigma the best individual
+  carries (from its archive entry), no longer the configured start sigma.
   A CSV row whose text holds a line break spans several lines of the file; it is now read as one
   row, so it survives the cut-back of a resumed file and reaches `GCsvSink::readRows()` and the
   plot of a resumed stream. A stream one of whose sinks fails to open takes no further row

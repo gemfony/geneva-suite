@@ -36,6 +36,7 @@
  * stream, that rows were recorded, and the ROOT macro of the plot.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -45,6 +46,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 #include "common/GCommonHelperFunctions.hpp"
@@ -54,10 +56,13 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
+#include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GBasePluggableOM.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -362,6 +367,89 @@ TEST_CASE(
     CHECK(content.contains("Property: sigma")); // the dynamic y-axis label
     CHECK(content.contains("TH2D"));            // the property histogram
     CHECK(content.contains("TGraph"));          // the fitness curve
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * Records, at each INFOPROCESSING, the sigmas of the Gauss groups of the best individual of the
+ * algorithm's global archive, read from that individual's own adaption state
+ */
+class BestSigmaProbe final
+  : public Gem::Common::GReflectiveInterfaceT<BestSigmaProbe, OA::GBasePluggableOM> {
+    friend struct Gem::Weft::access;
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ProgressPlotterTestsBestSigmaProbe";
+
+    std::vector<double> sigmas; ///< The best's sigmas, in the order of the iterations
+
+private:
+    void informationFunction_(
+        Gem::Geneva::infoMode im,
+        OA::GOptimizationAlgorithmBase const *const goa
+    ) override {
+        auto const cfg = goa->getAdaptionConfig();
+        if(im != Gem::Geneva::infoMode::INFOPROCESSING || not cfg) {
+            return;
+        }
+        goa->visitBestGlobalIndividuals([&](Genome::GGenome const &best) {
+            for(double const sigma :
+                OA::readAdaptionSigmas(best.scratch(), *cfg, "GDoubleGaussAdaptor")) {
+                sigmas.push_back(sigma);
+            }
+            return false; // the best only
+        });
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(BestSigmaProbe) // NOLINT
+
+TEST_CASE(
+    "GAdaptorPropertyLoggerT records the best individual's own sigma in its best-only mode",
+    "[monitor][oa]"
+) {
+    // Guards against the best-only mode recording the configured start sigma instead of the
+    // evolved sigma the best individual carries in the archive
+    RecordDirectory const dir("adaptor_property_best");
+    auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyLoggerT<double>>();
+    monitor->setMonitorBestOnly();
+    auto const probe = std::make_shared<BestSigmaProbe>();
+
+    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    p->settings().population_size = 12;
+    p->settings().n_parents = 4;
+    p->settings().max_iterations = 10;
+    p->settings().report_interval = 1;
+    Sphere3 const src;
+    p->push_back(src.clone());
+    p->setAdaptionConfig(src.testAdaptionConfig());
+    p->registerMonitor(monitor);
+    p->registerMonitor(probe);
+    REQUIRE_NOTHROW(p->optimize());
+    recorder().closeAll();
+
+    const auto rows = linesOf(dir / "adaptor_properties.csv");
+    REQUIRE(rows.size() == 1 + probe->sigmas.size());
+    for(std::size_t i = 0; i < probe->sigmas.size(); ++i) {
+        // the column sigma, the fourth of algorithm,iteration,chain_iteration,sigma,best_fitness
+        std::string_view row = rows.at(i + 1);
+        for(int skip = 0; skip < 3; ++skip) {
+            row.remove_prefix(row.find(',') + 1);
+        }
+        CHECK(
+            std::stod(std::string(row.substr(0, row.find(',')))) ==
+            Catch::Approx(probe->sigmas.at(i)).epsilon(1e-4)
+        );
+    }
 }
 
 /******************************************************************************/

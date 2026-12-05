@@ -65,8 +65,7 @@ SET ( OPTIMIZATIONSOURCES
 	genome/GProblemPolicy.cpp
 	genome/GGenome.cpp
 	genome/GGenomeFixedSizePriorityQueue.cpp
-	genome/GGenomeMultiConstraint.cpp
-	genome/GIndividualMultiConstraint.cpp
+	genome/GConstraint.cpp
 	GPersonalityTraits.cpp
 )
 

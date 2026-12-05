@@ -1169,6 +1169,15 @@ IF (GEM_BUILD_TESTS)
 			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
 		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
+		# The driver's own unit tests (CMakeModules/tests): how it reads the help texts
+		ADD_TEST(
+			NAME ApiSurfaceDriverTests
+			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
+				${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
+			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		)
+		SET_TESTS_PROPERTIES(ApiSurfaceDriverTests PROPERTIES LABELS "conventions" TIMEOUT 60)
+		GEM_TEST_SIZE(ApiSurfaceDriverTests S)
 		# The public members of the classes a program names are read from Doxygen's XML of the headers
 		# (courtier's for the members a problem inherits from it), with the configuration of doc-geneva. Without Doxygen this part is neither compared nor
 		# rewritten.

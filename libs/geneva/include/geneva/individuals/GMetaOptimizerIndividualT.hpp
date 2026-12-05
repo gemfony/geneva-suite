@@ -692,7 +692,6 @@ protected:
         ea.settings().emit_termination_reason = false;
         if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
             ea.settings().quality_threshold = meta_settings_.fitness_target;
-            ea.settings().has_quality_threshold = true;
         }
     }
 

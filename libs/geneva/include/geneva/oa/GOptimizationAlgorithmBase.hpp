@@ -114,24 +114,25 @@ struct GOptimizationAlgorithmSettings {
      */
     std::uint16_t n_adaption_threads = 0;
     std::uint32_t max_iterations = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
-    std::uint32_t min_iterations = DEFAULTMINIT; ///< The minimum number of iterations
+    /**
+     * The minimum number of iterations (0: none). It comes first: until it is reached, only a stop
+     * request and the termination file end the run; the maxima of iterations, evaluations and
+     * duration, the stall limit and the quality threshold wait for it
+     */
+    std::uint32_t min_iterations = DEFAULTMINIT;
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
     std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT;
     /**
-     * The maximum number of evaluations of the run (0: no limit). A run uses at most this many,
-     * often fewer: it ends before an iteration that would exceed it, never within one
+     * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
+     * would exceed it, never within one. min_iterations and min_duration come first: until both are
+     * reached the run goes on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
-    /**
-     * A file which, when modified after the start of the run, ends it (terminate_on_file_modification);
-     * not set: none
-     */
+    /// A file which, when modified after the start of the run, ends it (not set: none)
     std::optional<std::string> termination_file;
-    bool terminate_on_file_modification =
-        false; ///< Whether a change of termination_file ends the run
     /**
-     * The number of iterations without improvement after which the individuals are asked to update
-     * their internal data structures (0: never)
+     * The number of iterations without improvement after which an algorithm with parents and
+     * children resets the adaption state of its parents, all but the best (0: never)
      */
     std::uint32_t stall_counter_threshold = DEFAULTSTALLCOUNTERTHRESHOLD;
     /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
@@ -157,11 +158,22 @@ struct GOptimizationAlgorithmSettings {
     bool cp_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::serializationMode cp_serialization_mode = DEFAULTCPSERMODE;
-    /// A quality at or beyond which the run stops (has_quality_threshold)
-    double quality_threshold = DEFAULTQUALITYTHRESHOLD;
-    bool has_quality_threshold = false;       ///< Whether quality_threshold ends the run
-    Gem::Common::GHmsDuration max_duration{}; ///< The maximum duration of the run (0: none)
-    Gem::Common::GHmsDuration min_duration{}; ///< The minimum duration of the run
+    /**
+     * A raw fitness at or beyond which the run stops: equal to it or better in the direction of the
+     * optimization (not set: none)
+     */
+    std::optional<double> quality_threshold;
+    /**
+     * The maximum duration of the run (0: none). min_iterations and min_duration come first: until
+     * both are reached the run goes on, beyond this duration if need be
+     */
+    Gem::Common::GHmsDuration max_duration{};
+    /**
+     * The minimum duration of the run (0: none). It comes first: until it has passed, only a stop
+     * request and the termination file end the run; the maxima of iterations, evaluations and
+     * duration, the stall limit and the quality threshold wait for it
+     */
+    Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
     bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON;
 
@@ -186,12 +198,15 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "max_iterations",
                 &S::max_iterations,
-                "The maximum allowed number of iterations"
+                "0: none. The maximum allowed number of iterations"
             ),
             setting(
                 "min_iterations",
                 &S::min_iterations,
-                "The minimum allowed number of iterations"
+                "0: none. The minimum number of iterations. It comes first: until it is\n"
+                "reached, only a stop request and the termination file end the run; the\n"
+                "maxima of iterations, evaluations and duration, the stall limit and the\n"
+                "quality threshold wait for it"
             ),
             setting(
                 "max_stall_iterations",
@@ -202,27 +217,17 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "max_evaluations",
                 &S::max_evaluations,
-                "The maximum number of evaluations of the run. It ends after the last\n"
-                "iteration that keeps within it. An iteration is never cut, so a run\n"
-                "uses at most this many evaluations, often fewer.\n"
-                "0 means: no limit."
+                "0: no limit. The maximum number of evaluations of the run. It ends\n"
+                "after the last iteration that keeps within it; an iteration is never cut.\n"
+                "min_iterations and min_duration come first: until both are reached the\n"
+                "run goes on, beyond this limit if need be"
             ),
-            settingPair(
-                "touched_termination",
-                setting(
-                    "termination_file",
-                    &S::termination_file,
-                    "The name of a file which, when modified after the start of an\n"
-                    "optimization run, instructs Geneva to terminate optimization.\n"
-                    "This can be used to \"touch a file\" after the start of an optimization\n"
-                    "run, which will lead to the termination of the run after the current "
-                    "iteration.\nnull: no such file"
-                ),
-                setting(
-                    "terminate_on_file_modification",
-                    &S::terminate_on_file_modification,
-                    "Whether the \"touched termination\" is used (true / false)"
-                )
+            setting(
+                "termination_file",
+                &S::termination_file,
+                "null: no such file. The name of a file which, when modified after the\n"
+                "start of an optimization run, ends the run after the current iteration\n"
+                "(\"touch\" the file to end the run)"
             ),
             setting(
                 "stall_counter_threshold",
@@ -246,7 +251,7 @@ struct GOptimizationAlgorithmSettings {
             setting(
                 "report_interval",
                 &S::report_interval,
-                "The number of iterations after which a report should be issued"
+                "0: none. The number of iterations after which a report should be issued"
             ),
             setting(
                 "n_record_best_individuals",
@@ -286,31 +291,27 @@ struct GOptimizationAlgorithmSettings {
                 &S::cp_serialization_mode,
                 "The format of checkpoint files:\nGEM_BINARY or GEM_JSON"
             ),
-            settingPair(
-                "quality_termination",
-                setting(
-                    "quality_threshold",
-                    &S::quality_threshold,
-                    "A threshold; the run stops once the best fitness equals it or is better; "
-                    "it is used only when has_quality_threshold is true"
-                ),
-                setting(
-                    "has_quality_threshold",
-                    &S::has_quality_threshold,
-                    "Whether the quality threshold is used (true / false)"
-                )
+            setting(
+                "quality_threshold",
+                &S::quality_threshold,
+                "null: no threshold. A raw fitness; the run stops once the best fitness\n"
+                "equals it or is better"
             ),
             setting(
                 "max_duration",
                 &S::max_duration,
-                "The maximum allowed time-frame for the optimization\n"
-                "in the format hours:minutes:seconds"
+                "0: none. The maximum duration of the run, in the format\n"
+                "hours:minutes:seconds. min_iterations and min_duration come first: until\n"
+                "both are reached the run goes on, beyond this duration if need be"
             ),
             setting(
                 "min_duration",
                 &S::min_duration,
-                "The minimum required time-frame for the optimization\n"
-                "in the format hours:minutes:seconds"
+                "0: none. The minimum duration of the run, in the format\n"
+                "hours:minutes:seconds. It comes first: until it has passed, only a stop\n"
+                "request and the termination file end the run; the maxima of iterations,\n"
+                "evaluations and duration, the stall limit and the quality threshold wait\n"
+                "for it"
             ),
             setting(
                 "emit_termination_reason",
@@ -472,9 +473,7 @@ private:
             settings.max_duration,
             settings.min_duration,
             settings.quality_threshold,
-            settings.has_quality_threshold,
             settings.termination_file,
-            settings.terminate_on_file_modification,
             settings.cp_interval,
             settings.cp_base_name,
             settings.cp_directory,

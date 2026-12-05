@@ -773,7 +773,7 @@ TEST_CASE(
 
     SECTION("the feasibility gate") {
         // All parameters are 1.0: the norm sqrt(3) lies outside a sphere of diameter 0.5.
-        ind.registerConstraint(std::make_shared<Gem::Geneva::Individuals::GSphereConstraint>(0.5));
+        ind.addConstraint(std::make_shared<Gem::Geneva::Individuals::GSphereConstraint>(0.5));
         ind.settings().eval_policy = evaluationPolicy::USEWORSTCASEFORINVALID;
         CHECK_NOTHROW(ind.process([&evaluation_calls](const GGenome &) {
             ++evaluation_calls;

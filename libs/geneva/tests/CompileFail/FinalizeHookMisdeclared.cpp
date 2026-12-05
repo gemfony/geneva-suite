@@ -27,10 +27,55 @@
  *
  ********************************************************************************/
 
-#include "geneva/genome/GIndividualMultiConstraint.hpp"
+// A problem's factory hook finalize with a signature the factory does not call is refused, with the
+// signature it expects, instead of being taken for a hook that was left out.
 
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+#include <cstddef>
+#include <string_view>
+#include <tuple>
+#include <vector>
 
-// Make sure the instantiation with GGenome as template argument can be serialized through a GArchive
-// codec: GEM_REGISTER_ARCHIVABLE registers the concrete type, once, in this translation unit.
-GEM_REGISTER_ARCHIVABLE(Gem::Geneva::GCheckCombinerT<Genome::GGenome>) // NOLINT
+#include "common/GSettings.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GIndividualFactory.hpp"
+
+using namespace Gem::Geneva::Genome;
+
+class Problem : public GGenomeT<Problem> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "CompileFailFinalizeProblem";
+
+    struct Config {
+        std::size_t n = 2;
+        static auto settings() {
+            return std::make_tuple(
+                Gem::Common::setting("n", &Config::n, "The number of parameters")
+            );
+        }
+    };
+
+    static GenomeData buildGenome(const Config &c) {
+        GGenomeBuilder b;
+        b.addDoubles(c.n, Bounds{-1., 1.});
+        return b.build();
+    }
+
+#ifdef GEM_COMPILE_FAIL_CONTROL
+    static void finalize(const Config &) {
+    }
+#else
+    void finalize() {
+    } // not static, and without the configuration
+#endif
+
+protected:
+    std::vector<double> evaluate() override {
+        return {0.};
+    }
+};
+
+int main() {
+    GIndividualFactory<Problem> const factory("./config/CompileFailFinalizeProblem.json");
+}

@@ -43,10 +43,10 @@
 #include "common/GCommonMathHelperFunctionsT.hpp" // grational_sigmoid
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/GMemberReflectionT.hpp"       // make_member / serialize_members / g_load_members
-#include "common/GSettings.hpp"                // setting(), serializeSettings()
-#include "geneva/GOptimizationEnums.hpp"       // maxMode, evaluationPolicy, the sigmoid constants
-#include "geneva/genome/GMultiConstraintT.hpp" // GPreEvaluationValidityCheckT
+#include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
+#include "common/GSettings.hpp"          // setting(), serializeSettings()
+#include "geneva/GOptimizationEnums.hpp" // maxMode, evaluationPolicy, the sigmoid constants
+#include "geneva/genome/GConstraint.hpp"
 
 namespace Gem::Geneva::Genome {
 
@@ -71,6 +71,9 @@ struct GGenomeSettings {
     double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS;
     /// The optimization direction (the algorithms always see a minimization problem)
     maxMode max_mode = maxMode::MINIMIZE;
+    /// How the validity levels of several violated constraints (GGenome::addConstraint()) combine
+    validityCheckCombinerPolicy constraint_combiner_policy =
+        validityCheckCombinerPolicy::MULTIPLYINVALID;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -112,6 +115,12 @@ struct GGenomeSettings {
                 "Specifies whether the individual should be maximized (MAXIMIZE) or minimized "
                 "(MINIMIZE)\n"
                 "Note that minimization is the by far most common option."
+            ),
+            setting(
+                "constraint_combiner_policy",
+                &S::constraint_combiner_policy,
+                "How the validity levels of several violated constraints are combined:\n"
+                "MULTIPLYINVALID: their product; ADDINVALID: their sum"
             )
         );
     }
@@ -140,7 +149,7 @@ struct GGenomeSettings {
  *
  * In a Geneva population every candidate solves the SAME problem, so the rules that turn a raw fitness
  * into a ranked, feasibility-aware evaluation -- the optimization direction (maxMode), the policy for
- * invalid solutions (evaluationPolicy), the sigmoid transform parameters, and the constraint object --
+ * invalid solutions (evaluationPolicy), the sigmoid transform parameters, and the constraints --
  * are identical across the whole population. GProblemPolicy holds that shared 1:N policy in one place;
  * each GGenome of a population references a single policy instance in memory, and clones share it.
  * On the wire and in checkpoints the policy is serialized by value with every individual: a remote
@@ -150,14 +159,13 @@ struct GGenomeSettings {
  * The per-individual state that genuinely differs (the computed validity level and the stored results)
  * stays on GGenome. Only the population-uniform rules live here.
  *
- * The constraint is parameterised on GGenome (the algorithm-facing base) because a concrete
- * constraint reads parameter values via the genome value API (e.g. fpParameterValues) declared there.
- * fulfillsConstraints() therefore takes a GGenome; it is defined in the .cpp, where
- * GGenome is a complete type.
+ * A constraint reads parameter values via the genome value API (e.g. fpParameterValues) declared on
+ * GGenome; fulfillsConstraints() therefore takes a GGenome and is defined in the .cpp, where GGenome
+ * is a complete type.
  *
  * This is a plain serialisable holder (not a GCommonInterfaceT category root): it is shared, not
  * deep-cloned per individual, so it needs no clone/compare category machinery -- only value semantics
- * (the copy constructor deep-clones the constraint so two policies never share one constraint object)
+ * (the copy constructor deep-clones the constraints so two policies never share one constraint object)
  * and Weft serialization for checkpointing and the wire.
  */
 class GProblemPolicy {
@@ -166,14 +174,14 @@ class GProblemPolicy {
 
     /**
      * @brief The single declaration of the policy's members -- the settings plus the (polymorphic,
-     * deep-cloned) constraint -- from which serialize() and the copy are derived.
+     * deep-cloned) constraints -- from which serialize() and the copy are derived.
      * @return A tuple of named member references
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_cloneable_member("constraint_ptr_", self.constraint_ptr_)
+            Gem::Common::make_cloneable_container_member("constraints_", self.constraints_)
         );
     }
 
@@ -190,12 +198,12 @@ class GProblemPolicy {
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    /** @brief The default constructor (the default settings, no constraint) */
+    /** @brief The default constructor (the default settings, no constraints) */
     GProblemPolicy() = default;
 
     /**
-     * @brief The copy constructor. Deep-clones the constraint object so the copy and the original never
-     * share one constraint instance. Defined in the .cpp, where the constraint type is complete.
+     * @brief The copy constructor. Deep-clones the constraints so the copy and the original never
+     * share one constraint instance. Defined in the .cpp.
      */
     GProblemPolicy(GProblemPolicy const &cp);
 
@@ -203,7 +211,7 @@ public:
     GProblemPolicy(GProblemPolicy &&) noexcept = default;
 
     /**
-     * @brief The copy assignment operator. Deep-clones the constraint object. Defined in the .cpp.
+     * @brief The copy assignment operator. Deep-clones the constraints. Defined in the .cpp.
      */
     GProblemPolicy &operator=(GProblemPolicy const &cp);
 
@@ -265,23 +273,28 @@ public:
     }
 
     /***************************************************************************/
-    // Constraint
+    // Constraints
 
     /**
-     * @brief Registers a constraint with this policy. The constraint is cloned, so the policy owns its
-     * own copy and distinct policies never share one constraint object. Throws on an empty pointer.
+     * @brief Adds a constraint to this policy. The constraint is cloned, so the policy owns its own
+     * copy and distinct policies never share one constraint object. Throws on an empty pointer.
      */
-    void registerConstraint(const std::shared_ptr<GPreEvaluationValidityCheckT<GGenome>> &c_ptr);
+    void addConstraint(const std::shared_ptr<GConstraint> &c_ptr);
 
-    /** @brief @return true if a constraint object is registered with this policy */
+    /** @brief Removes every constraint of this policy */
+    void clearConstraints() {
+        constraints_.clear();
+    }
+
+    /** @brief @return true if this policy has at least one constraint */
     [[nodiscard]] bool hasConstraint() const {
-        return static_cast<bool>(constraint_ptr_);
+        return not constraints_.empty();
     }
 
     /**
-     * @brief Checks whether a candidate fulfils the registered constraint. If no constraint is
-     * registered, the candidate is always valid and the validity level is 0. Defined in the .cpp, where
-     * GGenome is a complete type (the constraint reads its parameter values).
+     * @brief Checks whether a candidate fulfils the constraints, combined by the setting
+     * constraint_combiner_policy (combineConstraints()). Without constraints the candidate is always
+     * valid and the validity level is 0. Defined in the .cpp, where GGenome is a complete type.
      */
     bool fulfillsConstraints(const GGenome &genome, double &validity_level) const;
 
@@ -292,8 +305,8 @@ private:
     /** @brief The settings: the optimization direction and the treatment of invalid solutions */
     GGenomeSettings settings_;
 
-    /** @brief The shared constraint-check applied to every candidate (empty == always valid) */
-    std::unique_ptr<GPreEvaluationValidityCheckT<GGenome>> constraint_ptr_;
+    /** @brief The constraints every candidate is checked against (none: always valid) */
+    std::vector<std::shared_ptr<GConstraint>> constraints_;
 };
 
 /******************************************************************************/

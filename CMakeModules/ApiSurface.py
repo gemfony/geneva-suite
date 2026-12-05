@@ -144,8 +144,19 @@ def consumer_lists(program, work):
             opts += options(title, lines)
     for consumer in built:
         own = sections(run([program, "-c", consumer, "--show_all"], work))
-        opts += options(f"Consumer options [{consumer}]", own.get("Further consumer options", []))
+        opts += consumer_options(consumer, general, own)
     return algorithms(general["Optimization options"]), opts, built
+
+
+def consumer_options(consumer, general, own):
+    """The options a consumer adds to the help, from the sections of the default consumer's run
+    (@p general) and of the consumer's own run (@p own): its visible options -- those of the
+    section "Consumer options" that the default run does not show -- and its further ones, all
+    under "Consumer options [<consumer>]"."""
+    title = f"Consumer options [{consumer}]"
+    shown = set(options(title, general.get("Consumer options", [])))
+    visible = [o for o in options(title, own.get("Consumer options", [])) if o not in shown]
+    return visible + options(title, own.get("Further consumer options", []))
 
 
 def keep_unbuilt(generated, tracked, built):
@@ -219,7 +230,7 @@ ENTRIES = {
                            "countParameters", "assignValueVector", "boundaries", "randomInit",
                            "raw_fitness", "transformed_fitness", "getFitnessTuple", "settings",
                            "setSettings", "setNumberOfResults", "numberOfResults",
-                           "registerConstraint", "evaluate"),
+                           "addConstraint", "clearConstraints", "evaluate"),
     "Gem::Common": ("setting", "settingPair", "make_member", "enum_names_v", "automatic",
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASENAME_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
@@ -270,8 +281,8 @@ def signature(member):
         line += "(" + ", ".join(t for t in types if t) + ")" + " ".join([""] + args[end:].split())
     elif kind == "enum":
         line += " {" + ", ".join(v.findtext("name") for v in member.findall("enumvalue")) + "}"
-    elif kind == "variable" and "\n" not in "".join(member.find("initializer").itertext()
-                                                     if member.find("initializer") is not None else "\n"):
+    elif kind == "variable" and member.find("initializer") is not None:
+        # One line, also where the formatter wrapped the initializer over several (text() joins them)
         line += " " + text(member.find("initializer"))
     return line
 
