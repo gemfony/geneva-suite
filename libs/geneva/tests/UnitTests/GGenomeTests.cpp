@@ -1458,7 +1458,7 @@ TEST_CASE(
         auto ind = std::make_unique<GGemSphere>(5);
         ind->setParameterValues<double>(vals);
         ind->addConstraint(GConstraintCombiner());
-        REQUIRE(ind->sharedPolicy()->hasConstraint());
+        REQUIRE(ind->policy()->hasConstraint());
         return ind;
     };
 
@@ -1470,9 +1470,7 @@ TEST_CASE(
         GGemSphere restored(5);
         GBinaryIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored)); // an unregistered tag would throw here
-        CHECK(
-            restored.sharedPolicy()->hasConstraint()
-        ); // the polymorphic constraint was reconstructed
+        CHECK(restored.policy()->hasConstraint()); // the polymorphic constraint was reconstructed
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
     }
@@ -1485,7 +1483,7 @@ TEST_CASE(
         GGemSphere restored(5);
         GJsonIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored));
-        CHECK(restored.sharedPolicy()->hasConstraint());
+        CHECK(restored.policy()->hasConstraint());
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
     }

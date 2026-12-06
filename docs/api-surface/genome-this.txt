@@ -127,8 +127,6 @@ Gem::Courtier::GTypedProcessableT: public void registerPreProcessor(const std::s
 Gem::Courtier::GTypedProcessableT: public void vetoPostProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public void vetoPreProcessing(bool) noexcept
 Gem::Courtier::GTypedProcessableT: public ~GTypedProcessableT() override=default
-Gem::Geneva::Genome::GGenome: protected GProblemPolicy& policy()
-Gem::Geneva::Genome::GGenome: protected const GProblemPolicy& policy() const
 Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
 Gem::Geneva::Genome::GGenome: protected virtual bool randomInit_(ActivityMode)
 Gem::Geneva::Genome::GGenome: protected virtual void addConfigurationOptions_(Gem::Common::GParserBuilder&) override
@@ -155,7 +153,7 @@ Gem::Geneva::Genome::GGenome: public double checkConstraints() const
 Gem::Geneva::Genome::GGenome: public double validityLevel() const
 Gem::Geneva::Genome::GGenome: public static variable std::string_view class_name = "GGenome"
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<GGenome> crossOverWith(GGenome const&) const
-Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> sharedPolicy() const
+Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> policy() const
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<const GGenomeLayout> layout() const noexcept
 Gem::Geneva::Genome::GGenome: public std::size_t countFpParameters(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public std::size_t nAdaptions() const
@@ -194,8 +192,8 @@ Gem::Geneva::Genome::GGenome: public void setFpParameterValues(std::span<const d
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setInternalFpValues(std::span<const double>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public void setPersonality(std::shared_ptr<GPersonalityTraits>)
+Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
-Gem::Geneva::Genome::GGenome: public void setSharedPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
