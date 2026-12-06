@@ -1983,7 +1983,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `activityMode::ALLPARAMETERS` / `ACTIVEONLY` / `INACTIVEONLY` / `DEFAULTACTIVITYMODE` | `ActivityMode::ALL` / `ADAPTED` / `FIXED` (the default `ALL`; passed by value) |
   | builder `.adaptionMode(adaptionMode::NEVER)` | `.fixed()` (`.adaptionMode()` stays on the adaption configuration) |
   | builder `.perimeter(lo, hi)` | `.initRange(lo, hi)` |
-  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit()` |
+  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit(ActivityMode::ALL)`; `randomInit()` draws the adapted parameters only, so that a `fixed()` one keeps its value |
   | `parameters<T, N>()` | `parameterValues<T, N>()` (throws a `gem_exception` naming N and the size on a mismatch) |
   | `assignValueVector<T>(vec)` | `setParameterValues<T>(values)` (a `std::span`; for bool the `std::vector<bool>`) |
   | `assignFPValueVector(vec)` / `assignFPValueVectorInternal(vec)` | `setFpParameterValues(values)` / `setInternalFpValues(values)` |

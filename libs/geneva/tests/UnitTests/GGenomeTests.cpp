@@ -1525,6 +1525,27 @@ TEST_CASE("GGenome: randomInit stays within bounds and changes values", "[flat]"
 }
 
 /******************************************************************************/
+TEST_CASE(
+    "GGenome: randomInit leaves fixed parameters alone unless it is told to draw all",
+    "[flat]"
+) {
+    GGenomeBuilder b;
+    b.addDouble(Genome::Bounds{5., 7.}).fixed().init(6.);
+    b.addInt32s(1, Genome::Bounds{0, 1000000}).fixed().init(500000);
+    b.addDouble(Genome::Bounds{-10., 10.});
+    GSphere ind;
+    ind.setGenome(b.build());
+
+    CHECK(ind.randomInit()); // the adapted double is drawn
+    CHECK(ind.parameterValues<double>().at(0) == 6.);
+    CHECK(ind.parameterValues<std::int32_t>().at(0) == 500000);
+
+    CHECK(ind.randomInit(ActivityMode::ALL));
+    CHECK(ind.parameterValues<double>().at(0) != 6.);
+    CHECK(ind.parameterValues<std::int32_t>().at(0) != 500000);
+}
+
+/******************************************************************************/
 TEST_CASE("GGenome: OA stall-reset restores sigma to its seed", "[flat][oa]") {
     GSphere ind(3);
 

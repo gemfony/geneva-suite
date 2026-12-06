@@ -1532,8 +1532,12 @@ public:
     /***************************************************************************/
     // Randomization.
 
-    /** @brief Draws new values for the parameters an activity mode selects, inside their init range. */
-    bool randomInit(ActivityMode am = ActivityMode::ALL);
+    /**
+     * @brief Draws new values for the parameters an activity mode selects, inside their init range;
+     * by default the adapted ones, so that parameters fixed with fixed() keep their value (ALL draws
+     * them as well).
+     */
+    bool randomInit(ActivityMode am = ActivityMode::ADAPTED);
 
 protected:
     /***************************************************************************/

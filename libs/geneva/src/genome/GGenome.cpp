@@ -880,7 +880,7 @@ bool GGenome::isValid() const {
 /**
  * @brief Draws new values for the parameters @p am selects, each inside its init range (marking the item
  * for reprocessing on change).
- * @param am The activity mode selecting the parameters to draw (default: all of them)
+ * @param am The activity mode selecting the parameters to draw (default: the adapted ones)
  * @return Whether a value was drawn (false for a genome without such parameters)
  */
 bool GGenome::randomInit(ActivityMode am) {

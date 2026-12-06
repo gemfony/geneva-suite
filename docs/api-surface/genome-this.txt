@@ -145,7 +145,7 @@ Gem::Geneva::Genome::GGenome: public bool isFeasible() const
 Gem::Geneva::Genome::GGenome: public bool isGoodEnough(std::vector<double> const&) const
 Gem::Geneva::Genome::GGenome: public bool isValid() const
 Gem::Geneva::Genome::GGenome: public bool modifyForTest()
-Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ALL)
+Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ADAPTED)
 Gem::Geneva::Genome::GGenome: public const GAuxiliaryStore& scratch() const noexcept
 Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
 Gem::Geneva::Genome::GGenome: public const GPersonalityTraits& personalityTraits() const
