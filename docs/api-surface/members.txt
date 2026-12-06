@@ -670,8 +670,8 @@ Gem::Geneva::Genome::GGenomeT: protected load_ (from Gem::Common::GReflectiveInt
 Gem::Geneva::Genome::GGenomeT: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GGenomeT: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GGenomeT: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =delete
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =delete
 Gem::Geneva::Genome::GGenomeT: public GGenomeT() =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default

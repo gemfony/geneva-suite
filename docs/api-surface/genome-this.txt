@@ -195,8 +195,8 @@ Gem::Geneva::Genome::GGenome: public void setPersonality(std::shared_ptr<GPerson
 Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =delete
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =delete
 Gem::Geneva::Genome::GGenomeT: public GGenomeT() =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default
