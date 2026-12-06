@@ -59,6 +59,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp" // serialization of std::chrono time_point (GProcessable timing)
@@ -987,7 +988,8 @@ public:
      * and returns the raw results in the order evaluate() returns them (main criterion at
      * index 0, one entry per criterion).
      */
-    using evaluation_function = std::move_only_function<std::vector<double>(const GGenome &)>;
+    using evaluation_function =
+        Gem::Common::GMoveOnlyFunctionT<std::vector<double>(const GGenome &)>;
 
     /**
      * @brief Performs the evaluation of this candidate as process() does, with @p evaluation

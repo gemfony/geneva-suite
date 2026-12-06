@@ -54,6 +54,7 @@
 
 // Geneva header files go here
 #include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
 
 /******************************************************************************/
@@ -432,7 +433,7 @@ GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
     GParserBuilder &gpb,
     std::string const &option_name,
     parameter_type const &def_val,
-    std::move_only_function<void(parameter_type)> call_back,
+    GMoveOnlyFunctionT<void(parameter_type)> call_back,
     std::string const &comment
 ) {
     GParserBuilder::checkNotRegistered_(option_name, gpb.cl_parameter_proxies_);
@@ -440,7 +441,7 @@ GCLParsableI &Detail::GCLCallBackOptionT<parameter_type>::registerOption(
     namespace ProgramOptions = boost::program_options;
     // Boost.ProgramOptions copies its notifier; the call-back is shared, not copied
     auto const shared_call_back =
-        std::make_shared<std::move_only_function<void(parameter_type)>>(std::move(call_back));
+        std::make_shared<GMoveOnlyFunctionT<void(parameter_type)>>(std::move(call_back));
     auto const last = std::make_shared<parameter_type>(def_val);
     return gpb.addCLProxy_(
         std::make_shared<GCLSemanticParsableParameter>(

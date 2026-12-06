@@ -32,6 +32,7 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
 
 // Standard headers go here
@@ -202,7 +203,7 @@ public:
      * @brief Bulk-fills @p n_words words at @p dst. Invoked only from the constructor and the single
      * producer thread, so it need not be thread-safe with respect to itself.
      */
-    using fill_function = std::move_only_function<void(word_type *dst, std::size_t n_words)>;
+    using fill_function = GMoveOnlyFunctionT<void(word_type *dst, std::size_t n_words)>;
 
     /**
      * @brief Builds the ring, fills the initial @c N_POOLS generations and starts the producer thread.

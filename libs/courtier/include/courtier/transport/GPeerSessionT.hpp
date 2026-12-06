@@ -52,6 +52,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
@@ -121,28 +122,31 @@ public:
      */
     struct SessionHooks {
         /// Checks an item out or parks the session; the argument is how a parked session is woken
-        std::move_only_function<GCheckoutResult<processable_type>(GWakeFn)> get_payload_item;
+        Gem::Common::GMoveOnlyFunctionT<GCheckoutResult<processable_type>(GWakeFn)>
+            get_payload_item;
         /// Checks a returned frame in
-        std::move_only_function<void(GCommandContainerT<processable_type> &&)> put_payload_item;
+        Gem::Common::GMoveOnlyFunctionT<void(GCommandContainerT<processable_type> &&)>
+            put_payload_item;
         /**
          * Ends an item that getPayloadItem handed out as failed (its answer could not be encoded,
          * or its RESULT could not be read): its correlation id, and why
          */
-        std::move_only_function<void(Gem::Courtier::CORRELATION_ID_TYPE, const std::string &)>
+        Gem::Common::GMoveOnlyFunctionT<
+            void(Gem::Courtier::CORRELATION_ID_TYPE, const std::string &)>
             fail_payload_item;
         /// Whether the server has been stopped
-        std::move_only_function<bool()> check_server_stopped;
+        Gem::Common::GMoveOnlyFunctionT<bool()> check_server_stopped;
         /**
          * Called with true by start(), after the peer has been started, and with false by the
          * destructor of a session that signed on
          */
-        std::move_only_function<void(bool)> server_sign_on;
+        Gem::Common::GMoveOnlyFunctionT<void(bool)> server_sign_on;
         /**
          * Called once, when the first message of the client has been read (may be empty): the
          * shell counts the clients that are connected, until the session signs off (on the
          * session's executor)
          */
-        std::move_only_function<void()> client_spoke;
+        Gem::Common::GMoveOnlyFunctionT<void()> client_spoke;
         // NOLINTEND(readability-identifier-naming)
     };
 
