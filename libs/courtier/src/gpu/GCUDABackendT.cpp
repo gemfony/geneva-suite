@@ -44,6 +44,7 @@
 
 // Geneva headers
 #include "GCUDADriver.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -281,12 +282,12 @@ GCUDABackendT<scalar_type>::~GCUDABackendT() = default;
 /**
  * @brief Returns the backend's name.
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
- * @return The string "cuda"
+ * @return The name of BackendKind::CUDA, as a configuration spells it
  */
 template <typename scalar_type>
 // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another backend may build its name, which a view would leave dangling
 std::string GCUDABackendT<scalar_type>::name() const {
-    return "cuda";
+    return Gem::Common::enumName(BackendKind::CUDA);
 }
 
 /**

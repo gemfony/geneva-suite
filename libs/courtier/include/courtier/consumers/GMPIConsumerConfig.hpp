@@ -41,10 +41,10 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp" // serializationMode
+#include "common/GCommonEnums.hpp" // SerializationMode
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
-#include "courtier/GCourtierEnums.hpp" // CLIENT_FIRST_CONTACT_LIMIT, 2
+#include "courtier/GCourtierEnums.hpp" // CLIENT_FIRST_CONTACT_LIMIT
 
 // No MPI header: a program can fill the configuration of the MPI consumer without seeing MPI (the
 // consumer itself is in courtier/consumers/GMPIConsumerT.hpp).

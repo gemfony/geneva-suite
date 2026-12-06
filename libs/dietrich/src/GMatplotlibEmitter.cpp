@@ -95,7 +95,7 @@ std::string lineWidthArgument(const GBasePlotter &p) {
  * (offset, (on, off, ...)) dash pattern for those it has no name for
  */
 std::string_view mplLineStyle(LineStyle line_style) {
-    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7)
+    // In the order of LineStyle's values, STRAIGHT (1) to LONG_DASHED (7)
     static constexpr std::array<std::string_view, 7> STYLES{
         R"("-")",
         R"("--")",

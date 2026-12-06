@@ -52,7 +52,7 @@ namespace Gem::Courtier {
  * GMqttClientT; both are configured by a GMqttConsumerConfig.
  *
  * startServer() connects to the broker and refuses, naming it, if the broker cannot be reached.
- * Threads: one thread moves the bytes of every connection; the sessions run on nThreads threads of
+ * Threads: one thread moves the bytes of every connection; the sessions run on n_threads threads of
  * the shell's (0: one per hardware thread).
  *
  * The end of a run (stopServer()): every client is told that the run has ended and the server waits
@@ -74,9 +74,9 @@ public:
     /**
      * @brief Constructs the MQTT consumer from the configuration of its family.
      *
-     * @param config Reads ip, port and topic (the broker and the topic prefix), nThreads (the
-     *        threads of the sessions; 0 selects getNHardwareThreads()), serializationMode and
-     *        pingInterval (the MQTT keep-alive of the server's ends, in seconds; 0: off). The
+     * @param config Reads ip, port and topic (the broker and the topic prefix), n_threads (the
+     *        threads of the sessions; 0 selects getNHardwareThreads()), serialization_mode and
+     *        ping_interval (the MQTT keep-alive of the server's ends, in seconds; 0: off). The
      *        client members are ignored.
      * @param stop_grace How long stopServer() waits for the connections to end
      */

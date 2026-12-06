@@ -97,8 +97,9 @@ constexpr auto gem_enum_names(ActivityMode) {
 inline constexpr std::size_t DEFAULT_N_RECORD_BEST_INDIVIDUALS = 10;
 
 /******************************************************************************/
-// The default number of threads for parallelization with threads lives in the courtier layer as
-// Gem::Courtier::DEFAULTNSTDTHREADS (courtier/GCourtierEnums.hpp) -- qualify it at the use site.
+// The number of threads for parallelization with threads is the setting n_threads of the thread-pool
+// consumer (GStdThreadConsumerConfig in courtier/consumers/GStdThreadConsumerConfig.hpp); 0 stands for
+// as many threads as the hardware threads assigned to the process.
 
 /******************************************************************************/
 /**

@@ -614,7 +614,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
             GEM_LOGGER
                 << "Algorithm \"" << algorithmMnemonic() << "\": step_control " << mode
                 << " steers one global step width, so the sigma_sigma given on " << counts.given_fp
-                << " floating-point group(s) is not used. Leave it automatic (OA::automatic, "
+                << " floating-point group(s) is not used. Leave it automatic (OA::AUTOMATIC, "
                    "\"auto\" in a file), or choose step_control SELF_ADAPT or "
                    "SELF_ADAPT_SCALED to use it."
                 << '\n'

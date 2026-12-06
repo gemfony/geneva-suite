@@ -68,7 +68,7 @@ public:
     /***************************************************************************/
     /**
      * @brief Initialization from the configuration of the thread-pool consumer.
-     * @param config Reads nThreads, the number of worker threads in the pool (0: as many as the
+     * @param config Reads n_threads, the number of worker threads in the pool (0: as many as the
      *        process has hardware threads assigned, Gem::Common::getNHardwareThreads())
      */
     explicit GStdThreadConsumerT(const config_type &config = {})

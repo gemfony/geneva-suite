@@ -175,7 +175,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  * The swarm works in the normalized internal coordinate and is boundary-agnostic: it never queries or
  * clamps parameter bounds. A position that overshoots a bounded parameter's range is folded back into
  * range by the genome on assignment (continuous reflection); an unbounded parameter roams freely. Only
- * the velocity is stabilized, by capping each component to a fixed fraction (SPSO_VMAX_FACTOR) of the
+ * the velocity is stabilized, by capping each component to a fixed fraction (0.2) of the
  * normalized unit interval.
  *
  * @par Velocity clamping (deviation from strict SPSO-2011)

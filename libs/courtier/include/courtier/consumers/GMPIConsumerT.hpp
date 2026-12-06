@@ -69,7 +69,7 @@ namespace Gem::Courtier {
  * so that a cascade on the submitter need not end the job for them (GMPICascade).
  *
  * Threads. One thread polls courtier's communicator for every rank (the listener's); the sessions
- * run on nHandlerThreads threads (2 by default; 0: one per hardware thread). A session may take as
+ * run on n_handler_threads threads (2 by default; 0: one per hardware thread). A session may take as
  * long as it likes over a message without holding up the poll.
  *
  * The start of a run (startServer()): every client rank is greeted, and its client then asks for
@@ -89,7 +89,7 @@ namespace Gem::Courtier {
  * Lost clients: a rank that dies ends the job -- mpirun aborts every rank when one
  * exits abnormally; MPI's errors being fatal on courtier's communicator only ends a rank whose own
  * MPI call fails. A rank that hangs (stopped, or on a host that no longer answers) is noticed by
- * the signs of life of the transport (pingInterval, 15 s by default; GMPIPollCore): a client not
+ * the signs of life of the transport (ping_interval, 15 s by default; GMPIPollCore): a client not
  * heard from for more than two intervals is lost, its session ends, and what it held is put back,
  * so the run finishes with the other clients. MPI_Finalize would then wait for the lost rank, so
  * the environment ends the job (MPI_Abort, exit code EXIT_FAILURE) where it would finalize MPI
@@ -123,8 +123,8 @@ public:
      *
      * @param environment The process's MPI environment; the consumer keeps it for as long as it
      *        exists and notes in it that it was built. Must not be null.
-     * @param config Reads nHandlerThreads (the session threads; 0: one per hardware thread),
-     *        pingInterval (the keep-alive interval in seconds; 0: off) and serializationMode. The
+     * @param config Reads n_handler_threads (the session threads; 0: one per hardware thread),
+     *        ping_interval (the keep-alive interval in seconds; 0: off) and serialization_mode. The
      *        client members are ignored.
      * @throws GException if @p environment is null or the role of this process is not
      *         SUBMITTER

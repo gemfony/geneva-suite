@@ -40,7 +40,7 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp"     // serializationMode
+#include "common/GCommonEnums.hpp"     // SerializationMode
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // the consumer defaults
 
