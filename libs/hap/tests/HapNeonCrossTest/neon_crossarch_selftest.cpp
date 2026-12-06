@@ -64,7 +64,7 @@ int main() {
     GXoshiro256ppSimd e(seed);
     std::vector<u64> buf(2000);
     e.generate(buf.data(), buf.size()); // interleaved: even=lane0, odd=lane1
-    xoshiro256pp ref(seed);
+    GXoshiro256pp ref(seed);
     int laneMismatch = 0;
     for(int k = 0; k < 1000; ++k) {
         u64 r = ref();
@@ -84,7 +84,7 @@ int main() {
         ++errors;
     }
     else
-        std::printf("PASS known-answer: lane0 == scalar xoshiro256pp(seed) over 1000 draws\n");
+        std::printf("PASS known-answer: lane0 == scalar GXoshiro256pp(seed) over 1000 draws\n");
 
     // ---- 2. Lane independence: lane1 must not equal lane0 -------------------
     bool independent = false;

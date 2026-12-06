@@ -108,12 +108,12 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  * Usage:
  * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-factory] -->
  * @code
- *   class MyConfiguredIndividual : public GGenomeT<MyConfiguredIndividual> {
+ *   class GMyConfiguredIndividual : public GGenomeT<GMyConfiguredIndividual> {
  *   public:
  *       static constexpr bool genome_only = true;   // the genome is all its state
  *       static constexpr std::string_view class_name = "MyConfiguredIndividual";
  *
- *       MyConfiguredIndividual() = default;   // genome is installed by the factory
+ *       GMyConfiguredIndividual() = default;   // genome is installed by the factory
  *
  *       struct Config {
  *           std::size_t par_dim = 5;
@@ -139,8 +139,8 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *   };
  *
  *   auto makeIndividual() {
- *       GIndividualFactoryT<MyConfiguredIndividual> f; // reads ./config/<class_name>.json
- *       return f.get_as<MyConfiguredIndividual>();
+ *       GIndividualFactoryT<GMyConfiguredIndividual> f; // reads ./config/<class_name>.json
+ *       return f.get_as<GMyConfiguredIndividual>();
  *   }
  * @endcode
  * The individual's class_name is its tag in checkpoints and on the network; GGenomeT registers it.

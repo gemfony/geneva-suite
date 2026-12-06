@@ -208,6 +208,8 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberCase: lower_case
   readability-identifier-naming.ProtectedMemberSuffix: _
   readability-identifier-naming.ClassCase: CamelCase
+  # A class has behaviour and begins with G (CODING-STYLE 4.3); a plain value is a struct.
+  readability-identifier-naming.ClassPrefix: G
   readability-identifier-naming.StructCase: CamelCase
   # Names that the standard library fixes: a distribution's nested param_type (the
   # RandomNumberDistribution requirement) and the std-style is_... type traits.

@@ -1353,7 +1353,7 @@ TEMPLATE_TEST_CASE(
     GFunctionPlotter2D,
     GPlotDesigner,
     GMarkerT<double>,
-    GDecoratorContainer2D<double>
+    GDecoratorContainer2DT<double>
 ) {
     STATIC_REQUIRE(Gem::Common::Testing::ModifiableForTest<TestType>);
     Gem::Common::Testing::checkRoundTrips<TestType>();
@@ -1375,7 +1375,7 @@ TEMPLATE_TEST_CASE(
     GFunctionPlotter2D,
     GPlotDesigner,
     GMarkerT<double>,
-    GDecoratorContainer2D<double>
+    GDecoratorContainer2DT<double>
 ) {
     Gem::Common::Testing::checkMisuse<TestType>();
 }

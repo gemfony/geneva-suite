@@ -53,7 +53,7 @@
 
 namespace {
 
-using Gem::Common::serializationMode;
+using Gem::Common::SerializationMode;
 using Gem::Courtier::GFrameKind;
 using frame_type = Gem::Courtier::GCommandContainerT<Gem::Courtier::GSimpleContainer>;
 
@@ -61,7 +61,7 @@ using frame_type = Gem::Courtier::GCommandContainerT<Gem::Courtier::GSimpleConta
  * Reads a message from @p input in @p mode. A message it reads is written again; that message must
  * read and write again to itself.
  */
-void check(std::string_view input, serializationMode mode) {
+void check(std::string_view input, SerializationMode mode) {
     frame_type first;
     try {
         Gem::Courtier::containerFromString(input, first, mode);

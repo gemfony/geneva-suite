@@ -61,31 +61,31 @@
 #include <utility>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<short>)                      // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::int32_t>)               // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::uint32_t>)              // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<float>)                      // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<double>)                     // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<double>)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<double>)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1D)                         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1I)                         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram2D)                         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2D)                             // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2ED)                            // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph3D)                             // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph4D)                             // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter1D)                   // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter2D)                   // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GPlotDesigner)                        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<short>)                       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::int32_t>)                // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::uint32_t>)               // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<float>)                       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<double>)                      // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1D)                          // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1I)                          // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram2D)                          // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2D)                              // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2ED)                             // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph3D)                              // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph4D)                              // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter1D)                    // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter2D)                    // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GPlotDesigner)                         // NOLINT
 
 namespace Gem::Dietrich {
 

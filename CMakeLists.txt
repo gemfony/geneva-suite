@@ -1152,13 +1152,14 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(MultiLineDocCommentsAreBlocks PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(MultiLineDocCommentsAreBlocks S)
 
-	# The names under libs/ that do not yet follow the naming rules carry a "frozen public name"
-	# NOLINT marker (CODING-STYLE.md, section 4.4); their number is at most this ceiling. A change
-	# that aligns names lowers the ceiling to the new count, down to 0.
+	# No name under libs/ carries a "frozen public name" NOLINT marker any more (section 4.4 of the
+	# coding style): the names follow the rules, and a name that cannot is suppressed with its reason.
 	ADD_TEST(
 		NAME FrozenNameMarkersCapped
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DCEILING=202
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFrozenNameMarkers.cmake
+		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=FrozenNameMarkersCapped -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			"-DPATTERN=NOLINT(NEXTLINE|BEGIN)?\\(.*\\).*frozen public name" -DCEILING=0
+			"-DHINT=A new name follows section 4 of the coding style instead of carrying a marker:"
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
 	)
 	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(FrozenNameMarkersCapped S)
@@ -1168,11 +1169,33 @@ IF (GEM_BUILD_TESTS)
 	# lowers the ceiling to the new count.
 	ADD_TEST(
 		NAME GenomeThisMembersCapped
-		COMMAND ${CMAKE_COMMAND} -DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt
-			-DCEILING=220 -P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
+		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=GenomeThisMembersCapped
+			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=216
+			"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class"
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
 	)
 	SET_TESTS_PROPERTIES(GenomeThisMembersCapped PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(GenomeThisMembersCapped S)
+
+	# A class template ends with T, and an enumerator of a scoped enum does not repeat the name of its
+	# type (sections 4.3 and 4.7 of the coding style).
+	FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
+	IF(Python3_Interpreter_FOUND)
+		ADD_TEST(
+			NAME ClassTemplatesEndInT
+			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckNamingConventions.py
+				class-templates ${PROJECT_SOURCE_DIR}/libs
+		)
+		SET_TESTS_PROPERTIES(ClassTemplatesEndInT PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(ClassTemplatesEndInT S)
+		ADD_TEST(
+			NAME EnumeratorsNotRepeatingType
+			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckNamingConventions.py
+				enumerators ${PROJECT_SOURCE_DIR}/libs
+		)
+		SET_TESTS_PROPERTIES(EnumeratorsNotRepeatingType PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(EnumeratorsNotRepeatingType S)
+	ENDIF()
 
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc

@@ -75,10 +75,10 @@ namespace Gem::Geneva::Genome {
  * Usage (genome-only; the names of Gem::Geneva::Genome are written unqualified):
  * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-genome-only] -->
  * @code
- *   class MyIndividual : public GGenomeT<MyIndividual> {
+ *   class GMyIndividual : public GGenomeT<GMyIndividual> {
  *   public:
  *       static constexpr bool genome_only = true; // opt into the generated empty member list
- *       MyIndividual() {
+ *       GMyIndividual() {
  *           GGenomeBuilder b;
  *           b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
  *           this->setGenome(b.build());

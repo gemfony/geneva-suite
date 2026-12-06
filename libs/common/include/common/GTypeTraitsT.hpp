@@ -67,7 +67,7 @@ concept Arithmetic = std::integral<T> || std::floating_point<T>;
 /******************************************************************************/
 // This simple class is used to simplify detection of classes that have the common
 // interface of Gemfony libraries.
-class CommonInterfaceTag {};
+struct CommonInterfaceTag {};
 
 /**
  * A concept checking whether a class has the common interface of the Gemfony libraries. The simple

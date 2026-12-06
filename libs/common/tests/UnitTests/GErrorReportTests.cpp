@@ -98,16 +98,16 @@ private:
 };
 
 /** @brief Captures what GEM_LOGGER hands to its targets while the object lives */
-class Q {
+class GCapturedReport {
 public:
-    Q() {
+    GCapturedReport() {
         GEM_LOGGER.addLogTarget(target_);
     }
-    Q(Q const &) = delete;
-    Q(Q &&) = delete;
-    Q &operator=(Q const &) = delete;
-    Q &operator=(Q &&) = delete;
-    ~Q() {
+    GCapturedReport(GCapturedReport const &) = delete;
+    GCapturedReport(GCapturedReport &&) = delete;
+    GCapturedReport &operator=(GCapturedReport const &) = delete;
+    GCapturedReport &operator=(GCapturedReport &&) = delete;
+    ~GCapturedReport() {
         GEM_LOGGER.resetLogTargets();
     }
     [[nodiscard]] std::vector<std::string> messages() const {
@@ -149,7 +149,7 @@ TEST_CASE(
     "[common][error-report]"
 ) {
     GScratchDirectory const directory("caught");
-    Q const log;
+    GCapturedReport const log;
 
     bool handled = false;
     try {
@@ -227,7 +227,7 @@ TEST_CASE(
     "[common][error-report]"
 ) {
     GScratchDirectory const directory("gerror");
-    Q const log;
+    GCapturedReport const log;
 
     CHECK_NOTHROW(GEM_LOGGER << "a task ended" << '\n' << GEM_ERROR);
 
@@ -243,7 +243,7 @@ TEST_CASE(
     "[common][error-report]"
 ) {
     GScratchDirectory const directory("pool");
-    Q const log;
+    GCapturedReport const log;
 
     Concurrency::GThreadPool pool(2);
     std::vector<int> items{0, 1, 2, 3};
