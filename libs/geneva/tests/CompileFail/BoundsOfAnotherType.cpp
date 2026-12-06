@@ -36,8 +36,8 @@ using namespace Gem::Geneva::Genome;
 int main() {
     GGenomeBuilder b;
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    b.addFloats(2, Bounds{-5.f, 5.f});
+    b.add<float>(2, Bounds{-5.f, 5.f});
 #else
-    b.addFloats(2, Bounds{-5., 5.});
+    b.add<float>(2, Bounds{-5., 5.});
 #endif
 }

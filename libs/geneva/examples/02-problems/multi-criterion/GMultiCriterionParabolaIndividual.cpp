@@ -92,7 +92,7 @@ Genome::GGenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config 
 
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < minima.size(); npar++) {
-        b.addDouble(Genome::Bounds{.lower = c.par_min, .upper = c.par_max});
+        b.add<double>(Genome::Bounds{.lower = c.par_min, .upper = c.par_max});
     }
     return b.build();
 }

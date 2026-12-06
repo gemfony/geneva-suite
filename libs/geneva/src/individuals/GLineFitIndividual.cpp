@@ -82,7 +82,7 @@ GLineFitIndividual::GLineFitIndividual(const std::vector<std::tuple<double, doub
 Genome::GGenomeData GLineFitIndividual::buildGenome([[maybe_unused]] const Config &c) {
     Genome::GGenomeBuilder b;
     for(std::size_t i = 0; i < 2; i++) {
-        b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
+        b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
     }
     return b.build();
 }

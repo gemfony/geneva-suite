@@ -120,13 +120,13 @@ protected:
 private:
     void buildGenome(std::size_t nd, std::size_t ni, std::size_t nb) {
         GGenomeBuilder b;
-        b.addDoubles(nd, Genome::Bounds{-10., 10.})
+        b.add<double>(nd, Genome::Bounds{-10., 10.})
             .init(1.0); // structure only; the adaptor lives on the OA config
         if(ni > 0) {
-            b.addInt32s(ni, Genome::Bounds{-5, 5});
+            b.add<std::int32_t>(ni, Genome::Bounds{-5, 5});
         }
         if(nb > 0) {
-            b.addBools(nb).separateGroups();
+            b.add<bool>(nb).separateGroups();
         }
         this->setGenome(b.build());
     }
@@ -152,7 +152,7 @@ public:
 
     GSeamSphere() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
     }
 
@@ -183,7 +183,7 @@ public:
 
     GSeamMulti() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
         this->setNumberOfResults(3); // three evaluation criteria
     }
@@ -233,7 +233,7 @@ TEST_CASE(
 ) {
     Individuals::GFunctionIndividual ind; // the default demo function, the parabola
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
+    b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
     ind.setGenome(b.build());
     ind.process();
     REQUIRE(ind.is_processed());
@@ -499,7 +499,7 @@ public:
 
     GErrorFlaggingSphere() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
 
@@ -547,7 +547,7 @@ public:
 
     GNaNSphere() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
 
@@ -628,8 +628,8 @@ public:
 
     GOneBoolSphere() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0);
-        b.addBool().init(true);
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<bool>().init(true);
         this->setGenome(b.build());
     }
 
@@ -693,7 +693,7 @@ public:
 
     GCountingSphere() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
     }
 
@@ -943,7 +943,7 @@ public:
 protected:
     bool process_(GGenome &p) override {
         GGenomeBuilder b;
-        b.addDoubles(p.countParameters<double>() + 1, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(p.countParameters<double>() + 1, Genome::Bounds{-10., 10.}).init(1.0);
         p.setGenome(b.build());
         return true;
     }
@@ -1274,8 +1274,8 @@ public:
     }
     explicit GMixedGenome(const std::size_t n) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{-10., 10.});
-        b.addFloats(n + 1, Genome::Bounds{-5.f, 5.f});
+        b.add<double>(n, Genome::Bounds{-10., 10.});
+        b.add<float>(n + 1, Genome::Bounds{-5.f, 5.f});
         this->setGenome(b.build());
     }
 
@@ -1438,10 +1438,10 @@ public:
 
     GAllChannels() {
         GGenomeBuilder b;
-        b.addDoubles(6, Genome::Bounds{-10., 10.}).init(1.);
-        b.addFloats(5, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.5F);
-        b.addInt32s(7, Genome::Bounds{0, 20}).init(3);
-        b.addBools(4);
+        b.add<double>(6, Genome::Bounds{-10., 10.}).init(1.);
+        b.add<float>(5, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.5F);
+        b.add<std::int32_t>(7, Genome::Bounds{0, 20}).init(3);
+        b.add<bool>(4);
         this->setGenome(b.build());
     }
 

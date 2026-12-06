@@ -268,7 +268,7 @@ GDelayIndividual::create(const Config &c, const std::chrono::duration<double> &s
 
     Genome::GGenomeBuilder gb;
     for(std::size_t var = 0; var < c.n_variables; var++) {
-        gb.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5);
+        gb.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5);
     }
     p->setGenome(gb.build());
 

@@ -121,8 +121,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is refused with the expected signature; before, it was taken for a hook left out and never called.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
-  bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
-  `addInt32s`, `addBools`, …; section 7 has the calls) and install it with `setGenome()`.
+  bool values once in the constructor with `GGenomeBuilder` (`add<double>(n, Genome::Bounds{lo, hi})`,
+  `add<std::int32_t>`, `add<bool>`, …; section 7 has the calls) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
@@ -1102,6 +1102,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
     without bounds it is refused: `addDouble(x).initRange(lo, hi)` is written
     `addDouble(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
+
+- **The genome builder has one add call, `add<T>`.** The eight named calls are gone
+  (source-breaking); `T` is `double`, `float`, `std::int32_t` or `bool`, and the count keeps its place:
+
+  | old call | new call |
+  |---|---|
+  | `addDoubles(n, spec)`, `addFloats`, `addInt32s` | `add<double>(n, spec)`, `add<float>`, `add<std::int32_t>` |
+  | `addDouble(spec)`, `addFloat`, `addInt32` | `add<double>(spec)`, `add<float>`, `add<std::int32_t>` |
+  | `addBools(n)` / `addBool()` | `add<bool>(n)` / `add<bool>()` |
+
+  The range, the handle and the layout are unchanged; a range for a bool, a range of another type and a
+  count that is no integer still do not compile, and neither does a `T` that is no parameter type.
 
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`

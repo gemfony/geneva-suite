@@ -110,7 +110,7 @@ public:
 
     GLostReturnSphere() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(2.);
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(2.);
         this->setGenome(b.build());
     }
 

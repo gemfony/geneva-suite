@@ -622,17 +622,15 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
                     var_subtree.at("values").as_array().at(0).to_number<double>();
                 if(min_var == max_var) {
                     // Take this as a sign that the parameter should not be modified.
-                    gb.addDouble(
-                          Genome::Bounds{
-                              .lower = init_value,
-                              .upper = std::max(1.0001 * init_value, init_value + 0.0001)
-                          }
-                    )
+                    gb.add<double>(Genome::Bounds{
+                                       .lower = init_value,
+                                       .upper = std::max(1.0001 * init_value, init_value + 0.0001)
+                                   })
                         .init(init_value)
                         .fixed();
                 }
                 else {
-                    gb.addDouble(Genome::Bounds{.lower = min_var, .upper = max_var})
+                    gb.add<double>(Genome::Bounds{.lower = min_var, .upper = max_var})
                         .init(init_value);
                 }
             }

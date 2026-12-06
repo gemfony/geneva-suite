@@ -84,7 +84,7 @@ public:
 
     GRastriginGSAT() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N_DIM, Genome::Bounds{-5.12, 5.12})
+        b.add<double>(N_DIM, Genome::Bounds{-5.12, 5.12})
             .init(3.0); // structure only; GSA needs no adaptor
         this->setGenome(b.build());
     }

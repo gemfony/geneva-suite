@@ -105,7 +105,7 @@ public:
     explicit GCriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         for(double const f : criteria) {
-            b.addDoubles(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
+            b.add<double>(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
         }
         this->setGenome(b.build());
         this->setNumberOfResults(criteria.size());

@@ -58,7 +58,7 @@ public:
 
     static GGenomeData buildGenome(const Config &c) {
         GGenomeBuilder b;
-        b.addDoubles(c.n, Bounds{-1., 1.});
+        b.add<double>(c.n, Bounds{-1., 1.});
         return b.build();
     }
 

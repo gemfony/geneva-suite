@@ -86,7 +86,7 @@ public:
 
     GSphere3() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(2.0);
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
 

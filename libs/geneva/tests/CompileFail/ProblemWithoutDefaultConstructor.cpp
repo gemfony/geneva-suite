@@ -46,7 +46,7 @@ public:
 
     explicit GProblem(double bound) {
         GGenomeBuilder b;
-        b.addDouble(Bounds{-bound, bound});
+        b.add<double>(Bounds{-bound, bound});
         this->setGenome(b.build());
     }
     std::vector<double> evaluate() override {

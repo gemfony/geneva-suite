@@ -67,7 +67,7 @@ public:
     explicit GHiddenOffsetProblem(double offset = 0.)
       : offset_(offset) {
         GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.);
+        builder.add<double>(2, Genome::Bounds{-5., 5.}).init(1.);
         this->setGenome(builder.build());
     }
 
@@ -95,7 +95,7 @@ public:
     /** @brief Two doubles in [-5, 5], both starting at 1 */
     GCountingProblem() {
         GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.);
+        builder.add<double>(2, Genome::Bounds{-5., 5.}).init(1.);
         this->setGenome(builder.build());
     }
 

@@ -114,7 +114,7 @@ protected:
 private:
     void build(std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{lo, hi});
+        b.add<double>(n, Genome::Bounds{lo, hi});
         this->setGenome(b.build());
     }
 };
@@ -142,9 +142,9 @@ protected:
 private:
     void build(std::size_t n_double, std::size_t n_float) {
         GGenomeBuilder b;
-        b.addDoubles(n_double, Genome::Bounds{-2., 6.});
+        b.add<double>(n_double, Genome::Bounds{-2., 6.});
         if(n_float > 0) {
-            b.addFloats(n_float, Genome::Bounds{-2.F, 6.F});
+            b.add<float>(n_float, Genome::Bounds{-2.F, 6.F});
         }
         this->setGenome(b.build());
     }
@@ -192,8 +192,8 @@ protected:
 private:
     void build() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-1., 1.}); // bounded
-        b.addDoubles(
+        b.add<double>(2, Genome::Bounds{-1., 1.}); // bounded
+        b.add<double>(
             2,
             Genome::Unbounded{.init_range = {-10., 10.}}
         ); // unbounded (the [min,max] is only the init range)
@@ -511,8 +511,8 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(3, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.1, 0.4, -0.2}); // bounded
-    b.addDoubles(2, Genome::Unbounded{.init_range = {-2., 2.}})
+    b.add<double>(3, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.1, 0.4, -0.2}); // bounded
+    b.add<double>(2, Genome::Unbounded{.init_range = {-2., 2.}})
         .init(std::vector<double>{5.0, -7.0}); // unbounded: starts beyond the init range
     GNgErgoIndividual const ind(b.build());
     auto const out = ind.parameterValues<double>();
@@ -530,7 +530,7 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.0, 1.5}); // 1.5 is outside
+    b.add<double>(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.0, 1.5}); // 1.5 is outside
     CHECK_THROWS(GNgErgoIndividual(b.build()));
 }
 
@@ -540,8 +540,10 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDouble(Genome::Bounds{-3., 7.});                    // bounded single, no start value
-    b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}}); // unbounded single, init range [-2, 2)
+    b.add<double>(Genome::Bounds{-3., 7.}); // bounded single, no start value
+    b.add<double>(
+        Genome::Unbounded{.init_range = {-2., 2.}}
+    ); // unbounded single, init range [-2, 2)
     GNgErgoIndividual ind(b.build());
     ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
@@ -584,7 +586,7 @@ TEST_CASE(
     CHECK(foldConstrainedInt<std::int32_t>(MIN32, -2'000'000'000, 2'000'000'000) == -1'852'516'353);
 
     GGenomeBuilder b;
-    b.addInt32s(1, Genome::Bounds{-2'000'000'000, 2'000'000'000});
+    b.add<std::int32_t>(1, Genome::Bounds{-2'000'000'000, 2'000'000'000});
     auto const g = b.build();
     REQUIRE(g.layout());
     CHECK(ngScale(g.layout()->i, 0) == 4'000'000'000LL);
@@ -597,8 +599,8 @@ TEST_CASE(
     "[normalized-genome]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-1., 3.}); // constrained: scale = 4, anchor = 1
-    b.addDoubles(
+    b.add<double>(2, Genome::Bounds{-1., 3.}); // constrained: scale = 4, anchor = 1
+    b.add<double>(
         2,
         Genome::Unbounded{.init_range = {-10., 10.}}
     ); // plain: scale = 20, anchor = 0 (from the init range)

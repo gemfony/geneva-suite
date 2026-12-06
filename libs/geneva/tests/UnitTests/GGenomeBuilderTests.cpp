@@ -109,28 +109,31 @@ template <typename T>
 concept MakesUnbounded = requires(T lo, T hi) { Genome::Unbounded{.init_range = {lo, hi}}; };
 
 template <typename... args_type>
-concept CallsAddDoubles = requires(GGenomeBuilder b, args_type... args) { b.addDoubles(args...); };
+concept CallsAddDoubles = requires(GGenomeBuilder b, args_type... args) { b.add<double>(args...); };
 
 template <typename... args_type>
-concept CallsAddFloats = requires(GGenomeBuilder b, args_type... args) { b.addFloats(args...); };
+concept CallsAddFloats = requires(GGenomeBuilder b, args_type... args) { b.add<float>(args...); };
 
 template <typename... args_type>
-concept CallsAddInt32s = requires(GGenomeBuilder b, args_type... args) { b.addInt32s(args...); };
+concept CallsAddInt32s =
+    requires(GGenomeBuilder b, args_type... args) { b.add<std::int32_t>(args...); };
 
 template <typename... args_type>
-concept CallsAddBools = requires(GGenomeBuilder b, args_type... args) { b.addBools(args...); };
+concept CallsAddBools = requires(GGenomeBuilder b, args_type... args) { b.add<bool>(args...); };
 
 template <typename... args_type>
-concept CallsAddDouble = requires(GGenomeBuilder b, args_type... args) { b.addDouble(args...); };
+concept CallsAddDouble = requires(GGenomeBuilder b, args_type... args) { b.add<double>(args...); };
 
 template <typename... args_type>
-concept CallsAddInt32 = requires(GGenomeBuilder b, args_type... args) { b.addInt32(args...); };
+concept CallsAddInt32 =
+    requires(GGenomeBuilder b, args_type... args) { b.add<std::int32_t>(args...); };
 
 template <typename... args_type>
-concept CallsAddBool = requires(GGenomeBuilder b, args_type... args) { b.addBool(args...); };
+concept CallsAddBool = requires(GGenomeBuilder b, args_type... args) { b.add<bool>(args...); };
 
 template <typename builder_type>
-concept TakesNumbersWithoutName = requires(builder_type b) { b.addDoubles(2, {-5., 5.}); };
+concept TakesNumbersWithoutName =
+    requires(builder_type b) { b.template add<double>(2, {-5., 5.}); };
 
 } /* namespace */
 
@@ -138,12 +141,12 @@ concept TakesNumbersWithoutName = requires(builder_type b) { b.addDoubles(2, {-5
 TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
     GGenomeBuilder b;
     // The forms for every type, not only double: unbounded groups, and a start value each
-    b.addFloats(2, Genome::Unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
-    b.addInt32s(3, Genome::Unbounded{.init_range = {-4, 4}})
+    b.add<float>(2, Genome::Unbounded{.init_range = {-1.f, 1.f}}).separateGroups();
+    b.add<std::int32_t>(3, Genome::Unbounded{.init_range = {-4, 4}})
         .init(std::vector<std::int32_t>{1, 2, 3});
-    b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
-    b.addBools(3).init(std::vector<bool>{true, false, true});
-    b.addDouble(Genome::Bounds{4., 4.}); // equal bounds: a parameter fixed at 4
+    b.add<std::int32_t>(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{8, 9});
+    b.add<bool>(3).init(std::vector<bool>{true, false, true});
+    b.add<double>(Genome::Bounds{4., 4.}); // equal bounds: a parameter fixed at 4
     const GGenomeData g = b.build();
 
     const ChannelLayout<float> &f = g.layout()->f;
@@ -191,13 +194,13 @@ TEST_CASE("GGenomeBuilder: every type has every form", "[flat][builder]") {
 /******************************************************************************/
 TEST_CASE("GGenomeBuilder: the forms for one parameter add one parameter", "[flat][builder]") {
     GGenomeBuilder b;
-    b.addDouble(Genome::Bounds{-1., 1.});
-    b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}});
-    b.addFloat(Genome::Bounds{-1.f, 1.f});
-    b.addFloat(Genome::Unbounded{.init_range = {-2.f, 2.f}});
-    b.addInt32(Genome::Bounds{0, 9});
-    b.addInt32(Genome::Unbounded{.init_range = {0, 9}});
-    b.addBool();
+    b.add<double>(Genome::Bounds{-1., 1.});
+    b.add<double>(Genome::Unbounded{.init_range = {-2., 2.}});
+    b.add<float>(Genome::Bounds{-1.f, 1.f});
+    b.add<float>(Genome::Unbounded{.init_range = {-2.f, 2.f}});
+    b.add<std::int32_t>(Genome::Bounds{0, 9});
+    b.add<std::int32_t>(Genome::Unbounded{.init_range = {0, 9}});
+    b.add<bool>();
     const GGenomeData g = b.build();
 
     CHECK(g.doubles() == std::vector<double>{0., 0.});
@@ -220,16 +223,16 @@ TEST_CASE(
     "[flat][builder]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-5., 5.});
-    b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 3.}});
-    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
-    b.addDoubles(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{-2., 3.});
-    b.addDoubles(2, Genome::Bounds{-5., 5.}).initRange(1., 3.); // the middle of the init range
-    b.addDoubles(2, Genome::Bounds{-5., 5.})
+    b.add<double>(2, Genome::Bounds{-5., 5.});
+    b.add<double>(2, Genome::Unbounded{.init_range = {-1., 3.}});
+    b.add<double>(2, Genome::Bounds{-5., 5.}).init(4.);
+    b.add<double>(2, Genome::Bounds{-5., 5.}).init(std::vector<double>{-2., 3.});
+    b.add<double>(2, Genome::Bounds{-5., 5.}).initRange(1., 3.); // the middle of the init range
+    b.add<double>(2, Genome::Bounds{-5., 5.})
         .init(-4.)
-        .initRange(1., 3.);                // init() wins in any order
-    b.addInt32s(2, Genome::Bounds{-3, 8}); // an int32 rounds down
-    b.addBools(2);                         // a bool starts as false
+        .initRange(1., 3.);                        // init() wins in any order
+    b.add<std::int32_t>(2, Genome::Bounds{-3, 8}); // an int32 rounds down
+    b.add<bool>(2);                                // a bool starts as false
     GBuilderFormsIndividual ind(b.build());
     CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{2, 2});
     CHECK(ind.parameterValues<bool>() == std::vector<bool>{false, false});
@@ -270,8 +273,8 @@ TEST_CASE(
     const double d_lower = 1.;
     const double d_upper = std::nextafter(d_lower, 2.);
     GGenomeBuilder b;
-    b.addFloats(200, Genome::Bounds{f_lower, f_upper});
-    b.addDoubles(200, Genome::Bounds{d_lower, d_upper});
+    b.add<float>(200, Genome::Bounds{f_lower, f_upper});
+    b.add<double>(200, Genome::Bounds{d_lower, d_upper});
     GBuilderFormsIndividual ind(b.build());
 
     REQUIRE_NOTHROW(ind.randomInit(ActivityMode::ALL));
@@ -288,10 +291,10 @@ TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat]
     const std::vector<double> starts{0.1, 0.2, 0.3};
 
     GGenomeBuilder one;
-    one.addDoubles(3, Genome::Bounds{-1., 1.}).label("x").fixed().init(starts).separateGroups();
+    one.add<double>(3, Genome::Bounds{-1., 1.}).label("x").fixed().init(starts).separateGroups();
 
     GGenomeBuilder other;
-    other.addDoubles(3, Genome::Bounds{-1., 1.})
+    other.add<double>(3, Genome::Bounds{-1., 1.})
         .separateGroups()
         .separateGroups() // a second call changes nothing
         .init(starts)
@@ -316,9 +319,9 @@ TEST_CASE("GGenomeBuilder: the calls of a handle may come in any order", "[flat]
 /******************************************************************************/
 TEST_CASE("GGenomeBuilder: a handle stays usable after further add calls", "[flat][builder]") {
     GGenomeBuilder b;
-    auto first = b.addDoubles(2, Genome::Bounds{-1., 1.});
-    auto ints = b.addInt32s(2, Genome::Bounds{0, 9});
-    b.addDoubles(3, Genome::Bounds{-2., 2.});
+    auto first = b.add<double>(2, Genome::Bounds{-1., 1.});
+    auto ints = b.add<std::int32_t>(2, Genome::Bounds{0, 9});
+    b.add<double>(3, Genome::Bounds{-2., 2.});
 
     first.init(0.5).label("first").fixed();
     ints.separateGroups(); // no further int32 parameters were added: allowed
@@ -345,8 +348,8 @@ TEST_CASE(
     "[flat][builder]"
 ) {
     GGenomeBuilder b;
-    b.addDoubles(20, Genome::Bounds{-10., 10.}).initRange(-1., 1.);
-    b.addFloats(20, Genome::Bounds{0.f, 100.f}).initRange(40.f, 50.f).separateGroups();
+    b.add<double>(20, Genome::Bounds{-10., 10.}).initRange(-1., 1.);
+    b.add<float>(20, Genome::Bounds{0.f, 100.f}).initRange(40.f, 50.f).separateGroups();
     const GGenomeData g = b.build();
 
     // The bounds stay; the region of the random start is the init range
@@ -381,9 +384,9 @@ TEST_CASE(
 ) {
     constexpr std::size_t N = 50;
     GGenomeBuilder b;
-    b.addInt32s(N, Genome::Bounds{0, 1000}).initRange(400, 410);
-    b.addInt32s(N, Genome::Bounds{0, 1000}); // no initRange(): the whole range
-    b.addInt32s(N, Genome::Unbounded{.init_range = {-5, 5}});
+    b.add<std::int32_t>(N, Genome::Bounds{0, 1000}).initRange(400, 410);
+    b.add<std::int32_t>(N, Genome::Bounds{0, 1000}); // no initRange(): the whole range
+    b.add<std::int32_t>(N, Genome::Unbounded{.init_range = {-5, 5}});
     GBuilderFormsIndividual ind(b.build());
     ind.randomInit(ActivityMode::ALL);
     const std::vector<std::int32_t> drawn = ind.parameterValues<std::int32_t>();
@@ -410,9 +413,9 @@ TEST_CASE(
 TEST_CASE("GGenomeBuilder: initRange() refuses what it cannot mean", "[flat][builder]") {
     using Catch::Matchers::ContainsSubstring;
     GGenomeBuilder b;
-    auto bounded = b.addDoubles(2, Genome::Bounds{-10., 10.});
-    auto unbounded = b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}});
-    auto switches = b.addBools(2);
+    auto bounded = b.add<double>(2, Genome::Bounds{-10., 10.});
+    auto unbounded = b.add<double>(2, Genome::Unbounded{.init_range = {-1., 1.}});
+    auto switches = b.add<bool>(2);
     const GGenomeData before = b.build();
 
     // A parameter without bounds says the range of its random start in one place, its init_range
@@ -436,32 +439,35 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
 
     SECTION("a count of zero or below") {
         CHECK_THROWS_WITH(
-            b.addDoubles(0, Genome::Bounds{-5., 5.}),
+            b.add<double>(0, Genome::Bounds{-5., 5.}),
             ContainsSubstring("asked for 0 parameter(s)")
         );
-        CHECK_THROWS_WITH(b.addInt32s(-2, Genome::Bounds{0, 9}), ContainsSubstring("asked for -2"));
-        CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::GException);
+        CHECK_THROWS_WITH(
+            b.add<std::int32_t>(-2, Genome::Bounds{0, 9}),
+            ContainsSubstring("asked for -2")
+        );
+        CHECK_THROWS_AS(b.add<bool>(std::size_t{0}), Gem::Common::GException);
         CHECK(b.build().layout()->d.groups.empty()); // nothing was added
     }
 
     SECTION("an inverted range") {
-        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{5., -5.}), ContainsSubstring("inverted"));
-        CHECK_THROWS_WITH(b.addInt32(Genome::Bounds{9, 0}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(b.add<double>(2, Genome::Bounds{5., -5.}), ContainsSubstring("inverted"));
+        CHECK_THROWS_WITH(b.add<std::int32_t>(Genome::Bounds{9, 0}), ContainsSubstring("inverted"));
         CHECK_THROWS_WITH(
-            b.addFloats(2, Genome::Unbounded{.init_range = {1.f, -1.f}}),
+            b.add<float>(2, Genome::Unbounded{.init_range = {1.f, -1.f}}),
             ContainsSubstring("inverted")
         );
-        CHECK_NOTHROW(b.addDouble(Genome::Bounds{4., 4.})); // equal: a fixed parameter
+        CHECK_NOTHROW(b.add<double>(Genome::Bounds{4., 4.})); // equal: a fixed parameter
     }
 
     SECTION("a range of the random start of width 0 for parameters without bounds") {
         // The step of an adaptor is a fraction of the width: the parameters would never move
         CHECK_THROWS_WITH(
-            b.addDoubles(2, Genome::Unbounded{.init_range = {3., 3.}}),
+            b.add<double>(2, Genome::Unbounded{.init_range = {3., 3.}}),
             ContainsSubstring("width 0")
         );
         CHECK_THROWS_WITH(
-            b.addInt32(Genome::Unbounded{.init_range = {5, 5}}),
+            b.add<std::int32_t>(Genome::Unbounded{.init_range = {5, 5}}),
             ContainsSubstring("width 0")
         );
         CHECK(b.build().layout()->d.groups.empty()); // nothing was added
@@ -475,22 +481,22 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         constexpr double INF = std::numeric_limits<double>::infinity();
         constexpr float FLOAT_NAN = std::numeric_limits<float>::quiet_NaN();
         auto const names_unbounded = ContainsSubstring("Genome::Unbounded{.init_range = {lo, hi}}");
-        CHECK_THROWS_WITH(b.addDoubles(2, Genome::Bounds{-MAX, MAX}), names_unbounded);
-        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{-INF, INF}), names_unbounded);
-        CHECK_THROWS_WITH(b.addDouble(Genome::Bounds{0., INF}), names_unbounded);
-        CHECK_THROWS_WITH(b.addFloats(2, Genome::Bounds{FLOAT_NAN, 1.f}), names_unbounded);
-        CHECK_THROWS_WITH(b.addFloat(Genome::Bounds{-1.f, FLOAT_NAN}), names_unbounded);
+        CHECK_THROWS_WITH(b.add<double>(2, Genome::Bounds{-MAX, MAX}), names_unbounded);
+        CHECK_THROWS_WITH(b.add<double>(Genome::Bounds{-INF, INF}), names_unbounded);
+        CHECK_THROWS_WITH(b.add<double>(Genome::Bounds{0., INF}), names_unbounded);
+        CHECK_THROWS_WITH(b.add<float>(2, Genome::Bounds{FLOAT_NAN, 1.f}), names_unbounded);
+        CHECK_THROWS_WITH(b.add<float>(Genome::Bounds{-1.f, FLOAT_NAN}), names_unbounded);
         CHECK_THROWS_WITH(
-            b.addDouble(Genome::Unbounded{.init_range = {-INF, 0.}}),
+            b.add<double>(Genome::Unbounded{.init_range = {-INF, 0.}}),
             names_unbounded
         );
         CHECK(b.build().layout()->d.groups.empty()); // nothing was added
         CHECK(b.build().layout()->f.groups.empty());
-        CHECK_NOTHROW(b.addDouble(Genome::Bounds{-MAX / 2., MAX / 2.})); // wide, but finite
+        CHECK_NOTHROW(b.add<double>(Genome::Bounds{-MAX / 2., MAX / 2.})); // wide, but finite
     }
 
     SECTION("a start vector of another size") {
-        auto handle = b.addDoubles(3, Genome::Bounds{-5., 5.});
+        auto handle = b.add<double>(3, Genome::Bounds{-5., 5.});
         CHECK_THROWS_WITH(
             handle.init(std::vector<double>{1., 2.}),
             ContainsSubstring("2 start value(s) were given for 3 parameter(s)")
@@ -505,13 +511,13 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     }
 
     SECTION("a start value outside the bounds, when the genome is set") {
-        b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
+        b.add<double>(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
         CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::GException);
     }
 
     SECTION("a bounded int32 start value outside the bounds, when the genome is set") {
         // Refused as a double is; it was folded silently into the range (20 in [0, 9] read 0)
-        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{3, 20});
+        b.add<std::int32_t>(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{3, 20});
         CHECK_THROWS_WITH(
             GBuilderFormsIndividual(b.build()),
             ContainsSubstring(
@@ -521,8 +527,9 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     }
 
     SECTION("the bounds of an int32 parameter are values it may start at") {
-        b.addInt32s(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{0, 9});
-        b.addInt32(Genome::Unbounded{.init_range = {0, 9}}).init(20); // no bounds: any start
+        b.add<std::int32_t>(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{0, 9});
+        b.add<std::int32_t>(Genome::Unbounded{.init_range = {0, 9}})
+            .init(20); // no bounds: any start
         const GBuilderFormsIndividual ind(b.build());
         CHECK(ind.parameterValues<std::int32_t>() == std::vector<std::int32_t>{0, 9, 20});
     }
@@ -564,7 +571,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
     STATIC_REQUIRE_FALSE(CallsAddBools<double>);
 
-    // A bool or a character is no count: addDoubles(true, ...) added one parameter, 'a' 97
+    // A bool or a character is no count: add<double>(true, ...) added one parameter, 'a' 97
     STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Bounds<double>>);
     STATIC_REQUIRE(CallsAddDoubles<long, Genome::Bounds<double>>);
     STATIC_REQUIRE_FALSE(CallsAddDoubles<bool, Genome::Bounds<double>>);
@@ -581,7 +588,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(TakesNumbersWithoutName<GGenomeBuilder>);
 
     // The same for a single parameter: a count, a start value and two bounds were told apart by their
-    // position only -- addDouble(2, -5., 5.) was one parameter with the value 2
+    // position only -- add<double>(2, -5., 5.) was one parameter with the value 2
     STATIC_REQUIRE(CallsAddDouble<Genome::Bounds<double>>);
     STATIC_REQUIRE(CallsAddInt32<Genome::Unbounded<std::int32_t>>);
     STATIC_REQUIRE(CallsAddBool<>);

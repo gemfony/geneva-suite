@@ -76,7 +76,7 @@ public:
     explicit GContractBowl(Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE)
       : sign_(mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.) {
         Genome::GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+        builder.add<double>(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
         this->settings().max_mode = mode;
     }

@@ -111,9 +111,9 @@ public:
     ) {
         Genome::GGenomeBuilder b;
         for(double const f : criteria) {
-            b.addDoubles(1, Genome::Bounds{-100., 100.}).init(f);
+            b.add<double>(1, Genome::Bounds{-100., 100.}).init(f);
         }
-        b.addDoubles(1, Genome::Bounds{-1000., 1000.}).init(tag);
+        b.add<double>(1, Genome::Bounds{-1000., 1000.}).init(tag);
         this->setGenome(b.build());
         this->setNumberOfResults(criteria.size());
         this->settings().max_mode = mode;
@@ -864,7 +864,7 @@ public:
 
     explicit GHandOverSphere(double value = 3.) {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(value);
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(value);
         this->setGenome(b.build());
     }
 

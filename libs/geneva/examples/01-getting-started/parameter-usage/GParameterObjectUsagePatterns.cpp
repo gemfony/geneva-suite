@@ -77,11 +77,11 @@ public:
         // The builder declares only the genome's STRUCTURE; the adaptors live on an OA-owned config
         // of the program (demoAdaptionConfig()).
         Genome::GGenomeBuilder b;
-        b.addDoubles(
+        b.add<double>(
             2,
             Genome::Bounds{.lower = -10., .upper = 10.}
         ); // two doubles in [-10, 10), one adaption group
-        b.addInt32(Genome::Bounds{.lower = 0, .upper = 5}); // one int32 in [0, 5]
+        b.add<std::int32_t>(Genome::Bounds{.lower = 0, .upper = 5}); // one int32 in [0, 5]
         this->setGenome(b.build());
         this->randomInit(ActivityMode::ALL);
     }
@@ -198,18 +198,19 @@ int main(int argc, char *const *argv) {
     // optimization algorithm is then handed that config: setAdaptionConfig() on a typed algorithm, or
     // the same numbers in an adaption file, -a "ea(adaption=<file>)".
     //
-    // Every parameter type has the same calls, and a call says what its numbers are:
-    //   addDoubles(n, Genome::Bounds{lower, upper})               -- n bounded parameters, ONE adaption group
-    //   addDoubles(n, Genome::Unbounded{.init_range = {lo, hi}})  -- n parameters without bounds
-    //   addDouble(...)                                            -- a single parameter
+    // One template adds every parameter type (double, float, std::int32_t; bool takes no range), and
+    // the range says what its numbers are:
+    //   add<double>(n, Genome::Bounds{lower, upper})              -- n bounded parameters, ONE adaption group
+    //   add<double>(n, Genome::Unbounded{.init_range = {lo, hi}}) -- n parameters without bounds
+    //   add<double>(spec)                                         -- a single parameter
     //   .init(value) / .init(vector)                              -- start values
     //   .separateGroups()                                         -- each parameter its own adaption group
 
     { // Constrained doubles: a single scalar (group 0), a shared-sigma group (1), and an array (2 & 3).
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::Bounds{.lower = -10., .upper = 10.}).init(1.);
-        b.addDoubles(3, Genome::Bounds{.lower = -5., .upper = 5.});
-        b.addDoubles(2, Genome::Bounds{.lower = -1., .upper = 1.}).separateGroups();
+        b.add<double>(Genome::Bounds{.lower = -10., .upper = 10.}).init(1.);
+        b.add<double>(3, Genome::Bounds{.lower = -5., .upper = 5.});
+        b.add<double>(2, Genome::Bounds{.lower = -1., .upper = 1.}).separateGroups();
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         for(std::size_t i = 0; i < cfg.doubleGroups().size(); i++) {
@@ -227,8 +228,8 @@ int main(int argc, char *const *argv) {
     { // Doubles without bounds: the init range says where a random start is drawn and how wide a Gauss
         // step is, but it is NOT a constraint (no folding takes place).
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
-        b.addDoubles(4, Genome::Unbounded{.init_range = {-10., 10.}});
+        b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.5); // left un-adapted here
+        b.add<double>(4, Genome::Unbounded{.init_range = {-10., 10.}});
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         cfg.groupDouble(1).gauss(
@@ -243,7 +244,7 @@ int main(int argc, char *const *argv) {
 
     { // Floats behave exactly like doubles, on their own value channel.
         Genome::GGenomeBuilder b;
-        b.addFloat(Genome::Bounds{.lower = -2.f, .upper = 2.f}).init(0.f);
+        b.add<float>(Genome::Bounds{.lower = -2.f, .upper = 2.f}).init(0.f);
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         cfg.groupFloat(0).gauss(
@@ -258,7 +259,7 @@ int main(int argc, char *const *argv) {
 
     { // A bi-gaussian adaptor (two superimposed gaussians) on a constrained double.
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::Bounds{.lower = -10., .upper = 10.}).init(0.);
+        b.add<double>(Genome::Bounds{.lower = -10., .upper = 10.}).init(0.);
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         cfg.groupDouble(0).biGauss(
@@ -281,8 +282,8 @@ int main(int argc, char *const *argv) {
 
     { // Integer parameters: an integer Gauss adaptor and a flip adaptor.
         Genome::GGenomeBuilder b;
-        b.addInt32(Genome::Bounds{.lower = -100, .upper = 100}).init(0);
-        b.addInt32s(3, Genome::Bounds{.lower = 0, .upper = 9});
+        b.add<std::int32_t>(Genome::Bounds{.lower = -100, .upper = 100}).init(0);
+        b.add<std::int32_t>(3, Genome::Bounds{.lower = 0, .upper = 9});
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         cfg.groupInt32(0).int32Gauss(
@@ -298,8 +299,8 @@ int main(int argc, char *const *argv) {
 
     { // Boolean parameters: a single switch and a group, both flip-adapted.
         Genome::GGenomeBuilder b;
-        b.addBool().init(true);
-        b.addBools(4);
+        b.add<bool>().init(true);
+        b.add<bool>(4);
         auto const genome = b.build();
         OA::GAdaptionConfig cfg(*genome.layout());
         cfg.groupBool(0).flip({.adaption_probability = 1.});
@@ -311,9 +312,9 @@ int main(int argc, char *const *argv) {
         // on the builder; the adaptor is authored on the config for the adapted groups.
         //! [problem-handle-tuning#1]
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).init(3.);
-        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).initRange(-1., 1.);
-        b.addDoubles(2, Genome::Bounds{.lower = -10., .upper = 10.}).fixed();
+        b.add<double>(2, Genome::Bounds{.lower = -10., .upper = 10.}).init(3.);
+        b.add<double>(2, Genome::Bounds{.lower = -10., .upper = 10.}).initRange(-1., 1.);
+        b.add<double>(2, Genome::Bounds{.lower = -10., .upper = 10.}).fixed();
         //! [problem-handle-tuning#1]
         //! [problem-handle-tuning#3]
         auto const genome = b.build();

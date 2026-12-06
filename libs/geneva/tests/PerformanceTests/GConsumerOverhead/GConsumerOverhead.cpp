@@ -360,7 +360,7 @@ int main(int argc, char **argv) {
         // Gauss adaptor. This replaces the factory-produced genome with the benchmark's
         // command-line geometry.
         Genome::GGenomeBuilder b;
-        b.addDoubles(
+        b.add<double>(
             par_dim,
             Genome::Unbounded{.init_range = {min_var, max_var}}
         ); // structure only; the adaptor lives on the OA config

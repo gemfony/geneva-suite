@@ -135,7 +135,7 @@ public:
 
     GStopInSecondIteration() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
 

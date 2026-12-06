@@ -284,24 +284,22 @@ Genome::GGenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c
     Genome::GGenomeBuilder b;
     for(auto const &knob : knobsOf(t)) {
         if(knob.is_integer) {
-            b.addInt32(
-                 Genome::Bounds{
-                     .lower = static_cast<std::int32_t>(knob.lower),
-                     .upper = static_cast<std::int32_t>(knob.upper)
-                 }
-            )
+            b.add<std::int32_t>(Genome::Bounds{
+                                    .lower = static_cast<std::int32_t>(knob.lower),
+                                    .upper = static_cast<std::int32_t>(knob.upper)
+                                })
                 .init(static_cast<std::int32_t>(knob.init))
                 .label(knob.label());
         }
         else if(knob.is_log) {
-            b.addDouble(
+            b.add<double>(
                  Genome::Bounds{.lower = std::log10(knob.lower), .upper = std::log10(knob.upper)}
             )
                 .init(std::log10(knob.init))
                 .label(knob.label());
         }
         else {
-            b.addDouble(Genome::Bounds{.lower = knob.lower, .upper = knob.upper})
+            b.add<double>(Genome::Bounds{.lower = knob.lower, .upper = knob.upper})
                 .init(knob.init)
                 .label(knob.label());
         }

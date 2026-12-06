@@ -58,7 +58,7 @@ public:
 
     GConstraintPoint() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-10., 10.});
+        b.add<double>(2, Genome::Bounds{-10., 10.});
         this->setGenome(b.build());
         this->setParameterValues<double>(std::vector<double>{3., 4.});
     }

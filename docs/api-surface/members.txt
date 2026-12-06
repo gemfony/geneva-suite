@@ -640,15 +640,11 @@ Gem::Geneva::Genome::GGenome: public void checkSettings() const
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
 Gem::Geneva::Genome::GGenomeBuilder: public GGenomeData build() const
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<bool> addBool()
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<bool> addBools(ParameterCount auto)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<double> addDouble(const ParameterSpec<double> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<double> addDoubles(ParameterCount auto, const ParameterSpec<double> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<float> addFloat(const ParameterSpec<float> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<float> addFloats(ParameterCount auto, const ParameterSpec<float> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<std::int32_t> addInt32(const ParameterSpec<std::int32_t> auto&)
-Gem::Geneva::Genome::GGenomeBuilder: public GParameterHandleT<std::int32_t> addInt32s(ParameterCount auto, const ParameterSpec<std::int32_t> auto&)
 Gem::Geneva::Genome::GGenomeBuilder: public std::shared_ptr<const GGenomeLayout> buildLayout() const
+Gem::Geneva::Genome::GGenomeBuilder: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(ParameterCount auto, const S&)
+Gem::Geneva::Genome::GGenomeBuilder: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(const S&)
+Gem::Geneva::Genome::GGenomeBuilder: public template<typename T> GParameterHandleT<bool> add()
+Gem::Geneva::Genome::GGenomeBuilder: public template<typename T> GParameterHandleT<bool> add(ParameterCount auto)
 Gem::Geneva::Genome::GGenomeData: public const std::shared_ptr<const GGenomeLayout>& layout() const noexcept
 Gem::Geneva::Genome::GGenomeData: public const std::vector<double>& doubles() const noexcept
 Gem::Geneva::Genome::GGenomeData: public const std::vector<float>& floats() const noexcept

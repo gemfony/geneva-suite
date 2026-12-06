@@ -126,7 +126,7 @@ double GFMinIndividual::noisyParabola(const std::vector<double> &par_vec) {
  */
 Genome::GGenomeData GFMinIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder b;
-    b.addDoubles(
+    b.add<double>(
         c.par_dim,
         Genome::Bounds{.lower = c.min_var, .upper = c.max_var}
     ); // structure only; the adaptor lives on the OA config
