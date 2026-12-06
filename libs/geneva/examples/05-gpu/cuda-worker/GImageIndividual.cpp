@@ -118,7 +118,8 @@ void GImageIndividual::Config::check() const {
 	 * Builds the flat genome's STRUCTURE for one candidate image. The genome holds 10 contiguous values
 	 * per triangle -- cx, cy, radius, angle1..3, r, g, b, a -- followed by the 3 background colours, all
 	 * constrained gimage_fp_t in their own Gauss group; the centre (cx, cy) groups carry the "loc" label
-	 * and everything else "main", so applyConfig() can author the matching OA-owned Gauss adaptor by label.
+	 * and everything else "main", so the adaption file (GImageAdaption.json) can configure the matching
+	 * Gauss adaptor by label.
 	 * The configured values are checked first (Config::check()).
 	 */
 Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
@@ -138,9 +139,9 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandleT<float> {
         return bld.addFloat(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
-    // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
+    // The Gauss adaptors are set in the adaption file GImageAdaption.json (OA-owned), not in the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
-    // "loc" (centre x/y) -- so the config can author the matching adaptor onto them by label.
+    // "loc" (centre x/y) -- so the adaption file can configure the matching adaptor of each by label.
     auto main_gauss = [](Genome::GParameterHandleT<gimage_fp_t> &h) { h.label("main"); };
 
     // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label

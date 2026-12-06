@@ -152,8 +152,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the genome has no parameter (e.g. `float` on a genome of doubles) throws, naming the counts of
   the four channels, instead of returning an empty vector that `evaluate()` then indexed.
   *Migration:* code that reads every channel generically asks `countParameters<T>()` first. For a
-  genome of fixed size the checked accessor `parameters<T, N>()` returns a `std::array<T, N>`
-  (`auto const [x, y] = this->parameters<double, 2>();`) and throws if the genome does not have
+  genome of fixed size the checked accessor `parameterValues<T, N>()` returns a `std::array<T, N>`
+  (`auto const [x, y] = this->parameterValues<double, 2>();`) and throws if the genome does not have
   exactly N parameters of type T.
 - **Fitness hook changed: override `std::vector<double> evaluate()`** — a virtual member
   returning the raw fitness values (size 1 for a single-criterion problem, one entry per
@@ -898,12 +898,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   ended in a `std::system_error` and in a latch that never opened again).
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
-  asio execution context that owns one budgeted `GThreadPool`. Its executor submits to the pool
+  asio execution context that owns one `GThreadPool`. Its executor submits to the pool
   and never runs a handler inline, so `boost::asio::post()`, `dispatch()` and `make_strand()`
   work on it. A handler that throws ends the program, as on `boost::asio::thread_pool`. The
   destructor runs the handlers still queued, then joins the workers. The networked client
-  decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
-  budget by hand).
+  decodes and evaluates on it (it used `boost::asio::thread_pool`).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
   `QueueBackend::PREALLOCATED`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
@@ -1477,11 +1476,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GPlotSpec::toJsonObject()` returns the spec as a `boost::json::object`; `toJson()` is its
   text, indented as `Gem::Common::prettyPrintJson()` writes it. **Removed:**
   `GPlotSpec::jsonEscape()`.
-- **A process-wide thread budget now accounts every pool** (`GThreadBudget` in
-  `common/concurrency/`). The budget does accounting only — every reservation is granted in
-  full; its single behavioral effect is a warning (at most three per process) when the
-  reserved thread total crosses 2x the hardware ceiling, naming the largest reservations —
-  previously oversubscription was silent.
+- **Pools start the threads asked for.** Every pool starts the number of threads it is given (0:
+  one per hardware thread); nothing counts them across pools or warns about their sum — users
+  choose the thread counts.
 - **courtier: no pause of a worker after NO_WORK.** A worker's request waits at the server, so
   there is no NO_WORK and no pause after it: `GMPICONSUMERWORKERNODERETRYINTERVALLOWERBOUNDARYMSEC`
   / `...UPPERBOUNDARYMSEC` are **removed**. The pauses, time limits and defaults of the networked
@@ -1953,7 +1950,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_threshold` (null: none; set, it acts), no switch |
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
-  | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `sharedPolicy()`, `setSharedPolicy()` |
+  | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `policy()`, `setPolicy()` (the one policy every candidate shares; the protected reference overloads of `policy()` are gone) |
+  | `MPIConsumerConfig::n_handler_threads` | `n_threads` (as the key, the option and the members of the other consumers) |
   | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `DuplicationScheme` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |
@@ -1984,7 +1982,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `activityMode::ALLPARAMETERS` / `ACTIVEONLY` / `INACTIVEONLY` / `DEFAULTACTIVITYMODE` | `ActivityMode::ALL` / `ADAPTED` / `FIXED` (the default `ALL`; passed by value) |
   | builder `.adaptionMode(adaptionMode::NEVER)` | `.fixed()` (`.adaptionMode()` stays on the adaption configuration) |
   | builder `.perimeter(lo, hi)` | `.initRange(lo, hi)` |
-  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit()` |
+  | `randomInit(activityMode::ALLPARAMETERS)` | `randomInit(ActivityMode::ALL)`; `randomInit()` draws the adapted parameters only, so that a `fixed()` one keeps its value |
   | `parameters<T, N>()` | `parameterValues<T, N>()` (throws a `gem_exception` naming N and the size on a mismatch) |
   | `assignValueVector<T>(vec)` | `setParameterValues<T>(values)` (a `std::span`; for bool the `std::vector<bool>`) |
   | `assignFPValueVector(vec)` / `assignFPValueVectorInternal(vec)` | `setFpParameterValues(values)` / `setInternalFpValues(values)` |

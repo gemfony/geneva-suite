@@ -34,7 +34,6 @@
 
 // Standard header files go here
 #include <exception>
-#include <string_view>
 #include <utility>
 
 // Boost header files go here
@@ -44,17 +43,15 @@
 // Geneva header files go here
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 
 namespace Gem::Common::Concurrency {
 
 /******************************************************************************/
 /**
- * A GThreadPool that Boost.Asio can post to: an asio execution context that owns one budgeted
- * GThreadPool, with an executor that submits to it. It takes the place of boost::asio::thread_pool,
- * so that handlers -- and strands made with boost::asio::make_strand() -- run on common's pool and
- * its threads are counted in the thread budget.
+ * A GThreadPool that Boost.Asio can post to: an asio execution context that owns one GThreadPool,
+ * with an executor that submits to it. It takes the place of boost::asio::thread_pool, so that
+ * handlers -- and strands made with boost::asio::make_strand() -- run on common's pool.
  *
  * The executor is never-blocking: execute() enqueues on the pool and never runs the function
  * inline. It offers the properties asio needs for post() (require(blocking.never)), dispatch() and
@@ -126,13 +123,9 @@ public:
         GThreadPoolAsio *context_; ///< The pool's context; not owned
     };
 
-    /**
-     * @brief Starts the pool, reserving its threads in the thread budget (GThreadPool's budgeted
-     * constructor) @param source The pool's name in the budget @param n_threads The number of
-     * workers (0: the hardware threads) @param elasticity Whether fewer workers would do
-     */
-    GThreadPoolAsio(std::string_view source, unsigned int n_threads, ThreadElasticity elasticity)
-      : pool_(source, n_threads, elasticity) {
+    /** @brief Starts the pool @param n_threads The number of workers (0: the hardware threads) */
+    explicit GThreadPoolAsio(unsigned int n_threads)
+      : pool_(n_threads) {
     }
 
     GThreadPoolAsio(const GThreadPoolAsio &) = delete;

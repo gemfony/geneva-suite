@@ -869,7 +869,7 @@ TEST_CASE(
     populationOf(*pop).at(0)->settings().steepness = 2.5;
     for(auto const &ind : *pop) {
         REQUIRE(
-            ind->sharedPolicy() == populationOf(*pop).at(0)->sharedPolicy()
+            ind->policy() == populationOf(*pop).at(0)->policy()
         ); // shared before the checkpoint
     }
 
@@ -882,9 +882,9 @@ TEST_CASE(
     std::filesystem::remove(cp);
 
     REQUIRE(resumed->size() == pop->size());
-    auto const shared = populationOf(*resumed).at(0)->sharedPolicy();
+    auto const shared = populationOf(*resumed).at(0)->policy();
     for(auto const &ind : *resumed) {
-        CHECK(ind->sharedPolicy() == shared); // one object again
+        CHECK(ind->policy() == shared); // one object again
         CHECK(
             ind->settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE
         ); // the saved settings survived

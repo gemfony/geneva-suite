@@ -60,7 +60,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 class GPositionPersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<GPositionPersonalityTraits, GPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load; GReflectiveInterfaceAccess
+    // Gem::Weft::GAccess default-constructs this concrete type on load; GReflectiveInterfaceAccess
     // lets the GReflectiveInterfaceT base reach this class's localMembers_() (pop_pos_).
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 

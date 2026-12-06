@@ -30,7 +30,7 @@
 /**
  * @file
  * One description per settings struct (common/GSettings.hpp), outside of any optimization: the
- * settings of a small backup job. The struct states each key once, in settings(); its check() refuses
+ * settings of a small backup job. The struct states each key once, in keys(); its check() refuses
  * values that do not fit; the program reads the struct from its file (written with the defaults if
  * it is absent), lets the command line override what the user typed, writes a second file without a
  * program that reads it, and reads keys known only at run time through a GSettingsListT.
@@ -80,7 +80,7 @@ struct GBackupJob {
     bool verbose = false;                                    ///< Whether to say what it does
     std::optional<std::uint32_t> only_first;                 ///< First n files only; null: all
 
-    /** @brief The keys, in the order of the file; each is a format contract @return The description */
+    /** @brief The keys, in the order of the file; each is a format contract @return The keys */
     static auto keys() {
         return std::make_tuple(
             setting("sources", &GBackupJob::sources, "The directories that are backed up"),
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
         //! [settings-read]
 
         //! [settings-commandline]
-        // The command line: every key is an option; only what the user typed replaces the file's value
+        // The command line: every key is an option; only what the user typed replaces the file
         Gem::Common::GParserBuilder gpb;
         GBackupJob typed = job;
         Gem::Common::registerCLSettings(gpb, typed);

@@ -215,7 +215,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     // The MPI consumer's sessions run on two threads unless told otherwise (one more thread polls),
     // and its client fetches the next item while it evaluates one
     const MPIConsumerConfig mpi{};
-    CHECK(mpi.n_handler_threads == 2);
+    CHECK(mpi.n_threads == 2);
     CHECK(mpi.serialization_mode == Gem::Common::SerializationMode::BINARY);
     CHECK(mpi.client_prefetch_depth == 2);
     CHECK(mpi.client_parallel_evaluations == 1);
@@ -396,7 +396,7 @@ TEST_CASE(
     );
     CHECK_THROWS_WITH(
         GMPICascadeConfig{.pause_min = microseconds(0)}.check(),
-        ContainsSubstring("pause_min is 0 us")
+        ContainsSubstring("sub_client_poll_pause_min_us is 0 and")
     );
     // An unknown layout, the value that check() refuses
     CHECK_THROWS_WITH(
@@ -405,7 +405,9 @@ TEST_CASE(
     );
     CHECK_THROWS_WITH(
         (GMPICascadeConfig{.pause_min = microseconds(20), .pause_max = microseconds(10)}.check()),
-        ContainsSubstring("pause_min is 20 us and pause_max is 10 us")
+        ContainsSubstring(
+            "sub_client_poll_pause_min_us is 20 and sub_client_poll_pause_max_us is 10"
+        )
     );
     CHECK_NOTHROW((GMPICascadeConfig{
         .group_size = 1,

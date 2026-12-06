@@ -393,9 +393,9 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // individual holds its own. Re-share the first individual's policy, so that a setter called on one
     // individual changes the rules for every candidate again, as it did before the checkpoint.
     if(not this->empty()) {
-        auto const shared_policy = population_.at(0)->sharedPolicy();
+        auto const shared_policy = population_.at(0)->policy();
         for(auto &ind : population_) {
-            ind->setSharedPolicy(shared_policy);
+            ind->setPolicy(shared_policy);
         }
     }
 
@@ -1568,9 +1568,7 @@ void GOptimizationAlgorithmBase::init() {
     // Create the shared thread pool used for parallel organizational work (adaption,
     // recombination, ...). Derived algorithms that call GOptimizationAlgorithmBase::init() first get it for free.
     tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
-        "oa:tp",
-        this->settings().n_adaption_threads,
-        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
+        this->settings().n_adaption_threads
     );
 }
 

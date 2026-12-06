@@ -74,7 +74,7 @@ class GGenomeFixedSizePriorityQueue // NOLINT(cppcoreguidelines-special-member-f
         GGenomeFixedSizePriorityQueue,
         Gem::Common::GUniquePtrFixedSizePriorityQueueT<GGenome>> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the mixin reach the (empty) localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 

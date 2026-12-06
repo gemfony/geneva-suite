@@ -262,7 +262,7 @@ TEST_CASE(
 namespace {
 
 // A concrete pointee whose default constructor is PRIVATE (kept only for de-serialization),
-// befriending Weft::access exactly as GIndividualFactoryT does. The non-polymorphic owned-pointer
+// befriending Weft::GAccess exactly as GIndividualFactoryT does. The non-polymorphic owned-pointer
 // load path must reconstruct it through access::construct_raw, not a public new.
 class GPrivateCtorPod {
     friend struct Gem::Weft::GAccess;

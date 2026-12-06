@@ -198,7 +198,7 @@ double combineConstraints(
 class GConstraintCombiner // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<GConstraintCombiner, GConstraint> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the mixin reach localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     ///////////////////////////////////////////////////////////////////////

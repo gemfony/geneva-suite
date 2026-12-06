@@ -44,7 +44,7 @@
  * serialization engine that other libraries are woven onto. It provides
  *
  *   - a Boost.Serialization-style intrusive/non-intrusive @c serialize contract
- *     (member @c serialize reachable through @c Gem::Weft::access, or a free
+ *     (member @c serialize reachable through @c Gem::Weft::GAccess, or a free
  *     @c gem_archive_serialize found by ADL);
  *   - two value codecs — a compact little-endian binary codec
  *     (@ref Gem::Weft::GBinaryOArchive / @ref Gem::Weft::GBinaryIArchive) and a

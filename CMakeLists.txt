@@ -1250,7 +1250,7 @@ IF (GEM_BUILD_TESTS)
 	ADD_TEST(
 		NAME GenomeThisMembersCapped
 		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=GenomeThisMembersCapped
-			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=216
+			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=214
 			"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class"
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
 	)
@@ -1275,6 +1275,14 @@ IF (GEM_BUILD_TESTS)
 		)
 		SET_TESTS_PROPERTIES(EnumeratorsNotRepeatingType PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(EnumeratorsNotRepeatingType S)
+		# No line inside a snippet-marked region is wider than 100 columns (Invariant 27)
+		ADD_TEST(
+			NAME SnippetLinesNotWide
+			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSnippetWidth.py
+				${PROJECT_SOURCE_DIR}/libs
+		)
+		SET_TESTS_PROPERTIES(SnippetLinesNotWide PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(SnippetLinesNotWide S)
 		# The checks themselves: a fixture of each form of declaration they read (CMakeModules/tests/fixtures)
 		ADD_TEST(
 			NAME ConventionChecksUnitTests
@@ -1286,7 +1294,7 @@ IF (GEM_BUILD_TESTS)
 		SET_TESTS_PROPERTIES(ConventionChecksUnitTests PROPERTIES LABELS "conventions" TIMEOUT 60)
 		GEM_TEST_SIZE(ConventionChecksUnitTests S)
 	ELSE()
-		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType and ConventionChecksUnitTests "
+		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType, SnippetLinesNotWide and ConventionChecksUnitTests "
 			"not registered: no Python 3 interpreter found")
 	ENDIF()
 

@@ -71,7 +71,8 @@ GEM_REGISTER_ARCHIVABLE(GLoadableParaboloid) // NOLINT
 //! [modules-individual-glue#2]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<GLoadableParaboloid>>();
+    return Gem::Geneva::individualManifest<
+        Gem::Geneva::Genome::GIndividualFactoryT<GLoadableParaboloid>>();
 }
 //! [modules-individual-glue#2]
 // clang-format on

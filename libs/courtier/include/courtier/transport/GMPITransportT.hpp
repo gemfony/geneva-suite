@@ -87,7 +87,7 @@ public:
      * @param environment The process's MPI environment; must not be null
      * @param config Reads serializationMode, clientPrefetchDepth (n), clientParallelEvaluations
      *        (m; between 1 and n, else the client is refused) and clientFirstContactLimit.
-     *        nHandlerThreads is the server's.
+     *        n_threads is the server's.
      * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
      */

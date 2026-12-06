@@ -596,6 +596,7 @@ public:
         on_peer_ = std::move(on_peer);
         accept_thread_.create_thread([this] { accept_context_.run(); });
         accepting_ = true;
+        n_starts_.fetch_add(1);
     }
 
     /**
@@ -718,6 +719,15 @@ public:
     [[nodiscard]] std::size_t nStops() const {
         return n_stops_.load();
     }
+    /** @brief @return How often start() has returned (a start that throws is not counted) */
+    [[nodiscard]] std::size_t nStarts() const {
+        return n_starts_.load();
+    }
+    /** @brief @return The executor start() was handed (the shell's session threads), until endWork() */
+    [[nodiscard]] boost::asio::any_io_executor sessionExecutor() {
+        const std::scoped_lock lock(mutex_);
+        return executor_;
+    }
     /** @brief @return How often announceEndWithoutStart() has been called */
     [[nodiscard]] std::size_t nAnnounced() const {
         return n_announced_.load();
@@ -747,6 +757,8 @@ private:
     bool accepting_ = false;                        ///< Between start() and stop()
     std::atomic<bool> work_ended_{false};           ///< endWork() has been called
     std::atomic<std::size_t> n_stops_{0};           ///< How often stop() has been called
+    /// How often start() has returned (sequentially consistent, as the counters beside it)
+    std::atomic<std::size_t> n_starts_{0};
     std::atomic<std::size_t> n_stop_bounds_hit_{0}; ///< How often stop() gave up waiting
     std::atomic<std::size_t> n_announced_{0}; ///< How often announceEndWithoutStart() was called
     /// The calls of on_peer posted and not returned, by connection id (stop() waits for them)

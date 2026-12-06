@@ -1039,7 +1039,7 @@ struct GMqttListener::GJoins {
 /**
  * Prepares the listener; nothing happens before start().
  *
- * @param name The owner's name, for the log and for the thread budget ("<name>:io")
+ * @param name The owner's name, for the log
  * @param options Broker, prefix, and the keep-alive of the server's ends
  * @param stop_grace How long the shell waits for the connections to end at the end of a run
  * @throws GException if the topic prefix cannot be used
@@ -1085,11 +1085,6 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     std::string why;
     work_guard_.emplace(io_context_.get_executor());
     try {
-        budget_ = Gem::Common::Concurrency::threadBudget().reserve(
-            name_ + ":io",
-            1,
-            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-        );
         threads_.create_thread([this] { io_context_.run(); });
         running_.store(true);
     }
@@ -1380,7 +1375,7 @@ void GMqttListener::letClientsGo_() {
 }
 
 /******************************************************************************/
-/** Stops the I/O context, joins its thread and gives back its reservation. */
+/** Stops the I/O context and joins its thread. */
 void GMqttListener::joinIo_() {
     if(not running_.exchange(false)) {
         return;
@@ -1388,7 +1383,6 @@ void GMqttListener::joinIo_() {
     work_guard_.reset();
     io_context_.stop();
     threads_.join_all();
-    budget_.release();
 }
 
 /******************************************************************************/

@@ -24,22 +24,22 @@ using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
 class GMyProblem : public Genome::GGenomeT<GMyProblem> {    // CRTP: pass yourself
 public:
-    static constexpr bool genome_only = true;                      // no data members beyond the genome
-    static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
-    GMyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
+    static constexpr bool genome_only = true;                    // no data beyond the genome
+    static constexpr std::string_view class_name = "MyProblem"; // its name, also its archive tag
+    GMyProblem() { buildGenome(); }                              // build the STRUCTURE in the ctor
 
 protected:
     std::vector<double> evaluate() override {
         auto const x = this->parameterValues<double>();            // read the (range-folded) values
         double sum = 0.;
         for(double const v : x) { sum += v * v; }
-        return {sum};                                              // one entry per criterion; minimized by default
+        return {sum};                                              // one entry per criterion
     }
 
 private:
     void buildGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(5, Genome::Bounds{-10., 10.}).init(1.0);      // STRUCTURE only -- no adaptor here
+        b.addDoubles(5, Genome::Bounds{-10., 10.}).init(1.0);     // STRUCTURE only, no adaptor here
         this->setGenome(b.build());
     }
 };
@@ -69,13 +69,13 @@ optional label). It does **not** attach adaptors.
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-builder] -->
 ```cpp
 Genome::GGenomeBuilder b;
-b.addDouble(Genome::Bounds{-1., 1.}).init(0.);               // one double in [-1, 1), starting at 0
-b.addDoubles(4, Genome::Bounds{-2., 2.});                    // ONE group of 4 doubles (shared adaptor later)
+b.addDouble(Genome::Bounds{-1., 1.}).init(0.);               // a double in [-1, 1), start 0
+b.addDoubles(4, Genome::Bounds{-2., 2.});                    // ONE group of 4 doubles
 b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups();   // 3 independent groups of 1
-b.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}}); // doubles WITHOUT bounds; the range is where a random start is drawn
-b.addInt32s(3, Genome::Bounds{0, 9});                        // int32s in [0, 9], both ends included
+b.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}}); // no bounds; start range
+b.addInt32s(3, Genome::Bounds{0, 9});                        // int32s in [0, 9]
 b.addBools(2).separateGroups();                              // booleans
-b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position");  // a label groups params for config-by-label
+b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position"); // a label for the config
 this->setGenome(b.build());
 ```
 
@@ -168,12 +168,12 @@ the problem of section 2's builder tour (`GBuilderTour`), which has int32 and bo
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-GBuilderTour const proto;                                         // a prototype: the structure of section 2
+GBuilderTour const proto;                                       // a prototype (section 2)
 auto cfg = OA::makeAdaptionConfig(proto);
-cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
-cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
-cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});      // Gauss; rest keeps defaults
+cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});  // integer Gaussian
+cfg.groupBool(0).flip({.adaption_probability = 1.});            // bit-flip
+cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by label
 ```
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
@@ -337,7 +337,7 @@ target types and **never modifies or generates any C++**:
 ```cmake
 GENEVA_DECLARE_MODULE(MyProblem
     MODE    both                       # load | compile | both
-    SOURCES GMyProblem.cpp              # the individual (class + its archive tag); into both targets
+    SOURCES GMyProblem.cpp             # the individual (class + its archive tag); into both targets
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 ```
 

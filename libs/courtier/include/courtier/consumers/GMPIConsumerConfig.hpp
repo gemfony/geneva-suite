@@ -72,7 +72,7 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
      * 0: as many as the hardware threads assigned to the process. The poll that receives for every
      * session runs on a thread of its own besides them.
      */
-    std::uint32_t n_handler_threads{2};
+    std::uint32_t n_threads{2};
     /**
      * Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
      * often; a rank not heard from for more than twice that long is lost, and the job is ended
@@ -109,7 +109,7 @@ struct MPIConsumerConfig : GNetworkedConsumerConfig {
             std::make_tuple(
                 setting(
                     "n_threads",
-                    &config_type::n_handler_threads,
+                    &config_type::n_threads,
                     "The number of threads the submitter's sessions run on (0: as many as the "
                     "hardware threads assigned to the process); one more thread polls for every "
                     "client"

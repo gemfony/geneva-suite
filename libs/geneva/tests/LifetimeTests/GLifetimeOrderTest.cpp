@@ -41,8 +41,8 @@
  * and for no shared object (__cxa_atexit() with a null handle), so that it runs after the
  * dynamic loader has ended the program's and every library's statics; std::atexit() in a program
  * would register it for the program, whose statics end first. The factory must have been destroyed,
- * and every thread a library reserved in the thread budget must have been returned, i.e. joined. A
- * failed check prints its reason and ends the process with the exit code 1.
+ * which joins its producer threads. A failed check prints its reason and ends the process with the
+ * exit code 1.
  */
 
 // Standard header files go here
@@ -53,7 +53,6 @@
 #include <print>
 
 // Geneva header files go here
-#include "common/concurrency/GThreadBudget.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
@@ -83,12 +82,7 @@ void checkTheEnd(void * /* unused */) {
         std::print(stderr, "FAIL: the random-number factory was not destroyed at the end\n");
         std::_Exit(1);
     }
-    if(const unsigned int reserved = Gem::Common::Concurrency::threadBudget().reserved();
-       reserved != 0) {
-        std::println(stderr, "FAIL: {} reserved threads were not returned at the end", reserved);
-        std::_Exit(1);
-    }
-    std::print("OK: the factory was finalized and destroyed, every reserved thread joined\n");
+    std::print("OK: the factory was finalized and destroyed\n");
 }
 
 // The hook runs before the initializers of the shared libraries, and so before a sanitizer runtime
@@ -161,7 +155,7 @@ int runTest(int argc, char **argv) {
         return 1;
     }
     const auto factory = Gem::Hap::randomFactory();
-    if(factory->finalized() || Gem::Common::Concurrency::threadBudget().reserved() == 0) {
+    if(factory->finalized()) {
         std::println(stderr, "FAIL: the factory's producers no longer run after the run");
         return 1;
     }

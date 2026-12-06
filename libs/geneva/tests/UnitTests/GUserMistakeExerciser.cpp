@@ -62,7 +62,7 @@ namespace Gem::Tests::UserMistakes {
 std::string g_mistake; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /******************************************************************************/
-/** The bowl of the quick start, f(x, y) = (x - 1)^2 + (y + 2)^2 in [-5, 5)^2, with the mistake */
+/** A bowl like the quick start's, f(x, y) = (x - 1)^2 + (y + 2)^2 in [-5, 5)^2, with the mistake */
 class GMistakenProblem final : public Genome::GGenomeT<GMistakenProblem> {
 public:
     using genome_only = void;
