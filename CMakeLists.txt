@@ -667,6 +667,11 @@ ADD_SUBDIRECTORY (libs/hap)
 ADD_SUBDIRECTORY (libs/courtier)
 ADD_SUBDIRECTORY (libs/geneva)
 
+# Once every target exists: a module whose target is gone leaves the build tree (a launcher would
+# still offer it by its file name)
+INCLUDE(GemRemoveStaleModules)
+CMAKE_LANGUAGE(DEFER CALL GEM_REMOVE_STALE_MODULES)
+
 # Geneva's headers are C++23, so every program that includes them is compiled as C++23 too: each
 # library carries the standard as a PUBLIC compile feature, which travels with its imported target
 # (Geneva::*) into a downstream project. The global CMAKE_CXX_STANDARD reaches only the targets of
@@ -889,6 +894,17 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
 	GEM_TEST_SIZE(BuildTypeCached S)
+
+	# Configure removes from the build tree the modules no target builds (GemRemoveStaleModules.cmake)
+	ADD_TEST(
+		NAME StaleModulesRemoved
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DWORK_DIR=${CMAKE_BINARY_DIR}/StaleModulesRemoved -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
+			-DGENERATOR=${CMAKE_GENERATOR} -DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckStaleModulesRemoved.cmake
+	)
+	SET_TESTS_PROPERTIES(StaleModulesRemoved PROPERTIES LABELS "conventions" TIMEOUT 120)
+	GEM_TEST_SIZE(StaleModulesRemoved S)
 
 	# Every translation unit below libs/geneva/, the individual modules and object libraries
 	# included, is compiled with hap's definition of the default random source
