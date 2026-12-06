@@ -8,7 +8,7 @@
  * example cuda-worker uses. No CUDA code is compiled at build time: the kernel
  * (kernels/benchmark_eval.cu via NVRTC) is loaded at run time from config/GGPUConsumer.json. The GPU
  * consumer is device-only (backend cuda); a CPU run uses the individual's own evaluate() via a CPU
- * consumer such as --consumer stc.
+ * consumer such as --consumer threads.
  */
 
 /********************************************************************************

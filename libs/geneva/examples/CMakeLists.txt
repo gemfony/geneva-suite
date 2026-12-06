@@ -115,7 +115,7 @@ ADD_SUBDIRECTORY( 07-without-goptimizer )
 #
 # The reference is generated (never hand-edited) by running a representative GOptimizer example with
 # --update_configs, which materializes GOptimizer.json, every registered optimization-algorithm
-# config and the standard individual config. The GEM_CONFIG_REFERENCE environment variable
+# config, the config of each consumer and the standard individual config. The GEM_CONFIG_REFERENCE environment variable
 # suppresses the header's creation timestamp, so the output is byte-stable and regenerating it
 # produces no spurious diff.
 #

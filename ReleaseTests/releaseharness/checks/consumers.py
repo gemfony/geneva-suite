@@ -2,14 +2,14 @@
 
 Runs a simple optimization under each consumer via the example simple-optimizer
 (GSimpleOptimizer). The consumer is selected with ``-c``:
-  stc   -> GStdThreadConsumerT (multithreaded; the local default)
-  beast -> GWebsocketConsumerT: a server and two clients on localhost, started
+  threads   -> GStdThreadConsumerT (multithreaded; the local default)
+  websocket -> GWebsocketConsumerT: a server and two clients on localhost, started
            by scripts/startLocalJobs.sh
   mqtt  -> GMqttConsumerT: the same, through a mosquitto broker the check starts
-There is no serial consumer any more (one consumer per process; stc is the
+There is no serial consumer any more (one consumer per process; threads is the
 local one), so there is no serial check either. The StdThread consumer's thread
 count is taken from the JSON config, not a CLI flag, so the threaded check
-simply runs the stc consumer to completion.
+simply runs the threads consumer to completion.
 
 The MPI consumer is exercised via the example mpi-consumer (GMPIConsumer), launched with
 ``mpirun`` (rank 0 = server/broker, ranks 1..n = clients) to completion.
@@ -35,7 +35,7 @@ _MPI = "./GMPIConsumer"
 
 
 def threaded(ctx: JobContext) -> list[CheckResult]:
-    """Run with the multithreaded StdThread consumer (stc) to completion."""
+    """Run with the multithreaded StdThread consumer (threads) to completion."""
     tier = Tier.SHORT
     if not ctx.job.spec.build_examples:
         return [ctx.skipped("consumer/threaded", tier, "examples not built")]
@@ -43,7 +43,7 @@ def threaded(ctx: JobContext) -> list[CheckResult]:
         return [ctx.skipped("consumer/threaded", tier, "skipped")]
     started = time.monotonic()
     res = ctx.exec_in_guest(
-        ["bash", "-lc", f"cd {GUEST_BUILD}/{_SIMPLE_DIR} && {_SIMPLE} -c stc"],
+        ["bash", "-lc", f"cd {GUEST_BUILD}/{_SIMPLE_DIR} && {_SIMPLE} -c threads"],
         workdir=GUEST_BUILD, timeout=900,
     )
     return [ctx.record("consumer/threaded", tier, res, started=started)]
@@ -93,10 +93,10 @@ def _server_and_clients(ctx: JobContext, check: str, consumer: str, port: int,
 
 
 def websocket(ctx: JobContext) -> CheckResult:
-    """A server and two clients of GWebsocketConsumerT (beast) on localhost run to the end."""
+    """A server and two clients of GWebsocketConsumerT (websocket) on localhost run to the end."""
     if not ctx.job.spec.build_examples:
         return ctx.skipped("consumer/websocket", Tier.SHORT, "examples not built")
-    return _server_and_clients(ctx, "consumer/websocket", "beast", 10517)
+    return _server_and_clients(ctx, "consumer/websocket", "websocket", 10517)
 
 
 # A broker of the check's own, configured as INSTALL describes ("The broker of the MQTT consumer"),

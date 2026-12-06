@@ -73,7 +73,7 @@ public:
      */
     explicit GStdThreadConsumerT(const config_type &config = {})
       : pool_(
-            "consumer:stc",
+            "consumer:threads",
             config.n_threads,
             Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         ) {

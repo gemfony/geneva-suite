@@ -374,7 +374,7 @@ int main(int argc, char **argv) {
 
     auto const pop_ptr = std::make_shared<OA::GEvolutionaryAlgorithm>();
 
-    // Both modes are local: build and register the ONE process-wide consumer, stc with one thread
+    // Both modes are local: build and register the ONE process-wide consumer, threads with one thread
     // (serial) or with nEvaluationThreads (multi-threaded).
     {
         GStdThreadConsumerConfig config;

@@ -2173,7 +2173,7 @@ TEST_CASE(
     // The full parse later, on the same command line, with the options registered since
     std::string consumer;
     int port = 0;
-    gpb.registerCLParameter<std::string>("consumer", consumer, "stc", "the consumer");
+    gpb.registerCLParameter<std::string>("consumer", consumer, "threads", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
         GCoutCapture const capture;

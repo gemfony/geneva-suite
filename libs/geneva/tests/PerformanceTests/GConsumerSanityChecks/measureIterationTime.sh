@@ -43,7 +43,7 @@
 #     label     a name for the variant measured (first field of the RESULT line)
 #     runs      how often each specification is measured
 #     spec      consumer:clients:seconds:milliseconds:duration[:population]
-#               e.g. beast:400:0:10:30 -- 400 websocket clients, evaluations of
+#               e.g. websocket:400:0:10:30 -- 400 websocket clients, evaluations of
 #               10 ms, measured for 30 s. The population defaults to
 #               2*clients+2, which gives every client two items per iteration,
 #               so the ideal iteration time is twice the evaluation time.

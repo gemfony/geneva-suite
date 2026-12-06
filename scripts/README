@@ -169,8 +169,8 @@ startLocalJobs.sh
    -- for testing networked execution without a cluster. Cleans up all child
    processes on exit.
    Usage: ./startLocalJobs.sh <program> <n_clients> <port>
-                              [consumer: beast|mqtt|mpi] [-- <extra args>...]
-   For beast (websocket, the default) it runs the program once as a server
+                              [consumer: websocket|mqtt|mpi] [-- <extra args>...]
+   For websocket (the default) it runs the program once as a server
    plus n_clients times as clients over local TCP. For mqtt it does the same,
    and the port is that of an MQTT broker the processes meet on, which the
    script does not start (INSTALL, "The broker of the MQTT consumer";
@@ -190,7 +190,7 @@ startClients.sh
    to an already-running server (e.g. started by startLocalJobs.sh or on another
    host). Cleans up the started clients on interrupt. Their output goes to
    ./output/output_client_<i>.
-   Usage: ./startClients.sh <program> <n_clients> <ip/hostname> <port> [consumer: beast]
+   Usage: ./startClients.sh <program> <n_clients> <ip/hostname> <port> [consumer: websocket]
    Exit status 1 when the call is wrong, else 0 once all clients have ended.
 
 Driving many hosts (cluster helpers)

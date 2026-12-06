@@ -66,7 +66,7 @@
 #include "GInProcessPeer.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
-#include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/transport/GPeerClientT.hpp"
 #include "courtier/transport/GPeerI.hpp"
@@ -351,7 +351,7 @@ public:
     /** @brief @param script What happens to the returns @param limits The user's time limits */
     GLossyNetwork(
         std::shared_ptr<GLossScript> script,
-        Gem::Courtier::GNetworkedTimeoutConfig const &limits
+        Gem::Courtier::GNetworkedConsumerConfig const &limits
     )
       : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
       , shell_(
@@ -362,7 +362,7 @@ public:
                 BIN
             )
         ) {
-        shell_->applyTimeoutConfig(limits);
+        shell_->applyNetworkedConfig(limits);
         shell_->startServer();
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(shell_);
         client_ = std::make_shared<Gem::Courtier::Consumers::GPeerClientT<Genome::GGenome>>(

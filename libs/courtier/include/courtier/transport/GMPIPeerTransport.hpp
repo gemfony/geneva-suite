@@ -310,7 +310,7 @@ private:
  * names it, and the sessions name it to their clients) a client rank that falls silent ends its
  * end as GPeerEnd::SILENT, and the shell's lease puts back what it held. Without one a client
  * that hangs is not noticed; its items come back only by a reclaim lease the user has set
- * (GNetworkedTimeoutConfig). A rank that dies ends the whole job.
+ * (GNetworkedConsumerConfig). A rank that dies ends the whole job.
  *
  * A submitter whose consumer is stopped without having been started has never greeted its clients,
  * which wait for that without a limit by default: announceEndWithoutStart() closes every client

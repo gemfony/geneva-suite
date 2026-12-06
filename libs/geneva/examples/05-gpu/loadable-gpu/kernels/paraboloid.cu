@@ -35,7 +35,7 @@
 // count and dimension, an opaque problem-constant blob (unused here), and writing one fitness per item.
 //
 // The math is the n-dimensional paraboloid f(x) = sum_i x_i^2 -- the SAME objective that
-// GGPUParaboloid::evaluate() computes on the CPU, so a CPU run (--consumer stc) and a GPU run
+// GGPUParaboloid::evaluate() computes on the CPU, so a CPU run (--consumer threads) and a GPU run
 // (--consumer gpu) produce the same fitness. It is deliberately standalone (no Geneva/std headers) so NVRTC
 // can compile it with no include path.
 

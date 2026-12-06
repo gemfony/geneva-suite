@@ -64,7 +64,7 @@ namespace Gem::Geneva::FunctionGPU {
  *    flatten() is overridden ONLY to sample it before delegating the actual flattening to the base.
  *
  * The kernel replicates the SAME math the CPU path runs (Gem::Geneva::Benchmarks::eval, via
- * GFunctionIndividual::evaluate()), so a GPU run and a CPU run (--consumer stc) agree -- which the demo's
+ * GFunctionIndividual::evaluate()), so a GPU run and a CPU run (--consumer threads) agree -- which the demo's
  * parity-check mode verifies. The scalar is double (the benchmark functions are defined in double), so
  * parity is near-exact (float rounding aside).
  */

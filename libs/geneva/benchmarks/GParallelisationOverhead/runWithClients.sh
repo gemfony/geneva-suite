@@ -37,7 +37,7 @@
 #
 #     binary       the GParallelisationOverhead (or GSubClientOverhead) executable
 #     workdir      a directory OUTSIDE the source tree
-#     consumer     the consumer to measure: a networked one such as beast (a
+#     consumer     the consumer to measure: a networked one such as websocket (a
 #                  server process and N client processes), mqtt (the same, meeting
 #                  on an MQTT broker, see BROKER_PORT), or mpi (one mpirun with
 #                  N + 1 ranks: rank 0 is the server, the others its clients; with

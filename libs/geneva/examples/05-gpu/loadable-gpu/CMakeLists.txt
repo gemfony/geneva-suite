@@ -78,7 +78,7 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 	--module $<TARGET_FILE:GGPUParaboloid>)
 
 # Device-free module-ABI smoke test: the generic optimizer dlopen()s the module through the real loader path
-# and optimizes the loaded individual on the CPU (--consumer stc uses the individual's own evaluate()). This
+# and optimizes the loaded individual on the CPU (--consumer threads uses the individual's own evaluate()). This
 # exercises the module load (BOTH contributions -- individual + marshaller -- and the single shared
 # serialization registry) without requiring a GPU; the on-device GPU run (--consumer gpu) needs a CUDA device
 # and is the test GLoadableGPU_GPU below.
@@ -97,7 +97,7 @@ CONFIGURE_FILE ( GGPUParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GGPUPar
 
 GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer stc
+	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer threads
 		-a "ea(adaption=GGPUParaboloidAdaption.json)")
 SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
 GEM_TEST_SIZE(GLoadableGPU_CPU S)

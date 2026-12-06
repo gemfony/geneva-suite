@@ -488,9 +488,9 @@ traffic.
    files are inputs. Load them only from trusted sources.
  - Whoever needs protection runs clients and server through a VPN or an ssh
    tunnel. The websocket server listens on every IPv4 interface by default;
-   --beast_listen_address 127.0.0.1 restricts it to the server's own host, which
-   is all a tunnel needs, and the address of one interface (a cluster's
-   internal network, say) restricts it to that interface.
+   --websocket_listen_address 127.0.0.1 restricts it to the server's own
+   host, which is all a tunnel needs, and the address of one interface (a
+   cluster's internal network, say) restricts it to that interface.
 
 
 Consuming Geneva from your own project

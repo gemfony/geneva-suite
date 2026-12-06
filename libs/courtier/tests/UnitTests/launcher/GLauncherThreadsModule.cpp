@@ -29,7 +29,7 @@
 
 /**
  * @file
- * The consumer module "stc" of the launcher tests, for their item type GSimpleContainer.
+ * The consumer module "threads" of the launcher tests, for their item type GSimpleContainer.
  */
 
 // Boost header files go here

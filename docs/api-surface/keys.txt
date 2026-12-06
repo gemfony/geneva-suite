@@ -5,8 +5,6 @@ GAntColonyOptimization.json: checkpoint.format enum BINARY|JSON
 GAntColonyOptimization.json: checkpoint.interval integer
 GAntColonyOptimization.json: checkpoint.overwrite bool
 GAntColonyOptimization.json: emit_termination_reason bool
-GAntColonyOptimization.json: late_return_cap_factor number
-GAntColonyOptimization.json: late_return_ttl integer
 GAntColonyOptimization.json: max_duration string
 GAntColonyOptimization.json: max_evaluations integer
 GAntColonyOptimization.json: max_iterations integer
@@ -32,8 +30,6 @@ GConjugateGradientDescent.json: error_definition number
 GConjugateGradientDescent.json: error_estimation enum NONE|DIAGONAL|FULL|MINOS
 GConjugateGradientDescent.json: finite_step number
 GConjugateGradientDescent.json: gradient_method enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
-GConjugateGradientDescent.json: late_return_cap_factor number
-GConjugateGradientDescent.json: late_return_ttl integer
 GConjugateGradientDescent.json: lbfgs_memory integer
 GConjugateGradientDescent.json: max_duration string
 GConjugateGradientDescent.json: max_evaluations integer
@@ -56,8 +52,6 @@ GEvolutionaryAlgorithm.json: checkpoint.format enum BINARY|JSON
 GEvolutionaryAlgorithm.json: checkpoint.interval integer
 GEvolutionaryAlgorithm.json: checkpoint.overwrite bool
 GEvolutionaryAlgorithm.json: emit_termination_reason bool
-GEvolutionaryAlgorithm.json: late_return_cap_factor number
-GEvolutionaryAlgorithm.json: late_return_ttl integer
 GEvolutionaryAlgorithm.json: learning_rate_c number
 GEvolutionaryAlgorithm.json: max_duration string
 GEvolutionaryAlgorithm.json: max_evaluations integer
@@ -96,8 +90,6 @@ GGeneralizedSimulatedAnnealing.json: checkpoint.interval integer
 GGeneralizedSimulatedAnnealing.json: checkpoint.overwrite bool
 GGeneralizedSimulatedAnnealing.json: cooling_timescale number
 GGeneralizedSimulatedAnnealing.json: emit_termination_reason bool
-GGeneralizedSimulatedAnnealing.json: late_return_cap_factor number
-GGeneralizedSimulatedAnnealing.json: late_return_ttl integer
 GGeneralizedSimulatedAnnealing.json: max_duration string
 GGeneralizedSimulatedAnnealing.json: max_evaluations integer
 GGeneralizedSimulatedAnnealing.json: max_iterations integer
@@ -114,6 +106,30 @@ GGeneralizedSimulatedAnnealing.json: reannealing_steps integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
 GGeneralizedSimulatedAnnealing.json: t0 number
 GGeneralizedSimulatedAnnealing.json: termination_file null
+GMPIConsumer.json: first_contact_limit string
+GMPIConsumer.json: give_up_window string
+GMPIConsumer.json: late_return_capacity_factor number
+GMPIConsumer.json: late_return_max_age integer
+GMPIConsumer.json: n_threads integer
+GMPIConsumer.json: parallel_evaluations integer
+GMPIConsumer.json: ping_interval string
+GMPIConsumer.json: prefetch_depth integer
+GMPIConsumer.json: reclaim_lease string
+GMPIConsumer.json: serialization_mode enum BINARY|JSON
+GMqttConsumer.json: first_contact_limit string
+GMqttConsumer.json: give_up_window string
+GMqttConsumer.json: late_return_capacity_factor number
+GMqttConsumer.json: late_return_max_age integer
+GMqttConsumer.json: mqtt_ip string
+GMqttConsumer.json: mqtt_port integer
+GMqttConsumer.json: mqtt_topic string
+GMqttConsumer.json: n_threads integer
+GMqttConsumer.json: parallel_evaluations integer
+GMqttConsumer.json: ping_interval string
+GMqttConsumer.json: prefetch_depth integer
+GMqttConsumer.json: reclaim_lease string
+GMqttConsumer.json: reconnect_limit string
+GMqttConsumer.json: serialization_mode enum BINARY|JSON
 GNelderMead.json: alpha number
 GNelderMead.json: checkpoint.base_name string
 GNelderMead.json: checkpoint.directory string
@@ -123,8 +139,6 @@ GNelderMead.json: checkpoint.overwrite bool
 GNelderMead.json: emit_termination_reason bool
 GNelderMead.json: gamma number
 GNelderMead.json: initial_edge number
-GNelderMead.json: late_return_cap_factor number
-GNelderMead.json: late_return_ttl integer
 GNelderMead.json: max_duration string
 GNelderMead.json: max_evaluations integer
 GNelderMead.json: max_failed_retries integer
@@ -141,8 +155,6 @@ GNelderMead.json: restart_threshold integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
 GNelderMead.json: termination_file null
-GNetworkedConsumer.json: give_up_window string
-GNetworkedConsumer.json: reclaim_lease string
 GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
 GOptimizer.json: copy_best_individuals_only bool
@@ -158,8 +170,6 @@ GParameterScan.json: checkpoint.format enum BINARY|JSON
 GParameterScan.json: checkpoint.interval integer
 GParameterScan.json: checkpoint.overwrite bool
 GParameterScan.json: emit_termination_reason bool
-GParameterScan.json: late_return_cap_factor number
-GParameterScan.json: late_return_ttl integer
 GParameterScan.json: max_duration string
 GParameterScan.json: max_evaluations integer
 GParameterScan.json: max_failed_retries integer
@@ -186,8 +196,6 @@ GSepCmaEvolutionStrategy.json: checkpoint.overwrite bool
 GSepCmaEvolutionStrategy.json: emit_termination_reason bool
 GSepCmaEvolutionStrategy.json: initial_sigma number
 GSepCmaEvolutionStrategy.json: lambda integer
-GSepCmaEvolutionStrategy.json: late_return_cap_factor number
-GSepCmaEvolutionStrategy.json: late_return_ttl integer
 GSepCmaEvolutionStrategy.json: max_duration string
 GSepCmaEvolutionStrategy.json: max_evaluations integer
 GSepCmaEvolutionStrategy.json: max_iterations integer
@@ -210,8 +218,6 @@ GSimulatedAnnealing.json: checkpoint.format enum BINARY|JSON
 GSimulatedAnnealing.json: checkpoint.interval integer
 GSimulatedAnnealing.json: checkpoint.overwrite bool
 GSimulatedAnnealing.json: emit_termination_reason bool
-GSimulatedAnnealing.json: late_return_cap_factor number
-GSimulatedAnnealing.json: late_return_ttl integer
 GSimulatedAnnealing.json: max_duration string
 GSimulatedAnnealing.json: max_evaluations integer
 GSimulatedAnnealing.json: max_iterations integer
@@ -236,8 +242,6 @@ GStandardPSO2011.json: checkpoint.format enum BINARY|JSON
 GStandardPSO2011.json: checkpoint.interval integer
 GStandardPSO2011.json: checkpoint.overwrite bool
 GStandardPSO2011.json: emit_termination_reason bool
-GStandardPSO2011.json: late_return_cap_factor number
-GStandardPSO2011.json: late_return_ttl integer
 GStandardPSO2011.json: max_duration string
 GStandardPSO2011.json: max_evaluations integer
 GStandardPSO2011.json: max_iterations integer
@@ -251,6 +255,7 @@ GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
 GStandardPSO2011.json: swarm_size integer
 GStandardPSO2011.json: termination_file null
+GStdThreadConsumer.json: n_threads integer
 GSwarmAlgorithm.json: c_global number
 GSwarmAlgorithm.json: c_neighborhood number
 GSwarmAlgorithm.json: c_personal number
@@ -261,8 +266,6 @@ GSwarmAlgorithm.json: checkpoint.format enum BINARY|JSON
 GSwarmAlgorithm.json: checkpoint.interval integer
 GSwarmAlgorithm.json: checkpoint.overwrite bool
 GSwarmAlgorithm.json: emit_termination_reason bool
-GSwarmAlgorithm.json: late_return_cap_factor number
-GSwarmAlgorithm.json: late_return_ttl integer
 GSwarmAlgorithm.json: max_duration string
 GSwarmAlgorithm.json: max_evaluations integer
 GSwarmAlgorithm.json: max_iterations integer
@@ -280,3 +283,18 @@ GSwarmAlgorithm.json: repulsion_threshold integer
 GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum LINEAR|CLASSIC
 GSwarmAlgorithm.json: velocity_range_percentage number
+GWebsocketConsumer.json: first_contact_limit string
+GWebsocketConsumer.json: give_up_window string
+GWebsocketConsumer.json: late_return_capacity_factor number
+GWebsocketConsumer.json: late_return_max_age integer
+GWebsocketConsumer.json: n_threads integer
+GWebsocketConsumer.json: parallel_evaluations integer
+GWebsocketConsumer.json: ping_interval string
+GWebsocketConsumer.json: prefetch_depth integer
+GWebsocketConsumer.json: reclaim_lease string
+GWebsocketConsumer.json: reconnect_limit string
+GWebsocketConsumer.json: serialization_mode enum BINARY|JSON
+GWebsocketConsumer.json: websocket_ip string
+GWebsocketConsumer.json: websocket_listen_address string
+GWebsocketConsumer.json: websocket_port integer
+GWebsocketConsumer.json: websocket_verbose_control_frames bool

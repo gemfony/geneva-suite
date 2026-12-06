@@ -44,31 +44,37 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CONSUMER_DEFAULT_PORT
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 
 namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
  * @brief The configuration of the websocket consumer GWebsocketConsumerT and of its client
- * GWebsocketClientT (mnemonic "beast").
+ * GWebsocketClientT (mnemonic "websocket").
  *
  * Server and client are built from the same struct; each member says which side reads it. A
  * plain aggregate, to be copied freely. It includes no network library, so a program can name the
- * consumer by its configuration without seeing the consumer's header. Its command-line options
- * (--beast_*) are its description, keys() (common/GSettings.hpp). The settings of an encrypted
- * connection (TLS) would join here and reach the transport through GWebsocketPeer::GOptions; there
- * are none yet.
+ * consumer by its configuration without seeing the consumer's header. Its description, keys()
+ * (common/GSettings.hpp), gives the keys of its configuration file (CONFIG_FILE) and its
+ * command-line options, which have the same names: the settings of the transport alone carry the
+ * prefix websocket_, those the consumers share (threads, keep-alive, a client's prefetch, ...)
+ * and those of every networked consumer (GNetworkedConsumerConfig, the base) carry none. The
+ * settings of an encrypted connection (TLS) would join here and reach the transport through
+ * GWebsocketPeer::GOptions; there are none yet.
  */
-struct GWebsocketConsumerConfig {
+struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
-    static constexpr std::string_view MNEMONIC = "beast";
+    static constexpr std::string_view MNEMONIC = "websocket";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GWebsocketConsumer.json";
 
     /// Client: the name or address of the server
     std::string ip = "localhost";
     /**
      * Server: the port to listen on (0: a free port, see port()). Client: the server's port.
-     * The command line's default is CONSUMER_DEFAULT_PORT instead: there server and client are
-     * two processes and have to agree on a port without being told
+     * The default of the file and of the command line is CONSUMER_DEFAULT_PORT instead: there
+     * server and client are two processes and have to agree on a port without being told
      */
     unsigned short port = 0;
     /**
@@ -115,86 +121,84 @@ struct GWebsocketConsumerConfig {
      * for as long as it runs)
      */
     Gem::Common::GHmsDuration client_reconnect_limit{CLIENT_RECONNECT_LIMIT};
-    // NOLINTEND(readability-identifier-naming)
 
     /**
-     * @brief The command-line options, in the order of the help text. Their defaults are the
-     * members', the port excepted: on the command line server and client are two processes, which
-     * meet on CONSUMER_DEFAULT_PORT.
+     * @brief The keys of the file and the command-line options, in the order of the help text.
+     * Their defaults are the members', the port excepted: in a file and on the command line server
+     * and client are two processes, which meet on CONSUMER_DEFAULT_PORT.
      * @return The description (common/GSettings.hpp)
      */
     static auto keys() {
         using Gem::Common::setting;
         using config_type = GWebsocketConsumerConfig;
-        return std::make_tuple(
-            setting("beast_ip", &config_type::ip, "[beast] The name or ip of the server"),
-            setting("beast_port", &config_type::port, "[beast] The port of the server")
-                .commandLineDefault(CONSUMER_DEFAULT_PORT),
-            setting(
-                "beast_listen_address",
-                &config_type::listen_address,
-                "[beast] The IP address the server listens on, IPv4 or IPv6, not a host name "
-                "(0.0.0.0: every IPv4 interface; \"::\": every IPv6 interface; 127.0.0.1: this "
-                "host only, for clients that come through an ssh tunnel)"
+        return std::tuple_cat(
+            std::make_tuple(
+                setting("websocket_ip", &config_type::ip, "The name or ip of the server"),
+                setting("websocket_port", &config_type::port, "The port of the server")
+                    .commandLineDefault(CONSUMER_DEFAULT_PORT),
+                setting(
+                    "websocket_listen_address",
+                    &config_type::listen_address,
+                    "The IP address the server listens on, IPv4 or IPv6, not a host name (0.0.0.0: "
+                    "every IPv4 interface; \"::\": every IPv6 interface; 127.0.0.1: this host "
+                    "only, "
+                    "for clients that come through an ssh tunnel)"
+                ),
+                setting(
+                    "serialization_mode",
+                    &config_type::serialization_mode,
+                    "The serialization of the items"
+                ),
+                setting(
+                    "n_threads",
+                    &config_type::n_threads,
+                    "The number of io threads of the server, and of the threads its sessions run "
+                    "on (0: as many as the hardware threads assigned to the process)"
+                ),
+                setting(
+                    "ping_interval",
+                    &config_type::ping_interval,
+                    "0: off. Keep-alive, for server and client: the silence after which a ping is "
+                    "sent; the connection is closed after twice that time without any inbound "
+                    "data. "
+                    "The server names its value to its clients; on a client the value holds until "
+                    "its server has named its own in the HELLO"
+                ),
+                setting(
+                    "websocket_verbose_control_frames",
+                    &config_type::verbose_control_frames,
+                    "Announce ping/pong/close frames"
+                )
+                    .hidden(),
+                setting(
+                    "prefetch_depth",
+                    &config_type::client_prefetch_depth,
+                    "n: how many work items a client holds at once -- the one(s) being evaluated "
+                    "and those fetched ahead, so that the transfer of the next item overlaps the "
+                    "evaluation of the current one (how many it evaluates at once: "
+                    "--parallel_evaluations)"
+                ),
+                setting(
+                    "parallel_evaluations",
+                    &config_type::client_parallel_evaluations,
+                    "m: how many of the items a client holds (--prefetch_depth) it evaluates at "
+                    "the "
+                    "same time; from 1 to the prefetch depth"
+                ),
+                setting(
+                    "first_contact_limit",
+                    &config_type::client_first_contact_limit,
+                    "0: for as long as it runs. How long a client tries to reach its server before "
+                    "it gives up"
+                ),
+                setting(
+                    "reconnect_limit",
+                    &config_type::client_reconnect_limit,
+                    "0: for as long as it runs. How long a client that has lost its connection "
+                    "tries to reach its server again"
+                )
             ),
-            setting(
-                "beast_serialization_mode",
-                &config_type::serialization_mode,
-                "[beast] The serialization of the items"
-            )
-                .hidden(),
-            setting(
-                "beast_n_listener_threads",
-                &config_type::n_threads,
-                "[beast] The number of io threads of the server, and of the threads its "
-                "sessions run on (0 == as many as the hardware threads assigned to the process)"
-            )
-                .hidden(),
-            setting(
-                "beast_ping_interval",
-                &config_type::ping_interval,
-                "[beast] Keep-alive, for server and client: the silence after which "
-                "a ping is sent; the connection is closed after twice that time without any "
-                "inbound data (0 == off). The server names its value to its clients; on a "
-                "client the value holds until its server has named its own in the HELLO"
-            )
-                .hidden(),
-            setting(
-                "beast_verbose_control_frames",
-                &config_type::verbose_control_frames,
-                "[beast] Announce ping/pong/close frames"
-            )
-                .hidden(),
-            setting(
-                "beast_prefetch_depth",
-                &config_type::client_prefetch_depth,
-                "[beast] n: how many work items a client holds at once -- the one(s) being "
-                "evaluated and those fetched ahead, so that the transfer of the next item "
-                "overlaps the evaluation of the current one (how many it evaluates at once: "
-                "--beast_parallel_evaluations)"
-            )
-                .hidden(),
-            setting(
-                "beast_parallel_evaluations",
-                &config_type::client_parallel_evaluations,
-                "[beast] m: how many of the items a client holds (--beast_prefetch_depth) it "
-                "evaluates at the same time; from 1 to the prefetch depth"
-            )
-                .hidden(),
-            setting(
-                "beast_first_contact_limit",
-                &config_type::client_first_contact_limit,
-                "[beast] How long a client tries to reach its server before it gives up "
-                "(0 == for as long as it runs)"
-            )
-                .hidden(),
-            setting(
-                "beast_reconnect_limit",
-                &config_type::client_reconnect_limit,
-                "[beast] How long a client that has lost its connection tries to reach its "
-                "server again (0 == for as long as it runs)"
-            )
-                .hidden()
+            GNetworkedConsumerConfig::keys()
         );
     }
 };

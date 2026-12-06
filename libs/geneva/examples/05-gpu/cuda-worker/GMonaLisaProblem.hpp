@@ -55,7 +55,7 @@
  *
  * These pure host functions back the individual's evaluate() (CPU); the runtime CUDA kernel
  * (kernels/monalisa_eval.cu) takes the SAME steps in the same order, so a CPU run (via a CPU
- * consumer such as --consumer stc) and a GPU run stay comparable and the GPU can be cross-checked
+ * consumer such as --consumer threads) and a GPU run stay comparable and the GPU can be cross-checked
  * against the CPU:
  *
  *  1. Per triangle once: its circumcircle in pixels (centre, squared radius) and its three corners

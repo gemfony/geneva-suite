@@ -57,7 +57,7 @@ namespace Gem::Courtier::GPU {
  * A unified, device-model-agnostic GPU consumer (part of the Courtier consumer family).
  *
  * It is an ordinary courtier LOCAL consumer (it derives from the same Gem::Courtier::GBaseConsumerT
- * that every other consumer -- serial, multi-threaded, beast, mpi -- derives from), so it plugs
+ * that every other consumer -- serial, multi-threaded, websocket, mpi -- derives from), so it plugs
  * into the existing span+policy submission path unchanged. It is mnemonic-selectable like every other
  * consumer (`--consumer gpu`): a program contributes its device marshaller into the marshaller
  * store (Gem::Courtier::GPU::marshallerProviderStore(); a user such as Geneva does so through its
@@ -70,7 +70,7 @@ namespace Gem::Courtier::GPU {
  * Two things are configurable:
  *   - the device-programming model (CUDA) -- chosen at run time from the config file, served by a
  *     swappable GGPUDeviceBackendIT; the GPU consumer is DEVICE-ONLY (a CPU run uses a CPU consumer
- *     such as --consumer stc, which runs the work item's own process());
+ *     such as --consumer threads, which runs the work item's own process());
  *   - the kernel code -- a path in the config file, runtime-compiled (NVRTC) or loaded as a prebuilt
  *     module.
  * The problem-specific marshalling (how a batch of items becomes flat device buffers and how
@@ -345,7 +345,7 @@ private:
      * @brief Lazily builds the backend and acquires the kernel, unless the caller supplied a
      * backend at construction. Runs on the device thread. The GPU consumer is device-only, so a
      * configured backend that was not compiled into this build is a hard error (there is no CPU
-     * fallback -- a CPU run uses a CPU consumer such as --consumer stc).
+     * fallback -- a CPU run uses a CPU consumer such as --consumer threads).
      */
     void ensureBackend_() {
         if(backend_) {
@@ -359,7 +359,7 @@ private:
                 << "' backend was not compiled into this build (its"
                 << " toolkit was not found at configure time)." << '\n'
                 << "The GPU consumer is device-only; to run on the CPU use a CPU consumer instead"
-                << " (e.g. --consumer stc), which runs the work item's own process()." << '\n'
+                << " (e.g. --consumer threads), which runs the work item's own process()." << '\n'
             );
         }
         backend_ = makeBackend<scalar_type>(kind);

@@ -45,12 +45,12 @@ Optimization options:
   -a [ --optimization_algorithms ] arg  The algorithms -- these algorithms have been registered:
                                           ea:  Evolutionary Algorithm
 
-Consumer options (available consumers: net, stc):
+Consumer options (available consumers: net, threads):
   --client                              Run as a client
   --record_dir arg (=./records)         The directory
 
 Further consumer options:
-  --n_worker_threads arg (=0)           The number of threads
+  --n_threads arg (=0)           The number of threads
 """
 
 NET_RUN = """Usage: geneva-optimize [options]
@@ -60,7 +60,7 @@ Optimization options:
   -a [ --optimization_algorithms ] arg  The algorithms -- these algorithms have been registered:
                                           ea:  Evolutionary Algorithm
 
-Consumer options (available consumers: net, stc):
+Consumer options (available consumers: net, threads):
   --client                              Run as a client
   --record_dir arg (=./records)         The directory
   --net_ip arg (=localhost)             [net] The name or ip of the server
@@ -81,7 +81,7 @@ class ConsumerOptions(unittest.TestCase):
 
         def fake_run(cmd, cwd, env=None):
             if "--help" in cmd:
-                return "Consumer options (available consumers: net, stc):\n"
+                return "Consumer options (available consumers: net, threads):\n"
             return NET_RUN if cmd[1:3] == ["-c", "net"] else DEFAULT_RUN
         ApiSurface.run = fake_run
 
@@ -90,11 +90,11 @@ class ConsumerOptions(unittest.TestCase):
 
     def test_visible_and_further_options_of_each_consumer_are_listed(self) -> None:
         _, opts, built = ApiSurface.consumer_lists("geneva-optimize", pathlib.Path("."))
-        self.assertEqual(built, ["net", "stc"])
+        self.assertEqual(built, ["net", "threads"])
         self.assertIn("Consumer options [net]: --net_ip value", opts)
         self.assertIn("Consumer options [net]: --net_port value", opts)
         self.assertIn("Consumer options [net]: --net_ping_interval value", opts)
-        self.assertIn("Consumer options [stc]: --n_worker_threads value", opts)
+        self.assertIn("Consumer options [threads]: --n_threads value", opts)
 
     def test_common_options_are_listed_once_under_the_common_title(self) -> None:
         _, opts, _ = ApiSurface.consumer_lists("geneva-optimize", pathlib.Path("."))

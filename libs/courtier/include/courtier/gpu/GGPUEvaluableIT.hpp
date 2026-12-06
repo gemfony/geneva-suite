@@ -48,7 +48,7 @@ namespace Gem::Courtier::GPU {
  * The GPU consumer owns the device plumbing; the problem owns how a batch of items becomes flat device
  * buffers and how device results are written back. The GPU consumer is DEVICE-ONLY: it never evaluates
  * on the host -- a CPU run uses the work item's own process() through a CPU consumer (e.g.
- * --consumer stc), not this marshaller.
+ * --consumer threads), not this marshaller.
  *
  * ABI: parameters are row-major, one row of `dim` scalar_type per item (params[i*dim + j] = parameter
  * j of item i); the kernel writes one result scalar_type per item. problemConstants() is an opaque

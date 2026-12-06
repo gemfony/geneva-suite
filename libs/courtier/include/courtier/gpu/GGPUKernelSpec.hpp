@@ -48,7 +48,7 @@ namespace Gem::Courtier::GPU {
  *
  * Which device-programming-model backend evaluates a batch. The GPU consumer is DEVICE-ONLY: the only
  * backend is CUDA, compiled in when its toolkit was found at configure time. There is no CPU backend
- * -- a CPU run uses the work item's own process() through a CPU consumer (e.g. --consumer stc).
+ * -- a CPU run uses the work item's own process() through a CPU consumer (e.g. --consumer threads).
  *
  * This enum is the extension point for new device backends: add a kind here, then teach
  * its name table (gem_enum_names() below, which the configuration key "backend" reads) about it and add a branch in the GGPUBackendFactory (guarded by

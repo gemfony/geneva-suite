@@ -103,9 +103,9 @@ enum class Misbehave {
 template <typename victim_pred_type>
 void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pred_type victim) {
     GSimNetConsumer consumer;
-    Courtier::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedConsumerConfig limits;
     limits.reclaim_lease = {30ms}; // reclaim an abandoned item quickly
-    consumer.applyTimeoutConfig(limits);
+    consumer.applyNetworkedConfig(limits);
 
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
@@ -230,9 +230,9 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
     const std::vector<std::size_t> &victims
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
-    Courtier::GNetworkedTimeoutConfig limits;
+    Courtier::GNetworkedConsumerConfig limits;
     limits.give_up_window = {300ms};
-    consumer.applyTimeoutConfig(limits);
+    consumer.applyNetworkedConfig(limits);
     std::vector<batch_item_ptr> slow(victims.size());
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
@@ -789,7 +789,7 @@ TEST_CASE(
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_defaults.json");
         std::filesystem::remove(path);
         // absent -> written with defaults, then read back
-        const auto cfg = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
+        const auto cfg = Gem::Common::readSettings<Courtier::GNetworkedConsumerConfig>(path);
         CHECK(cfg.reclaim_lease.value == 0ms);
         CHECK(cfg.give_up_window.value == 0ms);
         std::filesystem::remove(path);
@@ -801,30 +801,38 @@ TEST_CASE(
         // absent -> writes THESE values, reads them back
         (void)Gem::Common::readSettings(
             path,
-            Courtier::GNetworkedTimeoutConfig{
+            Courtier::GNetworkedConsumerConfig{
                 .reclaim_lease = {1234ms},
                 .give_up_window = {54'321ms}
             }
         );
         // file now present -> reads the written values into a fresh struct
-        const auto r = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
+        const auto r = Gem::Common::readSettings<Courtier::GNetworkedConsumerConfig>(path);
         CHECK(r.reclaim_lease.value == 1234ms);
         CHECK(r.give_up_window.value == 54'321ms);
         std::filesystem::remove(path);
     }
 
     SECTION("the file has the keys and the defaults it had before the description") {
-        // The keys a user writes are a format contract (CODING-STYLE 4.4): the file of
-        // docs/config-reference/config/GNetworkedConsumer.json, key for key, default for default
+        // The keys a user writes are a format contract (CODING-STYLE 4.4): the keys every
+        // networked consumer's file holds (docs/config-reference/config/GWebsocketConsumer.json)
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
         std::filesystem::remove(path);
-        (void)Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
+        (void)Gem::Common::readSettings<Courtier::GNetworkedConsumerConfig>(path);
         const auto doc = Gem::Common::parseJsonFile(path).as_object();
         std::vector<std::string> keys;
         for(const auto &entry : doc) {
             keys.emplace_back(entry.key());
         }
-        CHECK(keys == std::vector<std::string>{"header", "reclaim_lease", "give_up_window"});
+        CHECK(
+            keys == std::vector<std::string>{
+                        "header",
+                        "reclaim_lease",
+                        "give_up_window",
+                        "late_return_max_age",
+                        "late_return_capacity_factor"
+                    }
+        );
         CHECK(doc.at("reclaim_lease").at("default").as_string() == "00:00:00");
         CHECK(doc.at("give_up_window").at("default").as_string() == "00:00:00");
         std::filesystem::remove(path);
@@ -835,7 +843,7 @@ TEST_CASE(
         std::filesystem::remove(path);
         std::ofstream(path) << R"({ "give_up_window": { "value": "-0.1" } })";
         CHECK_THROWS_WITH(
-            Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path),
+            Gem::Common::readSettings<Courtier::GNetworkedConsumerConfig>(path),
             ContainsSubstring("give_up_window")
         );
         std::filesystem::remove(path);
@@ -843,12 +851,21 @@ TEST_CASE(
 
     SECTION("a negative value is refused, naming its key") {
         GSimNetConsumer consumer;
-        Courtier::GNetworkedTimeoutConfig lease;
+        Courtier::GNetworkedConsumerConfig lease;
         lease.reclaim_lease = {-1ms};
-        CHECK_THROWS_WITH(consumer.applyTimeoutConfig(lease), ContainsSubstring("reclaim_lease"));
-        Courtier::GNetworkedTimeoutConfig window;
+        CHECK_THROWS_WITH(consumer.applyNetworkedConfig(lease), ContainsSubstring("reclaim_lease"));
+        Courtier::GNetworkedConsumerConfig window;
         window.give_up_window = {-5ms};
-        CHECK_THROWS_WITH(consumer.applyTimeoutConfig(window), ContainsSubstring("give_up_window"));
+        CHECK_THROWS_WITH(
+            consumer.applyNetworkedConfig(window),
+            ContainsSubstring("give_up_window")
+        );
+        Courtier::GNetworkedConsumerConfig capacity;
+        capacity.late_return_capacity_factor = -0.5;
+        CHECK_THROWS_WITH(
+            consumer.applyNetworkedConfig(capacity),
+            ContainsSubstring("late_return_capacity_factor")
+        );
     }
 }
 

@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
 
     // Every evaluation starts the external evaluator program as a process of its own: on the local
     // thread pool at most four of them run at once. A choice made here loses against the command
-    // line, option by option: --n_worker_threads sets the threads, --consumer another consumer.
+    // line, option by option: --n_threads sets the threads, --consumer another consumer.
     launcher.setConsumer(Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 4});
 
     auto const produce = [&geneva] {

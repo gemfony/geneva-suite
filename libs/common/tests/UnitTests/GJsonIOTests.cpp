@@ -211,8 +211,8 @@ Json::value sampleConfig() {
     return Json::parse(R"({
         "consumer": {
             "comment": ["The consumer to use"],
-            "default": "stc",
-            "value": "stc"
+            "default": "threads",
+            "value": "threads"
         },
         "algo_config_files": {
             "comment": ["One per entry"],
@@ -248,8 +248,8 @@ TEST_CASE(
     applyConfigOverrides(cfg, Json::parse(R"({ "consumer": "gpu" })"));
 
     auto const &node = cfg.get_object().at("consumer").get_object();
-    CHECK(node.at("value").as_string() == "gpu");   // the override wins
-    CHECK(node.at("default").as_string() == "stc"); // the code-owned default is untouched
+    CHECK(node.at("value").as_string() == "gpu");       // the override wins
+    CHECK(node.at("default").as_string() == "threads"); // the code-owned default is untouched
     CHECK(node.at("comment") == Json::array{"The consumer to use"});
 }
 

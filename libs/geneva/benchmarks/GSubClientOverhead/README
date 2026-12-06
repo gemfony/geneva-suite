@@ -36,8 +36,8 @@ iterations.
   mpirun -np <1 + C x n> ./GSubClientOverhead -c mpi --group n
       MPI between server and clients: rank 0 is the server, then come the C
       groups, each a client (the lead) and its n - 1 sub-clients
-  ./GSubClientOverhead -c beast, and per client
-  mpirun -np n ./GSubClientOverhead -c beast --client --group n
+  ./GSubClientOverhead -c websocket, and per client
+  mpirun -np n ./GSubClientOverhead -c websocket --client --group n
       websockets: every client is an MPI job of its own, whose rank 0 is the
       client and lead
 A group of one is started without --group and without a cascade: with mpi one

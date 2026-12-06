@@ -48,7 +48,7 @@
  * (Genome::GGenome) and the loaded factory. Load and run with:
  *
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer gpu     (evaluate on the device)
- *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer stc     (CPU cross-check via evaluate())
+ *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads     (CPU cross-check via evaluate())
  *
  * The evaluation runs on the GPU via the unified courtier GPU consumer (Gem::Courtier::GPU::GGPUConsumerT):
  * a whole generation is flattened and scored in ONE bulk kernel launch (runtime-compiled with NVRTC;

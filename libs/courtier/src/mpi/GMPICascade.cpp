@@ -454,7 +454,7 @@ void GMPICascade::requireRole(ProcessRole consumer_role) {
         config_.layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS
             ? "Start the job with --consumer mpi."
             : "Start every lead with --client and a networked consumer (for example --consumer "
-              "beast), and the job without the MPI consumer.";
+              "websocket), and the job without the MPI consumer.";
     throw Gem::Common::GException(
         Gem::Common::GErrorStreamer()
         << "Base rank " << base_rank_ << " of a cascade laid out "

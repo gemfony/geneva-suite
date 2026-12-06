@@ -68,6 +68,7 @@
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
+#include "common/GJsonIO.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -77,6 +78,8 @@
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GLauncherT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/consumers/GMPIConsumerConfig.hpp"
+#include "courtier/consumers/GMqttConsumerConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerProviderT.hpp"
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
@@ -214,9 +217,12 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
         CHECK(help.contains("--client"));
         CHECK(help.contains("--module"));
         CHECK(help.contains("--tolerance"));
-        CHECK(help.contains("available consumers: needy, stc"));
-        // A hidden consumer option is listed by --show_all only
-        CHECK(help.contains("--n_worker_threads") == (flag == "--show_all"));
+        CHECK(help.contains("available consumers: needy, threads"));
+        // Of the consumers only the chosen one's options are listed, and the text says how to see
+        // another one's: the consumers share option names
+        CHECK(help.contains("--n_threads"));
+        CHECK_FALSE(help.contains("--needy_threads"));
+        CHECK(help.contains("--consumer <name> --help"));
     }
 }
 
@@ -252,7 +258,14 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
     SECTION("an unknown consumer") {
         const std::string msg = run({"--consumer", "nosuch"});
         CHECK(msg.contains("libgem_launcher_test_nosuch.so does not exist"));
-        CHECK(msg.contains("available: needy, stc"));
+        CHECK(msg.contains("available: needy, threads"));
+    }
+    SECTION("a consumer under its former name, refused with the new one") {
+        CHECK(
+            run({"--consumer", "stc"}).contains("The consumer \"stc\" is called \"threads\" now.")
+        );
+        CHECK(run({"--consumer", "beast"})
+                  .contains("The consumer \"beast\" is called \"websocket\" now."));
     }
     SECTION("a module that cannot be loaded") {
         const std::string msg = run({"--module", "/nonexistent/libnothing.so"});
@@ -265,13 +278,13 @@ TEST_CASE("Launcher: refusals", "[launcher]") {
     }
     SECTION("--client for a consumer without clients") {
         const std::string msg = run({"--client"});
-        CHECK(msg.contains("the consumer \"stc\" has no clients"));
+        CHECK(msg.contains("the consumer \"threads\" has no clients"));
     }
     SECTION("--wait_for_clients for a consumer without clients") {
         const std::string msg = run({"--wait_for_clients", "2"});
-        CHECK(
-            msg.contains("--wait_for_clients was given, but the consumer \"stc\" has no clients")
-        );
+        CHECK(msg.contains(
+            "--wait_for_clients was given, but the consumer \"threads\" has no clients"
+        ));
     }
     SECTION("a consumer that misses a prerequisite") {
         needySupplied() = false;
@@ -304,20 +317,32 @@ TEST_CASE("Launcher: a choice in main() against options given explicitly", "[lau
     config = run({"--needy_threads", "2"}, true);
     CHECK(config.n_threads == 2);
     CHECK(config.label == "main");
-    // --consumer wins over the consumer chosen in main(): stc, so needy is not built
+    // --consumer wins over the consumer chosen in main(): threads, so needy is not built
     lastNeedyConfig().reset();
     {
-        GCommandLine cl({"--consumer", "stc"});
+        GCommandLine cl({"--consumer", "threads"});
         launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
         launcher.setConsumer(GNeedyConsumerConfig{});
         CHECK(launcher.run({.produce = [] { return submitEight() == 8 ? 0 : 1; }}) == 0);
         CHECK_FALSE(lastNeedyConfig().has_value());
     }
-    // Without a choice in main() the command line's values hold, its defaults included
+    // Without a choice in main() the consumer's configuration file holds (written with the
+    // defaults if it is absent), and an option given explicitly wins over it
+    std::filesystem::remove(Gem::Courtier::Tests::GNeedyConsumerConfig::CONFIG_FILE);
     config = run({"--consumer", "needy", "--needy_label", "cl"}, false);
     CHECK(config.n_threads == 1);
     CHECK(config.label == "cl");
+    CHECK(std::filesystem::exists(Gem::Courtier::Tests::GNeedyConsumerConfig::CONFIG_FILE));
+    std::filesystem::remove(Gem::Courtier::Tests::GNeedyConsumerConfig::CONFIG_FILE);
+    Gem::Common::writeSettings(
+        std::filesystem::path(Gem::Courtier::Tests::GNeedyConsumerConfig::CONFIG_FILE),
+        GNeedyConsumerConfig{.n_threads = 5, .label = "file"}
+    );
+    config = run({"--consumer", "needy", "--needy_label", "cl"}, false);
+    CHECK(config.n_threads == 5);
+    CHECK(config.label == "cl");
+    std::filesystem::remove(Gem::Courtier::Tests::GNeedyConsumerConfig::CONFIG_FILE);
 }
 
 TEST_CASE("Launcher: prepare() may end the program before anything runs", "[launcher]") {
@@ -524,10 +549,10 @@ TEST_CASE("Without a launcher: consumer and client from the modules", "[launcher
     SECTION("refusals") {
         CHECK(refusalOf([] {
                   (void)Gem::Courtier::buildConsumerClient<GSimpleContainer>(
-                      Gem::Courtier::ConsumerSpec{.mnemonic = "stc"},
+                      Gem::Courtier::ConsumerSpec{.mnemonic = "threads"},
                       testModules()
                   );
-              }).contains("The consumer \"stc\" does not provide a client"));
+              }).contains("The consumer \"threads\" does not provide a client"));
         CHECK(refusalOf([] {
                   (void)Gem::Courtier::consumerProvider<GSimpleContainer>("nosuch", testModules());
               }).contains("libgem_launcher_test_nosuch.so does not exist"));
@@ -639,7 +664,17 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
     CHECK(processed == 8);
     CHECK_FALSE(lastNeedyConfig().has_value()); // the default consumer, not the one asked for
     CHECK(std::filesystem::exists(Gem::Courtier::LAUNCHER_CONFIG_FILE));
-    CHECK(std::filesystem::exists(Gem::Courtier::NETWORKED_CONSUMER_CONFIG_FILE));
+    // One file per consumer: courtier's, whether their modules are built or not, and the loaded
+    // module's
+    for(const std::string_view file :
+        {Gem::Courtier::GStdThreadConsumerConfig::CONFIG_FILE,
+         Gem::Courtier::GWebsocketConsumerConfig::CONFIG_FILE,
+         Gem::Courtier::GMqttConsumerConfig::CONFIG_FILE,
+         Gem::Courtier::Consumers::MPIConsumerConfig::CONFIG_FILE,
+         GNeedyConsumerConfig::CONFIG_FILE}) {
+        INFO(file);
+        CHECK(std::filesystem::exists(file));
+    }
 }
 
 /******************************************************************************/
@@ -680,11 +715,9 @@ using GStdThreadConfig = Gem::Courtier::GStdThreadConsumerConfig;
 
 TEST_CASE("The io thread option of the websocket consumer takes effect", "[launcher][options]") {
     GWebsocketProvider provider;
+    CHECK(parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "7"}).n_threads == 7);
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_n_listener_threads", "7"}).n_threads == 7
-    );
-    CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_n_listener_threads", "0"}).n_threads == 0
+        parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "0"}).n_threads == 0
     ); // hardware
     // Without the option the documented default applies, not the number of hardware threads.
     CHECK(
@@ -714,7 +747,7 @@ TEST_CASE(
         return out;
     };
     help = squeeze(help);
-    CHECK(help.contains("--beast_serialization_mode"));
+    CHECK(help.contains("--serialization_mode"));
     CHECK(help.contains("(one of BINARY or JSON)")); // the names, from the enum's table
     for(const std::string_view stale : {"TEXTMODE", "XMLMODE", "BINARYMODE (", "GEM_JSONMODE"}) {
         INFO(stale);
@@ -725,16 +758,16 @@ TEST_CASE(
         CHECK(
             parsedConfig<GWebsocketConfig>(
                 provider,
-                {"--beast_serialization_mode", std::to_string(std::to_underlying(mode))}
+                {"--serialization_mode", std::to_string(std::to_underlying(mode))}
             )
                 .serialization_mode == mode
         );
     }
     CHECK_THROWS(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_serialization_mode", "0"})
+        parsedConfig<GWebsocketConfig>(provider, {"--serialization_mode", "0"})
     ); // 0 is no serialization mode
     CHECK_THROWS(
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_serialization_mode", "2"})
+        parsedConfig<GWebsocketConfig>(provider, {"--serialization_mode", "2"})
     ); // nor is 2
 }
 
@@ -744,22 +777,64 @@ TEST_CASE(
 // CONSUMER_DEFAULT_PORT, while a configuration built in a program lets the server pick a free port.
 TEST_CASE("The websocket consumer's options default to its configuration", "[launcher][options]") {
     GWebsocketProvider provider;
-    const auto beast = parsedConfig<GWebsocketConfig>(provider, {});
+    const auto websocket = parsedConfig<GWebsocketConfig>(provider, {});
     const Gem::Courtier::GWebsocketConsumerConfig defaults;
-    CHECK(beast.ip == defaults.ip);
-    CHECK(beast.port == Gem::Courtier::CONSUMER_DEFAULT_PORT);
-    CHECK(beast.listen_address == defaults.listen_address);
-    CHECK(beast.serialization_mode == defaults.serialization_mode);
-    CHECK(beast.n_threads == defaults.n_threads);
-    CHECK(beast.ping_interval == defaults.ping_interval);
-    CHECK(beast.verbose_control_frames == defaults.verbose_control_frames);
-    CHECK(beast.client_prefetch_depth == defaults.client_prefetch_depth);
-    CHECK(beast.client_parallel_evaluations == defaults.client_parallel_evaluations);
-    CHECK(beast.client_first_contact_limit == defaults.client_first_contact_limit);
-    CHECK(beast.client_reconnect_limit == defaults.client_reconnect_limit);
+    CHECK(websocket.ip == defaults.ip);
+    CHECK(websocket.port == Gem::Courtier::CONSUMER_DEFAULT_PORT);
+    CHECK(websocket.listen_address == defaults.listen_address);
+    CHECK(websocket.serialization_mode == defaults.serialization_mode);
+    CHECK(websocket.n_threads == defaults.n_threads);
+    CHECK(websocket.ping_interval == defaults.ping_interval);
+    CHECK(websocket.verbose_control_frames == defaults.verbose_control_frames);
+    CHECK(websocket.client_prefetch_depth == defaults.client_prefetch_depth);
+    CHECK(websocket.client_parallel_evaluations == defaults.client_parallel_evaluations);
+    CHECK(websocket.client_first_contact_limit == defaults.client_first_contact_limit);
+    CHECK(websocket.client_reconnect_limit == defaults.client_reconnect_limit);
 }
 
-// --beast_listen_address sets the address the server listens on; --beast_ip, the server's address
+// A consumer is configured by a file of its own as well as by options: every key of the file is an
+// option of the same name, a missing file is written with the defaults of the command line (the
+// port on which server and clients meet included), and an option given explicitly wins over the
+// file, which holds otherwise.
+TEST_CASE(
+    "The keys of the websocket consumer's file are its options; an option wins over the file",
+    "[launcher][options]"
+) {
+    const std::filesystem::path file(Gem::Courtier::GWebsocketConsumerConfig::CONFIG_FILE);
+    GWebsocketProvider provider;
+    std::filesystem::remove(file);
+    std::string all;
+    CHECK(
+        parsedConfig<GWebsocketConfig>(provider, {"--show_all"}, &all).port ==
+        Gem::Courtier::CONSUMER_DEFAULT_PORT
+    );
+    (void)parsedConfig<GWebsocketConfig>(provider, {});
+    REQUIRE(std::filesystem::exists(file));
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    CHECK(doc.at("websocket_port").at("value").as_int64() == Gem::Courtier::CONSUMER_DEFAULT_PORT);
+    std::size_t n_keys = 0;
+    for(const auto &entry : doc) {
+        if(entry.key() != "header") {
+            INFO(entry.key());
+            CHECK(all.contains("--" + std::string(entry.key()) + " "));
+            ++n_keys;
+        }
+    }
+    CHECK(n_keys == 15);
+
+    std::filesystem::remove(file);
+    Gem::Common::writeSettings(
+        file,
+        GWebsocketConfig{.ip = "filehost", .client_prefetch_depth = 3}
+    );
+    const auto websocket = parsedConfig<GWebsocketConfig>(provider, {"--prefetch_depth", "5"});
+    CHECK(websocket.ip == "filehost");
+    CHECK(websocket.client_prefetch_depth == 5);
+    CHECK(parsedConfig<GWebsocketConfig>(provider, {}).client_prefetch_depth == 3);
+    std::filesystem::remove(file);
+}
+
+// --websocket_listen_address sets the address the server listens on; --websocket_ip, the server's address
 // for its clients, is another option and stays as it was.
 // The websocket consumer's options are its configuration's description (common/GSettings.hpp):
 // the names, the defaults the help text shows and which of them --help leaves out are those the
@@ -775,48 +850,52 @@ TEST_CASE(
     (void)parsedConfig<GWebsocketConfig>(provider, {"--help"}, &help);
     (void)parsedConfig<GWebsocketConfig>(provider, {"--show_all"}, &all);
     for(const std::string listed :
-        {"--beast_ip arg (=localhost)",
-         "--beast_port arg (=10000)",
-         "--beast_listen_address arg (=0.0.0.0)"}) {
+        {"--websocket_ip arg (=localhost)",
+         "--websocket_port arg (=10000)",
+         "--websocket_listen_address arg (=0.0.0.0)",
+         "--serialization_mode arg (=BINARY)",
+         "--n_threads arg (=",
+         "--ping_interval arg (=00:00:15)",
+         "--prefetch_depth arg (=1)",
+         "--parallel_evaluations arg (=1)",
+         "--first_contact_limit arg (=00:00:00)",
+         "--reconnect_limit arg (=00:10:00)"}) {
         INFO(listed);
         CHECK(help.contains(listed));
         CHECK(all.contains(listed));
     }
     for(const std::string hidden :
-        {"--beast_serialization_mode arg (=BINARY)",
-         "--beast_n_listener_threads arg (=",
-         "--beast_ping_interval arg (=00:00:15)",
-         "--beast_verbose_control_frames [=arg(=1)] (=0)",
-         "--beast_prefetch_depth arg (=1)",
-         "--beast_parallel_evaluations arg (=1)",
-         "--beast_first_contact_limit arg (=00:00:00)",
-         "--beast_reconnect_limit arg (=00:10:00)"}) {
+        {"--websocket_verbose_control_frames [=arg(=1)] (=0)",
+         "--reclaim_lease arg (=00:00:00)",
+         "--give_up_window arg (=00:00:00)",
+         "--late_return_max_age arg (=2)",
+         "--late_return_capacity_factor arg (=2)"}) {
         INFO(hidden);
         CHECK_FALSE(help.contains(hidden));
         CHECK(all.contains(hidden));
     }
-    const auto beast = parsedConfig<GWebsocketConfig>(
+    const auto websocket = parsedConfig<GWebsocketConfig>(
         provider,
-        {"--beast_ping_interval", "3", "--beast_reconnect_limit", "0"}
+        {"--ping_interval", "3", "--reconnect_limit", "0"}
     );
-    CHECK(beast.ping_interval.value == std::chrono::seconds(3));
-    CHECK(beast.client_reconnect_limit.value == std::chrono::seconds(0));
-    CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--beast_ping_interval", "-1"}));
+    CHECK(websocket.ping_interval.value == std::chrono::seconds(3));
+    CHECK(websocket.client_reconnect_limit.value == std::chrono::seconds(0));
+    CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--ping_interval", "-1"}));
 }
 
-TEST_CASE("The option --beast_listen_address sets listenAddress", "[launcher][options]") {
+TEST_CASE("The option --websocket_listen_address sets listenAddress", "[launcher][options]") {
     GWebsocketProvider provider;
-    const auto beast =
-        parsedConfig<GWebsocketConfig>(provider, {"--beast_listen_address", "127.0.0.1"});
-    CHECK(beast.listen_address == "127.0.0.1");
-    CHECK(beast.ip == Gem::Courtier::GWebsocketConsumerConfig{}.ip);
+    const auto websocket =
+        parsedConfig<GWebsocketConfig>(provider, {"--websocket_listen_address", "127.0.0.1"});
+    CHECK(websocket.listen_address == "127.0.0.1");
+    CHECK(websocket.ip == Gem::Courtier::GWebsocketConsumerConfig{}.ip);
 }
 
 // The thread consumer does not offer the option "stcCapableOfFullReturn": an option that is
-// offered must have an effect (the neighbouring stc option is there, so the parse itself works).
+// offered must have an effect (the neighbouring option of the thread consumer is there, so the parse itself works).
 TEST_CASE("The thread consumer does not offer stcCapableOfFullReturn", "[launcher][options]") {
     GStdThreadProvider provider;
-    CHECK(parsedConfig<GStdThreadConfig>(provider, {"--n_worker_threads", "3"}).n_threads == 3);
+    CHECK(parsedConfig<GStdThreadConfig>(provider, {"--n_threads", "3"}).n_threads == 3);
     CHECK_THROWS(parsedConfig<GStdThreadConfig>(provider, {"--stcCapableOfFullReturn", "1"}));
 }
 
@@ -894,7 +973,7 @@ TEST_CASE(
     // closeAll() at the end of run()
     CHECK(not stream.isOpen());
     CHECK(linesOf(dir.path() / "launcher_records.csv") == std::vector<std::string>{"n", "1"});
-    // A local consumer counts nothing and writes no report (not even "stc,0", which would back up
+    // A local consumer counts nothing and writes no report (not even "threads,0", which would back up
     // the previous one with a warning in every run).
     CHECK_FALSE(std::filesystem::exists(dir.path() / "courtier.csv"));
 }

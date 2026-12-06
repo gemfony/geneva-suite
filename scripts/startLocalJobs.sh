@@ -46,8 +46,8 @@
 #                 (the broker is not started by this script; see INSTALL, "The
 #                 broker of the MQTT consumer"). IGNORED for the MPI consumer (MPI
 #                 uses no listening socket); pass any placeholder, e.g. 0.
-#     consumer    Consumer mnemonic: "beast" (websocket, the default), "mqtt" or
-#                 "mpi". For "beast" the program is started once in server mode
+#     consumer    Consumer mnemonic: "websocket" (the default), "mqtt" or
+#                 "mpi". For "websocket" the program is started once in server mode
 #                 plus n_clients times in client mode over local TCP; "mqtt" is
 #                 started the same way, and every process is given the broker
 #                 (--mqtt_ip, --mqtt_port) and a topic prefix of this run's own
@@ -60,11 +60,11 @@
 #                 addition to the consumer/port/--client flags the script already
 #                 supplies. Use it for options the script does not model itself --
 #                 e.g. an algorithm chain (-a "ea,cgd") or a client prefetch depth
-#                 (--beast_prefetch_depth=4). Flags meant for one role are harmless to
+#                 (--prefetch_depth=4). Flags meant for one role are harmless to
 #                 the other (a client ignores -a; a server has no prefetch).
 #
 # Examples:
-#   ./startLocalJobs.sh ./GSimpleOptimizer 15 10000 beast -- -a "ea,cgd" --beast_prefetch_depth=4
+#   ./startLocalJobs.sh ./GSimpleOptimizer 15 10000 websocket -- -a "ea,cgd" --prefetch_depth=4
 #   ./startLocalJobs.sh ./GSimpleOptimizer 15 18830 mqtt
 #
 # Environment:
@@ -100,7 +100,7 @@ done
 set -- "${POSITIONAL[@]}"
 
 if [ $# -lt 3 ] || [ $# -gt 4 ]; then
-    echo "Usage: ./startLocalJobs.sh <program> <n_clients> <port> [consumer: beast|mqtt|mpi] [-- <extra args>...]"
+    echo "Usage: ./startLocalJobs.sh <program> <n_clients> <port> [consumer: websocket|mqtt|mpi] [-- <extra args>...]"
     echo "       (for mqtt the port is the broker's; for mpi it is ignored and n_clients is the"
     echo "       number of worker ranks)"
     echo "       (everything after -- is forwarded to every program invocation)"
@@ -110,7 +110,7 @@ fi
 PROGNAME=$1
 NCLIENTS=$2
 PORT=$3
-CONSUMER=${4:-beast}
+CONSUMER=${4:-websocket}
 
 if [ ! -x "${PROGNAME}" ] && [ ! -e "${PROGNAME}" ]; then
     echo "Error: program file '${PROGNAME}' does not exist."
@@ -130,19 +130,19 @@ if [ "${CONSUMER}" != "mpi" ]; then
 fi
 
 # The options that tell the server and the clients where to meet (checked against the
-# courtier consumers: GWebsocketConsumerT -> "beast"/--beast_*, GMqttConsumerT ->
+# courtier consumers: GWebsocketConsumerT -> "websocket"/--websocket_*, GMqttConsumerT ->
 # "mqtt"/--mqtt_*, GMPIConsumerT -> "mpi"). The websocket server listens itself, so
 # only its clients are told where (localhost); an MQTT server and its clients are all
 # told where the broker is, and a topic prefix of this run's own. MPI is launched via
 # mpirun rather than as server + clients.
 SERVER_OPTS=()
 case "${CONSUMER}" in
-    beast) IP_OPT="beast_ip"; PORT_OPT="beast_port"; HOST="localhost" ;;
+    websocket) IP_OPT="websocket_ip"; PORT_OPT="websocket_port"; HOST="localhost" ;;
     mqtt)  IP_OPT="mqtt_ip"; PORT_OPT="mqtt_port"; HOST="${GEM_MQTT_BROKER:-127.0.0.1}"
            SERVER_OPTS=("--${IP_OPT}=${HOST}") ;;
     mpi)   ;; # handled separately below
     *)
-        echo "Error: unknown consumer '${CONSUMER}'. Use 'beast', 'mqtt' or 'mpi'. Leaving."
+        echo "Error: unknown consumer '${CONSUMER}'. Use 'websocket', 'mqtt' or 'mpi'. Leaving."
         exit 1
         ;;
 esac

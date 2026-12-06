@@ -58,16 +58,16 @@ ENDFOREACH ()
 # per consumer (grid_minimum_<consumer>.cpp), built for its item type and lying next to it as
 # libcourtier_grid_minimum_<consumer>.so. A module links nothing it can resolve in the program
 # (linked with exported symbols); the MPI module links courtier's MPI library, which holds the
-# process's MPI environment. Run on every consumer: stc alone; beast and mqtt as a server and two
-# clients, processes of their own (runServerAndClients.sh; mqtt on the tests' broker), the server
-# waiting for both (--wait_for_clients); mpi under mpirun with three ranks. beast_late_client starts
-# the second client 3 s after the first: a server that did not wait for it would finish with the
-# first and leave it waiting for a server that is gone.
+# process's MPI environment. Run on every consumer: threads alone; websocket and mqtt as a server
+# and two clients, processes of their own (runServerAndClients.sh; mqtt on the tests' broker), the
+# server waiting for both (--wait_for_clients); mpi under mpirun with three ranks.
+# websocket_late_client starts the second client 3 s after the first: a server that did not wait
+# for it would finish with the first and leave it waiting for a server that is gone.
 ADD_EXECUTABLE ( courtier_grid_minimum grid_minimum.cpp GGridSlice.hpp )
 TARGET_LINK_LIBRARIES ( courtier_grid_minimum ${COURTIER_LIBNAME} ${COMMON_LIBNAME} ${WEFT_LIBNAME}
 	${Boost_LIBRARIES} )
 SET_TARGET_PROPERTIES ( courtier_grid_minimum PROPERTIES ENABLE_EXPORTS ON )
-SET ( _GRID_MINIMUM_CONSUMERS stc beast )
+SET ( _GRID_MINIMUM_CONSUMERS threads websocket )
 IF ( GEM_MQTT_CONSUMER_ENABLED )
 	LIST ( APPEND _GRID_MINIMUM_CONSUMERS mqtt )
 ENDIF ()
@@ -89,15 +89,16 @@ ENDIF ()
 INSTALL ( TARGETS courtier_grid_minimum DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/courtier )
 
 ADD_TEST ( NAME courtier_grid_minimum COMMAND courtier_grid_minimum )
-ADD_TEST ( NAME courtier_grid_minimum_beast
+ADD_TEST ( NAME courtier_grid_minimum_websocket
 	COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
-	beast 2 - )
-ADD_TEST ( NAME courtier_grid_minimum_beast_late_client
+	websocket 2 - )
+ADD_TEST ( NAME courtier_grid_minimum_websocket_late_client
 	COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
-	beast 2 - )
-SET_TESTS_PROPERTIES ( courtier_grid_minimum_beast_late_client PROPERTIES
+	websocket 2 - )
+SET_TESTS_PROPERTIES ( courtier_grid_minimum_websocket_late_client PROPERTIES
 	ENVIRONMENT LAST_CLIENT_DELAY=3 )
-SET ( _GRID_MINIMUM_NETWORKED courtier_grid_minimum_beast courtier_grid_minimum_beast_late_client )
+SET ( _GRID_MINIMUM_NETWORKED courtier_grid_minimum_websocket
+	courtier_grid_minimum_websocket_late_client )
 IF ( GEM_MQTT_CONSUMER_ENABLED AND GEM_MOSQUITTO_EXECUTABLE )
 	ADD_TEST ( NAME courtier_grid_minimum_mqtt
 		COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
@@ -129,10 +130,10 @@ ENDFOREACH ()
 # A client that gets SIGUSR1 during the run, the warning of a batch system, goes on serving: the
 # launcher installs the stop handlers in every process, and only the submitter acts on them. One
 # client, so that the run ends only if it does; enough work that the signal arrives during the run.
-SET ( _test courtier_grid_minimum_beast_client_signal )
+SET ( _test courtier_grid_minimum_websocket_client_signal )
 ADD_TEST ( NAME ${_test}
 	COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
-	beast 1 - --slices 400 --points 2000000 )
+	websocket 1 - --slices 400 --points 2000000 )
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 SET_TESTS_PROPERTIES ( ${_test} PROPERTIES ENVIRONMENT CLIENT_SIGNAL=USR1 TIMEOUT 300 PROCESSORS 2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} LABELS "courtier;docprogram" )
@@ -141,9 +142,9 @@ GEM_TEST_SIZE ( ${_test} M )
 # A server that gets SIGUSR1 while it waits for clients that never come ends at once, with 0, and
 # not at --client_wait_limit (60 s here) with an error; its consumer's end-of-run report is recorded
 # into the directory of --record_dir
-SET ( _test courtier_grid_minimum_beast_stop_at_gate )
+SET ( _test courtier_grid_minimum_websocket_stop_at_gate )
 ADD_TEST ( NAME ${_test} COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh
-	$<TARGET_FILE:courtier_grid_minimum> beast 2 - --record_dir stop_records )
+	$<TARGET_FILE:courtier_grid_minimum> websocket 2 - --record_dir stop_records )
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 SET_TESTS_PROPERTIES ( ${_test} PROPERTIES
 	ENVIRONMENT "SERVER_SIGNAL=USR1;SERVER_REPORT=stop_records/courtier.csv" TIMEOUT 120

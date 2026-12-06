@@ -11,7 +11,7 @@ its members (sub-clients), which run no Geneva code. A lead evaluates every indi
 of its group: it scatters the 64 parameter values over the group, every process squares its part
 (each square stands for 50 ms of work) and the lead gathers the sums. Where the group size does not
 divide the number of parameters, the lead also takes the rest. The individual itself knows nothing
-of MPI; with `--consumer stc` it is evaluated in one process.
+of MPI; with `--consumer threads` it is evaluated in one process.
 
 The roles follow the rank r in the job, with the group size g:
 

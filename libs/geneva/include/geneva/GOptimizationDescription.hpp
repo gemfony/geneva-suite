@@ -66,7 +66,7 @@ inline constexpr std::string_view GOPTIMIZER_CONFIG_FILE = "./config/GOptimizer.
 /******************************************************************************/
 /**
  * @brief Where Geneva's consumer modules lie: next to libgemfony-geneva, the module of the
- * consumer @c m as libgemfony-geneva-m.so (stc, beast, mqtt, mpi and gpu, as far as they are
+ * consumer @c m as libgemfony-geneva-m.so (threads, websocket, mqtt, mpi and gpu, as far as they are
  * built). A program that builds its consumer or client without a launcher hands this to
  * courtier's functions (Gem::Courtier::buildConsumer() and its neighbours).
  * @return Their location

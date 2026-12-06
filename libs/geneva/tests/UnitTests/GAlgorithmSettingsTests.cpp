@@ -189,7 +189,6 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             },
             "minimum duration"
         );
-        refused([](auto &s) { s.late_return_cap_factor = -1.; }, "negative");
         refused([](auto &s) { s.checkpoint_base_name = ""; }, "checkpoint/base_name");
         refused([](auto &s) { s.checkpoint_directory = ""; }, "checkpoint/directory");
         // A maximum of 0 means no limit, so it is not below the minimum
@@ -280,7 +279,7 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         ea.amalgamation_probability = 1.5; // GParChild's part
         CHECK_THROWS_WITH(ea.check(), ContainsSubstring("amalgamation"));
         ea = OA::GEvolutionaryAlgorithmSettings{};
-        ea.late_return_cap_factor = -2.; // the base's part
+        ea.checkpoint_base_name = ""; // the base's part
         CHECK_THROWS(ea.check());
         OA::GParameterScanSettings ps;
         ps.parameter_options = "d(0, -1., 1., 10, x)";

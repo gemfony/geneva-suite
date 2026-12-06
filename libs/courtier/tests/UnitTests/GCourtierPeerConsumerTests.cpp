@@ -66,7 +66,7 @@
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireCodec.hpp"
-#include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
@@ -771,9 +771,9 @@ TEST_CASE(
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     GIoThreads clients;
     GShell shell{listener, 2};
-    Gem::Courtier::GNetworkedTimeoutConfig config;
+    Gem::Courtier::GNetworkedConsumerConfig config;
     config.reclaim_lease = {std::chrono::milliseconds(LEASE_MS)};
-    shell.applyTimeoutConfig(config);
+    shell.applyNetworkedConfig(config);
     shell.startServer();
 
     auto items = makeBatch(1);

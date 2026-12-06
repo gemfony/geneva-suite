@@ -884,6 +884,25 @@ void mergeGivenSettings(
     mergeGivenSettings(gpb, parsed, target, settings_type::keys(), prefix);
 }
 
+/**
+ * @brief The values the command line has by default: the members' defaults, except where an entry
+ * names a default of its own (GSettingT::commandLineDefault()). A file that a program and its
+ * options describe alike is written with these (readSettings(path, commandLineDefaults<S>())).
+ * @return The struct with these values
+ */
+template <DescribedSettings settings_type>
+[[nodiscard]] settings_type commandLineDefaults() {
+    settings_type defaults{};
+    Detail::forEachSetting(settings_type::keys(), [&defaults](const auto &entry) {
+        if constexpr(requires { entry.commandLineDefault(); }) {
+            if(const auto &value = entry.commandLineDefault()) {
+                defaults.*entry.member() = *value;
+            }
+        }
+    });
+    return defaults;
+}
+
 /******************************************************************************/
 /**
  * @brief Reads a settings struct from its configuration file; a missing file is written with the

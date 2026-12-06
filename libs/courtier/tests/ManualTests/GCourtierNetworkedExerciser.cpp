@@ -32,8 +32,8 @@
  * loopback unit tests, this runs the server and the clients as separate OS processes (typically
  * launched together by startLocalJobs.sh), so it validates the real cross-process behaviour.
  *
- *   server : GCourtierNetworkedExerciser [-c beast] [--beast_port P] [--n_work_items N] [--fault_every K]
- *   client : GCourtierNetworkedExerciser  --client [-c beast] [--beast_ip HOST] [--beast_port P]
+ *   server : GCourtierNetworkedExerciser [-c websocket] [--websocket_port P] [--n_work_items N] [--fault_every K]
+ *   client : GCourtierNetworkedExerciser  --client [-c websocket] [--websocket_ip HOST] [--websocket_port P]
  *
  * The server submits a batch through the courtier span+policy executor and prints OK/FAIL plus the
  * processed count; with --fault_every K, every K-th item throws and the clone-on-partial-return
@@ -112,7 +112,7 @@ int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
 }
 
 int runClient(const std::string &ip, unsigned short port) {
-    std::cout << "[client] connecting to " << ip << ":" << port << " (beast)\n" << std::flush;
+    std::cout << "[client] connecting to " << ip << ":" << port << " (websocket)\n" << std::flush;
     const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(
         Courtier::GWebsocketConsumerConfig{.ip = ip, .port = port, .serialization_mode = BIN}
     );
@@ -126,19 +126,19 @@ int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string consumer;
     bool is_client = false;
-    std::string beast_ip;
-    unsigned short beast_port = 0;
+    std::string websocket_ip;
+    unsigned short websocket_port = 0;
     std::size_t n = 0;
     std::size_t fault_every = 0;
 
-    // Use Geneva's own command-line parser. The option names (--consumer, --beast_*) match what
+    // Use Geneva's own command-line parser. The option names (--consumer, --websocket_*) match what
     // real Geneva programs expose, so this exerciser is drop-in with startLocalJobs.sh.
     Gem::Common::GParserBuilder gpb;
     gpb.registerCLParameter(
         "consumer,c",
         consumer,
-        std::string("beast"),
-        "the consumer to exercise: beast (the websocket consumer)"
+        std::string("websocket"),
+        "the consumer to exercise: websocket (the websocket consumer)"
     );
     gpb.registerCLParameter(
         "client",
@@ -149,16 +149,16 @@ int main(int argc, char **argv) {
         true
     );
     gpb.registerCLParameter(
-        "beast_ip",
-        beast_ip,
+        "websocket_ip",
+        websocket_ip,
         std::string("127.0.0.1"),
-        "server ip/host the beast client connects to"
+        "server ip/host the websocket client connects to"
     );
     gpb.registerCLParameter(
-        "beast_port",
-        beast_port,
+        "websocket_port",
+        websocket_port,
         static_cast<unsigned short>(10000),
-        "the beast server's TCP port"
+        "the websocket server's TCP port"
     );
     gpb.registerCLParameter("n_work_items", n, 200uz, "number of work items the server submits");
     gpb.registerCLParameter(
@@ -172,14 +172,14 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    if(consumer != "beast") {
+    if(consumer != "websocket") {
         std::cerr << "Unknown consumer \"" << consumer
-                  << "\"; the consumer that exists is: beast\n";
+                  << "\"; the consumer that exists is: websocket\n";
         return 1;
     }
 
     if(is_client) {
-        return runClient(beast_ip, beast_port);
+        return runClient(websocket_ip, websocket_port);
     }
-    return runServer(beast_port, n, fault_every);
+    return runServer(websocket_port, n, fault_every);
 }

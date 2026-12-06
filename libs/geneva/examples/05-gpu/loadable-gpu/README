@@ -21,7 +21,7 @@ Files
 Running
 -------
   ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer gpu   # on the device
-  ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer stc   # on the CPU
+  ./GGPUParaboloidOptimizer --module ./libGGPUParaboloid.so --consumer threads   # on the CPU
 
 The example cuda-worker has the same shape for a larger problem; loadable-oa (../../06-modules)
 does the same for an optimization algorithm, loadable-individual for an individual without a GPU.

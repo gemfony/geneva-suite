@@ -36,7 +36,7 @@
 //
 // Problem constant: a single int "function id" matching Gem::Geneva::Benchmarks::FUNC_* (0..14). The math
 // below MIRRORS geneva/individuals/GBenchmarkFunctions.hpp -- the SAME shared CPU reference that
-// GFunctionIndividual::evaluate() runs -- so a CPU run (--consumer stc) and a GPU run (--consumer gpu)
+// GFunctionIndividual::evaluate() runs -- so a CPU run (--consumer threads) and a GPU run (--consumer gpu)
 // produce the same fitness. The demo's parity-check mode verifies this. (Identical to the GCUDAOptBenchmark
 // kernel; NVRTC has no include path to the Geneva headers, so the math is spelled out standalone. Keep the
 // three in sync if the benchmark functions ever change.)

@@ -88,8 +88,8 @@ static_assert(std::is_aggregate_v<GStdThreadConsumerConfig>);
 static_assert(std::is_aggregate_v<GWebsocketConsumerConfig>);
 static_assert(std::copyable<GStdThreadConsumerConfig>);
 static_assert(std::copyable<GWebsocketConsumerConfig>);
-static_assert(GStdThreadConsumerConfig::MNEMONIC == "stc");
-static_assert(GWebsocketConsumerConfig::MNEMONIC == "beast");
+static_assert(GStdThreadConsumerConfig::MNEMONIC == "threads");
+static_assert(GWebsocketConsumerConfig::MNEMONIC == "websocket");
 static_assert(std::is_aggregate_v<MPIConsumerConfig>);
 static_assert(std::copyable<MPIConsumerConfig>);
 static_assert(MPIConsumerConfig::MNEMONIC == "mpi");
@@ -186,21 +186,21 @@ std::size_t runBatch(
 
 /******************************************************************************/
 TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
-    const GStdThreadConsumerConfig stc{};
-    CHECK(stc.n_threads == 0);
+    const GStdThreadConsumerConfig threads{};
+    CHECK(threads.n_threads == 0);
 
-    const GWebsocketConsumerConfig beast{};
-    CHECK(beast.ip == "localhost");
-    CHECK(beast.port == 0);
-    CHECK(beast.serialization_mode == Gem::Common::SerializationMode::BINARY);
-    CHECK(beast.n_threads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
-    CHECK(beast.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
-    CHECK_FALSE(beast.verbose_control_frames);
-    CHECK(beast.client_prefetch_depth == 1);
-    CHECK(beast.ip == "localhost");
+    const GWebsocketConsumerConfig websocket{};
+    CHECK(websocket.ip == "localhost");
+    CHECK(websocket.port == 0);
+    CHECK(websocket.serialization_mode == Gem::Common::SerializationMode::BINARY);
+    CHECK(websocket.n_threads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
+    CHECK(websocket.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
+    CHECK_FALSE(websocket.verbose_control_frames);
+    CHECK(websocket.client_prefetch_depth == 1);
+    CHECK(websocket.ip == "localhost");
     // The server listens on every IPv4 interface
-    CHECK(beast.listen_address == "0.0.0.0");
-    CHECK(beast.listen_address == "0.0.0.0");
+    CHECK(websocket.listen_address == "0.0.0.0");
+    CHECK(websocket.listen_address == "0.0.0.0");
 
     // The MQTT consumer meets its clients on a broker on this host, under the prefix "gem"
     const GMqttConsumerConfig mqtt{};
@@ -256,7 +256,7 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
     using Gem::Courtier::ConsumerSpec;
 
     const GWebsocketConsumerConfig reference{};
-    const auto defaults = configOf<GWebsocketConsumerConfig>(ConsumerSpec{.mnemonic = "beast"});
+    const auto defaults = configOf<GWebsocketConsumerConfig>(ConsumerSpec{.mnemonic = "websocket"});
     CHECK(defaults.ip == reference.ip);
     CHECK(defaults.port == reference.port);
     CHECK(defaults.n_threads == reference.n_threads);
@@ -264,7 +264,7 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
     CHECK(defaults.client_prefetch_depth == reference.client_prefetch_depth);
 
     const ConsumerSpec carried{
-        .mnemonic = "beast",
+        .mnemonic = "websocket",
         .config = GWebsocketConsumerConfig{.ip = "server", .port = 4711}
     };
     CHECK(configOf<GWebsocketConsumerConfig>(carried).ip == "server");
@@ -274,7 +274,7 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
 /******************************************************************************/
 TEST_CASE("configOf() refuses the configuration of another family", "[courtier][config]") {
     const Gem::Courtier::ConsumerSpec mismatched{
-        .mnemonic = "beast",
+        .mnemonic = "websocket",
         .config = GStdThreadConsumerConfig{.n_threads = 2}
     };
     std::string message;
@@ -285,7 +285,7 @@ TEST_CASE("configOf() refuses the configuration of another family", "[courtier][
         message = e.what();
     }
     REQUIRE_FALSE(message.empty());
-    CHECK(message.contains("\"beast\""));
+    CHECK(message.contains("\"websocket\""));
     CHECK(message.contains("Gem::Courtier::GWebsocketConsumerConfig"));
     CHECK(message.contains("Gem::Courtier::GStdThreadConsumerConfig"));
 }

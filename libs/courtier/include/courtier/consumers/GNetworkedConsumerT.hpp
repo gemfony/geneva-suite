@@ -62,7 +62,7 @@
 #include "courtier/GProcessable.hpp"        // Detail::lineageSalt (the foreign-return check)
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireProtocolT.hpp"      // the library seam that interprets a return
-#include "courtier/consumers/GNetworkedTimeoutConfig.hpp" // the user's two time limits
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp" // the user's limits
 
 namespace Gem::Courtier {
 
@@ -101,7 +101,7 @@ namespace Gem::Courtier {
  * policy the inherited reconciliation may replace an item whose type cannot load content in place,
  * see GBaseConsumerT::processBatch().)
  *
- * Time limits (applyTimeoutConfig()): by default there is none. A dispatch_ waits until its batch is
+ * Time limits (applyNetworkedConfig()): by default there is none. A dispatch_ waits until its batch is
  * DONE or the consumer stops, however long an evaluation takes: that is the user's problem's business,
  * and nothing here guesses it. A lost client is noticed by its connection (both transports give signs
  * of life), and the session puts back what it held at once (CheckoutLease). A client that hangs inside
@@ -128,17 +128,20 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Sets the user's two time limits (typically read from a config file). Both are off
-     * (0) by default; see the class comment.
+     * @brief Takes the settings every networked consumer has (typically read from the family's
+     * configuration file): the two time limits, both off (0) by default, see the class comment, and
+     * how many late returns are kept for how long (enableLateReturns()).
      *
-     * This is the SERVER-side "when is an item handed out again, or given up" concern; it is
-     * orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was given up).
+     * The time limits are the SERVER-side "when is an item handed out again, or given up" concern;
+     * they are orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was
+     * given up).
      *
-     * @param cfg The parsed configuration to apply
-     * @throws GException if a value is negative or too large for the clock (the exception
-     *         names the key); the limits are then left as they were
+     * @param cfg The settings to apply
+     * @throws GException if a time is negative or too large for the clock, or the capacity factor
+     *         is negative (the exception names the key); the settings are then left as they were
      */
-    void applyTimeoutConfig(const GNetworkedTimeoutConfig &cfg) {
+    void applyNetworkedConfig(const GNetworkedConsumerConfig &cfg) {
+        cfg.check();
         const auto lease = Gem::Common::checkedDuration<std::chrono::milliseconds>(
             "reclaim_lease",
             cfg.reclaim_lease.value.count()
@@ -151,6 +154,8 @@ public:
             std::scoped_lock const lk(mtx_);
             reclaim_lease_ = lease;
             give_up_window_ = window;
+            late_return_max_age_ = cfg.late_return_max_age;
+            late_return_capacity_factor_ = cfg.late_return_capacity_factor;
         }
         cv_done_.notify_all(); // a waiting batch takes the new limits at once
     }
@@ -220,14 +225,23 @@ public:
     }
 
     /**
-     * @brief GBaseConsumerT hook: enable/size the late-return buffer (delegates to
-     * setLateReturnBuffer; note that late returns with nothing retained are never buffered -- see
-     * there).
-     * @param cap Maximum number of late items held; 0 disables buffering
-     * @param ttl_rounds A held item is evicted after this many dispatch rounds
+     * @brief GBaseConsumerT hook: sizes the late-return buffer for the population of the algorithm
+     * that reaps the late returns: late_return_capacity_factor times @p population_size items, kept
+     * for late_return_max_age dispatch rounds (applyNetworkedConfig()); see setLateReturnBuffer(),
+     * and note that late returns with nothing retained are never buffered.
+     * @param population_size The population of the reaping algorithm; 0 disables buffering
      */
-    void enableLateReturns(std::size_t cap, std::uint64_t ttl_rounds) override {
-        setLateReturnBuffer(cap, ttl_rounds);
+    void enableLateReturns(std::size_t population_size) override {
+        std::size_t cap = 0;
+        std::uint64_t max_age = 0;
+        {
+            std::scoped_lock const lk(mtx_);
+            cap = static_cast<std::size_t>(
+                late_return_capacity_factor_ * static_cast<double>(population_size)
+            );
+            max_age = late_return_max_age_;
+        }
+        setLateReturnBuffer(cap, max_age);
     }
 
     /**
@@ -1205,11 +1219,15 @@ private:
 
     std::atomic<bool> stop_{false};
 
-    // --- the user's two time limits (applyTimeoutConfig()); 0: none, the default ---
+    // --- the user's settings (applyNetworkedConfig()); the time limits 0: none, the default ---
     std::chrono::milliseconds reclaim_lease_{0}; ///< An item in flight longer than this is put back
     std::chrono::milliseconds give_up_window_{
         0
     }; ///< A batch without a result this long is given up
+    /// The dispatch rounds a late return is kept (late_return_max_age)
+    std::uint64_t late_return_max_age_ = GNetworkedConsumerConfig{}.late_return_max_age;
+    /// The late returns kept per member of the reaping population (late_return_capacity_factor)
+    double late_return_capacity_factor_ = GNetworkedConsumerConfig{}.late_return_capacity_factor;
 };
 
 /******************************************************************************/

@@ -48,34 +48,33 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * @brief The configuration of the thread-pool consumer GStdThreadConsumerT (mnemonic "stc").
+ * @brief The configuration of the thread-pool consumer GStdThreadConsumerT (mnemonic "threads").
  *
  * A plain aggregate, to be copied freely. It includes no network library, so a program can name the
  * consumer by its configuration without seeing the consumer's header.
  */
 struct GStdThreadConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
-    static constexpr std::string_view MNEMONIC = "stc";
+    static constexpr std::string_view MNEMONIC = "threads";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GStdThreadConsumer.json";
 
     /// The number of worker threads; 0: as many as the hardware threads assigned to the process
     unsigned int n_threads = 0;
 
     /**
-     * @brief The command-line options, in the order of the help text; their defaults are the
-     * members' unless an entry names its own (common/GSettings.hpp)
+     * @brief The keys of the file and the command-line options, in the order of the help text;
+     * their defaults are the members' (common/GSettings.hpp)
      * @return The description
      */
     static auto keys() {
         using Gem::Common::setting;
         using config_type = GStdThreadConsumerConfig;
-        return std::make_tuple(
-            setting(
-                "n_worker_threads",
-                &config_type::n_threads,
-                "[stc] The number of worker threads (0: the hardware threads of the process)"
-            )
-                .hidden()
-        );
+        return std::make_tuple(setting(
+            "n_threads",
+            &config_type::n_threads,
+            "The number of worker threads (0: the hardware threads of the process)"
+        ));
     }
 };
 

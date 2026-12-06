@@ -66,7 +66,7 @@ namespace Gem::Geneva::MonaLisa {
  * scratchBytesPerItem() for ms_ssim the device memory of the individual's image at scales 2..5.
  *
  * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU
- * consumer (e.g. --consumer stc), whose score() takes the same steps as the device kernel.
+ * consumer (e.g. --consumer threads), whose score() takes the same steps as the device kernel.
  *
  * One kernel launch per batch: minimal kernels, full bulk.
  *

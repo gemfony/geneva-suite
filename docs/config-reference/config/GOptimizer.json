@@ -8,8 +8,8 @@
         "comment": [
             "The consumer used when none is given on the command line (--consumer)."
         ],
-        "default": "stc",
-        "value": "stc"
+        "default": "threads",
+        "value": "threads"
     },
     "modules": {
         "comment": [

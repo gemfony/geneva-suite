@@ -50,7 +50,7 @@
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GMqttConsumerConfig.hpp"
-#include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 #include "courtier/gpu/GGPUConsumerConfig.hpp"
@@ -211,7 +211,7 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
     checkSettings<Gem::Courtier::Consumers::MPIConsumerConfig>("MPIConsumerConfig", found);
     checkSettings<Gem::Courtier::GWebsocketConsumerConfig>("GWebsocketConsumerConfig", found);
     checkSettings<Gem::Courtier::GMqttConsumerConfig>("GMqttConsumerConfig", found);
-    checkSettings<Gem::Courtier::GNetworkedTimeoutConfig>("GNetworkedTimeoutConfig", found);
+    checkSettings<Gem::Courtier::GNetworkedConsumerConfig>("GNetworkedConsumerConfig", found);
     checkSettings<Gem::Courtier::GMPICascadeConfig>("GMPICascadeConfig", found);
     checkSettings<Gem::Courtier::GPU::GGPUConsumerConfig>("GGPUConsumerConfig", found);
 
