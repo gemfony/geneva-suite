@@ -41,6 +41,7 @@
 #include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GPlotEmitter.hpp"
 #include "dietrich/plotting/GPlotEnums.hpp"
@@ -49,34 +50,9 @@
 
 using namespace Gem::Common::Record;
 using namespace Gem::Dietrich;
+using Gem::Common::Testing::GRecordScratch;
 
 namespace {
-
-// A fresh directory per test case, set as the recorder's directory, and removed at its end
-class GRecordScratch {
-public:
-    explicit GRecordScratch(std::string const &tag)
-      : dir_(
-            Gem::Common::Testing::processScratchPath("gem_plot_sink_tests") /
-            (tag + "_" +
-             std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
-        ) {
-        recorder().setDirectory(dir_);
-    }
-    GRecordScratch(GRecordScratch const &) = delete;
-    GRecordScratch &operator=(GRecordScratch const &) = delete;
-    ~GRecordScratch() {
-        recorder().closeAll();
-        std::error_code ec;
-        std::filesystem::remove_all(dir_, ec);
-    }
-    std::filesystem::path operator/(std::string const &name) const {
-        return dir_ / name;
-    }
-
-private:
-    std::filesystem::path dir_;
-};
 
 std::string contentOf(std::filesystem::path const &file) {
     std::ifstream const in(file);
@@ -116,7 +92,7 @@ TEST_CASE(
     "a plot sink draws its series from the stream's columns and writes at the end",
     "[dietrich][record]"
 ) {
-    GRecordScratch const dir("plot");
+    GRecordScratch const dir("gem_plot_sink_tests", "plot");
     GDataLog layout("Progress", 1, 1);
     layout.declareSeries(curve("best", {"iteration", "fitness"}));
     layout.setAddPrintCommand(true);
@@ -145,7 +121,7 @@ TEST_CASE(
 }
 
 TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][record]") {
-    GRecordScratch const dir("backend");
+    GRecordScratch const dir("gem_plot_sink_tests", "backend");
     GDataLog layout("Curve", 1, 1);
     layout.declareSeries(curve("c", {"x", "y"}));
     {
@@ -165,7 +141,7 @@ TEST_CASE(
     "a histogram without bins gets one per distinct value; a derived sink completes the plot",
     "[dietrich][record]"
 ) {
-    GRecordScratch const dir("hist");
+    GRecordScratch const dir("gem_plot_sink_tests", "hist");
     GDataLog layout("Adaptions", 3, 1);
     auto const own = layout.declareSeries(curve("own", {"a", "b"}));
     GPlotSpec hist(PlotKind::HIST_2D);
@@ -216,7 +192,7 @@ TEST_CASE(
     "a plot sink refuses text columns and series that are only partly the stream's",
     "[dietrich][record]"
 ) {
-    GRecordScratch const dir("refuse");
+    GRecordScratch const dir("gem_plot_sink_tests", "refuse");
     {
         GDataLog layout("Text", 1, 1);
         layout.declareSeries(curve("t", {"x", "name"}));
@@ -246,7 +222,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     // records x = 3. The stream's CSV is cut back to x <= 2 and then holds the new row; the plot
     // of the resumed stream reads that CSV and draws all of it: 0, 1, 2 of the earlier run and the
     // new 3 -- not the earlier 3 and 4, and not the rows after the resume only.
-    GRecordScratch const dir("plot_resume");
+    GRecordScratch const dir("gem_plot_sink_tests", "plot_resume");
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));
     auto const declare = [&layout](bool resume, bool with_csv, bool plot_first = false) {
@@ -324,7 +300,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
 TEST_CASE("a plot added to a stream that another library declares draws it", "[dietrich][record]") {
     // As a program would draw courtier's end-of-run report, which courtier declares without
     // knowing dietrich: the plot sink is added by the stream's name beforehand.
-    GRecordScratch const dir("added_plot");
+    GRecordScratch const dir("gem_plot_sink_tests", "added_plot");
     GDataLog layout("End of run", 1, 1);
     layout.declareSeries(curve("returns", {"requeued", "dropped_returns"}));
     recorder().addSink("report", std::make_shared<GPlotSink>(layout));

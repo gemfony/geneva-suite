@@ -34,6 +34,7 @@
  * process do not meet.
  */
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -41,8 +42,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "common/record/GRecorder.hpp"
+#include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 
+using Gem::Common::Testing::GRecordScratch;
 using Gem::Common::Testing::GScratchDirectory;
 
 namespace Fs = std::filesystem;
@@ -77,4 +81,21 @@ TEST_CASE(
     }
     CHECK(Fs::equivalent(Fs::current_path(), first.path()));
     CHECK(Fs::exists(first.path()));
+}
+
+TEST_CASE(
+    "GRecordScratch: the recorder writes into the directory and it is gone afterwards",
+    "[common][testing]"
+) {
+    Fs::path directory;
+    {
+        GRecordScratch const scratch("gem_record_scratch_tests", "stream");
+        directory = scratch.path();
+        CHECK(scratch / "a.csv" == directory / "a.csv");
+        CHECK(Gem::Common::Record::recorder().directory() == directory);
+        auto stream = Gem::Common::Record::recorder().stream<std::uint64_t>("a", {"n"});
+        stream.append(std::uint64_t{1});
+        CHECK(Fs::exists(directory / "a.csv"));
+    }
+    CHECK_FALSE(Fs::exists(directory));
 }
