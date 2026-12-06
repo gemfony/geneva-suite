@@ -38,20 +38,27 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GWireSerializationContext.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/genome/GGenomeLayoutSerialization.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
+namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
 namespace Gem::Tests {
 
@@ -419,4 +426,124 @@ TEST_CASE("Containers: evaluate() reads a container by its path", "[flat][contai
     GTwoLayers const two;
     CHECK(two.parameterValues<double>("biases").size() == 4);
     CHECK(two.parameterValues<double>(ContainerPath{"output"}).size() == 4);
+}
+
+/******************************************************************************/
+namespace {
+/** @brief Writes an adaption file of a test into a scratch directory @return Its path */
+std::filesystem::path containerAdaptionFile(const std::string &name, const std::string &text) {
+    const std::filesystem::path dir =
+        Gem::Common::Testing::processScratchPath("geneva-container-adaption-files");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / name) << text << '\n';
+    return dir / name;
+}
+
+/**
+ * @brief A genome with a container in a container and a label across them: "net" holds a double
+ * group and "net/out", which holds a double group labelled "bias" (and, if asked for, a bool group);
+ * the root holds a double group labelled "bias".
+ * @param with_bools Whether "net/out" holds a bool group as well
+ * @return An individual with this genome
+ */
+GTwoLayers nestedNet(bool with_bools) {
+    GGenomeBuilder b;
+    b.add<double>(Genome::Bounds{0., 1.}).label("bias");
+    auto net = b.addContainer("net");
+    net.add<double>(2, Genome::Bounds{0., 1.});
+    auto out = net.addContainer("out");
+    out.add<double>(Genome::Bounds{0., 1.}).label("bias");
+    if(with_bools) {
+        out.add<bool>(2);
+    }
+    GTwoLayers ind;
+    ind.setGenome(b.build());
+    return ind;
+}
+} // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: an adaption file addresses a container and everything in it",
+    "[flat][containers][adaptionfile]"
+) {
+    const GTwoLayers ind = nestedNet(false);
+    const OA::GAdaptionRules rules(containerAdaptionFile("containers.json", R"({
+      "defaults": { "double": { "sigma": { "value": 0.3 } } },
+      "containers": {
+        "net": { "sigma": { "value": 0.2 }, "min_sigma": { "value": 0.01 } },
+        "net/out": { "sigma": { "value": 0.1 } }
+      },
+      "labels": { "bias": { "sigma": { "value": 0.05 } } }
+    })"));
+
+    OA::GAdaptionConfig in_code(ind);
+    in_code.groupDouble(0).gauss({.sigma = 0.05});                    // the root's bias: its label
+    in_code.groupDouble(1).gauss({.sigma = 0.2, .min_sigma = 0.01});  // "net"
+    in_code.groupDouble(2).gauss({.sigma = 0.05, .min_sigma = 0.01}); // "net/out", its label last
+    CHECK(rules.resolve(ind) == in_code);
+
+    // An inner container overrides an outer one; the label overrides both
+    CHECK(
+        std::get<OA::GaussSettings>(rules.settingsFor("double", "", {"net", "net/out"})).sigma ==
+        0.1
+    );
+    CHECK(
+        std::get<OA::GaussSettings>(rules.settingsFor("double", "", {"net", "net/out"}))
+            .min_sigma == 0.01
+    );
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "bias", {"net"})).sigma == 0.05);
+
+    // The same through the configuration in code
+    OA::GAdaptionConfig by_container(ind);
+    by_container.groupDouble(0).gauss({.sigma = 0.05});
+    by_container.forContainer("net").gauss({.sigma = 0.2, .min_sigma = 0.01});
+    by_container.groupDouble(2).gauss({.sigma = 0.05, .min_sigma = 0.01});
+    CHECK(by_container == in_code);
+    CHECK_THROWS(by_container.forContainer("nett"));
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: a container entry that names another adaptor starts from its defaults",
+    "[flat][containers][adaptionfile]"
+) {
+    const OA::GAdaptionRules rules(containerAdaptionFile("switch.json", R"({
+      "defaults": { "double": { "sigma": { "value": 0.3 } } },
+      "containers": { "net/out": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } } }
+    })"));
+    const auto settings = rules.settingsFor("double", "", {"net", "net/out"});
+    REQUIRE(std::holds_alternative<OA::BiGaussSettings>(settings));
+    CHECK(std::get<OA::BiGaussSettings>(settings).delta == 0.2);
+    CHECK(std::get<OA::BiGaussSettings>(settings).sigma1 == OA::BiGaussSettings{}.sigma1);
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: an adaption file is refused for a container the genome does not have",
+    "[flat][containers][adaptionfile]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const GTwoLayers ind = nestedNet(true);
+    const OA::GAdaptionRules typo(containerAdaptionFile(
+        "typo.json",
+        R"({ "containers": { "net/ot": { "sigma": { "value": 0.1 } } } })"
+    ));
+    CHECK_THROWS_WITH(
+        typo.resolve(ind),
+        ContainsSubstring(
+            "names the container \"net/ot\", which the genome does not have (its containers: net, "
+            "net/out)"
+        )
+    );
+
+    // A key that the adaptor of one value type in the container does not take
+    const OA::GAdaptionRules mixed(containerAdaptionFile(
+        "mixed.json",
+        R"({ "containers": { "net/out": { "sigma": { "value": 0.1 } } } })"
+    ));
+    CHECK_THROWS_WITH(
+        mixed.resolve(ind),
+        ContainsSubstring("containers/net/out (for its bool groups)")
+    );
 }

@@ -774,6 +774,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<double> groupDouble(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<float> groupFloat(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GGroupConfigHandleT<std::int32_t> groupInt32(std::size_t)
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forContainer(std::string_view)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public GLabelConfigHandle forLabel(const std::string&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public bool operator==(const GAdaptionConfig&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<bool>>& boolGroups() const
@@ -793,7 +794,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesU
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionConfig resolve(const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&, const std::vector<std::string>& = {}) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view class_name = "GAntColonyOptimization"

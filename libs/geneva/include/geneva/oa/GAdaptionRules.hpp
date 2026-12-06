@@ -41,6 +41,7 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 
 // Boost header files go here
 #include <boost/json/object.hpp>
@@ -71,6 +72,10 @@ using GAdaptorSettings = std::variant<GaussSettings, BiGaussSettings, FlipSettin
  *       "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
  *       "bool":   { "adaption_probability": { "value": 0.05 } }
  *     },
+ *     "containers": {
+ *       "encoder":        { "sigma": { "value": 0.05 } },
+ *       "encoder/layer1": { "sigma": { "value": 0.02 } }
+ *     },
  *     "labels": {
  *       "position": { "sigma": { "value": 0.11 }, "adaption_probability": { "value": 0.0041 } },
  *       "peaks":    { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } }
@@ -79,13 +84,15 @@ using GAdaptorSettings = std::variant<GaussSettings, BiGaussSettings, FlipSettin
  *     "max_retries_until_valid": { "value": 10 }
  *   }
  * @endcode
- * "defaults" holds an entry per value type (double, float, int32, bool), "labels" one per label of
- * the genome. An entry names its adaptor ("adaptor": gauss or bigauss for double and float groups,
+ * "defaults" holds an entry per value type (double, float, int32, bool), "containers" one per path of
+ * a container of the genome (GGenomeBuilder::addContainer(); the entry applies to every group in the
+ * container and in the containers it holds), "labels" one per label of the genome. An entry names its adaptor ("adaptor": gauss or bigauss for double and float groups,
  * gauss or flip for int32 groups, flip for bool groups; without it, gauss, or flip for bool groups)
  * and the adaptor's numbers under the names of the fields of GaussSettings, BiGaussSettings,
  * Int32GaussSettings and FlipSettings; a key the adaptor does not take is refused. A group takes
- * the defaults of its value type, overridden by the entry of its label; a label's entry that names
- * another adaptor than the defaults starts from that adaptor's library defaults. What nothing
+ * the defaults of its value type, overridden by the entries of its containers from the outermost to
+ * its own, and those by the entry of its label; an entry that names another adaptor than the entries
+ * before it starts from that adaptor's library defaults. What nothing
  * gives is the library default, so the empty file "{}" gives the configuration an algorithm
  * derives from the genome when it was given none.
  */
@@ -105,22 +112,30 @@ public:
      * @brief The adaption configuration of a genome: each group's adaptor from the rules
      * @param genome The genome (of the population the algorithm runs on)
      * @return The configuration, built from the genome's groups
-     * @throws GException naming the file: a label the genome does not have, an adaptor or a key
-     *         of a label's entry that does not fit a group carrying the label
+     * @throws GException naming the file: a label or a container path the genome does not have,
+     *         an adaptor or a key of a label's or a container's entry that does not fit a group it
+     *         applies to
      */
     [[nodiscard]] GAdaptionConfig resolve(const Genome::GGenome &genome) const;
 
     /**
-     * @brief The adaptor and its settings for one group, from its value type and label alone: the
-     * defaults of the type, overridden by the label's entry if that keeps the adaptor. A group is
-     * resolved without knowing the other groups of its genome.
+     * @brief The adaptor and its settings for one group, from its value type, label and containers
+     * alone: the defaults of the type, overridden by the entries of its containers from the outermost
+     * to its own, and those by the label's entry; an entry that names another adaptor than the ones
+     * before it starts from that adaptor's library defaults. A group is resolved without knowing the
+     * other groups of its genome.
      * @param type The group's value type: "double", "float", "int32" or "bool"
      * @param label The group's label; empty for a group without one
+     * @param containers The paths of the group's containers, the outermost first and its own last;
+     * empty for a group in the root
      * @return The settings of the group's adaptor
      * @throws GException naming the file: an adaptor or a key that does not fit the value type
      */
-    [[nodiscard]] GAdaptorSettings
-    settingsFor(const std::string &type, const std::string &label) const;
+    [[nodiscard]] GAdaptorSettings settingsFor(
+        const std::string &type,
+        const std::string &label,
+        const std::vector<std::string> &containers = {}
+    ) const;
 
     /** @brief The file the rules were read from @return Its path */
     [[nodiscard]] const std::filesystem::path &file() const {
@@ -133,6 +148,8 @@ private:
     std::map<std::string, boost::json::object, std::less<>> defaults_;
     /// The entries of "labels", by label
     std::map<std::string, boost::json::object, std::less<>> labels_;
+    /// The entries of "containers", by path
+    std::map<std::string, boost::json::object, std::less<>> containers_;
     std::optional<std::size_t> max_unsuccessful_adaptions_; ///< see GAdaptionConfig
     std::optional<std::size_t> max_retries_until_valid_;    ///< see GAdaptionConfig
 };

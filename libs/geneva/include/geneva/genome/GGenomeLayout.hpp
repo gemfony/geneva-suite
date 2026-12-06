@@ -281,7 +281,7 @@ struct GroupStructure {
 /**
  * One adaption group's full configuration, owned by the OA's GAdaptionConfig (NOT by the genome layout).
  * It carries the group's STRUCTURE (mirrored from the layout's GroupStructure: start / len / label_id /
- * active) plus the *static* adaption config (rates / bounds / mode) and the *seed* values for the
+ * active / container_id) plus the *static* adaption config (rates / bounds / mode) and the *seed* values for the
  * per-individual adaption state (which the OA installs into a slot's auxiliary store). The evolving state
  * itself lives in the store, not here. A GAdaptionConfig is built from a genome (snapshotting the
  * structure) and then authored via its fluent API; the adaptor settings never touch the shared layout.
@@ -291,9 +291,10 @@ struct GroupSpec {
     std::uint32_t start = 0; ///< index of the first value of this group within the channel
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
-        -1;                 ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true;     ///< false ⇔ fixed in the builder or AdaptionMode::NEVER (never adapted)
-    bool has_gauss = false; ///< whether a Gauss adaptor is configured (FP groups only)
+        -1;             ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
+    bool active = true; ///< false ⇔ fixed in the builder or AdaptionMode::NEVER (never adapted)
+    std::uint32_t container_id = 0; ///< index into GGenomeLayout::containers (0: the root)
+    bool has_gauss = false;         ///< whether a Gauss adaptor is configured (FP groups only)
     GaussConfig<adaption_fp_t<T>> gauss{}; ///< the static Gauss configuration (valid iff has_gauss)
     adaption_fp_t<T> start_sigma =
         adaption_fp_t<T>(1); ///< GaussState sigma seed + updateOnStall reset target

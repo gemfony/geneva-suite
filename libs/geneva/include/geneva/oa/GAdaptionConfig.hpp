@@ -67,6 +67,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 using Gem::Geneva::Genome::adaption_fp_t;
 using Gem::Geneva::Genome::BiGaussConfig;
 using Gem::Geneva::Genome::ChannelTag;
+using Gem::Geneva::Genome::containerIdIn;
+using Gem::Geneva::Genome::ContainerStructure;
+using Gem::Geneva::Genome::containerSubtreeIn;
 using Gem::Geneva::Genome::FlipConfig;
 using Gem::Geneva::Genome::GaussConfig;
 using Gem::Geneva::Genome::GAuxiliaryStore;
@@ -833,6 +836,30 @@ public:
         return h;
     }
 
+    /**
+     * @brief Authoring by container -- spans every group in the container and in the containers it
+     * holds (throws if the genome has no container of this path).
+     *
+     * @param path The path of the container (GGenomeBuilder::addContainer()), its names joined by '/'
+     * @return A handle aggregating, across all channels, every group of the container's subtree
+     */
+    GLabelConfigHandle forContainer(std::string_view path) {
+        const auto id = containerIdIn(containers_, path);
+        if(not id) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "Container \"" << path << "\" is not present in the genome." << '\n'
+            );
+        }
+        const std::vector<std::uint8_t> inside = containerSubtreeIn(containers_, *id);
+        return {
+            subtreeHandle(d_, inside),
+            subtreeHandle(f_, inside),
+            subtreeHandle(i_, inside),
+            subtreeHandle(b_, inside)
+        };
+    }
+
     /***************************************************************************/
     // Validation.
 
@@ -992,6 +1019,7 @@ protected:
         copyStructure(layout.i.groups, i_);
         copyStructure(layout.b.groups, b_);
         labels_ = layout.labels;
+        containers_ = layout.containers;
     }
 
 private:
@@ -1053,6 +1081,7 @@ private:
             g.len = s.len;
             g.label_id = s.label_id;
             g.active = s.active;
+            g.container_id = s.container_id;
             dst.push_back(g);
         }
     }
@@ -1094,6 +1123,26 @@ private:
         std::vector<GroupSpec<T> *> targets;
         for(GroupSpec<T> &g : groups) {
             if(g.label_id == id) {
+                targets.push_back(&g);
+            }
+        }
+        return GGroupConfigHandleT<T>(std::move(targets));
+    }
+
+    /**
+     * @brief Builds a handle spanning every group in one channel whose container is marked.
+     *
+     * @tparam T The channel's parameter type
+     * @param groups The channel's group spec vector
+     * @param inside Per container, 1 if its groups are wanted (containerSubtreeIn())
+     * @return A handle spanning all marked groups (possibly empty)
+     */
+    template <typename T>
+    static GGroupConfigHandleT<T>
+    subtreeHandle(std::vector<GroupSpec<T>> &groups, const std::vector<std::uint8_t> &inside) {
+        std::vector<GroupSpec<T> *> targets;
+        for(GroupSpec<T> &g : groups) {
+            if(g.container_id < inside.size() and inside[g.container_id] != 0) {
                 targets.push_back(&g);
             }
         }
@@ -1195,6 +1244,7 @@ private:
     std::vector<GroupSpec<std::int32_t>> i_;
     std::vector<GroupSpec<bool>> b_;
     std::vector<std::string> labels_;
+    std::vector<ContainerStructure> containers_; ///< the genome's container tree
 
     /***************************************************************************/
     // Adaption-retry policy (moved off the individual: the retry loop is an OA-owned adaption concern,
