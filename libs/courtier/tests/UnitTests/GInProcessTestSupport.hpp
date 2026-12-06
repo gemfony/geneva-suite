@@ -138,9 +138,17 @@ private:
  * posted, so they occupy n distinct threads; each leaves a thread_local mark there that counts the
  * thread as ended when it exits. A joined thread has run its thread_local destructors, so after the
  * join the count is exact, and no other thread of the process is counted.
+ *
+ * The mark makes the exit slow on purpose: it waits EXIT_DELAY before it counts the thread. A call
+ * that joins the threads returns only after that, so a check right after it sees every thread
+ * ended; a call that only stops them returns while they are still in their exit, so the same check
+ * sees fewer. The delay can turn a check red only when the join is missing.
  */
 class GThreadEndWatch {
 public:
+    /// How long a marked thread's exit waits before it counts the thread as ended
+    static constexpr std::chrono::milliseconds EXIT_DELAY{100};
+
     /**
      * @brief Returns once n threads of @p executor are marked, or after @p patience (marked())
      * @param executor The executor whose threads are watched
@@ -179,6 +187,9 @@ private:
         std::vector<std::shared_ptr<std::atomic<std::size_t>>> counters; ///< The watches
         GEndMark() = default;
         ~GEndMark() {
+            if(not counters.empty()) {
+                std::this_thread::sleep_for(EXIT_DELAY);
+            }
             for(const auto &ended : counters) {
                 // relaxed: the join that waits for this thread orders the count before its reader
                 ended->fetch_add(1, std::memory_order_relaxed);
