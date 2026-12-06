@@ -71,7 +71,8 @@ The serial reference fits a line with errors through its measurements, so it
 needs at least three of them (delays times n_measurements in
 config/GDelayIndividual-reference.json), at no fewer than two different delays
 (measurements at one delay give the line no slope); anything less is refused
-before the reference measures.
+before the reference measures. A reference whose evaluations ran on more than
+one thread is refused when it ends: they may have overlapped.
 
 The measurement itself (GSpeedupMeasurement.hpp) is shared with
 GSubClientOverhead, whose clients share their evaluations with MPI
