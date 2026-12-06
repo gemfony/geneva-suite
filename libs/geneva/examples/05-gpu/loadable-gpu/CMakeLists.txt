@@ -108,7 +108,7 @@ GEM_TEST_SIZE(GLoadableGPU_CPU S)
 IF(GEM_CUDA_DEVICE_FOUND)
 	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		EXPECT "GGPUConsumer using the 'cuda' backend"
+		EXPECT "GGPUConsumer using the 'CUDA' backend"
 		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer gpu
 			-a "ea(adaption=GGPUParaboloidAdaption.json)")
 	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)

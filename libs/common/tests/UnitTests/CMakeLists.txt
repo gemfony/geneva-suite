@@ -113,6 +113,7 @@ gem_common_test(GSettingsListLinkTests         S  GSettingsListLinkTests.cpp)
 gem_common_test(GProviderStoreTTests           S  GProviderStoreTTests.cpp)
 gem_common_test(GRecorderTests                 S  GRecorderTests.cpp)
 gem_common_test(GScopeExitTests                S  GScopeExitTests.cpp)
+gem_common_test(GScratchDirectoryTests         S  GScratchDirectoryTests.cpp)
 gem_common_test(GSerializableFunctionObjectTTests
                                                   S  GSerializableFunctionObjectTTests.cpp)
 gem_common_test(GSerializationHelperFunctionsTTests

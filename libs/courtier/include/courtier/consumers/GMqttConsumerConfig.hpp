@@ -40,10 +40,10 @@
 #include <tuple>
 
 // Geneva header files go here
-#include "common/GCommonEnums.hpp" // serializationMode
+#include "common/GCommonEnums.hpp" // SerializationMode
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
-#include "courtier/GCourtierEnums.hpp" // GMQTTDEFAULT*, CONSUMER_PING_INTERVAL
+#include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CLIENT_FIRST_CONTACT_LIMIT
 #include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 
 namespace Gem::Courtier {

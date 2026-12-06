@@ -216,7 +216,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * The default is @b SELF_ADAPT_SCALED: the textbook dimension-scaled per-parameter self-adaption, which
  * converges cleanly across sorting modes and dimensions. @b SELF_ADAPT is the classic, unscaled
  * self-adaption. Both self-adaptive modes use a @c sigma_sigma given as a number as written; the mode
- * chooses only an automatic one (OA::automatic, "auto" in a file): 0.2 under SELF_ADAPT, the scaled
+ * chooses only an automatic one (OA::AUTOMATIC, "auto" in a file): 0.2 under SELF_ADAPT, the scaled
  * rate below under SELF_ADAPT_SCALED, and the start of a run states it.
  * @b ONE_FIFTH and @b CSA are the single-global-\f$\sigma\f$ controllers; they are sound when
  * their success signal is the textbook Rechenberg quantity (below) and remain available for problems where

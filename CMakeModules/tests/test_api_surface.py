@@ -264,7 +264,7 @@ class WhoCallsWhat(unittest.TestCase):
     def test_members_are_grouped_by_role_and_the_rest_is_unassigned(self) -> None:
         listed = [("Gem::Geneva::GOptimizer", "go", "Gem::Geneva::GOptimizer: public void go()"),
                   ("Gem::Geneva", "InfoMode", "Gem::Geneva: public enum InfoMode {INIT}"),
-                  ("Gem::Common", "automatic", "Gem::Common: public variable automatic {}")]
+                  ("Gem::Common", "AUTOMATIC", "Gem::Common: public variable AUTOMATIC {}")]
         this = [(ApiSurface.THIS_ROOT, "class_name", f"{ApiSurface.THIS_ROOT}: public x class_name"),
                 ("Gem::Courtier::GProcessable", "process", "Gem::Courtier::GProcessable: public void process()"),
                 ("Gem::Geneva::Interface::GRateableI", "fitness", "x: public double fitness()")]

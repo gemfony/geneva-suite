@@ -142,7 +142,7 @@ std::string_view octaveLegendLocation(LegendPosition position) {
  * so a long-dashed style is refused rather than drawn as a short one.
  */
 std::string_view octaveLineStyle(LineStyle line_style) {
-    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7); empty: none in Octave
+    // In the order of LineStyle's values, STRAIGHT (1) to LONG_DASHED (7); empty: none in Octave
     static constexpr std::array<std::string_view, 7> STYLES{"-", "--", ":", "-.", "", "", ""};
     if(const auto style = STYLES.at(static_cast<std::size_t>(line_style) - 1); not style.empty()) {
         return style;
@@ -150,7 +150,7 @@ std::string_view octaveLineStyle(LineStyle line_style) {
     throw GException(
         GErrorStreamer() << "GOctaveEmitter: Octave has no line style \""
                          << Gem::Common::enumName(line_style)
-                         << "\" (its styles are straight, SHORT_DASHED, dotted and SHORT_DASH_DOT)"
+                         << "\" (its styles are STRAIGHT, SHORT_DASHED, DOTTED and SHORT_DASH_DOT)"
                          << '\n'
     );
 }

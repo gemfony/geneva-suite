@@ -1220,6 +1220,19 @@ IF (GEM_BUILD_TESTS)
 		)
 		SET_TESTS_PROPERTIES(EnumeratorsNotRepeatingType PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(EnumeratorsNotRepeatingType S)
+		# The checks themselves: a fixture of each form of declaration they read (CMakeModules/tests/fixtures)
+		ADD_TEST(
+			NAME ConventionChecksUnitTests
+			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 CMAKE_COMMAND=${CMAKE_COMMAND}
+				${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
+				-p test_convention_checks.py
+			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+		)
+		SET_TESTS_PROPERTIES(ConventionChecksUnitTests PROPERTIES LABELS "conventions" TIMEOUT 60)
+		GEM_TEST_SIZE(ConventionChecksUnitTests S)
+	ELSE()
+		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType and ConventionChecksUnitTests "
+			"not registered: no Python 3 interpreter found")
 	ENDIF()
 
 	# Doxygen reports no warning about the libraries' documentation beyond the few that
@@ -1271,6 +1284,7 @@ IF (GEM_BUILD_TESTS)
 			NAME ApiSurfaceDriverTests
 			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
 				${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
+				-p test_api_surface.py
 			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 		)
 		SET_TESTS_PROPERTIES(ApiSurfaceDriverTests PROPERTIES LABELS "conventions" TIMEOUT 60)

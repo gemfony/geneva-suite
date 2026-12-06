@@ -113,7 +113,7 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
  * empty for a solid line
  */
 std::string_view gnuplotDashType(LineStyle line_style) {
-    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7)
+    // In the order of LineStyle's values, STRAIGHT (1) to LONG_DASHED (7)
     static constexpr std::array<std::string_view, 7> DASHES{"", "-", ".", "-.", "_.", "_..", "_"};
     return DASHES.at(static_cast<std::size_t>(line_style) - 1);
 }

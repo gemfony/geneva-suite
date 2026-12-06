@@ -89,7 +89,7 @@ public:
      * (CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, which also counts the kernel's registers).
      */
     [[nodiscard]] int maxThreadsPerBlock() const override;
-    /** @brief A short backend identifier ("cuda"), used for logging and selection. */
+    /** @brief A short backend identifier (the name of BackendKind::CUDA, "CUDA"), used for logging and selection. */
     [[nodiscard]] std::string name() const override;
 
 private:

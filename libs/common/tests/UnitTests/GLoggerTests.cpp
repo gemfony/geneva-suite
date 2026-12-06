@@ -54,6 +54,7 @@
 #include "common/record/GRecorder.hpp"
 #include "common/record/GTextSink.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
@@ -65,6 +66,7 @@ using namespace Gem::Common;
 namespace {
 
 using Gem::Common::Testing::GCapturedLog;
+using Gem::Common::Testing::GRecordScratch;
 using Gem::Common::Testing::scratchPath;
 } // namespace
 
@@ -631,34 +633,6 @@ TEST_CASE(
 
 namespace {
 
-// A fresh record directory per test case; at its end the targets are reset (which closes the
-// log stream) and every other stream is closed
-class GRecordScratch {
-public:
-    explicit GRecordScratch(std::string const &tag)
-      : dir_(scratchPath(
-            tag + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
-        )) {
-        Record::recorder().setDirectory(dir_);
-    }
-    GRecordScratch(GRecordScratch const &) = delete;
-    GRecordScratch(GRecordScratch &&) = delete;
-    GRecordScratch &operator=(GRecordScratch const &) = delete;
-    GRecordScratch &operator=(GRecordScratch &&) = delete;
-    ~GRecordScratch() {
-        GEM_LOGGER.resetLogTargets();
-        Record::recorder().closeAll();
-        std::error_code ec;
-        std::filesystem::remove_all(dir_, ec);
-    }
-    std::filesystem::path operator/(std::string const &name) const {
-        return dir_ / name;
-    }
-
-private:
-    std::filesystem::path dir_;
-};
-
 // The records of a CSV file, each a list of its fields; a quoted field may hold line breaks
 std::vector<std::vector<std::string>> csvRecords(std::filesystem::path const &file) {
     std::ifstream in(file);
@@ -694,7 +668,7 @@ TEST_CASE(
     "GRecordLogTarget: severity and source arrive in their columns",
     "[common][logger][record]"
 ) {
-    GRecordScratch const dir("severity");
+    GRecordScratch const dir("gem_test_scratch", "severity");
     Record::recorder().addSink("log", std::make_shared<Record::GJsonLinesSink>());
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "plain message" << '\n' << GEM_LOGGING;
@@ -717,7 +691,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GRecordLogTarget: a multi-line message is one row", "[common][logger][record]") {
-    GRecordScratch const dir("multiline");
+    GRecordScratch const dir("gem_test_scratch", "multiline");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string const message = "first line\nsecond line, with a comma\n\"quoted\"\n";
     GEM_LOGGER << message << GEM_LOGGING;
@@ -733,7 +707,7 @@ TEST_CASE(
     "GRecordLogTarget: messages from several threads stay whole",
     "[common][logger][record]"
 ) {
-    GRecordScratch const dir("threads");
+    GRecordScratch const dir("gem_test_scratch", "threads");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     constexpr std::size_t N_THREADS = 8;
     constexpr std::size_t N_MESSAGES = 50;
@@ -774,7 +748,7 @@ TEST_CASE(
     "GRecordLogTarget: the backup warning of its own stream goes to std::cerr",
     "[common][logger][record]"
 ) {
-    GRecordScratch const dir("backup");
+    GRecordScratch const dir("gem_test_scratch", "backup");
     std::filesystem::create_directories(dir / "");
     std::ofstream(dir / "log.csv") << "an earlier file\n";
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
@@ -797,7 +771,7 @@ TEST_CASE(
     "GRecordLogTarget: a message after closeAll() goes to std::cerr",
     "[common][logger][record]"
 ) {
-    GRecordScratch const dir("closed");
+    GRecordScratch const dir("gem_test_scratch", "closed");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "before the close" << '\n' << GEM_LOGGING;
     Record::recorder().closeAll();
@@ -819,7 +793,7 @@ TEST_CASE(
     "GRecordLogTarget with a GTextSink: one message per line with time and severity in front",
     "[common][logger][record]"
 ) {
-    GRecordScratch const dir("text");
+    GRecordScratch const dir("gem_test_scratch", "text");
     GEM_LOGGER.addLogTarget(
         std::make_shared<GRecordLogTarget>(
             "plain",

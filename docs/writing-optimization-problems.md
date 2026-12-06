@@ -163,11 +163,12 @@ run starts. The files Geneva ships for its individuals lie in `libs/geneva/adapt
 
 In code, the same numbers go into the settings aggregates -- `GaussSettings`, `BiGaussSettings`,
 `Int32GaussSettings`, `FlipSettings`, each field with the library default as its initializer -- on a
-`GAdaptionConfig` built from the genome's structure, by group index or label:
+`GAdaptionConfig` built from the genome's structure, by group index or label. The snippet configures
+the problem of section 2's builder tour (`GBuilderTour`), which has int32 and bool groups besides the doubles:
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-MyProblem const proto;                                             // a prototype: the structure of section 2
+GBuilderTour const proto;                                         // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
 cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
 cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
@@ -177,7 +178,7 @@ cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
 `sigma_delta` of `biGauss()`) is given as a number, which every algorithm that self-adapts per group
-uses as written, or left to the algorithm with `OA::automatic` (`"auto"` in a file): the EA's default
+uses as written, or left to the algorithm with `OA::AUTOMATIC` (`"auto"` in a file): the EA's default
 step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
 start of a run states the value chosen.
 

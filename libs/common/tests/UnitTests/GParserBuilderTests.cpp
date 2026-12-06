@@ -61,6 +61,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
 
@@ -2054,13 +2055,10 @@ TEST_CASE(
     "GParserBuilder: GEM_CONFIG_BASENAME places the configuration files below its directory",
     "[common][parser-builder]"
 ) {
-    auto const top =
-        Gem::Common::Testing::processScratchPath("gem_parserbuilder_tests") / "basename";
+    // The working directory: a relative path that misses the base lands here
+    Gem::Common::Testing::GScratchDirectory const scratch("gem_parserbuilder_basename");
+    auto const &top = scratch.path();
     auto const base = top / "configs";
-    std::filesystem::remove_all(top);
-    std::filesystem::create_directories(top);
-    auto const work_dir = std::filesystem::current_path();
-    std::filesystem::current_path(top); // a relative path that misses the base lands here
 
     {
         GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", base.string());
@@ -2093,9 +2091,6 @@ TEST_CASE(
     plain.registerFileParameter<int>("answer", answer, 42);
     REQUIRE_NOTHROW(plain.parseConfigFile("plain.json"));
     CHECK(std::filesystem::is_regular_file(top / "plain.json"));
-
-    std::filesystem::current_path(work_dir);
-    std::filesystem::remove_all(top);
 }
 
 // ---------------------------------------------------------------------------

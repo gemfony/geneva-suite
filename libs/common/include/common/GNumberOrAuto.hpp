@@ -48,12 +48,12 @@ namespace Gem::Common {
 /**
  * @brief A number, or "automatic": a setting whose value the program chooses when the user leaves it
  * to it (the rate of a step width's self-adaption, for example). It is a number where one is
- * given, and automatic where Gem::Common::automatic stands in its place, or where it is left at its
+ * given, and automatic where Gem::Common::AUTOMATIC stands in its place, or where it is left at its
  * default.
  *
  * In a configuration file it is a JSON number or the string "auto" (`--update_configs` writes
  * "auto" for an automatic value); on the command line the same text. In code a number converts to
- * it, so a function that takes one is called with a number or with Gem::Common::automatic.
+ * it, so a function that takes one is called with a number or with Gem::Common::AUTOMATIC.
  */
 class GNumberOrAuto {
 public:
