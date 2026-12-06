@@ -69,7 +69,7 @@ namespace Gem::Courtier {
  * so that a cascade on the submitter need not end the job for them (GMPICascade).
  *
  * Threads. One thread polls courtier's communicator for every rank (the listener's); the sessions
- * run on n_handler_threads threads (2 by default; 0: one per hardware thread). A session may take as
+ * run on n_threads threads (2 by default; 0: one per hardware thread). A session may take as
  * long as it likes over a message without holding up the poll.
  *
  * The start of a run (startServer()): every client rank is greeted, and its client then asks for
@@ -123,7 +123,7 @@ public:
      *
      * @param environment The process's MPI environment; the consumer keeps it for as long as it
      *        exists and notes in it that it was built. Must not be null.
-     * @param config Reads n_handler_threads (the session threads; 0: one per hardware thread),
+     * @param config Reads n_threads (the session threads; 0: one per hardware thread),
      *        ping_interval (the keep-alive interval in seconds; 0: off), serialization_mode and the
      *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
      *        members are ignored.
@@ -143,7 +143,7 @@ public:
                     .poll = {.keep_alive = config.ping_interval.value}
                 }
             ),
-            config.n_handler_threads,
+            config.n_threads,
             config.serialization_mode
         ) {
         this->applyNetworkedConfig(config);

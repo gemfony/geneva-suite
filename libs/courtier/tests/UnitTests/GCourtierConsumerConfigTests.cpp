@@ -215,7 +215,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     // The MPI consumer's sessions run on two threads unless told otherwise (one more thread polls),
     // and its client fetches the next item while it evaluates one
     const MPIConsumerConfig mpi{};
-    CHECK(mpi.n_handler_threads == 2);
+    CHECK(mpi.n_threads == 2);
     CHECK(mpi.serialization_mode == Gem::Common::SerializationMode::BINARY);
     CHECK(mpi.client_prefetch_depth == 2);
     CHECK(mpi.client_parallel_evaluations == 1);

@@ -3190,7 +3190,7 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
     );
     const Gem::Courtier::Consumers::MPIConsumerConfig defaults;
     CHECK(config.serialization_mode == defaults.serialization_mode);
-    CHECK(config.n_handler_threads == defaults.n_handler_threads);
+    CHECK(config.n_threads == defaults.n_threads);
     CHECK(config.client_prefetch_depth == defaults.client_prefetch_depth);
     CHECK(config.client_parallel_evaluations == defaults.client_parallel_evaluations);
     CHECK(config.client_first_contact_limit == defaults.client_first_contact_limit);
