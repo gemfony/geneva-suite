@@ -44,6 +44,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -51,6 +52,7 @@
 #include <utility>
 #include <vector>
 
+#include <boost/json.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -485,7 +487,212 @@ TEST_CASE(
              "init": 0.5 })"
     );
     auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
-    CHECK_THROWS_WITH(umbrella->configFiles(0), ContainsSubstring("\"no_such_key\""));
+    CHECK_THROWS_WITH(
+        umbrella->configFiles(0),
+        ContainsSubstring(
+            "The override names the parameter \"no_such_key\", which the configuration"
+        )
+    );
+}
+
+/******************************************************************************/
+
+namespace {
+namespace Json = boost::json;
+
+/**
+ * @brief Makes a process umbrella in a directory of its own, changes its tuning description with
+ * @p change (the parsed text), and returns what the factory or the umbrella refuses it with
+ * @param tag Names the directory
+ * @param change Changes the tuning description
+ * @param settings More keys of GMetaOptimizerProgramIndividual.json
+ * @param on_files Whether the refusal comes only when the umbrella writes its configuration files
+ * @param replacement A text that takes the place of the tuning description, if not empty
+ * @return The text of the refusal; empty if there is none
+ */
+std::string tuningRefusal(
+    std::string const &tag,
+    std::function<void(Fs::path const &, Json::object &)> const &change,
+    std::string const &settings = "",
+    bool on_files = false,
+    std::string const &replacement = ""
+) {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-tuning-" + tag);
+    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS, LINEAR_KNOB, 1, settings);
+    Json::value tuning = Gem::Common::parseJsonFile(dir.path() / "tuning.json");
+    change(dir.path(), tuning.as_object());
+    writeFile(
+        dir.path() / "tuning.json",
+        replacement.empty() ? Json::serialize(tuning) : replacement
+    );
+    try {
+        auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+        if(on_files) {
+            (void)umbrella->configFiles(0);
+        }
+    }
+    catch(std::exception const &e) {
+        return e.what();
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE(
+    "Meta-optimizer process mode: a tuning description that does not fit is refused with its "
+    "reason",
+    "[geneva][meta]"
+) {
+    using Object = Json::object;
+    SECTION("it is no object") {
+        CHECK_THAT(
+            tuningRefusal(
+                "array",
+                [](Fs::path const &, Object &) {},
+                "",
+                false,
+                "[1]"
+            ),
+            ContainsSubstring("The tuning description must be a JSON object")
+        );
+    }
+    SECTION("a part it does not know, a part it lacks") {
+        CHECK_THAT(
+            tuningRefusal("unknown", [](Fs::path const &, Object &t) { t["nonsense"] = 1; }),
+            ContainsSubstring("The tuning description has the unknown part \"nonsense\"")
+        );
+        CHECK_THAT(
+            tuningRefusal("missing", [](Fs::path const &, Object &t) { t.erase("program"); }),
+            ContainsSubstring("The tuning description has no \"program\"")
+        );
+    }
+    SECTION("a knob without a number or a text it needs") {
+        CHECK_THAT(
+            tuningRefusal(
+                "number",
+                [](Fs::path const &, Object &t) {
+                    t["knobs"].as_array()[0].as_object().erase("lower");
+                }
+            ),
+            ContainsSubstring("The tuning description lacks the number \"lower\"")
+        );
+        CHECK_THAT(
+            tuningRefusal(
+                "text",
+                [](Fs::path const &, Object &t) {
+                    t["knobs"].as_array()[0].as_object().erase("file");
+                }
+            ),
+            ContainsSubstring("The tuning description lacks the text \"file\"")
+        );
+    }
+    SECTION("a knob of a type or a scale that is none") {
+        CHECK_THAT(
+            tuningRefusal(
+                "type",
+                [](Fs::path const &, Object &t) {
+                    t["knobs"].as_array()[0].as_object()["type"] = "float";
+                }
+            ),
+            ContainsSubstring("A knob has the type \"float\"; known are \"double\" and \"int\"")
+        );
+        CHECK_THAT(
+            tuningRefusal(
+                "scale",
+                [](Fs::path const &, Object &t) {
+                    t["knobs"].as_array()[0].as_object()["scale"] = "exp";
+                }
+            ),
+            ContainsSubstring("A knob has the scale \"exp\"; known are \"linear\" and \"log\"")
+        );
+    }
+    SECTION("a start value outside the range, no knob, a budget below one") {
+        CHECK_THAT(
+            tuningRefusal(
+                "range",
+                [](Fs::path const &, Object &t) {
+                    t["knobs"].as_array()[0].as_object()["init"] = 2;
+                }
+            ),
+            ContainsSubstring("The knob T.json:knob needs lower <= init <= upper")
+        );
+        CHECK_THAT(
+            tuningRefusal(
+                "noknob",
+                [](Fs::path const &, Object &t) { t["knobs"].as_array().clear(); }
+            ),
+            ContainsSubstring("The tuning description has no knob")
+        );
+        CHECK_THAT(
+            tuningRefusal(
+                "budget",
+                [](Fs::path const &, Object &t) { t["budget"].as_object()["start"] = 0; }
+            ),
+            ContainsSubstring("The budget needs start >= 1, factor >= 1 and cap >= 1")
+        );
+    }
+    SECTION("a base configuration directory that lacks a file the tuning names") {
+        CHECK_THAT(
+            tuningRefusal(
+                "nofile",
+                [](Fs::path const &, Object &t) {
+                    t["fixed"].as_object()["Nope.json"] = Json::object{{"x", 1}};
+                },
+                "",
+                true
+            ),
+            ContainsSubstring("The base configuration directory ") &&
+                ContainsSubstring(" holds no Nope.json")
+        );
+    }
+    SECTION("an override that is no object or does not fit the structure of its file") {
+        CHECK_THAT(
+            tuningRefusal(
+                "override-scalar",
+                [](Fs::path const &, Object &t) { t["fixed"].as_object()["T.json"] = 5; },
+                "",
+                true
+            ),
+            ContainsSubstring(
+                "The override of T.json in the tuning description must be a JSON object"
+            )
+        );
+        CHECK_THAT(
+            tuningRefusal(
+                "override-structure",
+                [](Fs::path const &dir, Object &t) {
+                    writeFile(
+                        dir / "base" / "G.json",
+                        R"({ "checkpoint": { "directory": { "value": "x" } } })"
+                    );
+                    t["fixed"].as_object()["G.json"] = Json::object{{"checkpoint", 3}};
+                },
+                "",
+                true
+            ),
+            ContainsSubstring("The override for \"checkpoint\" does not match the structure")
+        );
+    }
+}
+
+TEST_CASE(
+    "Meta-optimizer process mode: a setting that does not fit is refused with its reason",
+    "[geneva][meta]"
+) {
+    const auto none = [](Fs::path const &, boost::json::object &) {};
+    CHECK_THAT(
+        tuningRefusal("runs", none, R"(, "n_runs_per_optimization": { "value": 0 })"),
+        ContainsSubstring("n_runs_per_optimization must be at least 1")
+    );
+    CHECK_THAT(
+        tuningRefusal("concurrent", none, R"(, "max_concurrent_runs": { "value": 0 })"),
+        ContainsSubstring("max_concurrent_runs must be at least 1")
+    );
+    CHECK_THAT(
+        tuningRefusal("time", none, R"(, "sub_run_start_time": { "value": -1 })"),
+        ContainsSubstring("sub_run_start_time and sub_run_time_per_iteration must not be negative")
+    );
 }
 
 /******************************************************************************/

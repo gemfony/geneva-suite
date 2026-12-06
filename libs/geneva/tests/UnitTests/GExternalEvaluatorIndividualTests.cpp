@@ -46,6 +46,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
@@ -74,6 +75,7 @@ struct GEvaluatorScript {
     std::size_t n_vars_listed = 2;   ///< the number of entries of its vars
     std::size_t n_results = 1;       ///< n_results of the setup and result documents
     std::string var_type = "double"; ///< the type word of each variable of the setup document
+    std::string init = "exit 0";     ///< --init
     std::string setup;               ///< --setup; standard: the setup document
     std::string evaluate;            ///< --evaluate; standard: the results 1.5, 2.5, ...
     std::string archive = "exit 0";  ///< --archive
@@ -131,8 +133,8 @@ Fs::path writeEvaluator(Fs::path const &dir, GEvaluatorScript const &s) {
                "  esac\n"
                "done\n"
                "case \"$mode\" in\n"
-               "init) exit 0 ;;\n"
-               "setup)\n"
+               "init)\n"
+            << s.init << "\n;;\nsetup)\n"
             << setup << "\n;;\nevaluate)\n"
             << evaluate << "\n;;\narchive)\n"
             << s.archive << "\n;;\nfinalize)\n"
@@ -295,7 +297,11 @@ TEST_CASE(
         archive.push_back(std::make_unique<Individuals::GExternalEvaluatorIndividual>(*ind));
 
         auto const before = scratch.entries();
-        CHECK_THROWS(Individuals::GExternalEvaluatorIndividual::archive(archive));
+        CHECK_THROWS_WITH(
+            Individuals::GExternalEvaluatorIndividual::archive(archive),
+            ContainsSubstring("The external program ") &&
+                ContainsSubstring(" in its --archive step.")
+        );
         CHECK(scratch.entries() == before);
     }
 }
@@ -523,4 +529,177 @@ TEST_CASE(
              return factory.get_as<Individuals::GExternalEvaluatorIndividual>();
          }}
     );
+}
+
+/******************************************************************************/
+// What a user reads when the program, its setup document or its results do not fit: each message
+// names the step, the document or the number that is wrong.
+namespace {
+
+/** @brief The text of the refusal when the factory builds an individual from the script @p s */
+std::string setupRefusal(GScratchDirectory const &scratch, GEvaluatorScript const &s) {
+    Individuals::GExternalEvaluatorIndividualFactory factory(
+        writeConfig(scratch.path(), writeEvaluator(scratch.path(), s))
+    );
+    try {
+        (void)factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+    }
+    catch(std::exception const &e) {
+        return e.what();
+    }
+    return {};
+}
+
+/** @brief A script whose --setup step writes the document @p document */
+GEvaluatorScript setupWriting(std::string const &document) {
+    GEvaluatorScript s;
+    s.setup = "cat > \"$out\" <<'EOF'\n" + document + "\nEOF";
+    return s;
+}
+
+/** @brief A script whose --evaluate step writes the document @p document */
+GEvaluatorScript resultWriting(std::string const &document) {
+    GEvaluatorScript s;
+    s.evaluate = "cat > \"$out\" <<'EOF'\n" + document + "\nEOF";
+    return s;
+}
+
+/** @brief The message of processing an individual of the script @p s */
+std::string resultRefusal(GScratchDirectory const &scratch, GEvaluatorScript const &s) {
+    Individuals::GExternalEvaluatorIndividualFactory factory(
+        writeConfig(scratch.path(), writeEvaluator(scratch.path(), s))
+    );
+    auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+    return processingError(*ind);
+}
+
+/** @brief A setup document of one individual with the variables @p vars (a JSON array text) */
+std::string
+setupDocument(std::string const &vars, std::size_t n_vars, std::size_t n_individuals = 1) {
+    return R"({"dataType":"setup_data","run_id":"0","n_individuals":)" +
+           std::to_string(n_individuals) + R"(,"individuals":[{"type":"GGenome","nVars":)" +
+           std::to_string(n_vars) + R"(,"n_results":1,"nBounds":0,"vars":)" + vars + "}]}";
+}
+
+/** @brief One variable of a setup document, with the start flag @p init_random */
+std::string variable(std::string const &init_random) {
+    return R"({"name":"x","type":"double","values":[0],"lowerBoundary":-10,"upperBoundary":10,)"
+           R"("initRandom":)" +
+           init_random + "}";
+}
+
+} // namespace
+
+TEST_CASE(
+    "GExternalEvaluatorIndividual names the program or step or document or number that is wrong",
+    "[geneva][individuals][external][usermistake]"
+) {
+    GScratchDirectory const scratch("gem-external-refusals");
+
+    SECTION("a program name that is empty or names no program") {
+        for(auto const &[name, text] :
+            {std::pair{std::string(), std::string("Program name was empty")},
+             std::pair{
+                 (scratch.path() / "no-such-program").string(),
+                 std::string("does not seem to exist")
+             }}) {
+            Individuals::GExternalEvaluatorIndividualFactory factory(
+                writeConfig(scratch.path(), name)
+            );
+            CHECK_THROWS_WITH(
+                factory.get_as<Individuals::GExternalEvaluatorIndividual>(),
+                ContainsSubstring(text)
+            );
+        }
+    }
+
+    SECTION("the parameter file name and the number of results of an individual") {
+        auto const ind = Individuals::GExternalEvaluatorIndividualFactory(
+                             writeConfig(scratch.path(), writeEvaluator(scratch.path(), {}))
+        )
+                             .get_as<Individuals::GExternalEvaluatorIndividual>();
+        CHECK_THROWS_WITH(
+            ind->setExchangeBaseName(""),
+            ContainsSubstring("Invalid file name \"\"")
+        );
+        CHECK_THROWS_WITH(
+            ind->setExchangeBaseName("empty"),
+            ContainsSubstring("Invalid file name \"empty\"")
+        );
+        CHECK_THROWS_WITH(
+            ind->setNExpectedResults(0),
+            ContainsSubstring("Got invalid number of expected results: 0")
+        );
+    }
+
+    SECTION("a step that fails") {
+        GEvaluatorScript init;
+        init.init = "exit 3";
+        auto const init_error = setupRefusal(scratch, init);
+        CHECK_THAT(init_error, ContainsSubstring("The external program "));
+        CHECK_THAT(init_error, ContainsSubstring(" in its --init step."));
+
+        GEvaluatorScript setup;
+        setup.setup = "exit 4";
+        CHECK_THAT(setupRefusal(scratch, setup), ContainsSubstring(" in its --setup step."));
+
+        GEvaluatorScript none;
+        none.setup = "exit 0";
+        CHECK_THAT(
+            setupRefusal(scratch, none),
+            ContainsSubstring("exited with 0 but wrote no setup file")
+        );
+    }
+
+    SECTION("a setup document that is no object or asks for something that cannot be") {
+        CHECK_THAT(
+            setupRefusal(scratch, setupWriting("[1]")),
+            ContainsSubstring("Setup document is empty or not a JSON object")
+        );
+        CHECK_THAT(
+            setupRefusal(scratch, setupWriting(setupDocument("[" + variable("true") + "]", 1, 2))),
+            ContainsSubstring("Received invalid number of setup-individuals: 2")
+        );
+        CHECK_THAT(
+            setupRefusal(scratch, setupWriting(setupDocument("[]", 0))),
+            ContainsSubstring("No variables were specified")
+        );
+        CHECK_THAT(
+            setupRefusal(
+                scratch,
+                setupWriting(
+                    setupDocument("[" + variable("true") + "," + variable("false") + "]", 2)
+                )
+            ),
+            ContainsSubstring("The setup asks for a random start of 1 of its 2 variables") &&
+                ContainsSubstring("only all or none are supported")
+        );
+    }
+
+    SECTION("a result document that does not fit") {
+        CHECK_THAT(
+            resultRefusal(scratch, resultWriting(R"({"n_individuals":2,"individuals":[]})")),
+            ContainsSubstring("Number of result individuals != 1: 2")
+        );
+        CHECK_THAT(
+            resultRefusal(
+                scratch,
+                resultWriting(
+                    R"({"n_individuals":1,"individuals":[{"isValid":true,"n_results":3,"results":[]}]})"
+                )
+            ),
+            ContainsSubstring("Result file provides n_results = 3") &&
+                ContainsSubstring("while we expected 1")
+        );
+        CHECK_THAT(
+            resultRefusal(scratch, resultWriting(R"({"n_individuals":1})")),
+            ContainsSubstring("Error reading the result file of ")
+        );
+        GEvaluatorScript none;
+        none.evaluate = "exit 0";
+        CHECK_THAT(
+            resultRefusal(scratch, none),
+            ContainsSubstring("exited with 0 but wrote no result file")
+        );
+    }
 }

@@ -41,18 +41,22 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -157,4 +161,26 @@ TEST_CASE(
             CHECK(near_optimum);
         }
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("The defaults of the algorithm base are what an algorithm author gets", "[contract]") {
+    using Access = OA::GOptimizationAlgorithmBaseTestAccess;
+    OA::GStandardPSO2011 swarm;
+    // Nothing is stated about the evaluations of the next iteration: a limit on them is refused
+    CHECK_FALSE(Access::baseNextIterationEvaluations(swarm).has_value());
+    // The items of an iteration are the individuals of the population
+    CHECK(Access::baseNProcessableItems(swarm) == 0);
+    swarm.push_back(std::make_unique<GContractBowl>());
+    CHECK(Access::baseNProcessableItems(swarm) == 1);
+    // A stall changes nothing, and the stall counter returns to 0
+    CHECK_NOTHROW(Access::baseActOnStalls(swarm));
+    Access::setStallCounter(swarm, 4);
+    CHECK(swarm.stallCounter() == 4);
+    Access::resetStallCounter(swarm);
+    CHECK(swarm.stallCounter() == 0);
+    // An algorithm that does not adapt has no adaption configuration
+    const OA::GOptimizationAlgorithmBase &base = swarm;
+    CHECK(base.OA::GOptimizationAlgorithmBase::adaptionConfig() == nullptr);
 }

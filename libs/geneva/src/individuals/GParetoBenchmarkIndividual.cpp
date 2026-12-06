@@ -72,7 +72,7 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
     Gem::Common::checkThat(
         ParetoBenchmark::DTLZ2 == problem ? n_criteria >= 2 : n_criteria == 2,
         "the problem ",
-        problem,
+        Gem::Common::enumName(problem),
         " does not take ",
         n_criteria,
         " criteria"
@@ -80,7 +80,7 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
     Gem::Common::checkThat(
         n_parameters >= minNumberOfParameters(problem, n_criteria),
         "the problem ",
-        problem,
+        Gem::Common::enumName(problem),
         " takes at least ",
         minNumberOfParameters(problem, n_criteria),
         " parameters, not ",

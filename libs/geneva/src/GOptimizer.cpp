@@ -569,9 +569,10 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
     if(cp_file_ && not algorithms_cnt_[0]->checkpointFits(*cp_file_)) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
-            << "Checkpoint file " << cp_file_->string() << " does not" << '\n'
-            << "fit requirements of first algorithm " << algorithms_cnt_[0]->algorithmMnemonic()
-            << '\n'
+            << "The checkpoint file " << cp_file_->string()
+            << " was not written by the first algorithm of the chain ("
+            << algorithms_cnt_[0]->algorithmMnemonic()
+            << "); resume it with the algorithm that wrote it." << '\n'
         );
     }
 }
