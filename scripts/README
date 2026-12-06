@@ -116,7 +116,8 @@ gate.sh
    Never configures, cleans or removes anything; writes only <build-dir>/gate/
    and what the build and the tests write into the build directory (the tests
    first remove the configuration files earlier runs wrote there,
-   CMakeModules/GemRemoveRunConfig.cmake).
+   CMakeModules/GemRemoveRunConfig.cmake; a configure the build starts removes
+   the modules no target builds any more, CMakeModules/GemRemoveStaleModules.cmake).
 
 verify.sh
    The check before a merge: gate.sh for each build directory given (one per
