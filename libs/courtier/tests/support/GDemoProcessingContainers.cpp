@@ -33,6 +33,7 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "courtier/GProcessingContainerT.hpp"
@@ -109,7 +110,7 @@ void GRandomNumberContainer::process_([[maybe_unused]] const std::vector<bool> &
  * @brief Prints this object's random-number container (index and value per line) to std::cout.
  */
 void GRandomNumberContainer::print() const {
-    for(auto const &[i, value] : random_numbers_ | std::views::enumerate) {
+    for(auto const &[i, value] : Gem::Common::enumerate(random_numbers_)) {
         std::cout << i << ": " << value << '\n';
     }
 }

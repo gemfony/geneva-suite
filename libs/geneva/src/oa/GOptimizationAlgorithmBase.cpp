@@ -34,6 +34,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GGemCommit.hpp" // gemCommit()
@@ -289,7 +290,7 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
     if(not ind.is_processed()) {
         return;
     }
-    for(auto const &[criterion, result] : ind.storedResults() | std::views::enumerate) {
+    for(auto const &[criterion, result] : Gem::Common::enumerate(ind.storedResults())) {
         if(not result.transformedFitnessSet()) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
@@ -599,7 +600,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // An individual that arrives evaluated (a seed, a population handed over, a checkpoint) keeps
     // its result and is not evaluated again, so its result must be complete
-    for(auto const &[pos, ind] : population_ | std::views::enumerate) {
+    for(auto const &[pos, ind] : Gem::Common::enumerate(population_)) {
         requireCompleteEvaluation(*ind, static_cast<std::size_t>(pos));
     }
 
@@ -1603,7 +1604,7 @@ void GOptimizationAlgorithmBase::markIteration() {
  * GPositionPersonalityTraits base that the personality traits of every algorithm derive from.
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
-    for(auto const &[pos, individual] : population_ | std::views::enumerate) {
+    for(auto const &[pos, individual] : Gem::Common::enumerate(population_)) {
         individual->personalityTraits<GPositionPersonalityTraits>().setPopulationPosition(
             static_cast<std::size_t>(pos)
         );

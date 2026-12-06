@@ -32,6 +32,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GFactoryT.hpp"
@@ -424,7 +425,7 @@ std::ostream &operator<<(std::ostream &s, const Gem::Geneva::Individuals::GFunct
 
     s << '\n' << "Raw fitness: " << f.rawFitness(0) << '\n' << '\n';
     s << "Parameter values of best individual:" << '\n';
-    for(const auto &[pos, val] : par_vec | std::views::enumerate) {
+    for(const auto &[pos, val] : Gem::Common::enumerate(par_vec)) {
         s << pos << ": " << val << '\n';
     }
     s << '\n';

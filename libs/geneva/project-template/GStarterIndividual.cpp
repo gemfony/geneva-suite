@@ -34,6 +34,7 @@
 #include "GStarterIndividual.hpp"
 
 #include "common/GChecks.hpp"
+#include "common/GEnumerate.hpp"
 
 #include <algorithm>
 #include <any>
@@ -81,7 +82,7 @@ std::string GStarterIndividual::print() {
            << "and raw fitness " << this->rawFitness(0)
            << " has the following parameter values:" << '\n';
 
-    for(auto const& [i, x] : std::views::enumerate(par_vec)) {
+    for(auto const& [i, x] : Gem::Common::enumerate(par_vec)) {
         result << i << ": " << x << '\n';
     }
 

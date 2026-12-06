@@ -224,8 +224,9 @@ TEST_CASE(
     auto const old_time = std::filesystem::last_write_time(p) - std::chrono::hours(1);
     std::filesystem::last_write_time(p, old_time);
 
-    CHECK(touchTime(p) > old_time);
-    CHECK(std::filesystem::last_write_time(p) > old_time);
+    // Compared as a bool: Catch2 cannot print a file time that counts in __int128 (libc++)
+    CHECK((touchTime(p) > old_time));
+    CHECK((std::filesystem::last_write_time(p) > old_time));
 
     std::filesystem::remove(p);
 }

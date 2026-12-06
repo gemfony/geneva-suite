@@ -178,10 +178,14 @@ ENDFUNCTION()
 
 # What every probe project is configured with.
 FUNCTION(gip_common_args _out)
+	# No probe uses C++ modules: without scanning, CMake builds no module of the standard library
+	# either, which it cannot from a libc++ whose libc++.modules.json names sources that do not exist
+	# (Ubuntu's)
 	SET(_args
 		"-DCMAKE_PREFIX_PATH=${GIP_PREFIX}"
 		"-DBoost_DIR=${BOOST_DIR}"
 		"-DCMAKE_CXX_COMPILER=${CXX_COMPILER}"
+		"-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
 		"-DCMAKE_BUILD_TYPE=${BUILD_TYPE}")
 	IF(NOT "${CXX_LAUNCHER}" STREQUAL "")
 		LIST(APPEND _args "-DCMAKE_CXX_COMPILER_LAUNCHER=${CXX_LAUNCHER}")

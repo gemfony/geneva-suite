@@ -30,7 +30,10 @@
 # The serialization engine itself is header-only (template codecs + a header
 # registry); GWeft.cpp is a genuine identity/version source that anchors the
 # shared object so Weft builds and installs uniformly with the other libraries.
+# GJsonArchive.cpp holds the JSON archive's long double text for a standard
+# library without an exact std::to_chars / std::from_chars of it.
 SET ( WEFTSOURCES
+	GJsonArchive.cpp
 	GWeft.cpp
 )
 
@@ -56,6 +59,13 @@ TARGET_COMPILE_DEFINITIONS(
     PRIVATE
     WEFT_VERSION_STRING="${GEM_VERSION_FULL}"
 )
+
+# A build against libc++ (GEM_STDLIB): what links the collection, a program of a user against the
+# installed package as well, is compiled and linked against libc++ too
+IF(GEM_STDLIB STREQUAL "libc++")
+	TARGET_COMPILE_OPTIONS(${WEFT_LIBNAME} INTERFACE -stdlib=libc++)
+	TARGET_LINK_OPTIONS(${WEFT_LIBNAME} INTERFACE -stdlib=libc++)
+ENDIF()
 
 # Publish the include directory through the target so that both the in-tree build
 # and downstream consumers (via the exported Geneva::weft target) pick up the Weft

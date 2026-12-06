@@ -29,6 +29,7 @@
 
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GFixedSizePriorityQueueT.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -91,7 +92,7 @@ std::optional<std::size_t> GGenomeFixedSizePriorityQueue::firstDirtyPosition() c
 	 */
 std::string GGenomeFixedSizePriorityQueue::getCleanStatus() const {
     std::string result;
-    for(auto const &[pos, item_ptr] : data_cnt_ | std::views::enumerate) {
+    for(auto const &[pos, item_ptr] : Gem::Common::enumerate(data_cnt_)) {
         result += std::format("({}, {}) ", pos, item_ptr->is_processed() ? "c" : "d");
     }
 

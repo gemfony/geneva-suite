@@ -31,6 +31,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GConfigEmission.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
@@ -656,7 +657,7 @@ void GOptimizer::createIndividualsFromContentCreator() {
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
-    for(auto const &[alg_index, alg_ptr] : algorithms_cnt_ | std::views::enumerate) {
+    for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
         // by the launcher). A standalone algorithm with none set builds the default consumer on
         // first use.
@@ -774,7 +775,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
         last_bests = bests.cloneToVector();
     }
 
-    for(auto const &[pos, ind_ptr] : last_bests | std::views::enumerate) {
+    for(auto const &[pos, ind_ptr] : Gem::Common::enumerate(last_bests)) {
         Gem::Common::checkThat(
             ind_ptr->is_processed(),
             "Found individual in position ",

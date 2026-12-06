@@ -33,6 +33,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -354,7 +355,7 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Per pad: create the Axes with the right projection, set labels/title, then plot the pad's
     // primary-and-secondary plotters into it (secondaries overlay on the same Axes).
     for(const auto &[idx, p] :
-        gpd.plotters_cnt_ | std::views::enumerate | std::views::take(max_plots)) {
+        Gem::Common::enumerate(gpd.plotters_cnt_) | std::views::take(max_plots)) {
         const std::size_t pad_idx =
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
@@ -403,13 +404,13 @@ std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
         // legend entry (a filled contour map) is listed all the same.
         if(const auto entries = scriptLegendEntries(*p); not entries.empty()) {
             result << "ax.legend(handles=[";
-            for(const auto &[i, e] : entries | std::views::enumerate) {
+            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
                 result << (i == 0 ? "" : ", ") << "_legend_sample(_colours[" << e.series << "], \""
                        << Gem::Common::enumName(e.sample) << "\", " << e.line_width << ", "
                        << mplLineStyle(e.line_style) << ")";
             }
             result << "], labels=[";
-            for(const auto &[i, e] : entries | std::views::enumerate) {
+            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
                 result << (i == 0 ? "" : ", ") << "\"" << backslashEscape(e.label) << "\"";
             }
             result << "]";

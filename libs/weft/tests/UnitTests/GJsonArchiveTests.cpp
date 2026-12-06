@@ -44,6 +44,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -233,6 +234,80 @@ TEST_CASE(
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(a) == a);
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(b) == b);
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(c) == c);
+}
+
+TEST_CASE(
+    "longDoubleToHex() and longDoubleFromHex() round-trip every long double bit-exactly",
+    "[common][archive][json]"
+) {
+    // They are the archive's long double text where the standard library has no exact
+    // std::to_chars / std::from_chars for it (libc++); they are tested with every library
+    using limits = std::numeric_limits<long double>;
+    using Gem::Weft::Detail::longDoubleFromHex;
+    using Gem::Weft::Detail::longDoubleToHex;
+    const auto same = [](long double a, long double b) {
+        return std::signbit(a) == std::signbit(b) && (a == b || (std::isnan(a) && std::isnan(b)));
+    };
+    for(const long double x :
+        {0.0L,
+         -0.0L,
+         0.1L,
+         -1.0L / 3.0L,
+         std::numbers::pi_v<long double>,
+         1.0L + limits::epsilon(),
+         limits::min(),
+         limits::denorm_min(),
+         -limits::denorm_min() * 12345,
+         limits::max(),
+         limits::lowest(),
+         limits::infinity(),
+         -limits::infinity(),
+         limits::quiet_NaN(),
+         -limits::quiet_NaN()}) {
+        const std::string text = longDoubleToHex(x);
+        CAPTURE(text);
+        long double y = 42;
+        CHECK(longDoubleFromHex(text, y));
+        CHECK(same(y, x));
+#ifdef __cpp_lib_to_chars
+        // The text of std::to_chars reads back as well, and is the same where x is normal
+        std::array<char, 64> buf{};
+        const auto r =
+            std::to_chars(buf.data(), buf.data() + buf.size(), x, std::chars_format::hex);
+        const std::string_view standard(buf.data(), r.ptr);
+        long double z = 42;
+        CHECK(longDoubleFromHex(standard, z));
+        CHECK(same(z, x));
+        if(std::fpclassify(x) != FP_SUBNORMAL) {
+            CHECK(text == standard);
+        }
+#endif
+    }
+    // Only the whole text of one value is read, in the form the archive writes
+    for(const std::string_view wrong :
+        {"",
+         "-",
+         ".p+0",
+         "0x1p+0",
+         "+1p+0",
+         " 1p+0",
+         "1p+0 ",
+         "1P+0",
+         "1q",
+         "1p",
+         "1p+",
+         "1p+-3",
+         "1.2.3p+0",
+         "infinity",
+         "11111111111111111p+0"}) {
+        CAPTURE(wrong);
+        long double v = 42;
+        CHECK_FALSE(longDoubleFromHex(wrong, v));
+        CHECK(v == 42);
+    }
+    long double v = 0;
+    CHECK((longDoubleFromHex("1.8", v) && v == 1.5L));
+    CHECK((longDoubleFromHex("-c.8p-3", v) && v == -1.5625L));
 }
 
 // A program may set a decimal-comma numeric locale (LC_NUMERIC) for its own output. The codec's
@@ -677,7 +752,8 @@ TEST_CASE(
     );
 
     // long double is written as a hexadecimal float, whose digits depend on the platform's
-    // long double: it is compared with std::to_chars rather than with a fixed text
+    // long double: it is compared with the conversion the archive uses (std::to_chars, or
+    // longDoubleToHex() where that is not exact) rather than with a fixed text
     for(const long double x :
         {0.1L,
          -0.0L,
@@ -685,12 +761,17 @@ TEST_CASE(
          std::numeric_limits<long double>::max(),
          std::numeric_limits<long double>::denorm_min(),
          std::numeric_limits<long double>::infinity()}) {
+#ifdef __cpp_lib_to_chars
         std::array<char, 64> buf{};
         const auto r =
             std::to_chars(buf.data(), buf.data() + buf.size(), x, std::chars_format::hex);
+        const std::string expected(buf.data(), r.ptr);
+#else
+        const std::string expected = Gem::Weft::Detail::longDoubleToHex(x);
+#endif
         GJsonOArchive ld;
         ld & x;
-        CHECK(ld.str() == "\"" + std::string(buf.data(), r.ptr) + "\"");
+        CHECK(ld.str() == "\"" + expected + "\"");
     }
 }
 

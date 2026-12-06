@@ -83,6 +83,7 @@
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "common/GEnumerate.hpp"
 
 using Gem::Tests::populationOf;
 
@@ -838,7 +839,7 @@ TEST_CASE(
         {2.5, 1.5},
     };
     Population pop;
-    for(auto const &[i, p] : points | std::views::enumerate) {
+    for(auto const &[i, p] : Gem::Common::enumerate(points)) {
         pop.push_back(std::make_unique<GFitnessPoint>(p, static_cast<double>(i)));
     }
     OA::orderForHandOver(pop);

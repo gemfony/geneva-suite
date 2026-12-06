@@ -50,6 +50,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GEnumerate.hpp"
 #include "courtier/gpu/GGPUConsumerConfig.hpp" // materialize the GPU config under --update_configs
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -98,7 +99,7 @@ int main(int argc, char **argv) {
             auto const v = best->parameterValues<double>();
 
             std::cout << "Best result found (raw fitness = " << raw << "):" << '\n';
-            for(auto const &[i, x] : std::views::enumerate(v)) {
+            for(auto const &[i, x] : Gem::Common::enumerate(v)) {
                 std::cout << "  x[" << i << "] = " << x << '\n';
             }
             return 0;

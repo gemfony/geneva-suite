@@ -125,4 +125,15 @@ ENDIF ()
 # the dynamic loading library, on platforms that have one.
 TARGET_LINK_LIBRARIES(${COMMON_LIBNAME} PRIVATE ${CMAKE_DL_LIBS})
 
+# libc++ on ELF compares two std::type_info by address (Itanium's unique RTTI), and a type without a
+# key function -- a consumer's configuration struct in a std::any -- has a copy of its type_info in
+# every binary that uses it. A program's copy is not seen by a module it loads at run time unless the
+# program exports its symbols: then the module uses the program's, and both agree on the type. So
+# every program that links common, a program of a user against the installed package as well,
+# exports its symbols in a build against libc++. libstdc++ compares the names and needs none of this.
+IF(GEM_STDLIB_IS_LIBCXX AND CMAKE_EXE_EXPORTS_CXX_FLAG)
+	TARGET_LINK_OPTIONS(${COMMON_LIBNAME} INTERFACE
+		"$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${CMAKE_EXE_EXPORTS_CXX_FLAG}>")
+ENDIF()
+
 INSTALL ( TARGETS ${COMMON_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )

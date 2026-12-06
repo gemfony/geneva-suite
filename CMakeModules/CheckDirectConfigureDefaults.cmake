@@ -20,7 +20,9 @@
 # cmake call build.sh --dryrun prints (the build type, the installation prefix, GEM_*, HAP_*)
 # must have the same value in the cache of a direct configure of the sources, which is
 # given only the compiler and Boost's package directory. Two values are the same when they are
-# the same text or the same truth value (1/ON/TRUE/YES and 0/OFF/FALSE/NO).
+# the same text or the same truth value (1/ON/TRUE/YES and 0/OFF/FALSE/NO). Neither builds against
+# libc++ (STDLIB / GEM_STDLIB): on Linux the default is the compiler's own library, libstdc++, also
+# with clang; libc++ is used only when a .gcfg asks for it.
 # Inputs (via -D): SCRIPT (scripts/build.sh), SOURCE_DIR, WORK_DIR (removed and created anew),
 # CXX_COMPILER, BOOST_DIR.
 ################################################################################
@@ -60,7 +62,11 @@ EXECUTE_PROCESS(
 IF(NOT _rc EQUAL 0)
 	MESSAGE(FATAL_ERROR "The direct configure failed (${_rc}): ${WORK_DIR}/configure.log")
 ENDIF()
-LOAD_CACHE("${WORK_DIR}/tree" READ_WITH_PREFIX _cache_ ${_switches})
+LOAD_CACHE("${WORK_DIR}/tree" READ_WITH_PREFIX _cache_ ${_switches} GEM_STDLIB_IS_LIBCXX)
+IF(_out MATCHES "-stdlib=libc[+][+]" OR (CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND _cache_GEM_STDLIB_IS_LIBCXX))
+	MESSAGE(FATAL_ERROR "A configure without settings builds against libc++; the default on Linux is "
+		"the compiler's own library, libstdc++ (${WORK_DIR}/configure.log)")
+ENDIF()
 
 SET(_truth_on "^(1|[Oo][Nn]|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss])$")
 SET(_truth_off "^(0|[Oo][Ff][Ff]|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo])$")
