@@ -1030,6 +1030,16 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
 
+	# The gate refuses a second gate in the same build directory (a lock, not a process check).
+	ADD_TEST(
+		NAME GateRefusesSecondGate
+		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/gateLock
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateLock.cmake
+	)
+	SET_TESTS_PROPERTIES(GateRefusesSecondGate PROPERTIES LABELS "conventions")
+	GEM_TEST_SIZE(GateRefusesSecondGate S)
+
 	# A direct cmake call has the defaults of scripts/genevaConfig.gcfg (configures the sources once
 	# more, without settings).
 	ADD_TEST(

@@ -105,6 +105,10 @@ gate.sh
    line after the failing tests, so that a red seen once can still be read.
    Exit status 0 when green, 1 when red (any warning, error, failing test or
    sanitizer report is red), 2 when the build directory is not configured.
+   One gate per build directory: gate.sh holds a lock on <build-dir>/gate/lock
+   (flock) while it and everything it started run; a second gate in the same
+   directory ends at once with "lock: RED" and exit status 3, from inside a
+   sandbox as well. Where flock is missing it says so and runs unlocked.
    Environment: GEM_JOBS=<n> parallel jobs for the build, ctest and clang-tidy
    (default: all cores). GEM_GATE_TESTS_ONLY=1 skips both builds and tidy; verify.sh uses it for
    its repeated runs, right after a whole gate of the same directory -- never
