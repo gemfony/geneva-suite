@@ -52,7 +52,6 @@
 
 #include "common/GLogger.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "hap/GCUDARng.hpp"
@@ -579,14 +578,6 @@ TEST_CASE("A draw throws when no producer thread is left", "[no-producer-left]")
 
 namespace {
 /**
- * @brief The number of threads the process has reserved in its thread budget.
- * @return The reserved total
- */
-unsigned int reservedThreads() {
-    return Gem::Common::Concurrency::threadBudget().reserved();
-}
-
-/**
  * @brief The number of producers that have finished their start since the process began.
  * @return The number of finished starts
  */
@@ -599,30 +590,26 @@ TEST_CASE(
     "Only some producer threads can be created: the factory runs with those",
     "[producer-creation-fails]"
 ) {
-    const unsigned int reserved_before = reservedThreads();
     randomFactory()->setNRandomNumberThreads(4);
 
-    // The third creation fails: two producers run, they are counted and reserved, the start is done
+    // The third creation fails: two producers run, they are counted, the start is done
     failProducerThreadCreationsForTests(true, 2);
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
     failProducerThreadCreationsForTests(false);
     CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
-    CHECK(reservedThreads() - reserved_before == 2);
 
     // A second draw starts nothing
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
     CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
-    CHECK(reservedThreads() - reserved_before == 2);
 
-    // Adding two producers of which only one can be created: three run, three are reserved
+    // Adding two producers of which only one can be created: three run
     failProducerThreadCreationsForTests(true, 1);
     CHECK_NOTHROW(randomFactory()->setNRandomNumberThreads(4));
     failProducerThreadCreationsForTests(false);
     CHECK(randomFactory()->nRandomNumberThreads() == 3);
     CHECK(nFinishedStarts() == 3);
-    CHECK(reservedThreads() - reserved_before == 3);
     requireRandomWords();
 }
 
@@ -630,19 +617,16 @@ TEST_CASE(
     "No producer thread can be created: the draw throws and a later draw tries again",
     "[producer-creation-fails-all]"
 ) {
-    const unsigned int reserved_before = reservedThreads();
     randomFactory()->setNRandomNumberThreads(2);
 
     failProducerThreadCreationsForTests(true, 0);
     CHECK_THROWS(std::ignore = randomFactory()->getNewRandomContainer());
     CHECK(nFinishedStarts() == 0);
-    CHECK(reservedThreads() == reserved_before);
 
     // The factory is as if never started: the next draw starts both producers
     failProducerThreadCreationsForTests(false);
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
     CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
-    CHECK(reservedThreads() - reserved_before == 2);
     requireRandomWords();
 }

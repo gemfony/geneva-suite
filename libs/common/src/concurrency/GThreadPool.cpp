@@ -56,32 +56,6 @@ GThreadPool::GThreadPool(unsigned int n_threads)
 
 /******************************************************************************/
 /**
- * @brief Budgeted initialisation (see the declaration). Reserves the (normalized) thread count
- * in the process-wide GThreadBudget and starts the granted number of workers. The budget does
- * pure accounting: the grant always equals the request.
- *
- * @param source A short name identifying this pool in the budget (e.g. "oa:tp")
- * @param n_threads The number of worker threads the pool wants (0: getNHardwareThreads())
- * @param elasticity Whether the pool could correctly run with fewer workers than requested
- */
-GThreadPool::GThreadPool(
-    std::string_view source,
-    unsigned int n_threads,
-    ThreadElasticity elasticity
-)
-  : budget_reservation_(
-        threadBudget()
-            .reserve(source, n_threads > 0 ? n_threads : getNHardwareThreads(), elasticity)
-    )
-  , budget_source_(source)
-  , budget_elasticity_(elasticity)
-  , n_threads_(budget_reservation_.granted()) {
-    task_queue_.emplace(); // construct the (unbounded) task queue
-    start_workers(n_threads_);
-}
-
-/******************************************************************************/
-/**
  * @brief The destructor.
  *
  * Closing the queue makes the workers drain any remaining tasks (running them, so their
@@ -301,16 +275,6 @@ void GThreadPool::setNThreads(unsigned int n_threads) {
         start_workers(n);
     }
     n_threads_ = n;
-
-    // Keep the process-wide budget in step with the pool's actual size. A budgeted pool that is
-    // resized must re-reserve, or the budget goes on counting the size the pool was CONSTRUCTED
-    // with -- making reserved() and oversubscribed() wrong for the rest of the pool's life. The
-    // old handle is released first so the two reservations never overlap in the ledger. An
-    // unbudgeted pool (empty handle, granted() == 0) has nothing to keep in step.
-    if(budget_reservation_.granted() != 0) {
-        budget_reservation_.release();
-        budget_reservation_ = threadBudget().reserve(budget_source_, n, budget_elasticity_);
-    }
 }
 
 /******************************************************************************/

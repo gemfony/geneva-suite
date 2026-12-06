@@ -65,10 +65,10 @@ namespace Gem::Geneva {
  *  2. In main(), courtier's launcher (runOptimization(), GLauncherT::run()): the stop handlers and
  *     the fatal report, the modules (each registers its consumer providers and types), then the
  *     consumer, which it registers in GConsumerRegistryT.
- *  3. On first use: the logger, the recorder and its streams, the thread budget, the factory's
- *     producer threads (at the first draw), the lease pool of random-number proxies, the pools
- *     of the STAGED and QUARANTINE sources with their refill threads, the MPI environment, the
- *     training data of the neural-network individual.
+ *  3. On first use: the logger, the recorder and its streams, the factory's producer threads (at
+ *     the first draw), the lease pool of random-number proxies, the pools of the STAGED and
+ *     QUARANTINE sources with their refill threads, the MPI environment, the training data of the
+ *     neural-network individual.
  *
  * @par End
  *  1. In main(), when the launcher's run() ends: the consumer leaves the registry (its threads are
@@ -80,12 +80,11 @@ namespace Gem::Geneva {
  *     registered without the launcher, whose threads are joined here), the training data.
  *  3. Then the statics made before main(), the program's first and each library's before those
  *     of the libraries it depends on. hap's lifecycle guard ends after those of geneva: it
- *     finalizes the factory (closes its buffers, joins its producers and returns their
- *     reservation in the thread budget). Nothing draws random numbers after that. Then the
- *     factory itself is destroyed, when the guard lets go of it.
+ *     finalizes the factory (closes its buffers and joins its producers). Nothing draws random
+ *     numbers after that. Then the factory itself is destroyed, when the guard lets go of it.
  *
  * @par Never destroyed
- * The logger, the recorder, the thread budget, the provider stores (algorithms, consumer providers,
+ * The logger, the recorder, the provider stores (algorithms, consumer providers,
  * marshallers, the option stores), weft's registries, the list of loaded modules (a module is never
  * unloaded, since objects built from its code live until the end) and the launcher's record of the
  * item type. Threads and destructors of the end above still use them; the operating system reclaims

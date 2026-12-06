@@ -40,3 +40,11 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BaseObjectOfNonBase SOURCE BaseObject
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PointerOutsideHierarchy SOURCE PointerOutsideHierarchy.cpp
 	LIBRARIES ${WEFT_LIBNAME}
 	EXPECT "GOArchiveT: type is neither a supported primitive/container/pointer")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-OutputOfTypeWithoutSerialize
+	SOURCE OutputOfTypeWithoutSerialize.cpp
+	LIBRARIES ${WEFT_LIBNAME}
+	EXPECT "GOArchiveT: type is neither[^\n]*reachable via Weft::GAccess")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-InputOfTypeWithoutSerialize
+	SOURCE InputOfTypeWithoutSerialize.cpp
+	LIBRARIES ${WEFT_LIBNAME}
+	EXPECT "GIArchiveT: type is neither[^\n]*reachable via Weft::GAccess")

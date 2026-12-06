@@ -165,7 +165,7 @@ struct PublicMember {
     auto operator<=>(const PublicMember &) const = default;
 };
 
-/// A class whose serialize is private and reached through Weft::access
+/// A class whose serialize is private and reached through Weft::GAccess
 class GPrivateMember {
 public:
     GPrivateMember() = default;

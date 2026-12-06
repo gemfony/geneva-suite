@@ -49,7 +49,6 @@
 #include <boost/system/error_code.hpp>
 
 // Geneva headers go here
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
@@ -64,8 +63,7 @@ namespace Gem::Courtier::Consumers {
  * The server side of the websocket transport (a GListenerI): the acceptor, the accept loop with its
  * pause after a failed accept, and the threads that move the bytes.
  *
- * Threads. The listener owns an I/O context with nThreads threads of its own (accounted in the
- * thread budget as "<name>:io"); the accept loop and every connection run on strands of it, and
+ * Threads. The listener owns an I/O context with nThreads threads of its own; the accept loop and every connection run on strands of it, and
  * so do the calls of on_peer, on the accept strand (GListenerI::start()). The peers' handlers --
  * the server's sessions -- run on strands of the executor the shell hands to start() (GPeerI.hpp,
  * rule 2). So a session may take any time over a message without its connection, or another,
@@ -141,7 +139,7 @@ private:
     void closeAcceptor_();
     void joinIo_();
 
-    std::string name_;                     ///< The owner's name, for the log and the thread budget
+    std::string name_;                     ///< The owner's name, for the log
     std::string listen_address_;           ///< The IP address to listen on, as given
     std::atomic<unsigned short> port_;     ///< The port (see port())
     GWebsocketPeer::GOptions options_;     ///< How every connection's peer is set up
@@ -160,8 +158,6 @@ private:
     on_peer_type on_peer_; ///< Set by start(), called on the accept strand, dropped by endWork()
     GWirePeerId next_peer_id_ = 1; ///< Accept strand only
 
-    /// The I/O threads' reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O threads
     std::atomic<bool> running_{false};               ///< The I/O threads run
     std::atomic<bool> stopped_{false};               ///< stop() was called

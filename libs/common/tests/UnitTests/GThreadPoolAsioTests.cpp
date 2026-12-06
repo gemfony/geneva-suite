@@ -47,15 +47,12 @@
 
 // Geneva headers go here
 #include "common/concurrency/GCompletionLatch.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "common/concurrency/GThreadPoolAsio.hpp"
 
 using Gem::Common::Concurrency::GCompletionLatch;
 using Gem::Common::Concurrency::GThreadPool;
 using Gem::Common::Concurrency::GThreadPoolAsio;
-using Gem::Common::Concurrency::threadBudget;
-using Gem::Common::Concurrency::ThreadElasticity;
 using namespace std::chrono_literals;
 
 namespace {
@@ -69,7 +66,7 @@ TEST_CASE(
     "A handler posted through GThreadPoolAsio runs on a worker of the pool",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::FIXED);
+    GThreadPoolAsio pool(2);
     std::promise<bool> on_worker;
     std::promise<std::thread::id> where;
     auto on_worker_f = on_worker.get_future();
@@ -87,7 +84,7 @@ TEST_CASE(
     "dispatch() on GThreadPoolAsio does not run the handler inline",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::FIXED);
+    GThreadPoolAsio pool(1);
     std::promise<std::thread::id> where;
     auto where_f = where.get_future();
     boost::asio::dispatch(pool.get_executor(), [&where] {
@@ -101,7 +98,7 @@ TEST_CASE(
     "A move-only handler compiles and runs on GThreadPoolAsio",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::FIXED);
+    GThreadPoolAsio pool(1);
     std::promise<int> seen;
     auto seen_f = seen.get_future();
     boost::asio::post(pool, [value = std::make_unique<int>(7), &seen] { seen.set_value(*value); });
@@ -113,22 +110,25 @@ TEST_CASE(
     "Executors of GThreadPoolAsio compare equal only for the same pool",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio a("test:asio", 1, ThreadElasticity::FIXED);
-    GThreadPoolAsio b("test:asio", 1, ThreadElasticity::FIXED);
+    GThreadPoolAsio a(1);
+    GThreadPoolAsio b(1);
     CHECK(a.get_executor() == a.get_executor());
     CHECK(a.get_executor() != b.get_executor());
 }
 
-TEST_CASE(
-    "GThreadPoolAsio holds its threads in the thread budget for its life",
-    "[common][thread-pool-asio]"
-) {
-    const unsigned int baseline = threadBudget().reserved();
-    {
-        GThreadPoolAsio pool("test:asio", 3, ThreadElasticity::FIXED);
-        CHECK(threadBudget().reserved() == baseline + 3);
+/** Three handlers that wait for each other all arrive only if the pool runs three workers. */
+TEST_CASE("GThreadPoolAsio starts the number of workers asked for", "[common][thread-pool-asio]") {
+    GThreadPoolAsio pool(3);
+    GCompletionLatch arrived(3);
+    GCompletionLatch release(1);
+    for(int i = 0; i < 3; ++i) {
+        boost::asio::post(pool, [&arrived, &release] {
+            arrived.count_down();
+            release.wait();
+        });
     }
-    CHECK(threadBudget().reserved() == baseline);
+    CHECK(arrived.wait_for(WAIT_LIMIT));
+    release.count_down();
 }
 
 /******************************************************************************/
@@ -139,7 +139,7 @@ TEST_CASE(
 ) {
     constexpr std::size_t N_POSTERS = 4;
     constexpr std::size_t N_PER_POSTER = 500;
-    GThreadPoolAsio pool("test:asio", 4, ThreadElasticity::FIXED);
+    GThreadPoolAsio pool(4);
     auto strand = boost::asio::make_strand(pool);
 
     std::atomic<int> inside{0};          // handlers running at this moment
@@ -183,7 +183,7 @@ TEST_CASE(
     "A handler posted to a strand from inside one of its handlers runs after it and not inline",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::FIXED);
+    GThreadPoolAsio pool(2);
     auto strand = boost::asio::make_strand(pool);
     std::mutex m;
     std::vector<int> order;
@@ -212,7 +212,7 @@ TEST_CASE(
     "[common][thread-pool-asio]"
 ) {
     constexpr int N_QUEUED = 50;
-    auto pool = std::make_unique<GThreadPoolAsio>("test:asio", 1, ThreadElasticity::FIXED);
+    auto pool = std::make_unique<GThreadPoolAsio>(1);
     std::promise<void> release;
     std::promise<void> blocking;
     auto const release_f = release.get_future().share();

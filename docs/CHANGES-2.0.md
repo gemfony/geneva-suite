@@ -151,8 +151,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the genome has no parameter (e.g. `float` on a genome of doubles) throws, naming the counts of
   the four channels, instead of returning an empty vector that `evaluate()` then indexed.
   *Migration:* code that reads every channel generically asks `countParameters<T>()` first. For a
-  genome of fixed size the checked accessor `parameters<T, N>()` returns a `std::array<T, N>`
-  (`auto const [x, y] = this->parameters<double, 2>();`) and throws if the genome does not have
+  genome of fixed size the checked accessor `parameterValues<T, N>()` returns a `std::array<T, N>`
+  (`auto const [x, y] = this->parameterValues<double, 2>();`) and throws if the genome does not have
   exactly N parameters of type T.
 - **Fitness hook changed: override `std::vector<double> evaluate()`** — a virtual member
   returning the raw fitness values (size 1 for a single-criterion problem, one entry per
@@ -897,12 +897,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   ended in a `std::system_error` and in a latch that never opened again).
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
-  asio execution context that owns one budgeted `GThreadPool`. Its executor submits to the pool
+  asio execution context that owns one `GThreadPool`. Its executor submits to the pool
   and never runs a handler inline, so `boost::asio::post()`, `dispatch()` and `make_strand()`
   work on it. A handler that throws ends the program, as on `boost::asio::thread_pool`. The
   destructor runs the handlers still queued, then joins the workers. The networked client
-  decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
-  budget by hand).
+  decodes and evaluates on it (it used `boost::asio::thread_pool`).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
   `QueueBackend::PREALLOCATED`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
@@ -1476,11 +1475,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GPlotSpec::toJsonObject()` returns the spec as a `boost::json::object`; `toJson()` is its
   text, indented as `Gem::Common::prettyPrintJson()` writes it. **Removed:**
   `GPlotSpec::jsonEscape()`.
-- **A process-wide thread budget now accounts every pool** (`GThreadBudget` in
-  `common/concurrency/`). The budget does accounting only — every reservation is granted in
-  full; its single behavioral effect is a warning (at most three per process) when the
-  reserved thread total crosses 2x the hardware ceiling, naming the largest reservations —
-  previously oversubscription was silent.
+- **Pools start the threads asked for.** Every pool starts the number of threads it is given (0:
+  one per hardware thread); nothing counts them across pools or warns about their sum — users
+  choose the thread counts.
 - **courtier: no pause of a worker after NO_WORK.** A worker's request waits at the server, so
   there is no NO_WORK and no pause after it: `GMPICONSUMERWORKERNODERETRYINTERVALLOWERBOUNDARYMSEC`
   / `...UPPERBOUNDARYMSEC` are **removed**. The pauses, time limits and defaults of the networked

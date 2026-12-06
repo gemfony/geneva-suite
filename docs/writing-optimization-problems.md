@@ -127,7 +127,7 @@ deal with the internal coordinate directly; the model only changes how you think
 
 How the parameters change is configured **per optimization algorithm**, never by the problem: the
 genome knows nothing of it, so that one problem runs under every algorithm. An adapting algorithm (EA,
-SA) takes it from an **adaption file**, named with the algorithm (`-a`, the key `algorithms` of
+SA) takes it from an **adaption file**, named with the algorithm (`-a`, the key `optimization_algorithms` of
 `GOptimizer.json`, or `go.addAlgorithm("ea", OA::GAlgorithmFiles{{"adaption", "mut.json"}})`):
 
 ```
@@ -168,12 +168,15 @@ the problem of section 2's builder tour (`GBuilderTour`), which has int32 and bo
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-GBuilderTour const proto;                                         // a prototype: the structure of section 2
+// a prototype: the structure of section 2
+GBuilderTour const proto;
 auto cfg = OA::makeAdaptionConfig(proto);
-cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+// Gauss; the fields not named keep their defaults
+cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});
 cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
 cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+// configure by structural label
+cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4});
 ```
 
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,

@@ -68,7 +68,7 @@ constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 /**
  * Prepares the listener; nothing happens before start().
  *
- * @param name The owner's name, for the log and for the thread budget ("<name>:io")
+ * @param name The owner's name, for the log
  * @param listen_address The IP address to listen on, IPv4 or IPv6 ("0.0.0.0": every IPv4
  *        interface); checked by start()
  * @param port The port to listen on; 0 lets the system choose (see port())
@@ -165,19 +165,12 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
 
     work_guard_.emplace(io_context_.get_executor());
     try {
-        // The reservation is undone with the rest. (No test for a reservation that throws: the
-        // budget never refuses, so only a failing allocation gets there.)
-        budget_ = Gem::Common::Concurrency::threadBudget().reserve(
-            name_ + ":io",
-            static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-        );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });
         }
     }
     catch(...) {
-        // The reservation, or one of the threads, could not be made: the threads that run are
+        // One of the threads could not be made: the threads that run are
         // stopped and joined, and the listener is as if it had not been started
         // (GListenerI::start()).
         const std::string why = Gem::Common::describeException(std::current_exception());
@@ -185,7 +178,6 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         io_context_.stop();
         threads_.join_all();
         io_context_.restart();
-        budget_.release();
         error_code ignored;
         std::ignore = acceptor_.close(ignored);
         on_peer_ = nullptr;
@@ -331,7 +323,7 @@ void GWebsocketListener::endWork() {
 }
 
 /******************************************************************************/
-/** Stops the I/O context, joins its threads and gives back their reservation. */
+/** Stops the I/O context and joins its threads. */
 void GWebsocketListener::joinIo_() {
     if(not running_.exchange(false)) {
         return;
@@ -339,7 +331,6 @@ void GWebsocketListener::joinIo_() {
     work_guard_.reset();
     io_context_.stop();
     threads_.join_all();
-    budget_.release();
     this->closeAcceptor_(); // no I/O thread runs any more
 }
 

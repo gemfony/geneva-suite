@@ -60,7 +60,7 @@ class GBaseParChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-
   : public Gem::Common::
         GReflectiveInterfaceT<GBaseParChildPersonalityTraits, GPositionPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 

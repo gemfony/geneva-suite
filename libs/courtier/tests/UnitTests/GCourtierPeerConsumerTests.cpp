@@ -61,7 +61,6 @@
 #include "GInProcessPeer.hpp"
 #include "GInProcessTestSupport.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
@@ -480,7 +479,7 @@ TEST_CASE(
 /**
  * A listener whose start() throws (a port that cannot be bound) leaves the shell one that was never
  * started: the exception reaches the caller, and neither stopServer() nor the destructor asks the
- * listener to stop or to end its work, or gives back threads that were never reserved; the stop
+ * listener to stop or to end its work, or joins threads that were never started; the stop
  * announces the end of the run to the clients that may wait for the server, once. A second
  * startServer() is refused.
  */
@@ -490,23 +489,22 @@ TEST_CASE(
 ) {
     const auto listener =
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.start_throws = true});
-    const auto &budget = Gem::Common::Concurrency::threadBudget();
-    const unsigned int reserved_before = budget.reserved();
+    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         CHECK_THROWS(shell.startServer());
-        CHECK(budget.reserved() == reserved_before);
+        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
         CHECK_THROWS(shell.startServer());
         shell.stopServer();
         CHECK(listener->nStops() == 0);
         CHECK_FALSE(listener->workEnded());
         CHECK(listener->nAnnounced() == 1);
-        CHECK(budget.reserved() == reserved_before);
+        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
     }
     CHECK(listener->nAnnounced() == 1);
     CHECK(listener->nStops() == 0);
     CHECK_FALSE(listener->workEnded());
-    CHECK(budget.reserved() == reserved_before);
+    CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
 }
 
 /******************************************************************************/
@@ -871,14 +869,16 @@ TEST_CASE(
 ) {
     const auto listener =
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_throws = true});
-    const auto &budget = Gem::Common::Concurrency::threadBudget();
-    const unsigned int reserved_before = budget.reserved();
+    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.startServer();
         CHECK_THROWS(shell.stopServer());
         CHECK(listener->workEnded());
-        CHECK(budget.reserved() == reserved_before);
+        // A joined thread leaves the list of the process a moment after its join has returned
+        CHECK(Gem::Common::Testing::eventually([threads_before] {
+            return Gem::Common::Testing::nThreadsOfProcess() == threads_before;
+        }));
     } // the destructor returns: no session thread is left in run()
     CHECK(listener->nStops() == 1);
 }
@@ -894,13 +894,12 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    const auto &budget = Gem::Common::Concurrency::threadBudget();
-    const unsigned int reserved_before = budget.reserved();
+    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.stopServer();
         CHECK_THROWS(shell.startServer());
-        CHECK(budget.reserved() == reserved_before);
+        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
     } // the destructor returns
     CHECK(listener->nStops() == 0);
     CHECK_FALSE(listener->workEnded());
@@ -909,7 +908,7 @@ TEST_CASE(
 /******************************************************************************/
 /**
  * A shell is started once: a second startServer() after one that succeeded is refused with an
- * exception that says so, and changes nothing -- no further threads are reserved, and the stop
+ * exception that says so, and changes nothing -- no further threads are started, and the stop
  * ends the run as after a single start.
  */
 TEST_CASE(
@@ -917,12 +916,12 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    const auto &budget = Gem::Common::Concurrency::threadBudget();
-    const unsigned int reserved_before = budget.reserved();
+    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.startServer();
-        const unsigned int reserved_started = budget.reserved();
+        const std::size_t threads_started = Gem::Common::Testing::nThreadsOfProcess();
+        CHECK(threads_started == threads_before + 4); // three session threads, one accept thread
         std::string what;
         try {
             shell.startServer();
@@ -931,11 +930,14 @@ TEST_CASE(
             what = e.what();
         }
         CHECK(what.contains("started already"));
-        CHECK(budget.reserved() == reserved_started);
+        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_started);
         shell.stopServer();
         CHECK(listener->nStops() == 1);
         CHECK(listener->workEnded());
-        CHECK(budget.reserved() == reserved_before);
+        // A joined thread leaves the list of the process a moment after its join has returned
+        CHECK(Gem::Common::Testing::eventually([threads_before] {
+            return Gem::Common::Testing::nThreadsOfProcess() == threads_before;
+        }));
     } // the destructor's stop has nothing more to do
     CHECK(listener->nStops() == 1);
 }

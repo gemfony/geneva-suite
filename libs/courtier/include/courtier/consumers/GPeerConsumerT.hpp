@@ -57,7 +57,6 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GWireSerializationContext.hpp" // blob send-once: shared registry
@@ -75,8 +74,7 @@ namespace Gem::Courtier {
  * them, bounded (GPeerI.hpp, rule 8).
  *
  * Threads. The shell's io context is the session pool: nThreads threads (getNHardwareThreads()
- * if 0) that run the sessions' handlers and nothing else; they are accounted in the thread budget
- * as "<consumer name>:sessions". The listener is handed the executor of that pool; the threads that
+ * if 0) that run the sessions' handlers and nothing else. The listener is handed the executor of that pool; the threads that
  * move the bytes, if the transport has any, are the listener's own (rule 2), and a session is made
  * there too (startSession_(), called by the listener's on_peer; GListenerI::start()): while every
  * session thread is busy, a client that connects is still taken on.
@@ -137,8 +135,7 @@ public:
     /**
      * @brief Takes the listener the consumer serves its clients through.
      *
-     * @param consumer_name The concrete consumer's qualified class name, used in diagnostics and
-     *        in the thread budget
+     * @param consumer_name The concrete consumer's qualified class name, used in diagnostics
      * @param listener The server side of the transport; the consumer owns it. Must not be null.
      * @param n_threads Number of session threads; 0 means one per hardware thread assigned to the
      *        process (Gem::Common::getNHardwareThreads())
@@ -269,11 +266,6 @@ public:
         );
         lifecycle_ = GLifecycle::STARTED;
 
-        budget_ = Gem::Common::Concurrency::threadBudget().reserve(
-            consumer_name_ + ":sessions",
-            static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-        );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });
         }
@@ -336,7 +328,6 @@ public:
                 failure = std::current_exception();
             }
         }
-        budget_.release();
         if(failure) {
             std::rethrow_exception(failure);
         }
@@ -499,11 +490,6 @@ private:
     std::optional<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>
         work_guard_{boost::asio::make_work_guard(io_context_)}; ///< Keeps the threads in run()
 
-    /**
-     * The session threads' reservation in the process-wide thread budget (held from
-     * startServer() until the threads are joined in stopServer())
-     */
-    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
 
     /** @brief Where the consumer is in its life (startServer(), stopServer()) */

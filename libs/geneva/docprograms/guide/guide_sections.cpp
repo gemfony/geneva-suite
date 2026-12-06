@@ -119,12 +119,15 @@ protected:
 OA::GAdaptionConfig authorAdaption() {
     // clang-format off
     //! [guide-adaption]
-    GBuilderTour const proto;                                         // a prototype: the structure of section 2
+    // a prototype: the structure of section 2
+    GBuilderTour const proto;
     auto cfg = OA::makeAdaptionConfig(proto);
-    cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
+    // Gauss; the fields not named keep their defaults
+    cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});
     cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
     cfg.groupBool(0).flip({.adaption_probability = 1.});              // bit-flip
-    cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure by structural label
+    // configure by structural label
+    cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4});
     //! [guide-adaption]
     // clang-format on
     return cfg;

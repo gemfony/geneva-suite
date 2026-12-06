@@ -293,11 +293,7 @@ private:
     }
 
     /// Gathers the parts of a large batch in flatten(); its workers wait idle between batches
-    mutable Gem::Common::Concurrency::GThreadPool gather_pool_{
-        "marshaller:gather",
-        8,
-        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-    };
+    mutable Gem::Common::Concurrency::GThreadPool gather_pool_{8};
 };
 
 /******************************************************************************/
