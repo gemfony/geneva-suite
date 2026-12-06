@@ -75,7 +75,12 @@ GSepCmaEvolutionStrategy::GSepCmaEvolutionStrategy() {
  */
 void GSepCmaEvolutionStrategySettings::check() const {
     GOptimizationAlgorithmSettings::check();
-    Gem::Common::checkThat(initial_sigma > 0., "Got invalid initial sigma ", initial_sigma);
+    Gem::Common::checkThat(
+        initial_sigma > 0.,
+        "initial_sigma is ",
+        initial_sigma,
+        "; it must be > 0"
+    );
 }
 
 /******************************************************************************/

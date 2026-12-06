@@ -68,12 +68,12 @@ using Gem::Common::checkThat;
  */
 void GNelderMeadSettings::check() const {
     GOptimizationAlgorithmSettings::check();
-    checkThat(n_simplices > 0, "Got invalid number of simplices (0).");
-    checkThat(alpha > 0., "alpha must be > 0, got ", alpha);
-    checkThat(gamma > 1., "gamma must be > 1, got ", gamma);
-    checkThat(rho > 0. && rho < 1., "rho must be in ]0,1[, got ", rho);
-    checkThat(sigma > 0. && sigma < 1., "sigma must be in ]0,1[, got ", sigma);
-    checkThat(initial_edge > 0., "initial_edge must be > 0, got ", initial_edge);
+    checkThat(n_simplices > 0, "n_simplices is ", n_simplices, "; it must be at least 1");
+    checkThat(alpha > 0., "alpha is ", alpha, "; it must be > 0");
+    checkThat(gamma > 1., "gamma is ", gamma, "; it must be > 1");
+    checkThat(rho > 0. && rho < 1., "rho is ", rho, "; it must lie in ]0, 1[");
+    checkThat(sigma > 0. && sigma < 1., "sigma is ", sigma, "; it must lie in ]0, 1[");
+    checkThat(initial_edge > 0., "initial_edge is ", initial_edge, "; it must be > 0");
 }
 
 /******************************************************************************/

@@ -181,7 +181,7 @@ public:
      */
     [[nodiscard]] bool recordBestFitness() const;
     /** @brief The threads of the random number factory @return The key n_random_number_threads */
-    [[nodiscard]] std::uint16_t nProducerThreads() const;
+    [[nodiscard]] std::uint16_t nRandomNumberThreads() const;
     /**
      * @brief Whether the submitter's random numbers come from the GPU
      * @return The key gpu_random_numbers, or --gpu_random_numbers if it is given

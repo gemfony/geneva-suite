@@ -411,7 +411,17 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
     Json::object const t = tuningOf(tuning_);
     std::map<std::string, Json::object> overrides;
     if(auto const *fixed = t.if_contains("fixed")) {
+        checkThat(
+            fixed->is_object(),
+            "The part \"fixed\" of the tuning description must be an object"
+        );
         for(auto const &[file, doc] : fixed->as_object()) {
+            checkThat(
+                doc.is_object(),
+                "The override of ",
+                std::string(file),
+                " in the tuning description must be a JSON object"
+            );
             overrides[std::string(file)] = doc.as_object();
         }
     }

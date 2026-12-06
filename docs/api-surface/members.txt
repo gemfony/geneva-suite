@@ -354,7 +354,7 @@ Gem::Geneva::GOptimizationDescription: public bool gpuRandomNumbers() const
 Gem::Geneva::GOptimizationDescription: public bool recordBestFitness() const
 Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& checkpointFile() const
 Gem::Geneva::GOptimizationDescription: public std::string algorithmsSource() const
-Gem::Geneva::GOptimizationDescription: public std::uint16_t nProducerThreads() const
+Gem::Geneva::GOptimizationDescription: public std::uint16_t nRandomNumberThreads() const
 Gem::Geneva::GOptimizationDescription: public std::vector<GAlgorithmEntry> algorithms() const
 Gem::Geneva::GOptimizationDescription: public virtual std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override
 Gem::Geneva::GOptimizationDescription: public virtual std::vector<Gem::Common::GContributionHandler> moduleHandlers() override

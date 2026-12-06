@@ -70,8 +70,10 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "courtier/GBaseClientT.hpp"
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerModule.hpp"
 #include "courtier/GConsumerProviderT.hpp"
@@ -1169,4 +1171,178 @@ TEST_CASE(
     CHECK(produced == 1);
     Gem::Common::GParserBuilder::resetProcessSettings();
     std::filesystem::remove(config);
+}
+
+/******************************************************************************/
+// A consumer family of the test itself, registered in the catalogue for the length of one case:
+// its client records the time limit it was given, and it builds no consumer
+
+namespace {
+
+/** @brief The configuration of the family "clientful" */
+struct GClientfulConfig {
+    /// The mnemonic of the family
+    static constexpr std::string_view MNEMONIC = "clientful";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GClientfulConsumer.json";
+    /// A number, set with --clientful_n
+    unsigned int n = 1;
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(
+            setting("clientful_n", &GClientfulConfig::n, "[clientful] n").hidden()
+        );
+    }
+};
+
+/** @brief A client that ends at once and records the time limit the launcher gave it */
+class GRecordingClient final : public Gem::Courtier::GBaseClientT<GSimpleContainer> {
+public:
+    /// The limit of the last client that ran, in seconds
+    static std::optional<double> &lastMaxTime() {
+        static std::optional<double> max_time;
+        return max_time;
+    }
+
+private:
+    void run_() override {
+        lastMaxTime() = this->maxTime().count();
+    }
+};
+
+/** @brief A provider with a client and without a consumer */
+class GClientfulProvider final
+  : public Gem::Courtier::GConfiguredConsumerProviderT<GSimpleContainer, GClientfulConfig> {
+public:
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual
+    [[nodiscard]] std::string name() const override {
+        return "GClientfulConsumer";
+    }
+    [[nodiscard]] bool needsClient() const override {
+        return true;
+    }
+    consumer_ptr setup(const Gem::Courtier::ConsumerSpec &) override {
+        return nullptr;
+    }
+    [[nodiscard]] client_ptr buildClient(const Gem::Courtier::ConsumerSpec &) const override {
+        return std::make_shared<GRecordingClient>();
+    }
+};
+
+/** @brief Registers the provider "clientful" and removes it at the end of the scope */
+struct GClientfulRegistration {
+    GClientfulRegistration() {
+        REQUIRE(
+            Gem::Courtier::consumerCatalog<GSimpleContainer>()
+                ->setOnce("clientful", std::make_shared<GClientfulProvider>())
+        );
+    }
+    GClientfulRegistration(const GClientfulRegistration &) = delete;
+    GClientfulRegistration &operator=(const GClientfulRegistration &) = delete;
+    GClientfulRegistration(GClientfulRegistration &&) = delete;
+    GClientfulRegistration &operator=(GClientfulRegistration &&) = delete;
+    ~GClientfulRegistration() {
+        (void)Gem::Courtier::consumerCatalog<GSimpleContainer>()->remove("clientful");
+    }
+};
+
+} // namespace
+
+TEST_CASE("Launcher: what main() sets for the client and for the modules", "[launcher]") {
+    const GClientfulRegistration registration;
+    using namespace std::chrono_literals;
+    const auto run = [](std::vector<std::string> args, auto prepare) {
+        GRecordingClient::lastMaxTime().reset();
+        GCommandLine cl(std::move(args));
+        launcher_type launcher(cl.argc(), cl.argv());
+        launcher.setConsumerModules(testModules());
+        prepare(launcher);
+        return refusalOf([&] { (void)launcher.run({.produce = [] { return 0; }}); });
+    };
+
+    SECTION("setClientMode() makes the process a client, setMaxClientTime() limits it") {
+        CHECK(run({"--consumer", "clientful"}, [](launcher_type &launcher) {
+                  launcher.setClientMode(true).setMaxClientTime(2.5s);
+              }).empty());
+        CHECK(GRecordingClient::lastMaxTime() == std::optional<double>(2.5));
+    }
+    SECTION("--client and --max_client_duration win over main()") {
+        CHECK(run(
+                  {"--consumer", "clientful", "--client", "--max_client_duration", "7"},
+                  [](launcher_type &launcher) {
+                      launcher.setClientMode(false).setMaxClientTime(2.5s);
+                  }
+        ).empty());
+        CHECK(GRecordingClient::lastMaxTime() == std::optional<double>(7.));
+    }
+    SECTION("without setClientMode() the process is the submitter, which builds no consumer") {
+        CHECK(run({"--consumer", "clientful"}, [](launcher_type &) {
+              }).contains("No consumer was built for \"clientful\"."));
+        CHECK_FALSE(GRecordingClient::lastMaxTime().has_value());
+    }
+    SECTION("setClientMode() for a consumer without clients is refused") {
+        CHECK(
+            run({}, [](launcher_type &launcher) {
+                launcher.setClientMode(true);
+            }).contains("Client mode was requested, but the consumer \"threads\" has no clients.")
+        );
+    }
+    SECTION("a module added with addModulePath() is loaded like --module") {
+        CHECK(run({}, [](launcher_type &launcher) {
+                  launcher.addModulePath(GEM_LAUNCHER_TEST_FOREIGN_MODULE);
+              }).contains("this program distributes Gem::Courtier::GSimpleContainer"));
+    }
+    SECTION("a program's own consumer that is null is refused") {
+        CHECK(run({}, [](launcher_type &launcher) {
+                  launcher.setConsumer([] -> launcher_type::consumer_ptr { return nullptr; });
+              }).contains("No consumer was built for \"threads\"."));
+    }
+}
+
+TEST_CASE("A consumer that cannot be built is refused naming its mnemonic", "[launcher]") {
+    const GClientfulRegistration registration;
+    CHECK(refusalOf([] {
+              (void)Gem::Courtier::buildConsumer<GSimpleContainer>(
+                  Gem::Courtier::ConsumerSpec{.mnemonic = "clientful"},
+                  std::nullopt
+              );
+          }).contains("No consumer was built for \"clientful\"."));
+    // A specification that carries the configuration of another family
+    CHECK(refusalOf([] {
+              (void)Gem::Courtier::configOf<GClientfulConfig>(Gem::Courtier::ConsumerSpec{
+                  .mnemonic = "clientful",
+                  .config = GNeedyConsumerConfig{}
+              });
+          }).contains("The consumer \"clientful\" is configured with a "));
+}
+
+TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consumer", "[launcher]") {
+    Gem::Common::Testing::GScratchDirectory const scratch("gem_launcher_bad_modules");
+    // A file that is no shared object, and a module that holds another consumer than its name says
+    std::ofstream(scratch.path() / "libgem_launcher_test_broken.so")
+        << "this is no shared object\n";
+    std::filesystem::copy_file(
+        std::filesystem::path(GEM_LAUNCHER_TEST_MODULE_DIR) / "libgem_launcher_test_threads.so",
+        scratch.path() / "libgem_launcher_test_misnamed.so"
+    );
+    // The copy contributes "threads": a catalogue that holds the name already would refuse it
+    (void)Gem::Courtier::consumerCatalog<GSimpleContainer>()->remove("threads");
+    const GConsumerModules modules{.directory = scratch.path(), .prefix = "libgem_launcher_test_"};
+    const auto refusal = [&](const std::string &consumer) {
+        return refusalOf([&] {
+            (void)Gem::Courtier::consumerProvider<GSimpleContainer>(consumer, modules);
+        });
+    };
+    const std::string broken = refusal("broken");
+    CHECK(broken.contains("The module "));
+    CHECK(broken.contains(
+        "libgem_launcher_test_broken.so of the consumer \"broken\" could not be loaded:"
+    ));
+    CHECK(broken.contains("Could not load the module"));
+    const std::string misnamed = refusal("misnamed");
+    CHECK(misnamed.contains(
+        "libgem_launcher_test_misnamed.so does not provide the consumer \"misnamed\"."
+    ));
 }

@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -70,6 +71,23 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static bool
     checkpointFits(GOptimizationAlgorithmBase const &alg, std::filesystem::path const &cp) {
         return alg.checkpointFits(cp);
+    }
+    /** @return What the base of @p alg states about the next iteration, whatever @p alg overrides */
+    static std::optional<std::uint64_t>
+    baseNextIterationEvaluations(GOptimizationAlgorithmBase const &alg) {
+        return alg.GOptimizationAlgorithmBase::nextIterationEvaluations_();
+    }
+    /** @return The items of an iteration as the base of @p alg counts them, whatever @p alg overrides */
+    static std::size_t baseNProcessableItems(GOptimizationAlgorithmBase const &alg) {
+        return alg.GOptimizationAlgorithmBase::getNProcessableItems_();
+    }
+    /** Runs the action of the base of @p alg on a stall, whatever @p alg overrides */
+    static void baseActOnStalls(GOptimizationAlgorithmBase &alg) {
+        alg.GOptimizationAlgorithmBase::actOnStalls_();
+    }
+    /** Resets the stall counter of @p alg, as a derived algorithm does */
+    static void resetStallCounter(GOptimizationAlgorithmBase &alg) {
+        alg.resetStallCounter();
     }
     /** @return The population of @p alg, to read and to change */
     static std::vector<std::unique_ptr<Genome::GGenome>> &

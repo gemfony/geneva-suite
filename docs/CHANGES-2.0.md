@@ -1952,7 +1952,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | keys `quality_termination/threshold`, `quality_termination/threshold_active` | `quality_threshold` (null: none; set, it acts), no switch |
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
-  | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `sharedPolicy()`, `setSharedPolicy()` |
+  | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `sharedPolicy()`, `setSharedPolicy()` |
   | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `DuplicationScheme` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |
@@ -2272,6 +2272,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   field that is no value of its column's type is left out. `asNumber(GValue)` gives a value as a
   number: a bool as 1 or 0, a text as 0, a time stamp as the seconds since the epoch. The plot
   sink reads the earlier rows of a resumed stream through both. `readRows()` stays.
+- **A refused setting names its key, its value and its rule.** The `check()` of every algorithm's
+  settings and of the genome's settings says `<key> is <value>; it must be <rule>` (`n_ants is 0;
+  it must be at least 1`, `neighborhoods.count is 0; ...`); the messages that named an internal word
+  (`Got invalid number of ants`, `UP must be positive`) are gone. A checkpoint given with `-f` that does
+  not exist is named as the checkpoint, one of another algorithm than the first of `-a` is refused in
+  one line that names that algorithm, and a malformed adaption file is reported as "The adaption
+  file ... is not valid JSON". `GOptimizationDescription::nProducerThreads()` is
+  `nRandomNumberThreads()`.
 
 ---
 

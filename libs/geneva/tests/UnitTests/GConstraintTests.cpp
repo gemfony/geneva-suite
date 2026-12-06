@@ -36,6 +36,7 @@
 
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -107,6 +108,27 @@ TEST_CASE("a constraint combiner combines its group by a policy of its own", "[c
     combiner.addConstraint(GSphereConstraint(1.));
     combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::MULTIPLY_INVALID);
     CHECK(point.checkConstraints() == 6.);
+}
+
+TEST_CASE("a constraint tells whether it is violated and reports its policy", "[constraint]") {
+    const GConstraintPoint point;
+    double level = 0.;
+    const GSphereConstraint violated(2.5); // (5 / 2.5)^2 = 4
+    CHECK(violated.isInvalid(&point, level));
+    CHECK(level == 4.);
+    const GSphereConstraint holds(10.);
+    CHECK_FALSE(holds.isInvalid(&point, level));
+    CHECK(level < 1.);
+
+    // A constraint has no configuration options of its own: its description adds none
+    Gem::Common::GParserBuilder gpb;
+    GSphereConstraint described(2.5);
+    CHECK_NOTHROW(described.addConfigurationOptions(gpb));
+
+    Genome::GConstraintCombiner combiner;
+    CHECK(combiner.combinerPolicy() == ValidityCheckCombinerPolicy::MULTIPLY_INVALID);
+    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID);
+    CHECK(combiner.combinerPolicy() == ValidityCheckCombinerPolicy::ADD_INVALID);
 }
 
 /******************************************************************************/

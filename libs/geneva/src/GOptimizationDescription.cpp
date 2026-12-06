@@ -471,7 +471,7 @@ bool GOptimizationDescription::recordBestFitness() const {
     return record_best_fitness_;
 }
 
-std::uint16_t GOptimizationDescription::nProducerThreads() const {
+std::uint16_t GOptimizationDescription::nRandomNumberThreads() const {
     return n_random_number_threads_;
 }
 

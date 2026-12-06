@@ -69,11 +69,16 @@ void GStandardPSO2011Settings::check() const {
     GOptimizationAlgorithmSettings::check();
     Gem::Common::checkThat(
         swarm_size >= 2,
-        "Got invalid swarm size ",
+        "swarm_size is ",
         swarm_size,
-        " (need at least 2)."
+        "; it must be at least 2"
     );
-    Gem::Common::checkThat(n_informants > 0, "Got invalid number of informants (0).");
+    Gem::Common::checkThat(
+        n_informants > 0,
+        "n_informants is ",
+        n_informants,
+        "; it must be at least 1"
+    );
 }
 
 /******************************************************************************/

@@ -65,13 +65,13 @@ void GAntColonyOptimizationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     Gem::Common::checkThat(
         archive_size >= 2,
-        "Got invalid archive size ",
+        "archive_size is ",
         archive_size,
-        " (need at least 2)."
+        "; it must be at least 2"
     );
-    Gem::Common::checkThat(n_ants > 0, "Got invalid number of ants (0).");
-    Gem::Common::checkThat(q > 0., "q must be > 0, got ", q);
-    Gem::Common::checkThat(xi > 0., "xi must be > 0, got ", xi);
+    Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
+    Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
+    Gem::Common::checkThat(xi > 0., "xi is ", xi, "; it must be > 0");
 }
 
 /******************************************************************************/
