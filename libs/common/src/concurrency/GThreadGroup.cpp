@@ -81,7 +81,7 @@ void GThreadGroup::add_thread(const thread_ptr &thrd) {
  * group (e.g. add_thread from inside its functor) does not deadlock against us. Stop is
  * requested on all threads first, then they are joined, so a functor observing its
  * std::stop_token gets the signal before we block on the first join. A call from a thread of the
- * group is refused with gem_exception, before any stop is requested.
+ * group is refused with GException, before any stop is requested.
  */
 void GThreadGroup::join_all() {
     thread_vector to_join;

@@ -71,7 +71,7 @@ void onStopSignal(int /* signum */) {
 /**
  * @brief Installs the handlers of a stop request (see the header)
  *
- * @throws gem_exception if a handler cannot be installed
+ * @throws GException if a handler cannot be installed
  */
 void installStopHandlers() {
 #if defined(_MSC_VER) && (_MSC_VER >= 1020)
@@ -87,7 +87,7 @@ void installStopHandlers() {
     }
 #endif
     if(not installed) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "A handler of a stop request could not be installed" << '\n'
         );
     }

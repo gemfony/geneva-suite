@@ -226,11 +226,11 @@ std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
 
 /**
  * @brief @param options What a user asked for @return The same, if its topic prefix can be
- * used @throws gem_exception if it is empty or holds a wildcard
+ * used @throws GException if it is empty or holds a wildcard
  */
 GMqttOptions checked(GMqttOptions options) {
     if(options.topic.empty() || options.topic.find_first_of("+#") != std::string::npos) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In " << options.name << ": \"" << options.topic
             << "\" cannot be the prefix of the MQTT"
@@ -1045,7 +1045,7 @@ struct GMqttListener::GJoins {
  * @param name The owner's name, for the log and for the thread budget ("<name>:io")
  * @param options Broker, prefix, and the keep-alive of the server's ends
  * @param stop_grace How long the shell waits for the connections to end at the end of a run
- * @throws gem_exception if the topic prefix cannot be used
+ * @throws GException if the topic prefix cannot be used
  */
 GMqttListener::GMqttListener(
     std::string name,
@@ -1078,7 +1078,7 @@ GMqttListener::~GMqttListener() {
  *
  * @param executor Where the ends' handlers run (the shell's session pool)
  * @param on_peer Called for every client that has joined, on the listener's strand
- * @throws gem_exception if the broker cannot be reached or the thread cannot be started
+ * @throws GException if the broker cannot be reached or the thread cannot be started
  */
 void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on_peer) {
     handler_executor_ = std::move(executor);
@@ -1121,7 +1121,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     joins_.reset();
     on_peer_ = nullptr;
     handler_executor_ = boost::asio::any_io_executor{};
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "In " << name_ << ": no MQTT broker could be reached at " << options_.host << ":"
         << options_.port << ": " << why << '\n'
@@ -1422,7 +1422,7 @@ struct GMqttConnector::GAttempt {
  * Prepares the connector; nothing happens before connect().
  *
  * @param options Broker, prefix and keep-alive of the client's ends
- * @throws gem_exception if the topic prefix cannot be used
+ * @throws GException if the topic prefix cannot be used
  */
 GMqttConnector::GMqttConnector(GMqttOptions options)
   : options_(checked(std::move(options))) { /* nothing */

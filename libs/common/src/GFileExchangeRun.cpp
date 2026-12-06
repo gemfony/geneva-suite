@@ -95,7 +95,7 @@ std::filesystem::path firstPartOf(std::filesystem::path const &p) {
  *
  * @param parent The directory in which the run directory is created
  * @param prefix The first part of the run directory's name
- * @throws gem_exception or std::filesystem::filesystem_error if the directory cannot be created
+ * @throws GException or std::filesystem::filesystem_error if the directory cannot be created
  */
 GRunDirectory::GRunDirectory(std::filesystem::path const &parent, std::string const &prefix)
   : path_(std::filesystem::absolute(parent / (prefix + "-" + generate_uuid_v4()))) {
@@ -153,7 +153,7 @@ void GRunDirectory::keep() {
  * @param spec The program, its arguments, the files to exchange and the limits of the run
  * @param parent The directory in which the run directory is created
  * @return How the program ended, the result file's content, the tail of its output and where it ran
- * @throws gem_exception if an input path is absolute, an input cannot be written, or the program
+ * @throws GException if an input path is absolute, an input cannot be written, or the program
  * cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
  * link cannot be created
  */

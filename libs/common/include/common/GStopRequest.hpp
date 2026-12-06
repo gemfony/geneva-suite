@@ -49,7 +49,7 @@ namespace Gem::Common {
  * A program calls it once in every process, before the work begins. Calling it again changes
  * nothing.
  *
- * @throws gem_exception if a handler cannot be installed
+ * @throws GException if a handler cannot be installed
  */
 void installStopHandlers();
 

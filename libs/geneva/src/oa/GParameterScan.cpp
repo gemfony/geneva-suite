@@ -140,7 +140,7 @@ std::vector<float> fillWithData<float>(std::size_t n_steps, float lower, float u
  * @param lower The lower scan boundary (first generated value)
  * @param upper The upper scan boundary (last generated value)
  * @return A vector of n_steps double values evenly spaced over [lower, upper]
- * @throws gem_exception if n_steps < 2
+ * @throws GException if n_steps < 2
  */
 template <>
 std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, double upper) {

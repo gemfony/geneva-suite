@@ -276,7 +276,7 @@ double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
  *
  * @param c The configuration, which names the tuning description
  * @return The genome
- * @throws gem_exception if the tuning description is incomplete or wrong
+ * @throws GException if the tuning description is incomplete or wrong
  */
 Genome::GGenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
     Json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
@@ -403,7 +403,7 @@ std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::kno
  *
  * @param meta_iteration The meta-iteration, for the budget
  * @return Path in the run directory (config/FILE) and content of each file
- * @throws gem_exception if an override names a key the file does not hold, or a file the base
+ * @throws GException if an override names a key the file does not hold, or a file the base
  *         directory does not hold
  */
 std::vector<std::pair<std::filesystem::path, std::string>>
@@ -487,7 +487,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
  * (getAssignedIteration()).
  *
  * @return The mean best fitness
- * @throws gem_exception if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
+ * @throws GException if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
  */
 std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
     Json::object const t = tuningOf(tuning_);

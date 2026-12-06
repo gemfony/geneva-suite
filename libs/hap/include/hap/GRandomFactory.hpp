@@ -228,7 +228,7 @@ private:
 	  *
 	  * Private (only the friend GRandomFactory may construct containers). Wraps
 	  * the fill in try/catch and rethrows allocation or unknown failures as a
-	  * gem_exception.
+	  * GException.
 	  *
 	  * @tparam rng_type A std::uniform_random_bit_generator, or a bulk engine exposing generate(dst, n)
 	  * @param rng A reference to an external random number generator used to fill the whole buffer
@@ -386,7 +386,7 @@ public:
      * its threads is still in a call to hap. Every call, the first after its wait included, then
      * waits at most DEFAULTFACTORYGETWAIT milliseconds for a filled container and returns a null
      * pointer if none came (counted in getNGetTimeouts()); callers retry. If none came and no
-     * producer thread is left -- each has ended with an error -- the call throws gem_exception with
+     * producer thread is left -- each has ended with an error -- the call throws GException with
      * the reason and the last producer's error, so that no caller waits for ever.
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the

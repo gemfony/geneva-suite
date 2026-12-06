@@ -485,7 +485,7 @@ public:
 	  */
     [[nodiscard]] auto getMinMaxElements() const {
         if(this->currentSize() == 0) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Cannot determine the data range of an empty collector." << '\n'
             );
@@ -545,7 +545,7 @@ public:
     void appendRow(std::span<const double> row) override {
         if constexpr(((std::is_same_v<Ts, double> || std::is_same_v<Ts, std::int32_t>) && ...)) {
             if(row.size() != N_AXES) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "row size " << row.size() << " != axis count " << N_AXES << '\n'
                 );

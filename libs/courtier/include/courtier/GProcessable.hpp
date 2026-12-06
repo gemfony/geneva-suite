@@ -175,8 +175,8 @@ class GBaseConsumerT;
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
 // throw and catch the SAME type.
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_processing_exception : public Gem::Common::gem_exception {
-    using Gem::Common::gem_exception::gem_exception;
+class g_processing_exception : public Gem::Common::GException {
+    using Gem::Common::GException::GException;
 };
 
 /******************************************************************************/
@@ -309,7 +309,7 @@ public:
 
         // We do not accept setting a target state of PROCESSED via this function
         if(target_ps == processingStatus::PROCESSED) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "An attempt was made to set the processing state to PROCESSED" << '\n'
                 << "which is not allowed through this function." << '\n'
@@ -335,7 +335,7 @@ public:
         }();
 
         if(not allowed) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Got invalid target processing status " << Gem::Common::enumName(target_ps)
                 << '\n'
@@ -378,7 +378,7 @@ public:
      * finishes it with the results computed for the item (GProcessingContainerT, or another class
      * that derives GTypedProcessableT; the completion lives there because it takes that class's typed
      * results).
-     * @throws gem_exception if the item is not due for processing (the item is left untouched)
+     * @throws GException if the item is not due for processing (the item is left untouched)
      * @throws g_processing_exception if the pre-processing fails; the failure is recorded on the
      *         item (EXCEPTION_CAUGHT), as a full processing records it
      */
@@ -635,7 +635,7 @@ protected:
      *        result vector) rather than evaluating the item in @p core
      * @param core A callable running the class-specific evaluation/processing
      * @param post A callable running the class-specific post-processing step
-     * @throws gem_exception if @p results_given and the item's processing was begun with
+     * @throws GException if @p results_given and the item's processing was begun with
      *         beginProcessing() (the item is left untouched)
      */
     template <typename core_fn_type, typename post_fn_type>
@@ -646,7 +646,7 @@ protected:
         post_fn_type &&post
     ) {
         if(results_given && processing_begun_.begun) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In " << context << ": Results were given to an item whose processing was"
                 << " begun with beginProcessing()." << '\n'
@@ -679,7 +679,7 @@ protected:
     void beginProcessingLifecycle_(std::string_view context) {
         // We only accept items that are due for processing
         if(processingStatus::DO_PROCESS != processing_status_) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In " << context << ": Function called while processing_status_ was set to "
                 << processing_status_ << '\n'
@@ -700,7 +700,7 @@ protected:
             // An error flagged during pre-processing is the funnel's to handle. Any other change
             // of the status means the pre-processing step took the item out of processing.
             if(processingStatus::DO_PROCESS != processing_status_ && not this->has_errors()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "The pre-processing step changed the processing status to "
                     << processing_status_ << "; expected " << processingStatus::DO_PROCESS << '\n'
@@ -732,7 +732,7 @@ protected:
         post_fn_type &&post
     ) {
         if(processingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In " << context << ": Processing was completed without having been begun"
                 << " (processing_status_ is " << processing_status_ << ")" << '\n'
@@ -767,11 +767,11 @@ protected:
      * given (a completion adopts results; it never evaluates the item itself).
      * @param context The calling function's identity, used in the error text
      * @param results_given Whether a non-empty result vector was given
-     * @throws gem_exception if @p results_given is false (the item is left untouched)
+     * @throws GException if @p results_given is false (the item is left untouched)
      */
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << "In " << context << ": Error!" << '\n'
                                                 << "No results were given" << '\n'
             );
@@ -900,7 +900,7 @@ protected:
      */
     void force_set_error(const std::string &error_info) {
         if(error_info.empty()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << "Error info is empty" << '\n'
             );
         }

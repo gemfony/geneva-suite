@@ -89,7 +89,7 @@ namespace Gem::Common::Concurrency {
  *
  * This class is neither copyable nor movable (it owns threads, a queue, mutexes
  * and condition variables). wait(), setNThreads() and blocking_for_each() called from a task
- * of the same pool are refused with gem_exception: they wait for tasks only its workers can
+ * of the same pool are refused with GException: they wait for tasks only its workers can
  * run, and could deadlock (from a task of another pool they run). A task must not submit
  * further work while another thread is inside wait(), which would deadlock as well.
  */
@@ -196,9 +196,9 @@ public:
             // The queue is closed (pool shutting down): surface the failure through
             // the future rather than losing it silently.
             promise_ptr->set_exception(
-                std::make_exception_ptr(gem_exception(
-                    g_error_streamer() << "submission after the pool was closed" << '\n'
-                ))
+                std::make_exception_ptr(
+                    GException(g_error_streamer() << "submission after the pool was closed" << '\n')
+                )
             );
         }
         return result;
@@ -253,7 +253,7 @@ public:
      * submission order.
      *
      * On a closing pool (its destructor runs) the elements it no longer takes are not run: the call
-     * waits for the others, then throws gem_exception. If a submission throws, the tasks already
+     * waits for the others, then throws GException. If a submission throws, the tasks already
      * queued are waited for before the exception leaves.
      *
      * @tparam T The element type of the span (e.g. a work-item unique_ptr)

@@ -299,7 +299,7 @@ private:
             std::ignore = ind_ptr.release(); // ownership passes to the converted pointer
             return std::unique_ptr<individual_type>(converted);
         }
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In GOptimizerIT<>::" << accessor << "(): Error!" << '\n'
             << "The best individual is not of the requested individual_type." << '\n'

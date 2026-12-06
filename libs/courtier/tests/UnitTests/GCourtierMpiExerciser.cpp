@@ -149,7 +149,7 @@ int lowThreadLevel(int argc, char **argv) {
     try {
         const GMPIEnvironment environment(&argc, &argv);
     }
-    catch(const Gem::Common::gem_exception &) {
+    catch(const Gem::Common::GException &) {
         refused = true;
     }
     MPI_Finalize(); // this program initialized MPI, so it finalizes it
@@ -174,7 +174,7 @@ int refusal(int argc, char **argv) {
                 Courtier::Consumers::MPIConsumerConfig{}
             );
         }
-        catch(const Gem::Common::gem_exception &) {
+        catch(const Gem::Common::GException &) {
             refused = true;
         }
         return verdict(refused, "the submitter was refused the MPI client");
@@ -182,7 +182,7 @@ int refusal(int argc, char **argv) {
     try {
         const consumer_type consumer(environment);
     }
-    catch(const Gem::Common::gem_exception &) {
+    catch(const Gem::Common::GException &) {
         refused = true;
     }
     return verdict(refused, "a client was refused the MPI consumer");

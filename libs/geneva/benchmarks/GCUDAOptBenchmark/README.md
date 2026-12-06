@@ -228,7 +228,7 @@ GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
            No CUDA code is compiled at build time.
 
 GBenchmarkGPUMarshaller.hpp
-  GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableI marshaller: flattens a batch of
+  GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableIT marshaller: flattens a batch of
            GFunctionIndividuals into a row-major device buffer, passes the benchmark function id
            (read from the batch) as the opaque problem constant, and injects the device-computed
            fitness back via process(). The kernel reuses the shared function math

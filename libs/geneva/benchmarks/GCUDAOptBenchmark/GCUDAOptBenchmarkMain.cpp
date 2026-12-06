@@ -120,7 +120,7 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
     gpb.parseConfigFile(config_file);
 
     if(algo_tags.size() != algo_mnemonics.size() || algo_tags.size() != algo_config_files.size()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The algo_tags (" << algo_tags.size() << "), algo_mnemonics ("
             << algo_mnemonics.size() << ") and algo_config_files (" << algo_config_files.size()

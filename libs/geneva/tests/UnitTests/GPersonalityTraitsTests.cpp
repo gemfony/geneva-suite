@@ -136,7 +136,7 @@ TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "
     OA::GBaseParChildPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.unsetParentId());
-    CHECK_THROWS_AS(p_test.getParentId(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(p_test.getParentId(), Gem::Common::GException);
 }
 
 /******************************************************************************/

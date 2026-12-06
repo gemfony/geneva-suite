@@ -142,11 +142,8 @@ TEST_CASE("parseJsonString: tolerates comments and trailing commas", "[common][j
     CHECK(v.get_object().at("b").as_string() == "2");
 }
 
-TEST_CASE(
-    "parseJsonString: throws a gem_exception on malformed input",
-    "[common][json-io][error]"
-) {
-    CHECK_THROWS_AS(parseJsonString("{ not valid ", "bad"), gem_exception);
+TEST_CASE("parseJsonString: throws a GException on malformed input", "[common][json-io][error]") {
+    CHECK_THROWS_AS(parseJsonString("{ not valid ", "bad"), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +183,7 @@ TEST_CASE(
     std::filesystem::remove_all(dir);
 }
 
-TEST_CASE("writeJsonFile: a failed write is a gem_exception", "[common][json-io][error]") {
+TEST_CASE("writeJsonFile: a failed write is a GException", "[common][json-io][error]") {
     // The stream is checked after it is written, so a full disk is an error, not a cut file.
     // /dev/full reports every write as a full disk.
     if(not std::filesystem::exists("/dev/full")) {
@@ -195,11 +192,11 @@ TEST_CASE("writeJsonFile: a failed write is a gem_exception", "[common][json-io]
     if(::geteuid() == 0) {
         SKIP("run as root: /dev is writable, and the file beside /dev/full would be created there");
     }
-    CHECK_THROWS_AS(writeJsonFile("/dev/full", Json::object{{"k", "v"}}), gem_exception);
+    CHECK_THROWS_AS(writeJsonFile("/dev/full", Json::object{{"k", "v"}}), GException);
 }
 
-TEST_CASE("parseJsonFile: throws a gem_exception for a missing file", "[common][json-io][error]") {
-    CHECK_THROWS_AS(parseJsonFile(scratchPath("does_not_exist.json")), gem_exception);
+TEST_CASE("parseJsonFile: throws a GException for a missing file", "[common][json-io][error]") {
+    CHECK_THROWS_AS(parseJsonFile(scratchPath("does_not_exist.json")), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -312,7 +309,7 @@ TEST_CASE(
     Json::value cfg = sampleConfig();
     CHECK_THROWS_AS(
         applyConfigOverrides(cfg, Json::parse(R"({ "no_such_param": 1 })")),
-        gem_exception
+        GException
     );
 }
 
@@ -322,10 +319,7 @@ TEST_CASE(
 ) {
     Json::value cfg = sampleConfig();
     // checkpoint is a group; a scalar override cannot target it.
-    CHECK_THROWS_AS(
-        applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint": 3 })")),
-        gem_exception
-    );
+    CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint": 3 })")), GException);
 }
 
 TEST_CASE(
@@ -333,5 +327,5 @@ TEST_CASE(
     "[common][json-io][override][error]"
 ) {
     Json::value cfg = sampleConfig();
-    CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::value(42)), gem_exception);
+    CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::value(42)), GException);
 }

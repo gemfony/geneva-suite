@@ -247,7 +247,7 @@ double runEAmode(
 
 /******************************************************************************/
 /**
- * A constraint whose check throws a GCommandLineError (a type derived from gem_exception, carrying
+ * A constraint whose check throws a GCommandLineError (a type derived from GException, carrying
  * state of its own). The EA checks constraints in its parallel adaption (GParChild::adaptChildren_()),
  * on the threads of its pool; the exception has to reach the caller of optimize() with its type.
  */
@@ -649,7 +649,7 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
 
 TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[ea][oa]") {
     // An exception of a worker thread reaches the caller with its type and its state, not rewrapped
-    // into a plain gem_exception string.
+    // into a plain GException string.
     auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;

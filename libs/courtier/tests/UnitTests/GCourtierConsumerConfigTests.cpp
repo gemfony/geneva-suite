@@ -281,7 +281,7 @@ TEST_CASE("configOf() refuses the configuration of another family", "[courtier][
     try {
         (void)Gem::Courtier::configOf<GWebsocketConsumerConfig>(mismatched);
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         message = e.what();
     }
     REQUIRE_FALSE(message.empty());
@@ -373,7 +373,7 @@ TEST_CASE(
         const Gem::Courtier::GMPICascadeConfig config;
         CHECK_THROWS_AS(
             (void)Gem::Common::readSettings(file.string(), config),
-            Gem::Common::gem_exception
+            Gem::Common::GException
         );
     }
 
@@ -388,20 +388,17 @@ TEST_CASE(
     using Gem::Courtier::GMPICascadeConfig;
     using std::chrono::microseconds;
     CHECK_NOTHROW(GMPICascadeConfig{}.check());
-    CHECK_THROWS_AS(GMPICascadeConfig{.groupSize = 0}.check(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(GMPICascadeConfig{.groupSize = 0}.check(), Gem::Common::GException);
     CHECK_THROWS_AS(
         GMPICascadeConfig{.pauseMin = microseconds(0)}.check(),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     // An unknown layout, the value that check() refuses
     constexpr auto UNKNOWN_LAYOUT = static_cast<Gem::Courtier::GMPICascadeLayout>(7);
-    CHECK_THROWS_AS(
-        (GMPICascadeConfig{.layout = UNKNOWN_LAYOUT}.check()),
-        Gem::Common::gem_exception
-    );
+    CHECK_THROWS_AS((GMPICascadeConfig{.layout = UNKNOWN_LAYOUT}.check()), Gem::Common::GException);
     CHECK_THROWS_AS(
         (GMPICascadeConfig{.pauseMin = microseconds(20), .pauseMax = microseconds(10)}.check()),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_NOTHROW(
         (GMPICascadeConfig{.groupSize = 1, .pauseMin = microseconds(1), .pauseMax = microseconds(1)}

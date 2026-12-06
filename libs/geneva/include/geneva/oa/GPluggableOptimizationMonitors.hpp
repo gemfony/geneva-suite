@@ -494,7 +494,7 @@ public:
     void setProfileSpec(std::string const &par_str) {
         // Check that the parameter string isn't empty
         if(par_str.empty()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Parameter string " << par_str << " is empty" << '\n'
             );

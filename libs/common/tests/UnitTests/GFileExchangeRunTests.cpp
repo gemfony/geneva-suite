@@ -132,7 +132,7 @@ TEST_CASE(
     GFileExchangeSpec spec;
     spec.program = "/gem-no-such-directory/gem-no-such-program";
     spec.inputs = {{"parameters.txt", "written before the start"}};
-    CHECK_THROWS_AS(runWithFileExchange(spec, parent), gem_exception);
+    CHECK_THROWS_AS(runWithFileExchange(spec, parent), GException);
     CHECK(entriesIn(parent) == 0);
 
     // An absolute input path is refused before anything is written

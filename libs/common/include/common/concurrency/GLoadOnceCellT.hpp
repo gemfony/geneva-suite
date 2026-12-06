@@ -169,7 +169,7 @@ public:
      * @brief Reads the immutable payload (lock-free once loaded).
      *
      * @return A const reference to the stored payload
-     * @throws gem_exception if the cell has not been loaded yet (a programming error: fill the cell via
+     * @throws GException if the cell has not been loaded yet (a programming error: fill the cell via
      *         @c ensureLoaded() before any reader calls @c get())
      */
     [[nodiscard]] const T &get() const {

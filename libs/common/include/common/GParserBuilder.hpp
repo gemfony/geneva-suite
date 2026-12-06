@@ -209,7 +209,7 @@ std::string cfgExpectedValue() {
  * @param s The string to parse
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The parsed value
- * @throws gem_exception if @p s is not a value of type T
+ * @throws GException if @p s is not a value of type T
  */
 template <typename T>
 T cfgScalarFromString(std::string const &s, std::string const &key) {
@@ -285,14 +285,14 @@ boost::json::value cfgScalarToJson(T const &v) {
  * @param key The key as it stands in the file (a group's sub-key as "group/key")
  * @param expected The form the key needs, with an example
  * @param found The entry found under the key
- * @throws gem_exception always
+ * @throws GException always
  */
 [[noreturn]] inline void cfgRefuseEntry(
     std::string const &key,
     std::string const &expected,
     boost::json::value const &found
 ) {
-    throw gem_exception(
+    throw GException(
         g_error_streamer() << "The configuration entry \"" << key
                            << "\" has the wrong form: " << boost::json::serialize(found) << '\n'
                            << "Expected " << expected << '\n'
@@ -306,7 +306,7 @@ boost::json::value cfgScalarToJson(T const &v) {
  * @param parent The enclosing JSON object
  * @param key The group label to look up
  * @return A pointer to the group object, or nullptr if @p key is absent
- * @throws gem_exception if the entry under @p key is not an object (see cfgRefuseEntry())
+ * @throws GException if the entry under @p key is not an object (see cfgRefuseEntry())
  */
 inline boost::json::object const *
 cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
@@ -337,7 +337,7 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
  *        the key in the error text)
  * @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
  * @return A pointer to the entry's "value", or nullptr if @p key is absent
- * @throws gem_exception if the entry is not of that form (see cfgRefuseEntry())
+ * @throws GException if the entry is not of that form (see cfgRefuseEntry())
  */
 inline boost::json::value const *cfgEntryValue(
     boost::json::object const &parent,
@@ -392,7 +392,7 @@ inline std::string cfgValueToString(boost::json::value const &v) {
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The value read
- * @throws gem_exception if @p v is neither a name nor the number of a value of T; the text lists
+ * @throws GException if @p v is neither a name nor the number of a value of T; the text lists
  *         the names and proposes the nearest one, if one is close
  */
 template <named_enum T>
@@ -408,7 +408,7 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             names.emplace_back(entry.second);
         }
         const std::optional<std::string> nearest = nearestName(name, names);
-        throw gem_exception(
+        throw GException(
             g_error_streamer()
             << "The configuration entry \"" << key << "\" has the name "
             << boost::json::serialize(v) << ", which is not one of the names " << enumNameList<T>()
@@ -425,7 +425,7 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             }
         }
     }
-    throw gem_exception(
+    throw GException(
         g_error_streamer() << "The configuration entry \"" << key << "\" has the value "
                            << boost::json::serialize(v) << ", which is not "
                            << cfgExpectedValue<T>() << " (or the number of one, without quotes)"
@@ -446,7 +446,7 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The value read
- * @throws gem_exception if @p v is a string for a number or a boolean, or is not a value of type
+ * @throws GException if @p v is a string for a number or a boolean, or is not a value of type
  *         T
  */
 template <typename T>
@@ -594,11 +594,11 @@ constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
  * not catch it ends through the fatal report (common/GFatalReport.hpp) with its message and the exit
  * code 1; a caller that catches it can print usage(), the text --help prints, and return.
  */
-class GCommandLineError : public gem_exception {
+class GCommandLineError : public GException {
 public:
     /** @brief Stores the message (what()) and the text --help prints */
     GCommandLineError(std::string const &message, std::string usage)
-      : gem_exception(message)
+      : GException(message)
       , usage_(std::move(usage)) { /* nothing */
     }
 

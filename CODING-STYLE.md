@@ -400,9 +400,10 @@ to 0 -- or to markers each of which states why its name stays.
 
 A name says what the thing *is*, in the reader's terms: `best_parameters`, not `xy` or `p`, and not
 `vector_of_best_parameter_values_found`. Prefer the shortest name that still tells; a reader should not have
-to look up a declaration to know what a variable holds. Single letters and terse names are fine where they
-mirror a formula the code implements (`dx`, `dy` for x - 1 and y + 2) or index a short loop. A name does not begin with a digit and is no single letter outside a formula or a short
-loop (`temperature()`, not `t()`; `drawOption()`, not `2DOpt()`). This is a judgment rule, not a linter rule.
+to look up a declaration to know what a variable holds. Single letters and terse names are fine only where they
+mirror a formula the code implements (`dx`, `dy` for x - 1 and y + 2) or index a short loop (`temperature()`,
+not `t()`), and a name does not begin with a digit (`drawOption()`, not `2DOpt()`). This is a judgment rule,
+not a linter rule.
 
 ### 4.6 Properties: read by their name, written with `set`
 
@@ -420,8 +421,8 @@ read: `getBestGlobalIndividual()` returns a copy of the best individual of the r
 An enumeration type is `CamelCase`, as every type: `ScanMode`, `SlotFill`, and so `SortingMode`,
 `MaxMode`, `StepControl`. The enumeration of an algorithm's setting lives in
 `Gem::Geneva::OptimizationAlgorithms`, beside the algorithm, so that the settings of one algorithm are all
-named from one namespace. The enumerator rule is for scoped enums (`enum class`); an unscoped enum is rare and needs a reason. An
-enumerator is `UPPER_CASE` with its words separated by underscores, and does not
+named from one namespace. The enumerator rule is for scoped enums (`enum class`); an unscoped enum is rare
+and needs a reason. An enumerator is `UPPER_CASE` with its words separated by underscores, and does not
 repeat its type's name, which stands beside it anyway -- in code as the type (`ScanMode::AROUND_START`), in a
 configuration file as the key:
 
@@ -431,9 +432,9 @@ configuration file as the key:
 ```
 
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as
-its C++ name (one name table, no mapping of case or spelling between the two; this holds for a name table whose file is
-no configuration file as well, record and plot files included -- only a string another program fixes keeps
-that program's spelling, as ROOT's draw options of `DrawOption2D`), and it is renamed
+its C++ name (one name table, no mapping of case or spelling between the two). This holds for a name table
+whose file is no configuration file as well, record and plot files included; only a string another program
+fixes keeps that program's spelling, as ROOT's draw options of `DrawOption2D`. The enumerator is renamed
 together with the configuration reference (§4.4). Where enumerators of one type differ by a property,
 each of them names it, so that none reads as the general case: the sorting modes of the EA say on
 both sides whether they rank by one evaluation criterion or by Pareto dominance
@@ -500,7 +501,7 @@ for(auto it = v.begin(); it != v.end(); ++it) {
 try {
     // code that may throw
 }
-catch(const Gem::Common::gem_exception &e) {
+catch(const Gem::Common::GException &e) {
     // handle it; catch by const reference
 }
 
@@ -623,7 +624,7 @@ families.
   test) is `Gem::Common::checkThat(condition, "what went wrong ", value)` and is on in every build; a check
   whose cost would count in a release build (a loop over all elements, a `dynamic_cast` or a test on a path
   run for every random number) is `GEM_DEBUG_CHECK(condition, ...)` and is on only without `NDEBUG`. Both
-  throw `gem_exception` with the place of the check. A check is not open-coded as `if(...) throw`, and no
+  throw `GException` with the place of the check. A check is not open-coded as `if(...) throw`, and no
   project macro switches code on by build type.
 - **No C-style casts.** Use `static_cast` and the other named C++ casts, so the kind of conversion is explicit
   and searchable.

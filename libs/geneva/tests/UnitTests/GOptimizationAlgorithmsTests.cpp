@@ -2337,7 +2337,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     try {
         resumed.loadCheckpoint(cp);
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         message = e.what();
     }
     // The two Genevas come first, then what failed and the underlying error
@@ -2428,7 +2428,7 @@ TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two"
     ea.saveCheckpoint(cp);
 
     ea.settings().checkpoint_format = unknown;
-    CHECK_THROWS_AS(ea.saveCheckpoint(cp), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(ea.saveCheckpoint(cp), Gem::Common::GException);
 
     OA::GEvolutionaryAlgorithm resumed;
     resumed.settings().checkpoint_format = unknown;
@@ -2645,7 +2645,7 @@ TEST_CASE(
         pop->optimize();
         FAIL("a configuration without an adaptor on an active group was accepted");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         std::string const what = e.what();
         CHECK(what.contains("\"ea\""));
         CHECK(what.contains("double group 0"));
@@ -3633,14 +3633,14 @@ TEST_CASE(
     OA::GParameterScan scan;
     auto settings = scan.settings();
     settings.parameter_options = "d(0, -1., 1., 10, x)";
-    CHECK_THROWS_AS(scan.setSettings(settings), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(scan.setSettings(settings), Gem::Common::GException);
     CHECK(scan.settings().parameter_options == OA::GParameterScanSettings{}.parameter_options);
 
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
-    CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::GException);
 
     // A number is read as a whole and refused with the parser's message otherwise: "1.x" is not 1,
-    // "2.5" is not 2, and text or a number out of range is a gem_exception, not
+    // "2.5" is not 2, and text or a number out of range is a GException, not
     // std::invalid_argument / std::out_of_range.
     for(const char *spec :
         {"d(0, -1., 1.x)",
@@ -5404,9 +5404,9 @@ TEST_CASE("an algorithm factory refuses an empty product on every path", "[oa][f
     std::filesystem::remove(dir / "EmptyProduct.json");
     EmptyProductFactory factory(dir / "EmptyProduct.json");
 
-    CHECK_THROWS_AS(factory.provide(), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(factory.get(), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(factory.get<OA::GEvolutionaryAlgorithm>(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(factory.provide(), Gem::Common::GException);
+    CHECK_THROWS_AS(factory.get(), Gem::Common::GException);
+    CHECK_THROWS_AS(factory.get<OA::GEvolutionaryAlgorithm>(), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -5522,7 +5522,7 @@ TEST_CASE(
     auto const maximizing = sphereWithFitness(1., maxMode::MAXIMIZE);
     CHECK_THROWS_AS(
         Gem::Geneva::isStrictlyBetter(*minimizing, *maximizing),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -5769,7 +5769,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
 
     CHECK_THROWS_AS(
         go.addAlgorithm("no-such-algorithm", OA::GAlgorithmFiles{{"settings", settings}}),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     Fs::remove_all(dir);
 }

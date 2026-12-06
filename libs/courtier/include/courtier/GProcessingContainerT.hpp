@@ -154,7 +154,7 @@ public:
      * @param evaluation_time The time in seconds it took to compute @p res_vec (on a batch path
      *        the evaluation of the whole batch)
      * @return The first result after processing
-     * @throws gem_exception if @p res_vec is empty or the processing was not begun (the item is
+     * @throws GException if @p res_vec is empty or the processing was not begun (the item is
      *         left untouched)
      * @throws g_processing_exception as process() does
      */

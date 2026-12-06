@@ -638,7 +638,7 @@ private:
  * concrete plotter type.
  *
  * A function plotter (function_1d / function_2d) is built from the spec's formula, ranges
- * and sampling; a spec of a function without its formula or range throws a gem_exception.
+ * and sampling; a spec of a function without its formula or range throws a GException.
  */
 [[nodiscard]] std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec);
 

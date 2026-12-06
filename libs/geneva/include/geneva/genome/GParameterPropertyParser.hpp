@@ -361,7 +361,7 @@ public:
     getIterators() const {
         // Make sure parsing has happened.
         if(not parsed_) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Tried to retrieve iterators when parsing hasn't happened yet" << '\n'
             );

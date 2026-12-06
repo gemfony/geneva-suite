@@ -74,7 +74,7 @@ void GGenome::setGenome(GGenomeData const &g) {
     const auto check_bounds = [](const auto &ch, const char *type_name) {
         for(std::size_t k = 0; k < ch.size(); ++k) {
             if(ch.fold[k] && ch.lower[k] > ch.upper[k]) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer() << "Bounded " << type_name << " parameter " << k
                                                     << " has inverted bounds (lower " << ch.lower[k]
                                                     << " > upper " << ch.upper[k] << ")." << '\n'
@@ -109,7 +109,7 @@ void GGenome::setGenome(GGenomeData const &g) {
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
         if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "External value " << g.int32s_[k] << " is outside the range [" << ch.lower[k]
                 << ", " << ch.upper[k] << "] of bounded parameter " << k << '\n'
@@ -250,12 +250,12 @@ bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  */
 std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t upper) {
     if(lower == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "lower boundary is 0, but must be > 0" << '\n'
         );
     }
     if(upper <= lower) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Invalid range: upper (" << upper << ") must be > lower (" << lower << ")" << '\n'
         );
@@ -337,7 +337,7 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 void GGenome::cannibalize(GGenome &cp_base) {
     auto &cp = cp_base;
     if(cp.is_due_for_processing() || cp.has_errors()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "cp isn't processed or has errors" << '\n'
         );
     }
@@ -473,7 +473,7 @@ GGenome::GGenome(GGenome const &cp) {
  */
 void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
     if(not policy) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Tried to install an empty problem policy" << '\n'
         );
     }
@@ -500,11 +500,11 @@ GGenome::process(const std::vector<individual_processing_result> &res_vec) {
  * @param evaluation Computes the raw results of this candidate; must not be empty. It must
  *   return as many results as the candidate has criteria.
  * @return The first stored result after processing
- * @throws gem_exception if @p evaluation is empty (the candidate is left untouched)
+ * @throws GException if @p evaluation is empty (the candidate is left untouched)
  */
 individual_processing_result GGenome::process(evaluation_function evaluation) {
     if(not evaluation) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "The evaluation is empty" << '\n'
         );
     }
@@ -546,7 +546,7 @@ individual_processing_result GGenome::processWith_(
  * @param evaluation_time The time in seconds it took to compute @p res_vec (on a batch path the
  *        evaluation of the whole batch)
  * @return The first stored result after processing
- * @throws gem_exception if @p res_vec is empty or the processing was not begun (the candidate
+ * @throws GException if @p res_vec is empty or the processing was not begun (the candidate
  *         is left untouched)
  */
 individual_processing_result GGenome::completeProcessing(
@@ -590,7 +590,7 @@ void GGenome::processingCore_(
     }
 
     if(injected_fault == GFaultInjector::Fault::THROW) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Fault injected into the processing of a GGenome (THROW)" << '\n'
         );
@@ -624,7 +624,7 @@ double GGenome::adoptRawResults_(
     // no comparison would ever replace it. It is an evaluation error, like an exception of evaluate().
     const auto require_number = [](double value, std::size_t pos) {
         if(std::isnan(value)) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Result " << pos << " of the evaluation is not a number (NaN)." << '\n'
             );
@@ -634,7 +634,7 @@ double GGenome::adoptRawResults_(
     try {
         if(not res_vec.empty()) {
             if(res_vec.size() != this->numberOfResults()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "res_vec has invalid size. Got " << res_vec.size() << '\n'
                     << "Expected " << this->numberOfResults() << '\n'
@@ -662,7 +662,7 @@ double GGenome::adoptRawResults_(
             const std::vector<double> raw =
                 evaluation != nullptr ? (*evaluation)(std::as_const(*this)) : this->evaluate();
             if(raw.size() != this->numberOfResults()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
                     << " returned " << raw.size() << " result(s), but " << this->numberOfResults()

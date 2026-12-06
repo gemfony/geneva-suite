@@ -55,7 +55,7 @@ namespace Gem::Courtier::Consumers {
  * @param calls The calls to MPI on courtier's communicator; must not be null
  * @param executor Where the chain runs (on a strand of its own)
  * @param timing How the poll paces itself
- * @throws gem_exception if @p calls is null or @p timing is not usable
+ * @throws GException if @p calls is null or @p timing is not usable
  */
 GMPIPollCore::GMPIPollCore(
     std::shared_ptr<GMPICallsI> calls,
@@ -75,13 +75,13 @@ GMPIPollCore::GMPIPollCore(
   , keep_alive_(timing.keepAlive)
   , life_(receivers_.size()) {
     if(not calls_) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "No calls to MPI were given" << '\n'
         );
     }
     // The pauses were checked by pause_'s constructor (GBackoff::check())
     if(timing_.rounds < 1 || timing_.drainGrace.count() < 0 || timing_.keepAlive.count() < 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The timing is not usable: it needs at least one round, and a drain grace and a "
             << "keep-alive interval that are not negative" << '\n'
@@ -111,7 +111,7 @@ GMPIPollCore::~GMPIPollCore() {
  *
  * @param rank The rank whose messages the receiver gets
  * @param receiver The receiver; the poll holds it until shutdown()
- * @throws gem_exception after start(), for a rank outside the communicator, a rank that has a
+ * @throws GException after start(), for a rank outside the communicator, a rank that has a
  *         receiver already, or a null receiver
  */
 void GMPIPollCore::addReceiver(int rank, std::shared_ptr<GMPIPollReceiverI> receiver) {
@@ -129,7 +129,7 @@ void GMPIPollCore::addReceiver(int rank, std::shared_ptr<GMPIPollReceiverI> rece
         refusal = "the rank has a receiver already";
     }
     if(refusal != nullptr) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "A receiver for rank " << rank << " cannot be added: " << refusal << '\n'
         );
@@ -195,12 +195,12 @@ void GMPIPollCore::setKeepAlive(std::chrono::milliseconds interval) {
  * @param rank The receiving rank
  * @param tag The kind of message
  * @param message The bytes, shared and immutable; at most INT_MAX of them (the caller has checked)
- * @throws gem_exception for a rank outside the communicator or no message
+ * @throws GException for a rank outside the communicator or no message
  */
 void GMPIPollCore::startSend(int rank, int tag, std::shared_ptr<const std::string> message) {
     Gem::Common::checkThat(message != nullptr, "A send to rank ", rank, " has no message");
     if(not this->validRank_(rank)) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Rank " << rank << " is not one of the " << size_
                                             << " ranks of the communicator" << '\n'
         );

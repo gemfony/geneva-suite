@@ -169,7 +169,7 @@ public:
             pluggable_om_ = pluggable_om;
         }
         else {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Tried to register empty pluggable optimization monitor" << '\n'
             );
@@ -310,7 +310,7 @@ protected:
     /***************************************************************************/
     /**
       * Triggers the creation of objects of the desired type with the preset
-      * parallelization mode. An empty product is refused by GFactoryT::get_() with gem_exception.
+      * parallelization mode. An empty product is refused by GFactoryT::get_() with GException.
       *
       * @return An object of the desired algorithm type
       */

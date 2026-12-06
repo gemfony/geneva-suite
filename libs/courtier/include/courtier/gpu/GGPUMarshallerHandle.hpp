@@ -58,9 +58,9 @@ enum class GPUScalarKind {
 
 /******************************************************************************/
 /**
- * @brief A scalar-agnostic handle to a GPU marshaller: a GGPUEvaluableI<item, float> and a
- * GGPUEvaluableI<item, double> share no base, so a marshaller derives from this one as well. The
- * GPU consumer's provider reads the scalar kind and casts the handle back to the GGPUEvaluableI of
+ * @brief A scalar-agnostic handle to a GPU marshaller: a GGPUEvaluableIT<item, float> and a
+ * GGPUEvaluableIT<item, double> share no base, so a marshaller derives from this one as well. The
+ * GPU consumer's provider reads the scalar kind and casts the handle back to the GGPUEvaluableIT of
  * its item type and that scalar -- a marshaller for another item type does not cast.
  */
 class GGPUMarshallerHandle { // NOLINT(cppcoreguidelines-special-member-functions)

@@ -283,7 +283,7 @@ private:
         // under a still-drawing consumer.)
         while(not(p_ = grf_->getNewRandomContainer())) {
             if(grf_->finalized()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "The random-number factory has been finalized (permanently shut down);"
                     << '\n'

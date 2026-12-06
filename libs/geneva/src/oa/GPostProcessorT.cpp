@@ -101,7 +101,7 @@ std::string GEvolutionaryAlgorithmPostOptimizer::getOAConfigFile() const {
 bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Make sure p is processed
     if(not p.is_processed()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Provided base_type has dirty flag set." << '\n'
         );
     }

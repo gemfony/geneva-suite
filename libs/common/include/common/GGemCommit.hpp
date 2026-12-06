@@ -73,7 +73,7 @@ namespace Gem::Common {
  * this contract.
  *
  * @param identity_text The identity; setting the same text again is accepted
- * @throws gem_exception if another identity has been set before (the text names both)
+ * @throws GException if another identity has been set before (the text names both)
  */
 void setProgramIdentity(std::string identity_text);
 

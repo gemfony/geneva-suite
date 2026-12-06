@@ -108,7 +108,7 @@ std::vector<GContributionHandler> genevaContributionHandlers(LoadedModule &taken
                  const bool twice = *seen == context.path;
                  *seen = context.path;
                  if(taken.individual or twice) {
-                     throw Gem::Common::gem_exception(
+                     throw Gem::Common::GException(
                          Gem::Common::g_error_streamer()
                          << "The module " << context.description
                          << " contributes a second individual;"

@@ -70,7 +70,7 @@ const char THIS_LIBRARY = 0;
  *
  * @param named The value of --individual or of the key individual
  * @return The path of the module to load
- * @throws gem_exception if a plain name names no shipped module
+ * @throws GException if a plain name names no shipped module
  */
 std::filesystem::path individualModule(const std::string &named) {
     std::filesystem::path given(named); // not const: it is moved out by the return
@@ -106,7 +106,7 @@ std::filesystem::path individualModule(const std::string &named) {
 OA::GAlgorithmFiles namedFiles(
     const std::string &text,
     const std::string &mnemonic,
-    const std::function<Gem::Common::gem_exception(const std::string &)> &refuse
+    const std::function<Gem::Common::GException(const std::string &)> &refuse
 ) {
     OA::GAlgorithmFiles files;
     if(text.empty()) {
@@ -166,7 +166,7 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
     std::vector<GAlgorithmEntry> entries;
     for(const std::string &text : texts) {
         const auto refuse = [&](const std::string &why) {
-            return Gem::Common::gem_exception(
+            return Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << source << " \"" << value << "\": the entry \""
                 << Gem::Common::trimWhitespace(text) << "\" " << why << '\n'
@@ -200,7 +200,7 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
                 factory->checkFileNames(entry.files);
             }
         }
-        catch(const Gem::Common::gem_exception &e) {
+        catch(const Gem::Common::GException &e) {
             throw refuse("is refused: " + Gem::Common::trimWhitespace(e.what()));
         }
         for(auto const &[name, path] : entry.files) {
@@ -349,7 +349,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             return std::filesystem::weakly_canonical(a) == std::filesystem::weakly_canonical(b);
         };
         if(not taken_.individual or not same(named.front(), taken_.individual_module)) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "'" << named.front().string()
                 << "' was given as the optimization problem (--individual), but the module"

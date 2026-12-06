@@ -105,12 +105,12 @@ public:
     /**
 	 * @brief Retrieves an option from the map, returning it as the function result.
 	 *
-	 * Like @c std::map::at, it throws @c gem_exception when the key does not exist,
+	 * Like @c std::map::at, it throws @c GException when the key does not exist,
 	 * and it never inserts a default-constructed value for a missing key.
 	 *
 	 * @param key The name of the option that should be retrieved
 	 * @return The value associated with the given key
-	 * @throw gem_exception if the key is not present in the option map
+	 * @throw GException if the key is not present in the option map
 	 */
     T at(const std::string &key) const {
         auto value = store_.get(key);

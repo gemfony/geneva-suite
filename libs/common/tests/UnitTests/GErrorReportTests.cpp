@@ -139,7 +139,7 @@ constexpr std::string_view EXCEPTION_LOG = "GEM-EXCEPTION.log";
 
 /** @brief Throws an error whose message is to name this function */
 [[noreturn]] void throwingFunction() {
-    throw gem_exception(g_error_streamer() << "the reason" << '\n');
+    throw GException(g_error_streamer() << "the reason" << '\n');
 }
 
 } // namespace
@@ -153,9 +153,9 @@ TEST_CASE(
 
     bool handled = false;
     try {
-        throw gem_exception(g_error_streamer() << "a caught and handled error" << '\n');
+        throw GException(g_error_streamer() << "a caught and handled error" << '\n');
     }
-    catch(gem_exception const &e) {
+    catch(GException const &e) {
         handled = std::string(e.what()).contains("a caught and handled error");
     }
 
@@ -172,7 +172,7 @@ TEST_CASE(
     try {
         throwingFunction();
     }
-    catch(gem_exception const &e) {
+    catch(GException const &e) {
         what = e.what();
     }
     CHECK(what.contains("GErrorReportTests.cpp at line "));
@@ -199,10 +199,10 @@ TEST_CASE(
         installFatalReport();
         std::thread([] {
             try {
-                throw gem_exception(g_error_streamer() << "the inner cause" << '\n');
+                throw GException(g_error_streamer() << "the inner cause" << '\n');
             }
-            catch(gem_exception const &e) {
-                throw gem_exception(g_error_streamer() << "the outer context" << '\n' << e.what());
+            catch(GException const &e) {
+                throw GException(g_error_streamer() << "the outer context" << '\n' << e.what());
             }
         }).join();
         std::_Exit(99); // not reached
@@ -249,7 +249,7 @@ TEST_CASE(
     std::vector<int> items{0, 1, 2, 3};
     pool.blocking_for_each(std::span<int>(items), [](int &item) {
         if(item == 2) {
-            throw gem_exception(g_error_streamer() << "item two failed" << '\n');
+            throw GException(g_error_streamer() << "item two failed" << '\n');
         }
         item += 10;
     });

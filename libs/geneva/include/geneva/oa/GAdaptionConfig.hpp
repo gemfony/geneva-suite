@@ -231,7 +231,7 @@ struct GaussSettings {
      * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
      * their bounds, negative self-adaption rates
      * @param adaptor The adaptor, for the message: gauss() or int32Gauss()
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check(std::string_view adaptor = "gauss()") const {
         Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
@@ -318,7 +318,7 @@ struct BiGaussSettings {
     /**
      * @brief Refuses numbers that do not fit together (see GaussSettings::check()), for sigma1,
      * sigma2 and delta alike
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check() const {
         Detail::checkSetting("biGauss()", "sigma1", sigma1, DBL_MIN, HUGE_VAL);
@@ -398,7 +398,7 @@ struct FlipSettings {
     /**
      * @brief Refuses probabilities outside [0, 1] or outside their bounds, and a negative
      * self-adaption rate
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check() const {
         Detail::checkProbability(
@@ -817,7 +817,7 @@ public:
     GLabelConfigHandle forLabel(const std::string &name) {
         const std::int32_t id = labelId(name);
         if(id < 0) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Label \"" << name << "\" is not present in the genome." << '\n'
             );
@@ -826,7 +826,7 @@ public:
             h(labelHandle(d_, id), labelHandle(f_, id), labelHandle(i_, id), labelHandle(b_, id));
         if(d_labelEmpty(id) && f_labelEmpty(id) && i_labelEmpty(id) && b_labelEmpty(id)) {
             // Defensive: a registered label string with no group carrying its id (should not happen).
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Label \"" << name << "\" resolves to no group." << '\n'
             );
@@ -1072,7 +1072,7 @@ private:
     static GGroupConfigHandle<T>
     oneHandle(std::vector<GroupSpec<T>> &groups, std::size_t index, const char *channel) {
         if(index >= groups.size()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In GAdaptionConfig::group" << channel << "(): Error!" << '\n'
                 << "Group index " << index << " is out of range (" << groups.size() << " groups)."
@@ -1141,7 +1141,7 @@ private:
         const char *channel
     ) {
         if(cfg.size() != layout.size()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Group count mismatch on the " << channel << " channel: config has "
                 << cfg.size() << ", genome has " << layout.size() << '\n'
@@ -1149,7 +1149,7 @@ private:
         }
         for(auto const &[gi, c, l] : std::views::zip(std::views::iota(0uz), cfg, layout)) {
             if(c.start != l.start || c.len != l.len || c.label_id != l.label_id) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "Structural mismatch on the " << channel << " channel, group " << gi << '\n'
                 );

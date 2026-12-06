@@ -51,7 +51,7 @@
 #include "GDemoProcessingContainers.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GLauncherT.hpp"
-#include "courtier/gpu/GGPUEvaluableI.hpp"
+#include "courtier/gpu/GGPUEvaluableIT.hpp"
 #include "courtier/gpu/GGPUMarshallerHandle.hpp"
 
 using namespace Gem::Courtier;
@@ -62,9 +62,9 @@ namespace {
 /** @brief A marshaller for the item type @p item_type that is never used on a device */
 template <typename item_type>
 class GIdleMarshaller final
-  : public GGPUEvaluableI<item_type, double>
+  : public GGPUEvaluableIT<item_type, double>
   , public GGPUMarshallerHandle {
-    using item_ptr = GGPUEvaluableI<item_type, double>::item_ptr;
+    using item_ptr = GGPUEvaluableIT<item_type, double>::item_ptr;
 
 public:
     [[nodiscard]] GPUScalarKind scalarKind() const override {

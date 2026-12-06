@@ -75,7 +75,7 @@ std::string place(std::source_location const &where) {
  * @param reason Why it is refused
  */
 [[noreturn]] void refuse(std::string const &name, std::string const &reason) {
-    throw gem_exception(
+    throw GException(
         g_error_streamer() << "The stream \"" << name << "\" cannot be declared: " << reason << '\n'
     );
 }
@@ -228,7 +228,7 @@ void GRecorder::addSink(std::string const &name, std::shared_ptr<GSink> sink) {
     }
     const std::scoped_lock lk(mutex_);
     if(const auto it = streams_.find(name); it != streams_.end()) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer()
             << "The stream \"" << name << "\" is open already (declared at "
             << place(it->second->declarer())

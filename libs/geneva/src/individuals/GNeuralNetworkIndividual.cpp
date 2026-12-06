@@ -263,7 +263,7 @@ void networkData::loadFromDisk(const std::string &network_data_file) {
         Gem::Common::archiveFromFile(network_data_file, "networkData", loaded, GEM_JSON);
     }
     catch(const std::exception &e) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Failed to read the training-data file" << '\n'
             << "  " << network_data_file << '\n'
@@ -290,7 +290,7 @@ void networkData::loadFromDisk(const std::string &network_data_file) {
  */
 void networkData::addTrainingSet(std::shared_ptr<trainingSet> t_s, const std::size_t &pos) {
     if(pos >= data_.size()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "pos = " << pos << " exceeds end of array (size = " << data_.size() << ")" << '\n'
         );
@@ -976,7 +976,7 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
     } break;
 
     default: {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Got invalid tranfer function " << t_f_ << '\n'
         );
     } break;
@@ -1006,7 +1006,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     const auto n_d = nnTrainingDataStore();
     const std::size_t n_layers = n_d->size();
     if(n_layers < 2) { // Two layers are required at the minimum (3 and 4 layers are useful)
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Invalid number of layers supplied (" << n_layers << ")." << '\n'
             << "Did you set up the network architecture ?" << '\n'
@@ -1021,7 +1021,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     std::size_t n_nodes_previous = 0;
     for(const auto &layer_n_nodes : *n_d) {
         if(layer_n_nodes == 0) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "Found invalid number of nodes in layer: " << layer_n_nodes << '\n'
                 << "Did you set up the network architecture ?" << '\n'

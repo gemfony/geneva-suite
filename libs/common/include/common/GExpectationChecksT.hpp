@@ -870,7 +870,7 @@ void compare(
  * It increments the token's test counter, delegates to the appropriate compare() overload using
  * the items and names held by the identity struct and the expectation and limit taken from the
  * token, and records either success or a registered error message on the token. Non-expectation
- * exceptions are re-thrown as a gem_exception.
+ * exceptions are re-thrown as a GException.
  *
  * @tparam T The type of the two items wrapped by the identity struct
  * @param data The identity struct holding the two items and their names
@@ -889,7 +889,7 @@ void compare_t(identity<T> const &data, GToken &token) {
         token.registerErrorMessage(g);
     }
     catch(...) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Caught an exception with message" << '\n'
                                << describeException(std::current_exception()) << '\n'
         );
@@ -903,7 +903,7 @@ void compare_t(identity<T> const &data, GToken &token) {
  * It forces the use of base_type's own compare_() member (so only the base-class slice is
  * compared) under the token's expectation and limit, incrementing the token's test counter and
  * recording success or a registered error message on the token. Non-expectation exceptions are
- * re-thrown as a gem_exception.
+ * re-thrown as a GException.
  *
  * @tparam base_type The base class whose compare_() member is invoked for the comparison
  * @param x The first object whose base_type slice is compared
@@ -926,7 +926,7 @@ void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
         token.registerErrorMessage(g);
     }
     catch(...) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Caught an exception with message" << '\n'
                                << describeException(std::current_exception()) << '\n'
         );

@@ -38,12 +38,12 @@
 namespace Gem::Courtier::GPU {
 
 template <typename scalar_type>
-class GGPUDeviceBackendI;
+class GGPUDeviceBackendIT;
 
 /******************************************************************************/
 /**
  * Builds the device backend for @p kind. The GPU consumer is device-only, so the only backend is CUDA
- * (which runs the kernel). Throws a gem_exception if the requested backend was not compiled in (its
+ * (which runs the kernel). Throws a GException if the requested backend was not compiled in (its
  * toolkit was absent at configure time).
  *
  * This factory is the extensible backend picker: new device backends (e.g. HIP/SYCL) slot in behind a
@@ -57,7 +57,7 @@ class GGPUDeviceBackendI;
  * buffers
  */
 template <typename scalar_type = double>
-std::unique_ptr<GGPUDeviceBackendI<scalar_type>> makeBackend(BackendKind kind);
+std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> makeBackend(BackendKind kind);
 
 /**
  * @brief Whether @p kind was compiled into this build.

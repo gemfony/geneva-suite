@@ -103,14 +103,14 @@ std::shared_ptr<T> makeTestObject() {
     try {
         p = std::make_shared<T>();
     }
-    catch(const gem_exception &) {
+    catch(const GException &) {
         // Re-throw without slicing: bare `throw;` propagates the dynamic
-        // type, whereas `throw g;` would copy-construct a gem_exception
+        // type, whereas `throw g;` would copy-construct a GException
         // and discard any derived-class state.
         throw;
     }
     catch(...) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The test object could not be created:" << '\n'
                                << describeException(std::current_exception()) << '\n'
         );
@@ -592,7 +592,7 @@ void checkMisuse() {
 
     std::shared_ptr<T> const t_ptr = makeTestObject<T>();
     REQUIRE(t_ptr);
-    CHECK_THROWS_AS(t_ptr->load(t_ptr), gem_exception);
+    CHECK_THROWS_AS(t_ptr->load(t_ptr), GException);
 }
 
 /******************************************************************************/

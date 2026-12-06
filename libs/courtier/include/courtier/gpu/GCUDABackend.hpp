@@ -35,7 +35,7 @@
 #include <string>
 
 // Geneva headers
-#include "courtier/gpu/GGPUDeviceBackendI.hpp"
+#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
 
 namespace Gem::Courtier::GPU {
 
@@ -51,7 +51,7 @@ namespace Gem::Courtier::GPU {
  * @tparam scalar_type The flat-buffer element type for parameters and results (double for full parity, float for FP32 device speed); defaults to double
  */
 template <typename scalar_type = double>
-class GCUDABackend final : public GGPUDeviceBackendI<scalar_type> {
+class GCUDABackend final : public GGPUDeviceBackendIT<scalar_type> {
 public:
     /** @brief Default constructor; creates the pimpl. The CUDA context/module are built in initialize(). */
     GCUDABackend();

@@ -143,7 +143,7 @@ public:
      * @param n_threads Number of session threads; 0 means one per hardware thread assigned to the
      *        process (Gem::Common::getNHardwareThreads())
      * @param serialization_mode Which serialization format the wire protocol uses
-     * @throws gem_exception if @p listener is empty
+     * @throws GException if @p listener is empty
      */
     GPeerConsumerT(
         std::string_view consumer_name,
@@ -157,7 +157,7 @@ public:
       , keep_alive_(listener ? listener->keepAlive() : std::chrono::milliseconds::zero())
       , listener_(std::move(listener)) {
         if(not listener_) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << "In " << consumer_name_ << ": Error!" << '\n'
                                                 << "The listener must not be empty" << '\n'
             );
@@ -229,7 +229,7 @@ public:
      * been registered with the GConsumerRegistry and before any batch is submitted.
      *
      * A consumer is started once: the call is accepted only in a consumer that has neither been
-     * started nor stopped, and every other call throws a gem_exception that says why (started
+     * started nor stopped, and every other call throws a GException that says why (started
      * already, a start failed before, stopped). If the listener cannot be started (a port that
      * cannot be bound, say), its exception reaches the caller and the start counts as failed:
      * stopServer() then only tells the clients that wait for the server that the run has ended,
@@ -238,7 +238,7 @@ public:
      * startServer() and stopServer() may be called from different threads at the same time: they
      * take turns.
      *
-     * @throws whatever the listener's start() throws; gem_exception if the consumer has been
+     * @throws whatever the listener's start() throws; GException if the consumer has been
      *         started or stopped before, or an earlier start failed
      */
     void startServer() {
@@ -251,7 +251,7 @@ public:
             else if(lifecycle_ == GLifecycle::START_FAILED) {
                 why = "the listener could not be started before";
             }
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In " << consumer_name_ << "::startServer(): Error!" << '\n'
                 << "The consumer cannot be started: " << why << '\n'

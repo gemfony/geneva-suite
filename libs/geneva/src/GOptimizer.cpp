@@ -114,7 +114,7 @@ void GOptimizer::registerDefaultAlgorithm(
 ) {
     // Check that the pointer isn't empty
     if(not default_algorithm) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Got empty algorithm." << '\n'
         );
     }
@@ -154,7 +154,7 @@ void GOptimizer::registerMonitor(const std::shared_ptr<OA::GMonitorBase> &plugga
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Tried to register empty pluggable optimization monitor\n"
         );
@@ -261,7 +261,7 @@ std::size_t GOptimizer::getNAlgorithms() const {
 void GOptimizer::addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg) {
     // Check that the pointer is not empty
     if(not alg) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Tried to register an empty pointer" << '\n'
         );
     }
@@ -355,7 +355,7 @@ void GOptimizer::claimContentCreator_(
     };
 
     if(not cc_ptr) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Tried to register an empty content creator (source: " << source_str(source) << ")"
             << '\n'
@@ -363,7 +363,7 @@ void GOptimizer::claimContentCreator_(
     }
 
     if(content_creator_source_ != individualSource::NONE) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "An optimization problem (individual) is already provided ("
             << source_str(content_creator_source_) << ");" << '\n'
@@ -527,7 +527,7 @@ void GOptimizer::checkIndividualHasParameters() const {
     if(first.countParameters<double>(all) + first.countParameters<float>(all) +
            first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
        0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The individual of class " << Gem::Common::typeName(typeid(first))
             << " has no parameters: there is nothing to optimize." << '\n'
@@ -551,7 +551,7 @@ void GOptimizer::checkIndividualRegistered() const {
     std::type_index const type{typeid(*seeds_.front())};
     if(not Gem::Weft::GPolymorphicRegistry<Genome::GGenome>::registered(type)) {
         std::string const name = Gem::Common::typeName(typeid(*seeds_.front()));
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The individual's class " << name
             << " is not registered for checkpoints and the network." << '\n'
@@ -569,7 +569,7 @@ void GOptimizer::checkIndividualRegistered() const {
  */
 void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
     if(cp_file_ && not algorithms_cnt_[0]->checkpointFits(*cp_file_)) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Checkpoint file " << cp_file_->string() << " does not" << '\n'
             << "fit requirements of first algorithm " << algorithms_cnt_[0]->getAlgorithmMnemonic()
@@ -598,7 +598,7 @@ void GOptimizer::fillPopulationFromContentCreator() {
         if(not seeds_.empty()) {
             return; // seeds only: the algorithm fills up from them
         }
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "No optimization problem (individual) is available: no content creator and no"
             << '\n'
@@ -629,7 +629,7 @@ void GOptimizer::createIndividualsFromContentCreator() {
         }
         else {                   // No valid item received, the factory has run empty
             if(seeds_.empty()) { // Still empty?
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "The content creator did not deliver any individuals" << '\n'
                     << "and none have been registered so far." << '\n'
@@ -741,7 +741,7 @@ std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
 GOptimizer::provider_(std::string const &mnemonic) {
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
             << availableAlgorithms()

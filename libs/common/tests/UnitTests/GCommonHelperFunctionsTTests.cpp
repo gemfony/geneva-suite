@@ -179,7 +179,7 @@ TEST_CASE(
 
 TEST_CASE("ptrDifferenceCheck raw: same pointer throws", "[common][helper][ptrDifferenceCheck]") {
     int const a = 1;
-    REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(&a, &a), Gem::Common::gem_exception);
+    REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(&a, &a), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -187,7 +187,7 @@ TEST_CASE(
     "[common][helper][ptrDifferenceCheck]"
 ) {
     auto const p = std::make_shared<int>(42);
-    REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(p, p), Gem::Common::gem_exception);
+    REQUIRE_THROWS_AS(Gem::Common::ptrDifferenceCheck(p, p), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -227,7 +227,7 @@ TEST_CASE(
     const TBase *base_ptr = &other;
     REQUIRE_THROWS_AS(
         (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr)),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     // The message names both types (built only now that the check fails)
     CHECK_THROWS_WITH(
@@ -299,7 +299,7 @@ TEST_CASE(
     auto const base_sp = std::static_pointer_cast<TBase>(sp);
     REQUIRE_THROWS_AS(
         (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_sp)),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 #endif
@@ -341,7 +341,7 @@ TEST_CASE(
     std::unique_ptr<TBase> base_up = std::make_unique<TOther>();
     REQUIRE_THROWS_AS(
         (Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(base_up))),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK(base_up != nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
@@ -361,7 +361,7 @@ TEST_CASE(
     CHECK(Gem::Common::g_convert_and_compare<TBase, TDerived>(base, other).get() == derived.get());
     CHECK_THROWS_AS(
         (Gem::Common::g_convert_and_compare<TBase, TDerived>(base, derived)),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 
     // raw-pointer overload
@@ -371,7 +371,7 @@ TEST_CASE(
     );
     CHECK_THROWS_AS(
         (Gem::Common::g_convert_and_compare<TBase, TDerived>(base_raw, derived.get())),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 
     // reference overload
@@ -381,7 +381,7 @@ TEST_CASE(
     );
     CHECK_THROWS_AS(
         (Gem::Common::g_convert_and_compare<TBase, TDerived>(base_ref, derived.get())),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -571,7 +571,7 @@ TEST_CASE(
 TEST_CASE("splitStringT two-sep: identical separators throw", "[common][helper][splitStringT2]") {
     REQUIRE_THROWS_AS(
         (Gem::Common::splitStringT<int, int>("0/1", "/", "/")),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -583,11 +583,11 @@ TEST_CASE(
 ) {
     REQUIRE_THROWS_AS(
         (Gem::Common::splitStringT<int, int>("0/1 2", " ", "/")),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     REQUIRE_THROWS_AS(
         (Gem::Common::splitStringT<int, int>("0/1/2", " ", "/")),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -614,12 +614,12 @@ TEST_CASE(
 
 TEST_CASE("getMapItem: missing key throws", "[common][helper][getMapItem]") {
     std::map<std::string, int> m{{"a", 1}};
-    REQUIRE_THROWS_AS(Gem::Common::getMapItem(m, "z"), Gem::Common::gem_exception);
+    REQUIRE_THROWS_AS(Gem::Common::getMapItem(m, "z"), Gem::Common::GException);
 }
 
 TEST_CASE("getMapItem: empty map throws", "[common][helper][getMapItem]") {
     std::map<std::string, int> m;
-    REQUIRE_THROWS_AS(Gem::Common::getMapItem(m, "a"), Gem::Common::gem_exception);
+    REQUIRE_THROWS_AS(Gem::Common::getMapItem(m, "a"), Gem::Common::GException);
 }
 
 // --- to_string -----------------------------------------------------------
@@ -738,12 +738,12 @@ TEST_CASE(
     "[common][helper][from_string]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    CHECK_THROWS_AS(Gem::Common::from_string<int>("abc"), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Common::from_string<int>("12abc"), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Common::from_string<int>("1.5"), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Common::from_string<unsigned>("-1"), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Common::from_string<double>(""), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Common::from_string<std::uint8_t>("300"), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(Gem::Common::from_string<int>("abc"), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Common::from_string<int>("12abc"), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Common::from_string<int>("1.5"), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Common::from_string<unsigned>("-1"), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Common::from_string<double>(""), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Common::from_string<std::uint8_t>("300"), Gem::Common::GException);
     CHECK_THROWS_WITH(
         Gem::Common::from_string<int>("12abc"),
         ContainsSubstring("\"12abc\"") && ContainsSubstring("int")
@@ -761,17 +761,14 @@ TEST_CASE(
     "splitStringT: a fragment that is not a value of the type throws",
     "[common][helper][splitStringT]"
 ) {
-    CHECK_THROWS_AS(
-        Gem::Common::splitStringT<std::size_t>("2-x-1", "-"),
-        Gem::Common::gem_exception
-    );
+    CHECK_THROWS_AS(Gem::Common::splitStringT<std::size_t>("2-x-1", "-"), Gem::Common::GException);
     CHECK_THROWS_AS(
         Gem::Common::splitStringT<std::size_t>("2-4.5-1", "-"),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_THROWS_AS(
         (Gem::Common::splitStringT<int, int>("0/1 2/y", " ", "/")),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -848,15 +845,15 @@ TEST_CASE("narrow: integer overflow throws GNarrowingError", "[common][helper][n
 }
 
 TEST_CASE(
-    "narrow: a refusal is caught as a gem_exception and names the value and both types",
+    "narrow: a refusal is caught as a GException and names the value and both types",
     "[common][helper][narrow]"
 ) {
-    // A caller that tells the collection's errors from others catches gem_exception only
+    // A caller that tells the collection's errors from others catches GException only
     bool caught = false;
     try {
         static_cast<void>(Gem::Common::narrow<std::int8_t>(std::int32_t{300}));
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         caught = true;
         REQUIRE_THAT(
             e.what(),

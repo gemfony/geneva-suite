@@ -273,7 +273,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         const bool have =
             (ctx != nullptr) && (ctx->registry != nullptr) && ctx->registry->get(wid, blob);
         if(not have || blob.empty()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "An id-only layout reference could not be resolved: the layout is not held here."
                 << '\n'
@@ -367,7 +367,7 @@ public:
      * @param dst The destination buffer, at least countParameters<par_type>(am) values long
      * @param am The activity mode selecting which parameters are written
      * @return The number of values written into dst
-     * @throws gem_exception if dst is shorter than the number of values (nothing is written)
+     * @throws GException if dst is shorter than the number of values (nothing is written)
      */
     template <typename par_type>
     std::size_t
@@ -595,7 +595,7 @@ private:
             const bool below = x < ch.lower[k];
             const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "External value " << x << " is outside the "
                     << (allow_upper_bound ? "range [" : "half-open range [") << ch.lower[k] << ", "
@@ -960,7 +960,7 @@ public:
      * adopted after the pre-processor has run here, so they must not depend on its effect; an
      * environment that computes them from the pre-processed values begins the processing with
      * beginProcessing() and completes it with completeProcessing(), and process(res_vec) refuses
-     * an item so begun (gem_exception, the candidate is left untouched).
+     * an item so begun (GException, the candidate is left untouched).
      */
     individual_processing_result process(
         const std::vector<individual_processing_result> &res_vec =
@@ -973,7 +973,7 @@ public:
      * pre-processor -- feasibility gate, adoption of the results, evaluation-policy transform,
      * PROCESSED, post-processor. The processing time is @p evaluation_time plus the time of the
      * adoption.
-     * @throws gem_exception if @p res_vec is empty or the processing was not begun (the
+     * @throws GException if @p res_vec is empty or the processing was not begun (the
      *         candidate is left untouched)
      * @throws g_processing_exception as process() does
      */
@@ -999,7 +999,7 @@ public:
      * the candidate with the EXCEPTION_CAUGHT status and is rethrown as a processing exception;
      * the post-processor runs afterwards. This is how an execution environment that evaluates
      * differently (a process group, a device) stays inside the lifecycle.
-     * @throws gem_exception if @p evaluation is empty (the candidate is left untouched)
+     * @throws GException if @p evaluation is empty (the candidate is left untouched)
      */
     individual_processing_result process(evaluation_function evaluation);
 
@@ -1076,7 +1076,7 @@ public:
     /**
      * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
      * changed since, and inside its constraints
-     * @throws gem_exception if the candidate is not processed or its evaluation failed
+     * @throws GException if the candidate is not processed or its evaluation failed
      */
     [[nodiscard]] bool isValid() const;
 
@@ -1154,7 +1154,7 @@ public:
      *
      * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
      * @return A reference to the personality traits as personality_type
-     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     * @throw GException if no personality is set (and, without NDEBUG, if the traits are not a
      *        personality_type)
      */
     template <typename personality_type>
@@ -1169,7 +1169,7 @@ public:
      * @brief The personality traits as the desired type (const). See the non-const overload.
      * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
      * @return A const reference to the personality traits as personality_type
-     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     * @throw GException if no personality is set (and, without NDEBUG, if the traits are not a
      *        personality_type)
      */
     template <typename personality_type>
@@ -1184,7 +1184,7 @@ public:
      * @brief The personality traits through their base type. The reference stays valid as long as
      * the one of the typed overload does.
      * @return A reference to this entity's GPersonalityTraits
-     * @throw gem_exception if no personality is set
+     * @throw GException if no personality is set
      */
     GPersonalityTraits &getPersonalityTraits() {
         Gem::Common::checkThat(
@@ -1197,7 +1197,7 @@ public:
     /**
      * @brief The personality traits through their base type (const).
      * @return A const reference to this entity's GPersonalityTraits
-     * @throw gem_exception if no personality is set
+     * @throw GException if no personality is set
      */
     [[nodiscard]] const GPersonalityTraits &getPersonalityTraits() const {
         Gem::Common::checkThat(
@@ -1210,11 +1210,11 @@ public:
     /**
      * @brief Sets the personality of this entity.
      * @param gpt The personality-traits object to install (must be non-null)
-     * @throw gem_exception if gpt is empty
+     * @throw GException if gpt is empty
      */
     void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << "Empty personality pointer passed" << '\n'
             );
         }
@@ -1253,7 +1253,7 @@ public:
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
-     * @throws gem_exception if the genome has no parameter of type par_type
+     * @throws GException if the genome has no parameter of type par_type
      */
     template <typename par_type>
     [[nodiscard]] std::vector<par_type> parameterValues(ActivityMode am = ActivityMode::ALL) const {
@@ -1284,7 +1284,7 @@ public:
      * @tparam N The number of parameters of this type the caller expects
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
-     * @throws gem_exception if the genome has no parameter of type par_type, or not N of them (the
+     * @throws GException if the genome has no parameter of type par_type, or not N of them (the
      *         message names N and the number the genome has)
      */
     template <typename par_type, std::size_t N>
@@ -1313,7 +1313,7 @@ public:
      * @param label The label
      * @param am The activity mode controlling which parameters are included
      * @return The values; empty if no parameter of this type carries the label
-     * @throws gem_exception if no group of the genome carries the label
+     * @throws GException if no group of the genome carries the label
      */
     template <typename par_type>
     [[nodiscard]] std::vector<par_type>
@@ -1361,7 +1361,7 @@ public:
      * span (a std::vector converts to it), for bool the std::vector<bool> parameterValues<bool>()
      * returns
      * @param am The activity mode controlling which parameters are written
-     * @throws gem_exception if the number of values is not the number of parameters am selects, or a
+     * @throws GException if the number of values is not the number of parameters am selects, or a
      *         value lies outside the bounds of its parameter
      */
     template <typename par_type>
@@ -1435,7 +1435,7 @@ public:
     /**
      * @brief Writes external values, ordered as fpParameterValues() returns them, to the FP parameters.
      * @param values The values of the double and then the float parameters. @param am The activity mode
-     * @throws gem_exception as setParameterValues() does
+     * @throws GException as setParameterValues() does
      */
     void setFpParameterValues(std::span<const double> values, ActivityMode am = ActivityMode::ALL) {
         const std::size_t n_double = countParameters<double>(am);

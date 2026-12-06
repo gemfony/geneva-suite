@@ -67,7 +67,7 @@ constexpr auto gem_enum_names(BackendKind) {
 /**
  * The launch geometry for one bulk kernel launch. The framework computes a 1D grid over the batch
  * (one thread per batch item) from block_x; a marshaller with more than one thread per item
- * (GGPUEvaluableI::parallelWorkPerItem()) gets one block of that many threads per item instead,
+ * (GGPUEvaluableIT::parallelWorkPerItem()) gets one block of that many threads per item instead,
  * and block_x does not apply. The grid always follows from the item count and the block size.
  */
 struct LaunchConfig {
@@ -89,7 +89,7 @@ struct KernelSpec {
     LaunchConfig launch;            ///< launch geometry
     /**
      * The preprocessor definitions a source kernel is compiled with, one "NAME" or "NAME=VALUE"
-     * each (NVRTC's -D); from the marshaller (GGPUEvaluableI::kernelDefinitions()), not from the
+     * each (NVRTC's -D); from the marshaller (GGPUEvaluableIT::kernelDefinitions()), not from the
      * config file. A prebuilt module cannot take them and is refused when there are any.
      */
     std::vector<std::string> definitions;

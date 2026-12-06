@@ -157,7 +157,7 @@ TEST_CASE(
     point.setParameterValues<double>(std::vector<double>{0.3, 0.4}); // norm 0.5: feasible
     CHECK(point.checkConstraints() < 1.);                            // (0.5 / 2.5)^2
     CHECK_FALSE(point.isFeasible()); // still the level of the last evaluation
-    CHECK_THROWS_AS(point.isValid(), Gem::Common::gem_exception); // not processed since
+    CHECK_THROWS_AS(point.isValid(), Gem::Common::GException); // not processed since
 
     point.process();
     CHECK(point.isFeasible());

@@ -548,7 +548,7 @@ TEST_CASE(
     auto batch = makeCountingBatch(3);
     batch[1]->mark_as_ignorable(); // taken out of processing: no result, not due
 
-    CHECK_THROWS_AS(submitCounting(consumer, batch), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(submitCounting(consumer, batch), Gem::Common::GException);
     CHECK(batch[0]->is_due_for_processing());
     CHECK(batch[1]->is_unprocessed());
     CHECK(batch[2]->is_due_for_processing());

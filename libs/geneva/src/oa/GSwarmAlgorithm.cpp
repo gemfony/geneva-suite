@@ -890,7 +890,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
         // the population. adjustNeighborhoods() refills it afterwards.
         if(first_counter == last_counter) {
             if(inFirstIteration()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "No item of neighborhood " << n
                     << " returned in the first iteration; cannot seed its best." << '\n'
@@ -1055,7 +1055,7 @@ void GSwarmAlgorithm::adjustPopulation_() {
 void GSwarmAlgorithm::fillUpNeighborhood1() {
     // Do some error checking
     if(this->size() != settings_.n_neighborhoods) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Invalid size: " << this->size() << " Expected " << settings_.n_neighborhoods << '\n'
         );

@@ -893,7 +893,7 @@ void mergeGivenSettings(
  * @param defaults The values a missing key keeps (and a missing file is written with)
  * @param description The description (the struct's keys() by default, or a GSettingsListT)
  * @return The values read
- * @throws gem_exception if the file cannot be read, a value is not of its type, or check() refuses
+ * @throws GException if the file cannot be read, a value is not of its type, or check() refuses
  *         the values
  */
 template <typename settings_type, SettingsDescription description_type>

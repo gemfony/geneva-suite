@@ -37,32 +37,30 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 
-TEST_CASE("gem_exception: basic construction and what()", "[common][exceptions]") {
-    Gem::Common::gem_exception const e("custom message");
+TEST_CASE("GException: basic construction and what()", "[common][exceptions]") {
+    Gem::Common::GException const e("custom message");
     CHECK(std::string{e.what()} == "custom message");
 
-    // Inheritance: gem_exception is a std::runtime_error.
-    static_assert(std::is_base_of_v<std::runtime_error, Gem::Common::gem_exception>);
-    static_assert(std::is_base_of_v<std::exception, Gem::Common::gem_exception>);
+    // Inheritance: GException is a std::runtime_error.
+    static_assert(std::is_base_of_v<std::runtime_error, Gem::Common::GException>);
+    static_assert(std::is_base_of_v<std::exception, Gem::Common::GException>);
 }
 
-TEST_CASE("gem_exception: stream-out operator prints what()", "[common][exceptions]") {
-    Gem::Common::gem_exception const e("payload-text");
+TEST_CASE("GException: stream-out operator prints what()", "[common][exceptions]") {
+    Gem::Common::GException const e("payload-text");
     std::ostringstream oss;
     oss << e;
     CHECK(oss.str() == "payload-text");
 }
 
-TEST_CASE("g_expectation_violation: derives from gem_exception", "[common][exceptions]") {
-    static_assert(
-        std::is_base_of_v<Gem::Common::gem_exception, Gem::Common::g_expectation_violation>
-    );
+TEST_CASE("g_expectation_violation: derives from GException", "[common][exceptions]") {
+    static_assert(std::is_base_of_v<Gem::Common::GException, Gem::Common::g_expectation_violation>);
 
-    // Can be caught as gem_exception, as runtime_error, and as exception.
+    // Can be caught as GException, as runtime_error, and as exception.
     try {
         throw Gem::Common::g_expectation_violation("mismatch");
     }
-    catch(const Gem::Common::gem_exception &g) {
+    catch(const Gem::Common::GException &g) {
         CHECK(std::string{g.what()} == "mismatch");
     }
 
@@ -82,18 +80,18 @@ TEST_CASE("g_expectation_violation: derives from gem_exception", "[common][excep
 }
 
 TEST_CASE(
-    "throw gem_exception(g_error_streamer() << ...): the message names the place of the throw",
+    "throw GException(g_error_streamer() << ...): the message names the place of the throw",
     "[common][exceptions][raise]"
 ) {
     bool caught = false;
     std::string what;
     try {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "a=" << 42 << " b=" << 3.14 << " c=" << std::string{"foo"}
         );
     }
-    catch(const Gem::Common::gem_exception &g) {
+    catch(const Gem::Common::GException &g) {
         caught = true;
         what = g.what();
     }
@@ -111,7 +109,7 @@ TEST_CASE(
     using Gem::Common::describeException;
     CHECK(describeException(std::make_exception_ptr(std::runtime_error("no file"))) == "no file");
     CHECK(
-        describeException(std::make_exception_ptr(Gem::Common::gem_exception("bad entry"))) ==
+        describeException(std::make_exception_ptr(Gem::Common::GException("bad entry"))) ==
         "bad entry"
     );
     CHECK(

@@ -271,7 +271,7 @@ TEST_CASE(
 ) {
     Individuals::GTestIndividual1 p_test;
     CHECK_NOTHROW(p_test.mark_as_due_for_processing());
-    CHECK_THROWS_AS(p_test.transformedFitness(0), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(p_test.transformedFitness(0), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -283,21 +283,21 @@ TEST_CASE(
     CHECK_NOTHROW(ind.resetPersonality());
     CHECK_THROWS_AS(
         ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
-    CHECK_THROWS_AS(ind.getPersonalityTraits(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(ind.getPersonalityTraits(), Gem::Common::GException);
     const auto &const_ind = ind;
     CHECK_THROWS_AS(
         const_ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
-    CHECK_THROWS_AS(const_ind.getPersonalityTraits(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(const_ind.getPersonalityTraits(), Gem::Common::GException);
 
 #ifndef NDEBUG // a personality of another type is found by GEM_DEBUG_CHECK (g_ptr_conversion)
     CHECK_NOTHROW(ind.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>()));
     CHECK_THROWS_AS(
         ind.getPersonalityTraits<OA::GBaseParChildPersonalityTraits>(),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 #endif
 }

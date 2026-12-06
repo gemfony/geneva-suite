@@ -69,7 +69,7 @@ GCUDADriver loadDriver() {
         library->load(CUDA_DRIVER_LIBRARY, boost::dll::load_mode::search_system_folders);
     }
     catch(const std::exception &e) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "GCUDADriver: the CUDA driver library " << CUDA_DRIVER_LIBRARY
             << " could not be loaded (" << e.what() << ")." << '\n'
@@ -88,7 +88,7 @@ GCUDADriver loadDriver() {
         const CUresult result =
             get_proc_address(name, &address, CUDA_VERSION, CU_GET_PROC_ADDRESS_DEFAULT, &status);
         if(result != CUDA_SUCCESS || status != CU_GET_PROC_ADDRESS_SUCCESS || address == nullptr) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "GCUDADriver: the installed CUDA driver does not provide " << name
                 << " in the version of CUDA " << CUDA_VERSION / 1000 << '.'

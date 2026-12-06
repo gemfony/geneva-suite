@@ -261,7 +261,7 @@ void GStreamCore::flushLocked_() {
  */
 void GStreamCore::refuseAfterFailedOpen_() const {
     if(sinks_begun_ > 0 && not sinks_open_) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "A sink of the stream \"" << info_.name
                                << "\" failed to open; the stream takes no further row" << '\n'
         );

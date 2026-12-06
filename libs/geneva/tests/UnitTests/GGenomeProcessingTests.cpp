@@ -811,7 +811,7 @@ TEST_CASE(
     }
 
     SECTION("an empty evaluation") {
-        CHECK_THROWS_AS(ind.process(GGenome::evaluation_function{}), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(ind.process(GGenome::evaluation_function{}), Gem::Common::GException);
         CHECK(ind.getProcessingStatus() == processingStatus::DO_PROCESS);
     }
 
@@ -837,7 +837,7 @@ namespace Gem::Tests {
  * @brief A host stand-in for a device backend: the fitness of an item is the sum of squares of its
  * row. It logs "device" and stays inside evaluate() for 20 ms.
  */
-class SumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendI<double> {
+class SumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
 public:
     void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
     }
@@ -894,7 +894,7 @@ private:
 };
 
 /** @brief A backend whose device fails: evaluate() throws. */
-class FailingBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendI<double> {
+class FailingBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
 public:
     void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
     }
@@ -1124,7 +1124,7 @@ TEST_CASE(
         marshaller.flatten(batch, params);
         CHECK_THROWS_AS(
             marshaller.scatter(batch, std::vector<double>(3, 12.), 0.),
-            Gem::Common::gem_exception
+            Gem::Common::GException
         );
         CHECK(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre"}
@@ -1157,7 +1157,7 @@ TEST_CASE(
         batch[0]->set_processing_status(processingStatus::DO_PROCESS);
         CHECK_THROWS_AS(
             batch[0]->completeProcessing({individual_processing_result(3.)}),
-            Gem::Common::gem_exception
+            Gem::Common::GException
         );
 
         // A working device processes the resubmitted batch: each item is begun anew
@@ -1203,32 +1203,32 @@ TEST_CASE(
         GGenome &item = *batch[0];
         item.set_processing_status(processingStatus::DO_PROCESS);
         const std::vector<individual_processing_result> res{individual_processing_result(3.)};
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
-        CHECK_THROWS_AS(item.completeProcessing({}), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing({}), Gem::Common::GException);
         CHECK(item.getProcessingStatus() == processingStatus::DO_PROCESS);
         CHECK_NOTHROW(item.completeProcessing(res));
         CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception); // not twice
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException); // not twice
 
         // A begun item that is un-submitted and submitted again must be begun again
         item.set_processing_status(processingStatus::DO_PROCESS);
         item.beginProcessing();
         item.set_processing_status(processingStatus::UNPROCESSED);
         item.set_processing_status(processingStatus::DO_PROCESS);
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
 
         // So does a submission of a begun item that is due already (DO_PROCESS to DO_PROCESS)
         item.beginProcessing();
         item.set_processing_status(processingStatus::DO_PROCESS);
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
 
         // A clone of a begun item is not begun
         item.set_processing_status(processingStatus::DO_PROCESS);
         item.beginProcessing();
         auto copy = item.clone();
         CHECK(copy->getProcessingStatus() == processingStatus::DO_PROCESS);
-        CHECK_THROWS_AS(copy->completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(copy->completeProcessing(res), Gem::Common::GException);
         CHECK_NOTHROW(item.completeProcessing(res));
 
         // Results adopted with markAsProcessedWith() end a begun processing: the item is refused
@@ -1241,13 +1241,13 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("Function called while processing_status_")
         );
         item.mark_as_due_for_processing();
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
 
         // So does a new submission of a begun item (e.g. its values were changed after the
         // pre-processor ran)
         item.beginProcessing();
         item.mark_as_due_for_processing();
-        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_NOTHROW(item.completeProcessing(res));
         CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);

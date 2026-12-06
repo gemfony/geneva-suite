@@ -144,10 +144,10 @@ TEST_CASE("GParserBuilder: an option registered twice throws", "[common][parser-
     gpb.registerFileParameter<int>("answer", answer, 42, VAR_IS_ESSENTIAL);
     CHECK_THROWS_AS(
         gpb.registerFileParameter<int>("answer", answer, 43, VAR_IS_ESSENTIAL),
-        gem_exception
+        GException
     );
     gpb.registerCLFlag("flag", flag, "a flag");
-    CHECK_THROWS_AS(gpb.registerCLFlag("flag", flag, "the same flag"), gem_exception);
+    CHECK_THROWS_AS(gpb.registerCLFlag("flag", flag, "the same flag"), GException);
     CHECK(gpb.numberOfFileOptions() == 1);
     CHECK(gpb.numberOfCLOptions() == 1);
 }
@@ -650,7 +650,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(dir), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(dir), GException);
 }
 
 TEST_CASE(
@@ -712,7 +712,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), GException);
 
     std::filesystem::remove(not_a_dir);
 }
@@ -729,7 +729,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), GException);
 }
 
 TEST_CASE(
@@ -747,7 +747,7 @@ TEST_CASE(
         ContainsSubstring("No file parameters are registered")
     );
     CHECK_FALSE(std::filesystem::exists(cfg));
-    CHECK_THROWS_AS(gpb.parseConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.parseConfigFile(cfg), GException);
     CHECK_FALSE(std::filesystem::exists(cfg));
 }
 
@@ -794,7 +794,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.parseConfigFile(dir), gem_exception);
+    CHECK_THROWS_AS(gpb.parseConfigFile(dir), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -1506,7 +1506,7 @@ TEST_CASE(
         gpb.parseConfigFile(cfg),
         ContainsSubstring(cfg.string()) && ContainsSubstring(R"("enabled" has the wrong form)")
     );
-    CHECK_THROWS_AS(gpb.updateConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.updateConfigFile(cfg), GException);
     std::filesystem::remove(cfg);
 }
 
@@ -2078,7 +2078,7 @@ TEST_CASE(
         gpb.writeConfigFile("written.json");
         CHECK(std::filesystem::is_regular_file(base / "written.json"));
         CHECK_FALSE(std::filesystem::exists(top / "written.json"));
-        CHECK_THROWS_AS(gpb.writeConfigFile("written.json"), gem_exception);
+        CHECK_THROWS_AS(gpb.writeConfigFile("written.json"), GException);
         REQUIRE_NOTHROW(gpb.updateConfigFile("updated.json"));
         CHECK(std::filesystem::is_regular_file(base / "updated.json"));
 
@@ -2135,7 +2135,7 @@ TEST_CASE(
     CHECK(gpb.givenExplicitly("port"));
     CHECK(gpb.givenExplicitly("module"));
 
-    CHECK_THROWS_AS(gpb.givenExplicitly("nonsense"), gem_exception);
+    CHECK_THROWS_AS(gpb.givenExplicitly("nonsense"), GException);
 }
 
 TEST_CASE(

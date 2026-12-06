@@ -206,7 +206,7 @@ public:
         /**
          * @brief Refuses boundaries that do not fit the start values: one lower and one upper
          * boundary per start value, and lower <= start <= upper for each
-         * @throws gem_exception naming what is wrong
+         * @throws GException naming what is wrong
          */
         void check() const {
             Gem::Common::checkThat(

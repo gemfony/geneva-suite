@@ -136,7 +136,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // Note that a number of checks (e.g. population size != 0) has already been done
     // in the parent class.
     if(settings_.n_parents == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Number of parents is set to 0"
         );
     }
@@ -145,7 +145,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // n_parents best children
     std::size_t const pop_size = this->size();
     if(pop_size < 2 * settings_.n_parents) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Requested size of population is too small :" << pop_size << " "
             << settings_.n_parents << '\n'

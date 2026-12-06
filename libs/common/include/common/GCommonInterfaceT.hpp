@@ -128,7 +128,7 @@ public:
      *
      * @param istr The stream from which the object should be loaded
      * @param ser_mod The desired serialization mode
-     * @throws gem_exception if the stream holds an empty pointer instead of an object
+     * @throws GException if the stream holds an empty pointer instead of an object
      */
     void fromStream(std::istream &istr, Gem::Common::serializationMode ser_mod) {
         std::ostringstream ss;
@@ -208,7 +208,7 @@ public:
     void fromFile(const std::filesystem::path &p, Gem::Common::serializationMode ser_mod) {
         // Check that the file exists
         if(not std::filesystem::exists(p)) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer() << "Requested input file " << p.string() << '\n'
                                    << "does not exist." << '\n'
             );
@@ -217,7 +217,7 @@ public:
         std::ifstream ifstr(p);
 
         if(not ifstr) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer() << "Problem connecting to file " << p.string() << '\n'
             );
         }

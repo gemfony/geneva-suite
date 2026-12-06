@@ -490,7 +490,7 @@ inline std::shared_ptr<networkData> createNetworkData(
 ) {
     // Check the number of supplied layers
     if(architecture.size() < 2) { // We need at least an input- and an output-layer
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
             << "Got invalid number of layers: " << architecture.size() << '\n'
@@ -499,7 +499,7 @@ inline std::shared_ptr<networkData> createNetworkData(
 
     // Check that the output layer has exactly one node
     if(architecture.back() != 1) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
             << "The output layer must have exactly one node for this training data." << '\n'
@@ -509,7 +509,7 @@ inline std::shared_ptr<networkData> createNetworkData(
 
     // Some generators require a fixed input dimension (e.g. the sin data needs 2)
     if(required_input_nodes != 0 && architecture.front() != required_input_nodes) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
             << "The input layer must have exactly " << required_input_nodes
@@ -527,7 +527,7 @@ inline std::shared_ptr<networkData> createNetworkData(
     std::size_t layer_counter = 0;
     for(const auto layer_size : architecture) {
         if(layer_size == 0) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
                 << "Layer " << layer_counter << "has invalid size " << layer_size << '\n'
@@ -920,7 +920,7 @@ public:
             std::ostringstream error;
             error << "In createDataset(): Error!" << '\n'
                   << "Received invalid data type " << t << '\n';
-            throw(Gem::Common::gem_exception(error.str()));
+            throw(Gem::Common::GException(error.str()));
         } // no break: the default case always throws (the trailing break was unreachable)
         }
 

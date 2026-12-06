@@ -601,7 +601,7 @@ TEST_CASE("Two monitors of one class need different stream names", "[monitor][oa
         p->optimize();
         FAIL("the second monitor's stream was taken");
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         CHECK(std::string(e.what()).contains("two objects of one class"));
     }
 }
@@ -632,12 +632,12 @@ TEST_CASE("GProcessingTimesMonitor refuses histograms without bins", "[monitor][
     // setNBinsX(0) and setNBinsY(0) refuse 0, and so does the constructor: the plot is never asked
     // for a histogram of zero bins.
     Gem::Geneva::GProcessingTimesMonitor monitor;
-    CHECK_THROWS_AS(monitor.setNBinsX(0), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(monitor.setNBinsY(0), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(monitor.setNBinsX(0), Gem::Common::GException);
+    CHECK_THROWS_AS(monitor.setNBinsY(0), Gem::Common::GException);
     CHECK(monitor.getNBinsX() > 0);
     CHECK(monitor.getNBinsY() > 0);
-    CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(0, 10), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(10, 0), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(0, 10), Gem::Common::GException);
+    CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(10, 0), Gem::Common::GException);
     CHECK_NOTHROW(Gem::Geneva::GProcessingTimesMonitor(10, 10));
 }
 

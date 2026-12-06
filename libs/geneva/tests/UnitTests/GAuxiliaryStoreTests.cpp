@@ -103,11 +103,11 @@ TEST_CASE(
 // would dereference the end iterator for a missing key.
 TEST_CASE("GAuxiliaryStore POD blocks: a missing key or another POD type throws", "[aux]") {
     GAuxiliaryStore s;
-    CHECK_THROWS_AS(s.metaRecords<AuxGaussRecord>(KEY), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.metaRecords<AuxGaussRecord>(KEY), Gem::Common::GException);
 
     s.installAuxBlock<AuxGaussRecord>(KEY, 3);
     CHECK_NOTHROW(s.metaRecords<AuxGaussRecord>(KEY));
-    CHECK_THROWS_AS(s.metaRecords<std::uint8_t>(KEY), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.metaRecords<std::uint8_t>(KEY), Gem::Common::GException);
 }
 
 /******************************************************************************/

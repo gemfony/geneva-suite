@@ -426,7 +426,7 @@ GParserBuilder::GParserBuilder() {
  * @param root The already-parsed JSON document to apply to the registered options
  * @param config_path The originating file path, used only for diagnostic messages (may be empty)
  * @param run_unknown_key_check Whether to run the unknown-key diagnostic for this load
- * @throws gem_exception if the document is not an object, if the entry of a known key does not
+ * @throws GException if the document is not an object, if the entry of a known key does not
  *         have the form its parameter needs, or if a value does not read as its parameter's type
  *         (the error names the key)
  */
@@ -437,7 +437,7 @@ void GParserBuilder::loadFromDocument(
 ) {
     // A configuration document is always a JSON object at the root. Anything else is malformed.
     if(not root.is_object()) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Configuration file " << config_path.string() << '\n'
                                << "does not contain a JSON object at its root." << '\n'
         );
@@ -468,7 +468,7 @@ void GParserBuilder::loadFromDocument(
  *
  * @param obj The root object of the configuration document
  * @param config_path The originating file path, used only for diagnostic messages (may be empty)
- * @throws gem_exception for an unknown key while unknown keys are errors
+ * @throws GException for an unknown key while unknown keys are errors
  */
 void GParserBuilder::checkUnknownKeys_(
     boost::json::object const &obj,
@@ -514,7 +514,7 @@ void GParserBuilder::checkUnknownKeys_(
         const std::string proposal =
             nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
         if(unknown_key_is_error_) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "Configuration file " << config_path.string() << '\n'
                 << "contains the unknown key \"" << key
@@ -543,7 +543,7 @@ void GParserBuilder::checkUnknownKeys_(
  * @param captured An optional pointer to a JSON document that, if non-null, receives the parsed options
  * @param do_rewrite Whether to rewrite the file in canonical form after applying it
  * @param rewrite_header The header for a rewrite; empty uses the standard auto-created header
- * @throws gem_exception if the file cannot be resolved, read, parsed or applied (a value of the
+ * @throws GException if the file cannot be resolved, read, parsed or applied (a value of the
  *         wrong form, an unknown key while unknown keys are errors, a call-back that throws) or
  *         rewritten; the message names the file and the cause
  */
@@ -595,7 +595,7 @@ void GParserBuilder::doParseConfigFile_(
         // A failed parse is never reported by a return value alone: a caller that ignored it ran
         // on its defaults while the file said otherwise. This adds the file to the cause; like
         // every error, it is logged where it is finally handled.
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The configuration file " << config_path.string()
                                << " could not be read or applied:" << '\n'
                                << e.what() << '\n'
@@ -637,7 +637,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
             std::error_code ec;
             std::filesystem::create_directories(config_base_dir_, ec);
             if(ec) {
-                throw gem_exception(
+                throw GException(
                     g_error_streamer()
                     << "Base-directory " << config_base_dir_.string()
                     << " does not exist and could not be created: " << ec.message() << '\n'
@@ -649,7 +649,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
                        << GEM_LOGGING;
         }
         else if(not std::filesystem::is_directory(config_base_dir_)) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "Base-directory " << config_base_dir_.string() << " is not a directory" << '\n'
             );
@@ -679,7 +679,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
     else { // config_file exists
         // Is it a regular file ?
         if(not std::filesystem::is_regular_file(config_path)) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << config_path.string() << " exists but is no regular file." << '\n'
             );
@@ -688,7 +688,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         // We require the file to have the json extension
         if(not std::filesystem::path(config_path).has_extension() ||
            std::filesystem::path(config_path).extension() != ".json") {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << config_path.string() << " does not have the required extension \".json\"" << '\n'
             );
@@ -752,7 +752,7 @@ void GParserBuilder::reportAndRewriteConfigFile(
  *
  * @param config_file The path of the configuration file to read and parse
  * @param captured An optional pointer to a JSON document that, if non-null, receives the parsed options
- * @throws gem_exception if the file cannot be read or applied (see doParseConfigFile_())
+ * @throws GException if the file cannot be read or applied (see doParseConfigFile_())
  */
 void GParserBuilder::parseConfigFile(
     std::filesystem::path const &config_file,
@@ -770,7 +770,7 @@ void GParserBuilder::parseConfigFile(
  *
  * @param config_file The path of the configuration file to update in place
  * @param header An optional header comment; empty uses the standard auto-created header
- * @throws gem_exception if the file cannot be read, applied or rewritten (see doParseConfigFile_())
+ * @throws GException if the file cannot be read, applied or rewritten (see doParseConfigFile_())
  */
 void GParserBuilder::updateConfigFile(
     std::filesystem::path const &config_file,
@@ -843,14 +843,12 @@ void GParserBuilder::writeConfigFile(
 
     // Is config_path a directory ?
     if(std::filesystem::is_directory(config_path)) {
-        throw gem_exception(
-            g_error_streamer() << config_path.string() << " is a directory." << '\n'
-        );
+        throw GException(g_error_streamer() << config_path.string() << " is a directory." << '\n');
     }
 
     // We do not allow to overwrite existing files
     if(std::filesystem::exists(config_path) && std::filesystem::is_regular_file(config_path)) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The configuration file " << config_path.string()
                                << " exists; writeConfigFile() does not overwrite a file "
                                << "(updateConfigFile() rewrites an existing one)" << '\n'
@@ -900,7 +898,7 @@ void GParserBuilder::createConfigFile_(
         if(not target_dir.empty()) {
             if(std::filesystem::exists(target_dir)) {
                 if(not std::filesystem::is_directory(target_dir)) {
-                    throw gem_exception(
+                    throw GException(
                         g_error_streamer() << "The target path " << target_dir.string()
                                            << " is not a directory." << '\n'
                     );
@@ -910,7 +908,7 @@ void GParserBuilder::createConfigFile_(
                 std::error_code ec;
                 std::filesystem::create_directories(target_dir, ec);
                 if(ec) {
-                    throw gem_exception(
+                    throw GException(
                         g_error_streamer() << "Could not create the target directory "
                                            << target_dir.string() << ": " << ec.message() << '\n'
                     );
@@ -1151,7 +1149,7 @@ void GParserBuilder::parseKnownOptions(int argc, char **argv) {
  *
  * @param option_name The option's name; a short form after a comma ("client,c") is ignored
  * @return true if the option was given on the command line
- * @throws gem_exception if no command-line option of that name is registered
+ * @throws GException if no command-line option of that name is registered
  */
 bool GParserBuilder::givenExplicitly(std::string const &option_name) const {
     auto const long_name = [](std::string const &name) { return name.substr(0, name.find(',')); };

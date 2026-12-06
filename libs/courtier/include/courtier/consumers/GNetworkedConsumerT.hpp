@@ -51,7 +51,7 @@
 
 // Geneva headers
 #include "common/GErrorStreamer.hpp" // g_error_streamer (a refused time limit)
-#include "common/GExceptions.hpp"    // gem_exception (a refused time limit)
+#include "common/GExceptions.hpp"    // GException (a refused time limit)
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
@@ -135,7 +135,7 @@ public:
      * orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was given up).
      *
      * @param cfg The parsed configuration to apply
-     * @throws gem_exception if a value is negative or too large for the clock (the exception
+     * @throws GException if a value is negative or too large for the clock (the exception
      *         names the key); the limits are then left as they were
      */
     void applyTimeoutConfig(const GNetworkedTimeoutConfig &cfg) {

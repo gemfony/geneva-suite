@@ -1424,7 +1424,7 @@ TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plott
 
     // An out-of-int32-range value is rejected with a clear error, an error of the collection
     const std::array<double, 1> big_row{3.0e10};
-    CHECK_THROWS_AS(hist.appendRow(std::span<const double>(big_row)), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(hist.appendRow(std::span<const double>(big_row)), Gem::Common::GException);
 
     // Both accepted rows are visible through the generic column view
     const auto cols = hist.dataColumns();
@@ -2740,8 +2740,8 @@ TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
     gpd.writeToFile(dir / "no-such-directory" / "figure.C");
     CHECK(std::filesystem::exists(dir / "no-such-directory" / "figure.C"));
     gpd.writeToFile(dir / "plain");
-    CHECK_THROWS_AS(gpd.writeToFile(dir / "plain" / "figure.C"), gem_exception);
-    CHECK_THROWS_AS(gpd.writeToFile(std::filesystem::path{}), gem_exception);
+    CHECK_THROWS_AS(gpd.writeToFile(dir / "plain" / "figure.C"), GException);
+    CHECK_THROWS_AS(gpd.writeToFile(std::filesystem::path{}), GException);
 
     // A file that can be written is written in full.
     const std::filesystem::path file = dir / "figure.C";
@@ -2863,7 +2863,7 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         CHECK(s.contains("'LineStyle', ':', 'Marker', 'o', 'Color', cs_{2});"));
         auto const first = pad(true);
         first->setLineStyle(gLineStyle::longdashdot);
-        CHECK_THROWS_AS(render(first, plotBackend::OCTAVE), gem_exception);
+        CHECK_THROWS_AS(render(first, plotBackend::OCTAVE), GException);
     }
 
     SECTION("the data export names the style of each series") {

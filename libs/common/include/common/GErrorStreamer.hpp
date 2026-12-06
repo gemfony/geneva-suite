@@ -73,7 +73,7 @@ timeAndPlace(std::source_location const &loc = std::source_location::current()) 
 /**
  * The one way to raise an error in the collection:
  *
- *     throw gem_exception(g_error_streamer() << "What went wrong" << '\n');
+ *     throw GException(g_error_streamer() << "What went wrong" << '\n');
  *
  * A simple wrapper around a std::ostringstream that records where it was made. Its conversion
  * to a string, done when the exception is built, puts the time and the place of the throw
@@ -183,7 +183,7 @@ public:
 	  *
 	  * @return The time and place of the throw followed by the streamed message
 	  */
-    operator std::string() const { // NOLINT -- implicit on purpose: gem_exception is built from it
+    operator std::string() const { // NOLINT -- implicit on purpose: GException is built from it
         return where_and_when_ + ostream_.str();
     }
 

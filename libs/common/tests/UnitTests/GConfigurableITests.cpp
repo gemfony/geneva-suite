@@ -98,6 +98,6 @@ TEST_CASE(
     auto const path = freshConfig("no_options");
 
     NoOption object;
-    CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), gem_exception);
+    CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), GException);
     CHECK_FALSE(std::filesystem::exists(path));
 }

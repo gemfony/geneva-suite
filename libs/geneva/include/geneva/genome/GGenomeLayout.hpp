@@ -87,12 +87,12 @@ using adaption_fp_t = adaption_fp<T>::type;
  * @param lo The lower (inclusive) boundary of the external range.
  * @param hi The upper (exclusive) boundary of the external range.
  * @return The folded value in the half-open range [lo, hi); lo if the range is collapsed (hi <= lo).
- * @throw gem_exception if val is NaN or infinite.
+ * @throw GException if val is NaN or infinite.
  */
 template <typename T>
 T foldConstrainedFP(const T &val, const T &lo, const T &hi) {
     if(std::isnan(val) || std::isinf(val)) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "val is " << (std::isnan(val) ? "NaN" : "infinite") << '\n'
         );

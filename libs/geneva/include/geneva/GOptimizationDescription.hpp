@@ -93,7 +93,7 @@ struct GAlgorithmEntry {
  * @param value The value of -a; an empty one names no algorithm
  * @param source Where the value was given, named in a message ("-a" or "the key optimization_algorithms")
  * @return The entries, in their order
- * @throws gem_exception naming the entry: one that is not a mnemonic with optional named files in
+ * @throws GException naming the entry: one that is not a mnemonic with optional named files in
  * parentheses (an empty entry, an unbalanced parenthesis, text after it, empty parentheses, a path
  * that contains a comma or a parenthesis), a file without its name (with the named form), a name
  * given twice, a name the algorithm does not take, a mnemonic no available algorithm has, a file
@@ -141,14 +141,14 @@ public:
     /**
      * @brief -a, --checkpoint and --gpu_random_numbers
      * @param gpb The launcher's parser
-     * @throws gem_exception if the module named by --individual carries no individual
+     * @throws GException if the module named by --individual carries no individual
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
     /**
      * @brief Random numbers and the archive check, by role; on the submitter the check of the
      * chain (-a, the key optimization_algorithms)
      * @param role The role of the process
-     * @throws gem_exception for a malformed entry of -a
+     * @throws GException for a malformed entry of -a
      */
     void configure(Gem::Courtier::processRole role) override;
 
@@ -156,7 +156,7 @@ public:
      * @brief The chain of the run, in its order (parseAlgorithmList()): the one of -a, else the
      * one of the key optimization_algorithms
      * @return Its entries; empty if neither names one
-     * @throws gem_exception for a malformed entry
+     * @throws GException for a malformed entry
      */
     [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
     /**

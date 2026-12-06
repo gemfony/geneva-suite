@@ -384,7 +384,7 @@ public:
      * @param begin An iterator to the first item of the range to be moved in
      * @param end An iterator one past the last item of the range to be moved in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible (typically a
+     * @throw GException if not one item of a non-empty range is admissible (typically a
      * population handed over before it was evaluated); the queue is then left as it was, as it
      * is after any other exception
      */
@@ -414,7 +414,7 @@ public:
      * @param begin An iterator to the first item of the range to be copied in
      * @param end An iterator one past the last item of the range to be copied in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible (typically a
+     * @throw GException if not one item of a non-empty range is admissible (typically a
      * population handed over before it was evaluated); the queue is then left as it was, as it
      * is after any other exception (a clone that throws)
      */
@@ -433,7 +433,7 @@ public:
      * @param begin An iterator to the first item of the range to be copied in
      * @param end An iterator one past the last item of the range to be copied in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible
+     * @throw GException if not one item of a non-empty range is admissible
      */
     void addClone(const_iterator begin, const_iterator end, bool replace)
         requires (not holds_values)
@@ -459,7 +459,7 @@ public:
      * or change the item copies it (clone() for the pointer policies).
      *
      * @return A constant reference to the best item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     [[nodiscard]] ValueType const &best() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -471,7 +471,7 @@ public:
      * @brief Gives read-only access to the worst item (the back of the queue)
      *
      * @return A constant reference to the worst item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     [[nodiscard]] ValueType const &worst() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -493,7 +493,7 @@ public:
      *
      * @param rank The zero-based position in the ordered sequence (0 == best)
      * @return A constant reference to the item at that rank
-     * @throw gem_exception if rank is out of range
+     * @throw GException if rank is out of range
      */
     [[nodiscard]] ValueType const &at(std::size_t rank) const {
         checkThat(
@@ -543,7 +543,7 @@ public:
      * storage moves the value out.
      *
      * @return The stored handle of the (now removed) best item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     StoredType pop() {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -860,7 +860,7 @@ private:
      * @param begin An iterator to the first item of the range
      * @param end An iterator one past the last item of the range
      * @return The admissible items with their evaluations
-     * @throw gem_exception if not one item of a non-empty range is admissible
+     * @throw GException if not one item of a non-empty range is admissible
      */
     template <std::forward_iterator it_type>
     [[nodiscard]] auto bulkCandidates_(it_type begin, it_type end) const {

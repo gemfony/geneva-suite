@@ -49,13 +49,13 @@ namespace Gem::Common {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief Streams a gem_exception's message to an output stream.
+ * @brief Streams a GException's message to an output stream.
  *
  * @param o The output stream the exception text is written to
- * @param g The gem_exception whose what()-message is to be emitted
+ * @param g The GException whose what()-message is to be emitted
  * @return A reference to the output stream @p o (to allow chaining)
  */
-std::ostream &operator<<(std::ostream &o, const gem_exception &g) {
+std::ostream &operator<<(std::ostream &o, const GException &g) {
     o << g.what();
     return o;
 }

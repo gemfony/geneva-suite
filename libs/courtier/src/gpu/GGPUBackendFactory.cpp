@@ -31,7 +31,7 @@
 #include "courtier/gpu/GGPUBackendFactory.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/gpu/GGPUDeviceBackendI.hpp"
+#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
 
 #ifdef GPUGEN_HAVE_CUDA
 #include "courtier/gpu/GCUDABackend.hpp"
@@ -78,10 +78,10 @@ bool backendAvailable(BackendKind kind) {
  * @tparam scalar_type The floating-point scalar the backend operates on (double or float)
  * @param kind The backend to construct
  * @return An owning pointer to the constructed backend
- * @throws gem_exception if the requested backend was not compiled into this build
+ * @throws GException if the requested backend was not compiled into this build
  */
 template <typename scalar_type>
-std::unique_ptr<GGPUDeviceBackendI<scalar_type>> makeBackend(BackendKind kind) {
+std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> makeBackend(BackendKind kind) {
     // NOLINTNEXTLINE(readability-trivial-switch): a backend added to BackendKind is reported here by -Wswitch
     switch(kind) {
     case BackendKind::CUDA:
@@ -91,7 +91,7 @@ std::unique_ptr<GGPUDeviceBackendI<scalar_type>> makeBackend(BackendKind kind) {
         break;
 #endif
     }
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "Gem::Courtier::GPU::makeBackend(): backend '" << Gem::Common::enumName(kind)
         << "' was not compiled into this build (its toolkit was not found at configure time)."
@@ -102,8 +102,8 @@ std::unique_ptr<GGPUDeviceBackendI<scalar_type>> makeBackend(BackendKind kind) {
 /******************************************************************************/
 // Explicit instantiations: this .cpp is where the CUDA backend header and its toolkit guard are
 // available, so the templated backends are materialised here for the supported scalars.
-template std::unique_ptr<GGPUDeviceBackendI<double>> makeBackend<double>(BackendKind);
-template std::unique_ptr<GGPUDeviceBackendI<float>> makeBackend<float>(BackendKind);
+template std::unique_ptr<GGPUDeviceBackendIT<double>> makeBackend<double>(BackendKind);
+template std::unique_ptr<GGPUDeviceBackendIT<float>> makeBackend<float>(BackendKind);
 
 /******************************************************************************/
 

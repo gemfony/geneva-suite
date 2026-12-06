@@ -142,7 +142,7 @@ inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::strin
         if(g.label_id >= 0 and static_cast<std::size_t>(g.label_id) < labels.size()) {
             label = " (label \"" + labels[static_cast<std::size_t>(g.label_id)] + "\")";
         }
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The adaption configuration given to \"" << user << "\" leaves the " << channel
             << " group " << gi << label << " without an adaptor, so it would never change." << '\n'

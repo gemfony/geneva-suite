@@ -270,7 +270,7 @@ std::string getMSSince1970();
  * If (and only if) @p file_name names an existing file, it is renamed to
  * "<file_name>.bak_<milliseconds-since-1970>" (with "_<n>" appended if a backup of that name exists
  * already) and then a warning naming both the original and the backup is emitted. A failed rename
- * is a gem_exception naming @p context. Doing nothing when the file is absent is the normal case,
+ * is a GException naming @p context. Doing nothing when the file is absent is the normal case,
  * not an error.
  *
  * This exists as one shared function rather than as a block repeated at each output site: the
@@ -291,7 +291,7 @@ bool backupExistingFile(const std::string &file_name, std::string_view context);
  * temporary file of its own, so several threads or processes may replace one target at the same time:
  * the target then holds the whole content of the writer that renamed last. If @p write throws or the
  * stream fails, the temporary file is removed, @p target is left as it was and the error is passed on
- * (a failed stream as a gem_exception naming @p context). Only a process that is ended while it
+ * (a failed stream as a GException naming @p context). Only a process that is ended while it
  * writes leaves its temporary file behind.
  *
  * @param target The file to replace (it need not exist yet; a missing directory is created; a path

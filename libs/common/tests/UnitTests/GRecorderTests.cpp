@@ -269,7 +269,7 @@ TEST_CASE("a stream with columns given at run time checks each row", "[common][r
          GColumn{.name = "n", .type = columnType::UNSIGNED}}
     );
     s.append(GRow{1.5, std::uint64_t{3}});
-    CHECK_THROWS_AS(s.append(GRow{1.5}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.append(GRow{1.5}), Gem::Common::GException);
     CHECK_THROWS_WITH(
         s.append(GRow{std::uint64_t{3}, 1.5}),
         Catch::Matchers::ContainsSubstring("The column \"x\" of the stream \"runtime\" holds ") &&
@@ -278,7 +278,7 @@ TEST_CASE("a stream with columns given at run time checks each row", "[common][r
     );
     s.close();
     CHECK(linesOf(dir / "runtime.csv") == std::vector<std::string>{"x,n", "1.5,3"});
-    CHECK_THROWS_AS(s.append(GRow{1.5, std::uint64_t{3}}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.append(GRow{1.5, std::uint64_t{3}}), Gem::Common::GException);
 }
 
 TEST_CASE("the time column comes first: of the wall or the steady clock", "[common][record]") {
@@ -305,7 +305,7 @@ TEST_CASE("the time column comes first: of the wall or the steady clock", "[comm
     CHECK(std::stod(csvFields(lines[1])[0]) <= std::stod(csvFields(lines[2])[0]));
     CHECK_THROWS_AS(
         recorder().stream<double>("clash", {"time"}, withTime::steady),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -319,7 +319,7 @@ TEST_CASE(
         auto const second = recorder().stream<int>("twice", {"n"});
         FAIL("the second declaration was taken");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         const std::string what = e.what();
         CHECK_THAT(
             what,
@@ -332,8 +332,8 @@ TEST_CASE(
     first.close();
     auto const again = recorder().stream<int>("twice", {"n"});
     CHECK(again.isOpen());
-    CHECK_THROWS_AS(recorder().stream<int>("a/b", {"n"}), Gem::Common::gem_exception);
-    CHECK_THROWS_AS((recorder().stream<int, int>("dup", {"n", "n"})), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(recorder().stream<int>("a/b", {"n"}), Gem::Common::GException);
+    CHECK_THROWS_AS((recorder().stream<int, int>("dup", {"n", "n"})), Gem::Common::GException);
 }
 
 TEST_CASE("an existing file is backed up at the first write and not before", "[common][record]") {
@@ -463,7 +463,7 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
             withTime::none,
             GStreamOptions{.resume = true, .resumeColumn = "note"}
         )),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_THROWS_AS(
         (recorder().stream<int>(
@@ -472,7 +472,7 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
             withTime::none,
             GStreamOptions{.resume = true, .resumeColumn = "m"}
         )),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -770,10 +770,10 @@ TEST_CASE(
         s.append(GRow{std::int64_t{2}});
         FAIL("a stream whose sink failed to open took a row");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         CHECK_THAT(e.what(), Catch::Matchers::ContainsSubstring("failed to open"));
     }
-    CHECK_THROWS_AS(s.close(), Gem::Common::gem_exception); // the rows held back reach no sink
+    CHECK_THROWS_AS(s.close(), Gem::Common::GException); // the rows held back reach no sink
     CHECK(first->calls == std::vector<std::string>{"open", "close"});
     CHECK(failing->calls == std::vector<std::string>{"open", "close"});
     CHECK(third->calls.empty());
@@ -890,10 +890,10 @@ TEST_CASE("a sink added by name joins the next declaration of that stream", "[co
         recorder().addSink("open_already", std::make_shared<GJsonLinesSink>());
         FAIL("a sink was added to an open stream");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         CHECK_THAT(e.what(), Catch::Matchers::ContainsSubstring("is open already"));
     }
-    CHECK_THROWS_AS(recorder().addSink("nothing", nullptr), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(recorder().addSink("nothing", nullptr), Gem::Common::GException);
 }
 
 TEST_CASE("rows held back reach the file when the stream closes", "[common][record]") {
@@ -990,12 +990,12 @@ TEST_CASE("a handle tells its name and columns and an empty one has none", "[com
     CHECK_FALSE(empty.isOpen());
     CHECK(empty.name().empty());
     CHECK(empty.columns().empty());
-    CHECK_THROWS_AS(empty.append(GRow{1.}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(empty.append(GRow{1.}), Gem::Common::GException);
     CHECK_NOTHROW(empty.close());
     GStreamT<int> empty_typed;
     CHECK_FALSE(empty_typed.isOpen());
     CHECK(empty_typed.name().empty());
-    CHECK_THROWS_AS(empty_typed.append(1), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(empty_typed.append(1), Gem::Common::GException);
 }
 
 TEST_CASE(

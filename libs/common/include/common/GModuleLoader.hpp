@@ -141,7 +141,7 @@ struct GContributionHandler {
  * @param module_path The module (a shared object)
  * @param handlers One handler per kind the caller accepts; at least one, no kind twice, each
  *        kind a name with a library prefix ("<library>.<kind>"), each with a take function. A std::array or std::vector of handlers converts to the span.
- * @throws gem_exception for unusable handlers (before the module is opened), for a module
+ * @throws GException for unusable handlers (before the module is opened), for a module
  *         that cannot be opened or does not pass a gate, for a manifest without contributions,
  *         and for a contribution that is refused; whatever a handler throws passes through
  */
@@ -163,7 +163,7 @@ void loadModule(
  * @param context The module, for the messages
  * @param noun What the contribution is, for the messages
  * @return The pointer the module handed over; never empty
- * @throws gem_exception if the factory returns null or an empty pointer
+ * @throws GException if the factory returns null or an empty pointer
  */
 template <typename ptr_type>
 [[nodiscard]] ptr_type takeContribution(
@@ -173,7 +173,7 @@ template <typename ptr_type>
 ) {
     void *raw = contribution.make_factory();
     if(raw == nullptr) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The module " << context.description << " produced a null "
                                << noun << " (contribution " << context.index << ")." << '\n'
         );
@@ -183,7 +183,7 @@ template <typename ptr_type>
     const std::unique_ptr<ptr_type> holder(static_cast<ptr_type *>(raw));
     ptr_type result = std::move(*holder);
     if(not result) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The module " << context.description << " returned an empty "
                                << noun << " (contribution " << context.index << ")." << '\n'
         );

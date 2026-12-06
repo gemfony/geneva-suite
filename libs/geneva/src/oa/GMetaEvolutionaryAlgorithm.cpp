@@ -60,10 +60,10 @@ struct GIterationInterrupted {};
  * Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short.
  *
  * @param umbrella The class of the umbrella-individual, for the message
- * @throws gem_exception always
+ * @throws GException always
  */
 void throwSubRunInterrupted(std::string_view umbrella) {
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << std::string(umbrella)
         << ": a sub-run was interrupted by a stop request, so the candidate has no result" << '\n'

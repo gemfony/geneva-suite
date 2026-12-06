@@ -126,7 +126,7 @@ GLineSearchResult GLineSearch::search(
         n_evals += points.size();
 
         if(values.size() != points.size()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The evaluation function returned " << values.size() << " values for "
                 << points.size() << " points." << '\n'

@@ -723,7 +723,7 @@ public:
      * @tparam T The concrete individual type (GGenome itself, or a class derived from it)
      * @param pos The position in the population
      * @return The individual at @p pos
-     * @throws gem_exception if @p pos is not a position of the population, or (in a build
+     * @throws GException if @p pos is not a position of the population, or (in a build
      *         without NDEBUG) if the individual is not a T
      */
     template <typename T>

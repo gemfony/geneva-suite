@@ -62,14 +62,14 @@ namespace Gem::Geneva::Genome {
 namespace {
 
 /**
- * @brief Aborts parsing by throwing a gem_exception that reports the offending fragment.
+ * @brief Aborts parsing by throwing a GException that reports the offending fragment.
  *
  * Marked [[noreturn]]: it always throws and never returns to the caller.
  *
  * @param raw The raw (sub)string that could not be parsed, included verbatim in the error message
  */
 [[noreturn]] void fail(const std::string &raw) {
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "Could not parse parameter-property fragment: " << raw << '\n'
     );
@@ -108,7 +108,7 @@ std::size_t
 readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::string &raw) {
     for(std::size_t k = first; k < tok.size(); ++k) {
         if(not Gem::Common::parseWhole<std::size_t>(tok[k])) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "\"" << tok[k] << "\" in (" << raw << ") is not a step count." << '\n'
                 << "A parameter-scan specification carries no label or name: a variable is"
@@ -229,7 +229,7 @@ void GParameterPropertyParser::parse() {
 
     // We only accept a single "simple-scan" entry. Complain, if more than one was found.
     if(s_spec_vec_.size() > 1) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Found " << s_spec_vec_.size() << " simple scan entries where a" << '\n'
             << "maximum of 1 is allowed" << '\n'

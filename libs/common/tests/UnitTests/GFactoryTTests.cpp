@@ -206,7 +206,7 @@ TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[com
     // Point at a directory that cannot exist + lacks the .json extension. The
     // wrapper's parse step throws either way.
     TestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    CHECK_THROWS_AS(f.get(), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -311,7 +311,7 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
     // load() checks the pointer it is handed before it dereferences it.
     TestFactory f(makeConfig("load_empty"));
-    CHECK_THROWS_AS(f.load(nullptr), gem_exception);
+    CHECK_THROWS_AS(f.load(nullptr), GException);
     CHECK(f.configFile() == makeConfig("load_empty")); // unchanged
 }
 
@@ -486,8 +486,8 @@ TEST_CASE(
     // A file that does not exist: the parse throws out of the fill, which must leave the cache
     // empty rather than record a failure. (The load-once cell's throwing-producer contract.)
     ValueReadingFactory f(unreachableConfig("gem_does_not_exist.json"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    CHECK_THROWS_AS(f.get(), GException);
+    CHECK_THROWS_AS(f.get(), GException);
 
     // Once the factory is pointed at a readable file, the very next get() succeeds.
     auto const p = makeValueConfig("retry_after_failure", 5);
@@ -602,13 +602,13 @@ TEST_CASE(
 ) {
     // An empty product is refused before configureProduct_(), which would dereference it.
     EmptyProductFactory f(makeConfig("empty_product"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    CHECK_THROWS_AS(f.get(), GException);
 
     auto const out =
         Gem::Common::Testing::processScratchPath("gem_factory_tests") / "empty_product_out.json";
     std::filesystem::remove(out);
     f.setConfigFile(out);
-    CHECK_THROWS_AS(f.writeConfigFile("header"), gem_exception);
+    CHECK_THROWS_AS(f.writeConfigFile("header"), GException);
     CHECK_FALSE(std::filesystem::exists(out));
 }
 

@@ -293,7 +293,7 @@ protected:
 
         auto *fg = dynamic_cast<GGenome *>(p.get());
         if(fg == nullptr) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The produced object is not a GGenome derivative" << '\n'
             );

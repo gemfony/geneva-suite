@@ -465,7 +465,7 @@ std::vector<GPlotColumn> GBasePlotter::dataColumns() const {
  * @param row Unused in the base; always rejected
  */
 void GBasePlotter::appendRow([[maybe_unused]] std::span<const double> row) {
-    throw gem_exception(
+    throw GException(
         g_error_streamer() << getPlotterName() << " does not support generic row append." << '\n'
     );
 }
@@ -538,7 +538,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             p = std::make_unique<GHistogram1I>(spec.n_bins_x.value_or(10), *spec.range_x);
         }
         else {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "an integer histogram (kind \"" << Gem::Common::enumName(spec.kind)
                 << "\") without a fixed value range cannot be reconstructed from a "
@@ -552,7 +552,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         const bool two_d = spec.kind == plotKind::function_2d;
         if(spec.function.empty() or not spec.range_x.has_value() or
            (two_d and not spec.range_y.has_value())) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "a function plotter (kind \"" << Gem::Common::enumName(spec.kind)
                 << "\") cannot be reconstructed from a GPlotSpec without its "
@@ -628,7 +628,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             g3d->setSurfaceProjection(*spec.projection);
         }
         else {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "a surface projection was requested for a plot of kind \""
                 << Gem::Common::enumName(spec.kind)
@@ -641,7 +641,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     if(spec.surface.has_value() || spec.floor_shadow.has_value()) {
         auto *g3d = dynamic_cast<GGraph3D *>(p.get());
         if(g3d == nullptr) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << R"("surface" or "floor_shadow" was given for a plot of kind ")"
                 << Gem::Common::enumName(spec.kind)
@@ -689,12 +689,12 @@ std::string GBasePlotter::dsMarker() const {
 void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> &sp) {
     // Check that the secondary plot isn't empty
     if(not sp) {
-        throw gem_exception(g_error_streamer() << "Got empty secondary plot" << '\n');
+        throw GException(g_error_streamer() << "Got empty secondary plot" << '\n');
     }
 
     // Check that the secondary plotter is compatible with us
     if(not this->isCompatible(sp)) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Received incompatible secondary plotter" << '\n'
                                << sp->getPlotterName() << " in plotter " << this->getPlotterName()
                                << '\n'
@@ -927,7 +927,7 @@ void GPlotDesigner::setDataFormat(dataFormat format) {
  */
 void GPlotDesigner::setEmitter(std::shared_ptr<IPlotEmitter> emitter) {
     if(not emitter) {
-        throw gem_exception(g_error_streamer() << "Got empty emitter" << '\n');
+        throw GException(g_error_streamer() << "Got empty emitter" << '\n');
     }
     emitter_ = std::move(emitter);
 }
@@ -1025,7 +1025,7 @@ void GPlotDesigner::registerPlotter(const std::shared_ptr<GBasePlotter> &plotter
         plotters_cnt_.push_back(plotter_ptr);
     }
     else {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "GPlotDesigner::registerPlotter(): Error!" << '\n'
                                << "Got empty plotter" << '\n'
         );

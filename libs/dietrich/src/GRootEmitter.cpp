@@ -131,7 +131,7 @@ std::size_t pointsOf(const RootSeries &s) {
 const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
     if(i >= s.columns.size() or
        not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "GRootEmitter: column " << i << " of "
                                << s.plotter->getPlotterName() << " (kind \""
                                << Gem::Common::enumName(s.spec.kind)
@@ -212,7 +212,7 @@ std::tuple<double, double> rangeHolding(const GPlotColumn &column, std::size_t n
  */
 void requireData(const RootSeries &s) {
     if(pointsOf(s) == 0) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Cannot determine the data range of the empty histogram \""
                                << s.spec.name << "\"; give it a range or data" << '\n'
         );
@@ -517,7 +517,7 @@ std::string projectedSurface(
     const std::string &indent
 ) {
     if(s.secondary) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer()
             << "a surface projection was requested for an overlay -- only the primary plot of a "
                "pad "
@@ -525,14 +525,14 @@ std::string projectedSurface(
         );
     }
     if(not s.spec.drawing_args.empty()) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer()
             << "a surface projection decides the drawing itself and cannot be combined with the "
             << "custom drawing arguments \"" << s.spec.drawing_args << "\"" << '\n'
         );
     }
     if(pointsOf(s) < 3) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "a surface needs at least three points, got " << pointsOf(s)
                                << '\n'
         );
@@ -815,9 +815,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     }
 
     if(data_size < static_cast<std::size_t>(2)) {
-        throw gem_exception(
-            g_error_streamer() << "Got vector of invalid size " << data_size << '\n'
-        );
+        throw GException(g_error_streamer() << "Got vector of invalid size " << data_size << '\n');
     }
     const auto [w_min_it, w_max_it] = std::ranges::minmax_element(w_col);
     const double w_min = *w_min_it;
@@ -1012,14 +1010,14 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
     const bool two_d = s.spec.kind == plotKind::function_2d;
     if(s.spec.function.empty() or not s.spec.range_x.has_value() or
        (two_d and not s.spec.range_y.has_value())) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "GRootEmitter: the function \"" << s.spec.name
                                << "\" reports no formula or no range to draw it over" << '\n'
         );
     }
     const auto [lo_x, hi_x] = *s.spec.range_x;
     if(lo_x >= hi_x) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
                                << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
         );
@@ -1032,7 +1030,7 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
     if(two_d) {
         const auto [lo_y, hi_y] = *s.spec.range_y;
         if(lo_y >= hi_y) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "lower boundary(y) >= upper boundary(y): " << lo_y << " / " << hi_y << '\n'
             );
@@ -1195,7 +1193,7 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
     }
     for(const auto &s : pad) {
         if(s.columns.size() < columnsNeeded(s.spec.kind)) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer() << "GRootEmitter: " << s.plotter->getPlotterName() << " reports "
                                    << s.columns.size() << " data columns; a plot of kind \""
                                    << Gem::Common::enumName(s.spec.kind) << "\" needs "

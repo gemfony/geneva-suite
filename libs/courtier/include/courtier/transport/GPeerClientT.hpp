@@ -169,7 +169,7 @@ public:
      *
      * @param connector How a connection to the server is made; the client owns it. Must not be null.
      * @param options The settings of this client
-     * @throws gem_exception if the parallel evaluations are 0 or above the prefetch depth
+     * @throws GException if the parallel evaluations are 0 or above the prefetch depth
      */
     GPeerClientT(std::unique_ptr<GConnectorI> connector, GPeerClientOptions options)
       : options_(checkedOptions_(std::move(options)))
@@ -707,7 +707,7 @@ private:
         try {
             std::string bytes = Gem::Courtier::wireEncode(frame, &wire_ctx_, options_.mode);
             if(bytes.size() > limit) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "the message of " << bytes.size()
                     << " bytes is longer than the transport can carry (" << limit << " bytes)"
@@ -851,13 +851,13 @@ private:
     /**
      * @brief Checks m against n (m between 1 and n; n of 0 is taken as 1)
      * @param options The options as given @return The options
-     * @throws gem_exception if m is 0 or above n
+     * @throws GException if m is 0 or above n
      */
     static GPeerClientOptions checkedOptions_(GPeerClientOptions options) {
         options.prefetchDepth = std::max<std::size_t>(options.prefetchDepth, 1);
         if(options.parallelEvaluations == 0 ||
            options.parallelEvaluations > options.prefetchDepth) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In " << options.name << ": Error!" << '\n'
                 << "The client is to evaluate " << options.parallelEvaluations

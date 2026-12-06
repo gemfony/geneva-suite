@@ -114,7 +114,7 @@ void GLineFitIndividual::applyConfig(GLineFitIndividual &ind, const Config &c) {
         double x = 0.;
         double y = 0.;
         if(not(iss >> x >> y)) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << R"(Malformed data-point line (expected "x y"): ")" << line << "\"" << '\n'
             );

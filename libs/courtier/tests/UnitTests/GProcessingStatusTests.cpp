@@ -212,7 +212,7 @@ TEST_CASE(
     "[proc][status]"
 ) {
     StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
-    CHECK_THROWS_AS(c.markAsProcessedWith({1., 2.}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(c.markAsProcessedWith({1., 2.}), Gem::Common::GException);
     CHECK(c.is_due_for_processing());
     CHECK_NOTHROW(c.markAsProcessedWith({3.}));
     CHECK(c.is_processed());

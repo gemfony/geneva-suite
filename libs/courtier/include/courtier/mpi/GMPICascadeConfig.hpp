@@ -137,11 +137,11 @@ struct GMPICascadeConfig {
      * @brief Refuses a configuration a cascade cannot use: a group size of 0, a layout that is
      * not one of the two, or poll pauses that break GBackoff's rule (GBackoff::check()).
      *
-     * @throws gem_exception naming what is wrong
+     * @throws GException naming what is wrong
      */
     void check() const {
         if(groupSize == 0) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The group size of the MPI cascade (sub_client_group_size) is 0; a group has "
                 << "at least one process, its lead" << '\n'
@@ -149,7 +149,7 @@ struct GMPICascadeConfig {
         }
         if(layout != GMPICascadeLayout::SUBMITTER_AND_GROUPS &&
            layout != GMPICascadeLayout::GROUPS_ONLY) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The layout of the MPI cascade has the unknown value "
                 << static_cast<Gem::Common::ENUMBASETYPE>(layout) << '\n'

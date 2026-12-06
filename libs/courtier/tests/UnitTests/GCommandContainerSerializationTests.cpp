@@ -270,12 +270,12 @@ TEST_CASE(
 ) {
     const auto unknown = static_cast<Gem::Common::serializationMode>(99);
     const auto sent = makeWorkFrame();
-    CHECK_THROWS_AS(container_to_string(sent, unknown), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(container_to_string(sent, unknown), Gem::Common::GException);
 
     const std::string message =
         container_to_string(sent, Gem::Common::serializationMode::GEM_BINARY);
     test_container_type got{GFrameKind::NONE};
-    CHECK_THROWS_AS(container_from_string(message, got, unknown), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(container_from_string(message, got, unknown), Gem::Common::GException);
     CHECK(got.kind() == GFrameKind::NONE);
 }
 

@@ -330,7 +330,7 @@ void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads
  *
  * @return A unique_ptr to a filled container, or a null pointer if none came within
  *   DEFAULTFACTORYGETWAIT milliseconds
- * @throws gem_exception if none came and no producer thread is left (each has ended with an error),
+ * @throws GException if none came and no producer thread is left (each has ended with an error),
  *   so that a caller does not wait for ever
  */
 std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
@@ -377,7 +377,7 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
                 std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
                 last_error = last_producer_error_;
             }
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "No producer thread of the random-number factory is left: each has ended with an"
                 << " error, so no further random numbers will come." << '\n'

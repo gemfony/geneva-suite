@@ -272,10 +272,10 @@ TEMPLATE_TEST_CASE(
     CHECK(pq.size() == 0);
     CHECK(pq.cloneToVector().empty());
     CHECK(pq.begin() == pq.end());
-    CHECK_THROWS_AS(pq.best(), gem_exception);
-    CHECK_THROWS_AS(pq.worst(), gem_exception);
-    CHECK_THROWS_AS(pq.at(0), gem_exception);
-    CHECK_THROWS_AS(pq.pop(), gem_exception);
+    CHECK_THROWS_AS(pq.best(), GException);
+    CHECK_THROWS_AS(pq.worst(), GException);
+    CHECK_THROWS_AS(pq.at(0), GException);
+    CHECK_THROWS_AS(pq.pop(), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -325,8 +325,8 @@ TEMPLATE_TEST_CASE(
     CHECK(valueOf(pq.at(0)) == 5.0);
 
     // Out of range throws rather than reading past the end.
-    CHECK_THROWS_AS(pq.at(pq.size()), gem_exception);
-    CHECK_THROWS_AS(pq.at(1000), gem_exception);
+    CHECK_THROWS_AS(pq.at(pq.size()), GException);
+    CHECK_THROWS_AS(pq.at(1000), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -1143,8 +1143,8 @@ TEST_CASE(
     std::vector<std::unique_ptr<TestItem>> rejected;
     rejected.push_back(std::make_unique<TestItem>(-3.0));
     rejected.push_back(std::make_unique<TestItem>(-4.0));
-    CHECK_THROWS_AS(pq.addClone(rejected, /*replace=*/false), gem_exception);
-    CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/false), gem_exception);
+    CHECK_THROWS_AS(pq.addClone(rejected, /*replace=*/false), GException);
+    CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/false), GException);
 
     // An empty range admits nothing and is no error
     std::vector<std::unique_ptr<TestItem>> const none;
@@ -1165,9 +1165,9 @@ TEST_CASE(
     std::vector<std::unique_ptr<TestItem>> rejected;
     rejected.push_back(std::make_unique<TestItem>(-3.0));
     rejected.push_back(std::make_unique<TestItem>(-4.0));
-    CHECK_THROWS_AS(pq.addClone(rejected, /*replace=*/true), gem_exception);
+    CHECK_THROWS_AS(pq.addClone(rejected, /*replace=*/true), GException);
     CHECK(pq.size() == 2);
-    CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/true), gem_exception);
+    CHECK_THROWS_AS(pq.add(std::move(rejected), /*replace=*/true), GException);
     REQUIRE(pq.size() == 2);
     CHECK(pq.best().value() == 1.0);
     CHECK(pq.worst().value() == 2.0);

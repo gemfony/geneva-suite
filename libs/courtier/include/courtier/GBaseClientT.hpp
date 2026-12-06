@@ -176,7 +176,7 @@ public:
             r = run_state::INIT;
 
             if(not this->init()) { // Initialize the client
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer() << "Initialization failed. Leaving ..." << '\n'
                 );
             }
@@ -186,13 +186,13 @@ public:
 
             r = run_state::FINALLY;
             if(not this->finally()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer() << "Finalization failed." << '\n'
                 );
             }
         }
         catch(...) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In the state run_state::" << Gem::Common::enumName(r) << ":" << '\n'
                 << Gem::Common::describeException(std::current_exception()) << '\n'

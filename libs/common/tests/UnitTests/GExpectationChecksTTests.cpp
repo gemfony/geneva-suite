@@ -1198,7 +1198,7 @@ TEST_CASE(
 
 TEST_CASE("GToken: an empty error message is refused", "[common][expectations][GToken]") {
     GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK_THROWS_AS(t.registerErrorMessage(std::string{}), gem_exception);
+    CHECK_THROWS_AS(t.registerErrorMessage(std::string{}), GException);
 }
 
 TEST_CASE(

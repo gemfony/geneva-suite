@@ -99,7 +99,7 @@ using enum_or_self_t =
  * `static_cast` marker, so that name would advertise the opposite of what this
  * does. We keep our own implementation rather than depend on the GSL -- it
  * additionally supports enum source/target types, throws GNarrowingError, a
- * gem_exception (instead of gsl::narrowing_error), and avoids pulling the
+ * GException (instead of gsl::narrowing_error), and avoids pulling the
  * Microsoft.GSL library in as an extra Geneva dependency.
  *
  * What is checked, by target type:
@@ -337,7 +337,7 @@ std::optional<T> parseWhole(std::string_view text) {
  * @tparam T The type to read (see parseWhole())
  * @param s The text to convert
  * @return The value read from the whole of @p s
- * @throws gem_exception naming the text and the type if @p s is not one value of T
+ * @throws GException naming the text and the type if @p s is not one value of T
  */
 template <typename T>
 T from_string(const std::string &s) {
@@ -357,7 +357,7 @@ T from_string(const std::string &s) {
  * @tparam target_type The type the environment variable's value is converted to (see parseWhole())
  * @param var The name of the environment variable to be read
  * @return The converted environment variable, or an empty optional if it is unset
- * @throws gem_exception naming the variable if its value is not one value of target_type
+ * @throws GException naming the variable if its value is not one value of target_type
  */
 template <typename target_type>
 std::optional<target_type> environmentVariableAs(std::string const &var) {
@@ -439,7 +439,7 @@ namespace Detail {
  * @tparam target_type The target (derived) pointee type
  * @param convert_ptr The pointer to check (nullptr passes)
  * @param place The place of the conversion (defaulted to the caller's location)
- * @throws gem_exception if the dynamic type is not target_type
+ * @throws GException if the dynamic type is not target_type
  */
 template <typename base_type, typename target_type>
 void checkPtrConversion(
@@ -471,7 +471,7 @@ void checkPtrConversion(
  * @tparam target_type The target (derived) pointer type; must derive from base_type
  * @param convert_ptr The base pointer to convert (nullptr is returned unchanged)
  * @return convert_ptr converted to const target_type*, or nullptr if the input was nullptr
- * @throws gem_exception without NDEBUG if the dynamic type is not target_type
+ * @throws GException without NDEBUG if the dynamic type is not target_type
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -493,7 +493,7 @@ const target_type *g_ptr_conversion(const base_type *convert_ptr) {
  * @tparam target_type The target (derived) pointer type; must derive from base_type
  * @param convert_ptr The base pointer to convert (nullptr is returned unchanged)
  * @return convert_ptr converted to target_type*, or nullptr if the input was nullptr
- * @throws gem_exception without NDEBUG if the dynamic type is not target_type
+ * @throws GException without NDEBUG if the dynamic type is not target_type
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -514,7 +514,7 @@ target_type *g_ptr_conversion(base_type *convert_ptr) {
  * @param convert_ptr The base unique pointer to convert (empty is returned unchanged); it is
  *        empty afterwards
  * @return convert_ptr converted to std::unique_ptr<target_type>, or empty if the input was empty
- * @throws gem_exception without NDEBUG if the dynamic type is not target_type; convert_ptr then
+ * @throws GException without NDEBUG if the dynamic type is not target_type; convert_ptr then
  *         still owns its object
  */
 template <typename base_type, typename target_type>
@@ -536,7 +536,7 @@ std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&conve
  * @tparam target_type The target (derived) pointee type; must derive from base_type
  * @param convert_ptr The base shared pointer to convert (empty is returned unchanged)
  * @return convert_ptr converted to std::shared_ptr<target_type>, or empty if the input was empty
- * @throws gem_exception without NDEBUG if the dynamic type is not target_type
+ * @throws GException without NDEBUG if the dynamic type is not target_type
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -560,7 +560,7 @@ std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &
  * @param convert_ptr The base shared pointer to convert
  * @param compare_ptr The shared pointer that convert_ptr must not alias
  * @return convert_ptr converted to std::shared_ptr<target_type>
- * @throws gem_exception on aliasing, and without NDEBUG on a failed conversion
+ * @throws GException on aliasing, and without NDEBUG on a failed conversion
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -583,7 +583,7 @@ std::shared_ptr<target_type> g_convert_and_compare(
  * @param convert_ptr The base pointer to convert
  * @param compare_ptr The pointer that convert_ptr must not alias
  * @return convert_ptr converted to const target_type*
- * @throws gem_exception on aliasing, and without NDEBUG on a failed conversion
+ * @throws GException on aliasing, and without NDEBUG on a failed conversion
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -605,7 +605,7 @@ g_convert_and_compare(const base_type *convert_ptr, const target_type *compare_p
  * @param convert_ref The base reference whose address is converted
  * @param compare_ptr The pointer that the converted address must not alias
  * @return The address of convert_ref converted to const target_type*
- * @throws gem_exception on aliasing, and without NDEBUG on a failed conversion
+ * @throws GException on aliasing, and without NDEBUG on a failed conversion
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
@@ -796,7 +796,7 @@ void copyCloneableObjectsContainer(
  * @param raw The input string to split
  * @param sep The separator string fragments are split on
  * @return A vector of the converted fragments
- * @throws gem_exception if a fragment is not one value of split_type
+ * @throws GException if a fragment is not one value of split_type
  */
 template <typename split_type>
 std::vector<split_type> splitStringT(const std::string &raw, const char *sep) {
@@ -820,7 +820,7 @@ std::vector<split_type> splitStringT(const std::string &raw, const char *sep) {
  * @param sep1 The outer separator splitting raw into fragments (must differ from sep2)
  * @param sep2 The inner separator splitting each fragment into its two sub-fields
  * @return A vector of (split1_type, split2_type) tuples
- * @throws gem_exception if sep1 and sep2 are identical, if a fragment lacks exactly two sub-fields,
+ * @throws GException if sep1 and sep2 are identical, if a fragment lacks exactly two sub-fields,
  *         or if a sub-field is not one value of its type
  */
 template <typename split1_type, typename split2_type>
@@ -859,7 +859,7 @@ splitStringT(const std::string &raw, const char *sep1, const char *sep2) {
  * @param m The map to look up in
  * @param key The key whose mapped value is returned
  * @return A reference to the mapped value associated with key, const-qualified to match @p m
- * @throws gem_exception if the map is empty or the key is absent
+ * @throws GException if the map is empty or the key is absent
  */
 template <typename map_type>
 // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): m only selects the constness, forwarded by std::forward_like
@@ -1061,13 +1061,13 @@ std::string durationRule() {
  * @param key The key or option the count belongs to (named in the error text)
  * @param count The count
  * @return The duration
- * @throws gem_exception if @p count is negative or too large; the text names the key, the value
+ * @throws GException if @p count is negative or too large; the text names the key, the value
  *         and the unit
  */
 template <IntegralDuration duration_type>
 duration_type checkedDuration(std::string_view key, typename duration_type::rep count) {
     if(not Detail::isTimeLimit<duration_type>(count)) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The value " << count << " of \"" << key
                                << "\" is not a time limit: it must be" << '\n'
                                << Detail::durationRule<duration_type>() << "." << '\n'

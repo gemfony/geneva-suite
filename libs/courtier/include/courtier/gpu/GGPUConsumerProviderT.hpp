@@ -47,7 +47,7 @@
 #include "common/GTypeToStringT.hpp"
 #include "courtier/GConsumerProviderT.hpp"
 #include "courtier/gpu/GGPUConsumer.hpp"
-#include "courtier/gpu/GGPUEvaluableI.hpp"
+#include "courtier/gpu/GGPUEvaluableIT.hpp"
 #include "courtier/gpu/GGPUMarshallerHandle.hpp"
 
 namespace Gem::Courtier::GPU {
@@ -116,7 +116,7 @@ public:
     base_type::consumer_ptr setup(const ConsumerSpec &) override {
         const auto provider = marshaller_();
         if(not provider) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << missingPrerequisite() << '\n'
             );
         }
@@ -142,9 +142,9 @@ private:
     }
     /** @brief The marshaller as one of the item type, or null @return It */
     template <typename scalar_type>
-    static std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>>
+    static std::shared_ptr<GGPUEvaluableIT<processable_type, scalar_type>>
     typed_(const std::shared_ptr<GGPUMarshallerHandle> &handle) {
-        return std::dynamic_pointer_cast<GGPUEvaluableI<processable_type, scalar_type>>(handle);
+        return std::dynamic_pointer_cast<GGPUEvaluableIT<processable_type, scalar_type>>(handle);
     }
     /** @brief The consumer around a marshaller of the item type @return It */
     template <typename scalar_type>
@@ -152,7 +152,7 @@ private:
     build_(const std::shared_ptr<GGPUMarshallerHandle> &handle, const std::string &config_file) {
         const auto marshaller = typed_<scalar_type>(handle);
         if(not marshaller) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The registered GPU marshaller is not one for the item type "
                 << Gem::Common::typeName<processable_type>() << '\n'

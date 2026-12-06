@@ -91,7 +91,7 @@ concept ConsumerConfig = std::copy_constructible<T> && requires {
  * @tparam config_type The configuration struct the caller's family reads
  * @param spec The consumer specification
  * @return A copy of @c spec.config, or a default-constructed @p config_type if the spec carries none
- * @throws gem_exception if @c spec.config holds another type; the message names the mnemonic,
+ * @throws GException if @c spec.config holds another type; the message names the mnemonic,
  *         the expected and the found type
  */
 template <typename config_type>
@@ -102,7 +102,7 @@ template <typename config_type>
     if(const auto *config = std::any_cast<config_type>(&spec.config)) {
         return *config;
     }
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "The consumer \"" << spec.mnemonic << "\" is configured with a "
         << Gem::Common::typeName<config_type>() << "," << '\n'

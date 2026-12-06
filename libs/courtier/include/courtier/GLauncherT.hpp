@@ -86,7 +86,7 @@ namespace Gem::Courtier {
  * for the life of the process. One consumer transports one kind of item, and a process has one
  * consumer (Invariant 5).
  * @param item_type The item type of a launcher being built
- * @throws gem_exception if a launcher for another item type was built before
+ * @throws GException if a launcher for another item type was built before
  */
 void claimItemType(const std::type_info &item_type);
 
@@ -137,9 +137,9 @@ void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
 }
 
 /** @brief An error of the free functions @param what Why @return The exception to throw */
-inline Gem::Common::gem_exception consumerError(const std::string &what) {
-    // NOLINTNEXTLINE(modernize-return-braced-init-list): gem_exception's constructor is explicit
-    return Gem::Common::gem_exception(Gem::Common::g_error_streamer() << what << '\n');
+inline Gem::Common::GException consumerError(const std::string &what) {
+    // NOLINTNEXTLINE(modernize-return-braced-init-list): GException's constructor is explicit
+    return Gem::Common::GException(Gem::Common::g_error_streamer() << what << '\n');
 }
 
 } // namespace Detail
@@ -161,7 +161,7 @@ template <ProcessableItem processable_type>
  * @param mnemonic The consumer
  * @param location Where the consumer modules lie, if anywhere
  * @return The provider (never null)
- * @throws gem_exception if no module provides the consumer or its module cannot be loaded
+ * @throws GException if no module provides the consumer or its module cannot be loaded
  */
 template <ProcessableItem processable_type>
 [[nodiscard]] GConsumerProviderPtrT<processable_type>
@@ -174,7 +174,7 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
  * @param spec The consumer and its configuration
  * @param location Where the consumer modules lie, if anywhere
  * @return The consumer
- * @throws gem_exception as consumerProvider(), or if the provider builds none
+ * @throws GException as consumerProvider(), or if the provider builds none
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
@@ -199,7 +199,7 @@ buildConsumer(const config_type &config, const std::optional<GConsumerModules> &
  * @param spec The consumer and its configuration
  * @param location Where the consumer modules lie, if anywhere
  * @return The client
- * @throws gem_exception as consumerProvider(), or for a consumer without clients
+ * @throws GException as consumerProvider(), or for a consumer without clients
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseClientT<processable_type>>
@@ -225,7 +225,7 @@ buildConsumerClient(const config_type &config, const std::optional<GConsumerModu
  * without a launcher and was given no consumer.
  * @param location Where the consumer modules lie, if anywhere
  * @return The process consumer (never null)
- * @throws gem_exception as consumerProvider()
+ * @throws GException as consumerProvider()
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
@@ -364,7 +364,7 @@ public:
      * @brief Takes the command line; nothing is parsed before run()
      * @param argc The number of arguments @param argv The arguments
      * @param config_file The launcher's configuration file
-     * @throws gem_exception if a launcher for another item type was built in this process
+     * @throws GException if a launcher for another item type was built in this process
      */
     GLauncherT(int argc, char **argv, std::filesystem::path config_file = GLAUNCHERCONFIGFILE)
       : argc_(argc)
@@ -434,7 +434,7 @@ public:
      * @param steps What the program does
      * @return 0, the value of prepare() or produce(), 1 for a malformed command line, or 1 for a
      *         client that halted on an error
-     * @throws gem_exception for a second call and for every refusal (unknown or unusable
+     * @throws GException for a second call and for every refusal (unknown or unusable
      *         consumer, a module that cannot be loaded); whatever the program throws passes on
      *         after the consumer was released
      */
@@ -502,7 +502,7 @@ private:
     /**
      * @brief The client gate (see the class comment) @param consumer The process consumer
      * @return false if a stop was requested while it waited
-     * @throws gem_exception if fewer than --wait_for_clients clients connect within the limit
+     * @throws GException if fewer than --wait_for_clients clients connect within the limit
      */
     [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
     /**
@@ -511,8 +511,8 @@ private:
      */
     [[nodiscard]] std::string listing_(const GProducerDescriptionI &description) const;
     /** @brief A refusal of the launcher @param what Why @return The exception to throw */
-    static Gem::Common::gem_exception refusal_(const std::string &what) {
-        return Gem::Common::gem_exception(Gem::Common::g_error_streamer() << what << '\n');
+    static Gem::Common::GException refusal_(const std::string &what) {
+        return Gem::Common::GException(Gem::Common::g_error_streamer() << what << '\n');
     }
 
     int argc_;                          ///< The command line

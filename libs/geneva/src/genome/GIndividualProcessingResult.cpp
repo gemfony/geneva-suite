@@ -89,7 +89,7 @@ individual_processing_result::individual_processing_result(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Received an empty transformation function." << '\n'
         );
     }
@@ -131,7 +131,7 @@ void individual_processing_result::setTransformedFitnessWith(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Function object f is empty." << '\n'
         );
     }
@@ -216,7 +216,7 @@ void individual_processing_result::reset(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Function object f is empty." << '\n'
         );
     }

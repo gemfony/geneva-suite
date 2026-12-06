@@ -65,7 +65,7 @@ public:
      *
      * @param pause_min The first pause, and the pause after reset()
      * @param pause_max The longest pause
-     * @throws gem_exception unless 0 < pause_min <= pause_max (check())
+     * @throws GException unless 0 < pause_min <= pause_max (check())
      */
     GBackoff(duration pause_min, duration pause_max)
       : min_(pause_min)
@@ -81,12 +81,12 @@ public:
      *
      * @param pause_min The first pause
      * @param pause_max The longest pause
-     * @throws gem_exception unless 0 < pause_min <= pause_max; the text names both values
+     * @throws GException unless 0 < pause_min <= pause_max; the text names both values
      */
     static void check(duration pause_min, duration pause_max) {
         if(pause_min.count() <= 0 || pause_max < pause_min) {
             using micro = std::chrono::duration<double, std::micro>; // the text says microseconds
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The pauses of a backoff must satisfy 0 < pause_min <= pause_max, but "
                 << "pause_min is " << micro(pause_min).count() << " us and pause_max is "

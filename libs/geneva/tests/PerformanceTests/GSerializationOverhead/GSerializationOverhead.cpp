@@ -202,7 +202,7 @@ int main() {
                 break;
 
             default:
-                throw gem_exception(
+                throw GException(
                     g_error_streamer()
                     << "Error in main(): Incorrect object type requested: " << o << '\n'
                 );

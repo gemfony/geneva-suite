@@ -210,12 +210,12 @@ TEST_CASE("GLogger::resetLogTargets clears the registry", "[common][logger]") {
 
 TEST_CASE("GLogger::addLogTarget(empty) throws", "[common][logger]") {
     GLogger g;
-    CHECK_THROWS_AS(g.addLogTarget(std::shared_ptr<GBaseLogTarget>{}), gem_exception);
+    CHECK_THROWS_AS(g.addLogTarget(std::shared_ptr<GBaseLogTarget>{}), GException);
 }
 
 TEST_CASE("GLogger::setDefaultLogTarget(empty) throws", "[common][logger]") {
     GLogger g;
-    CHECK_THROWS_AS(g.setDefaultLogTarget(std::shared_ptr<GBaseLogTarget>{}), gem_exception);
+    CHECK_THROWS_AS(g.setDefaultLogTarget(std::shared_ptr<GBaseLogTarget>{}), GException);
 }
 
 TEST_CASE(
@@ -328,7 +328,7 @@ TEST_CASE(
 
 TEST_CASE("GLogStreamer << GEM_FILE without a path throws", "[common][logger][manipulator]") {
     // The path-less form must complain: there is no destination to write to.
-    CHECK_THROWS_AS(GEM_LOGGER << "should-fail" << '\n' << GEM_FILE, gem_exception);
+    CHECK_THROWS_AS(GEM_LOGGER << "should-fail" << '\n' << GEM_FILE, GException);
 }
 
 TEST_CASE(

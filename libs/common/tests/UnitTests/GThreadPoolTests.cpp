@@ -483,7 +483,7 @@ TEST_CASE(
             });
             return false;
         }
-        catch(Gem::Common::gem_exception const &) {
+        catch(Gem::Common::GException const &) {
             return true;
         }
     };
@@ -515,7 +515,7 @@ TEST_CASE(
             pool->wait();
             return false;
         }
-        catch(Gem::Common::gem_exception const &) {
+        catch(Gem::Common::GException const &) {
             return true;
         }
     };
@@ -524,7 +524,7 @@ TEST_CASE(
             pool->setNThreads(3);
             return false;
         }
-        catch(Gem::Common::gem_exception const &) {
+        catch(Gem::Common::GException const &) {
             return true;
         }
     };
@@ -609,7 +609,7 @@ TEST_CASE(
             try {
                 (void)probe.get();
             }
-            catch(Gem::Common::gem_exception const &) {
+            catch(Gem::Common::GException const &) {
                 closed = true;
             }
         }
@@ -631,7 +631,7 @@ TEST_CASE(
             raw->blocking_for_each(std::span<int>(data), [](int &x) { x = 1; });
             outcome->set_value(false);
         }
-        catch(Gem::Common::gem_exception const &) {
+        catch(Gem::Common::GException const &) {
             outcome->set_value(true);
         }
     });

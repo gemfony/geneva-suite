@@ -233,10 +233,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "touch_time: a file that cannot be written is a gem_exception",
+    "touch_time: a file that cannot be written is a GException",
     "[common][helper-nonT][file]"
 ) {
-    CHECK_THROWS_AS(touch_time(scratchPath("absent-directory") / "file.txt"), gem_exception);
+    CHECK_THROWS_AS(touch_time(scratchPath("absent-directory") / "file.txt"), GException);
 }
 
 TEST_CASE(
@@ -290,8 +290,8 @@ TEST_CASE(
     "splitString: a separator of more than one character throws",
     "[common][helper-nonT][split]"
 ) {
-    CHECK_THROWS_AS(splitString("a,b", ",;"), gem_exception);
-    CHECK_THROWS_AS(splitString("a,b", ""), gem_exception);
+    CHECK_THROWS_AS(splitString("a,b", ",;"), GException);
+    CHECK_THROWS_AS(splitString("a,b", ""), GException);
 }
 
 TEST_CASE(
@@ -314,7 +314,7 @@ TEST_CASE(
     CHECK(splitFields("", ",") == fields{""});
     CHECK(splitFields(",", ",") == fields{"", ""});
     CHECK(splitFields("a;b", ",") == fields{"a;b"});
-    CHECK_THROWS_AS(splitFields("a,b", ",;"), gem_exception);
+    CHECK_THROWS_AS(splitFields("a,b", ",;"), GException);
 }
 
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
@@ -542,11 +542,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "backupExistingFile: a failed rename is a gem_exception and no backup is reported",
+    "backupExistingFile: a failed rename is a GException and no backup is reported",
     "[common][helper-nonT][backup]"
 ) {
     // The warning that names the backup follows a successful rename, and a failed rename is
-    // reported as a gem_exception, not as a std::filesystem::filesystem_error.
+    // reported as a GException, not as a std::filesystem::filesystem_error.
     if(::geteuid() == 0) {
         SKIP("run as root: a directory without write permission does not stop the rename");
     }
@@ -561,7 +561,7 @@ TEST_CASE(
 
     auto const capture = std::make_shared<BackupCapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
-    CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), gem_exception);
+    CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), GException);
     GEM_LOGGER.resetLogTargets();
     for(auto const &m : capture->messages) {
         CHECK(not m.contains(".bak_"));
@@ -618,7 +618,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a failed stream is a gem_exception and leaves the target as it was",
+    "replaceFileAtomically: a failed stream is a GException and leaves the target as it was",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-stream-fails");
@@ -635,7 +635,7 @@ TEST_CASE(
             },
             "GUnitTest"
         ),
-        gem_exception
+        GException
     );
     CHECK(wholeFile(target) == "old");
     CHECK(entriesIn(dir) == 1);
@@ -657,27 +657,27 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a directory that cannot be created is a gem_exception",
+    "replaceFileAtomically: a directory that cannot be created is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-dir-is-file");
     replaceWith(dir / "plain", "a file where the directory would be");
-    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), gem_exception);
+    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), GException);
     CHECK(wholeFile(dir / "plain") == "a file where the directory would be");
-    CHECK_THROWS_AS(replaceWith(dir / "", "x"), gem_exception); // a path that names no file
+    CHECK_THROWS_AS(replaceWith(dir / "", "x"), GException); // a path that names no file
     CHECK(entriesIn(dir) == 1);
 
     std::filesystem::remove_all(dir);
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a target that cannot be replaced is a gem_exception",
+    "replaceFileAtomically: a target that cannot be replaced is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-target-is-dir");
     auto const target = dir / "data.txt";
     std::filesystem::create_directories(target / "inside"); // a non-empty directory
-    CHECK_THROWS_AS(replaceWith(target, "x"), gem_exception);
+    CHECK_THROWS_AS(replaceWith(target, "x"), GException);
     CHECK(std::filesystem::is_directory(target / "inside"));
     CHECK(entriesIn(dir) == 1); // the temporary file is gone
 
@@ -806,7 +806,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "runExternalCommand: a missing program raises gem_exception",
+    "runExternalCommand: a missing program raises GException",
     "[common][helper-nonT][external-command]"
 ) {
     // With a directory part the path is used as given; without one PATH is searched
@@ -814,7 +814,7 @@ TEST_CASE(
         runExternalCommand("/gem-no-such-directory/gem-no-such-program", {"x"}, {}),
         Catch::Matchers::ContainsSubstring("Command: /gem-no-such-directory/gem-no-such-program x")
     );
-    CHECK_THROWS_AS(runExternalCommand("gem-no-such-program-in-path", {}, {}), gem_exception);
+    CHECK_THROWS_AS(runExternalCommand("gem-no-such-program-in-path", {}, {}), GException);
 }
 
 TEST_CASE(

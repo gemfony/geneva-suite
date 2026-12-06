@@ -147,7 +147,7 @@ std::string_view octaveLineStyle(gLineStyle line_style) {
     if(const auto style = STYLES.at(static_cast<std::size_t>(line_style) - 1); not style.empty()) {
         return style;
     }
-    throw gem_exception(
+    throw GException(
         g_error_streamer() << "OctaveEmitter: Octave has no line style \""
                            << Gem::Common::enumName(line_style)
                            << "\" (its styles are straight, shortdashed, dotted and shortdashdot)"
@@ -309,7 +309,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
  * Emits a self-contained Octave / MATLAB (.m) script for the graph plotters (GGraph2D /
  * GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters (GHistogram1D /
  * GHistogram1I / GHistogram2D). Any other plotter type (e.g. a function plotter) triggers a clear
- * gem_exception. The script creates a figure and one `subplot` per pad, sets each
+ * GException. The script creates a figure and one `subplot` per pad, sets each
  * pad's axis labels and title and plots the pad's primary-and-secondary plotters into it
  * (with `hold on`). Only base Octave-and-MATLAB functions are used. It deliberately ends
  * WITHOUT a `print` / `saveas`, so it is terminal-agnostic: a validity harness (or the

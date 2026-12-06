@@ -316,7 +316,7 @@ TEST_CASE(
             [](const std::shared_ptr<GPeerI> &, Gem::Courtier::GWirePeerId) {}
         );
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         refusal = e.what();
     }
     CHECK(refusal.contains(where));

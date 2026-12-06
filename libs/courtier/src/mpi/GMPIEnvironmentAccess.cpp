@@ -97,11 +97,11 @@ thread_local bool building = false; // NOLINT(cppcoreguidelines-avoid-non-const-
  * @brief Refuses a call of the three functions from the callable of mpiEnvironmentOn() (or from
  * anything it calls), which runs while the environment is being built.
  * @param where The function that was called
- * @throws gem_exception on the thread that builds the environment
+ * @throws GException on the thread that builds the environment
  */
 void refuseWhileBuilding(const char *where) {
     if(building) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In " << where << ": Error!" << '\n'
             << where << " was called while the MPI environment is being built on this thread, "
@@ -156,7 +156,7 @@ std::shared_ptr<Consumers::GMPIEnvironment> mpiEnvironment() {
  * @brief Builds the process's MPI environment on the communicator @p make_base returns.
  * @param make_base Called once MPI is initialized; returns the base communicator
  * @return The environment; the caller keeps it for as long as it uses MPI
- * @throws gem_exception if an environment exists already, or if called from the callable of
+ * @throws GException if an environment exists already, or if called from the callable of
  *         another mpiEnvironmentOn() on this thread
  */
 std::shared_ptr<Consumers::GMPIEnvironment>
@@ -164,7 +164,7 @@ mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base) {
     refuseWhileBuilding("mpiEnvironmentOn()");
     const std::scoped_lock lock(environment_mutex);
     if(not environment.expired()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "An MPI environment exists already; mpiEnvironmentOn() must be the first call "
             << "that builds it" << '\n'

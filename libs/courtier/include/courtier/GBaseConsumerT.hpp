@@ -187,7 +187,7 @@ public:
      * @param policy The submission policy governing resubmit/retry/clone/terminate decisions
      * @param clone_template An optional representative item used as the clone source when refilling
      *        unresolved slots (if null, the first successfully evaluated sibling is used instead)
-     * @throws Gem::Common::gem_exception if an item is neither due nor processed (taken out of
+     * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
      *         processing, or left failed by an earlier submission); no slot is changed then
      */
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent reconciliation state machine (dispatch round, per-slot pending/resolved/unresolved classification against the submission policy, then clone/fatal reconciliation) sharing the same per-slot state vectors throughout; splitting would scatter the tightly-coupled loop state
@@ -218,7 +218,7 @@ public:
         // other status is the submitter's mistake, refused before a slot is changed.
         for(auto &&[pos, item] : std::views::enumerate(items)) {
             if(item && not item->is_due_for_processing() && not item->is_processed()) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "processBatch(): the work item in slot " << pos << " is neither due for "
                     << "processing nor processed (" << item->getProcessingStatusAsStr() << ")."

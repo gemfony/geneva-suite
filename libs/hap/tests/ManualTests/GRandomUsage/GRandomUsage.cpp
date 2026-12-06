@@ -294,7 +294,7 @@ void createRandomVector(
         break;
 
     default: {
-        throw gem_exception(g_error_streamer() << "Received invalid distType " << d_type << '\n');
+        throw GException(g_error_streamer() << "Received invalid distType " << d_type << '\n');
     } break;
     }
 }
@@ -315,7 +315,7 @@ std::shared_ptr<Gem::Hap::GRandomBase> newRandomProxy(std::uint16_t rnr_producti
         return std::make_shared<GRandomT<randomSource::LOCAL>>();
 
     default:
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Received invalid rnrProductionMode " << rnr_production_mode
                                << '\n'
         );

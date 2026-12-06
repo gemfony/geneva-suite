@@ -58,7 +58,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/gpu/GGPUBackendFactory.hpp"
-#include "courtier/gpu/GGPUDeviceBackendI.hpp"
+#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 
@@ -157,7 +157,7 @@ TEST_CASE(
     for(auto const &[key, value] : cases) {
         INFO(key << " = " << boost::json::serialize(value));
         auto const cfg = configWith("refused.json", key, value);
-        CHECK_THROWS_AS(GImageIndividualFactory(cfg).get(), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(GImageIndividualFactory(cfg).get(), Gem::Common::GException);
         std::filesystem::remove(cfg);
     }
 }
@@ -214,7 +214,7 @@ TEST_CASE(
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
         f.setConfigFile(zero);
-        CHECK_THROWS_AS(f.get(), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(f.get(), Gem::Common::GException);
         std::filesystem::remove(zero);
     }
     std::filesystem::remove(five);
@@ -718,7 +718,7 @@ public:
     }
 
 private:
-    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendI<float>> backend_;
+    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendIT<float>> backend_;
     MonaLisa::FitnessMeasure measure_;
 };
 

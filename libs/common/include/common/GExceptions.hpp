@@ -61,20 +61,19 @@ namespace Gem::Common {
 /**
  * General exception class to be thrown in the case of severe errors
  * in the Geneva library collection. It is raised in one way,
- * throw gem_exception(g_error_streamer() << ...) (common/GErrorStreamer.hpp),
+ * throw GException(g_error_streamer() << ...) (common/GErrorStreamer.hpp),
  * which puts the time and place of the throw in front of the message.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class gem_exception : public std::runtime_error {
+class GException : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
 };
 
 /******************************************************************************/
 /**
- * @brief This function allows to output a gem_exception to a stream
+ * @brief This function allows to output a GException to a stream
  */
-std::ostream &operator<<(std::ostream &o, const gem_exception &g);
+std::ostream &operator<<(std::ostream &o, const GException &g);
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -84,9 +83,9 @@ std::ostream &operator<<(std::ostream &o, const gem_exception &g);
  * in the compare infrastructure, but listed here to resolve a circular dependency.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_expectation_violation : public gem_exception {
+class g_expectation_violation : public GException {
 public:
-    using gem_exception::gem_exception;
+    using GException::GException;
 };
 
 /******************************************************************************/
@@ -96,9 +95,9 @@ public:
  * The exception of Gem::Common::narrow<>(): a value does not fit into the type it is to be
  * converted to. Its message names the value and both types.
  */
-class GNarrowingError : public gem_exception {
+class GNarrowingError : public GException {
 public:
-    using gem_exception::gem_exception;
+    using GException::GException;
 };
 
 /******************************************************************************/

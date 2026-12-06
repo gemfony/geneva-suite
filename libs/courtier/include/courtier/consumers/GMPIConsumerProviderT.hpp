@@ -117,7 +117,7 @@ private:
     static void requireRole_(processRole wanted, const char *caller) {
         const processRole actual = mpiProcessRole();
         if(actual != wanted) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "In GMPIConsumerProviderT::" << caller << "(): Error!" << '\n'
                 << "This process has the role " << Gem::Common::enumName(actual) << " in the MPI "

@@ -85,7 +85,7 @@ class GThreadPool;
  * started, so that adding it afterwards cannot fail (see create_thread()).
  *
  * Threads: every public function may be called from any thread. join_all() joins outside the
- * lock; a call from a thread of the group is refused with gem_exception (a thread cannot join
+ * lock; a call from a thread of the group is refused with GException (a thread cannot join
  * itself). Joined threads stay in the group, and size() counts them, until it is destroyed.
  */
 class GThreadGroup {

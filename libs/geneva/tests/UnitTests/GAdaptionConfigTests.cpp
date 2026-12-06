@@ -162,8 +162,8 @@ TEST_CASE("GAdaptionConfig: built from a genome it addresses existing groups", "
          .max_sigma = 2.,
          .adaption_probability = 1.}
     ));
-    CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::GException);
+    CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::GException);
 }
 
 /******************************************************************************/
@@ -177,7 +177,7 @@ TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]"
     CHECK(cfg.groupsForLabel("absent").empty());
 
     // Authoring by an absent label throws; by a present one spans every tagged group.
-    CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::GException);
     CHECK_NOTHROW(cfg.forLabel("position")
                       .gauss(
                           {.sigma = 0.3,
@@ -208,7 +208,7 @@ TEST_CASE(
     GGenomeBuilder other;
     other.addDouble(Genome::Bounds{-1., 1.}).init(0.); // structure only
     std::shared_ptr<const GGenomeLayout> const other_layout = other.buildLayout();
-    CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::GException);
 }
 
 /******************************************************************************/

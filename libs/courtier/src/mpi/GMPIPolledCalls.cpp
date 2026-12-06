@@ -60,7 +60,7 @@ namespace {
  * @param look Returns true when what is waited for is there (or when waiting must end)
  * @param pause_min The first pause
  * @param pause_max The longest pause
- * @throws gem_exception if the pauses break GBackoff's rule
+ * @throws GException if the pauses break GBackoff's rule
  */
 template <typename look_type>
 void pollUntil(
@@ -88,7 +88,7 @@ void pollUntil(
  *         whose error handler returns. The wait ends then, and a request may still be active: its
  *         buffers must stay valid, and a started collective cannot be cancelled -- the caller can
  *         only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break GBackoff's rule
+ * @throws GException if the pauses break GBackoff's rule
  */
 int waitPolled(
     std::span<MPI_Request> requests,
@@ -123,7 +123,7 @@ int waitPolled(
  * @param pause_min The first pause between two looks
  * @param pause_max The longest pause between two looks
  * @return The status of the message found
- * @throws gem_exception if MPI_Iprobe reports an error (on a communicator whose error handler
+ * @throws GException if MPI_Iprobe reports an error (on a communicator whose error handler
  *         returns), or if the pauses break GBackoff's rule
  */
 MPI_Status probePolled(
@@ -145,7 +145,7 @@ MPI_Status probePolled(
         pause_max
     );
     if(result != MPI_SUCCESS) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "MPI_Iprobe failed with the error code " << result << '\n'
         );
@@ -169,7 +169,7 @@ MPI_Status probePolled(
  * @return MPI_SUCCESS, or the error code of MPI_Iscatter (nothing was started then; the other
  *         processes may wait in it) or of the wait (see waitPolled(): the collective may still be
  *         active over the buffers) -- after an error the caller can only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break GBackoff's rule
+ * @throws GException if the pauses break GBackoff's rule
  */
 int mpiScatter(
     const void *send_buf,
@@ -210,7 +210,7 @@ int mpiScatter(
  * @return MPI_SUCCESS, or the error code of MPI_Igather (nothing was started then; the other
  *         processes may wait in it) or of the wait (see waitPolled(): the collective may still be
  *         active over the buffers) -- after an error the caller can only end the job (MPI_Abort)
- * @throws gem_exception if the pauses break GBackoff's rule
+ * @throws GException if the pauses break GBackoff's rule
  */
 int mpiGather(
     const void *send_buf,

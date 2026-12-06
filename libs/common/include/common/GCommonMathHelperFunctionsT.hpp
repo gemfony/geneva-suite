@@ -115,7 +115,7 @@ inline GRangeCaller rangeCaller(std::string_view caller) {
  * @param upper_open If true, the upper boundary itself lies outside of the range
  * @param caller The name of the calling context, for the error message ("": none)
  * @return true if val lies in the range
- * @throw gem_exception if lower <= upper does not hold
+ * @throw GException if lower <= upper does not hold
  */
 template <arithmetic num_type>
 bool inRange(
@@ -155,7 +155,7 @@ bool inRange(
  * @param caller Optional name of the calling context, used in log/error messages ("" suppresses the prefix)
  * @param verbose If true, emits a warning whenever the value is clamped
  * @return The (possibly clamped) value
- * @throw gem_exception if val is NaN or lower <= upper does not hold
+ * @throw GException if val is NaN or lower <= upper does not hold
  */
 template <std::floating_point fp_type>
 fp_type enforceRangeConstraint(
@@ -194,7 +194,7 @@ fp_type enforceRangeConstraint(
  * @param upper The upper (inclusive) boundary of the allowed range
  * @param caller Optional name of the calling context, used in error messages ("" suppresses the prefix)
  * @return true if lower <= val <= upper, false otherwise
- * @throw gem_exception if lower <= upper does not hold
+ * @throw GException if lower <= upper does not hold
  */
 template <arithmetic num_type>
 bool checkRangeCompliance(
@@ -345,7 +345,7 @@ constexpr bool GFNOWARNING = false;
  * @param warn_only If true, an out-of-range value only triggers a warning; otherwise it throws
  * @param var_name Optional variable name to include in the warning/error message
  * @return The value being checked (unchanged)
- * @throw gem_exception if val lies outside of the range (and warn_only is false, or val is NaN), or
+ * @throw GException if val lies outside of the range (and warn_only is false, or val is NaN), or
  *        if min <= max does not hold
  */
 template <arithmetic num_type>
@@ -392,7 +392,7 @@ num_type checkValueRange(
  * @tparam x_type The element type of the vector (must be comparable)
  * @param ext_dat The vector holding the data, for which extreme values should be calculated
  * @return A std::tuple {min, max} holding the extreme values
- * @throws gem_exception if the vector is empty
+ * @throws GException if the vector is empty
  */
 template <typename x_type>
 auto getMinMax(const std::vector<x_type> &ext_dat) {
@@ -414,7 +414,7 @@ auto getMinMax(const std::vector<x_type> &ext_dat) {
  * @tparam tuple_element_type The tuple's component types (any arity >= 1)
  * @param ext_dat The vector holding the data, for which extreme values should be calculated
  * @return A std::tuple {min_0, max_0, min_1, max_1, ...} holding the per-component extreme values
- * @throws gem_exception if the vector is empty
+ * @throws GException if the vector is empty
  */
 template <typename... tuple_element_type>
 auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
@@ -671,7 +671,7 @@ fp_type squareDeviation(
  * @tparam fp_type The floating point type of the data and the computed parameters
  * @param data_points A vector of (x, y) data points to which the line's parameters should fit
  * @return A std::tuple {a, error_a, b, error_b} of intercept, slope and their respective errors
- * @throw gem_exception if the points are not empty but have fewer than two different x values
+ * @throw GException if the points are not empty but have fewer than two different x values
  */
 template <typename fp_type>
 auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &data_points) {
@@ -732,7 +732,7 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
  * @param p The denominator (must not be 0)
  * @param p_error The error of the denominator
  * @return A std::tuple {s/p, error of s/p}
- * @throw gem_exception if p is 0
+ * @throw GException if p is 0
  */
 template <std::floating_point fp_type>
 std::tuple<fp_type, fp_type>
@@ -757,7 +757,7 @@ ratioWithError(fp_type s, fp_type s_error, fp_type p, fp_type p_error) {
  * @param s The numerator measurement as {x, x_error, value, value_error}
  * @param p The denominator measurement as {x, x_error, value, value_error}
  * @return A std::tuple {x, 0, s/p, error of s/p}
- * @throw gem_exception if the positions differ or p's value is 0
+ * @throw GException if the positions differ or p's value is 0
  */
 template <typename fp_type>
 auto getRatioError(
@@ -783,7 +783,7 @@ auto getRatioError(
  * @param sn The vector of numerator measurements {x, x_error, value, value_error}
  * @param pn The vector of denominator measurements {x, x_error, value, value_error}
  * @return A vector of {x, 0, s/p, error of s/p} tuples, one per input pair
- * @throw gem_exception if the sizes differ, or as getRatioError()
+ * @throw GException if the sizes differ, or as getRatioError()
  */
 template <typename fp_type>
 std::vector<std::tuple<fp_type, fp_type, fp_type, fp_type>> getRatioErrors(
@@ -864,7 +864,7 @@ fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
  * @param lower The first value
  * @param upper The last value
  * @return The n values, from lower to upper
- * @throws gem_exception if n < 2
+ * @throws GException if n < 2
  */
 template <arithmetic num_type>
     requires (not std::same_as<num_type, bool>)

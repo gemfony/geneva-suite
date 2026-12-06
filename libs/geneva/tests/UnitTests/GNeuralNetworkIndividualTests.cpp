@@ -78,8 +78,8 @@ TEST_CASE(
     "[individuals][nn]"
 ) {
     GNeuralNetworkIndividual ind = makeIndividual();
-    CHECK_THROWS_AS(ind.writeVisualizationFile(""), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(ind.writeVisualizationFile(""), Gem::Common::GException);
+    CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::GException);
 
     // A file name that can be written is accepted.
     const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-writers");
@@ -162,7 +162,7 @@ TEST_CASE(
     CHECK(text_of(dir / "no-such-directory" / "visualization.C").contains("TGraph2D"));
     CHECK_THROWS_AS(
         ind.writeVisualizationFile((dir / "visualization.C" / "visualization.C").string()),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     std::filesystem::remove_all(dir);
 }

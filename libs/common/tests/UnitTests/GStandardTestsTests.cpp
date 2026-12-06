@@ -266,7 +266,7 @@ struct Plain {
 
 struct ThrowsGem {
     ThrowsGem() {
-        throw gem_exception("intentional from ThrowsGem");
+        throw GException("intentional from ThrowsGem");
     }
 };
 
@@ -332,21 +332,21 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "makeTestObject: a gem_exception from the constructor propagates unchanged",
+    "makeTestObject: a GException from the constructor propagates unchanged",
     "[common][standard-tests]"
 ) {
-    CHECK_THROWS_AS(makeTestObject<ThrowsGem>(), gem_exception);
+    CHECK_THROWS_AS(makeTestObject<ThrowsGem>(), GException);
 }
 
 TEST_CASE(
-    "makeTestObject: another exception is wrapped in a gem_exception that keeps its message",
+    "makeTestObject: another exception is wrapped in a GException that keeps its message",
     "[common][standard-tests]"
 ) {
     try {
         makeTestObject<ThrowsOther>();
-        FAIL("expected gem_exception to be thrown");
+        FAIL("expected GException to be thrown");
     }
-    catch(gem_exception const &g) {
+    catch(GException const &g) {
         std::string const what = g.what();
         CHECK(what.contains("not a gem exception"));
     }

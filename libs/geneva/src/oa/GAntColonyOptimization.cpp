@@ -123,7 +123,7 @@ void GAntColonyOptimization::resetToOptimizationStart_() {
  */
 void GAntColonyOptimization::adjustPopulation_() {
     if(settings_.n_ants > settings_.archive_size) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The number of ants (" << settings_.n_ants << ") exceeds the archive size ("
             << settings_.archive_size << ")." << '\n'
@@ -149,7 +149,7 @@ void GAntColonyOptimization::init() {
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The individual exposes no floating point parameters; Ant Colony Optimization"
             << '\n'

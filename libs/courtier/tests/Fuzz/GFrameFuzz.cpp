@@ -29,7 +29,7 @@
 
 // The libFuzzer target of the reader of a message of the networked transports: the length of the
 // head, the head (GFrameHead) and the payload, read by container_from_string() as a binary and as a
-// JSON message. It refuses what it cannot read with a gem_exception; a crash, a read past the end,
+// JSON message. It refuses what it cannot read with a GException; a crash, a read past the end,
 // undefined behaviour or a hang ends the run and keeps the input. A message it can read must write
 // and read again to the same message.
 //
@@ -66,7 +66,7 @@ void check(std::string_view input, serializationMode mode) {
     try {
         Gem::Courtier::container_from_string(input, first, mode);
     }
-    catch(const Gem::Common::gem_exception &) {
+    catch(const Gem::Common::GException &) {
         return; // refused
     }
     const std::string once = Gem::Courtier::container_to_string(first, mode);

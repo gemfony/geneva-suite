@@ -105,7 +105,7 @@ public:
         );
 
         if(simulate_crash) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
                                    << "occurred, as requested ..." << '\n'
             );

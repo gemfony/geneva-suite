@@ -744,7 +744,7 @@ TEST_CASE(
         a.assign({1, 2, 3});
         ConcreteValueDeque b;
         b.assign({4, 5, 6});
-        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
@@ -853,13 +853,13 @@ TEST_CASE(
     SECTION("push_backClone — null pointer throws") {
         ConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.push_back_clone(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.push_back_clone(null), Gem::Common::GException);
     }
 
     SECTION("push_backNoclone — null pointer throws") {
         ConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.push_back_noclone(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.push_back_noclone(null), Gem::Common::GException);
     }
 
     SECTION("insertClone — single") {
@@ -890,8 +890,8 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_clone(c.begin(), null), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(c.insert_clone(c.begin(), 2u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_clone(c.begin(), null), Gem::Common::GException);
+        CHECK_THROWS_AS(c.insert_clone(c.begin(), 2u, null), Gem::Common::GException);
     }
 
     SECTION("insertNoclone — single") {
@@ -907,7 +907,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_noclone(c.begin(), null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_noclone(c.begin(), null), Gem::Common::GException);
     }
 
     SECTION("insertClone — count, mid-position contiguity") {
@@ -1008,7 +1008,7 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_noclone(c.begin(), 2u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_noclone(c.begin(), 2u, null), Gem::Common::GException);
     }
 
     SECTION("resizeClone") {
@@ -1025,7 +1025,7 @@ TEST_CASE(
     SECTION("resizeClone — null pointer throws on grow") {
         ConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.resize_clone(3u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.resize_clone(3u, null), Gem::Common::GException);
     }
 
     SECTION("resizeNoclone") {
@@ -1050,7 +1050,7 @@ TEST_CASE(
     SECTION("resizeNoclone — null pointer throws on grow") {
         ConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.resize_noclone(3u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.resize_noclone(3u, null), Gem::Common::GException);
     }
 
     SECTION("resizeEmpty") {
@@ -1099,14 +1099,14 @@ TEST_CASE(
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("find — null pointer throws") {
         ConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("crossOver — equal length") {
@@ -1148,7 +1148,7 @@ TEST_CASE(
         ConcretePtrVec b;
         b.push_back_noclone(std::make_shared<TestBase>(4));
         b.push_back_noclone(std::make_shared<TestBase>(5));
-        CHECK_THROWS_AS(a.crossOver(b, 2), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 2), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 1));
     }
 
@@ -1567,8 +1567,8 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
         ConcreteValueVec b;
         b.assign({4, 5, 6});
         // pos >= minSize(3) must throw
-        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(a.crossOver(b, 99), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::GException);
+        CHECK_THROWS_AS(a.crossOver(b, 99), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
@@ -2096,8 +2096,8 @@ TEMPLATE_TEST_CASE(
         // A search value of a derived type matches only elements of that type
         CHECK(c.count(std::make_shared<TestDerived>(2, 0)) == 0);
         // An empty search value is refused
-        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::GException);
+        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::GException);
     }
 }
 
@@ -2194,8 +2194,8 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
         u.resize(1);
         CHECK(s.size() == 1);
         CHECK(u.size() == 1);
-        CHECK_THROWS_AS(s.resize(2), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(u.resize(2), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(s.resize(2), Gem::Common::GException);
+        CHECK_THROWS_AS(u.resize(2), Gem::Common::GException);
         CHECK(s.size() == 1);
         CHECK(u.size() == 1);
     }

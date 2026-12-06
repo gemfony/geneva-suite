@@ -59,7 +59,7 @@ decoder (see the example neural-network). The writers carry the same names with 
 `evaluate()` reads the sizes of the genome from the genome -- the number of values a reader returns,
 `countParameters<T>()`, the architecture view -- and assumes no constant of its own: the structure
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
-every call and throws a `gem_exception` that names N and the number of values the genome has.
+every call and throws a `GException` that names N and the number of values the genome has.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 

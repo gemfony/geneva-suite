@@ -342,16 +342,16 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
 TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "[pareto]") {
     CHECK_THROWS_AS(
         GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 10, 3),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_THROWS_AS(
         GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 10, 1),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     // DTLZ2 takes at least as many parameters as criteria
     CHECK_THROWS_AS(
         GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 4, 5),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
 }
@@ -372,14 +372,8 @@ TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual
 /******************************************************************************/
 
 TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
-    CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 1),
-        Gem::Common::gem_exception
-    );
-    CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 2),
-        Gem::Common::gem_exception
-    );
+    CHECK_THROWS_AS(GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 1), Gem::Common::GException);
+    CHECK_THROWS_AS(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 2), Gem::Common::GException);
     CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 3).numberOfResults() == 3);
 }
 
@@ -483,8 +477,8 @@ TEST_CASE("the WFG algorithm agrees with the sweeps of two and three criteria", 
 /******************************************************************************/
 
 TEST_CASE("the hypervolume refuses points that do not match the reference", "[pareto]") {
-    CHECK_THROWS_AS(OA::hypervolume({}, {}), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(OA::hypervolume({{0., 0.}}, {1., 1., 1.}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(OA::hypervolume({}, {}), Gem::Common::GException);
+    CHECK_THROWS_AS(OA::hypervolume({{0., 0.}}, {1., 1., 1.}), Gem::Common::GException);
     CHECK(OA::hypervolume({{0.25}, {0.5}}, {1.}) == Approx(0.75));
 }
 

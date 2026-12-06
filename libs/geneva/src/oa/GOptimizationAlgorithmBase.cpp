@@ -238,7 +238,7 @@ void readCheckpointFile(
 ) {
     std::string const data = Gem::Common::loadTextDataFromFile(cp_file);
     if(data.empty()) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Cannot load the checkpoint file " << cp_file << '\n'
             << "The file is empty: it holds no checkpoint. Resume from another "
@@ -254,7 +254,7 @@ void readCheckpointFile(
         Gem::Common::archiveFromString("checkpoint", cp, data, ser_mode);
     }
     catch(const std::exception &e) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << bothGenevas(cp) << '\n'
             << "Failed to read the checkpoint file " << cp_file << '\n'
@@ -287,7 +287,7 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
     }
     for(auto const &[criterion, result] : ind.getStoredResults() | std::views::enumerate) {
         if(not result.transformedFitnessSet()) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The individual at position " << pos << " is marked as processed, but its"
                 << " result " << criterion << " has not been through the evaluation policy." << '\n'
@@ -359,7 +359,7 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     cp.read_algorithm_of = this->getAlgorithmMnemonic();
     readCheckpointFile(cp_file, this->settings().checkpoint_format, cp);
     if(cp.mnemonic != cp.read_algorithm_of) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The checkpoint file " << cp_file << '\n'
             << "was written by the algorithm " << cp.mnemonic << ", not by this one ("
@@ -430,7 +430,7 @@ GOptimizationAlgorithmBase::requireFloatingPointGenome_(const std::string &algor
     const std::size_t n_fp_parms = population_.at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "In " << algorithm_name << "::adjustPopulation():" << '\n'
             << "No floating point parameters in individual." << '\n'
@@ -697,7 +697,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // An iteration that requested more than it announced breaks the limit's guarantee
         if(maxEvaluationsHaltSet() && n_evaluations_ - evaluations_before > announced) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The algorithm " << this->getAlgorithmMnemonic() << " announced " << announced
                 << " evaluations for iteration " << iteration_ << '\n'
@@ -890,7 +890,7 @@ void GOptimizationAlgorithmBase::registerMonitor(
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Tried to register empty pluggable optimization monitor" << '\n'
         );
@@ -1781,7 +1781,7 @@ bool GOptimizationAlgorithmBase::evaluationHalt() const {
 std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
     std::optional<std::uint64_t> const next = this->nextIterationEvaluations_();
     if(not next) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The algorithm " << this->getAlgorithmMnemonic()
             << " cannot state the evaluations of its iterations," << '\n'
@@ -1792,7 +1792,7 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
     // n_evaluations_ may exceed the limit only if the limit was lowered for a resumed run
     if(first_of_job && (n_evaluations_ > this->settings().max_evaluations ||
                         *next > this->settings().max_evaluations - n_evaluations_)) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The limit max_evaluations " << this->settings().max_evaluations
             << " of the algorithm " << this->getAlgorithmMnemonic() << " leaves no room" << '\n'

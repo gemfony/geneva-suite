@@ -77,18 +77,18 @@ TEST_CASE("GBackoff: the longest pause of the type does not overflow", "[common]
 
 /******************************************************************************/
 TEST_CASE("GBackoff: an invalid pair of pauses is refused", "[common][backoff]") {
-    using Gem::Common::gem_exception;
-    CHECK_THROWS_AS(GBackoff(0us, 1us), gem_exception);
-    CHECK_THROWS_AS(GBackoff(-1us, 1us), gem_exception);
-    CHECK_THROWS_AS(GBackoff(2us, 1us), gem_exception);
-    CHECK_THROWS_AS(GBackoff::check(2us, 1us), gem_exception);
+    using Gem::Common::GException;
+    CHECK_THROWS_AS(GBackoff(0us, 1us), GException);
+    CHECK_THROWS_AS(GBackoff(-1us, 1us), GException);
+    CHECK_THROWS_AS(GBackoff(2us, 1us), GException);
+    CHECK_THROWS_AS(GBackoff::check(2us, 1us), GException);
     CHECK_NOTHROW(GBackoff::check(1us, 1us));
 
     std::string text;
     try {
         GBackoff::check(500us, 100us);
     }
-    catch(const gem_exception &e) {
+    catch(const GException &e) {
         text = e.what();
     }
     CHECK(text.contains("pause_min is 500 us and pause_max is 100 us"));

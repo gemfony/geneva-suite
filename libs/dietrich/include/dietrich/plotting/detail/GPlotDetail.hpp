@@ -736,7 +736,7 @@ inline ScriptKind classifyForScript(
     default:
         break;
     }
-    throw Gem::Common::gem_exception(
+    throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "In " << where << ": Error!" << '\n'
         << "the " << backend_name << " backend does not support " << p.getPlotterName()
@@ -773,7 +773,7 @@ inline void validateScriptPads(
             const ScriptKind sk = classifyForScript(*sp, with_histograms, where, backend_name);
             if(sp->plotSpec().projection.value_or(surfaceProjection::NONE) !=
                surfaceProjection::NONE) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "In " << where << ": Error!" << '\n'
                     << "an overlay (" << sp->getPlotterName()
@@ -782,7 +782,7 @@ inline void validateScriptPads(
                 );
             }
             if(isThreeDimensionalScript(k) != isThreeDimensionalScript(sk)) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "In " << where << ": Error!" << '\n'
                     << "a 2-d and a 3-d graph cannot share a single " << backend_name << " pad ("

@@ -281,7 +281,7 @@ void GCollectiveMonitor::registerMonitor(const std::shared_ptr<OA::GMonitorBase>
         pluggable_monitors_.push_back(om_ptr);
     }
     else {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Got empty pointer to pluggable optimization monitor." << '\n'
         );
@@ -824,11 +824,11 @@ std::tuple<std::uint32_t, std::uint32_t> GProcessingTimesMonitor::getCanvasDimen
 /**
  * @brief Sets the number of bins for the processing times histograms in x-direction
  *
- * @param n_bins_x The number of histogram bins in x-direction; 0 is refused (a gem_exception)
+ * @param n_bins_x The number of histogram bins in x-direction; 0 is refused (a GException)
  */
 void GProcessingTimesMonitor::setNBinsX(std::size_t n_bins_x) {
     if(n_bins_x == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "n_bins_x is set to 0" << '\n'
         );
     }
@@ -849,11 +849,11 @@ std::size_t GProcessingTimesMonitor::getNBinsX() const {
 /**
  * @brief Sets the number of bins for the processing times histograms in y-direction
  *
- * @param n_bins_y The number of histogram bins in y-direction; 0 is refused (a gem_exception)
+ * @param n_bins_y The number of histogram bins in y-direction; 0 is refused (a GException)
  */
 void GProcessingTimesMonitor::setNBinsY(std::size_t n_bins_y) {
     if(n_bins_y == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "n_bins_y is set to 0" << '\n'
         );
     }

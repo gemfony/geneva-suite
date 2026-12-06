@@ -45,7 +45,7 @@ namespace Gem::Courtier::GPU {
  *
  * This is the "different technical content" layer: one interface, one implementation per device model
  * (GCUDABackend when its toolkit is present). The GPU consumer is device-only. The consumer
- * marshals a whole batch into flat host buffers (via GGPUEvaluableI) and hands them to a backend,
+ * marshals a whole batch into flat host buffers (via GGPUEvaluableIT) and hands them to a backend,
  * which uploads, launches the kernel ONCE over the whole batch (bulk submission), and downloads the
  * per-item results. All backends share this API; they differ only in how they acquire and run the
  * kernel.
@@ -57,10 +57,10 @@ namespace Gem::Courtier::GPU {
  * @tparam scalar_type The parameter/result flat-buffer element and device ABI type (default double)
  */
 template <typename scalar_type = double>
-class GGPUDeviceBackendI {
+class GGPUDeviceBackendIT {
 public:
     /** @brief The virtual destructor. */
-    virtual ~GGPUDeviceBackendI() = default;
+    virtual ~GGPUDeviceBackendIT() = default;
 
     /**
      * @brief Selects the device and acquires the kernel described by @p spec (runtime-compiles a
@@ -78,7 +78,7 @@ public:
      * @p pconst is an opaque problem-constant blob; writes n_items scalar_type into @p results_out.
      * @p threads_per_item is the launch geometry: 1 is one thread per item, in blocks of the
      * configured size; more launches one block of exactly @p threads_per_item threads per item
-     * (GGPUEvaluableI::parallelWorkPerItem()).
+     * (GGPUEvaluableIT::parallelWorkPerItem()).
      *
      * @param params Pointer to the flattened parameter buffer (n_items * dim, row-major)
      * @param n_items Number of work items in the batch
@@ -87,9 +87,9 @@ public:
      * @param results_out Output buffer receiving n_items result values
      * @param threads_per_item Requested intra-item parallelism (1 == one thread per item)
      * @param shared_memory_per_block The dynamic shared memory of each block, in bytes (0 == none;
-     *        GGPUEvaluableI::sharedMemoryPerBlock())
+     *        GGPUEvaluableIT::sharedMemoryPerBlock())
      * @param scratch_bytes_per_item The device memory of each item for the kernel's own use, in
-     *        bytes (0 == none; GGPUEvaluableI::scratchBytesPerItem())
+     *        bytes (0 == none; GGPUEvaluableIT::scratchBytesPerItem())
      */
     virtual void evaluate(
         const scalar_type *params,

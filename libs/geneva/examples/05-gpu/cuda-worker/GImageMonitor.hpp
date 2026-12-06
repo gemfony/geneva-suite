@@ -369,7 +369,7 @@ private:
             const std::filesystem::path dir(result_image_directory_);
             if(not std::filesystem::exists(dir)) {
                 if(not std::filesystem::create_directories(dir)) {
-                    throw Gem::Common::gem_exception(
+                    throw Gem::Common::GException(
                         Gem::Common::g_error_streamer()
                         << "GImageMonitor: could not create directory " << result_image_directory_
                         << '\n'
@@ -377,7 +377,7 @@ private:
                 }
             }
             else if(not std::filesystem::is_directory(dir)) {
-                throw Gem::Common::gem_exception(
+                throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "GImageMonitor: " << result_image_directory_ << " is not a directory" << '\n'
                 );

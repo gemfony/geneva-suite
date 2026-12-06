@@ -126,7 +126,7 @@ public:
      * @param config Reads nHandlerThreads (the session threads; 0: one per hardware thread),
      *        pingInterval (the keep-alive interval in seconds; 0: off) and serializationMode. The
      *        client members are ignored.
-     * @throws gem_exception if @p environment is null or the role of this process is not
+     * @throws GException if @p environment is null or the role of this process is not
      *         SUBMITTER
      */
     explicit GMPIConsumerT(
@@ -172,12 +172,12 @@ private:
     static std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment>
     requireSubmitter_(std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> environment) {
         if(not environment) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
             );
         }
         if(environment->role() != Gem::Courtier::processRole::SUBMITTER) {
-            throw Gem::Common::gem_exception(
+            throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The MPI consumer is built on the submitter only; this process has the role "
                 << Gem::Common::enumName(environment->role())

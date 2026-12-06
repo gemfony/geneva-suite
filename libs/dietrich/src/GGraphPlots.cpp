@@ -358,7 +358,7 @@ GPlotSpec GGraph3D::plotSpec() const {
  */
 void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
     if(min_marker_size < 0.) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Received invalid minimum marker size: " << min_marker_size
                                << '\n'
         );
@@ -376,7 +376,7 @@ void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
  */
 void GGraph4D::setMaxMarkerSize(const double &max_marker_size) {
     if(max_marker_size < 0. || max_marker_size < min_marker_size_) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Received invalid maximum marker size: " << min_marker_size_
                                << " " << max_marker_size << "." << '\n'
                                << "Always set the lower boundary first." << '\n'

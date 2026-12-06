@@ -246,7 +246,7 @@ public:
 
         /**
          * @brief Refuses a throw likelihood outside [0, 1] (it is not corrected)
-         * @throws gem_exception naming the key and the value
+         * @throws GException naming the key and the value
          */
         void check() const {
             Gem::Common::checkThat(

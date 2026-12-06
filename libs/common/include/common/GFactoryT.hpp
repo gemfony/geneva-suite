@@ -253,7 +253,7 @@ public:
 	  * configuration file, so the next produced object is configured from that file.
 	  *
 	  * @param cp A pointer to the factory whose data (config path and initialized flag) should be loaded;
-	  *        an empty pointer is refused with gem_exception
+	  *        an empty pointer is refused with GException
 	  */
     virtual void load(std::shared_ptr<GFactoryT<prod_type>> const &cp) {
         Gem::Common::checkThat(
@@ -374,7 +374,7 @@ private:
      *
      * @param gpb The parser builder on which the factory and the object register their options
      * @return The produced object, not yet configured from the file; an empty pointer from
-     *         getObject_() is refused with gem_exception, before configureProduct_() could dereference it
+     *         getObject_() is refused with GException, before configureProduct_() could dereference it
      */
     std::unique_ptr<prod_type> produceUnconfigured_(Gem::Common::GParserBuilder &gpb) {
         // Does nothing when called more than once
@@ -415,7 +415,7 @@ private:
      * options.
      *
      * @return A newly created object of type prod_type; an empty pointer is refused
-     *         with gem_exception
+     *         with GException
      */
     virtual std::unique_ptr<prod_type> getObject_(Gem::Common::GParserBuilder &) = 0;
 

@@ -65,8 +65,8 @@ using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
 using Gem::Courtier::processingStatus;
 using Gem::Courtier::GPU::GGPUConsumerT;
-using Gem::Courtier::GPU::GGPUDeviceBackendI;
-using Gem::Courtier::GPU::GGPUEvaluableI;
+using Gem::Courtier::GPU::GGPUDeviceBackendIT;
+using Gem::Courtier::GPU::GGPUEvaluableIT;
 using Gem::Courtier::GPU::KernelSpec;
 using namespace std::chrono_literals;
 
@@ -89,7 +89,7 @@ struct Observations {
  * @brief A backend that "evaluates" on the host: the fitness of an item is its first parameter. It
  * stays inside evaluate() for a while, so two unserialized callers are certain to overlap.
  */
-class StandInBackend final : public GGPUDeviceBackendI<double> {
+class StandInBackend final : public GGPUDeviceBackendIT<double> {
 public:
     explicit StandInBackend(std::shared_ptr<Observations> seen)
       : seen_(std::move(seen)) { /* nothing */
@@ -137,7 +137,7 @@ private:
  * @brief Marshals a GFaultyContainer as one parameter, its stored number, and checks on the way
  * back that each result is the one computed for its own item.
  */
-class StandInMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class StandInMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     explicit StandInMarshaller(std::shared_ptr<Observations> seen)
       : seen_(std::move(seen)) { /* nothing */
@@ -175,7 +175,7 @@ private:
  * @brief A backend that "evaluates" on the host (the fitness of an item is its first parameter)
  * and counts the items it was asked for.
  */
-class CountingBackend final : public GGPUDeviceBackendI<double> {
+class CountingBackend final : public GGPUDeviceBackendIT<double> {
 public:
     explicit CountingBackend(std::shared_ptr<std::size_t> n_evaluated)
       : n_evaluated_(std::move(n_evaluated)) { /* nothing */
@@ -215,7 +215,7 @@ private:
  * result tells whether it was the first result given to that item. Null items are counted, not
  * touched.
  */
-class SelectiveMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class SelectiveMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     explicit SelectiveMarshaller(std::size_t missing)
       : missing_(missing) { /* nothing */
@@ -297,7 +297,7 @@ private:
  * @brief A backend that logs "device", stays inside evaluate() for 20 ms and returns the first
  * parameter of each item.
  */
-class LoggingBackend final : public GGPUDeviceBackendI<double> {
+class LoggingBackend final : public GGPUDeviceBackendIT<double> {
 public:
     void initialize(const KernelSpec & /*spec*/) override { /* nothing to compile */
     }
@@ -325,10 +325,10 @@ public:
 };
 
 /**
- * @brief A marshaller that keeps the processing rule of GGPUEvaluableI for a
+ * @brief A marshaller that keeps the processing rule of GGPUEvaluableIT for a
  * GProcessingContainerT item: flatten() begins each item, scatter() completes it.
  */
-class LifecycleMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class LifecycleMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
         return 1;
@@ -377,7 +377,7 @@ using scratch_log = std::vector<std::size_t>;
  * device memory per item); the fitness of an item is its first parameter. A block of its device
  * holds @p max_threads threads (0: it cannot tell).
  */
-class LaunchLoggingBackend final : public GGPUDeviceBackendI<double> {
+class LaunchLoggingBackend final : public GGPUDeviceBackendIT<double> {
 public:
     explicit LaunchLoggingBackend(
         std::shared_ptr<launch_log> launches,
@@ -430,7 +430,7 @@ private:
  * (32 by default), @p bytes_per_parameter bytes of shared memory per parameter (100) and 1000 bytes
  * of device memory per item and parameter.
  */
-class SharedMemoryMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class SharedMemoryMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     explicit SharedMemoryMarshaller(int threads = 32, std::size_t bytes_per_parameter = 100)
       : threads_(threads)
@@ -476,7 +476,7 @@ private:
  * @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
  * asked about and returns the first parameter of each item.
  */
-class FourPerWaveBackend final : public GGPUDeviceBackendI<double> {
+class FourPerWaveBackend final : public GGPUDeviceBackendIT<double> {
 public:
     explicit FourPerWaveBackend(std::shared_ptr<launch_log> asked)
       : asked_(std::move(asked)) { /* nothing */
@@ -659,11 +659,11 @@ TEST_CASE(
 
     // A copy of a begun item is not begun
     GFaultyContainer copy(item);
-    CHECK_THROWS_AS(copy.completeProcessing({true}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(copy.completeProcessing({true}), Gem::Common::GException);
 
     // Results given to a begun item belong to completeProcessing(): process() would run the
     // pre-processor a second time.
-    CHECK_THROWS_AS(item.process({true}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(item.process({true}), Gem::Common::GException);
     CHECK(item.getProcessingStatus() == processingStatus::DO_PROCESS);
     CHECK_NOTHROW(item.completeProcessing({true}));
     CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
@@ -672,7 +672,7 @@ TEST_CASE(
     item.set_processing_status(processingStatus::DO_PROCESS);
     item.beginProcessing();
     item.mark_as_due_for_processing();
-    CHECK_THROWS_AS(item.completeProcessing({true}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(item.completeProcessing({true}), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -1022,7 +1022,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
  * @brief Marshals a GFaultyContainer as its stored number, asks for two preprocessor definitions
  * of the kernel and records the results it is given, in batch order.
  */
-class DefinitionsMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class DefinitionsMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
         return 1;

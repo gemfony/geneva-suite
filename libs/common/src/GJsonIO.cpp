@@ -141,7 +141,7 @@ boost::json::value parseJsonString(std::string_view text, std::string_view conte
     std::error_code ec;
     boost::json::value result = boost::json::parse(text, ec, {}, gemParseOptions());
     if(ec) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Could not parse JSON"
                                << (context.empty() ? std::string()
                                                    : (std::string(" from ") + std::string(context)))
@@ -161,7 +161,7 @@ boost::json::value parseJsonString(std::string_view text, std::string_view conte
 boost::json::value parseJsonFile(std::filesystem::path const &path) {
     std::ifstream ifs(path, std::ios::binary);
     if(not ifs) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "Could not open JSON file " << path.string() << " for reading"
                                << '\n'
         );
@@ -225,13 +225,13 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  */
 void applyConfigOverrides(boost::json::value &base, boost::json::value const &overrides) {
     if(not overrides.is_object()) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer() << "The override document must be a JSON object, but is of kind "
                                << boost::json::to_string(overrides.kind()) << '\n'
         );
     }
     if(not base.is_object()) {
-        throw gem_exception(
+        throw GException(
             g_error_streamer()
             << "The configuration to overlay onto must be a JSON object, but is of kind "
             << boost::json::to_string(base.kind()) << '\n'
@@ -245,7 +245,7 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
 
         auto *const it = base_obj.find(key);
         if(it == base_obj.end()) {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "The override names the parameter \"" << key << "\", which the configuration"
                 << " does not contain (a stale or mistyped override)." << '\n'
@@ -262,7 +262,7 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
             applyConfigOverrides(target, override_value);
         }
         else {
-            throw gem_exception(
+            throw GException(
                 g_error_streamer()
                 << "The override for \"" << key << "\" does not match the structure of the"
                 << " configuration (neither a parameter node nor a group with a nested override)."

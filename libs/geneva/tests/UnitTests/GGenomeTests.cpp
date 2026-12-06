@@ -1008,8 +1008,8 @@ TEST_CASE("GGenome: parameterValues refuses a channel the genome does not have",
         Catch::Matchers::ContainsSubstring("no float parameters") &&
             Catch::Matchers::ContainsSubstring("4 double")
     );
-    CHECK_THROWS_AS(ind.parameterValues<std::int32_t>(), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(ind.parameterValues<bool>(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(ind.parameterValues<std::int32_t>(), Gem::Common::GException);
+    CHECK_THROWS_AS(ind.parameterValues<bool>(), Gem::Common::GException);
     // The generic readers over all channels still work on a genome of doubles only
     CHECK(ind.fpParameterValues().size() == 4);
     CHECK(ind.parameterValues<double>(ActivityMode::FIXED).empty());
@@ -1035,10 +1035,10 @@ TEST_CASE("GGenome: parameterValues<T N>() reads a genome of fixed size", "[flat
 
 /******************************************************************************/
 // An evaluation that assumes a size the genome does not have is refused in every build, with a
-// gem_exception that names both sizes, not read past the values.
+// GException that names both sizes, not read past the values.
 TEST_CASE("GGenome: parameterValues<T N>() refuses a genome of another size", "[flat]") {
     Sphere ind(3);
-    CHECK_THROWS_AS((ind.parameterValues<double, 2>()), Gem::Common::gem_exception);
+    CHECK_THROWS_AS((ind.parameterValues<double, 2>()), Gem::Common::GException);
     CHECK_THROWS_WITH(
         (ind.parameterValues<double, 4>()),
         Catch::Matchers::ContainsSubstring("the genome has 3 double parameter(s), 4 were asked for")
@@ -1133,11 +1133,11 @@ TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", 
     Sphere ind(4);
     CHECK_THROWS_AS(
         ind.setParameterValues<double>(std::vector<double>{1., 2., 3.}),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_THROWS_AS(
         ind.setParameterValues<double>(std::vector<double>(5, 1.)),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -1158,7 +1158,7 @@ TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mod
     CHECK(ind.parameterValues<double>(ActivityMode::FIXED) == inactive);
     CHECK_THROWS_AS(
         ind.setParameterValues<double>(std::vector<double>(3, 1.), ActivityMode::ADAPTED),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 

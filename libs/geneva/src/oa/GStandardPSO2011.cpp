@@ -138,7 +138,7 @@ void GStandardPSO2011::adjustPopulation_() {
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The individual exposes no floating point parameters; Standard PSO 2011" << '\n'
             << "requires a continuous (double / float) genome." << '\n'

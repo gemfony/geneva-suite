@@ -152,7 +152,7 @@ void GGeneralizedSimulatedAnnealing::init() {
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
-        throw Gem::Common::gem_exception(
+        throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The individual exposes no floating point parameters; Generalized Simulated" << '\n'
             << "Annealing requires a continuous (double / float) genome." << '\n'

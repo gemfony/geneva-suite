@@ -152,9 +152,9 @@ TEST_CASE(
     auto const unknown = static_cast<serializationMode>(99);
     CHECK_THROWS_AS(
         sharedPtrToString(std::make_shared<TestPayload>(1, 2.0, "x"), unknown),
-        gem_exception
+        GException
     );
-    CHECK_THROWS_AS(sharedPtrFromString<TestPayload>("", unknown), gem_exception);
+    CHECK_THROWS_AS(sharedPtrFromString<TestPayload>("", unknown), GException);
 }
 
 TEST_CASE(
@@ -213,16 +213,13 @@ TEST_CASE(
 
     // A refused write leaves the file as it was
     auto const unknown = static_cast<serializationMode>(99);
-    CHECK_THROWS_AS(archiveToFile(path, "payload", TestPayload{}, unknown), gem_exception);
+    CHECK_THROWS_AS(archiveToFile(path, "payload", TestPayload{}, unknown), GException);
     TestPayload out;
     archiveFromFile(path, "payload", out, serializationMode::GEM_JSON);
     CHECK(out == in);
 
     std::filesystem::remove(path);
-    CHECK_THROWS_AS(
-        archiveFromFile(path, "payload", out, serializationMode::GEM_JSON),
-        gem_exception
-    );
+    CHECK_THROWS_AS(archiveFromFile(path, "payload", out, serializationMode::GEM_JSON), GException);
 }
 
 TEST_CASE(
@@ -231,9 +228,9 @@ TEST_CASE(
 ) {
     auto const unknown = static_cast<serializationMode>(99);
     TestPayload value(1, 2.0, "x");
-    CHECK_THROWS_AS(archiveToString("payload", value, unknown), gem_exception);
+    CHECK_THROWS_AS(archiveToString("payload", value, unknown), GException);
     std::string const text = archiveToString("payload", value, serializationMode::GEM_BINARY);
-    CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), gem_exception);
+    CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), GException);
 }
 
 // --- the text of a binary archive is moved out, not copied ---------------------------------
