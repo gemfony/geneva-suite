@@ -668,10 +668,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GMPIConsumer.json`; a consumer started without a choice in code reads its file (written with the
   defaults if absent), and an option given explicitly wins over it. The consumers are called
   `threads` and `websocket` (were `stc` and `beast`; the modules `libgemfony-geneva-threads.so`
-  and `libgemfony-geneva-websocket.so` -- remove the old ones from an installation); an old name is
-  refused with the new one. The launcher registers the options of the chosen consumer only, and
-  `--help` lists them (another consumer's: `--consumer <name> --help`). An option every consumer
-  has carries no prefix, a transport's own one the consumer's name. `config/GNetworkedConsumer.json`
+  and `libgemfony-geneva-websocket.so` -- remove the old ones from an installation; a build tree
+  drops them at its next configure); an old name is refused with the new one. The launcher
+  registers the options of the chosen consumer only, and `--help` lists them (another consumer's:
+  `--consumer <name> --help`). An option every consumer has carries no prefix, a transport's own
+  one the consumer's name. `config/GNetworkedConsumer.json`
   is gone: its limits are in each networked consumer's file, which also holds the size of the
   buffer of late returns, an algorithm's keys before.
 
