@@ -129,7 +129,8 @@ void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
  * @brief Serializes a whole GGenomeLayout: every member of its member list (the four value channels
  * d / f / i / b, the interned labels and the container tree).
  *
- * Loading refuses a container tree the builder could not have made, and it replaces the structure
+ * The archive form begins with its format number, which loading checks first. Loading refuses a
+ * container tree the builder could not have made, and it replaces the structure
  * wholesale, so the target's cached content id is dropped afterwards: a
  * layout that had already answered layoutId() would otherwise keep reporting the id of the structure it
  * held before the load, and that id is exactly what the transport's send-once machinery keys on.
@@ -141,6 +142,23 @@ void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
 //! [weft-layout-nonintrusive]
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, GGenomeLayout &l) {
+    // The format of the archive form, written and checked first: a layout of another
+    // format (a checkpoint or blob of another version) is refused before anything else of
+    // it is read. A change of the form raises the number.
+    constexpr std::uint32_t FORMAT = 2;
+    std::uint32_t format = FORMAT;
+    Gem::Common::archiveNamed(ar, "layout_format", format);
+    if constexpr(not archive_type::is_saving) {
+        Gem::Common::checkThat(
+            format == FORMAT,
+            "A genome layout in archive format ",
+            format,
+            " cannot be read; this Geneva reads archive format ",
+            FORMAT,
+            " (the layout was written by another version: a checkpoint of another version does "
+            "not load)"
+        );
+    }
     Gem::Common::serializeMembers(ar, l.members_());
 
     if constexpr(not archive_type::is_saving) {

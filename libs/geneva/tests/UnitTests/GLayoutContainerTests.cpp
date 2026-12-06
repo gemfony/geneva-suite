@@ -46,6 +46,7 @@
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GWireSerializationContext.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -546,4 +547,175 @@ TEST_CASE(
         mixed.resolve(ind),
         ContainsSubstring("containers/net/out (for its bool groups)")
     );
+}
+
+/******************************************************************************/
+namespace {
+// A writer of the layout's archive form before containers came: no format tag, no container_id in a
+// group, no container table, and the per-value arrays of a channel under their compact names.
+
+/** @brief A group as it was written */
+struct OldGroup {
+    std::uint32_t start = 0;
+    std::uint32_t len = 1;
+    std::int32_t label_id = -1;
+    bool active = true;
+};
+
+/**
+ * @brief Writes an old group @param ar The archive @param g The group
+ * @tparam archive_type The GArchive codec type
+ */
+template <class archive_type>
+void gem_archive_serialize(archive_type &ar, OldGroup &g) {
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "start", g.start);
+    archiveNamed(ar, "len", g.len);
+    archiveNamed(ar, "label_id", g.label_id);
+    archiveNamed(ar, "active", g.active);
+}
+
+/** @brief A channel as it was written (always in its compact form) */
+template <typename T>
+struct OldChannel {
+    const ChannelLayout<T> *channel = nullptr; ///< the channel written
+};
+
+/**
+ * @brief Writes an old channel @param ar The archive @param oc The channel
+ * @tparam archive_type The GArchive codec type @tparam T The value type
+ */
+template <class archive_type, typename T>
+void gem_archive_serialize(archive_type &ar, OldChannel<T> &oc) {
+    using Gem::Common::archiveNamed;
+    const ChannelLayout<T> &c = *oc.channel;
+    bool compact = true;
+    archiveNamed(ar, "compact", compact);
+    std::vector<OldGroup> groups;
+    std::vector<T> lower;
+    std::vector<T> upper;
+    std::vector<T> init_lower;
+    std::vector<T> init_upper;
+    std::vector<std::uint8_t> fold;
+    for(const auto &g : c.groups) {
+        groups.push_back(
+            {.start = g.start, .len = g.len, .label_id = g.label_id, .active = g.active}
+        );
+        lower.push_back(c.lower[g.start]);
+        upper.push_back(c.upper[g.start]);
+        init_lower.push_back(c.init_lower[g.start]);
+        init_upper.push_back(c.init_upper[g.start]);
+        fold.push_back(c.fold[g.start]);
+    }
+    archiveNamed(ar, "groups", groups);
+    archiveNamed(ar, "g_lower", lower);
+    archiveNamed(ar, "g_upper", upper);
+    archiveNamed(ar, "g_init_lower", init_lower);
+    archiveNamed(ar, "g_init_upper", init_upper);
+    archiveNamed(ar, "g_fold", fold);
+}
+
+/** @brief A layout as it was written */
+struct OldLayout {
+    const GGenomeLayout *layout = nullptr; ///< the layout written
+};
+
+/**
+ * @brief Writes an old layout @param ar The archive @param ol The layout
+ * @tparam archive_type The GArchive codec type
+ */
+template <class archive_type>
+void gem_archive_serialize(archive_type &ar, OldLayout &ol) {
+    using Gem::Common::archiveNamed;
+    OldChannel<double> d{&ol.layout->d};
+    OldChannel<float> f{&ol.layout->f};
+    OldChannel<std::int32_t> i{&ol.layout->i};
+    OldChannel<bool> b{&ol.layout->b};
+    auto labels = ol.layout->labels;
+    archiveNamed(ar, "d", d);
+    archiveNamed(ar, "f", f);
+    archiveNamed(ar, "i", i);
+    archiveNamed(ar, "b", b);
+    archiveNamed(ar, "labels", labels);
+}
+} // namespace
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: a layout written before containers came is refused and not misread",
+    "[flat][containers]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    using mode = Gem::Common::SerializationMode;
+    std::vector<GGenomeBuilder> builders(5);
+    builders[0].add<double>(2, Genome::Bounds{-1., 1.});
+    builders[1].add<bool>(3);
+    builders[2].add<std::int32_t>(Genome::Bounds{0, 4});
+    builders[3].add<double>(Genome::Bounds{0., 1.}).label("x");
+    builders[3].add<double>(Genome::Bounds{0., 1.});
+    // builders[4] stays empty
+    const std::string tail(256, '\0'); // what follows a layout in a checkpoint
+    for(const GGenomeBuilder &b : builders) {
+        const auto layout = b.buildLayout();
+        const OldLayout old{layout.get()};
+        const std::string binary = Gem::Common::archiveToString("layout", old, mode::BINARY);
+        for(const std::string &blob : {binary, binary + tail}) {
+            GGenomeLayout target;
+            CHECK_THROWS_WITH(
+                Gem::Common::archiveFromString("layout", target, blob, mode::BINARY),
+                ContainsSubstring("archive format")
+            );
+        }
+        GGenomeLayout target;
+        CHECK_THROWS_WITH(
+            Gem::Common::archiveFromString(
+                "layout",
+                target,
+                Gem::Common::archiveToString("layout", old, mode::JSON),
+                mode::JSON
+            ),
+            ContainsSubstring("layout_format")
+        );
+    }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: a malformed tree that arrives by its id is refused",
+    "[flat][containers][wire]"
+) {
+    using mode = Gem::Common::SerializationMode;
+    using Gem::Courtier::GWireBlobRegistry;
+    using Gem::Courtier::GWireSerializationContext;
+    using Gem::Courtier::GWireSerializationScope;
+
+    GWireBlobRegistry server_reg;
+    GWireSerializationContext server_ctx;
+    server_ctx.enabled = true;
+    server_ctx.peer = 1;
+    server_ctx.registry = &server_reg;
+    GTwoLayers const net;
+    std::string id_only;
+    {
+        GWireSerializationScope const scope(&server_ctx);
+        (void)net.toString(mode::BINARY);
+        id_only = net.toString(mode::BINARY); // the id alone
+    }
+
+    // The worker holds, under that id, a layout whose tree the builder could not have made
+    GGenomeLayout malformed = *net.layout();
+    malformed.containers[2].parent = 2;
+    GWireBlobRegistry worker_reg;
+    worker_reg.set(net.layout()->layoutId(), layoutToWireBlob(malformed));
+    GWireSerializationContext worker_ctx;
+    worker_ctx.enabled = true;
+    worker_ctx.registry = &worker_reg;
+    GTwoLayers received;
+    {
+        GWireSerializationScope const scope(&worker_ctx);
+        CHECK_THROWS_WITH(
+            received.fromString(id_only, mode::BINARY),
+            Catch::Matchers::ContainsSubstring("does not come before it")
+        );
+    }
 }
