@@ -90,6 +90,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   option `GENEVA_UPDATE_CONFIGS` with its target `geneva_update_configs` (every program that owns a
   configuration writes it anew into the build tree at each build).
 - **The sources configure with CMake 4.5**; `SECOND_CMAKE` in the `.gcfg` names a second `cmake` (e.g. the newest), with which the test `ConfigureWithSecondCMake` configures them too.
+- **Move-only callables are `Gem::Common::GMoveOnlyFunctionT<signature>`** (`common/GMoveOnlyFunctionT.hpp`), also in `GLauncherT::setConsumer()` and `OptimizationSteps::prepare` / `user_options`: it is `std::move_only_function` where the standard library has it, and an own type where it has none (libc++), so that the collection builds with either.
 
 ## 2. Defining a problem (the individual model)
 

@@ -67,6 +67,7 @@
 #include "common/GGemCommit.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleManifest.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -2219,7 +2220,7 @@ public:
         if(not inner) {
             return;
         }
-        on_message_ = std::make_shared<std::move_only_function<void(std::string &&)>>(
+        on_message_ = std::make_shared<Gem::Common::GMoveOnlyFunctionT<void(std::string &&)>>(
             std::move(handlers.on_message)
         );
         inner->start(
@@ -2279,7 +2280,7 @@ private:
     std::weak_ptr<GPeerI> inner_;
     boost::asio::any_io_executor executor_;
     std::shared_ptr<LateWork> late_;
-    std::shared_ptr<std::move_only_function<void(std::string &&)>> on_message_;
+    std::shared_ptr<Gem::Common::GMoveOnlyFunctionT<void(std::string &&)>> on_message_;
     std::optional<std::string> held_; ///< On the client's thread
 };
 

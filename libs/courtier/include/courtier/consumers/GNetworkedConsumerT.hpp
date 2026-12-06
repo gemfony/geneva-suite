@@ -53,6 +53,7 @@
 #include "common/GErrorStreamer.hpp" // GErrorStreamer (a refused time limit)
 #include "common/GExceptions.hpp"    // GException (a refused time limit)
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp" // the per-session in-flight store (CheckoutLease)
@@ -368,7 +369,8 @@ protected:
             GThreadSafeKeyedStoreT<Gem::Courtier::CORRELATION_ID_TYPE, std::uint64_t>
                 in_flight;
         /// Puts back one item: its correlation id and the checkout the session got
-        std::move_only_function<void(Gem::Courtier::CORRELATION_ID_TYPE, std::uint64_t)> on_abandon;
+        Gem::Common::GMoveOnlyFunctionT<void(Gem::Courtier::CORRELATION_ID_TYPE, std::uint64_t)>
+            on_abandon;
 
         CheckoutLease() = default;
         CheckoutLease(const CheckoutLease &) = delete;

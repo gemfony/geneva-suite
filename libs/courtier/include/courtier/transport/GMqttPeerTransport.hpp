@@ -52,6 +52,7 @@
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
@@ -228,7 +229,7 @@ private:
      * @brief What the listener or the connector is told once the end is ready to be handed out
      * (an empty text), or why it cannot be (the end is then over)
      */
-    using ready_type = std::move_only_function<void(std::string_view)>;
+    using ready_type = Gem::Common::GMoveOnlyFunctionT<void(std::string_view)>;
 
     /** @brief How an end lets go of its MQTT client when it ends */
     enum class GLetGo : std::uint8_t {

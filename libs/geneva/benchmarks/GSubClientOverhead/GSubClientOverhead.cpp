@@ -69,6 +69,7 @@
 #include <mpi.h>
 
 // Geneva header files go here
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -265,7 +266,7 @@ int runOnLauncher(
     Gem::Courtier::GLauncherT<Genome::GGenome> &launcher,
     GOptimizationDescription &geneva,
     Settings &settings,
-    std::move_only_function<std::optional<int>(ProcessRole)> prepare = {}
+    Gem::Common::GMoveOnlyFunctionT<std::optional<int>(ProcessRole)> prepare = {}
 ) {
     return launcher.run(
         geneva,

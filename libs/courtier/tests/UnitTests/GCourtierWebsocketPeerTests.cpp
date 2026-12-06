@@ -55,6 +55,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
 
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/transport/GPeerI.hpp"
@@ -117,8 +118,8 @@ clientEnd(tcp::socket socket, GWebsocketPeer::GOptions options = {.name = "clien
 void startRecording(
     const std::shared_ptr<GWebsocketPeer> &peer,
     GSeen &seen,
-    std::move_only_function<void()> on_open = {},
-    std::move_only_function<void(const std::string &)> on_message = {}
+    Gem::Common::GMoveOnlyFunctionT<void()> on_open = {},
+    Gem::Common::GMoveOnlyFunctionT<void(const std::string &)> on_message = {}
 ) {
     peer->start(
         GPeerHandlers{

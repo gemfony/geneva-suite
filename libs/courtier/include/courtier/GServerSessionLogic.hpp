@@ -37,6 +37,9 @@
 #include <functional>
 #include <memory>
 
+// Geneva headers go here
+#include "common/GMoveOnlyFunctionT.hpp"
+
 namespace Gem::Courtier {
 
 /******************************************************************************/
@@ -56,7 +59,7 @@ namespace Gem::Courtier {
  * It returns whether it reached its caller. The consumer wakes as many callers as items became
  * available, and one that is gone must not use up a wake-up that another caller needs.
  */
-using GWakeFn = std::move_only_function<bool()>;
+using GWakeFn = Gem::Common::GMoveOnlyFunctionT<bool()>;
 
 /**
  * @brief The outcome of GNetworkedConsumerT::checkoutOrPark(): an item, or the promise of one

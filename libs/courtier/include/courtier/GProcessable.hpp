@@ -51,6 +51,7 @@
 #include "common/GErrorStreamer.hpp" // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
 #include "courtier/GCourtierEnums.hpp"     // ProcessingStatus, DispatchState, the id typedefs
 #include "courtier/GProcessingOutcome.hpp" // the transportable lifecycle record
@@ -967,7 +968,7 @@ private:
  * @tparam processable_type The type of the work item
  */
 template <typename processable_type>
-using GItemProcessorT = std::move_only_function<void(processable_type &) const>;
+using GItemProcessorT = Gem::Common::GMoveOnlyFunctionT<void(processable_type &) const>;
 
 /******************************************************************************/
 /**

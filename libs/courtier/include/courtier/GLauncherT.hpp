@@ -63,6 +63,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleLoader.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
@@ -369,11 +370,11 @@ public:
     /** @brief What the program does, by role */
     struct Steps {
         /** Step 4: registers the program's own options into the launcher's parser */
-        std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
+        Gem::Common::GMoveOnlyFunctionT<void(Gem::Common::GParserBuilder &)> user_options;
         /** Step 7, every process: may end the program by returning an exit code */
-        std::move_only_function<std::optional<int>(ProcessRole)> prepare;
+        Gem::Common::GMoveOnlyFunctionT<std::optional<int>(ProcessRole)> prepare;
         /** Step 8, the submitter only: produces the work; its value is the exit code */
-        std::move_only_function<int()> produce;
+        Gem::Common::GMoveOnlyFunctionT<int()> produce;
     };
 
     /**
@@ -402,7 +403,7 @@ public:
      * @brief A consumer the program builds itself, on the submitter only (a networked consumer
      * binds its port when it is built) @param make Builds it @return This launcher
      */
-    GLauncherT &setConsumer(std::move_only_function<consumer_ptr()> make) {
+    GLauncherT &setConsumer(Gem::Common::GMoveOnlyFunctionT<consumer_ptr()> make) {
         make_consumer_ = std::move(make);
         return *this;
     }
@@ -537,13 +538,13 @@ private:
     bool ran_ = false;                  ///< run() was called
 
     // Choices made in main()
-    std::optional<ConsumerSpec> chosen_;                           ///< setConsumer(config)
-    std::move_only_function<consumer_ptr()> make_consumer_;        ///< setConsumer(make)
-    std::optional<GConsumerModules> consumer_modules_;             ///< setConsumerModules()
-    std::vector<std::filesystem::path> module_paths_;              ///< addModulePath()
-    std::optional<bool> client_mode_;                              ///< setClientMode()
-    std::optional<std::chrono::duration<double>> max_client_time_; ///< setMaxClientTime()
-    GItemProcessorT<processable_type> item_processor_;             ///< registerItemProcessor()
+    std::optional<ConsumerSpec> chosen_;                            ///< setConsumer(config)
+    Gem::Common::GMoveOnlyFunctionT<consumer_ptr()> make_consumer_; ///< setConsumer(make)
+    std::optional<GConsumerModules> consumer_modules_;              ///< setConsumerModules()
+    std::vector<std::filesystem::path> module_paths_;               ///< addModulePath()
+    std::optional<bool> client_mode_;                               ///< setClientMode()
+    std::optional<std::chrono::duration<double>> max_client_time_;  ///< setMaxClientTime()
+    GItemProcessorT<processable_type> item_processor_;              ///< registerItemProcessor()
 
     // What run() found
     Gem::Common::GParserBuilder gpb_;       ///< The one parser of the command line and the file

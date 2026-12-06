@@ -46,6 +46,7 @@
 
 // Geneva header files go here
 #include "common/GModuleLoader.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -254,7 +255,7 @@ public:
     }
 
 private:
-    std::move_only_function<int(GOptimizer &, const GOptimizationDescription &)> call_;
+    Gem::Common::GMoveOnlyFunctionT<int(GOptimizer &, const GOptimizationDescription &)> call_;
 };
 
 /**
@@ -264,9 +265,9 @@ struct OptimizationSteps {
     /** The configuration file of the launcher and of Geneva */
     std::filesystem::path config_file = GOPTIMIZER_CONFIG_FILE;
     /** Registers the program's own options into the launcher's parser */
-    std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
+    Gem::Common::GMoveOnlyFunctionT<void(Gem::Common::GParserBuilder &)> user_options;
     /** Every process, once its role is known: may end the program by returning an exit code */
-    std::move_only_function<std::optional<int>(Gem::Courtier::ProcessRole)> prepare;
+    Gem::Common::GMoveOnlyFunctionT<std::optional<int>(Gem::Courtier::ProcessRole)> prepare;
     /**
      * The submitter only: the optimization, on a GOptimizer built from the description, as
      * [](GOptimizer &go) { ... } or [](GOptimizer &go, const GOptimizationDescription &d) { ... };

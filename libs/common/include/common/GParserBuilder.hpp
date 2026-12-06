@@ -82,6 +82,7 @@ class variables_map;
 #include "common/GExceptions.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GNumberOrAuto.hpp"
 
 namespace Gem::Common {
@@ -885,7 +886,7 @@ public:
 	  *
 	  * @param call_back The function to be executed
 	  */
-    void registerCallBackFunction(std::move_only_function<void(parameter_type)> call_back) {
+    void registerCallBackFunction(GMoveOnlyFunctionT<void(parameter_type)> call_back) {
         checkThat(call_back != nullptr, "Tried to register an empty call-back function");
 
         call_back_func_ = std::move(call_back);
@@ -969,7 +970,7 @@ private:
     parameter_type def_val_; ///< Holds the parameter's default value
     parameter_type par_;     ///< Holds the individual parameter
 
-    std::move_only_function<void(parameter_type)> call_back_func_; ///< Holds the call-back function
+    GMoveOnlyFunctionT<void(parameter_type)> call_back_func_; ///< Holds the call-back function
 };
 
 /******************************************************************************/
@@ -1061,7 +1062,7 @@ public:
      *
      * @param call_back The function to be executed with the values of all parameters
      */
-    void registerCallBackFunction(std::move_only_function<void(par_type...)> call_back) {
+    void registerCallBackFunction(GMoveOnlyFunctionT<void(par_type...)> call_back) {
         checkThat(call_back != nullptr, "Tried to register an empty call-back function");
 
         call_back_func_ = std::move(call_back);
@@ -1160,7 +1161,7 @@ private:
     values_type def_vals_; ///< Their default values
     std::string label_;    ///< The group label of the JSON path
 
-    std::move_only_function<void(par_type...)> call_back_func_; ///< Holds the call-back function
+    GMoveOnlyFunctionT<void(par_type...)> call_back_func_; ///< Holds the call-back function
 };
 
 /******************************************************************************/
@@ -1222,8 +1223,7 @@ public:
 	  *
 	  * @param call_back The function to be executed
 	  */
-    void
-    registerCallBackFunction(std::move_only_function<void(std::vector<parameter_type>)> call_back) {
+    void registerCallBackFunction(GMoveOnlyFunctionT<void(std::vector<parameter_type>)> call_back) {
         checkThat(call_back != nullptr, "Tried to register an empty call-back function");
 
         call_back_func_ = std::move(call_back);
@@ -1329,7 +1329,7 @@ private:
     std::vector<parameter_type> def_val_cnt_; ///< Holds default values
     std::vector<parameter_type> par_cnt_;     ///< Holds the parsed parameters
 
-    std::move_only_function<void(std::vector<parameter_type>)>
+    GMoveOnlyFunctionT<void(std::vector<parameter_type>)>
         call_back_func_; ///< Holds the call-back function
 };
 
@@ -1391,9 +1391,8 @@ public:
 	  *
 	  * @param call_back The function to be executed
 	  */
-    void registerCallBackFunction(
-        std::move_only_function<void(std::array<parameter_type, N>)> call_back
-    ) {
+    void
+    registerCallBackFunction(GMoveOnlyFunctionT<void(std::array<parameter_type, N>)> call_back) {
         checkThat(call_back != nullptr, "Tried to register an empty call-back function");
 
         call_back_func_ = std::move(call_back);
@@ -1499,7 +1498,7 @@ private:
     std::array<parameter_type, N> def_val_arr_; ///< Holds default values
     std::array<parameter_type, N> par_arr_;     ///< Holds the parsed parameters
 
-    std::move_only_function<void(std::array<parameter_type, N>)>
+    GMoveOnlyFunctionT<void(std::array<parameter_type, N>)>
         call_back_func_; ///< Holds the call-back function
 };
 
@@ -1690,7 +1689,7 @@ public:
     GParsableI &registerFileParameter(
         std::string const &option_name,
         const parameter_type &def_val,
-        std::move_only_function<void(parameter_type)> call_back,
+        GMoveOnlyFunctionT<void(parameter_type)> call_back,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::string const &comment = std::string()
     ) {
@@ -1790,7 +1789,7 @@ public:
         std::string const &label,
         std::vector<std::string> const &option_names,
         std::tuple<par_type...> const &def_vals,
-        std::type_identity_t<std::move_only_function<void(par_type...)>> call_back,
+        std::type_identity_t<GMoveOnlyFunctionT<void(par_type...)>> call_back,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::vector<std::string> const &comments = {}
     ) {
@@ -1863,7 +1862,7 @@ public:
     GParsableI &registerFileParameter(
         std::string const &option_name,
         std::vector<parameter_type> const &def_val,
-        std::move_only_function<void(std::vector<parameter_type>)> call_back,
+        GMoveOnlyFunctionT<void(std::vector<parameter_type>)> call_back,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::string const &comment = std::string()
     ) {
@@ -1963,7 +1962,7 @@ public:
     GParsableI &registerFileParameter(
         std::string const &option_name,
         std::array<parameter_type, N> const &def_val,
-        std::move_only_function<void(std::array<parameter_type, N>)> call_back,
+        GMoveOnlyFunctionT<void(std::array<parameter_type, N>)> call_back,
         bool is_essential = Gem::Common::VAR_IS_ESSENTIAL,
         std::string const &comment = std::string()
     ) {
@@ -2120,7 +2119,7 @@ public:
     GCLParsableI &registerCLParameter(
         std::string const &option_name,
         parameter_type const &def_val,
-        std::move_only_function<void(parameter_type)> call_back,
+        GMoveOnlyFunctionT<void(parameter_type)> call_back,
         std::string const &comment = std::string()
     ) {
         return Detail::GCLCallBackOptionT<parameter_type>::registerOption(
@@ -2381,7 +2380,7 @@ struct GCLCallBackOptionT {
         GParserBuilder &gpb,
         std::string const &option_name,
         parameter_type const &def_val,
-        std::move_only_function<void(parameter_type)> call_back,
+        GMoveOnlyFunctionT<void(parameter_type)> call_back,
         std::string const &comment
     );
 };
