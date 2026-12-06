@@ -477,7 +477,7 @@ inline std::vector<double> readAdaptionSigmas(
  * none: a Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group
  * and a flip adaptor on every bool group, with the given numbers (the library defaults unless
  * given; a caller with a recipe of its own, the post-optimizer, passes others). A group the genome
- * marks adaptionMode::NEVER keeps its mark and is not adapted. This is the one recipe of a
+ * marks AdaptionMode::NEVER keeps its mark and is not adapted. This is the one recipe of a
  * configuration derived from the genome alone.
  *
  * @param genome The genome whose groups the configuration describes

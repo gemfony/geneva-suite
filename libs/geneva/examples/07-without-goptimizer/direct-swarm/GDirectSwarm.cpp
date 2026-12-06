@@ -76,18 +76,18 @@ using namespace Gem::Common;
 /******************************************************************************/
 /** The program's own options */
 struct ProgramOptions {
-    consumerType c_type = consumerType::MULTITHREADED;
+    ConsumerType c_type = ConsumerType::MULTITHREADED;
     bool client_mode = false;
     std::string ip = "localhost";
     unsigned short port = 10000;
-    Gem::Common::serializationMode ser_mode = Gem::Common::serializationMode::GEM_BINARY;
+    Gem::Common::SerializationMode ser_mode = Gem::Common::SerializationMode::BINARY;
     std::size_t n_neighborhoods = 5;
     std::size_t n_neighborhood_members = 20;
     double c_personal = 2.;
     double c_neighborhood = 2.;
     double c_global = 1.;
     double c_velocity = 0.4;
-    updateRule ur = DEFAULTUPDATERULE;
+    OA::UpdateRule ur = DEFAULTUPDATERULE;
     bool all_random_init = true;
     std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
@@ -232,7 +232,7 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     // If this is a client in networked mode, we can just start the listener and
     // return when it has finished
-    if(options.client_mode && options.c_type == consumerType::NETWORKED) {
+    if(options.client_mode && options.c_type == ConsumerType::NETWORKED) {
         // Build the networked client through courtier's function, from Geneva's consumer module.
         // The configuration struct names the consumer and drives both this client and the server
         // below.
@@ -265,12 +265,12 @@ int main(int argc, char **argv) {
     // The algorithm submits through it automatically.
     switch(options.c_type) {
     //---------------------------------------------------------------------------
-    case consumerType::SERIAL: // Serial (single-threaded) execution
+    case ConsumerType::SERIAL: // Serial (single-threaded) execution
         buildConsumer<Genome::GGenome>(GStdThreadConsumerConfig{.nThreads = 1}, consumerModules());
         break;
 
         //---------------------------------------------------------------------------
-    case consumerType::MULTITHREADED: // Multi-threaded local execution
+    case ConsumerType::MULTITHREADED: // Multi-threaded local execution
         buildConsumer<Genome::GGenome>(
             GStdThreadConsumerConfig{
                 .nThreads = static_cast<unsigned int>(options.n_evaluation_threads)
@@ -280,7 +280,7 @@ int main(int argc, char **argv) {
         break;
 
         //---------------------------------------------------------------------------
-    case consumerType::NETWORKED: // Networked execution (server-side)
+    case ConsumerType::NETWORKED: // Networked execution (server-side)
         // Build a courtier websocket server via the shared factory; the clients started above
         // connect.
         buildConsumer<Genome::GGenome>(

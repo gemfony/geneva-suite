@@ -5,7 +5,7 @@ GFunctionIndividual (a parabola in two dimensions by default,
 config/GFunctionIndividual.json) and registers with each of its ten start
 individuals three constraint objects of the library
 (geneva/individuals/GFunctionIndividual.hpp) with addConstraint(), combined by
-the individual's setting constraint_combiner_policy (MULTIPLYINVALID by default):
+the individual's setting constraint_combiner_policy (MULTIPLY_INVALID by default):
 
   GDoubleSumConstraint(1.)           the sum of the parameters is below 1
   GSphereConstraint(3.)              the parameters lie within a distance of 3
@@ -18,12 +18,12 @@ a level never is below 0, and every level up to 1 counts as valid. A
 constraint of your own is a class derived from Genome::GConstraint.
 
 How the constraints act on the search is set by eval_policy in
-config/GFunctionIndividual.json. This example ships USESIGMOID (its
+config/GFunctionIndividual.json. This example ships SIGMOID (its
 config/config-overrides.json): an invalid individual gets a fitness that grows
 with its validity level and is worse than that of every valid one, so the
-search is led towards the valid region. USEWORSTCASEFORINVALID gives every
+search is led towards the valid region. WORST_CASE_FOR_INVALID gives every
 invalid individual the worst fitness, which leaves the search no direction
-while no valid individual is known; with the library's default, USESIMPLEEVALUATION, invalid individuals are evaluated
+while no valid individual is known; with the library's default, SIMPLE, invalid individuals are evaluated
 like valid ones and the constraints do not influence the search.
 
 The minimum of the parabola, 0 at the origin, violates the constraints; the

@@ -56,8 +56,8 @@ const std::size_t MAXOBJECTSIZE = 100;
 const std::size_t STEPSIZE = 10;
 
 // The default serialization mode
-const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::serializationMode::GEM_BINARY;
-// const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::serializationMode::GEM_JSON;
+const Gem::Common::SerializationMode DEFAULTSERMODE = Gem::Common::SerializationMode::BINARY;
+// const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::SerializationMode::JSON;
 
 using namespace Gem::Common;
 using namespace Gem::Dietrich;
@@ -74,61 +74,61 @@ int main() {
     GPlotDesigner gpd(caption, 2, NPERFOBJECTTYPES);
 
     auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdo_adapt_ptr->setPlotLabel("GDoubleObject / Adaption");
     gdo_adapt_ptr->setXAxisLabel("Number of parameters");
     gdo_adapt_ptr->setYAxisLabel("Time (s)");
 
     auto const gdo_ser_ptr = std::make_shared<GGraph2D>();
-    gdo_ser_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdo_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdo_ser_ptr->setPlotLabel("GDoubleObject / Serialization");
     gdo_ser_ptr->setXAxisLabel("Number of parameters");
     gdo_ser_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdo_adapt_ptr->setPlotLabel("GConstrainedDoubleObject / Adaption");
     gcdo_adapt_ptr->setXAxisLabel("Number of parameters");
     gcdo_adapt_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdo_ser_ptr = std::make_shared<GGraph2D>();
-    gcdo_ser_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdo_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdo_ser_ptr->setPlotLabel("GConstrainedDoubleObject / Serialization");
     gcdo_ser_ptr->setXAxisLabel("Number of parameters");
     gcdo_ser_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdoc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdoc_adapt_ptr->setPlotLabel("GConstrainedDoubleObjectCollection / Adaption");
     gcdoc_adapt_ptr->setXAxisLabel("Number of parameters");
     gcdoc_adapt_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdoc_ser_ptr = std::make_shared<GGraph2D>();
-    gcdoc_ser_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdoc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdoc_ser_ptr->setPlotLabel("GConstrainedDoubleObjectCollection / Serialization");
     gcdoc_ser_ptr->setXAxisLabel("Number of parameters");
     gcdoc_ser_ptr->setYAxisLabel("Time (s)");
 
     auto const gdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdc_adapt_ptr->setPlotLabel("GDoubleCollection / Adaption");
     gdc_adapt_ptr->setXAxisLabel("Number of parameters");
     gdc_adapt_ptr->setYAxisLabel("Time (s)");
 
     auto const gdc_ser_ptr = std::make_shared<GGraph2D>();
-    gdc_ser_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdc_ser_ptr->setPlotLabel("GDoubleCollection / Serialization");
     gdc_ser_ptr->setXAxisLabel("Number of parameters");
     gdc_ser_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdc_adapt_ptr->setPlotLabel("GConstrainedDoubleCollection / Adaption");
     gcdc_adapt_ptr->setXAxisLabel("Number of parameters");
     gcdc_adapt_ptr->setYAxisLabel("Time (s)");
 
     auto const gcdc_ser_ptr = std::make_shared<GGraph2D>();
-    gcdc_ser_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdc_ser_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdc_ser_ptr->setPlotLabel("GConstrainedDoubleCollection / Serialization");
     gcdc_ser_ptr->setXAxisLabel("Number of parameters");
     gcdc_ser_ptr->setYAxisLabel("Time (s)");

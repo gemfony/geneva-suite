@@ -150,7 +150,7 @@ public:
      * @param role The role of the process
      * @throws GException for a malformed entry of -a
      */
-    void configure(Gem::Courtier::processRole role) override;
+    void configure(Gem::Courtier::ProcessRole role) override;
 
     /**
      * @brief The chain of the run, in its order (parseAlgorithmList()): the one of -a, else the
@@ -266,7 +266,7 @@ struct OptimizationSteps {
     /** Registers the program's own options into the launcher's parser */
     std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
     /** Every process, once its role is known: may end the program by returning an exit code */
-    std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare;
+    std::move_only_function<std::optional<int>(Gem::Courtier::ProcessRole)> prepare;
     /**
      * The submitter only: the optimization, on a GOptimizer built from the description, as
      * [](GOptimizer &go) { ... } or [](GOptimizer &go, const GOptimizationDescription &d) { ... };

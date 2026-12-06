@@ -132,11 +132,11 @@ TEST_CASE(
 
         CHECK_NOTHROW(p_test.mark_as_due_for_processing());
         CHECK(p_test.is_due_for_processing());
-        CHECK(p_test.getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS);
+        CHECK(p_test.getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS);
 
         CHECK_NOTHROW(p_test.process());
         CHECK(p_test.is_processed());
-        CHECK(p_test.getProcessingStatus() == Gem::Courtier::processingStatus::PROCESSED);
+        CHECK(p_test.getProcessingStatus() == Gem::Courtier::ProcessingStatus::PROCESSED);
         double current_fitness = 0.;
         CHECK_NOTHROW(current_fitness = p_test.transformedFitness(0));
 
@@ -171,7 +171,7 @@ TEST_CASE("GTestIndividual1: process() clears the processing request", "[geneva]
     Individuals::GTestIndividual1 p_test;
 
     CHECK_NOTHROW(p_test.mark_as_due_for_processing());
-    CHECK(Gem::Courtier::processingStatus::DO_PROCESS == p_test.getProcessingStatus());
+    CHECK(Gem::Courtier::ProcessingStatus::DO_PROCESS == p_test.getProcessingStatus());
     CHECK(p_test.is_due_for_processing());
 
     CHECK_NOTHROW(p_test.process());

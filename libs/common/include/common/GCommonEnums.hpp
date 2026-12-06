@@ -286,16 +286,16 @@ constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
  * Indicates whether higher or lower values are considered better. Needed e.g.
  * in conjunction with the sorting in priority queues.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class sortOrder : Gem::Common::ENUMBASETYPE {
-    LOWERISBETTER = 0,
-    HIGHERISBETTER = 1
+enum class SortOrder : Gem::Common::ENUMBASETYPE {
+    LOWER_IS_BETTER = 0,
+    HIGHER_IS_BETTER = 1
 };
 
 /** @brief The names of the sort orders, as a configuration file holds them */
-constexpr auto gem_enum_names(sortOrder) {
-    return std::to_array<std::pair<sortOrder, std::string_view>>(
-        {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
+constexpr auto gem_enum_names(SortOrder) {
+    return std::to_array<std::pair<SortOrder, std::string_view>>(
+        {{SortOrder::LOWER_IS_BETTER, "LOWER_IS_BETTER"},
+         {SortOrder::HIGHER_IS_BETTER, "HIGHER_IS_BETTER"}}
     );
 }
 
@@ -303,8 +303,7 @@ constexpr auto gem_enum_names(sortOrder) {
 /**
  * Different log and exception types
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class logType : Gem::Common::ENUMBASETYPE {
+enum class LogType : Gem::Common::ENUMBASETYPE {
     ERROR_REPORT = 0, ///< An error where it is finally handled: logged and recorded (see GEM_ERROR)
     TERMINATION = 1,
     WARNING = 2,
@@ -315,17 +314,17 @@ enum class logType : Gem::Common::ENUMBASETYPE {
     EXIT = 7 ///< A deliberate, clean program exit with a chosen return code (see GEM_LOGEXIT)
 };
 
-/** @brief The names of the logType values, e.g. as a recorded log's column "severity" holds them */
-constexpr auto gem_enum_names(logType) {
-    return std::to_array<std::pair<logType, std::string_view>>(
-        {{logType::ERROR_REPORT, "ERROR_REPORT"},
-         {logType::TERMINATION, "TERMINATION"},
-         {logType::WARNING, "WARNING"},
-         {logType::LOGGING, "LOGGING"},
-         {logType::FILE, "FILE"},
-         {logType::STDOUT, "STDOUT"},
-         {logType::STDERR, "STDERR"},
-         {logType::EXIT, "EXIT"}}
+/** @brief The names of the LogType values, e.g. as a recorded log's column "severity" holds them */
+constexpr auto gem_enum_names(LogType) {
+    return std::to_array<std::pair<LogType, std::string_view>>(
+        {{LogType::ERROR_REPORT, "ERROR_REPORT"},
+         {LogType::TERMINATION, "TERMINATION"},
+         {LogType::WARNING, "WARNING"},
+         {LogType::LOGGING, "LOGGING"},
+         {LogType::FILE, "FILE"},
+         {LogType::STDOUT, "STDOUT"},
+         {LogType::STDERR, "STDERR"},
+         {LogType::EXIT, "EXIT"}}
     );
 }
 
@@ -341,10 +340,9 @@ constexpr bool VAR_IS_SECONDARY = false;
  * The serialization modes. The two GArchive (Weft) codecs are the only modes; configuration files
  * carry their numeric values 3 and 4, and the values 0-2 are not valid modes.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class serializationMode : Gem::Common::ENUMBASETYPE {
-    GEM_BINARY = 3, ///< GArchive flat little-endian binary codec (the networked-wire default)
-    GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
+enum class SerializationMode : Gem::Common::ENUMBASETYPE {
+    BINARY = 3, ///< GArchive flat little-endian binary codec (the networked-wire default)
+    JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
 };
 
 /**
@@ -352,9 +350,9 @@ enum class serializationMode : Gem::Common::ENUMBASETYPE {
  * names no mode fails the stream, so that an option or a configuration that names one is refused
  * where it is read
  */
-constexpr auto gem_enum_names(serializationMode) {
-    return std::to_array<std::pair<serializationMode, std::string_view>>(
-        {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
+constexpr auto gem_enum_names(SerializationMode) {
+    return std::to_array<std::pair<SerializationMode, std::string_view>>(
+        {{SerializationMode::BINARY, "BINARY"}, {SerializationMode::JSON, "JSON"}}
     );
 }
 
@@ -369,8 +367,7 @@ constexpr bool CE_WITH_MESSAGES = true;
 /**
  * Needed to express expectations in testing framework.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class expectation : Gem::Common::ENUMBASETYPE {
+enum class Expectation : Gem::Common::ENUMBASETYPE {
     EQUALITY = 0 // bitwise equality of all checked components
         ,
     FP_SIMILARITY = 1 // equality for non-floating point components, similarity for floating point
@@ -379,11 +376,11 @@ enum class expectation : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the expectations, as the expectation checks report them */
-constexpr auto gem_enum_names(expectation) {
-    return std::to_array<std::pair<expectation, std::string_view>>(
-        {{expectation::EQUALITY, "EQUALITY"},
-         {expectation::FP_SIMILARITY, "FP_SIMILARITY"},
-         {expectation::INEQUALITY, "INEQUALITY"}}
+constexpr auto gem_enum_names(Expectation) {
+    return std::to_array<std::pair<Expectation, std::string_view>>(
+        {{Expectation::EQUALITY, "EQUALITY"},
+         {Expectation::FP_SIMILARITY, "FP_SIMILARITY"},
+         {Expectation::INEQUALITY, "INEQUALITY"}}
     );
 }
 

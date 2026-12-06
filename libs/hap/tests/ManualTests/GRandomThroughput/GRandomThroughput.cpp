@@ -60,7 +60,7 @@
  * @tparam S The random source the proxy draws from
  * @return The achieved throughput in double random numbers per second
  */
-template <Gem::Hap::randomSource S>
+template <Gem::Hap::RandomSource S>
 double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double lo, double hi) {
     Gem::Hap::GRandomT<S> gr;
     std::vector<double> payload(package_size);
@@ -82,7 +82,7 @@ double runMeasurement(std::uint32_t package_size, std::uint32_t n_cycles, double
     return static_cast<double>(n_cycles * package_size) / duration.count();
 }
 
-// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which randomSource to benchmark via run_measurement()
+// NOLINTNEXTLINE(readability-function-size) -- main() of a manual test: CLI parsing, then a switch selecting which RandomSource to benchmark via run_measurement()
 int main(int argc, char **argv) {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::uint16_t n_producer_threads = 4;
@@ -165,7 +165,7 @@ int main(int argc, char **argv) {
     // thing that differs between sources; see run_measurement()).
     double throughput = 0.;
     if(source == "queue") {
-        throughput = runMeasurement<Gem::Hap::randomSource::QUEUE>(
+        throughput = runMeasurement<Gem::Hap::RandomSource::QUEUE>(
             package_size,
             n_cycles,
             lower_boundary,
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
         );
     }
     else if(source == "local") {
-        throughput = runMeasurement<Gem::Hap::randomSource::LOCAL>(
+        throughput = runMeasurement<Gem::Hap::RandomSource::LOCAL>(
             package_size,
             n_cycles,
             lower_boundary,
@@ -181,7 +181,7 @@ int main(int argc, char **argv) {
         );
     }
     else if(source == "staged") {
-        throughput = runMeasurement<Gem::Hap::randomSource::STAGED>(
+        throughput = runMeasurement<Gem::Hap::RandomSource::STAGED>(
             package_size,
             n_cycles,
             lower_boundary,
@@ -189,7 +189,7 @@ int main(int argc, char **argv) {
         );
     }
     else if(source == "quarantine") {
-        throughput = runMeasurement<Gem::Hap::randomSource::QUARANTINE>(
+        throughput = runMeasurement<Gem::Hap::RandomSource::QUARANTINE>(
             package_size,
             n_cycles,
             lower_boundary,

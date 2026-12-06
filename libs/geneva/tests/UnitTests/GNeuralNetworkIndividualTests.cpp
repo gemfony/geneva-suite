@@ -101,7 +101,7 @@ TEST_CASE(
     const auto series = Individuals::Testing::seriesOf(ind.outputPlot());
 
     REQUIRE(series.size() == 1);
-    CHECK(series[0].header.contains("plotkind=graph_3d"));
+    CHECK(series[0].header.contains("plotkind=GRAPH_3D"));
     CHECK(series[0].header.contains("colour_map"));
 
     constexpr std::size_t N = GNeuralNetworkIndividual::OUTPUT_PLOT_POINTS_PER_AXIS;
@@ -152,7 +152,7 @@ TEST_CASE(
 
     ind.writeVisualizationFile(
         (dir / "visualization.py").string(),
-        Gem::Dietrich::plotBackend::MATPLOTLIB
+        Gem::Dietrich::PlotBackend::MATPLOTLIB
     );
     CHECK(text_of(dir / "visualization.py").contains("matplotlib"));
 

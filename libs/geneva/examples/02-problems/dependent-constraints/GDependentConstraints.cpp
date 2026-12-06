@@ -106,9 +106,9 @@ int main(int argc, char **argv) {
              // config file (config/GFunctionIndividual.json: "parameter_type": "BOUNDED_PER_PARAMETER") rather
              // than through a factory setter -- the generic GIndividualFactoryT re-applies its config file on
              // every produced object, so a programmatic setter would not stick. The same file chooses how
-             // invalid individuals are evaluated: this example ships "eval_policy": "USESIGMOID"
+             // invalid individuals are evaluated: this example ships "eval_policy": "SIGMOID"
              // (config/config-overrides.json in its source directory); with the default,
-             // USESIMPLEEVALUATION, the constraints would not influence the search.
+             // SIMPLE, the constraints would not influence the search.
 
              //---------------------------------------------------------------------------
              // Register a progress plotter with the global optimization algorithm factory
@@ -142,7 +142,7 @@ int main(int argc, char **argv) {
                  // Give the constraints to the individual. Constraints are C++ objects (classes
                  // derived from Genome::GConstraint), the general, type-safe way to formulate
                  // arbitrary dependent constraints. Several are combined by the individual's setting
-                 // constraint_combiner_policy (config/GFunctionIndividual.json; MULTIPLYINVALID by
+                 // constraint_combiner_policy (config/GFunctionIndividual.json; MULTIPLY_INVALID by
                  // default: the product of the levels of the violated ones).
                  p->addConstraint(doublesum_constraint);
                  p->addConstraint(sphere_constraint);
@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
              // in the GFunctionIndividual code.
              std::cout << "Best result found:" << '\n' << p << '\n';
 
-             // The evaluation policy of this example's configuration (USESIGMOID) makes an invalid
+             // The evaluation policy of this example's configuration (SIGMOID) makes an invalid
              // individual worse than every valid one, so the best one found fulfils the constraints.
              if(not p->isValid()) {
                  std::cerr << "The best result found violates the constraints\n";

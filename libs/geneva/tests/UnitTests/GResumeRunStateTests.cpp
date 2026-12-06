@@ -139,7 +139,7 @@ boost::json::value const *findMember(boost::json::value const &doc, std::string 
  */
 template <typename oa_type>
 std::string member(oa_type const &alg, std::string const &key) {
-    auto const doc = boost::json::parse(alg.toString(Gem::Common::serializationMode::GEM_JSON));
+    auto const doc = boost::json::parse(alg.toString(Gem::Common::SerializationMode::JSON));
     auto const *found = findMember(doc, key);
     REQUIRE(found != nullptr);
     return boost::json::serialize(*found);
@@ -272,8 +272,8 @@ oa_type resumedSetupOf(
  */
 template <typename oa_type>
 void checkRoundTrips(oa_type const &alg) {
-    using Gem::Common::serializationMode;
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    using Gem::Common::SerializationMode;
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         oa_type restored;
         REQUIRE_NOTHROW(restored.fromString(alg.toString(mode), mode));
         Gem::Common::Testing::GEqualityPrinter const gep(
@@ -535,7 +535,7 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithm run;
     run.settings().population_size = 8;
     run.settings().n_parents = 2;
-    run.settings().step_control = OA::stepControl::CSA;
+    run.settings().step_control = OA::StepControl::CSA;
     configure(run);
     auto const cp = runToCheckpoint(run);
     REQUIRE(numbers(run, "p_sigma_") != std::vector<double>{0.}); // the controller has moved
@@ -550,7 +550,7 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithm brand_new;
     brand_new.settings().population_size = 8;
     brand_new.settings().n_parents = 2;
-    brand_new.settings().step_control = OA::stepControl::CSA;
+    brand_new.settings().step_control = OA::StepControl::CSA;
     brand_new.push_back(lineFit().clone());
     auto const started = newSetupOf(run, configure);
     CHECK(numbers(started, "p_sigma_") == std::vector<double>{0.});

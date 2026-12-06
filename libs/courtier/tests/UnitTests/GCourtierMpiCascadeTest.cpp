@@ -90,7 +90,7 @@
 namespace Courtier = Gem::Courtier;
 namespace CallWatch = Gem::Tests::CallWatch;
 using Courtier::GMPICascadeLayout;
-using Courtier::processRole;
+using Courtier::ProcessRole;
 
 namespace {
 
@@ -202,12 +202,12 @@ Courtier::GMPICascadeConfig configOf(std::uint16_t group_size, GMPICascadeLayout
  * @brief The role a base rank has @param base_rank The rank in the base communicator
  * @param layout The layout @param g The group size @return The role
  */
-processRole expectedRole(int base_rank, GMPICascadeLayout layout, int g) {
+ProcessRole expectedRole(int base_rank, GMPICascadeLayout layout, int g) {
     const int first = layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS ? 1 : 0;
     if(base_rank < first) {
-        return processRole::SUBMITTER;
+        return ProcessRole::SUBMITTER;
     }
-    return (base_rank - first) % g == 0 ? processRole::CLIENT : processRole::BYSTANDER;
+    return (base_rank - first) % g == 0 ? ProcessRole::CLIENT : ProcessRole::BYSTANDER;
 }
 
 /**
@@ -576,7 +576,7 @@ void runGroups(
     bool serve_twice = false
 ) {
     switch(cascade.role()) {
-    case processRole::BYSTANDER: {
+    case ProcessRole::BYSTANDER: {
         report.check(cascade.serve(member) == 0, "serve() did not return 0");
         if(serve_twice) {
             const auto start = std::chrono::steady_clock::now();
@@ -592,8 +592,8 @@ void runGroups(
         );
         std::println("member {} served {} rounds", report.rank(), member.rounds());
     } break;
-    case processRole::CLIENT: {
-        cascade.requireRole(processRole::CLIENT);
+    case ProcessRole::CLIENT: {
+        cascade.requireRole(ProcessRole::CLIENT);
         int led = 0;
         for(int r = 0; r < rounds; ++r) {
             const bool right =
@@ -604,8 +604,8 @@ void runGroups(
         cascade.release();
         std::println("lead led {} rounds", led);
     } break;
-    case processRole::SUBMITTER:
-        cascade.requireRole(processRole::SUBMITTER);
+    case ProcessRole::SUBMITTER:
+        cascade.requireRole(ProcessRole::SUBMITTER);
         break;
     }
     std::ignore = std::fflush(stdout);
@@ -625,7 +625,7 @@ void checkLayout(
     int g,
     bool roles_as_environment
 ) {
-    const processRole expected = expectedRole(base_rank, layout, g);
+    const ProcessRole expected = expectedRole(base_rank, layout, g);
     if(cascade.role() != expected) {
         report.fail(
             "world rank {} (base rank {}) has role {}, expected {}",
@@ -635,7 +635,7 @@ void checkLayout(
             Gem::Common::enumName(expected)
         );
     }
-    const processRole environment = Courtier::mpiProcessRole();
+    const ProcessRole environment = Courtier::mpiProcessRole();
     if(roles_as_environment && environment != cascade.role()) {
         report.fail(
             "role() is {}, mpiProcessRole() {}",
@@ -643,7 +643,7 @@ void checkLayout(
             Gem::Common::enumName(environment)
         );
     }
-    if(not roles_as_environment && environment != processRole::BYSTANDER) {
+    if(not roles_as_environment && environment != ProcessRole::BYSTANDER) {
         report.fail("mpiProcessRole() is {}, not BYSTANDER", Gem::Common::enumName(environment));
     }
     const int group_size = expectedGroupSize(base_rank, base_size, layout, g);
@@ -664,7 +664,7 @@ void checkLayout(
         );
         const bool is_lead = rankIn(cascade.group()) == 0;
         report.check(
-            is_lead == (cascade.role() == processRole::CLIENT),
+            is_lead == (cascade.role() == ProcessRole::CLIENT),
             "the lead is not rank 0 of its group"
         );
     }
@@ -686,7 +686,7 @@ void checkWrongRoleCalls(Report &report, Courtier::GMPICascade &cascade) {
     SquareMember unused(report);
     const auto half = [](MPI_Comm) { return 0; };
     switch(cascade.role()) {
-    case processRole::SUBMITTER:
+    case ProcessRole::SUBMITTER:
         report.expectThrow("round() on the submitter", "is called on a lead", [&] {
             std::ignore = cascade.round(half);
         });
@@ -694,12 +694,12 @@ void checkWrongRoleCalls(Report &report, Courtier::GMPICascade &cascade) {
             std::ignore = cascade.serve(unused);
         });
         break;
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         report.expectThrow("round() on a member", "is called on a lead", [&] {
             std::ignore = cascade.round(half);
         });
         break;
-    case processRole::CLIENT:
+    case ProcessRole::CLIENT:
         report.expectThrow("serve() on a lead", "is called on a member", [&] {
             std::ignore = cascade.serve(unused);
         });
@@ -764,7 +764,7 @@ int oneScenario(Report &report, GMPICascadeLayout layout) {
     SquareMember member(report);
     Courtier::GMPICascade cascade([layout] { return configOf(1, layout); });
     runGroups(report, cascade, member, ROUNDS);
-    const std::size_t expected = cascade.role() == processRole::CLIENT ? ROUNDS + 2 : 1;
+    const std::size_t expected = cascade.role() == ProcessRole::CLIENT ? ROUNDS + 2 : 1;
     report.check(
         CallWatch::watchedIbcasts() == expected,
         std::format("{} MPI_Ibcast calls, expected {}", CallWatch::watchedIbcasts(), expected)
@@ -814,7 +814,7 @@ int lifecycleScenario(Report &report) {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
     switch(cascade.role()) {
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         std::ignore = cascade.serve(member);
         report.check(
             member.setUps() == 1 && member.tearDowns() == 1,
@@ -826,8 +826,8 @@ int lifecycleScenario(Report &report) {
         );
         std::println("member {} served {} rounds", report.rank(), member.rounds());
         break;
-    case processRole::CLIENT: {
-        cascade.requireRole(processRole::CLIENT);
+    case ProcessRole::CLIENT: {
+        cascade.requireRole(ProcessRole::CLIENT);
         cascade.lead(lifecycle);
         report.check(lifecycle.setUps() == 1, "lead() did not set the lead up");
         for(int r = 0; r < ROUNDS; ++r) {
@@ -844,8 +844,8 @@ int lifecycleScenario(Report &report) {
         report.check(lifecycle.tearDowns() == 1, "release() did not tear the lead down");
         std::println("lead led {} rounds", ROUNDS);
     } break;
-    case processRole::SUBMITTER:
-        cascade.requireRole(processRole::SUBMITTER);
+    case ProcessRole::SUBMITTER:
+        cascade.requireRole(ProcessRole::SUBMITTER);
         break;
     }
     return report.failures();
@@ -857,7 +857,7 @@ int memberNeverServesScenario(Report &report) {
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
-    if(cascade.role() == processRole::BYSTANDER && rankIn(cascade.group()) == 1) {
+    if(cascade.role() == ProcessRole::BYSTANDER && rankIn(cascade.group()) == 1) {
         std::println("member {} leaves without serve()", report.rank());
         std::ignore = std::fflush(stdout);
         return report.failures(); // the cascade's destructor ends the job
@@ -938,11 +938,11 @@ int twoThreadsScenario(Report &report) {
     constexpr int PER_THREAD = 25;
     SquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() != processRole::CLIENT) {
+    if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 2 * PER_THREAD);
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     std::atomic<int> led{0};
     {
         Gem::Common::Concurrency::GThreadGroup threads;
@@ -972,11 +972,11 @@ int releaseDuringRoundScenario(Report &report) {
         }
     });
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() != processRole::CLIENT) {
+    if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 1);
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     cascade.lead(lifecycle);
     auto entered = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     std::atomic<bool> right{false};
@@ -1029,7 +1029,7 @@ int refreshScenario(Report &report, int argc, char *const *argv) {
     int initialized = 0;
     MPI_Initialized(&initialized);
     report.check(initialized == 0, "MPI is initialized");
-    report.check(cascade.role() == processRole::SUBMITTER, "the role is not SUBMITTER");
+    report.check(cascade.role() == ProcessRole::SUBMITTER, "the role is not SUBMITTER");
     report.check(cascade.group() == MPI_COMM_NULL, "there is a group");
     SquareMember member(report);
     LeadLifecycle lifecycle(false);
@@ -1065,21 +1065,21 @@ int requireRoleScenario(Report &report, GMPICascadeLayout layout) {
     const bool a = layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS;
     const std::string_view layout_name = a ? "SUBMITTER_AND_GROUPS" : "GROUPS_ONLY";
     const std::string_view remedy = a ? "--consumer mpi" : "--client";
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         report.expectThrow("requireRole() on a member", "serve()", [&] {
-            cascade.requireRole(processRole::BYSTANDER);
+            cascade.requireRole(ProcessRole::BYSTANDER);
         });
     }
     else {
-        for(const processRole wrong :
-            {processRole::SUBMITTER, processRole::CLIENT, processRole::BYSTANDER}) {
+        for(const ProcessRole wrong :
+            {ProcessRole::SUBMITTER, ProcessRole::CLIENT, ProcessRole::BYSTANDER}) {
             if(wrong == cascade.role()) {
                 continue;
             }
             const std::string what = std::format(
                 "requireRole({}) on {}",
                 Gem::Common::enumName(wrong),
-                cascade.role() == processRole::CLIENT ? "a lead" : "the submitter"
+                cascade.role() == ProcessRole::CLIENT ? "a lead" : "the submitter"
             );
             report.expectThrow(what, layout_name, [&] { cascade.requireRole(wrong); });
             report.expectThrow(what, remedy, [&] { cascade.requireRole(wrong); });
@@ -1093,8 +1093,8 @@ int requireRoleScenario(Report &report, GMPICascadeLayout layout) {
 int idleMemberScenario(Report &report) {
     SquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() == processRole::CLIENT) {
-        cascade.requireRole(processRole::CLIENT);
+    if(cascade.role() == ProcessRole::CLIENT) {
+        cascade.requireRole(ProcessRole::CLIENT);
         std::this_thread::sleep_for(std::chrono::seconds(2));
         cascade.release();
         std::println("lead led 0 rounds");
@@ -1195,7 +1195,7 @@ int roleNotConfirmedScenario(Report &report, bool by_lead) {
     SquareMember member(report, by_lead);
     LeadLifecycle lifecycle(by_lead);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         report.check(cascade.serve(member) == 0, "serve() did not return 0");
         std::println("member {} served {} rounds", report.rank(), member.rounds());
         return report.failures();
@@ -1268,7 +1268,7 @@ int failureScenario(Report &report, Injected injected) {
         }
     });
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
         report.fail(
             "member {} came back from serve() after {} rounds",
@@ -1277,7 +1277,7 @@ int failureScenario(Report &report, Injected injected) {
         );
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     cascade.lead(lifecycle);
     for(int r = 0; r < ROUNDS; ++r) {
         std::ignore = cascade.round([&](MPI_Comm group) {
@@ -1324,11 +1324,11 @@ int leadOrderScenario(Report &report, bool twice) {
     SquareMember member(report);
     LeadLifecycle lifecycle(false);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() != processRole::CLIENT) {
+    if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 1);
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     if(twice) {
         cascade.lead(lifecycle);
         report.expectThrow("a second lead()", "a group is set up once", [&] {
@@ -1367,11 +1367,11 @@ int leadOrderScenario(Report &report, bool twice) {
 int insideRoundScenario(Report &report, bool release) {
     SquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() != processRole::CLIENT) {
+    if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 1);
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     std::ignore = cascade.round([&](MPI_Comm group) {
         if(release) {
             cascade.release();
@@ -1430,7 +1430,7 @@ int submitterNeverConfirmsScenario(Report &report) {
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
-    if(cascade.role() == processRole::SUBMITTER) {
+    if(cascade.role() == ProcessRole::SUBMITTER) {
         std::println("the submitter leaves without confirming its role");
         std::ignore = std::fflush(stdout);
         return report.failures(); // the cascade's destructor ends the job
@@ -1483,7 +1483,7 @@ int insideCallbackScenario(Report &report, Reentry reentry) {
     );
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     cascade_of_hooks = &cascade;
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         if(reentry == Reentry::SERVE_IN_SERVE_ROUND) {
             member.hook = [&] { std::ignore = cascade.serve(member); };
         }
@@ -1491,7 +1491,7 @@ int insideCallbackScenario(Report &report, Reentry reentry) {
         std::println("member {} came back from serve()", report.rank());
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     cascade.lead(lifecycle);
     std::ignore = cascade.round(NOTHING);
     cascade.release();
@@ -1540,7 +1540,7 @@ int callableAsksRoleScenario(Report &report) {
 int neverUsedScenario(Report &report) {
     SquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() != processRole::CLIENT) {
+    if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 0);
         return report.failures();
     }
@@ -1606,7 +1606,7 @@ WebsocketRun runOverWebsocket(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = Gem::Common::serializationMode::GEM_BINARY,
+        .serializationMode = Gem::Common::SerializationMode::BINARY,
         .nThreads = 2,
         .clientPrefetchDepth = 2,
         .clientParallelEvaluations = 2,
@@ -1673,7 +1673,7 @@ int websocketScenario(Report &report, bool confirm) {
     constexpr std::size_t ITEMS = 30;
     ProbingMember member;
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
         if(not confirm) {
             std::println("member {} served {} rounds", report.rank(), member.rounds());
@@ -1687,7 +1687,7 @@ int websocketScenario(Report &report, bool confirm) {
         return report.failures();
     }
     if(confirm) {
-        cascade.requireRole(processRole::CLIENT);
+        cascade.requireRole(ProcessRole::CLIENT);
     }
     const std::int64_t size = sizeOf(cascade.group());
     const std::int64_t factor = size * (size + 1) / 2; // every process adds its share
@@ -1839,12 +1839,12 @@ int mpiConsumerScenario(Report &report, bool confirm) {
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
         std::println("member {} served {} rounds", report.rank(), member.rounds());
         return report.failures();
     }
-    if(cascade.role() == processRole::SUBMITTER) {
+    if(cascade.role() == ProcessRole::SUBMITTER) {
         cascade.requireRole(Courtier::mpiProcessRole());
         submitOverMpi(ITEMS, report);
         return report.failures();
@@ -1892,13 +1892,13 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
         Courtier::GMPICascade cascade([] {
             return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
         });
-        if(cascade.role() == processRole::BYSTANDER) {
+        if(cascade.role() == ProcessRole::BYSTANDER) {
             std::ignore = cascade.serve(member);
             std::println("member {} served {} rounds", report.rank(), member.rounds());
             return report.failures();
         }
         cascade.requireRole(Courtier::mpiProcessRole());
-        if(cascade.role() == processRole::SUBMITTER) {
+        if(cascade.role() == ProcessRole::SUBMITTER) {
             if(consumer_first) {
                 // Declared after the cascade: it goes before the cascade frees its communicators.
                 // It is built only to exist when the failure is thrown, and is never read.
@@ -2011,20 +2011,20 @@ int submitterAbortsScenario(Report &report, bool twice) {
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
-    if(cascade.role() != processRole::SUBMITTER) {
+    if(cascade.role() != ProcessRole::SUBMITTER) {
         report.expectThrow(
             "abortJob() on a lead or a member",
             "abortJob() is called on the submitter",
             [&] { cascade.abortJob(ABORTCODE, "refused here"); }
         );
     }
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
         std::println("member {} served {} rounds", report.rank(), member.rounds());
         return report.failures();
     }
     cascade.requireRole(Courtier::mpiProcessRole());
-    if(cascade.role() == processRole::SUBMITTER) {
+    if(cascade.role() == ProcessRole::SUBMITTER) {
         try {
             throw InjectedFailure("injected failure of the submitter before its consumer");
         }
@@ -2069,7 +2069,7 @@ int emptyRoundScenario(Report &report) {
     constexpr std::size_t ROUNDS = 1'000;
     EmptyMember member;
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
         report.check(
             member.rounds() == static_cast<int>(ROUNDS),
@@ -2078,7 +2078,7 @@ int emptyRoundScenario(Report &report) {
         std::println("member {} served {} rounds", report.rank(), member.rounds());
         return report.failures();
     }
-    cascade.requireRole(processRole::CLIENT);
+    cascade.requireRole(ProcessRole::CLIENT);
     std::vector<double> times;
     times.reserve(ROUNDS);
     for(std::size_t r = 0; r < ROUNDS; ++r) {

@@ -74,7 +74,7 @@ struct GMqttConsumerConfig {
     std::string topic = GMQTTDEFAULTTOPIC;
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of work items on the wire
-    Gem::Common::serializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
+    Gem::Common::SerializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
     /**
      * Server: the number of threads the sessions run on (they encode and decode the messages); 0:
      * as many as the hardware threads assigned to the process. The transport moves the bytes on one

@@ -168,12 +168,12 @@ public:
 	  * @brief Runs the client: init -> main loop -> finally, wrapping each stage with exception handling.
 	  */
     void run() {
-        run_state r = run_state::INIT;
+        RunState r = RunState::INIT;
 
         //------------------------------------------------------------------------
         // init section
         try {
-            r = run_state::INIT;
+            r = RunState::INIT;
 
             if(not this->init()) { // Initialize the client
                 throw Gem::Common::GException(
@@ -181,10 +181,10 @@ public:
                 );
             }
 
-            r = run_state::RUN;
+            r = RunState::RUN;
             run_(); // The main loop
 
-            r = run_state::FINALLY;
+            r = RunState::FINALLY;
             if(not this->finally()) {
                 throw Gem::Common::GException(
                     Gem::Common::g_error_streamer() << "Finalization failed." << '\n'
@@ -194,7 +194,7 @@ public:
         catch(...) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
-                << "In the state run_state::" << Gem::Common::enumName(r) << ":" << '\n'
+                << "In the state RunState::" << Gem::Common::enumName(r) << ":" << '\n'
                 << Gem::Common::describeException(std::current_exception()) << '\n'
             );
         }
@@ -216,7 +216,7 @@ public:
 	  *
 	  * Without a processor (the default, and after passing an empty one) the client calls the
 	  * item's process(). With one, it calls the processor for every item that is due
-	  * (processingStatus::DO_PROCESS); an item that is not due and a frame without an item
+	  * (ProcessingStatus::DO_PROCESS); an item that is not due and a frame without an item
 	  * never reach it. The processor must leave the item processed or flagged, as process()
 	  * does. If it throws, the item is returned flagged and the client keeps running.
 	  *

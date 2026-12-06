@@ -79,13 +79,13 @@ struct SerBase : Gem::Common::gemfony_common_interface_indicator {
     }
 
     void
-    compare(const SerBase &cp, Gem::Common::expectation e, [[maybe_unused]] double limit) const {
-        if((e == Gem::Common::expectation::EQUALITY ||
-            e == Gem::Common::expectation::FP_SIMILARITY) &&
+    compare(const SerBase &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
+        if((e == Gem::Common::Expectation::EQUALITY ||
+            e == Gem::Common::Expectation::FP_SIMILARITY) &&
            v != cp.v) {
             throw Gem::Common::g_expectation_violation("SerBase: values differ");
         }
-        if(e == Gem::Common::expectation::INEQUALITY && v == cp.v) {
+        if(e == Gem::Common::Expectation::INEQUALITY && v == cp.v) {
             throw Gem::Common::g_expectation_violation("SerBase: values equal");
         }
     }
@@ -145,14 +145,14 @@ struct TestBase : Gem::Common::gemfony_common_interface_indicator {
 
     // Required by Gem::Common::compare_t for shared_ptr containers
     void
-    compare(const TestBase &cp, Gem::Common::expectation e, [[maybe_unused]] double limit) const {
-        if(e == Gem::Common::expectation::EQUALITY ||
-           e == Gem::Common::expectation::FP_SIMILARITY) {
+    compare(const TestBase &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
+        if(e == Gem::Common::Expectation::EQUALITY ||
+           e == Gem::Common::Expectation::FP_SIMILARITY) {
             if(val != cp.val) {
                 throw Gem::Common::g_expectation_violation("TestBase::compare: values differ");
             }
         }
-        else if((e == Gem::Common::expectation::INEQUALITY) && (val == cp.val)) {
+        else if((e == Gem::Common::Expectation::INEQUALITY) && (val == cp.val)) {
             throw Gem::Common::g_expectation_violation("TestBase::compare: values are equal");
         }
     }
@@ -564,7 +564,7 @@ TEST_CASE(
         a.assign({1, 2, 3});
         ConcreteValueVec b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
@@ -572,7 +572,7 @@ TEST_CASE(
         a.assign({1, 2});
         ConcreteValueVec b;
         b.assign({3, 4});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
@@ -580,7 +580,7 @@ TEST_CASE(
         a.assign({1, 2});
         ConcreteValueVec b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("getDataCopy") {
@@ -728,7 +728,7 @@ TEST_CASE(
         a.assign({1, 2, 3});
         ConcreteValueDeque b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
@@ -736,7 +736,7 @@ TEST_CASE(
         a.assign({1, 2});
         ConcreteValueDeque b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("crossOver — invalid position throws") {
@@ -1173,7 +1173,7 @@ TEST_CASE(
         ConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         ConcretePtrVec const b(a); // deep copy
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("getDataCopy — independent clones") {
@@ -1410,7 +1410,7 @@ TEST_CASE(
         a.assign({1, 2, 3});
         ConcreteValueList b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
@@ -1418,7 +1418,7 @@ TEST_CASE(
         a.assign({1, 2, 3});
         ConcreteValueList b;
         b.assign({4, 5, 6});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
@@ -1426,7 +1426,7 @@ TEST_CASE(
         a.assign({1, 2});
         ConcreteValueList b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("copy construction — independent storage") {
@@ -1586,7 +1586,7 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     SECTION("const compare_base — double instantiation") {
         const ConcreteValueVecDouble a(3, 1.5);
         const ConcreteValueVecDouble b(3, 1.5);
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("HasFrontInsertion is true for std::list") {

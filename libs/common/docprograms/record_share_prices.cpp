@@ -52,7 +52,7 @@ int main() {
     auto quotes = recorder().stream<std::string, double, std::uint64_t>(
         "quotes",
         {"symbol", "price", "volume"},
-        withTime::wall
+        WithTime::WALL
     );
     //! [arch-common:record-declare]
 

@@ -94,15 +94,15 @@ struct BenchObj : Gem::Common::gemfony_common_interface_indicator {
     }
 
     // Required by Gem::Common::compare_base when SharedPtrStorage is used
-    void compare(const BenchObj &cp, Gem::Common::expectation e, double limit) const {
+    void compare(const BenchObj &cp, Gem::Common::Expectation e, double limit) const {
         using namespace Gem::Common;
-        if(e == expectation::EQUALITY || e == expectation::FP_SIMILARITY) {
+        if(e == Expectation::EQUALITY || e == Expectation::FP_SIMILARITY) {
             double const diff = (data > cp.data) ? (data - cp.data) : (cp.data - data);
             if(diff > limit) {
                 throw g_expectation_violation("BenchObj::compare: values differ");
             }
         }
-        else if(e == expectation::INEQUALITY) {
+        else if(e == Expectation::INEQUALITY) {
             double const diff = (data > cp.data) ? (data - cp.data) : (cp.data - data);
             if(diff <= limit) {
                 throw g_expectation_violation("BenchObj::compare: values are equal");

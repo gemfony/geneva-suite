@@ -180,7 +180,7 @@ mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base) {
  * @brief The role of this process, without keeping the environment.
  * @return The role on courtier's communicator
  */
-processRole mpiProcessRole() {
+ProcessRole mpiProcessRole() {
     refuseWhileBuilding("mpiProcessRole()");
     const std::scoped_lock lock(environment_mutex);
     return obtainLocked(worldCommunicator)->role();

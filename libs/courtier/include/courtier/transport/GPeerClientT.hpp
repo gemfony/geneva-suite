@@ -71,8 +71,8 @@ namespace Gem::Courtier::Consumers {
 /** @brief How a GPeerClientT is set up. */
 struct GPeerClientOptions {
     std::string name = "GPeerClientT<processable_type>"; ///< Who this client is, for its log lines
-    Gem::Common::serializationMode mode =
-        Gem::Common::serializationMode::GEM_BINARY; ///< The wire format
+    Gem::Common::SerializationMode mode =
+        Gem::Common::SerializationMode::BINARY; ///< The wire format
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /**
      * n: how many work items the client holds at once -- the one(s) being evaluated and those
@@ -927,7 +927,7 @@ private:
     Gem::Common::Concurrency::GThreadPoolAsio compute_pool_{
         "client:compute",
         static_cast<unsigned int>(this->poolThreads_()),
-        Gem::Common::Concurrency::ThreadElasticity::Fixed
+        Gem::Common::Concurrency::ThreadElasticity::FIXED
     };
     /// Decodes the server's messages one at a time, in order, on the compute pool
     boost::asio::strand<Gem::Common::Concurrency::GThreadPoolAsio::executor_type> decode_strand_{

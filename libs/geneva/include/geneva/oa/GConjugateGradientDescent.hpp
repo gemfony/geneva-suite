@@ -62,9 +62,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * conjugate gradient (CG) variants differ in their choice of beta; LBFGS builds its quasi-Newton
  * direction with the two-loop recursion over the last m (s,y) pairs.
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 //! [algo-gd-gradient-method-enum]
-enum class gradientMethod : std::uint8_t {
+enum class GradientMethod : std::uint8_t {
     CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts (the default)
     STEEPEST_DESCENT = 1,  ///< Plain steepest descent (beta == 0)
     CONJUGATE_FR = 2,      ///< Fletcher-Reeves (beta = g.g / g_prev.g_prev)
@@ -73,19 +72,18 @@ enum class gradientMethod : std::uint8_t {
     LBFGS = 5              ///< Limited-memory BFGS quasi-Newton (last m (s,y) pairs)
 };
 //! [algo-gd-gradient-method-enum]
-// NOLINTEND(readability-identifier-naming)
 
 /**
  * @brief The names of the search-direction rules, as a configuration file holds them
  */
-constexpr auto gem_enum_names(gradientMethod) {
-    return std::to_array<std::pair<gradientMethod, std::string_view>>(
-        {{gradientMethod::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
-         {gradientMethod::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
-         {gradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
-         {gradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
-         {gradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
-         {gradientMethod::LBFGS, "LBFGS"}}
+constexpr auto gem_enum_names(GradientMethod) {
+    return std::to_array<std::pair<GradientMethod, std::string_view>>(
+        {{GradientMethod::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
+         {GradientMethod::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
+         {GradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
+         {GradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
+         {GradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
+         {GradientMethod::LBFGS, "LBFGS"}}
     );
 }
 
@@ -93,8 +91,7 @@ constexpr auto gem_enum_names(gradientMethod) {
  * Selects whether (and how thoroughly) a MINUIT-style parameter-error estimate is computed at the
  * minimum once the descent has converged. Opt-in (off by default).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class errorEstimationMode : std::uint8_t {
+enum class ErrorEstimationMode : std::uint8_t {
     NONE = 0, ///< No error estimate (the default)
     DIAGONAL =
         1, ///< Cheap, always-affordable parameter-fixed (parabolic) errors from the Hessian diagonal
@@ -104,12 +101,12 @@ enum class errorEstimationMode : std::uint8_t {
 };
 
 /** @brief The names of the error-estimation modes, as a configuration file holds them */
-constexpr auto gem_enum_names(errorEstimationMode) {
-    return std::to_array<std::pair<errorEstimationMode, std::string_view>>(
-        {{errorEstimationMode::NONE, "NONE"},
-         {errorEstimationMode::DIAGONAL, "DIAGONAL"},
-         {errorEstimationMode::FULL, "FULL"},
-         {errorEstimationMode::MINOS, "MINOS"}}
+constexpr auto gem_enum_names(ErrorEstimationMode) {
+    return std::to_array<std::pair<ErrorEstimationMode, std::string_view>>(
+        {{ErrorEstimationMode::NONE, "NONE"},
+         {ErrorEstimationMode::DIAGONAL, "DIAGONAL"},
+         {ErrorEstimationMode::FULL, "FULL"},
+         {ErrorEstimationMode::MINOS, "MINOS"}}
     );
 }
 
@@ -139,12 +136,12 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
     double step_size = DEFAULTCGDSTEPSIZE;
     /// The search-direction rule (STEEPEST_DESCENT is what "gd" selects)
-    gradientMethod gradient_method = gradientMethod::CONJUGATE_PR_PLUS;
+    GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = DEFAULTCGDLBFGSMEMORY;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
     /// The parameter-error estimate at convergence
-    errorEstimationMode error_estimation = errorEstimationMode::NONE;
+    ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE;
     double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
@@ -302,7 +299,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
  * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
- * gradient is required. Optional post-run parameter-error estimates (errorEstimationMode: DIAGONAL /
+ * gradient is required. Optional post-run parameter-error estimates (ErrorEstimationMode: DIAGONAL /
  * FULL / MINOS) can be computed from the Hessian but do not influence the optimization itself.
  */
 class GConjugateGradientDescent // NOLINT(cppcoreguidelines-special-member-functions)

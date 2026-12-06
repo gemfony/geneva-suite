@@ -994,8 +994,8 @@ TEST_CASE(
             VAR_IS_ESSENTIAL,
             "a string"
         );
-        sortOrder order = sortOrder::HIGHERISBETTER;
-        gpb.registerFileParameter<sortOrder>("o", order, sortOrder::HIGHERISBETTER);
+        SortOrder order = SortOrder::HIGHER_IS_BETTER;
+        gpb.registerFileParameter<SortOrder>("o", order, SortOrder::HIGHER_IS_BETTER);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
 
@@ -1007,10 +1007,10 @@ TEST_CASE(
     CHECK(o.at("d").at("value").is_double()); // native number
     CHECK(o.at("b").at("value").is_bool());   // native bool, not "true"
     CHECK(o.at("b").at("value").as_bool());
-    CHECK(o.at("s").at("value").is_string());                      // strings stay strings
-    CHECK(o.at("o").at("value") == Json::value("HIGHERISBETTER")); // an enumeration: its name
-    CHECK(o.at("o").as_object().contains("names"));                // and the names it takes
-    CHECK_FALSE(o.at("i").as_object().contains("names"));          // a number has no names
+    CHECK(o.at("s").at("value").is_string());                        // strings stay strings
+    CHECK(o.at("o").at("value") == Json::value("HIGHER_IS_BETTER")); // an enumeration: its name
+    CHECK(o.at("o").as_object().contains("names"));                  // and the names it takes
+    CHECK_FALSE(o.at("i").as_object().contains("names"));            // a number has no names
 
     // The native form reads back; a number or a boolean in quotes is refused, naming the key and
     // what the value must be.
@@ -1589,16 +1589,16 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    Gem::Common::sortOrder order = Gem::Common::sortOrder::LOWERISBETTER;
+    Gem::Common::SortOrder order = Gem::Common::SortOrder::LOWER_IS_BETTER;
     OneToFour dims = OneToFour::ONE;
     std::uint32_t count = 0;
     std::vector<std::size_t> sizes;
     std::uint8_t small = 0;
     GParserBuilder gpb;
-    gpb.registerFileParameter<Gem::Common::sortOrder>(
+    gpb.registerFileParameter<Gem::Common::SortOrder>(
         "order",
         order,
-        Gem::Common::sortOrder::LOWERISBETTER
+        Gem::Common::SortOrder::LOWER_IS_BETTER
     );
     gpb.registerFileParameter<OneToFour>("dims", dims, OneToFour::ONE);
     gpb.registerFileParameter<std::uint32_t>("count", count, 1);
@@ -1611,8 +1611,8 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         load(R"({ "order": { "value": "HIGHER" } })"),
         ContainsSubstring(
-            R"("order" has the name "HIGHER", which is not one of the names LOWERISBETTER or )"
-            R"(HIGHERISBETTER)"
+            R"("order" has the name "HIGHER", which is not one of the names LOWER_IS_BETTER or )"
+            R"(HIGHER_IS_BETTER)"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "order": { "value": 1.5 } })"), ContainsSubstring(R"("order")"));
@@ -1634,12 +1634,12 @@ TEST_CASE(
         load(R"({ "small": { "value": 300 } })"),
         ContainsSubstring(R"("small" has the value "300", which is not an integer from 0 to 255)")
     );
-    CHECK(order == Gem::Common::sortOrder::LOWERISBETTER);
+    CHECK(order == Gem::Common::SortOrder::LOWER_IS_BETTER);
     CHECK(count == 1);
 
     load(R"({ "order": { "value": 1 }, "dims": { "value": 4 }, "count": { "value": 4294967295 },
               "sizes": { "value": [0, 3] }, "small": { "value": 255 } })");
-    CHECK(order == Gem::Common::sortOrder::HIGHERISBETTER);
+    CHECK(order == Gem::Common::SortOrder::HIGHER_IS_BETTER);
     CHECK(dims == OneToFour::FOUR);
     CHECK(count == 4294967295U);
     CHECK(sizes == std::vector<std::size_t>{0, 3});
@@ -1650,16 +1650,16 @@ TEST_CASE(
     "Gem::Common: a numeric enumeration reads only its own values from a stream",
     "[common][parser-builder]"
 ) {
-    Gem::Common::serializationMode mode = Gem::Common::serializationMode::GEM_JSON;
+    Gem::Common::SerializationMode mode = Gem::Common::SerializationMode::JSON;
     std::istringstream none("2");
     none >> mode;
     CHECK(none.fail());
-    CHECK(mode == Gem::Common::serializationMode::GEM_JSON);
+    CHECK(mode == Gem::Common::SerializationMode::JSON);
     std::istringstream binary("3");
     binary >> mode;
     CHECK_FALSE(binary.fail());
-    CHECK(mode == Gem::Common::serializationMode::GEM_BINARY);
-    CHECK(Gem::Common::numericEnumValueList<Gem::Common::logType>() == "0, 1, 2, 3, 4, 5, 6 or 7");
+    CHECK(mode == Gem::Common::SerializationMode::BINARY);
+    CHECK(Gem::Common::numericEnumValueList<Gem::Common::LogType>() == "0, 1, 2, 3, 4, 5, 6 or 7");
 }
 
 // ---------------------------------------------------------------------------
@@ -2321,43 +2321,43 @@ TEST_CASE(
     "GParserBuilder: an enumeration with names is written by name and read by name or number",
     "[common][parser-builder]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
     namespace Json = boost::json;
     auto const cfg = scratchPath("enum_names.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;
-        serializationMode mode = serializationMode::GEM_JSON;
-        gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+        SerializationMode mode = SerializationMode::JSON;
+        gpb.registerFileParameter<SerializationMode>("mode", mode, SerializationMode::JSON);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     const Json::value doc = Gem::Common::parseJsonFile(cfg);
-    CHECK(doc.at("mode").at("default") == Json::value("GEM_JSON"));
-    CHECK(doc.at("mode").at("value") == Json::value("GEM_JSON"));
+    CHECK(doc.at("mode").at("default") == Json::value("JSON"));
+    CHECK(doc.at("mode").at("value") == Json::value("JSON"));
     // Every name the entry takes is written beside it, for a reader of the file
-    CHECK(doc.at("mode").at("names") == Json::array{"GEM_BINARY", "GEM_JSON"});
+    CHECK(doc.at("mode").at("names") == Json::array{"BINARY", "JSON"});
     std::filesystem::remove(cfg);
 
-    serializationMode mode = serializationMode::GEM_JSON;
+    SerializationMode mode = SerializationMode::JSON;
     GParserBuilder gpb;
-    gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+    gpb.registerFileParameter<SerializationMode>("mode", mode, SerializationMode::JSON);
     auto const load = [&gpb](std::string const &text) { gpb.loadFromDocument(Json::parse(text)); };
 
-    load(R"({ "mode": { "value": "GEM_BINARY" } })");
-    CHECK(mode == serializationMode::GEM_BINARY);
+    load(R"({ "mode": { "value": "BINARY" } })");
+    CHECK(mode == SerializationMode::BINARY);
     load(R"({ "mode": { "value": 4 } })"); // a number without quotes: the numeric form
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 
     CHECK_THROWS_WITH(
-        load(R"({ "mode": { "value": "GEM_JSN" } })"),
+        load(R"({ "mode": { "value": "JSN" } })"),
         ContainsSubstring(
-            R"("mode" has the name "GEM_JSN", which is not one of the names GEM_BINARY or )"
-            R"(GEM_JSON; did you mean "GEM_JSON"?)"
+            R"("mode" has the name "JSN", which is not one of the names BINARY or )"
+            R"(JSON; did you mean "JSON"?)"
         )
     );
     CHECK_THROWS_WITH(
         load(R"({ "mode": { "value": "PICKLE" } })"),
-        ContainsSubstring("which is not one of the names GEM_BINARY or GEM_JSON") &&
+        ContainsSubstring("which is not one of the names BINARY or JSON") &&
             !ContainsSubstring("did you mean")
     );
     CHECK_THROWS_WITH( // a number in quotes is no name
@@ -2368,12 +2368,12 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         load(R"({ "mode": { "value": 2 } })"),
         ContainsSubstring(
-            R"("mode" has the value 2, which is not one of the names GEM_BINARY or GEM_JSON )"
+            R"("mode" has the value 2, which is not one of the names BINARY or JSON )"
             R"((or the number of one, without quotes))"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "mode": { "value": true } })"), ContainsSubstring(R"("mode")"));
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 }
 
 TEST_CASE(
@@ -2452,27 +2452,22 @@ TEST_CASE(
     "GParserBuilder::parseCommandLine: an enumeration is read by name or number",
     "[common][parser-builder]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
     GParserBuilder gpb;
-    serializationMode mode = serializationMode::GEM_JSON;
-    gpb.registerCLParameter<serializationMode>(
-        "mode",
-        mode,
-        serializationMode::GEM_JSON,
-        "the mode"
-    );
+    SerializationMode mode = SerializationMode::JSON;
+    gpb.registerCLParameter<SerializationMode>("mode", mode, SerializationMode::JSON, "the mode");
 
-    CommandLine by_name({"--mode=GEM_BINARY"});
+    CommandLine by_name({"--mode=BINARY"});
     gpb.parseCommandLine(by_name.argc(), by_name.argv());
-    CHECK(mode == serializationMode::GEM_BINARY);
+    CHECK(mode == SerializationMode::BINARY);
     CommandLine by_number({"--mode", "4"});
     gpb.parseCommandLine(by_number.argc(), by_number.argv());
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
     CommandLine defaulted({});
     gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 
-    for(std::string const bad : {"GEM_JSN", "2", "PICKLE"}) {
+    for(std::string const bad : {"JSN", "2", "PICKLE"}) {
         CAPTURE(bad);
         CommandLine wrong({"--mode=" + bad});
         try {
@@ -2485,15 +2480,13 @@ TEST_CASE(
                 ContainsSubstring(
                     "the argument ('" + bad +
                     "') for option '--mode' is not one of the names "
-                    "GEM_BINARY or GEM_JSON (or the number of one)"
+                    "BINARY or JSON (or the number of one)"
                 )
             );
-            CHECK(
-                std::string_view(e.what()).contains("did you mean GEM_JSON?") == (bad == "GEM_JSN")
-            );
+            CHECK(std::string_view(e.what()).contains("did you mean JSON?") == (bad == "JSN"));
             // The help names the default by its name and lists the names
-            CHECK_THAT(e.usage(), ContainsSubstring("(=GEM_JSON)"));
-            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of GEM_BINARY or GEM_JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("(=JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of BINARY or JSON)"));
         }
     }
 }

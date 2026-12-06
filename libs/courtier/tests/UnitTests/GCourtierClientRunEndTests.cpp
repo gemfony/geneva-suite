@@ -118,7 +118,7 @@ TEST_CASE(
 ) {
     Gem::Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = Gem::Common::serializationMode::GEM_BINARY,
+        .serializationMode = Gem::Common::SerializationMode::BINARY,
         .nThreads = 2,
     };
     auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);

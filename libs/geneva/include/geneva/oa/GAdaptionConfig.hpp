@@ -111,8 +111,7 @@ using Gem::Common::automatic;
  *
  * An int32 group self-adapts with its own rate in every mode (automatic: 0.2).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class stepControl : std::uint8_t {
+enum class StepControl : std::uint8_t {
     SELF_ADAPT = 0,
     SELF_ADAPT_SCALED = 1,
     ONE_FIFTH = 2,
@@ -122,16 +121,16 @@ enum class stepControl : std::uint8_t {
 /**
  * @brief The names of the step-size controls, as a configuration file holds them
  */
-constexpr auto gem_enum_names(stepControl) {
-    return std::to_array<std::pair<stepControl, std::string_view>>(
-        {{stepControl::SELF_ADAPT, "SELF_ADAPT"},
-         {stepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
-         {stepControl::ONE_FIFTH, "ONE_FIFTH"},
-         {stepControl::CSA, "CSA"}}
+constexpr auto gem_enum_names(StepControl) {
+    return std::to_array<std::pair<StepControl, std::string_view>>(
+        {{StepControl::SELF_ADAPT, "SELF_ADAPT"},
+         {StepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
+         {StepControl::ONE_FIFTH, "ONE_FIFTH"},
+         {StepControl::CSA, "CSA"}}
     );
 }
 
-// stepControl streams as its integer code through the shared machinery of
+// StepControl streams as its integer code through the shared machinery of
 // GCommonEnums.hpp (its values are those of its name table). Re-export the
 // operators so ADL finds them in this namespace even when this header is
 // included on its own.
@@ -222,7 +221,7 @@ struct GaussSettings {
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD; ///< sigma adapts every that many
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
 
@@ -265,7 +264,7 @@ struct GaussSettings {
                 "The self-adaption rate of adaption_probability"
             ),
             setting("adaption_threshold", &S::adaption_threshold, "Sigma adapts every that many"),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
                 &S::min_adaption_probability,
@@ -310,8 +309,8 @@ struct BiGaussSettings {
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t adaption_threshold =
-        DEFAULTADAPTIONTHRESHOLD;                      ///< the sigmas adapt every that many
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+        DEFAULTADAPTIONTHRESHOLD;                       ///< the sigmas adapt every that many
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
 
@@ -368,7 +367,7 @@ struct BiGaussSettings {
                 &S::adaption_threshold,
                 "The sigmas adapt every that many"
             ),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
                 &S::min_adaption_probability,
@@ -393,7 +392,7 @@ struct FlipSettings {
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
 
     /**
      * @brief Refuses probabilities outside [0, 1] or outside their bounds, and a negative
@@ -435,7 +434,7 @@ struct FlipSettings {
                 &S::max_adaption_probability,
                 "The upper bound of adaption_probability"
             ),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER")
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER")
         );
     }
 };
@@ -565,12 +564,12 @@ public:
      * @param mode The adaption mode to apply to every adaptor kind of the spanned groups
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
+    GGroupConfigHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         for(GroupSpec<T> *g : groups_) {
             g->gauss.mode = mode;
             g->bigauss.mode = mode;
             g->flip.mode = mode;
-            g->active = (mode != adaptionMode::NEVER);
+            g->active = (mode != AdaptionMode::NEVER);
         }
         return *this;
     }
@@ -698,7 +697,7 @@ public:
      * @param mode The adaption mode to apply to all labelled groups
      * @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
+    GLabelConfigHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         d_.adaptionMode(mode);
         f_.adaptionMode(mode);
         i_.adaptionMode(mode);
@@ -888,10 +887,10 @@ public:
         if(id < 0) {
             return out;
         }
-        collect(d_, ChannelTag::Double, id, out);
-        collect(f_, ChannelTag::Float, id, out);
-        collect(i_, ChannelTag::Int32, id, out);
-        collect(b_, ChannelTag::Bool, id, out);
+        collect(d_, ChannelTag::DOUBLE, id, out);
+        collect(f_, ChannelTag::FLOAT, id, out);
+        collect(i_, ChannelTag::INT32, id, out);
+        collect(b_, ChannelTag::BOOL, id, out);
         return out;
     }
 

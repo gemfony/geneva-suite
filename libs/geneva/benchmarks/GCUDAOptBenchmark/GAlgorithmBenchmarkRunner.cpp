@@ -54,18 +54,18 @@ namespace {
 /******************************************************************************/
 /**
  * @brief Maps a benchmark-function name (e.g. "PARABOLA", "ackley_canonical") to the corresponding
- * GFunctionIndividual demo function. The names are solverFunction's names (its gem_enum_names(): the
+ * GFunctionIndividual demo function. The names are SolverFunction's names (its gem_enum_names(): the
  * identifiers, and the Gem::Geneva::Benchmarks::FUNC_* ids, 0..14), spelled exactly as in C++, as
  * every enumerator a configuration file names. A plain integer id is also accepted. An unrecognised
  * value is a fatal config error.
  */
-Individuals::solverFunction parseBenchmarkFunction(const std::string &name) {
-    if(const auto function = Gem::Common::enumFromName<Individuals::solverFunction>(name)) {
+Individuals::SolverFunction parseBenchmarkFunction(const std::string &name) {
+    if(const auto function = Gem::Common::enumFromName<Individuals::SolverFunction>(name)) {
         return *function;
     }
     // Integer fallback: accept the numbers of the functions as well.
     std::istringstream number(name);
-    Individuals::solverFunction function{};
+    Individuals::SolverFunction function{};
     if(number >> function && number.peek() == std::char_traits<char>::eof()) {
         return function;
     }
@@ -246,7 +246,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
                 .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
-                cgd->settings().gradient_method = OA::gradientMethod::STEEPEST_DESCENT;
+                cgd->settings().gradient_method = OA::GradientMethod::STEEPEST_DESCENT;
             }
         }
         return p;

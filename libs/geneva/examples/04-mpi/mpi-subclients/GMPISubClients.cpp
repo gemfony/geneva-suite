@@ -71,7 +71,7 @@
 
 using namespace Gem::Geneva;
 using Gem::Courtier::GMPICascade;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 
 namespace {
 
@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
         config.layout = Gem::Courtier::GMPICascadeLayout::SUBMITTER_AND_GROUPS;
         return config;
     });
-    if(cascade.role() == processRole::BYSTANDER) { // a member, which runs no Geneva code
+    if(cascade.role() == ProcessRole::BYSTANDER) { // a member, which runs no Geneva code
         member.setPauses(cascade.config().pauseMin, cascade.config().pauseMax);
         return cascade.serve(member);
     }
@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
 
     const int rc = launcher.run(
         geneva,
-        {.prepare = [&cascade](processRole role) -> std::optional<int> {
+        {.prepare = [&cascade](ProcessRole role) -> std::optional<int> {
              // The consumer's role must be the cascade's (none under --update_configs, which
              // runs without MPI)
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
@@ -180,10 +180,10 @@ int main(int argc, char **argv) {
                  return optimize(go);
              }}
     );
-    if(cascade.role() == processRole::CLIENT) { // also if the launcher ended before its role
+    if(cascade.role() == ProcessRole::CLIENT) { // also if the launcher ended before its role
         cascade.release();                      // the members leave serve()
     }
-    if(cascade.role() == processRole::SUBMITTER && rc != 0) {
+    if(cascade.role() == ProcessRole::SUBMITTER && rc != 0) {
         // A submitter that fails must end the job (GMPICascade, "A submitter that fails"):
         // returning would leave MPI_Finalize waiting for the leads. (Its leads fail alike, so a
         // test cannot make the wait certain; GSubClientOverheadGroups runs the case.)

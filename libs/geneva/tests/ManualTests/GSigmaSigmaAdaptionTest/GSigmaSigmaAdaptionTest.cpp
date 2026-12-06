@@ -113,7 +113,7 @@ int main() {
     double fact_2_08 = NAN;
 
     std::shared_ptr<Gem::Hap::GRandomBase> const gr_ptr =
-        std::make_shared<GRandomT<randomSource::QUEUE>>();
+        std::make_shared<GRandomT<RandomSource::QUEUE>>();
 
     std::string const caption_dist =
         "Different random distributions for the adaption of sigma, varying sigmaSigma";

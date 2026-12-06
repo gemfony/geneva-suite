@@ -54,8 +54,8 @@ int main() {
     GDataLog log("Dietrich gallery", 2, 2); // four pads
 
     // Pad 1: a 2-d curve (a damped sine).
-    GPlotSpec curve(plotKind::graph_2d);
-    curve.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec curve(PlotKind::GRAPH_2D);
+    curve.plot_mode = GraphPlotMode::CURVE;
     curve.name = "damped sine";
     curve.x_label = "x";
     curve.y_label = "exp(-x/5) sin(x)";
@@ -67,7 +67,7 @@ int main() {
     }
 
     // Pad 2: a 3-d helix.
-    GPlotSpec helix(plotKind::graph_3d);
+    GPlotSpec helix(PlotKind::GRAPH_3D);
     helix.name = "helix";
     helix.x_label = "x";
     helix.y_label = "y";
@@ -80,7 +80,7 @@ int main() {
     }
 
     // Pad 3: a 1-d histogram of N(0,1) samples (one value per row).
-    GPlotSpec h1(plotKind::hist_1d);
+    GPlotSpec h1(PlotKind::HIST_1D);
     h1.name = "N(0,1) samples";
     h1.x_label = "value";
     h1.y_label = "count";
@@ -94,7 +94,7 @@ int main() {
     }
 
     // Pad 4: a fixed-range 2-d histogram of a 2-d Gaussian (drawn as boxes).
-    GPlotSpec h2(plotKind::hist_2d);
+    GPlotSpec h2(PlotKind::HIST_2D);
     h2.name = "2-d Gaussian";
     h2.x_label = "x";
     h2.y_label = "y";
@@ -109,9 +109,9 @@ int main() {
         log.append(h2id, nd(rng), nd(rng));
     }
 
-    log.writeToFile("gallery.C", plotBackend::ROOT);
-    log.writeToFile("gallery.py", plotBackend::MATPLOTLIB);
-    log.writeToFile("gallery.m", plotBackend::OCTAVE);
+    log.writeToFile("gallery.C", PlotBackend::ROOT);
+    log.writeToFile("gallery.py", PlotBackend::MATPLOTLIB);
+    log.writeToFile("gallery.m", PlotBackend::OCTAVE);
 
     std::cout << "gallery: wrote gallery.{C,py,m}\n";
     return 0;

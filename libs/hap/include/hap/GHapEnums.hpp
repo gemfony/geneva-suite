@@ -82,7 +82,7 @@ constexpr std::size_t DEFAULTFACTORYBUFFERSIZE = 64;
  * Gem::Common::Concurrency::GMPMCQueueT); the choice is part of the factory's member types.
  */
 constexpr Gem::Common::Concurrency::QueueBackend FACTORYQUEUEBACKEND =
-    Gem::Common::Concurrency::QueueBackend::Deque;
+    Gem::Common::Concurrency::QueueBackend::DEQUE;
 
 /**
  * How long, in milliseconds, getNewRandomContainer() waits for a package before it returns empty
@@ -119,8 +119,7 @@ constexpr std::uint16_t MAXAUTOPRODUCERTHREADS = 8;
  * The integer values are fixed (QUEUE=0, LOCAL=1, STAGED=2, QUARANTINE=3), so a streamed or
  * serialized value keeps its meaning.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class randomSource : Gem::Common::ENUMBASETYPE {
+enum class RandomSource : Gem::Common::ENUMBASETYPE {
     QUEUE = 0, ///< numbers are taken from the central factory (the package queue) -- the default
     LOCAL = 1, ///< numbers are produced locally, from a per-proxy engine seeded by the factory
     STAGED =
@@ -130,12 +129,12 @@ enum class randomSource : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the random sources (see gem_enum_names() in GCommonEnums.hpp) */
-constexpr auto gem_enum_names(randomSource) {
-    return std::to_array<std::pair<randomSource, std::string_view>>(
-        {{randomSource::QUEUE, "QUEUE"},
-         {randomSource::LOCAL, "LOCAL"},
-         {randomSource::STAGED, "STAGED"},
-         {randomSource::QUARANTINE, "QUARANTINE"}}
+constexpr auto gem_enum_names(RandomSource) {
+    return std::to_array<std::pair<RandomSource, std::string_view>>(
+        {{RandomSource::QUEUE, "QUEUE"},
+         {RandomSource::LOCAL, "LOCAL"},
+         {RandomSource::STAGED, "STAGED"},
+         {RandomSource::QUARANTINE, "QUARANTINE"}}
     );
 }
 

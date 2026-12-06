@@ -70,7 +70,7 @@ namespace {
 using item_ptr = std::unique_ptr<GFaultyContainer>;
 // The wire codec exercised over the real socket: the GArchive flat-binary format (the networked
 // default). This carries a GEM-encoded work item end-to-end through the beast consumer/session path.
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 void runOverSockets(
     std::vector<item_ptr> &items,

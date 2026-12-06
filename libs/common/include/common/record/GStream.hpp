@@ -102,7 +102,7 @@ public:
     /** @brief A stream as declared */
     GStreamCore(
         GStreamInfo info,
-        withTime time,
+        WithTime time,
         GStreamOptions options,
         std::source_location declarer
     );
@@ -136,7 +136,7 @@ private:
 
     mutable std::mutex mutex_;                  ///< Guards everything below
     GStreamInfo info_;                          ///< Name, columns, directory, resume
-    withTime time_;                             ///< The time column
+    WithTime time_;                             ///< The time column
     std::vector<std::shared_ptr<GSink>> sinks_; ///< Where the rows go
     std::size_t flush_every_;                   ///< Rows per flush
     std::source_location declarer_;             ///< Where the stream was declared

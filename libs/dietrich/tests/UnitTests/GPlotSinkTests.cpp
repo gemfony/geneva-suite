@@ -86,7 +86,7 @@ std::string contentOf(std::filesystem::path const &file) {
 }
 
 GPlotSpec curve(std::string name, std::vector<std::string> columns) {
-    GPlotSpec spec(plotKind::graph_2d);
+    GPlotSpec spec(PlotKind::GRAPH_2D);
     spec.name = std::move(name);
     spec.columns = std::move(columns);
     return spec;
@@ -124,7 +124,7 @@ TEST_CASE(
         auto s = recorder().stream<std::uint64_t, double, std::string>(
             "progress",
             {"iteration", "fitness", "algorithm"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{
                 .sinks = {std::make_shared<GCsvSink>(), std::make_shared<GPlotSink>(layout)}
             }
@@ -152,13 +152,13 @@ TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][
         auto s = recorder().stream<double, double>(
             "curve",
             {"x", "y"},
-            withTime::none,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout, plotBackend::GNUPLOT)}}
+            WithTime::NONE,
+            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout, PlotBackend::GNUPLOT)}}
         );
         s.append(1., 2.);
     }
     CHECK(std::filesystem::exists(dir / "curve.gp"));
-    CHECK_THROWS_AS(GPlotSink(layout, plotBackend::DATA), Gem::Common::GException);
+    CHECK_THROWS_AS(GPlotSink(layout, PlotBackend::DATA), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -168,10 +168,10 @@ TEST_CASE(
     ScratchDirectory const dir("hist");
     GDataLog layout("Adaptions", 3, 1);
     auto const own = layout.declareSeries(curve("own", {"a", "b"}));
-    GPlotSpec hist(plotKind::hist_2d);
+    GPlotSpec hist(PlotKind::HIST_2D);
     hist.columns = {"iteration", "n"};
     layout.declareSeries(hist);
-    GPlotSpec hist_1d(plotKind::hist_1d);
+    GPlotSpec hist_1d(PlotKind::HIST_1D);
     hist_1d.columns = {"n"};
     layout.declareSeries(hist_1d);
     auto const sink = std::make_shared<GLookingSink>(layout);
@@ -180,7 +180,7 @@ TEST_CASE(
         auto s = recorder().stream<std::uint64_t, std::int64_t>(
             "adaptions",
             {"iteration", "n"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{.sinks = {sink}}
         );
         for(std::uint64_t it = 0; it < 4; ++it) {
@@ -223,7 +223,7 @@ TEST_CASE(
         auto s = recorder().stream<double, std::string>(
             "text",
             {"x", "name"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
         );
         CHECK_THROWS_AS(s.append(1., "a"), Gem::Common::GException);
@@ -234,7 +234,7 @@ TEST_CASE(
         auto s = recorder().stream<double>(
             "partly",
             {"x"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
         );
         CHECK_THROWS_AS(s.append(1.), Gem::Common::GException);
@@ -263,7 +263,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         return recorder().stream<double, double>(
             "run",
             {"x", "y"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{
                 .sinks = std::move(sinks),
                 .resume = resume,
@@ -346,77 +346,77 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
 // data export, scripts and the manual quote them, and each name leads back to its value.
 TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
     using Gem::Common::Testing::checkEnumNames;
-    checkEnumNames<plotKind>(
-        {{plotKind::graph_2d, "graph_2d"},
-         {plotKind::graph_2d_err, "graph_2d_err"},
-         {plotKind::graph_3d, "graph_3d"},
-         {plotKind::graph_4d, "graph_4d"},
-         {plotKind::hist_1d, "hist_1d"},
-         {plotKind::hist_1i, "hist_1i"},
-         {plotKind::hist_2d, "hist_2d"},
-         {plotKind::function_1d, "function_1d"},
-         {plotKind::function_2d, "function_2d"}}
+    checkEnumNames<PlotKind>(
+        {{PlotKind::GRAPH_2D, "GRAPH_2D"},
+         {PlotKind::GRAPH_2D_ERR, "GRAPH_2D_ERR"},
+         {PlotKind::GRAPH_3D, "GRAPH_3D"},
+         {PlotKind::GRAPH_4D, "GRAPH_4D"},
+         {PlotKind::HIST_1D, "HIST_1D"},
+         {PlotKind::HIST_1I, "HIST_1I"},
+         {PlotKind::HIST_2D, "HIST_2D"},
+         {PlotKind::FUNCTION_1D, "FUNCTION_1D"},
+         {PlotKind::FUNCTION_2D, "FUNCTION_2D"}}
     );
-    checkEnumNames<legendSample>(
-        {{legendSample::LINE, "line"},
-         {legendSample::MARKER, "marker"},
-         {legendSample::LINE_AND_MARKER, "line_and_marker"},
-         {legendSample::FILL, "fill"},
-         {legendSample::COLOUR_MAP, "colour_map"}}
+    checkEnumNames<LegendSample>(
+        {{LegendSample::LINE, "LINE"},
+         {LegendSample::MARKER, "MARKER"},
+         {LegendSample::LINE_AND_MARKER, "LINE_AND_MARKER"},
+         {LegendSample::FILL, "FILL"},
+         {LegendSample::COLOUR_MAP, "COLOUR_MAP"}}
     );
-    checkEnumNames<graphPlotMode>(
-        {{graphPlotMode::SCATTER, "scatter"}, {graphPlotMode::CURVE, "curve"}}
+    checkEnumNames<GraphPlotMode>(
+        {{GraphPlotMode::SCATTER, "SCATTER"}, {GraphPlotMode::CURVE, "CURVE"}}
     );
-    checkEnumNames<surfaceProjection>(
-        {{surfaceProjection::NONE, "none"},
-         {surfaceProjection::FLOOR, "floor"},
-         {surfaceProjection::CEILING, "ceiling"}}
+    checkEnumNames<SurfaceProjection>(
+        {{SurfaceProjection::NONE, "NONE"},
+         {SurfaceProjection::FLOOR, "FLOOR"},
+         {SurfaceProjection::CEILING, "CEILING"}}
     );
-    checkEnumNames<legendPosition>(
-        {{legendPosition::AUTO, "auto"},
-         {legendPosition::TOP_LEFT, "top_left"},
-         {legendPosition::TOP_RIGHT, "top_right"},
-         {legendPosition::BOTTOM_LEFT, "bottom_left"},
-         {legendPosition::BOTTOM_RIGHT, "bottom_right"},
-         {legendPosition::CENTER_RIGHT, "center_right"},
-         {legendPosition::FREEST, "freest"}}
+    checkEnumNames<LegendPosition>(
+        {{LegendPosition::AUTO, "AUTO"},
+         {LegendPosition::TOP_LEFT, "TOP_LEFT"},
+         {LegendPosition::TOP_RIGHT, "TOP_RIGHT"},
+         {LegendPosition::BOTTOM_LEFT, "BOTTOM_LEFT"},
+         {LegendPosition::BOTTOM_RIGHT, "BOTTOM_RIGHT"},
+         {LegendPosition::CENTER_RIGHT, "CENTER_RIGHT"},
+         {LegendPosition::FREEST, "FREEST"}}
     );
-    checkEnumNames<tddropt>(
-        {{tddropt::TDEMPTY, ""},
-         {tddropt::SURFONE, "SURF1"},
-         {tddropt::SURFTWOZ, "SURF2Z"},
-         {tddropt::SURFTHREE, "SURF3"},
-         {tddropt::SURFFOUR, "SURF4"},
-         {tddropt::CONTZ, "CONTZ"},
-         {tddropt::CONTONE, "CONT1"},
-         {tddropt::CONTTWO, "CONT2"},
-         {tddropt::CONTTHREE, "CONT3"},
-         {tddropt::TEXT, "TEXT"},
-         {tddropt::SCAT, "SCAT"},
-         {tddropt::BOX, "BOX"},
-         {tddropt::ARR, "ARR"},
-         {tddropt::COLZ, "COLZ"},
-         {tddropt::LEGO, "LEGO"},
-         {tddropt::LEGOONE, "LEGO1"},
-         {tddropt::SURFONEPOL, "SURF1POL"},
-         {tddropt::SURFONECYL, "SURF1CYL"}}
+    checkEnumNames<DrawOption2D>(
+        {{DrawOption2D::EMPTY, ""},
+         {DrawOption2D::SURF1, "SURF1"},
+         {DrawOption2D::SURF2Z, "SURF2Z"},
+         {DrawOption2D::SURF3, "SURF3"},
+         {DrawOption2D::SURF4, "SURF4"},
+         {DrawOption2D::CONTZ, "CONTZ"},
+         {DrawOption2D::CONT1, "CONT1"},
+         {DrawOption2D::CONT2, "CONT2"},
+         {DrawOption2D::CONT3, "CONT3"},
+         {DrawOption2D::TEXT, "TEXT"},
+         {DrawOption2D::SCAT, "SCAT"},
+         {DrawOption2D::BOX, "BOX"},
+         {DrawOption2D::ARR, "ARR"},
+         {DrawOption2D::COLZ, "COLZ"},
+         {DrawOption2D::LEGO, "LEGO"},
+         {DrawOption2D::LEGO1, "LEGO1"},
+         {DrawOption2D::SURF1POL, "SURF1POL"},
+         {DrawOption2D::SURF1CYL, "SURF1CYL"}}
     );
-    checkEnumNames<plotBackend>(
-        {{plotBackend::ROOT, "root"},
-         {plotBackend::GNUPLOT, "gnuplot"},
-         {plotBackend::MATPLOTLIB, "matplotlib"},
-         {plotBackend::OCTAVE, "octave"},
-         {plotBackend::DATA, "data"}}
+    checkEnumNames<PlotBackend>(
+        {{PlotBackend::ROOT, "ROOT"},
+         {PlotBackend::GNUPLOT, "GNUPLOT"},
+         {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
+         {PlotBackend::OCTAVE, "OCTAVE"},
+         {PlotBackend::DATA, "DATA"}}
     );
 
     // A spec's JSON carries the names
-    GPlotSpec spec(plotKind::graph_3d);
-    spec.plot_mode = graphPlotMode::CURVE;
-    spec.projection = surfaceProjection::CEILING;
-    spec.legend = legendPosition::BOTTOM_LEFT;
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.plot_mode = GraphPlotMode::CURVE;
+    spec.projection = SurfaceProjection::CEILING;
+    spec.legend = LegendPosition::BOTTOM_LEFT;
     const std::string json = spec.toJson();
-    CHECK(json.contains("\"kind\": \"graph_3d\""));
-    CHECK(json.contains("\"plot_mode\": \"curve\""));
-    CHECK(json.contains("\"projection\": \"ceiling\""));
-    CHECK(json.contains("\"legend\": \"bottom_left\""));
+    CHECK(json.contains("\"kind\": \"GRAPH_3D\""));
+    CHECK(json.contains("\"plot_mode\": \"CURVE\""));
+    CHECK(json.contains("\"projection\": \"CEILING\""));
+    CHECK(json.contains("\"legend\": \"BOTTOM_LEFT\""));
 }

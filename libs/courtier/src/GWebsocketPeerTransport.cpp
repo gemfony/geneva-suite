@@ -170,7 +170,7 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             name_ + ":io",
             static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });

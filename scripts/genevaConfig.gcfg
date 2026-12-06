@@ -197,7 +197,7 @@ USECUDARNG="auto"
 #   "local"      -> a per-proxy engine seeded by the factory (CPU-only, contention-free fallback)
 #   "staged"     -> chunks from a shared, bulk-filled staging pool into a per-proxy double buffer
 #   "quarantine" -> read in place from N rotating, bulk-filled pools (benign-race, aligned-64-bit)
-# Other sources stay usable explicitly via GRandomT<randomSource::...>; this only sets the alias.
+# Other sources stay usable explicitly via GRandomT<RandomSource::...>; this only sets the alias.
 RANDOMSOURCE="queue"
 
 # Further CMake parameters you might want to provide; these

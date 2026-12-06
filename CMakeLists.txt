@@ -117,7 +117,7 @@ option(GEM_BUILD_WITH_MQTT_CONSUMER "Build the MQTT transport into courtier and 
 #   local      -> a per-proxy engine seeded by the factory (CPU-only, contention-free fallback)
 #   staged     -> chunks from a shared, bulk-filled staging pool into a per-proxy double buffer
 #   quarantine -> read in place from N rotating, bulk-filled pools (benign-race, aligned-64-bit)
-# Every other source remains usable explicitly via GRandomT<randomSource::...>; this only
+# Every other source remains usable explicitly via GRandomT<RandomSource::...>; this only
 # picks what the GRandom alias maps to.
 set(HAP_RANDOM_SOURCE "queue" CACHE STRING "Source for the default Gem::Hap::GRandom proxy: queue|local|staged|quarantine")
 set_property(CACHE HAP_RANDOM_SOURCE PROPERTY STRINGS queue local staged quarantine)

@@ -383,7 +383,7 @@ public:
 
     //-------------------------------------------------------------------------
     /** @brief Archives the head @param mode The serialization format @return The bytes */
-    [[nodiscard]] std::string headToString(Gem::Common::serializationMode mode) const {
+    [[nodiscard]] std::string headToString(Gem::Common::SerializationMode mode) const {
         return Gem::Common::archiveToString("head", head_, mode);
     }
     /**
@@ -393,7 +393,7 @@ public:
      * @return @p prefix followed by the archived payload
      */
     [[nodiscard]] std::string
-    payloadToString(Gem::Common::serializationMode mode, std::string prefix = {}) const {
+    payloadToString(Gem::Common::SerializationMode mode, std::string prefix = {}) const {
         // The blob send-once interning lives inside the work item's own save() (an ambient
         // GWireSerializationScope, if any, is honoured there).
         return Gem::Common::archiveToString("payload", payload_, mode, std::move(prefix));
@@ -402,14 +402,14 @@ public:
      * @brief Reads the head; the payload is left as it is
      * @param bytes The archived head @param mode The serialization format
      */
-    void headFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
+    void headFromString(std::string_view bytes, Gem::Common::SerializationMode mode) {
         Gem::Common::archiveFromString("head", head_, bytes, mode);
     }
     /**
      * @brief Reads the payload @param bytes The archived payload
      * @param mode The serialization format
      */
-    void payloadFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
+    void payloadFromString(std::string_view bytes, Gem::Common::SerializationMode mode) {
         Gem::Common::archiveFromString("payload", payload_, bytes, mode);
     }
 
@@ -477,7 +477,7 @@ void makeFailedResult(
     GProcessingOutcome outcome,
     std::string_view reason
 ) {
-    outcome.status = processingStatus::ERROR_FLAGGED;
+    outcome.status = ProcessingStatus::ERROR_FLAGGED;
     outcome.error_descriptions += reason;
     const std::uint32_t tag = frame.tag();
     frame.reset(GFrameKind::RESULT);
@@ -525,7 +525,7 @@ void processWorkFrame(
         }
         if(not item->has_errors()) {
             auto outcome = item->processingOutcome();
-            outcome.status = processingStatus::ERROR_FLAGGED;
+            outcome.status = ProcessingStatus::ERROR_FLAGGED;
             outcome.error_descriptions += "The work item could not be processed: ";
             outcome.error_descriptions += reason;
             item->applyProcessingOutcome(outcome);
@@ -577,7 +577,7 @@ template <typename processable_type>
 std::string_view frameHeadFromString(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     container.reset();
     try {
@@ -620,7 +620,7 @@ template <typename processable_type>
 void framePayloadFromString(
     std::string_view payload,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     try {
         container.payloadFromString(payload, ser_mode);
@@ -649,7 +649,7 @@ template <typename processable_type>
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 std::string container_to_string(
     const GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     try {
         const std::string head = container.headToString(ser_mode);
@@ -684,7 +684,7 @@ template <typename processable_type>
 void container_from_string(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     framePayloadFromString(frameHeadFromString(descr, container, ser_mode), container, ser_mode);
 }

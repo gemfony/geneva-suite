@@ -88,7 +88,7 @@ protected:
         }
     }
 
-    void compare_(TestItem const &cp, expectation const &e, double const &limit) const override {
+    void compare_(TestItem const &cp, Expectation const &e, double const &limit) const override {
         GToken token("TestItem", e, limit);
         compare_base_t<GCommonInterfaceT<TestItem>>(*this, cp, token);
         compare_t(Gem::Common::getIdentity(value_, cp.value_, "value_", "cp.value_"), token);
@@ -149,7 +149,7 @@ private:
         explicit NAME(std::size_t max_size)                                                        \
           : Gem::Common::GReflectiveInterfaceT<NAME, BASE>(max_size) {                             \
         }                                                                                          \
-        NAME(std::size_t max_size, sortOrder so)                                                   \
+        NAME(std::size_t max_size, SortOrder so)                                                   \
           : Gem::Common::GReflectiveInterfaceT<NAME, BASE>(max_size, so) {                         \
         }                                                                                          \
         NAME(NAME const &cp) = default;                                                            \
@@ -286,7 +286,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType pq(10); // LOWERISBETTER
+    TestType pq(10); // LOWER_IS_BETTER
     pq.add(item<TestType>(5.0));
     pq.add(item<TestType>(1.0));
     pq.add(item<TestType>(3.0));
@@ -320,7 +320,7 @@ TEMPLATE_TEST_CASE(
     CHECK(rank == pq.size());
 
     // The sort order decides what rank 0 means.
-    pq.setSortOrder(sortOrder::HIGHERISBETTER);
+    pq.setSortOrder(SortOrder::HIGHER_IS_BETTER);
     pq.add(item<TestType>(4.0)); // re-sorts under the new order
     CHECK(valueOf(pq.at(0)) == 5.0);
 
@@ -333,11 +333,11 @@ TEMPLATE_TEST_CASE(
 // Ordering / comparator
 
 TEMPLATE_TEST_CASE(
-    "GFixedSizePriorityQueueT: LOWERISBETTER puts the smallest evaluation first",
+    "GFixedSizePriorityQueueT: LOWER_IS_BETTER puts the smallest evaluation first",
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType pq(10); // LOWERISBETTER is the default
+    TestType pq(10); // LOWER_IS_BETTER is the default
     pq.add(item<TestType>(5.0));
     pq.add(item<TestType>(1.0));
     pq.add(item<TestType>(3.0));
@@ -348,11 +348,11 @@ TEMPLATE_TEST_CASE(
 }
 
 TEMPLATE_TEST_CASE(
-    "GFixedSizePriorityQueueT: HIGHERISBETTER inverts best and worst",
+    "GFixedSizePriorityQueueT: HIGHER_IS_BETTER inverts best and worst",
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType pq(10, sortOrder::HIGHERISBETTER);
+    TestType pq(10, SortOrder::HIGHER_IS_BETTER);
     pq.add(item<TestType>(5.0));
     pq.add(item<TestType>(1.0));
     pq.add(item<TestType>(3.0));
@@ -368,9 +368,9 @@ TEMPLATE_TEST_CASE(
     GFSPQ_ALL_HOLDERS
 ) {
     TestType pq(5);
-    CHECK(pq.getSortOrder() == sortOrder::LOWERISBETTER);
-    pq.setSortOrder(sortOrder::HIGHERISBETTER);
-    CHECK(pq.getSortOrder() == sortOrder::HIGHERISBETTER);
+    CHECK(pq.getSortOrder() == SortOrder::LOWER_IS_BETTER);
+    pq.setSortOrder(SortOrder::HIGHER_IS_BETTER);
+    CHECK(pq.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
 }
 
 // ---------------------------------------------------------------------------
@@ -381,7 +381,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType pq(3); // LOWERISBETTER
+    TestType pq(3); // LOWER_IS_BETTER
     pq.add(item<TestType>(1.0));
     pq.add(item<TestType>(2.0));
     pq.add(item<TestType>(3.0));
@@ -559,7 +559,7 @@ TEMPLATE_TEST_CASE(
     items.push_back(item<TestType>(20.0));
     pq.addClone(items, /*replace=*/false);
 
-    // 10, 4, 20 -> best 4, worst 20 under LOWERISBETTER
+    // 10, 4, 20 -> best 4, worst 20 under LOWER_IS_BETTER
     REQUIRE(pq.size() == 3);
     CHECK(valueOf(pq.best()) == 4.0);
     CHECK(valueOf(pq.worst()) == 20.0);
@@ -629,14 +629,14 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    TestType src(7, sortOrder::HIGHERISBETTER);
+    TestType src(7, SortOrder::HIGHER_IS_BETTER);
     src.add(item<TestType>(1.0));
     src.add(item<TestType>(9.0));
 
     TestType const dst(std::move(src));
     CHECK(dst.size() == 2);
     CHECK(dst.getMaxSize() == 7);
-    CHECK(dst.getSortOrder() == sortOrder::HIGHERISBETTER);
+    CHECK(dst.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
 
     // The reset state of the moved-from queue is the contract
     // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
@@ -654,9 +654,9 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue][serialize]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const mode = GENERATE(serializationMode::GEM_BINARY, serializationMode::GEM_JSON);
+    auto const mode = GENERATE(SerializationMode::BINARY, SerializationMode::JSON);
 
-    TestType src(4, sortOrder::HIGHERISBETTER);
+    TestType src(4, SortOrder::HIGHER_IS_BETTER);
     src.add(item<TestType>(3.0));
     src.add(item<TestType>(1.0));
     src.add(item<TestType>(9.0));
@@ -668,13 +668,13 @@ TEMPLATE_TEST_CASE(
     dst.fromString(s, mode);
 
     CHECK(dst.getMaxSize() == 4);
-    CHECK(dst.getSortOrder() == sortOrder::HIGHERISBETTER);
+    CHECK(dst.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
     REQUIRE(dst.size() == 3);
     CHECK(valueOf(dst.best()) == 9.0);
     CHECK(valueOf(dst.worst()) == 1.0);
 
     // The reconstructed queue is a peer of the original, not an alias of it.
-    CHECK_NOTHROW(src.compare(dst, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(src.compare(dst, Expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
         CHECK(&dst.best() != &src.best());
     }
@@ -689,7 +689,7 @@ namespace {
 
 /** @brief Fills a queue of capacity 3 with the evaluations 1, 2 and 3 */
 template <typename queue_type>
-queue_type filledQueue(sortOrder sort_order) {
+queue_type filledQueue(SortOrder sort_order) {
     queue_type pq(3, sort_order);
     pq.add(item<queue_type>(1.0));
     pq.add(item<queue_type>(2.0));
@@ -704,7 +704,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(SortOrder::HIGHER_IS_BETTER);
 
     TestType cp(src);
     cp.add(item<TestType>(10.0));
@@ -734,18 +734,18 @@ TEMPLATE_TEST_CASE(
         return pq;
     }();
 
-    auto assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto assigned = filledQueue<TestType>(SortOrder::LOWER_IS_BETTER);
     assigned = worse_items;
     assigned.add(item<TestType>(4.0));
     CHECK(valueOf(assigned.best()) == 4.0);
     CHECK(valueOf(assigned.worst()) == 6.0);
 
-    auto move_assigned = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto move_assigned = filledQueue<TestType>(SortOrder::LOWER_IS_BETTER);
     move_assigned = TestType(worse_items);
     move_assigned.add(item<TestType>(4.0));
     CHECK(valueOf(move_assigned.best()) == 4.0);
 
-    auto loaded = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto loaded = filledQueue<TestType>(SortOrder::LOWER_IS_BETTER);
     loaded.load(worse_items);
     loaded.add(item<TestType>(4.0));
     CHECK(valueOf(loaded.best()) == 4.0);
@@ -756,9 +756,9 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue][serialize]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const mode = GENERATE(serializationMode::GEM_BINARY, serializationMode::GEM_JSON);
+    auto const mode = GENERATE(SerializationMode::BINARY, SerializationMode::JSON);
 
-    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(SortOrder::HIGHER_IS_BETTER);
     TestType dst(1);
     dst.fromString(src.toString(mode), mode);
     dst.add(item<TestType>(10.0));
@@ -771,8 +771,8 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
-    pq.setSortOrder(sortOrder::HIGHERISBETTER);
+    auto pq = filledQueue<TestType>(SortOrder::LOWER_IS_BETTER);
+    pq.setSortOrder(SortOrder::HIGHER_IS_BETTER);
     CHECK(valueOf(pq.best()) == 3.0);
     CHECK(valueOf(pq.worst()) == 1.0);
     pq.add(item<TestType>(2.5)); // better than the worst (1) under the new order
@@ -790,8 +790,8 @@ TEMPLATE_TEST_CASE(
     GFSPQ_ALL_HOLDERS
 ) {
     double const nan = std::numeric_limits<double>::quiet_NaN();
-    auto const order = GENERATE(sortOrder::LOWERISBETTER, sortOrder::HIGHERISBETTER);
-    bool const lower = (order == sortOrder::LOWERISBETTER);
+    auto const order = GENERATE(SortOrder::LOWER_IS_BETTER, SortOrder::HIGHER_IS_BETTER);
+    bool const lower = (order == SortOrder::LOWER_IS_BETTER);
 
     TestType pq(2, order);
     pq.add(item<TestType>(nan));
@@ -1522,15 +1522,15 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const src = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const src = filledQueue<TestType>(SortOrder::HIGHER_IS_BETTER);
 
     TestType copied(10);
     copied = src;
     CHECK(copied.getMaxSize() == 3);
-    CHECK(copied.getSortOrder() == sortOrder::HIGHERISBETTER);
+    CHECK(copied.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
     REQUIRE(copied.size() == 3);
     CHECK(valueOf(copied.best()) == 3.0);
-    CHECK_NOTHROW(copied.compare(src, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(copied.compare(src, Expectation::EQUALITY, 0.));
     if constexpr(not TestType::holds_values) {
         CHECK(&copied.best() != &src.best()); // deep-copied, not co-owned
     }
@@ -1539,7 +1539,7 @@ TEMPLATE_TEST_CASE(
     TestType moved(10);
     moved = std::move(moved_from);
     CHECK(moved.getMaxSize() == 3);
-    CHECK(moved.getSortOrder() == sortOrder::HIGHERISBETTER);
+    CHECK(moved.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
     CHECK(moved.size() == 3);
     // The reset state of the moved-from queue is the contract
     // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
@@ -1554,7 +1554,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const pq = filledQueue<TestType>(sortOrder::LOWERISBETTER);
+    auto const pq = filledQueue<TestType>(SortOrder::LOWER_IS_BETTER);
     std::vector<double> values;
     for(auto it = pq.cbegin(); it != pq.cend(); ++it) {
         values.push_back(valueOf(*it));
@@ -1567,7 +1567,7 @@ TEMPLATE_TEST_CASE(
     "[common][priority-queue]",
     GFSPQ_ALL_HOLDERS
 ) {
-    auto const pq = filledQueue<TestType>(sortOrder::HIGHERISBETTER);
+    auto const pq = filledQueue<TestType>(SortOrder::HIGHER_IS_BETTER);
     std::ostringstream const captured;
     auto *const old_buffer = std::cout.rdbuf(captured.rdbuf());
     pq.printEvaluations();

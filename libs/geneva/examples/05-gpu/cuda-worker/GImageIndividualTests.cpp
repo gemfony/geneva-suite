@@ -1115,14 +1115,14 @@ TEST_CASE(
         gpb.loadFromDocument(doc);
         return measure;
     };
-    CHECK(read("multi_resolution") == FitnessMeasure::MULTI_RESOLUTION);
-    CHECK(read("pixel") == FitnessMeasure::PIXEL);
+    CHECK(read("MULTI_RESOLUTION") == FitnessMeasure::MULTI_RESOLUTION);
+    CHECK(read("PIXEL") == FitnessMeasure::PIXEL);
     CHECK_THROWS_WITH(
-        read("multi_resolutoin"),
-        ContainsSubstring("did you mean \"multi_resolution\"?")
+        read("MULTI_RESOLUTOIN"),
+        ContainsSubstring("did you mean \"MULTI_RESOLUTION\"?")
     );
-    CHECK(read("ssim") == FitnessMeasure::SSIM);
-    CHECK(read("ms_ssim") == FitnessMeasure::MS_SSIM);
+    CHECK(read("SSIM") == FitnessMeasure::SSIM);
+    CHECK(read("MS_SSIM") == FitnessMeasure::MS_SSIM);
     // ms_ssim needs a window at its coarsest scale, the image halved four times: 176 x 176 pixels
     CHECK_THROWS_WITH(
         MonaLisa::targetOf(
@@ -1131,7 +1131,7 @@ TEST_CASE(
             std::vector<float>(176UZ * 175 * 3, 0.5f),
             FitnessMeasure::MS_SSIM
         ),
-        ContainsSubstring("'ms_ssim' needs a target of at least 176 x 176 pixels") &&
+        ContainsSubstring("'MS_SSIM' needs a target of at least 176 x 176 pixels") &&
             ContainsSubstring("has 176 x 175")
     );
     CHECK_NOTHROW(

@@ -47,8 +47,8 @@ using namespace Gem::Dietrich;
 int main() {
     GDataLog log("Exported data", 1, 1);
 
-    GPlotSpec spec(plotKind::graph_2d);
-    spec.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec spec(PlotKind::GRAPH_2D);
+    spec.plot_mode = GraphPlotMode::CURVE;
     spec.name = "y = x^2";
     spec.x_label = "x";
     spec.y_label = "x^2";
@@ -61,13 +61,13 @@ int main() {
 
     //! [dietrich-data-export]
     // CSV is the DATA backend's default format -- one writeToFile() through GDataLog.
-    log.writeToFile("exported.csv", plotBackend::DATA);
+    log.writeToFile("exported.csv", PlotBackend::DATA);
 
     // The binary numpy .npz needs the designer-level format control, so realize the
     // log into a GPlotDesigner and select the format explicitly.
     GPlotDesigner gpd = log.toDesigner();
-    gpd.setPlotBackend(plotBackend::DATA);
-    gpd.setDataFormat(dataFormat::NPZ);
+    gpd.setPlotBackend(PlotBackend::DATA);
+    gpd.setDataFormat(DataFormat::NPZ);
     gpd.writeToFile("exported.npz");
     //! [dietrich-data-export]
 

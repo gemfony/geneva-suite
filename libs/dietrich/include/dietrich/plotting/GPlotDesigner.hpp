@@ -141,7 +141,7 @@ public:
      * Installs the standard emitter for the requested backend (ROOT, GNUPLOT,
      * MATPLOTLIB, OCTAVE, or DATA). plot() then delegates to the selected emitter.
      */
-    void setPlotBackend(plotBackend backend);
+    void setPlotBackend(PlotBackend backend);
 
     /**
      * @brief Installs a custom plot emitter
@@ -158,7 +158,7 @@ public:
      * GDataEmitter that exports the raw series data (CSV text or a numpy .npz archive)
      * rather than a rendered plot. plot() then delegates to it.
      */
-    void setDataFormat(dataFormat format);
+    void setDataFormat(DataFormat format);
 
     /**
      * @brief Allows to add a new plotter object

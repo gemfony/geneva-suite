@@ -579,7 +579,7 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
     namespace Json = boost::json;
 
     // Author the flat genome: each discovered variable becomes one constrained double group. Fixed
-    // variables (min == max) are built with adaptionMode::NEVER; how the active ones change is the
+    // variables (min == max) are built with AdaptionMode::NEVER; how the active ones change is the
     // adapting algorithm's (its adaption file), not the layout's.
     Genome::GGenomeBuilder gb;
 

@@ -114,7 +114,7 @@ std::unique_lock<std::mutex> GLogger::lock_() const {
  * @param message The message to be forwarded to the log targets
  * @param severity The kind of message, passed on to the targets
  */
-void GLogger::log(std::string const &message, logType severity) const {
+void GLogger::log(std::string const &message, LogType severity) const {
     this->deliver_(message, nullptr, severity);
 }
 
@@ -132,7 +132,7 @@ void GLogger::log(std::string const &message, logType severity) const {
 void GLogger::logWithSource(
     std::string const &message,
     std::string const &extension,
-    logType severity
+    LogType severity
 ) const {
     this->deliver_(message, &extension, severity);
 }
@@ -152,7 +152,7 @@ void GLogger::logWithSource(
 void GLogger::deliver_(
     std::string const &message,
     std::string const *extension,
-    logType severity
+    LogType severity
 ) const {
     if(this_thread_delivers) {
         std::cerr << message;
@@ -192,7 +192,7 @@ void GLogger::deliver_(
  * @param accomp_info Accompanying information (e.g. a call-site location string)
  * @param lt The type of logging event this manipulator triggers
  */
-GManipulator::GManipulator(std::string accomp_info, logType lt)
+GManipulator::GManipulator(std::string accomp_info, LogType lt)
   : accomp_info_(std::move(accomp_info))
   , log_type_(lt) { /* nothing */
 }
@@ -203,19 +203,19 @@ GManipulator::GManipulator(std::string accomp_info, logType lt)
  *
  * @param lt The type of logging event this manipulator triggers
  */
-GManipulator::GManipulator(logType lt)
+GManipulator::GManipulator(LogType lt)
   : log_type_(lt) { /* nothing */
 }
 
 /******************************************************************************/
 /**
- * @brief A constructor that additionally stores a process return code (used by logType::EXIT)
+ * @brief A constructor that additionally stores a process return code (used by LogType::EXIT)
  *
  * @param accomp_info Accompanying information (e.g. a call-site location string)
  * @param lt The type of logging event this manipulator triggers
- * @param return_code The process return code to be used by logType::EXIT
+ * @param return_code The process return code to be used by LogType::EXIT
  */
-GManipulator::GManipulator(std::string accomp_info, logType lt, int return_code)
+GManipulator::GManipulator(std::string accomp_info, LogType lt, int return_code)
   : accomp_info_(std::move(accomp_info))
   , log_type_(lt)
   , return_code_(return_code) { /* nothing */
@@ -227,13 +227,13 @@ GManipulator::GManipulator(std::string accomp_info, logType lt, int return_code)
  *
  * @return The logging type stored in this manipulator
  */
-logType GManipulator::getLogType() const {
+LogType GManipulator::getLogType() const {
     return log_type_;
 }
 
 /******************************************************************************/
 /**
- * @brief Retrieves the stored process return code (meaningful for logType::EXIT)
+ * @brief Retrieves the stored process return code (meaningful for LogType::EXIT)
  *
  * @return The stored process return code
  */
@@ -429,11 +429,11 @@ void recordError(std::string_view where, std::string_view what) {
  *
  * @param gm A GManipulator object (e.g. produced by the GEM_ERROR / GEM_WARNING / GEM_LOGGING macros) whose log type selects the action taken
  */
-// NOLINTNEXTLINE(readability-function-size) -- one switch-driven dispatcher over logType (error report/termination/warning/logging/file/stdout/stderr/exit); each case is a short, self-contained action and splitting would only scatter the dispatch table
+// NOLINTNEXTLINE(readability-function-size) -- one switch-driven dispatcher over LogType (error report/termination/warning/logging/file/stdout/stderr/exit); each case is a short, self-contained action and splitting would only scatter the dispatch table
 void GLogStreamer::operator<<(GManipulator const &gm) {
     switch(gm.getLogType()) {
     //------------------------------------------------------------------------
-    case Gem::Common::logType::ERROR_REPORT: {
+    case Gem::Common::LogType::ERROR_REPORT: {
         const std::string error = assembleBanner(
             "ERROR",
             Gem::Common::currentTimeAsString(),
@@ -445,16 +445,16 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         // An error at the place where it is finally handled: to the log targets, and recorded in
         // the central exception file (as recordError() does). It does not throw.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(error, this->getExtension(), logType::ERROR_REPORT);
+            GEM_LOGGER_PTR->logWithSource(error, this->getExtension(), LogType::ERROR_REPORT);
         }
         else {
-            GEM_LOGGER_PTR->log(error, logType::ERROR_REPORT);
+            GEM_LOGGER_PTR->log(error, LogType::ERROR_REPORT);
         }
         appendToFile(EXCEPTION_LOG_FILE, error);
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::TERMINATION: {
+    case Gem::Common::LogType::TERMINATION: {
         const std::string error = assembleBanner(
             "ERROR",
             Gem::Common::currentTimeAsString(),
@@ -473,7 +473,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::WARNING: {
+    case Gem::Common::LogType::WARNING: {
         const std::string warning = assembleBanner(
             "WARNING",
             Gem::Common::currentTimeAsString(),
@@ -484,26 +484,26 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
 
         // Do all necessary logging.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(warning, this->getExtension(), logType::WARNING);
+            GEM_LOGGER_PTR->logWithSource(warning, this->getExtension(), LogType::WARNING);
         }
         else {
-            GEM_LOGGER_PTR->log(warning, logType::WARNING);
+            GEM_LOGGER_PTR->log(warning, LogType::WARNING);
         }
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::LOGGING: {
+    case Gem::Common::LogType::LOGGING: {
         // Do all necessary logging.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(oss_.str(), this->getExtension(), logType::LOGGING);
+            GEM_LOGGER_PTR->logWithSource(oss_.str(), this->getExtension(), LogType::LOGGING);
         }
         else {
-            GEM_LOGGER_PTR->log(oss_.str(), logType::LOGGING);
+            GEM_LOGGER_PTR->log(oss_.str(), LogType::LOGGING);
         }
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::FILE: {
+    case Gem::Common::LogType::FILE: {
         checkThat(
             this->hasOneTimeLogFile(),
             "Tried to log to one time log file without a file name specification",
@@ -516,17 +516,17 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::STDOUT: {
+    case Gem::Common::LogType::STDOUT: {
         GEM_LOGGER_PTR->toStdOut(oss_.str());
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::STDERR: {
+    case Gem::Common::LogType::STDERR: {
         GEM_LOGGER_PTR->toStdErr(oss_.str());
     } break;
 
     //------------------------------------------------------------------------
-    case Gem::Common::logType::EXIT: {
+    case Gem::Common::LogType::EXIT: {
         // A deliberate, clean exit with a chosen return code -- NOT a crash, so no "please file a
         // bug" framing. Record the message in the normal log, then print it and exit cleanly
         // (std::exit, no core dump).
@@ -534,10 +534,10 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         msg << oss_.str() << '\n';
 
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(msg.str(), this->getExtension(), logType::EXIT);
+            GEM_LOGGER_PTR->logWithSource(msg.str(), this->getExtension(), LogType::EXIT);
         }
         else {
-            GEM_LOGGER_PTR->log(msg.str(), logType::EXIT);
+            GEM_LOGGER_PTR->log(msg.str(), LogType::EXIT);
         }
 
         GEM_LOGGER_PTR->exitApplication(msg.str(), gm.getReturnCode());

@@ -134,7 +134,7 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
     // buffer swaps and several pool refills -- so these checks exercise the chunk
     // boundaries and the refill seam, not just one buffer's worth of numbers.
     SECTION("uniform Kolmogorov-Smirnov") {
-        GRandomT<randomSource::STAGED> rng;
+        GRandomT<RandomSource::STAGED> rng;
         std::uniform_real_distribution<double> u(0., 1.);
         std::vector<double> v;
         v.reserve(N);
@@ -151,7 +151,7 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
         REQUIRE(d < 0.0040);
     }
     SECTION("chi-squared frequency (256 buckets)") {
-        GRandomT<randomSource::STAGED> rng;
+        GRandomT<RandomSource::STAGED> rng;
         std::vector<std::uint64_t> buckets(256, 0);
         for(std::uint64_t i = 0; i < N; ++i) {
             buckets[static_cast<std::uint64_t>(rng()) >> 56]++;
@@ -165,7 +165,7 @@ TEST_CASE("Hap quality: STAGED source statistics", "[hap][quality][staged]") {
         REQUIRE(chi2 < 400.0);
     }
     SECTION("monobit (global bit balance)") {
-        GRandomT<randomSource::STAGED> rng;
+        GRandomT<RandomSource::STAGED> rng;
         std::uint64_t ones = 0;
         for(std::uint64_t i = 0; i < N; ++i) {
             ones += static_cast<std::uint64_t>(std::popcount(rng()));
@@ -181,7 +181,7 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
     // these checks exercise the rotation and the (benign-race) in-place reads, not
     // just one pool's worth of numbers.
     SECTION("uniform Kolmogorov-Smirnov") {
-        GRandomT<randomSource::QUARANTINE> rng;
+        GRandomT<RandomSource::QUARANTINE> rng;
         std::uniform_real_distribution<double> u(0., 1.);
         std::vector<double> v;
         v.reserve(N);
@@ -198,7 +198,7 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
         REQUIRE(d < 0.0040);
     }
     SECTION("chi-squared frequency (256 buckets)") {
-        GRandomT<randomSource::QUARANTINE> rng;
+        GRandomT<RandomSource::QUARANTINE> rng;
         std::vector<std::uint64_t> buckets(256, 0);
         for(std::uint64_t i = 0; i < N; ++i) {
             buckets[static_cast<std::uint64_t>(rng()) >> 56]++;
@@ -212,7 +212,7 @@ TEST_CASE("Hap quality: QUARANTINE source statistics", "[hap][quality][quarantin
         REQUIRE(chi2 < 400.0);
     }
     SECTION("monobit (global bit balance)") {
-        GRandomT<randomSource::QUARANTINE> rng;
+        GRandomT<RandomSource::QUARANTINE> rng;
         std::uint64_t ones = 0;
         for(std::uint64_t i = 0; i < N; ++i) {
             ones += static_cast<std::uint64_t>(std::popcount(rng()));

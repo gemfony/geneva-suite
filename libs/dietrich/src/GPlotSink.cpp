@@ -46,7 +46,7 @@
 namespace Gem::Dietrich {
 
 using Gem::Common::Record::asNumber;
-using Gem::Common::Record::columnType;
+using Gem::Common::Record::ColumnType;
 using Gem::Common::Record::GRow;
 using Gem::Common::Record::GStreamInfo;
 
@@ -79,10 +79,10 @@ std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::si
  * @param backend The backend the plot is written through; not DATA (refused: the stream's data
  *        are written by its GCsvSink or GJsonLinesSink)
  */
-GPlotSink::GPlotSink(GDataLog layout, plotBackend backend)
+GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
   : log_(std::move(layout))
   , backend_(backend) {
-    if(backend_ == plotBackend::DATA) {
+    if(backend_ == PlotBackend::DATA) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The DATA backend writes the data, not a plot: the data of a stream are written by "
@@ -109,7 +109,7 @@ void GPlotSink::open(GStreamInfo const &info) {
             if(it == info.columns.end()) {
                 continue;
             }
-            if(it->type == columnType::TEXT) {
+            if(it->type == ColumnType::TEXT) {
                 throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "The column \"" << name << "\" of the stream \"" << info.name
@@ -193,13 +193,13 @@ void GPlotSink::close() {
     }
     for(std::size_t id = 0; id < log_.nSeries(); ++id) {
         GPlotSpec &spec = log_.spec(id);
-        if(spec.kind != plotKind::hist_1d && spec.kind != plotKind::hist_2d) {
+        if(spec.kind != PlotKind::HIST_1D && spec.kind != PlotKind::HIST_2D) {
             continue;
         }
         if(not spec.n_bins_x) {
             spec.n_bins_x = distinctValues(log_.rows(id), 0);
         }
-        if(spec.kind == plotKind::hist_2d && not spec.n_bins_y) {
+        if(spec.kind == PlotKind::HIST_2D && not spec.n_bins_y) {
             spec.n_bins_y = distinctValues(log_.rows(id), 1);
         }
     }

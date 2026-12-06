@@ -431,9 +431,9 @@ TEMPLATE_LIST_TEST_CASE(
 // to non-default values, so the serialize path of the constants is validated here.
 // ============================================================================
 TEST_CASE("GDoubleSumConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         // Non-default value so the round-trip actually exercises the member
         // (the default is 1.0; a serialize that dropped it would still pass at 1.0).
         Individuals::GDoubleSumConstraint const original(3.5);
@@ -451,9 +451,9 @@ TEST_CASE("GDoubleSumConstraint round-trips in BINARY/JSON", "[geneva][serializa
 }
 
 TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
@@ -470,9 +470,9 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
 }
 
 TEST_CASE("GDoubleSumGapConstraint round-trips in BINARY/JSON", "[geneva][serialization]") {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         // Non-default values (defaults 1.0 / 0.5) so both members are exercised.
         Individuals::GDoubleSumGapConstraint const original(3.5, 1.25);
         Individuals::GDoubleSumGapConstraint restored(2.0, 0.25);
@@ -494,9 +494,9 @@ TEST_CASE(
     "GExternalEvaluatorIndividual round-trips run_id_ in BINARY/JSON",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         Individuals::GExternalEvaluatorIndividual original;
         original.setRunId("custom-run-id-xyz");
         Individuals::GExternalEvaluatorIndividual restored;
@@ -523,9 +523,9 @@ TEST_CASE(
     "checkpoint path",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         OA::GEvolutionaryAlgorithm original;
         // Set several OA::GOptimizationAlgorithmBase settings to non-default values through settings().
         // "." is an always-existing directory, so the checkpoint location creates nothing.
@@ -572,12 +572,12 @@ TEST_CASE(
     "GGenome (via GTestIndividual1) round-trips its serialised members",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     auto const make_original = [] {
         Individuals::GTestIndividual1 ind;
         ind.setAssignedIteration(7);
-        ind.settings().max_mode = maxMode::MAXIMIZE;
+        ind.settings().max_mode = MaxMode::MAXIMIZE;
         return ind;
     };
 
@@ -589,7 +589,7 @@ TEST_CASE(
         REQUIRE_NOTHROW(restored.load(original));
 
         CHECK(restored.getAssignedIteration() == 7);
-        CHECK(restored.settings().max_mode == maxMode::MAXIMIZE);
+        CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
 
         GEqualityPrinter const gep(
             "GGenome-load-roundtrip",
@@ -600,14 +600,14 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         Individuals::GTestIndividual1 const original = make_original();
         Individuals::GTestIndividual1 restored; // defaults
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
         CHECK(restored.getAssignedIteration() == 7);
-        CHECK(restored.settings().max_mode == maxMode::MAXIMIZE);
+        CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
 
         GEqualityPrinter const gep("GGenome-roundtrip", pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
         CHECK(gep.isSimilar(restored, original));
@@ -624,7 +624,7 @@ TEST_CASE(
     "OA::GSwarmAlgorithm round-trips its members in BINARY/JSON and via load()",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     auto const make_original = [] {
         OA::GSwarmAlgorithm a;
@@ -634,7 +634,7 @@ TEST_CASE(
         a.settings().c_global = 3.5;
         a.settings().c_velocity = 0.875;
         a.settings().velocity_range_percentage = 0.42;
-        a.settings().update_rule = updateRule::SWARM_UPDATERULE_LINEAR;
+        a.settings().update_rule = OA::UpdateRule::LINEAR;
         a.settings().repulsion_threshold = 17;
         a.settings().random_fill_up = false;
         return a;
@@ -646,7 +646,7 @@ TEST_CASE(
         CHECK(restored.settings().c_global == 3.5);
         CHECK(restored.settings().c_velocity == 0.875);
         CHECK(restored.settings().velocity_range_percentage == 0.42);
-        CHECK(restored.settings().update_rule == updateRule::SWARM_UPDATERULE_LINEAR);
+        CHECK(restored.settings().update_rule == OA::UpdateRule::LINEAR);
         CHECK(restored.settings().repulsion_threshold == 17);
         CHECK(restored.neighborhoodsFilledUpRandomly() == false);
     };
@@ -670,7 +670,7 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         OA::GSwarmAlgorithm const original = make_original();
         OA::GSwarmAlgorithm restored;
         restored.settings().c_personal = 0.1;
@@ -697,7 +697,7 @@ TEST_CASE(
     "OA::GParameterScan round-trips its members in BINARY/JSON and via load()",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     auto const make_original = [] {
         OA::GParameterScan a;
@@ -736,7 +736,7 @@ TEST_CASE(
     }
 
     // --- wire round-trip in both modes ---
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         OA::GParameterScan const original = make_original();
         OA::GParameterScan restored;
         restored.settings().scan_mode = OA::ScanMode::RANDOM;
@@ -761,7 +761,7 @@ TEST_CASE(
 namespace {
 template <typename leaf_type, typename T>
 void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
     Genome::parPropSpec<T> spec;
     spec.index = 2;
     spec.lowerBoundary = lower;
@@ -782,7 +782,7 @@ void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
         REQUIRE_NOTHROW(restored.load(original));
         CHECK(gep.isSimilar(restored, original));
     }
-    for(auto const ser_mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const ser_mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         leaf_type restored(other, OA::ScanMode::RANDOM);
         REQUIRE_NOTHROW(restored.fromString(original.toString(ser_mode), ser_mode));
         CHECK(gep.isSimilar(restored, original));
@@ -792,7 +792,7 @@ void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
             // The draws of the restored leaf scatter around the centre with the spread 0.3 (the
             // standard deviation, or for a boolean the flip probability), not around the values
             // of the object it was loaded into
-            Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
+            Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
             constexpr std::size_t N_DRAWS = 20000;
             double sum = 0.;
             double sum_sq = 0.;
@@ -873,7 +873,7 @@ TEST_CASE(
     "member descriptor policies: transient is compared yet not serialized (vs load-only)",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     GPolicyProbe a;
     a.plain = 1;
@@ -908,7 +908,7 @@ TEST_CASE(
     }
 
     // --- serialize: only the plain member travels; load-only and transient are skipped ---
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         GPolicyProbe restored; // members default to 0
         restored.fromString(a.toString(mode), mode);
         CHECK(restored.plain == 1);     // serialized -> survives the wire
@@ -968,7 +968,7 @@ TEST_CASE(
     "member descriptor policies: make_base_object_member carries a stateful base",
     "[geneva][serialization]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     GBaseObjectProbe a;
     a.base_val = 7; // in the GProbeBase slice
@@ -996,7 +996,7 @@ TEST_CASE(
     }
 
     // --- serialize: the base slice travels via base_object ---
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         GBaseObjectProbe restored;
         restored.fromString(a.toString(mode), mode);
         CHECK(restored.base_val == 7); // base slice survived via base_object
@@ -1148,11 +1148,11 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
     REQUIRE(max_parents >= 1.);
     REQUIRE(min_children >= 1.);
     for(const auto mode :
-        {sortingMode::MUPLUSNU_SINGLEEVAL,
-         sortingMode::MUCOMMANU_SINGLEEVAL,
-         sortingMode::MUNU1PRETAIN_SINGLEEVAL,
-         sortingMode::MUPLUSNU_PARETO,
-         sortingMode::MUCOMMANU_PARETO}) {
+        {OA::SortingMode::MU_PLUS_NU_SINGLE,
+         OA::SortingMode::MU_COMMA_NU_SINGLE,
+         OA::SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE,
+         OA::SortingMode::MU_PLUS_NU_PARETO,
+         OA::SortingMode::MU_COMMA_NU_PARETO}) {
         OA::GEvolutionaryAlgorithmSettings s;
         s.sorting_mode = mode;
         s.n_parents = static_cast<std::size_t>(max_parents);
@@ -1447,51 +1447,50 @@ TEST_CASE(
 
 TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Gem::Common::Testing::checkEnumNames;
-    checkEnumNames<adaptionMode>(
-        {{adaptionMode::ALWAYS, "ALWAYS"},
-         {adaptionMode::WITHPROBABILITY, "WITHPROBABILITY"},
-         {adaptionMode::NEVER, "NEVER"}}
+    checkEnumNames<AdaptionMode>(
+        {{AdaptionMode::ALWAYS, "ALWAYS"},
+         {AdaptionMode::WITH_PROBABILITY, "WITH_PROBABILITY"},
+         {AdaptionMode::NEVER, "NEVER"}}
     );
-    checkEnumNames<evaluationPolicy>(
-        {{evaluationPolicy::USESIMPLEEVALUATION, "USESIMPLEEVALUATION"},
-         {evaluationPolicy::USEWORSTCASEFORINVALID, "USEWORSTCASEFORINVALID"},
-         {evaluationPolicy::USESIGMOID, "USESIGMOID"}}
+    checkEnumNames<EvaluationPolicy>(
+        {{EvaluationPolicy::SIMPLE, "SIMPLE"},
+         {EvaluationPolicy::WORST_CASE_FOR_INVALID, "WORST_CASE_FOR_INVALID"},
+         {EvaluationPolicy::SIGMOID, "SIGMOID"}}
     );
-    using Individuals::metaOptimizationTarget;
-    checkEnumNames<metaOptimizationTarget>(
-        {{metaOptimizationTarget::BESTFITNESS, "best fitness"},
-         {metaOptimizationTarget::MINSOLVERCALLS, "minimum number of solver calls"},
-         {metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS,
-          "multi-criterion target with best fitness, minimum number of solver calls"}}
+    using Individuals::MetaOptimizationTarget;
+    checkEnumNames<MetaOptimizationTarget>(
+        {{MetaOptimizationTarget::BEST_FITNESS, "BEST_FITNESS"},
+         {MetaOptimizationTarget::MIN_SOLVER_CALLS, "MIN_SOLVER_CALLS"},
+         {MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS, "MC_MIN_SOLVER_BEST_FITNESS"}}
     );
-    using Individuals::solverFunction;
-    checkEnumNames<solverFunction>(
-        {{solverFunction::PARABOLA, "PARABOLA"},
-         {solverFunction::NOISYPARABOLA, "NOISYPARABOLA"},
-         {solverFunction::ROSENBROCK, "ROSENBROCK"},
-         {solverFunction::ACKLEY, "ACKLEY"},
-         {solverFunction::RASTRIGIN, "RASTRIGIN"},
-         {solverFunction::SCHWEFEL, "SCHWEFEL"},
-         {solverFunction::SALOMON, "SALOMON"},
-         {solverFunction::NEGPARABOLA, "NEGPARABOLA"},
-         {solverFunction::ACKLEY_CANONICAL, "ACKLEY_CANONICAL"},
-         {solverFunction::GRIEWANK, "GRIEWANK"},
-         {solverFunction::LEVY, "LEVY"},
-         {solverFunction::STYBLINSKI_TANG, "STYBLINSKI_TANG"},
-         {solverFunction::ELLIPSOID, "ELLIPSOID"},
-         {solverFunction::MICHALEWICZ, "MICHALEWICZ"},
-         {solverFunction::ZAKHAROV, "ZAKHAROV"}}
+    using Individuals::SolverFunction;
+    checkEnumNames<SolverFunction>(
+        {{SolverFunction::PARABOLA, "PARABOLA"},
+         {SolverFunction::NOISY_PARABOLA, "NOISY_PARABOLA"},
+         {SolverFunction::ROSENBROCK, "ROSENBROCK"},
+         {SolverFunction::ACKLEY, "ACKLEY"},
+         {SolverFunction::RASTRIGIN, "RASTRIGIN"},
+         {SolverFunction::SCHWEFEL, "SCHWEFEL"},
+         {SolverFunction::SALOMON, "SALOMON"},
+         {SolverFunction::NEG_PARABOLA, "NEG_PARABOLA"},
+         {SolverFunction::ACKLEY_CANONICAL, "ACKLEY_CANONICAL"},
+         {SolverFunction::GRIEWANK, "GRIEWANK"},
+         {SolverFunction::LEVY, "LEVY"},
+         {SolverFunction::STYBLINSKI_TANG, "STYBLINSKI_TANG"},
+         {SolverFunction::ELLIPSOID, "ELLIPSOID"},
+         {SolverFunction::MICHALEWICZ, "MICHALEWICZ"},
+         {SolverFunction::ZAKHAROV, "ZAKHAROV"}}
     );
     checkEnumNames<OA::ScanMode>(
-        {{OA::ScanMode::RANDOM, "random"},
-         {OA::ScanMode::GRID, "grid"},
-         {OA::ScanMode::AROUND_START, "around_start"}}
+        {{OA::ScanMode::RANDOM, "RANDOM"},
+         {OA::ScanMode::GRID, "GRID"},
+         {OA::ScanMode::AROUND_START, "AROUND_START"}}
     );
 
     // The meta-optimizer's report and an individual's JSON carry the names
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto const p = std::make_shared<Meta>();
     Meta::addContent(*p, OA::GEvolutionaryAlgorithm::tunableManifest());
-    CHECK(p->print(false).contains("Optimization target: \"best fitness\""));
-    CHECK(p->toJSON().at("transformationPolicy").as_string() == "USESIMPLEEVALUATION");
+    CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
+    CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
 }

@@ -68,7 +68,7 @@ class GIdleMarshaller final
 
 public:
     [[nodiscard]] GPUScalarKind scalarKind() const override {
-        return GPUScalarKind::Double;
+        return GPUScalarKind::DOUBLE;
     }
     [[nodiscard]] std::size_t itemDimension(const item_ptr &) const override {
         return 1;
@@ -113,7 +113,7 @@ std::string runGpu(bool &prepared) {
         }
     );
     try {
-        (void)launcher.run({.prepare = [&](processRole) -> std::optional<int> {
+        (void)launcher.run({.prepare = [&](ProcessRole) -> std::optional<int> {
             prepared = true;
             return 0;
         }});

@@ -93,7 +93,7 @@ struct DataSeries {
     GPlotSpec spec;                        ///< the plotter's full reported plot spec
     std::size_t pad = 0;                   ///< the canvas pad this series draws into
     bool secondary = false;                ///< true if it overlays a primary in the same pad
-    std::optional<legendSample> legend; ///< its sample, if the pad's legend lists it (by its name)
+    std::optional<LegendSample> legend; ///< its sample, if the pad's legend lists it (by its name)
     GDrawStyle style; ///< how it is drawn (scriptStyle(), as the external renderer draws it)
 };
 
@@ -213,7 +213,7 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
         if(s.style.line_width > 0) {
             out << " line_width=" << s.style.line_width;
         }
-        if(s.style.line_style != gLineStyle::straight) {
+        if(s.style.line_style != LineStyle::STRAIGHT) {
             out << " line_style=" << Gem::Common::enumName(s.style.line_style);
         }
         if(s.legend.has_value()) {
@@ -483,7 +483,7 @@ std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlo
         const auto pad = static_cast<std::size_t>(idx);
         const auto entries = scriptLegendEntries(*p);
         const auto sample_of =
-            [&entries](std::size_t series_in_pad) -> std::optional<legendSample> {
+            [&entries](std::size_t series_in_pad) -> std::optional<LegendSample> {
             for(const auto &e : entries) {
                 if(e.series == series_in_pad) {
                     return e.sample;
@@ -518,7 +518,7 @@ std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlo
  *
  * @param format The on-disk format to export (CSV or NPZ)
  */
-GDataEmitter::GDataEmitter(dataFormat format)
+GDataEmitter::GDataEmitter(DataFormat format)
   : format_(format) { /* nothing */
 }
 
@@ -529,16 +529,16 @@ GDataEmitter::GDataEmitter(dataFormat format)
  * @return ".csv" in CSV mode, ".npz" in NPZ mode
  */
 std::string GDataEmitter::fileExtension() const {
-    return format_ == dataFormat::NPZ ? std::string(".npz") : std::string(".csv");
+    return format_ == DataFormat::NPZ ? std::string(".npz") : std::string(".csv");
 }
 
 /******************************************************************************/
 /**
  * The export format this emitter was constructed with.
  *
- * @return The current dataFormat (CSV or NPZ)
+ * @return The current DataFormat (CSV or NPZ)
  */
-dataFormat GDataEmitter::getDataFormat() const {
+DataFormat GDataEmitter::getDataFormat() const {
     return format_;
 }
 
@@ -561,7 +561,7 @@ std::string GDataEmitter::emitDocument(const GPlotDesigner &gpd) const {
         .c_x_div = gpd.c_x_div_,
         .c_y_div = gpd.c_y_div_
     };
-    return format_ == dataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
+    return format_ == DataFormat::NPZ ? emitNpz(series, canvas) : emitCsv(series, canvas);
 }
 
 /******************************************************************************/

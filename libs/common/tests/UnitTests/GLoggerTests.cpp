@@ -72,15 +72,15 @@ using Gem::Common::Testing::scratchPath;
 // GManipulator
 
 TEST_CASE("GManipulator: stores log type with no accompanying info", "[common][logger]") {
-    GManipulator const m(logType::STDOUT);
-    CHECK(m.getLogType() == logType::STDOUT);
+    GManipulator const m(LogType::STDOUT);
+    CHECK(m.getLogType() == LogType::STDOUT);
     CHECK_FALSE(m.hasAccompInfo());
     CHECK(m.getAccompInfo().empty());
 }
 
 TEST_CASE("GManipulator: stores accompanying info when provided", "[common][logger]") {
-    GManipulator const m("call-site-info", logType::ERROR_REPORT);
-    CHECK(m.getLogType() == logType::ERROR_REPORT);
+    GManipulator const m("call-site-info", LogType::ERROR_REPORT);
+    CHECK(m.getLogType() == LogType::ERROR_REPORT);
     CHECK(m.hasAccompInfo());
     CHECK(m.getAccompInfo() == "call-site-info");
 }
@@ -160,8 +160,8 @@ TEST_CASE("GConsoleLogger::log: callable", "[common][logger]") {
 // The severity overloads of GBaseLogTarget are callable through the concrete type. GConsoleLogger
 // overrides only the forms without severity; a using-declaration keeps the severity forms callable.
 static_assert(requires(GConsoleLogger const &l) {
-    l.log(std::string(), logType::WARNING);
-    l.logWithSource(std::string(), std::string(), logType::WARNING);
+    l.log(std::string(), LogType::WARNING);
+    l.logWithSource(std::string(), std::string(), LogType::WARNING);
 });
 
 TEST_CASE(
@@ -171,8 +171,8 @@ TEST_CASE(
     std::ostringstream const captured;
     std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
     GConsoleLogger const l;
-    l.log("with severity\n", logType::WARNING);
-    l.logWithSource("with source and severity\n", "source-y", logType::WARNING);
+    l.log("with severity\n", LogType::WARNING);
+    l.logWithSource("with source and severity\n", "source-y", LogType::WARNING);
     std::clog.rdbuf(old_buffer);
 
     CHECK(captured.str().contains("with severity\n"));
@@ -251,19 +251,19 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const gex = GEM_ERROR;
-    CHECK(gex.getLogType() == logType::ERROR_REPORT);
+    CHECK(gex.getLogType() == LogType::ERROR_REPORT);
     GManipulator const gterm = GEM_TERMINATION;
-    CHECK(gterm.getLogType() == logType::TERMINATION);
+    CHECK(gterm.getLogType() == LogType::TERMINATION);
     GManipulator const gwarn = GEM_WARNING;
-    CHECK(gwarn.getLogType() == logType::WARNING);
+    CHECK(gwarn.getLogType() == LogType::WARNING);
     GManipulator const glog = GEM_LOGGING;
-    CHECK(glog.getLogType() == logType::LOGGING);
+    CHECK(glog.getLogType() == LogType::LOGGING);
     GManipulator const gfile = GEM_FILE;
-    CHECK(gfile.getLogType() == logType::FILE);
+    CHECK(gfile.getLogType() == LogType::FILE);
     GManipulator const gso = GEM_STDOUT;
-    CHECK(gso.getLogType() == logType::STDOUT);
+    CHECK(gso.getLogType() == LogType::STDOUT);
     GManipulator const gse = GEM_STDERR;
-    CHECK(gse.getLogType() == logType::STDERR);
+    CHECK(gse.getLogType() == LogType::STDERR);
 
     // Macros that include a location string should populate accomp info.
     CHECK(gex.hasAccompInfo());
@@ -432,7 +432,7 @@ class ReenteringTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
-    explicit ReenteringTarget(logType inner)
+    explicit ReenteringTarget(LogType inner)
       : inner_(inner) {
     }
     void log(std::string const &msg) const override {
@@ -445,11 +445,11 @@ public:
     mutable std::vector<std::string> messages;
 
 private:
-    logType inner_;
+    LogType inner_;
 };
 
 // Logs twice through a ReenteringTarget: the outer messages reach it, the inner ones std::cerr
-void checkReentry(logType inner) {
+void checkReentry(LogType inner) {
     auto const target = std::make_shared<ReenteringTarget>(inner);
     GEM_LOGGER.addLogTarget(target);
     std::string err;
@@ -476,21 +476,21 @@ TEST_CASE(
     "GLogger: a target that logs again with GEM_LOGGING does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::LOGGING);
+    checkReentry(LogType::LOGGING);
 }
 
 TEST_CASE(
     "GLogger: a target that logs again with GEM_WARNING does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::WARNING);
+    checkReentry(LogType::WARNING);
 }
 
 TEST_CASE(
     "GLogger: a target that writes with GEM_STDERR does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::STDERR);
+    checkReentry(LogType::STDERR);
 }
 
 // ---------------------------------------------------------------------------
@@ -502,21 +502,21 @@ namespace {
 class SeverityTarget : public GBaseLogTarget {
 public:
     struct Entry {
-        logType severity;
+        LogType severity;
         std::string source;
         std::string message;
     };
     void log(std::string const &msg) const override {
-        entries.push_back({logType::FILE, "", msg}); // only the severity overloads are expected
+        entries.push_back({LogType::FILE, "", msg}); // only the severity overloads are expected
     }
     void logWithSource(std::string const &msg, std::string const &src) const override {
-        entries.push_back({logType::FILE, src, msg});
+        entries.push_back({LogType::FILE, src, msg});
     }
-    void log(std::string const &msg, logType severity) const override {
+    void log(std::string const &msg, LogType severity) const override {
         entries.push_back({severity, "", msg});
     }
     void
-    logWithSource(std::string const &msg, std::string const &src, logType severity) const override {
+    logWithSource(std::string const &msg, std::string const &src, LogType severity) const override {
         entries.push_back({severity, src, msg});
     }
     mutable std::vector<Entry> entries;
@@ -537,13 +537,13 @@ TEST_CASE(
     GEM_LOGGER.resetLogTargets();
 
     REQUIRE(target->entries.size() == 4);
-    CHECK(target->entries[0].severity == logType::LOGGING);
+    CHECK(target->entries[0].severity == LogType::LOGGING);
     CHECK(target->entries[0].message == "plain\n");
-    CHECK(target->entries[1].severity == logType::WARNING);
+    CHECK(target->entries[1].severity == LogType::WARNING);
     CHECK(target->entries[1].message.contains("careful"));
-    CHECK(target->entries[2].severity == logType::LOGGING);
+    CHECK(target->entries[2].severity == LogType::LOGGING);
     CHECK(target->entries[2].source == "modY");
-    CHECK(target->entries[3].severity == logType::WARNING);
+    CHECK(target->entries[3].severity == LogType::WARNING);
     CHECK(target->entries[3].source == "modY");
 }
 
@@ -575,8 +575,8 @@ TEST_CASE(
     GLogger g;
     auto const target = std::make_shared<GCapturedLog>();
     g.addLogTarget(target);
-    g.log("a warning\n", logType::WARNING);
-    g.logWithSource("an exit\n", "modZ", logType::EXIT);
+    g.log("a warning\n", LogType::WARNING);
+    g.logWithSource("an exit\n", "modZ", LogType::EXIT);
     REQUIRE(target->messages().size() == 2);
     CHECK(target->messages()[0] == "a warning\n");
     CHECK(target->messages()[1] == "[modZ] an exit\n");
@@ -873,13 +873,13 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const m = GEM_LOGEXIT(7);
-    CHECK(m.getLogType() == logType::EXIT);
+    CHECK(m.getLogType() == LogType::EXIT);
     CHECK(m.getReturnCode() == 7);
     CHECK(m.hasAccompInfo());
     CHECK(m.getAccompInfo().contains("GLoggerTests.cpp"));
 
     // Without a return code it is 0
-    CHECK(GManipulator(logType::LOGGING).getReturnCode() == 0);
+    CHECK(GManipulator(LogType::LOGGING).getReturnCode() == 0);
 }
 
 TEST_CASE(

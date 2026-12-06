@@ -132,8 +132,8 @@ public:
      */
     struct GOptions {
         std::string name; ///< Who this end is, for the lines logged about control frames
-        Gem::Common::serializationMode mode =
-            Gem::Common::serializationMode::GEM_BINARY; ///< Binary or text frames
+        Gem::Common::SerializationMode mode =
+            Gem::Common::SerializationMode::BINARY; ///< Binary or text frames
         // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
         bool verboseControlFrames = false; ///< Whether every close/ping/pong frame is logged
         /**

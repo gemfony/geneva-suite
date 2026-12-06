@@ -63,7 +63,7 @@ using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
-using Gem::Courtier::processingStatus;
+using Gem::Courtier::ProcessingStatus;
 using Gem::Courtier::GPU::GGPUConsumerT;
 using Gem::Courtier::GPU::GGPUDeviceBackendIT;
 using Gem::Courtier::GPU::GGPUEvaluableIT;
@@ -614,7 +614,7 @@ TEST_CASE(
     CHECK(batch[1].get() == first_address); // the items stay in their slots
     for(std::size_t slot = 1; slot < batch.size(); ++slot) {
         REQUIRE(batch[slot]);
-        CHECK(batch[slot]->getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(batch[slot]->getProcessingStatus() == ProcessingStatus::PROCESSED);
         // Evaluated once only: a processed slot was not evaluated again in the second round.
         CHECK(batch[slot]->getStoredResult() == true);
         CHECK(
@@ -648,13 +648,13 @@ TEST_CASE(
 
     CHECK(lifecycleLog() == std::vector<std::string>{"pre", "pre", "device"});
     for(const auto &item : batch) {
-        CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
         CHECK(item->getStoredResult() == true);
         CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // the device evaluation
     }
 
     GFaultyContainer &item = *batch[0];
-    item.set_processing_status(processingStatus::DO_PROCESS);
+    item.set_processing_status(ProcessingStatus::DO_PROCESS);
     item.beginProcessing();
 
     // A copy of a begun item is not begun
@@ -664,12 +664,12 @@ TEST_CASE(
     // Results given to a begun item belong to completeProcessing(): process() would run the
     // pre-processor a second time.
     CHECK_THROWS_AS(item.process({true}), Gem::Common::GException);
-    CHECK(item.getProcessingStatus() == processingStatus::DO_PROCESS);
+    CHECK(item.getProcessingStatus() == ProcessingStatus::DO_PROCESS);
     CHECK_NOTHROW(item.completeProcessing({true}));
-    CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
+    CHECK(item.getProcessingStatus() == ProcessingStatus::PROCESSED);
 
     // A new submission of a begun item must be begun again
-    item.set_processing_status(processingStatus::DO_PROCESS);
+    item.set_processing_status(ProcessingStatus::DO_PROCESS);
     item.beginProcessing();
     item.mark_as_due_for_processing();
     CHECK_THROWS_AS(item.completeProcessing({true}), Gem::Common::GException);

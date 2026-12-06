@@ -54,7 +54,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/record/GRecorder.hpp" // the end-of-run report (recordEndOfRun())
-#include "courtier/GCourtierEnums.hpp" // processingStatus
+#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "courtier/GProcessable.hpp"   // the non-generic work-item lifecycle base
 #include "courtier/GSubmissionPolicy.hpp"
 
@@ -145,7 +145,7 @@ public:
      * dietrich added to the stream before it is declared:
      * @code
      * Gem::Dietrich::GDataLog layout("End of run", 1, 1);
-     * Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::plotKind::graph_2d);
+     * Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
      * spec.columns = {"requeued", "dropped_returns"};
      * layout.declareSeries(spec);
      * recorder().addSink("courtier", std::make_shared<Gem::Dietrich::GPlotSink>(layout));
@@ -158,12 +158,12 @@ public:
             return;
         }
         std::vector<Gem::Common::Record::GColumn> columns{
-            {.name = "consumer", .type = Gem::Common::Record::columnType::TEXT}
+            {.name = "consumer", .type = Gem::Common::Record::ColumnType::TEXT}
         };
         Gem::Common::Record::GRow row{consumer};
         for(auto &[name, value] : figures) {
             columns.push_back(
-                {.name = std::move(name), .type = Gem::Common::Record::columnType::UNSIGNED}
+                {.name = std::move(name), .type = Gem::Common::Record::ColumnType::UNSIGNED}
             );
             row.emplace_back(value);
         }
@@ -196,7 +196,7 @@ public:
         const GSubmissionPolicy &policy,
         item_ptr clone_template = nullptr
     ) {
-        using Gem::Courtier::processingStatus;
+        using Gem::Courtier::ProcessingStatus;
 
         const std::size_t n = items.size();
         if(n == 0) {
@@ -237,7 +237,7 @@ public:
             }
             item->setSubstitute_(false);
             if(item->is_due_for_processing()) {
-                item->set_processing_status(processingStatus::DO_PROCESS);
+                item->set_processing_status(ProcessingStatus::DO_PROCESS);
             }
             else {
                 item_state = Slot::RESOLVED;
@@ -258,7 +258,7 @@ public:
                 std::ranges::any_of(std::views::zip(state, items), [](auto &&slot_and_item) {
                     auto &&[s, item] = slot_and_item;
                     return s == Slot::PENDING && item &&
-                           item->getProcessingStatus() == processingStatus::DO_PROCESS;
+                           item->getProcessingStatus() == ProcessingStatus::DO_PROCESS;
                 });
             if(not any_pending) {
                 break; // every slot is resolved or unresolved
@@ -279,13 +279,13 @@ public:
                     continue;
                 }
                 const auto st = item->getProcessingStatus();
-                if(st == processingStatus::PROCESSED) {
+                if(st == ProcessingStatus::PROCESSED) {
                     item_state = Slot::RESOLVED;
                     any_success = true;
                 }
                 else if(
-                    st == processingStatus::EXCEPTION_CAUGHT ||
-                    st == processingStatus::ERROR_FLAGGED
+                    st == ProcessingStatus::EXCEPTION_CAUGHT ||
+                    st == ProcessingStatus::ERROR_FLAGGED
                 ) {
                     // FAILED: retry only to ride out *transient* crashes; a deterministic crash
                     // will keep failing, so the budget terminates in "unresolved".
@@ -303,7 +303,7 @@ public:
                     }
                     if(item_failed_retries < policy.max_failed_retries) {
                         ++item_failed_retries;
-                        item->set_processing_status(processingStatus::DO_PROCESS);
+                        item->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
                         item_state = Slot::UNRESOLVED; // status already non-DO_PROCESS
@@ -321,7 +321,7 @@ public:
                         // Clear the DO_PROCESS flag (DO_PROCESS -> UNPROCESSED is the only valid
                         // transition here) so the next round's in-place dispatch no longer selects this
                         // permanently-unresolved slot. The slot is reconciled below by clone/fatal.
-                        item->set_processing_status(processingStatus::UNPROCESSED);
+                        item->set_processing_status(ProcessingStatus::UNPROCESSED);
                     }
                 }
             }
@@ -362,7 +362,7 @@ public:
                     first_error
                 );
             }
-            else if(policy.unresolved_action == on_unresolved::clone) {
+            else if(policy.unresolved_action == OnUnresolved::CLONE) {
                 this->refill_slot_(item, items, clone_template);
             }
             else {

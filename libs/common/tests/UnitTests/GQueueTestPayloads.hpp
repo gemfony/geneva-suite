@@ -128,14 +128,14 @@ private:
 struct DequeTag {
     template <typename T, std::size_t CAP>
     using queue = Gem::Common::Concurrency::
-        GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::Deque>;
+        GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::DEQUE>;
 };
 
 /** @brief Selects GMPMCQueueT with the preallocated backend */
 struct PreallocTag {
     template <typename T, std::size_t CAP>
     using queue = Gem::Common::Concurrency::
-        GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::Preallocated>;
+        GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::PREALLOCATED>;
 };
 
 /******************************************************************************/

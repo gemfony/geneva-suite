@@ -870,7 +870,7 @@ void appendCheckedScanParameters(
 /******************************************************************************/
 /**
  * @brief Builds the parameters to be scanned from the setting parameter_options, in the mode the
- * setting scan_mode names, around the start individual (the first one) in mode around_start: the run
+ * setting scan_mode names, around the start individual (the first one) in mode AROUND_START: the run
  * state of a new run. Any existing parameter definitions are cleared.
  */
 void GParameterScan::buildScanParameters_() {

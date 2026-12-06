@@ -102,7 +102,7 @@ constexpr std::size_t MAP_NODES = 101;
 constexpr std::uint32_t ITERATIONS = 40;
 
 /** Where the landscape's colour map is shown; the search is drawn onto it. */
-constexpr surfaceProjection MAP_PLANE = surfaceProjection::FLOOR;
+constexpr SurfaceProjection MAP_PLANE = SurfaceProjection::FLOOR;
 
 /******************************************************************************/
 /**
@@ -207,7 +207,7 @@ private:
 struct Showcase {
     std::string_view mnemonic;            ///< the algorithm's command-line name, also the file name
     std::string_view function_name;       ///< the test function, as printed in the figure
-    Individuals::solverFunction function; ///< the test function
+    Individuals::SolverFunction function; ///< the test function
     double lower;                         ///< lower bound of both parameters
     double upper;                         ///< upper bound of both parameters
     std::optional<std::array<double, 2>>
@@ -240,7 +240,7 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
  */
 // NOLINTNEXTLINE(readability-function-size) -- one table: a row per algorithm of the manual's list
 std::vector<Showcase> showcases() {
-    using F = Individuals::solverFunction;
+    using F = Individuals::SolverFunction;
     using Ind = Individuals::GFunctionIndividual;
     using Cfg = Individuals::GFunctionIndividual::Config;
     constexpr double PI = std::numbers::pi;
@@ -382,7 +382,7 @@ std::vector<Showcase> showcases() {
              }},
         {.mnemonic = "ps",
          .function_name = "Berlich noisy parabola",
-         .function = F::NOISYPARABOLA,
+         .function = F::NOISY_PARABOLA,
          .lower = -4.,
          .upper = 4.,
          .start = std::nullopt,
@@ -442,7 +442,7 @@ bool runShowcase(Showcase const &s) {
     log.setShowCanvasLabel(false);
 
     //! [dietrich-projection#1]
-    GPlotSpec landscape(plotKind::graph_3d);
+    GPlotSpec landscape(PlotKind::GRAPH_3D);
     landscape.name = std::string(s.function_name); // its legend entry
     landscape.pad_title = title;
     landscape.x_label = "x_{0}";
@@ -456,19 +456,19 @@ bool runShowcase(Showcase const &s) {
     for(auto const &g : grid) {
         const double z = std::log10(1. + g[2] - f_min);
         log.append(landscape_id, g[0], g[1], z);
-        if(MAP_PLANE == surfaceProjection::CEILING) {
+        if(MAP_PLANE == SurfaceProjection::CEILING) {
             map_z = std::max(map_z, z);
         }
     }
 
     //! [dietrich-projection#2]
-    GPlotSpec points(plotKind::graph_3d);
+    GPlotSpec points(PlotKind::GRAPH_3D);
     points.name = "individuals held after each iteration";
     points.columns = {"x", "y", "z"};
     const auto points_id = log.overlaySeries(landscape_id, points);
 
-    GPlotSpec path(plotKind::graph_3d);
-    path.plot_mode = graphPlotMode::CURVE; // a line through the points, in the box's frame
+    GPlotSpec path(PlotKind::GRAPH_3D);
+    path.plot_mode = GraphPlotMode::CURVE; // a line through the points, in the box's frame
     path.name = "best position known so far";
     path.columns = {"x", "y", "z"};
     const auto path_id = log.overlaySeries(landscape_id, path);
@@ -488,7 +488,7 @@ bool runShowcase(Showcase const &s) {
     oa->registerMonitor(monitor);
     oa->optimize();
 
-    log.writeToFile("search-" + std::string(s.mnemonic) + ".C", plotBackend::ROOT);
+    log.writeToFile("search-" + std::string(s.mnemonic) + ".C", PlotBackend::ROOT);
 
     const double f_mean = f_sum / static_cast<double>(grid.size());
     std::cout << "algorithm_search_paths: " << s.mnemonic << " on " << s.function_name

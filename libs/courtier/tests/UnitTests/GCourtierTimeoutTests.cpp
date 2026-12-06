@@ -203,7 +203,7 @@ void deliverLatePayloadOnly(consumer_type &consumer, Courtier::CORRELATION_ID_TY
         Courtier::GFrameKind::RESULT
     };
     Courtier::GProcessingOutcome outcome;
-    outcome.status = Courtier::processingStatus::PROCESSED;
+    outcome.status = Courtier::ProcessingStatus::PROCESSED;
     outcome.correlation_id = corr;
     // No item exists here; the id names this process, as a checkout clone's would
     outcome.submission_uuid = {Courtier::Detail::lineageSalt(), 0};
@@ -433,7 +433,7 @@ TEST_CASE(
     // A representative, already-evaluated template the algorithm hands down.
     constexpr std::size_t TEMPLATE_ID = 9999;
     auto tmpl = std::make_unique<GFaultyContainer>(TEMPLATE_ID, FaultMode::NONE);
-    tmpl->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+    tmpl->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
     tmpl->process(); // a valid, evaluated template
 
     const auto consumer = std::make_shared<Courtier::GStdThreadConsumerT<GFaultyContainer>>(
@@ -967,7 +967,7 @@ TEST_CASE(
     // Slot 1 does not take part (it is not DO_PROCESS) but carries the state an earlier, timed-out
     // round left on it.
     batch[1]->mark_as_ignorable();
-    batch[1]->setDispatchState(Courtier::dispatchState::IN_FLIGHT);
+    batch[1]->setDispatchState(Courtier::DispatchState::IN_FLIGHT);
 
     RawDispatchConsumer consumer;
     std::jthread worker([&] {
@@ -976,7 +976,7 @@ TEST_CASE(
 
     auto p = checkoutBlocking(consumer); // the batch is registered once this returns
     CHECK(p->get_stored_number() == 0);
-    CHECK(batch[1]->getDispatchState() == Courtier::dispatchState::NONE);
+    CHECK(batch[1]->getDispatchState() == Courtier::DispatchState::NONE);
 
     p->process();
     consumer.checkin(std::move(p));
@@ -1061,7 +1061,7 @@ TEST_CASE(
     INFO((standard ? "the clone throws a std::exception" : "the clone throws an int"));
     auto batch = makeBatch(N);
     for(auto &p : batch) {
-        p->set_processing_status(Courtier::processingStatus::DO_PROCESS);
+        p->set_processing_status(Courtier::ProcessingStatus::DO_PROCESS);
     }
 
     StoppableRawDispatchConsumer consumer; // no give-up window can hide a stuck slot (the default)
@@ -1106,13 +1106,13 @@ TEST_CASE(
 
     CHECK(completed);
     CHECK(n_thrown == 0);
-    CHECK(batch[BAD]->getProcessingStatus() == Courtier::processingStatus::ERROR_FLAGGED);
+    CHECK(batch[BAD]->getProcessingStatus() == Courtier::ProcessingStatus::ERROR_FLAGGED);
     CHECK(
         batch[BAD]->getStoredErrorDescriptions().contains(
             standard ? "clone refused by the test" : "not a std::exception"
         )
     );
-    CHECK(batch[BAD]->getDispatchState() == Courtier::dispatchState::DONE);
+    CHECK(batch[BAD]->getDispatchState() == Courtier::DispatchState::DONE);
     for(std::size_t k = 0; k < N; ++k) {
         if(k != BAD) {
             CHECK(batch[k]->is_processed());

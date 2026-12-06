@@ -54,7 +54,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * The default sorting mode (matches the classic EA)
  */
-constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
+constexpr auto DEFAULTEASORTINGMODE = SortingMode::MU_COMMA_NU_SINGLE;
 
 /******************************************************************************/
 /**
@@ -62,9 +62,9 @@ constexpr auto DEFAULTEASORTINGMODE = sortingMode::MUCOMMANU_SINGLEEVAL;
  * step-size control. GMetaEvolutionaryAlgorithm has the same.
  */
 struct GEvolutionaryAlgorithmSettings : GParChildSettings {
-    sortingMode sorting_mode = DEFAULTEASORTINGMODE; ///< The sorting scheme
-    /// The step-size-control strategy (stepControl)
-    stepControl step_control = stepControl::SELF_ADAPT_SCALED;
+    SortingMode sorting_mode = DEFAULTEASORTINGMODE; ///< The sorting scheme
+    /// The step-size-control strategy (StepControl)
+    StepControl step_control = StepControl::SELF_ADAPT_SCALED;
     /// The constant c of an automatic rate under SELF_ADAPT_SCALED (tau = c/sqrt(2n))
     double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
@@ -83,14 +83,15 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
                     "sorting_mode",
                     &S::sorting_mode,
                     "The sorting scheme. Options\n"
-                    "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion\n"
-                    "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion\n"
-                    "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion,\n"
+                    "MU_PLUS_NU_SINGLE: MUPLUSNU mode with a single evaluation criterion\n"
+                    "MU_COMMA_NU_SINGLE: MUCOMMANU mode with a single evaluation criterion\n"
+                    "MU_COMMA_NU_KEEP_BEST_SINGLE: MUCOMMANU mode with single evaluation "
+                    "criterion,\n"
                     "   the best parent of the last iteration is retained\n"
                     "   unless a child at least as good has been found\n"
-                    "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto "
+                    "MU_PLUS_NU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto "
                     "selection\n"
-                    "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto "
+                    "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto "
                     "selection"
                 ),
                 setting(
@@ -144,7 +145,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *
  * @details
  * This is the canonical Geneva EA. It evolves a population through the standard generational loop on the
- * GParChild spine and adds a @c stepControl strategy (the setting @c step_control) selecting
+ * GParChild spine and adds a @c StepControl strategy (the setting @c step_control) selecting
  * @e how the mutation step size \f$\sigma\f$ is controlled. The classic mutative self-adaption is the
  * \c SELF_ADAPT mode; the other controllers are opt-in improvements.
  *
@@ -161,16 +162,16 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  *    \f$\mu\f$ become the next parents.
  *
  * @par Selection schemes (\c sortingMode)
- * \c MUPLUSNU_SINGLEEVAL (elitist \f$\mu+\lambda\f$: parents compete with their children),
- * \c MUCOMMANU_SINGLEEVAL (non-elitist \f$\mu,\lambda\f$: parents are discarded — the default, and the
- * theoretically correct pairing for mutative \f$\sigma\f$ self-adaption), \c MUNU1PRETAIN_SINGLEEVAL
+ * \c MU_PLUS_NU_SINGLE (elitist \f$\mu+\lambda\f$: parents compete with their children),
+ * \c MU_COMMA_NU_SINGLE (non-elitist \f$\mu,\lambda\f$: parents are discarded — the default, and the
+ * theoretically correct pairing for mutative \f$\sigma\f$ self-adaption), \c MU_COMMA_NU_KEEP_BEST_SINGLE
  * (comma selection, but the single best parent is retained), and the two multi-objective variants
- * \c MUPLUSNU_PARETO / \c MUCOMMANU_PARETO (see the Pareto selection below).
+ * \c MU_PLUS_NU_PARETO / \c MU_COMMA_NU_PARETO (see the Pareto selection below).
  *
  * @par Multi-objective (Pareto) selection
  * In the two PARETO sorting modes the \f$\mu\f$ survivors are chosen by the standard @b NSGA-II procedure
  * (Deb et al. 2002), via the shared OptimizationAlgorithms::nonDominatedRank helper: the eligible
- * individuals (parents + children for \c MUPLUSNU_PARETO, children only for \c MUCOMMANU_PARETO) are
+ * individuals (parents + children for \c MU_PLUS_NU_PARETO, children only for \c MU_COMMA_NU_PARETO) are
  * partitioned into non-domination fronts (a candidate dominates another iff it is no worse on every
  * criterion and strictly better on at least one), and within a front that would overflow the \f$\mu\f$
  * budget the survivors are taken by @e decreasing crowding distance, so a well-spread subset of the
@@ -280,7 +281,7 @@ struct GEvolutionaryAlgorithmSettings : GParChildSettings {
  * global-\f$\sigma\f$ modes (every slot already shares one \f$\sigma\f$).
  *
  * @par The classic EA
- * With @c stepControl = @c SELF_ADAPT and @c recombine_sigma = @c false, every step performs the
+ * With @c StepControl = @c SELF_ADAPT and @c recombine_sigma = @c false, every step performs the
  * operations of the classic mutative-self-adaption EA (one log-normal \f$\sigma\f$ update per adaption
  * group, no recombination of \f$\sigma\f$); the remaining EA settings (@c size, @c n_parents,
  * @c sorting_mode, @c max_iterations) and the adaption config (@c sigma, @c min/max_sigma,

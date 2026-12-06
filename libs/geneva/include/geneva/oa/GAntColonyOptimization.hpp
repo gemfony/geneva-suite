@@ -69,7 +69,7 @@ constexpr double DEFAULTACORXI = 0.85;             ///< Evaporation / convergenc
  *
  * The parameters are the individual's ACTIVE floating-point values in the normalized internal
  * coordinate; the fitness is the min-only transformed one, so the archive always ranks as a
- * minimization regardless of the problem's maxMode.
+ * minimization regardless of the problem's MaxMode.
  */
 struct ACOSolution {
     std::vector<double> parms; ///< The candidate's active floating-point parameters

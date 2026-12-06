@@ -45,7 +45,7 @@
 #include "common/GLogger.hpp"
 #include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
 #include "common/GSettings.hpp"          // setting(), serializeSettings()
-#include "geneva/GOptimizationEnums.hpp" // maxMode, evaluationPolicy, the sigmoid constants
+#include "geneva/GOptimizationEnums.hpp" // MaxMode, EvaluationPolicy, the sigmoid constants
 #include "geneva/genome/GConstraint.hpp"
 
 namespace Gem::Geneva::Genome {
@@ -65,16 +65,16 @@ class GGenome;
  */
 struct GGenomeSettings {
     /// What to do with a solution flagged invalid by the constraint
-    evaluationPolicy eval_policy = evaluationPolicy::USESIMPLEEVALUATION;
+    EvaluationPolicy eval_policy = EvaluationPolicy::SIMPLE;
     /// The steepness of the sigmoid transform at its centre (> 0)
     double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS;
     /// The extreme (barrier) values of the sigmoid transform (> 0)
     double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS;
     /// The optimization direction (the algorithms always see a minimization problem)
-    maxMode max_mode = maxMode::MINIMIZE;
+    MaxMode max_mode = MaxMode::MINIMIZE;
     /// How the validity levels of several violated constraints (GGenome::addConstraint()) combine
-    validityCheckCombinerPolicy constraint_combiner_policy =
-        validityCheckCombinerPolicy::MULTIPLYINVALID;
+    ValidityCheckCombinerPolicy constraint_combiner_policy =
+        ValidityCheckCombinerPolicy::MULTIPLY_INVALID;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -88,11 +88,11 @@ struct GGenomeSettings {
                 "eval_policy",
                 &S::eval_policy,
                 "Specifies which strategy should be used to calculate the evaluation:\n"
-                "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid "
+                "SIMPLE: Always call the evaluation function, even for invalid "
                 "solutions\n"
-                "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and "
+                "WORST_CASE_FOR_INVALID: Assign the worst possible value to our fitness and "
                 "evaluate only valid solutions\n"
-                "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
+                "SIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to "
                 "invalid solutions, apply a sigmoid function to valid evaluations\n"
             ),
             setting(
@@ -121,7 +121,7 @@ struct GGenomeSettings {
                 "constraint_combiner_policy",
                 &S::constraint_combiner_policy,
                 "How the validity levels of several violated constraints are combined:\n"
-                "MULTIPLYINVALID: their product; ADDINVALID: their sum"
+                "MULTIPLY_INVALID: their product; ADD_INVALID: their sum"
             )
         );
     }
@@ -149,8 +149,8 @@ struct GGenomeSettings {
  * @brief The shared, problem-uniform feasibility and ranking policy.
  *
  * In a Geneva population every candidate solves the SAME problem, so the rules that turn a raw fitness
- * into a ranked, feasibility-aware evaluation -- the optimization direction (maxMode), the policy for
- * invalid solutions (evaluationPolicy), the sigmoid transform parameters, and the constraints --
+ * into a ranked, feasibility-aware evaluation -- the optimization direction (MaxMode), the policy for
+ * invalid solutions (EvaluationPolicy), the sigmoid transform parameters, and the constraints --
  * are identical across the whole population. GProblemPolicy holds that shared 1:N policy in one place;
  * each GGenome of a population references a single policy instance in memory, and clones share it.
  * On the wire and in checkpoints the policy is serialized by value with every individual: a remote
@@ -242,7 +242,7 @@ public:
      * (lowest representable double in MAXIMIZE mode, highest in MINIMIZE mode)
      */
     [[nodiscard]] double getWorstCase() const {
-        return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::lowest()
+        return (MaxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::lowest()
                                                          : std::numeric_limits<double>::max();
     }
     /**
@@ -250,14 +250,14 @@ public:
      * (highest representable double in MAXIMIZE mode, lowest in MINIMIZE mode)
      */
     [[nodiscard]] double getBestCase() const {
-        return (maxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::max()
+        return (MaxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::max()
                                                          : std::numeric_limits<double>::lowest();
     }
 
     /**
      * @brief Applies the rational sigmoid transform to a raw fitness value, using this policy's barrier
      * and steepness. Used to map a valid solution's raw fitness to its transformed (ranked) value when
-     * the evaluation policy is USESIGMOID.
+     * the evaluation policy is SIGMOID.
      * @param raw_value The raw fitness value to transform
      * @return The sigmoid-transformed fitness value
      */

@@ -340,7 +340,7 @@ private:
      */
     void compare_(
         Root const &cp,
-        Gem::Common::expectation const &e,
+        Gem::Common::Expectation const &e,
         double const &limit
     ) const override {
         static_assert(

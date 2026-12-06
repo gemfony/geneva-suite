@@ -70,11 +70,10 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 // Different types of optimization targets
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
-    BESTFITNESS = 0,
-    MINSOLVERCALLS = 1,
-    MC_MINSOLVER_BESTFITNESS =
+enum class MetaOptimizationTarget : Gem::Common::ENUMBASETYPE {
+    BEST_FITNESS = 0,
+    MIN_SOLVER_CALLS = 1,
+    MC_MIN_SOLVER_BEST_FITNESS =
         2 // Multi-criterion optimization with least number of solver calls and best average fitness as targets
 };
 
@@ -82,17 +81,16 @@ enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
  * @brief The names of the meta-optimization targets, in words, as the report of the best
  * settings names them
  */
-constexpr auto gem_enum_names(metaOptimizationTarget) {
-    return std::to_array<std::pair<metaOptimizationTarget, std::string_view>>(
-        {{metaOptimizationTarget::BESTFITNESS, "best fitness"},
-         {metaOptimizationTarget::MINSOLVERCALLS, "minimum number of solver calls"},
-         {metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS,
-          "multi-criterion target with best fitness, minimum number of solver calls"}}
+constexpr auto gem_enum_names(MetaOptimizationTarget) {
+    return std::to_array<std::pair<MetaOptimizationTarget, std::string_view>>(
+        {{MetaOptimizationTarget::BEST_FITNESS, "BEST_FITNESS"},
+         {MetaOptimizationTarget::MIN_SOLVER_CALLS, "MIN_SOLVER_CALLS"},
+         {MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS, "MC_MIN_SOLVER_BEST_FITNESS"}}
     );
 }
 
 /******************************************************************************/
-// metaOptimizationTarget streams as its underlying numeric value through the
+// MetaOptimizationTarget streams as its underlying numeric value through the
 // shared machinery in GCommonEnums.hpp (its values are those of its name
 // table). Re-export the operators so ADL finds them in this namespace.
 using Gem::Common::operator<<;
@@ -103,8 +101,8 @@ using Gem::Common::operator>>;
 
 constexpr std::size_t GMETAOPT_DEF_NRUNSPEROPT = 10; ///< The number of successive optimization runs
 constexpr double GMETAOPT_DEF_FITNESSTARGET = 0.001; ///< The fitness target
-const metaOptimizationTarget GMETAOPT_DEF_MOTARGET =
-    metaOptimizationTarget::BESTFITNESS; ///< The target used for the meta optimization
+const MetaOptimizationTarget GMETAOPT_DEF_MOTARGET =
+    MetaOptimizationTarget::BEST_FITNESS; ///< The target used for the meta optimization
 
 const std::string GMETAOPT_DEF_SUBEACONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
@@ -124,10 +122,10 @@ inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
 struct GMetaOptimizerSettings {
     /// The number of sub-optimizations per evaluation (> 0)
     std::size_t n_runs_per_optimization = GMETAOPT_DEF_NRUNSPEROPT;
-    /// The fitness below which a sub-optimization stops (the target MINSOLVERCALLS)
+    /// The fitness below which a sub-optimization stops (the target MIN_SOLVER_CALLS)
     double fitness_target = GMETAOPT_DEF_FITNESSTARGET;
-    /// The target of the meta-optimization; MC_MINSOLVER_BESTFITNESS has two results
-    metaOptimizationTarget mo_target = GMETAOPT_DEF_MOTARGET;
+    /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
+    MetaOptimizationTarget mo_target = GMETAOPT_DEF_MOTARGET;
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
     std::string sub_ea_config = GMETAOPT_DEF_SUBEACONFIG;
 
@@ -153,9 +151,9 @@ struct GMetaOptimizerSettings {
                 "meta_optimization_target",
                 &S::mo_target,
                 "The target for the meta-optimization, one of these names:\n"
-                "best fitness\n"
-                "minimum number of solver calls\n"
-                "multi-criterion target with best fitness, minimum number of solver calls"
+                "BEST_FITNESS\n"
+                "MIN_SOLVER_CALLS\n"
+                "MC_MIN_SOLVER_BEST_FITNESS"
             ),
             setting(
                 "sub_ea_config",
@@ -178,7 +176,7 @@ struct GMetaOptimizerSettings {
      * multi-criterion target, else 1
      */
     [[nodiscard]] std::size_t nResults() const {
-        return metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target ? 2 : 1;
+        return MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == mo_target ? 2 : 1;
     }
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -582,7 +580,7 @@ protected:
     /***************************************************************************/
     /**
      * The evaluation hook: runs the nested optimization(s) and returns the meta-fitness. For the
-     * multi-criterion target (MC_MINSOLVER_BESTFITNESS) it returns {best-fitness, average-solver-calls};
+     * multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it returns {best-fitness, average-solver-calls};
      * otherwise a single-element vector.
      *
      * @return The raw result vector (size == numberOfResults())
@@ -673,12 +671,12 @@ protected:
     /***************************************************************************/
     /**
      * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iterations, max_stall_iterations, ...); MINSOLVERCALLS also stops on the quality threshold.
+     * (max_iterations, max_stall_iterations, ...); MIN_SOLVER_CALLS also stops on the quality threshold.
      * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
         ea.settings().emit_termination_reason = false;
-        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
             ea.settings().quality_threshold = meta_settings_.fitness_target;
         }
     }
@@ -780,7 +778,7 @@ protected:
                  .adaption_probability = start_ad_prob,
                  .adapt_adaption_probability = adapt_ad_prob,
                  .adaption_threshold = 1,
-                 .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+                 .mode = Gem::Geneva::AdaptionMode::WITH_PROBABILITY,
                  .min_adaption_probability = min_ad_prob,
                  .max_adaption_probability = max_ad_prob}
             );
@@ -805,14 +803,14 @@ protected:
             Gem::Common::GStandardDeviation(measurements.best_evaluations);
 
         double evaluation = 0.;
-        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
             evaluation = std::get<0>(sd);
         }
         else if(
-            metaOptimizationTarget::BESTFITNESS == meta_settings_.mo_target ||
-            metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target
+            MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target ||
+            MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target
         ) {
-            // MC_MINSOLVER_BESTFITNESS adds the solver calls as its second criterion below
+            // MC_MIN_SOLVER_BEST_FITNESS adds the solver calls as its second criterion below
             evaluation = std::get<0>(best_mean);
         }
 
@@ -830,7 +828,7 @@ protected:
                   << '\n' // print without fitness -- not defined at this stage
                   << '\n';
 
-        if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target) {
             return {evaluation, std::get<0>(sd)};
         }
         return {evaluation};

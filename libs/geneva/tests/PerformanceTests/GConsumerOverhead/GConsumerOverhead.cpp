@@ -72,12 +72,12 @@ const std::size_t DEFAULTNPARENTS =
 const std::uint32_t DEFAULTMAXITERATIONS = 2000;
 const long DEFAULTMAXMINUTES = 10;
 const std::uint32_t DEFAULTREPORTITERATION = 1;
-const duplicationScheme DEFAULTRSCHEME = duplicationScheme::VALUEDUPLICATIONSCHEME;
+const OA::DuplicationScheme DEFAULTRSCHEME = OA::DuplicationScheme::BY_FITNESS;
 // The parallelization mode selected on the command line: 0 = serial, 1 = multi-threaded
 constexpr std::uint16_t PM_SERIAL = 0;
 constexpr std::uint16_t PM_MULTITHREADED = 1;
 const std::uint16_t DEFAULTPARALLELIZATIONMODE = PM_MULTITHREADED;
-const sortingMode DEFAULTSORTINGSCHEME = sortingMode::MUPLUSNU_SINGLEEVAL;
+const OA::SortingMode DEFAULTSORTINGSCHEME = OA::SortingMode::MU_PLUS_NU_SINGLE;
 const std::size_t DEFAULTPARDIM = 100;
 const double DEFAULTMINVAR = -10.;
 const double DEFAULTMAXVAR = 10.;
@@ -100,8 +100,8 @@ bool parseCommandLine(
     std::uint32_t &max_iterations,
     long &max_minutes,
     std::uint32_t &report_iteration,
-    duplicationScheme &r_scheme,
-    sortingMode &smode,
+    OA::DuplicationScheme &r_scheme,
+    OA::SortingMode &smode,
     double &ad_prob,
     std::uint32_t &adaption_threshold,
     double &sigma,
@@ -111,7 +111,7 @@ bool parseCommandLine(
     std::size_t &par_dim,
     double &min_var,
     double &max_var,
-    Individuals::solverFunction &df
+    Individuals::SolverFunction &df
 ) {
     std::uint16_t eval_function = 0;
 
@@ -174,14 +174,14 @@ bool parseCommandLine(
         "The number of iterations after which information should be emitted in the super-population"
     );
 
-    gpb.registerCLParameter<duplicationScheme>(
+    gpb.registerCLParameter<OA::DuplicationScheme>(
         "r_scheme",
         r_scheme,
         DEFAULTRSCHEME,
         "The recombination scheme for the super-population"
     );
 
-    gpb.registerCLParameter<sortingMode>(
+    gpb.registerCLParameter<OA::SortingMode>(
         "sorting_scheme,o",
         smode,
         DEFAULTSORTINGSCHEME,
@@ -285,7 +285,7 @@ bool parseCommandLine(
         std::cout << "Error: Invalid evaluation function: " << eval_function << '\n';
         return false;
     }
-    df = static_cast<Individuals::solverFunction>(eval_function);
+    df = static_cast<Individuals::SolverFunction>(eval_function);
 
     return true;
 }
@@ -314,12 +314,12 @@ int main(int argc, char **argv) {
     std::uint32_t max_iterations = 0;
     long max_minutes = 0;
     std::uint32_t report_iteration = 0;
-    duplicationScheme r_scheme = DEFAULTRSCHEME;
+    OA::DuplicationScheme r_scheme = DEFAULTRSCHEME;
     std::size_t par_dim = 0;
     double min_var = NAN;
     double max_var = NAN;
-    sortingMode smode = DEFAULTSORTINGSCHEME;
-    Individuals::solverFunction df = Individuals::solverFunction::PARABOLA;
+    OA::SortingMode smode = DEFAULTSORTINGSCHEME;
+    Individuals::SolverFunction df = Individuals::SolverFunction::PARABOLA;
     std::uint32_t adaption_threshold = 0;
     double sigma = NAN;
     Gem::Common::GNumberOrAuto sigma_sigma;

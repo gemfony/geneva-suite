@@ -82,7 +82,7 @@
 
 using namespace Gem::Geneva;
 using Gem::Courtier::GMPICascadeLayout;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 using Gem::Geneva::SubClientOverhead::GSleepGroupIndividual;
 
 namespace {
@@ -265,7 +265,7 @@ int runOnLauncher(
     Gem::Courtier::GLauncherT<Genome::GGenome> &launcher,
     GOptimizationDescription &geneva,
     Settings &settings,
-    std::move_only_function<std::optional<int>(processRole)> prepare = {}
+    std::move_only_function<std::optional<int>(ProcessRole)> prepare = {}
 ) {
     return launcher.run(
         geneva,
@@ -310,7 +310,7 @@ int runGroupProcess(
     const auto pause_min = cascade.config().pauseMin;
     const auto pause_max = cascade.config().pauseMax;
 
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         member.setPauses(pause_min, pause_max);
         return cascade.serve(member);
     }
@@ -341,18 +341,18 @@ int runGroupProcess(
                 });
         }
     );
-    const int rc = runOnLauncher(launcher, geneva, settings, [&](processRole consumer_role) {
+    const int rc = runOnLauncher(launcher, geneva, settings, [&](ProcessRole consumer_role) {
         cascade.requireRole(consumer_role); // the consumer's role must be the cascade's
-        if(consumer_role == processRole::CLIENT) {
+        if(consumer_role == ProcessRole::CLIENT) {
             lead_log.setPauses(pause_min, pause_max);
             cascade.lead(lead_log);
         }
         return std::optional<int>{};
     });
-    if(cascade.role() == processRole::CLIENT) { // also if the launcher ended before its role
+    if(cascade.role() == ProcessRole::CLIENT) { // also if the launcher ended before its role
         cascade.release();                      // prints the lead's line (lead_log's tearDown())
     }
-    if(cascade.role() == processRole::SUBMITTER && rc != 0) {
+    if(cascade.role() == ProcessRole::SUBMITTER && rc != 0) {
         // A submitter that fails must end the job (GMPICascade, "A submitter that fails"):
         // returning would leave MPI_Finalize waiting for the leads. (Its leads fail alike, so a
         // test cannot make the wait certain; GSubClientOverheadGroups runs the case.)

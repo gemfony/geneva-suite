@@ -64,7 +64,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
-#include "geneva/oa/GAdaptionConfig.hpp" // stepControl
+#include "geneva/oa/GAdaptionConfig.hpp" // StepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -89,7 +89,7 @@ using Gem::Tests::populationOf;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Catch::Matchers::ContainsSubstring;
-using Gem::Geneva::maxMode;
+using Gem::Geneva::MaxMode;
 
 namespace {
 /** A criterion value that stands for a NaN result */
@@ -107,7 +107,7 @@ public:
     explicit FitnessPoint(
         std::vector<double> const &criteria = {0.},
         double tag = 0.,
-        maxMode mode = maxMode::MINIMIZE
+        MaxMode mode = MaxMode::MINIMIZE
     ) {
         Genome::GGenomeBuilder b;
         for(double const f : criteria) {
@@ -142,7 +142,7 @@ protected:
 using Population = std::vector<std::unique_ptr<Genome::GGenome>>;
 
 /** Evaluated individuals with one criterion each, tagged by their position */
-Population population(std::vector<double> const &fitness, maxMode mode = maxMode::MINIMIZE) {
+Population population(std::vector<double> const &fitness, MaxMode mode = MaxMode::MINIMIZE) {
     Population pop;
     for(std::size_t i = 0; i < fitness.size(); ++i) {
         pop.push_back(
@@ -259,7 +259,7 @@ struct GSwarmAlgorithmTestAccess {
         swarm.settings_.n_neighborhoods = 1;
         swarm.n_neighborhood_members_cnt_ = {swarm.size()};
         swarm.neighborhood_bests_cnt_.resize(1);
-        swarm.sortNeighborhoodsAndUpdateBests(maxMode::MINIMIZE);
+        swarm.sortNeighborhoodsAndUpdateBests(MaxMode::MINIMIZE);
     }
 };
 } // namespace Gem::Geneva::OptimizationAlgorithms
@@ -280,12 +280,12 @@ TEST_CASE("bestFitness returns the fitness of the best individual of a range", "
     }
 
     SECTION("maximization") {
-        CHECK(OA::bestFitness(population({1., 3., 2.}, maxMode::MAXIMIZE)).raw == 3.);
+        CHECK(OA::bestFitness(population({1., 3., 2.}, MaxMode::MAXIMIZE)).raw == 3.);
     }
 
     SECTION("a NaN fitness is worse than every number; it is the best only when all have one") {
         CHECK(OA::bestFitness(population({NAN_MARK, 2., 1.})).raw == 1.);
-        CHECK(OA::bestFitness(population({NAN_MARK, 2.}, maxMode::MAXIMIZE)).raw == 2.);
+        CHECK(OA::bestFitness(population({NAN_MARK, 2.}, MaxMode::MAXIMIZE)).raw == 2.);
         CHECK(std::isnan(OA::bestFitness(population({NAN_MARK, NAN_MARK})).raw));
     }
 
@@ -511,15 +511,14 @@ TEST_CASE(
 ) {
     // Guards against the serial and the parallel path choosing parents by different rules. The
     // shares are checked within a band (about four standard deviations), as every draw is random.
-    using Gem::Geneva::duplicationScheme;
+    using Gem::Geneva::OptimizationAlgorithms::DuplicationScheme;
     std::size_t const n_children = 900;
     std::size_t const n_rounds = 8;
     double const w = 1. / 2. + 1. / 3. + 1. / 4.;
     std::vector<double> const by_value{(1. / 2.) / w, (1. / 3.) / w, (1. / 4.) / w};
     std::vector<double> const uniform(3, 1. / 3.);
 
-    for(auto const scheme :
-        {duplicationScheme::VALUEDUPLICATIONSCHEME, duplicationScheme::RANDOMDUPLICATIONSCHEME}) {
+    for(auto const scheme : {DuplicationScheme::BY_FITNESS, DuplicationScheme::RANDOM}) {
         for(std::uint32_t const iteration : {0U, 1U}) {
             OA::GEvolutionaryAlgorithm ea;
             ea.settings().recombination_method = scheme;
@@ -532,9 +531,8 @@ TEST_CASE(
             auto const counts = parentCountsOver(ea, n_rounds);
 
             // The value scheme favours the best parents, except in the first iteration
-            auto const &want = scheme == duplicationScheme::VALUEDUPLICATIONSCHEME && iteration > 0
-                                 ? by_value
-                                 : uniform;
+            auto const &want =
+                scheme == DuplicationScheme::BY_FITNESS && iteration > 0 ? by_value : uniform;
             for(std::size_t path = 0; path < 2; ++path) {
                 for(std::size_t p = 0; p < 3; ++p) {
                     double const share = static_cast<double>(counts[path][p]) /
@@ -610,7 +608,7 @@ TEST_CASE(
 ) {
     // Guards against a plateau counting as failure, which shrinks the step width to its lower clamp
     OA::GEvolutionaryAlgorithm ea;
-    ea.settings().step_control = OA::stepControl::ONE_FIFTH;
+    ea.settings().step_control = OA::StepControl::ONE_FIFTH;
     // Parents of fitness 1 and 2; children (fitness, parent): (1, 0) equal, (3, 1) worse, (2, 1) equal,
     // (0, 0) better
     fill(ea, {1., 2.}, {1., 3., 2., 0.});
@@ -626,13 +624,13 @@ TEST_CASE(
 
 TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "[oa][population]") {
     // Guards against a threshold set to a known optimum that a run finds exactly but never ends on
-    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+    for(auto const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
         OA::GEvolutionaryAlgorithm ea;
         ea.push_back(std::make_unique<FitnessPoint>(std::vector<double>{0.}, 0., mode));
         ea.settings().emit_termination_reason = false;
         ea.settings().quality_threshold = 2.;
-        double const worse = mode == maxMode::MINIMIZE ? 3. : 1.;
-        double const better = mode == maxMode::MINIMIZE ? 1. : 3.;
+        double const worse = mode == MaxMode::MINIMIZE ? 3. : 1.;
+        double const better = mode == MaxMode::MINIMIZE ? 1. : 3.;
 
         OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, worse);
         CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
@@ -708,13 +706,13 @@ TEST_CASE(
     "the ranking of sep-CMA-ES is best first with ties by position in both directions",
     "[oa][population]"
 ) {
-    for(auto const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+    for(auto const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
         OA::GSepCmaEvolutionStrategy cma;
         for(auto &p : population({2., 1., 3., 1., 2.}, mode)) {
             cma.push_back(std::move(p));
         }
         auto const ranked = OA::GSepCmaEvolutionStrategyTestAccess::rank(cma);
-        if(mode == maxMode::MINIMIZE) {
+        if(mode == MaxMode::MINIMIZE) {
             CHECK(ranked == std::vector<std::size_t>{1, 3, 0, 4, 2});
         }
         else {
@@ -760,7 +758,7 @@ TEST_CASE("orderForHandOver orders a population with one criterion", "[oa][popul
     }
 
     SECTION("maximization") {
-        auto pop = population({1., 3., 2.}, maxMode::MAXIMIZE);
+        auto pop = population({1., 3., 2.}, MaxMode::MAXIMIZE);
         OA::orderForHandOver(pop);
         CHECK(tagsOf(pop) == std::vector<double>{1., 2., 0.});
     }
@@ -1145,14 +1143,15 @@ TEST_CASE(
     go.registerMonitor(monitor);
     go.push_back(
         std::make_shared<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
-            Gem::Geneva::Individuals::paretoBenchmark::ZDT1,
+            Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
             3
         )
     );
     auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
     ea->settings().population_size = 12;
     ea->settings().n_parents = 4;
-    ea->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_PARETO;
+    ea->settings().sorting_mode =
+        Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_PARETO;
     go.addAlgorithm(ea);
     auto const cgd = shortRun<OA::GConjugateGradientDescent>(1);
     cgd->settings().n_starting_points = 3;

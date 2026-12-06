@@ -198,13 +198,13 @@ int main(int argc, char **argv) {
             // Create plots from the result vector
 
             auto const timing_ptr = std::make_shared<GGraph2ED>();
-            timing_ptr->setPlotMode(graphPlotMode::CURVE);
+            timing_ptr->setPlotMode(GraphPlotMode::CURVE);
             timing_ptr->setPlotLabel("Timings of optimization runs [s]");
             timing_ptr->setXAxisLabel("Function Dimension");
             timing_ptr->setYAxisLabel("Seconds consumed");
 
             auto const gopt_ptr = std::make_shared<GGraph2ED>();
-            gopt_ptr->setPlotMode(graphPlotMode::CURVE);
+            gopt_ptr->setPlotMode(GraphPlotMode::CURVE);
             gopt_ptr->setPlotLabel("Best measurements and errors");
             gopt_ptr->setXAxisLabel("Function Dimension");
             gopt_ptr->setYAxisLabel("Best Result");

@@ -81,7 +81,7 @@ struct GProcessingOutcome {
     }
     ///////////////////////////////////////////////////////////////////////
 
-    processingStatus status = processingStatus::UNPROCESSED; ///< How the evaluation ended
+    ProcessingStatus status = ProcessingStatus::UNPROCESSED; ///< How the evaluation ended
     std::string error_descriptions;         ///< Accumulated error text (empty on success)
     double pre_processing_time = 0.;        ///< Pre-processing duration (seconds)
     double processing_time = 0.;            ///< Processing duration (seconds)

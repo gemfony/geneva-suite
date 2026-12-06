@@ -111,7 +111,7 @@ std::vector<double> GStarterIndividual::evaluate() {
     //-----------------------------------------------------------
     // A "noisy" parabola, i.e. a parabola with a very large
     // number of overlaid local optima
-    case TargetFunction::NOISYPARABOLA:
+    case TargetFunction::NOISY_PARABOLA:
         return {noisyParabola(par_vec)};
         //-----------------------------------------------------------
     };
@@ -157,7 +157,7 @@ double GStarterIndividual::noisyParabola(const std::vector<double> &par_vec) con
 bool GStarterIndividual::modifyForTest() {
     Genome::GGenome::modifyForTest();
     target_function_ = (target_function_ == TargetFunction::PARABOLA)
-                         ? TargetFunction::NOISYPARABOLA
+                         ? TargetFunction::NOISY_PARABOLA
                          : TargetFunction::PARABOLA;
     return true;
 }

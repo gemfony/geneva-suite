@@ -83,7 +83,7 @@ TEST_CASE(
 ) {
     // Both constructors and setNThreads() start the hardware default for a request of 0, not
     // DEFAULTNHARDWARETHREADS (2).
-    GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::Elastic);
+    GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::ELASTIC);
     CHECK(budgeted.getNThreads() == Gem::Common::getNHardwareThreads());
 
     GThreadPool resized(3);
@@ -407,7 +407,7 @@ TEST_CASE(
     const unsigned int baseline = threadBudget().reserved();
 
     {
-        GThreadPool pool("test:resize", 2, ThreadElasticity::Fixed);
+        GThreadPool pool("test:resize", 2, ThreadElasticity::FIXED);
         CHECK(pool.getNThreads() == 2);
         CHECK(threadBudget().reserved() == baseline + 2);
 

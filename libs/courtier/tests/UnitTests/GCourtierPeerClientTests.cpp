@@ -103,7 +103,7 @@ using namespace std::chrono_literals;
 namespace {
 
 constexpr auto PATIENCE = 10s; // how long a test waits for something that is due soon
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 using client_type = Gem::Courtier::Consumers::GPeerClientT<GFaultyContainer>;
 

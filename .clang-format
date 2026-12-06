@@ -120,7 +120,7 @@ SpacesBeforeTrailingComments: 1
 
 # Pointer/reference alignment: right-aligned, e.g. `int *p`, `int &r`.
 # This matches the prevalent Geneva style: `std::ostream &stream`,
-# `const g_class_type *ptr`, `Gem::Common::sortOrder const &`.
+# `const g_class_type *ptr`, `Gem::Common::SortOrder const &`.
 PointerAlignment: Right
 ReferenceAlignment: Right
 DerivePointerAlignment: false

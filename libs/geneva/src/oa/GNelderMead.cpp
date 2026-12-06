@@ -378,11 +378,11 @@ GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
     const std::span<const std::uint32_t> born =
         std::span(vertex_births_).subspan(s * vfit.size(), vfit.size());
     const auto ranks_worse = [&](std::size_t a, std::size_t b) {
-        using Gem::Common::sortOrder;
-        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], sortOrder::LOWERISBETTER)) {
+        using Gem::Common::SortOrder;
+        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER)) {
             return false;
         }
-        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], sortOrder::LOWERISBETTER) ||
+        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER) ||
                born[a] > born[b] || (born[a] == born[b] && a > b);
     };
 

@@ -275,12 +275,12 @@ public:
      * @return BYSTANDER without a communicator, SUBMITTER on rank RANK_MASTER_NODE of it,
      *         CLIENT on every other rank
      */
-    [[nodiscard]] Gem::Courtier::processRole role() const noexcept {
+    [[nodiscard]] Gem::Courtier::ProcessRole role() const noexcept {
         if(communicator_ == MPI_COMM_NULL) {
-            return Gem::Courtier::processRole::BYSTANDER;
+            return Gem::Courtier::ProcessRole::BYSTANDER;
         }
-        return rank_ == RANK_MASTER_NODE ? Gem::Courtier::processRole::SUBMITTER
-                                         : Gem::Courtier::processRole::CLIENT;
+        return rank_ == RANK_MASTER_NODE ? Gem::Courtier::ProcessRole::SUBMITTER
+                                         : Gem::Courtier::ProcessRole::CLIENT;
     }
 
     /**

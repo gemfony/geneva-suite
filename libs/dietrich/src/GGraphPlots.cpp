@@ -95,7 +95,7 @@ bool GGraph2D::getDrawArrows() const {
  *
  * @param p_m The plotting mode (scatter plot or connected curve) to be used
  */
-void GGraph2D::setPlotMode(graphPlotMode p_m) {
+void GGraph2D::setPlotMode(GraphPlotMode p_m) {
     p_m_ = p_m;
 }
 
@@ -105,7 +105,7 @@ void GGraph2D::setPlotMode(graphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-graphPlotMode GGraph2D::getPlotMode() const {
+GraphPlotMode GGraph2D::getPlotMode() const {
     return p_m_;
 }
 
@@ -127,7 +127,7 @@ std::string GGraph2D::getPlotterName() const {
  */
 GPlotSpec GGraph2D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_2d;
+    spec.kind = PlotKind::GRAPH_2D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y"};
     spec.plot_mode = getPlotMode();
@@ -151,7 +151,7 @@ GPlotSpec GGraph2D::plotSpec() const {
  *
  * @param p_m The plotting mode (scatter plot or connected curve) to be used
  */
-void GGraph2ED::setPlotMode(graphPlotMode p_m) {
+void GGraph2ED::setPlotMode(GraphPlotMode p_m) {
     p_m_ = p_m;
 }
 
@@ -161,7 +161,7 @@ void GGraph2ED::setPlotMode(graphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-graphPlotMode GGraph2ED::getPlotMode() const {
+GraphPlotMode GGraph2ED::getPlotMode() const {
     return p_m_;
 }
 
@@ -183,7 +183,7 @@ std::string GGraph2ED::getPlotterName() const {
  */
 GPlotSpec GGraph2ED::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_2d_err;
+    spec.kind = PlotKind::GRAPH_2D_ERR;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "ex", "y", "ey"};
     spec.plot_mode = getPlotMode();
@@ -224,7 +224,7 @@ bool GGraph3D::getDrawLines() const {
  *
  * @param projection Where the colour map is shown (NONE draws the data as before)
  */
-void GGraph3D::setSurfaceProjection(surfaceProjection projection) {
+void GGraph3D::setSurfaceProjection(SurfaceProjection projection) {
     projection_ = projection;
 }
 
@@ -234,7 +234,7 @@ void GGraph3D::setSurfaceProjection(surfaceProjection projection) {
  *
  * @return The surface projection
  */
-surfaceProjection GGraph3D::getSurfaceProjection() const {
+SurfaceProjection GGraph3D::getSurfaceProjection() const {
     return projection_;
 }
 
@@ -318,13 +318,13 @@ std::string GGraph3D::getPlotterName() const {
  */
 GPlotSpec GGraph3D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_3d;
+    spec.kind = PlotKind::GRAPH_3D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y", "z"};
     if(draw_lines_) {
-        spec.plot_mode = graphPlotMode::CURVE;
+        spec.plot_mode = GraphPlotMode::CURVE;
     }
-    if(projection_ != surfaceProjection::NONE) {
+    if(projection_ != SurfaceProjection::NONE) {
         spec.projection = projection_;
         if(not draw_surface_) {
             spec.surface = false;
@@ -466,7 +466,7 @@ std::string GGraph4D::getPlotterName() const {
  */
 GPlotSpec GGraph4D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_4d;
+    spec.kind = PlotKind::GRAPH_4D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y", "z", "w"};
     // The markers' settings appear where they differ from the defaults.
@@ -536,7 +536,7 @@ std::string GFunctionPlotter1D::getPlotterName() const {
  */
 GPlotSpec GFunctionPlotter1D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::function_1d;
+    spec.kind = PlotKind::FUNCTION_1D;
     spec.role = defaultRole(spec.kind);
     spec.function = function_description_;
     spec.range_x = x_extremes_;
@@ -610,7 +610,7 @@ std::string GFunctionPlotter2D::getPlotterName() const {
  */
 GPlotSpec GFunctionPlotter2D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::function_2d;
+    spec.kind = PlotKind::FUNCTION_2D;
     spec.role = defaultRole(spec.kind);
     spec.function = function_description_;
     spec.range_x = x_extremes_;

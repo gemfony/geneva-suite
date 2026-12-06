@@ -37,19 +37,19 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 // The numeric enum stream operators are supplied by the shared machinery in GCommonEnums.hpp.
-// Only processingStatus has an insertion operator of its own (it prints the value's name, for
+// Only ProcessingStatus has an insertion operator of its own (it prints the value's name, for
 // diagnostics).
 
 /******************************************************************************/
 /**
- * Puts a Gem::Courtier::processingStatus item into a stream, as "processingStatus::" and its name
+ * Puts a Gem::Courtier::ProcessingStatus item into a stream, as "ProcessingStatus::" and its name
  *
  * @param o The ostream the item should be added to
  * @param srm the item to be added to the stream
  * @return The std::ostream object used to add the item to
  */
-std::ostream &operator<<(std::ostream &o, const Gem::Courtier::processingStatus &srm) {
-    o << "processingStatus::" << Gem::Common::enumName(srm);
+std::ostream &operator<<(std::ostream &o, const Gem::Courtier::ProcessingStatus &srm) {
+    o << "ProcessingStatus::" << Gem::Common::enumName(srm);
     return o;
 }
 

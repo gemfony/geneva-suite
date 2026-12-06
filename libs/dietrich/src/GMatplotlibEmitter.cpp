@@ -91,11 +91,11 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /**
- * @brief matplotlib's line style of a gLineStyle, as a Python literal: a named style, or an
+ * @brief matplotlib's line style of a LineStyle, as a Python literal: a named style, or an
  * (offset, (on, off, ...)) dash pattern for those it has no name for
  */
-std::string_view mplLineStyle(gLineStyle line_style) {
-    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+std::string_view mplLineStyle(LineStyle line_style) {
+    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7)
     static constexpr std::array<std::string_view, 7> STYLES{
         R"("-")",
         R"("--")",
@@ -117,7 +117,7 @@ std::string mplLineAndMarker(const GDrawStyle &style) {
     if(not style.line) {
         args += ", linestyle=\"none\"";
     }
-    else if(style.line_style != gLineStyle::straight) {
+    else if(style.line_style != LineStyle::STRAIGHT) {
         args += ", linestyle=" + std::string(mplLineStyle(style.line_style));
     }
     return args;
@@ -135,20 +135,20 @@ std::string_view mplFormat(const GDrawStyle &style) {
 }
 
 /** @brief matplotlib's name of a legend corner ("lower right", ...); AUTO has none */
-std::string_view matplotlibLegendLocation(legendPosition position) {
+std::string_view matplotlibLegendLocation(LegendPosition position) {
     switch(position) {
-    case legendPosition::TOP_LEFT:
+    case LegendPosition::TOP_LEFT:
         return "upper left";
-    case legendPosition::TOP_RIGHT:
+    case LegendPosition::TOP_RIGHT:
         return "upper right";
-    case legendPosition::BOTTOM_LEFT:
+    case LegendPosition::BOTTOM_LEFT:
         return "lower left";
-    case legendPosition::BOTTOM_RIGHT:
+    case LegendPosition::BOTTOM_RIGHT:
         return "lower right";
-    case legendPosition::CENTER_RIGHT:
+    case LegendPosition::CENTER_RIGHT:
         return "center right";
-    case legendPosition::AUTO:
-    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::AUTO:
+    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
     }
     return {};
@@ -189,7 +189,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
     case ScriptKind::G2ED: {
         // A format string cannot say every line style, and a style given twice draws a warning:
         // a dashed line is given by the keywords alone.
-        const std::string format = (style.line and style.line_style != gLineStyle::straight)
+        const std::string format = (style.line and style.line_style != LineStyle::STRAIGHT)
                                      ? "\"\"" + mplLineAndMarker(style)
                                      : "\"" + std::string(mplFormat(style)) + "\"";
         call << "_a = " << ax << ".errorbar(" << bracketedRowCol(cols[0]) << ", "
@@ -199,7 +199,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case ScriptKind::G3D: {
-        if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
+        if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
             // the map lies exactly at its minimum or maximum.
@@ -207,7 +207,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
             if(not(z_hi > z_lo)) {
                 z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
             }
-            const double plane = (proj == surfaceProjection::FLOOR) ? z_lo : z_hi;
+            const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             // matplotlib sorts 3-d artists by a computed depth, which puts a map and a path drawn
             // at the same height in arbitrary order; a fixed order is used instead: the map, then
             // the surface, then the pad's overlays (default zorder 2), which therefore stay visible.
@@ -336,10 +336,10 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            // A legend sample made from the pad's legend description: a line (in the series' width
            // and style), markers, both, or a filled box, in the colour its series is drawn in.
            << "def _legend_sample(colour, sample, width, style):" << '\n'
-           << R"(    if sample in ("fill", "colour_map"):)" << '\n'
+           << R"(    if sample in ("FILL", "COLOUR_MAP"):)" << '\n'
            << "        return Patch(facecolor=colour)" << '\n'
-           << R"(    line = sample in ("line", "line_and_marker"))" << '\n'
-           << R"(    marker = sample in ("marker", "line_and_marker"))" << '\n'
+           << R"(    line = sample in ("LINE", "LINE_AND_MARKER"))" << '\n'
+           << R"(    marker = sample in ("MARKER", "LINE_AND_MARKER"))" << '\n'
            << "    extra = {\"linewidth\": width} if width > 0 else {}" << '\n'
            << R"(    return Line2D([], [], color=colour, linestyle=style if line else "none",)"
            << R"( marker="o" if marker else "none", **extra))" << '\n'

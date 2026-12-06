@@ -358,7 +358,7 @@ private:
      * warning would be computed from a stale total.
      */
     std::string budget_source_;
-    ThreadElasticity budget_elasticity_ = ThreadElasticity::Fixed;
+    ThreadElasticity budget_elasticity_ = ThreadElasticity::FIXED;
 
     // The task queue is held in an optional so setNThreads() can replace it (the
     // queue's close() is terminal). It is unbounded (capacity 0): submission never

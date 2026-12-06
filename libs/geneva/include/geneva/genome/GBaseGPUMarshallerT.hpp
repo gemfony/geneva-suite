@@ -109,14 +109,14 @@ public:
     /***************************************************************************/
     /**
      * @brief The device scalar this marshaller was instantiated for (its runtime witness).
-     * @return @c GPUScalarKind::Float for a @c float marshaller, @c GPUScalarKind::Double for @c double
+     * @return @c GPUScalarKind::FLOAT for a @c float marshaller, @c GPUScalarKind::DOUBLE for @c double
      */
     [[nodiscard]] Gem::Courtier::GPU::GPUScalarKind scalarKind() const override {
         if constexpr(std::is_same_v<scalar_type, float>) {
-            return Gem::Courtier::GPU::GPUScalarKind::Float;
+            return Gem::Courtier::GPU::GPUScalarKind::FLOAT;
         }
         else {
-            return Gem::Courtier::GPU::GPUScalarKind::Double;
+            return Gem::Courtier::GPU::GPUScalarKind::DOUBLE;
         }
     }
 
@@ -300,7 +300,7 @@ private:
     mutable Gem::Common::Concurrency::GThreadPool gather_pool_{
         "marshaller:gather",
         N_GATHER_THREADS,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     };
 };
 

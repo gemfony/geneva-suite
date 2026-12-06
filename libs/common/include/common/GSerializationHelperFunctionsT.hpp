@@ -74,7 +74,7 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
  * @param mode The serialization mode that names no codec
  * @throws GException always
  */
-[[noreturn]] inline void refuseSerializationMode(serializationMode mode) {
+[[noreturn]] inline void refuseSerializationMode(SerializationMode mode) {
     throw GException(g_error_streamer() << "unknown serialization mode " << enumName(mode) << '\n');
 }
 
@@ -85,8 +85,8 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
 /******************************************************************************/
 /**
  * Writes one named value into an archive of the codec that @p mode names and returns the
- * archive's text: the flat binary codec for GEM_BINARY, the self-describing JSON codec for
- * GEM_JSON. The value may be of any type the GArchive (Weft) codecs know: one with a serialize()
+ * archive's text: the flat binary codec for BINARY, the self-describing JSON codec for
+ * JSON. The value may be of any type the GArchive (Weft) codecs know: one with a serialize()
  * member or a gem_archive_serialize() overload, a standard container, a std::variant, a smart
  * pointer to a type registered with GEM_REGISTER_ARCHIVABLE, and so on. archiveFromString() reads
  * the text back.
@@ -94,7 +94,7 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
  * @tparam value_type The type of the value
  * @param name The name of the value in the archive (its root name; the binary codec writes no names)
  * @param value The value to be written
- * @param mode The codec (GEM_BINARY or GEM_JSON)
+ * @param mode The codec (BINARY or JSON)
  * @param prefix Text the archive's text is appended to (empty by default). A caller that puts a
  *        head before the archive (a message frame) passes the head here; the binary codec then
  *        writes into the same buffer, and the archive's text is never copied.
@@ -105,17 +105,17 @@ template <typename value_type>
 std::string archiveToString(
     char const *name,
     value_type const &value,
-    serializationMode mode,
+    SerializationMode mode,
     std::string prefix = {}
 ) {
     switch(mode) {
-        using enum serializationMode;
-    case GEM_BINARY: {
+        using enum SerializationMode;
+    case BINARY: {
         Gem::Weft::GBinaryOArchive oa{std::move(prefix)};
         oa &Gem::Weft::make_nvp(name, value);
         return oa.take(); // moved out: the buffer is the result, not copied
     }
-    case GEM_JSON: {
+    case JSON: {
         Gem::Weft::GJsonOArchive oa;
         oa &Gem::Weft::make_nvp(name, value);
         if(prefix.empty()) {
@@ -137,7 +137,7 @@ std::string archiveToString(
  * @param name The name of the value in the archive (its root name; the binary codec reads no names)
  * @param value Receives the value
  * @param text The text of the archive
- * @param mode The codec (GEM_BINARY or GEM_JSON) the text was written in
+ * @param mode The codec (BINARY or JSON) the text was written in
  * @throws GException for a serialization mode that is not one of the two
  * @throws Gem::Weft::weft_exception (or another std::exception from the value's serialize()) if
  *         the text cannot be decoded
@@ -147,16 +147,16 @@ void archiveFromString(
     char const *name,
     value_type &value,
     std::string_view text,
-    serializationMode mode
+    SerializationMode mode
 ) {
     switch(mode) {
-        using enum serializationMode;
-    case GEM_BINARY: {
+        using enum SerializationMode;
+    case BINARY: {
         Gem::Weft::GBinaryIArchive ia(text);
         ia &Gem::Weft::make_nvp(name, value);
         return;
     }
-    case GEM_JSON: {
+    case JSON: {
         Gem::Weft::GJsonIArchive ia(text);
         ia &Gem::Weft::make_nvp(name, value);
         return;
@@ -175,7 +175,7 @@ void archiveFromString(
  * @param path The file to be written (its directory must exist)
  * @param name The name of the value in the archive
  * @param value The value to be written
- * @param mode The codec (GEM_BINARY or GEM_JSON)
+ * @param mode The codec (BINARY or JSON)
  * @throws GException for a serialization mode that is not one of the two, or if the file cannot
  *         be written
  */
@@ -184,7 +184,7 @@ void archiveToFile(
     std::filesystem::path const &path,
     char const *name,
     value_type const &value,
-    serializationMode mode
+    SerializationMode mode
 ) {
     replaceFileAtomically(
         path,
@@ -202,7 +202,7 @@ void archiveToFile(
  * @param path The file to be read
  * @param name The name of the value in the archive
  * @param value Receives the value
- * @param mode The codec (GEM_BINARY or GEM_JSON) the file was written in
+ * @param mode The codec (BINARY or JSON) the file was written in
  * @throws GException for a serialization mode that is not one of the two, or if the file does
  *         not exist or cannot be read
  * @throws Gem::Weft::weft_exception (or another std::exception from the value's serialize()) if
@@ -213,7 +213,7 @@ void archiveFromFile(
     std::filesystem::path const &path,
     char const *name,
     value_type &value,
-    serializationMode mode
+    SerializationMode mode
 ) {
     archiveFromString(name, value, loadTextDataFromFile(path), mode);
 }
@@ -226,13 +226,13 @@ void archiveFromFile(
  * GCommonInterfaceT::fromString() reads it.
  *
  * @param gt_ptr A shared_ptr to the object to be serialized
- * @param ser_mod The corresponding serialization mode (GEM_BINARY or GEM_JSON)
+ * @param ser_mod The corresponding serialization mode (BINARY or JSON)
  * @return A string representation of gt_ptr
  * @throws GException for a serialization mode that is not one of the two
  */
 template <typename T>
 std::string
-sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::serializationMode &ser_mod) {
+sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::SerializationMode &ser_mod) {
     return archiveToString(Detail::OBJECT_STRING_TAG, gt_ptr, ser_mod);
 }
 
@@ -243,7 +243,7 @@ sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::serializa
  * It reads the strings of sharedPtrToString() and of GCommonInterfaceT::toString() alike.
  *
  * @param gt_string A string representation of the object to be restored
- * @param ser_mod The corresponding serialization mode (GEM_BINARY or GEM_JSON)
+ * @param ser_mod The corresponding serialization mode (BINARY or JSON)
  * @return A shared_ptr to the restored object (empty if the string holds an empty pointer)
  * @throws Gem::Weft::weft_exception (or another std::exception from the object's serialize()) if
  *         the string cannot be decoded; the error reaches the caller unchanged, as with sharedPtrToString()
@@ -251,7 +251,7 @@ sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::serializa
  */
 template <typename T>
 std::shared_ptr<T>
-sharedPtrFromString(const std::string &gt_string, const Gem::Common::serializationMode &ser_mod) {
+sharedPtrFromString(const std::string &gt_string, const Gem::Common::SerializationMode &ser_mod) {
     std::shared_ptr<T> gt_ptr;
     archiveFromString(Detail::OBJECT_STRING_TAG, gt_ptr, gt_string, ser_mod);
     return gt_ptr;

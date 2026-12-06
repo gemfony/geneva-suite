@@ -78,7 +78,7 @@ struct GaussConfig {
         T(0.); ///< probability of a sigma self-adaption when adaption_threshold == 0
     std::uint32_t adaption_threshold =
         1; ///< sigma self-adapts every Nth adaption (0 ⇒ use adapt_sigma_prob)
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never
 
     /** @brief Field-wise equality @return Whether both configurations are equal */
     bool operator==(const GaussConfig &) const = default;
@@ -187,7 +187,7 @@ std::size_t adaptGaussGroupImpl(
     };
 
     std::size_t n_adapted = 0;
-    if(adaptionMode::WITHPROBABILITY == cfg.mode) {
+    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
         for(T &v : values) {
             if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
                 adapt_adaption();
@@ -196,14 +196,14 @@ std::size_t adaptGaussGroupImpl(
             }
         }
     }
-    else if(adaptionMode::ALWAYS == cfg.mode) {
+    else if(AdaptionMode::ALWAYS == cfg.mode) {
         for(T &v : values) {
             adapt_adaption();
             gauss_step(v);
             ++n_adapted;
         }
     }
-    // adaptionMode::NEVER: nothing to do.
+    // AdaptionMode::NEVER: nothing to do.
 
     return n_adapted;
 }
@@ -352,7 +352,7 @@ inline std::size_t adaptGaussIntGroup(
     };
 
     std::size_t n_adapted = 0;
-    if(adaptionMode::WITHPROBABILITY == cfg.mode) {
+    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
         for(std::int32_t &v : values) {
             if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
                 adapt_adaption();
@@ -361,14 +361,14 @@ inline std::size_t adaptGaussIntGroup(
             }
         }
     }
-    else if(adaptionMode::ALWAYS == cfg.mode) {
+    else if(AdaptionMode::ALWAYS == cfg.mode) {
         for(std::int32_t &v : values) {
             adapt_adaption();
             gauss_int_step(v);
             ++n_adapted;
         }
     }
-    // adaptionMode::NEVER: nothing to do.
+    // AdaptionMode::NEVER: nothing to do.
 
     return n_adapted;
 }
@@ -392,7 +392,7 @@ struct FlipConfig {
     double min_ad_prob = 0.;   ///< the lower bound of the adaption probability
     double max_ad_prob = 1.;   ///< the upper bound of the adaption probability
     double adapt_ad_prob = 0.; ///< the self-adaption rate of the adaption probability (0 disables)
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never
 
     /** @brief Field-wise equality @return Whether both configurations are equal */
     bool operator==(const FlipConfig &) const = default;
@@ -453,7 +453,7 @@ inline std::size_t adaptFlipIntGroup(
     };
 
     std::size_t n_adapted = 0;
-    if(adaptionMode::WITHPROBABILITY == cfg.mode) {
+    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
         for(std::int32_t &v : values) {
             if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
                 flip_step(v);
@@ -461,13 +461,13 @@ inline std::size_t adaptFlipIntGroup(
             }
         }
     }
-    else if(adaptionMode::ALWAYS == cfg.mode) {
+    else if(AdaptionMode::ALWAYS == cfg.mode) {
         for(std::int32_t &v : values) {
             flip_step(v);
             ++n_adapted;
         }
     }
-    // adaptionMode::NEVER: nothing to do.
+    // AdaptionMode::NEVER: nothing to do.
 
     return n_adapted;
 }
@@ -499,7 +499,7 @@ inline std::size_t adaptFlipBoolGroup(
     };
 
     std::size_t n_adapted = 0;
-    if(adaptionMode::WITHPROBABILITY == cfg.mode) {
+    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
         for(std::uint8_t &v : values) {
             if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
                 toggle(v);
@@ -507,13 +507,13 @@ inline std::size_t adaptFlipBoolGroup(
             }
         }
     }
-    else if(adaptionMode::ALWAYS == cfg.mode) {
+    else if(AdaptionMode::ALWAYS == cfg.mode) {
         for(std::uint8_t &v : values) {
             toggle(v);
             ++n_adapted;
         }
     }
-    // adaptionMode::NEVER: nothing to do.
+    // AdaptionMode::NEVER: nothing to do.
 
     return n_adapted;
 }
@@ -548,7 +548,7 @@ struct BiGaussConfig {
     std::uint32_t adaption_threshold =
         1; ///< sigmas/delta self-adapt every Nth adaption (0 ⇒ use adapt_sigma_prob)
     bool use_symmetric_sigmas = true; ///< whether the value step uses sigma1 for both gaussians
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with-probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never
 
     /** @brief Field-wise equality @return Whether both configurations are equal */
     bool operator==(const BiGaussConfig &) const = default;
@@ -660,7 +660,7 @@ std::size_t adaptBiGaussGroup(
     };
 
     std::size_t n_adapted = 0;
-    if(adaptionMode::WITHPROBABILITY == cfg.mode) {
+    if(AdaptionMode::WITH_PROBABILITY == cfg.mode) {
         for(T &v : values) {
             if(bernoulli(gr, b_param(std::abs(st.ad_prob)))) {
                 adapt_adaption();
@@ -669,14 +669,14 @@ std::size_t adaptBiGaussGroup(
             }
         }
     }
-    else if(adaptionMode::ALWAYS == cfg.mode) {
+    else if(AdaptionMode::ALWAYS == cfg.mode) {
         for(T &v : values) {
             adapt_adaption();
             bigauss_step(v);
             ++n_adapted;
         }
     }
-    // adaptionMode::NEVER: nothing to do.
+    // AdaptionMode::NEVER: nothing to do.
 
     return n_adapted;
 }

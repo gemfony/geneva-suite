@@ -76,8 +76,8 @@ public:
 	 */
     void no_failure_expected() {
         seedsStayDistinct();
-        GRandomT<randomSource::LOCAL> local;
-        GRandomT<randomSource::QUEUE> queue;
+        GRandomT<RandomSource::LOCAL> local;
+        GRandomT<RandomSource::QUEUE> queue;
         uniformIntCoversRange(local);
         uniformIntCoversRange(queue);
         extremeBoundsDoNotThrow(local);

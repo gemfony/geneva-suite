@@ -61,7 +61,7 @@ namespace Detail {
  * background producer, the N@f$\ge@f$3 quarantine, and the conditions under which the race is
  * harmless (aligned-64-bit atomicity on x86-64 / AArch64, lock-free @f$\Rightarrow@f$ deadlock-free).
  * A number can be handed out twice (see GRotatingPool); the default source QUEUE does not do that.
- * This is the library-private seam used by GRandomT<randomSource::QUARANTINE>; the implementation
+ * This is the library-private seam used by GRandomT<RandomSource::QUARANTINE>; the implementation
  * lives in GQuarantineSource.cpp.
  */
 const std::uint64_t *quarantineClaimSpan();

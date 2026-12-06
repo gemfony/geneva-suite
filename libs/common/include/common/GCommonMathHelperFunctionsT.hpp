@@ -241,13 +241,13 @@ fp_type getBestCase(bool max_mode) {
  * @brief Retrieves the worst known value for a given floating point type.
  *
  * @tparam fp_type The floating point type whose worst-case value is requested
- * @param sort_order The optimization direction; HIGHERISBETTER -> worst = lowest(), otherwise worst = max()
+ * @param sort_order The optimization direction; HIGHER_IS_BETTER -> worst = lowest(), otherwise worst = max()
  * @return The worst representable value of fp_type for the given sort order
  */
 template <std::floating_point fp_type>
-fp_type getWorstCase(Gem::Common::sortOrder sort_order) {
+fp_type getWorstCase(Gem::Common::SortOrder sort_order) {
     return (
-        sort_order == Gem::Common::sortOrder::HIGHERISBETTER
+        sort_order == Gem::Common::SortOrder::HIGHER_IS_BETTER
             ? std::numeric_limits<fp_type>::lowest()
             : std::numeric_limits<fp_type>::max()
     );
@@ -258,13 +258,13 @@ fp_type getWorstCase(Gem::Common::sortOrder sort_order) {
  * @brief Retrieves the best known value for a given floating point type.
  *
  * @tparam fp_type The floating point type whose best-case value is requested
- * @param sort_order The optimization direction; HIGHERISBETTER -> best = max(), otherwise best = lowest()
+ * @param sort_order The optimization direction; HIGHER_IS_BETTER -> best = max(), otherwise best = lowest()
  * @return The best representable value of fp_type for the given sort order
  */
 template <std::floating_point fp_type>
-fp_type getBestCase(Gem::Common::sortOrder sort_order) {
+fp_type getBestCase(Gem::Common::SortOrder sort_order) {
     return (
-        sort_order == Gem::Common::sortOrder::HIGHERISBETTER
+        sort_order == Gem::Common::SortOrder::HIGHER_IS_BETTER
             ? std::numeric_limits<fp_type>::max()
             : std::numeric_limits<fp_type>::lowest()
     );
@@ -281,43 +281,43 @@ fp_type getBestCase(Gem::Common::sortOrder sort_order) {
  *
  * @param x The value tested for being the better one
  * @param y The value it is compared against
- * @param sort_order LOWERISBETTER: the smaller number is better; HIGHERISBETTER: the larger one
+ * @param sort_order LOWER_IS_BETTER: the smaller number is better; HIGHER_IS_BETTER: the larger one
  * @return true if x is strictly better than y under sort_order
  */
-inline bool isStrictlyBetter(double x, double y, Gem::Common::sortOrder sort_order) {
+inline bool isStrictlyBetter(double x, double y, Gem::Common::SortOrder sort_order) {
     if(std::isnan(x)) {
         return false;
     }
     if(std::isnan(y)) {
         return true;
     }
-    return sort_order == Gem::Common::sortOrder::HIGHERISBETTER ? x > y : x < y;
+    return sort_order == Gem::Common::SortOrder::HIGHER_IS_BETTER ? x > y : x < y;
 }
 
 /** @brief true if x is strictly worse than y under sort_order: isStrictlyBetter(y, x, sort_order) */
-inline bool isStrictlyWorse(double x, double y, Gem::Common::sortOrder sort_order) {
+inline bool isStrictlyWorse(double x, double y, Gem::Common::SortOrder sort_order) {
     return isStrictlyBetter(y, x, sort_order);
 }
 
 /** @brief true if x is better than or equal to y under sort_order: not isStrictlyBetter(y, x) */
-inline bool isBetterOrEqual(double x, double y, Gem::Common::sortOrder sort_order) {
+inline bool isBetterOrEqual(double x, double y, Gem::Common::SortOrder sort_order) {
     return not isStrictlyBetter(y, x, sort_order);
 }
 
 /** @brief true if x is worse than or equal to y under sort_order: not isStrictlyBetter(x, y) */
-inline bool isWorseOrEqual(double x, double y, Gem::Common::sortOrder sort_order) {
+inline bool isWorseOrEqual(double x, double y, Gem::Common::SortOrder sort_order) {
     return not isStrictlyBetter(x, y, sort_order);
 }
 
 /******************************************************************************/
 /**
  * @brief The comparator of a sort in ascending order with NaN last: isStrictlyBetter() under
- * LOWERISBETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
+ * LOWER_IS_BETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
  * the values). On minimisation values, such as Geneva's min-only fitness, it sorts best first.
  */
 // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
 inline constexpr auto ascendingNaNLast = [](double x, double y) static {
-    return isStrictlyBetter(x, y, Gem::Common::sortOrder::LOWERISBETTER);
+    return isStrictlyBetter(x, y, Gem::Common::SortOrder::LOWER_IS_BETTER);
 };
 
 /******************************************************************************/

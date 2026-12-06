@@ -149,7 +149,7 @@ public:
         std::string_view consumer_name,
         std::unique_ptr<Consumers::GListenerI> listener,
         std::size_t n_threads,
-        Gem::Common::serializationMode serialization_mode
+        Gem::Common::SerializationMode serialization_mode
     )
       : consumer_name_(consumer_name)
       , n_threads_(n_threads == 0 ? Gem::Common::getNHardwareThreads() : n_threads)
@@ -272,7 +272,7 @@ public:
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             consumer_name_ + ":sessions",
             static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });
@@ -483,7 +483,7 @@ private:
 
     std::string consumer_name_; ///< The concrete consumer's qualified class name (diagnostics)
     std::size_t n_threads_;     ///< The number of session threads
-    Gem::Common::serializationMode serialization_mode_; ///< The wire format
+    Gem::Common::SerializationMode serialization_mode_; ///< The wire format
     /// The listener's answer to keepAlive(), asked once: what the sessions name in the HELLO
     std::chrono::milliseconds keep_alive_;
 

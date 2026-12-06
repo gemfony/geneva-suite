@@ -178,7 +178,7 @@ int main(int argc, char *const *argv) {
         std::shared_ptr<Genome::GGenome> const gfi_test = gfi_ptr->get();
 
         // Make sure the individual is "clean", i.e. the processed flag is set
-        gfi_test->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+        gfi_test->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         gfi_test->process();
 
         boost::json::object doc;

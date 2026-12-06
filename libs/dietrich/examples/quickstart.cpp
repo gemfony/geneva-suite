@@ -54,8 +54,8 @@ int main() {
     GDataLog log("Dietrich quickstart: y = sin(x)", 1, 1);
 
     // Declare what the plot IS (a 2-d curve), not how to build a plotter.
-    GPlotSpec spec(plotKind::graph_2d);
-    spec.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec spec(PlotKind::GRAPH_2D);
+    spec.plot_mode = GraphPlotMode::CURVE;
     spec.name = "sin(x)";
     spec.x_label = "x";
     spec.y_label = "sin(x)";
@@ -70,11 +70,11 @@ int main() {
     }
 
     // One source -> many backends. The same log renders through each emitter.
-    log.writeToFile("quickstart.C",   plotBackend::ROOT);       // a ROOT macro
-    log.writeToFile("quickstart.gp",  plotBackend::GNUPLOT);    // a gnuplot script
-    log.writeToFile("quickstart.py",  plotBackend::MATPLOTLIB); // a matplotlib script
-    log.writeToFile("quickstart.m",   plotBackend::OCTAVE);     // an Octave / MATLAB script
-    log.writeToFile("quickstart.csv", plotBackend::DATA);       // CSV data + manifest
+    log.writeToFile("quickstart.C",   PlotBackend::ROOT);       // a ROOT macro
+    log.writeToFile("quickstart.gp",  PlotBackend::GNUPLOT);    // a gnuplot script
+    log.writeToFile("quickstart.py",  PlotBackend::MATPLOTLIB); // a matplotlib script
+    log.writeToFile("quickstart.m",   PlotBackend::OCTAVE);     // an Octave / MATLAB script
+    log.writeToFile("quickstart.csv", PlotBackend::DATA);       // CSV data + manifest
     //! [dietrich-quickstart#2]
     // clang-format on
 

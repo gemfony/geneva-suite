@@ -78,7 +78,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
-        this->claimContentCreator_(individual, individualSource::LOADED);
+        this->claimContentCreator_(individual, IndividualSource::LOADED);
     }
     if(description.recordBestFitness()) {
         this->registerMonitor(std::make_shared<GFitnessMonitor>());
@@ -327,7 +327,7 @@ void GOptimizer::registerContentCreator(
 ) {
     // A user-compiled-in individual: claim the single slot, so a later module load (or a second
     // registration) is refused by the one-individual-per-process guard.
-    this->claimContentCreator_(cc_ptr, individualSource::COMPILED_IN);
+    this->claimContentCreator_(cc_ptr, IndividualSource::COMPILED_IN);
 }
 
 /******************************************************************************/
@@ -341,13 +341,13 @@ void GOptimizer::registerContentCreator(
  */
 void GOptimizer::claimContentCreator_(
     const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
-    individualSource source
+    IndividualSource source
 ) {
-    const auto source_str = [](individualSource s) -> const char * {
+    const auto source_str = [](IndividualSource s) -> const char * {
         switch(s) {
-        case individualSource::COMPILED_IN:
+        case IndividualSource::COMPILED_IN:
             return "compiled in (registerContentCreator)";
-        case individualSource::LOADED:
+        case IndividualSource::LOADED:
             return "loaded from a module (--individual)";
         default:
             return "none";
@@ -362,7 +362,7 @@ void GOptimizer::claimContentCreator_(
         );
     }
 
-    if(content_creator_source_ != individualSource::NONE) {
+    if(content_creator_source_ != IndividualSource::NONE) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "An optimization problem (individual) is already provided ("

@@ -108,7 +108,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -167,7 +167,7 @@ int lowThreadLevel(int argc, char **argv) {
 int refusal(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     bool refused = false;
-    if(environment->role() == Courtier::processRole::SUBMITTER) {
+    if(environment->role() == Courtier::ProcessRole::SUBMITTER) {
         try {
             std::ignore = std::make_shared<client_type>(
                 environment,
@@ -690,7 +690,7 @@ int main(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     const auto workers = static_cast<std::size_t>(environment->size() - 1);
 
-    if(environment->role() == Courtier::processRole::CLIENT) {
+    if(environment->role() == Courtier::ProcessRole::CLIENT) {
         return runClient(environment, scenario, late_ms, leave_after);
     }
 

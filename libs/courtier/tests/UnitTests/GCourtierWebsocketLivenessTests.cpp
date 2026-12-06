@@ -208,7 +208,7 @@ namespace Websocket = boost::beast::websocket;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 constexpr auto PING_INTERVAL_S = 1s; // a ping after 1 s of silence, the connection closed after 2 s
 constexpr auto PATIENCE = 8s;        // how long a test waits for something due after about 2 s
 

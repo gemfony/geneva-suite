@@ -87,7 +87,7 @@ struct ProgramOptions {
     bool server_mode = false;
     std::string ip = "localhost";
     unsigned short port = 10000;
-    Gem::Common::serializationMode ser_mode = Gem::Common::serializationMode::GEM_BINARY;
+    Gem::Common::SerializationMode ser_mode = Gem::Common::SerializationMode::BINARY;
     std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
     std::size_t population_size = 100;
@@ -95,7 +95,7 @@ struct ProgramOptions {
     std::uint32_t max_iterations = 200;
     std::uint32_t report_iteration = 1;
     long max_minutes = 10;
-    duplicationScheme r_scheme = duplicationScheme::VALUEDUPLICATIONSCHEME;
+    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
 
     /** @brief The options, on the command line and in its help text @return The description */
     static auto keys() {

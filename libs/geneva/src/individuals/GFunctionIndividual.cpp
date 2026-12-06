@@ -226,7 +226,7 @@ double GSphereConstraint::check_(const Genome::GGenome *p) const {
  *
  * @param d_f The id of the demo (benchmark) function to optimize
  */
-GFunctionIndividual::GFunctionIndividual(const solverFunction &d_f)
+GFunctionIndividual::GFunctionIndividual(const SolverFunction &d_f)
   : demo_function_(d_f) { /* nothing */
 }
 
@@ -249,7 +249,7 @@ void GFunctionIndividual::addConfigurationOptions_(Gem::Common::GParserBuilder &
  *
  * @param d_f The id of the demo (benchmark) function to optimize
  */
-void GFunctionIndividual::setDemoFunction(solverFunction d_f) {
+void GFunctionIndividual::setDemoFunction(SolverFunction d_f) {
     demo_function_ = d_f;
 }
 
@@ -257,9 +257,9 @@ void GFunctionIndividual::setDemoFunction(solverFunction d_f) {
 /**
  * @brief Allows to retrieve the demo function.
  *
- * @return The solverFunction currently selected for evaluation
+ * @return The SolverFunction currently selected for evaluation
  */
-solverFunction GFunctionIndividual::getDemoFunction() const {
+SolverFunction GFunctionIndividual::getDemoFunction() const {
     return demo_function_;
 }
 
@@ -282,7 +282,7 @@ std::size_t GFunctionIndividual::getParameterSize() const {
  * Reads the demo function the factory set on the individual (via getDemoFunction()) and the external
  * parameter values (via parameterValues()) -- only through public accessors -- and returns the raw fitness.
  * Delegates the maths to Gem::Geneva::Benchmarks::eval() (shared CPU/CUDA implementations, all 15
- * solverFunction IDs 0-14). The (function, dimension) validity is a configuration invariant checked once in
+ * SolverFunction IDs 0-14). The (function, dimension) validity is a configuration invariant checked once in
  * applyConfig(), so this hot path carries no validation.
  *
  * @return The raw fitness as a one-element vector (a single-criterion problem)
@@ -317,21 +317,21 @@ Genome::GGenomeData GFunctionIndividual::buildGenome(const Config &c) {
 
     Genome::GGenomeBuilder b;
     switch(c.p_t) {
-    case parameterType::UNBOUNDED_SHARED: { // unbounded, one shared group
+    case ParameterType::UNBOUNDED_SHARED: { // unbounded, one shared group
         b.addDoubles(n_data, Genome::Unbounded{.init_range = {min_v, max_v}});
     } break;
 
-    case parameterType::BOUNDED_SHARED: { // bounded, one shared group
+    case ParameterType::BOUNDED_SHARED: { // bounded, one shared group
         b.addDoubles(n_data, Genome::Bounds{.lower = min_v, .upper = max_v});
     } break;
 
-    case parameterType::UNBOUNDED_PER_PARAMETER: { // unbounded, a group per parameter
+    case ParameterType::UNBOUNDED_PER_PARAMETER: { // unbounded, a group per parameter
         for(std::size_t i = 0; i < n_data; i++) {
             b.addDouble(Genome::Unbounded{.init_range = {min_v, max_v}});
         }
     } break;
 
-    case parameterType::BOUNDED_PER_PARAMETER: { // bounded, a group per parameter
+    case ParameterType::BOUNDED_PER_PARAMETER: { // bounded, a group per parameter
         for(std::size_t i = 0; i < n_data; i++) {
             b.addDouble(Genome::Bounds{.lower = min_v, .upper = max_v});
         }
@@ -364,8 +364,8 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
     // terms and would silently return 0). This is a configuration invariant, not a per-evaluation
     // concern, so it is enforced here for every build (release included), off the hot evaluate() path.
     // The genome has already been installed on ind (configureProduct_ / buildConfigured set it before this).
-    if(ind.getParameterSize() < 2 && (c.demo_function == solverFunction::ROSENBROCK ||
-                                      c.demo_function == solverFunction::ACKLEY)) {
+    if(ind.getParameterSize() < 2 && (c.demo_function == SolverFunction::ROSENBROCK ||
+                                      c.demo_function == SolverFunction::ACKLEY)) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "function " << Gem::Common::enumName(c.demo_function)

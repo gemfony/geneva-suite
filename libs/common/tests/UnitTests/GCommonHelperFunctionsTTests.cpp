@@ -146,9 +146,9 @@ struct TCommon : Gem::Common::gemfony_common_interface_indicator {
     }
 
     void
-    compare(const TCommon &cp, Gem::Common::expectation e, [[maybe_unused]] double limit) const {
+    compare(const TCommon &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
         const bool equal = val == cp.val;
-        if(e == Gem::Common::expectation::INEQUALITY ? equal : not equal) {
+        if(e == Gem::Common::Expectation::INEQUALITY ? equal : not equal) {
             throw Gem::Common::g_expectation_violation(
                 "TCommon::compare: the expectation does not hold"
             );

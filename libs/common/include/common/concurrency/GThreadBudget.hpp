@@ -53,12 +53,10 @@ namespace Gem::Common::Concurrency {
  * correct at any worker count; Fixed pools (e.g. a client compute pool sized to
  * its prefetch depth) need exactly what they requested to make progress.
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class ThreadElasticity : std::uint8_t {
-    Fixed,
-    Elastic
+    FIXED,
+    ELASTIC
 };
-// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**

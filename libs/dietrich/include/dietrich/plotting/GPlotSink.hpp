@@ -38,7 +38,7 @@
 // Geneva header files go here
 #include "common/record/GSink.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
-#include "dietrich/plotting/GPlotEmitter.hpp" // plotBackend
+#include "dietrich/plotting/GPlotEmitter.hpp" // PlotBackend
 
 namespace Gem::Dietrich {
 
@@ -76,7 +76,7 @@ namespace Gem::Dietrich {
 class GPlotSink : public Gem::Common::Record::GSink {
 public:
     /** @brief A sink that writes the given plot through the given backend */
-    explicit GPlotSink(GDataLog layout, plotBackend backend = plotBackend::ROOT);
+    explicit GPlotSink(GDataLog layout, PlotBackend backend = PlotBackend::ROOT);
 
     /** @brief Matches the series to the stream's columns */
     void open(Gem::Common::Record::GStreamInfo const &info) override;
@@ -100,7 +100,7 @@ private:
     void plotEarlierRows_(Gem::Common::Record::GStreamInfo const &info);
 
     GDataLog log_;        ///< The plot
-    plotBackend backend_; ///< The backend it is written through
+    PlotBackend backend_; ///< The backend it is written through
     std::vector<std::vector<std::size_t>>
         feeds_;                  ///< Per series: the stream columns it is drawn from
     std::filesystem::path path_; ///< The file

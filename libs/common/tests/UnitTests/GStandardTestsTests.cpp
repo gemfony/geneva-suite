@@ -83,7 +83,7 @@ protected:
         v_ = cp->v_;
     }
 
-    void compare_(const Root &cp, const expectation &e, const double &limit) const override {
+    void compare_(const Root &cp, const Expectation &e, const double &limit) const override {
         GToken token("Root", e, limit);
         compare_base_t<GCommonInterfaceT<Root>>(*this, cp, token);
         compare_t(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
@@ -124,7 +124,7 @@ protected:
         label_ = dynamic_cast<const Derived &>(*cp).label_;
     }
 
-    void compare_(const Root &cp, const expectation &e, const double &limit) const override {
+    void compare_(const Root &cp, const Expectation &e, const double &limit) const override {
         Root::compare_(cp, e, limit);
         GToken token("Derived", e, limit);
         compare_t(
@@ -159,7 +159,7 @@ protected:
         ptrDifferenceCheck(cp, this);
     }
     void
-    compare_(const Unchangeable &cp, const expectation &e, const double &limit) const override {
+    compare_(const Unchangeable &cp, const Expectation &e, const double &limit) const override {
         GToken token("Unchangeable", e, limit);
         compare_base_t<GCommonInterfaceT<Unchangeable>>(*this, cp, token);
         token.evaluate();
@@ -215,7 +215,7 @@ protected:
         }
     }
 
-    void compare_(const CacheHolder &cp, const expectation &e, const double &limit) const override {
+    void compare_(const CacheHolder &cp, const Expectation &e, const double &limit) const override {
         GToken token("CacheHolder", e, limit);
         compare_base_t<GCommonInterfaceT<CacheHolder>>(*this, cp, token);
         compare_t(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
@@ -456,10 +456,10 @@ TEST_CASE(
     testLoadThroughPointer<Derived>(gep);
     testLoadThroughReference<Derived>(gep);
     testCopyAssignment<Root>(gep);
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         testOwnRoundTrip<Derived>(gep, mode);
         testHelperRoundTrip<Derived>(gep, mode);
         testOwnRoundTrip<Unchangeable>(gep, mode); // skipped, with a notice
     }
-    reportSkippedRoundTrip<Unchangeable>("Internal", serializationMode::GEM_JSON);
+    reportSkippedRoundTrip<Unchangeable>("Internal", SerializationMode::JSON);
 }

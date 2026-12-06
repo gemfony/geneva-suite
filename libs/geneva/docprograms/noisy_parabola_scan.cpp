@@ -253,7 +253,7 @@ int main() {
     problem.par_dim = 2;
     problem.min_var = -SCAN_RANGE;
     problem.max_var = SCAN_RANGE;
-    problem.demo_function = Individuals::solverFunction::NOISYPARABOLA;
+    problem.demo_function = Individuals::SolverFunction::NOISY_PARABOLA;
 
     //! [dietrich-scan-overlay#1]
     // ---------------------------------------------------------------------------------------
@@ -266,7 +266,7 @@ int main() {
     GDataLog scan_log(scan_title, 1, 1);
     scan_log.setShowCanvasLabel(false);
 
-    GPlotSpec landscape(plotKind::graph_3d);
+    GPlotSpec landscape(PlotKind::GRAPH_3D);
     landscape.name = "Berlich noisy parabola"; // its legend entry
     landscape.pad_title = scan_title;
     landscape.x_label = "x_{0}";
@@ -277,7 +277,7 @@ int main() {
     landscape.drawing_args = "SURF2Z";
     const auto landscape_id = scan_log.declareSeries(landscape);
 
-    GPlotSpec search(plotKind::graph_3d);
+    GPlotSpec search(PlotKind::GRAPH_3D);
     search.name = "individuals evaluated by the algorithm";
     search.columns = {"x", "y", "z"};
     const auto search_id = scan_log.overlaySeries(landscape_id, search);
@@ -310,22 +310,22 @@ int main() {
     GDataLog progress_log(progress_title, 1, 1);
     progress_log.setShowCanvasLabel(false);
 
-    GPlotSpec spread(plotKind::graph_2d);
-    spread.plot_mode = graphPlotMode::SCATTER; // the backend-independent intent ...
+    GPlotSpec spread(PlotKind::GRAPH_2D);
+    spread.plot_mode = GraphPlotMode::SCATTER; // the backend-independent intent ...
     spread.drawing_args = "A*";                // ... and ROOT's own refinement of it: star markers
     spread.name = "every individual the run evaluated";
     spread.pad_title = progress_title;
     // The run leaves no corner free: the cloud decays towards a plateau. The legend gets a band of
     // its own below the plateau, free by construction.
-    spread.legend = legendPosition::BOTTOM_RIGHT;
+    spread.legend = LegendPosition::BOTTOM_RIGHT;
     spread.legend_room = true;
     spread.x_label = "iteration";
     spread.y_label = "log_{10}(fitness)";
     spread.columns = {"x", "y"};
     const auto spread_id = progress_log.declareSeries(spread);
 
-    GPlotSpec best_so_far(plotKind::graph_2d);
-    best_so_far.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec best_so_far(PlotKind::GRAPH_2D);
+    best_so_far.plot_mode = GraphPlotMode::CURVE;
     best_so_far.drawing_args = "L,same"; // a bare line, into the pad the scatter already framed
     best_so_far.name = "best fitness known so far";
     best_so_far.columns = {"x", "y"};
@@ -364,8 +364,8 @@ int main() {
 
     // ---------------------------------------------------------------------------------------
     // Write both canvases. The manual renders the macros; nothing here needs ROOT to be present.
-    scan_log.writeToFile("noisy-parabola-scan.C", plotBackend::ROOT);
-    progress_log.writeToFile("noisy-parabola-progress.C", plotBackend::ROOT);
+    scan_log.writeToFile("noisy-parabola-scan.C", PlotBackend::ROOT);
+    progress_log.writeToFile("noisy-parabola-progress.C", PlotBackend::ROOT);
 
     const double best = pop->bestGlobalFitness().raw;
     const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);

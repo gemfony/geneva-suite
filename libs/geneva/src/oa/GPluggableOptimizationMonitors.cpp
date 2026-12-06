@@ -181,15 +181,15 @@ std::size_t GFitnessMonitor::getNMonitorIndividuals() const {
  */
 //! [monitors:record-body]
 void GFitnessMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
 
     switch(when) {
     case Gem::Geneva::InfoMode::INIT:
         if(not stream_.isOpen()) {
             std::vector<Gem::Common::Record::GColumn> columns;
-            columns.push_back({.name = "rank", .type = columnType::UNSIGNED});
-            columns.push_back({.name = "global_best", .type = columnType::FLOATING});
-            columns.push_back({.name = "iteration_best", .type = columnType::FLOATING});
+            columns.push_back({.name = "rank", .type = ColumnType::UNSIGNED});
+            columns.push_back({.name = "global_best", .type = ColumnType::FLOATING});
+            columns.push_back({.name = "iteration_best", .type = ColumnType::FLOATING});
             stream_.declare(stream_name_, std::move(columns), algorithm);
         }
         break;
@@ -485,13 +485,13 @@ void GAllSolutionsMonitor::observe_(
  * @param algorithm The algorithm
  */
 void GAllSolutionsMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     std::vector<Gem::Common::Record::GColumn> columns;
-    columns.push_back({.name = "individual", .type = columnType::UNSIGNED});
+    columns.push_back({.name = "individual", .type = ColumnType::UNSIGNED});
     auto const &first = algorithm.individualAs<Genome::GGenome>(0);
     std::size_t k = 0;
     // The values are read as recordPopulation_() reads them, so the columns are theirs
-    auto const add = [&columns, &k, &first]<typename T>(std::type_identity<T>, columnType type) {
+    auto const add = [&columns, &k, &first]<typename T>(std::type_identity<T>, ColumnType type) {
         if(first.template countParameters<T>() == 0) {
             return; // the genome has no parameters of this type
         }
@@ -501,18 +501,18 @@ void GAllSolutionsMonitor::declareStream_(OA::GOptimizationAlgorithmBase const &
         }
     };
     if(not fitness_only_) {
-        add(std::type_identity<double>{}, columnType::FLOATING);
-        add(std::type_identity<float>{}, columnType::FLOATING);
-        add(std::type_identity<std::int32_t>{}, columnType::INTEGER);
-        add(std::type_identity<bool>{}, columnType::BOOLEAN);
+        add(std::type_identity<double>{}, ColumnType::FLOATING);
+        add(std::type_identity<float>{}, ColumnType::FLOATING);
+        add(std::type_identity<std::int32_t>{}, ColumnType::INTEGER);
+        add(std::type_identity<bool>{}, ColumnType::BOOLEAN);
     }
     for(std::size_t i = 0; i < first.numberOfResults(); ++i) {
         columns.push_back(
-            {.name = "fitness_" + Gem::Common::to_string(i), .type = columnType::FLOATING}
+            {.name = "fitness_" + Gem::Common::to_string(i), .type = ColumnType::FLOATING}
         );
     }
     if(show_validity_ && not fitness_only_) {
-        columns.push_back({.name = "valid", .type = columnType::BOOLEAN});
+        columns.push_back({.name = "valid", .type = ColumnType::BOOLEAN});
     }
     stream_.declare(stream_name_, std::move(columns), algorithm);
 }
@@ -672,17 +672,17 @@ bool GNAdaptionsMonitor::getAddPrintCommand() const {
  * @param algorithm The optimization algorithm calling this function
  */
 void GNAdaptionsMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     using Gem::Dietrich::GPlotSpec;
-    using Gem::Dietrich::plotKind;
+    using Gem::Dietrich::PlotKind;
 
     switch(when) {
     case Gem::Geneva::InfoMode::INIT:
         if(not stream_.isOpen()) {
             std::vector<Gem::Common::Record::GColumn> columns;
-            columns.push_back({.name = "individual", .type = columnType::UNSIGNED});
-            columns.push_back({.name = "n_adaptions", .type = columnType::UNSIGNED});
-            columns.push_back({.name = "best_fitness", .type = columnType::FLOATING});
+            columns.push_back({.name = "individual", .type = ColumnType::UNSIGNED});
+            columns.push_back({.name = "n_adaptions", .type = ColumnType::UNSIGNED});
+            columns.push_back({.name = "best_fitness", .type = ColumnType::FLOATING});
 
             Gem::Dietrich::GDataLog layout("Number of adaptions per iteration", 1, 2);
             layout.setCanvasDimensions(
@@ -690,19 +690,19 @@ void GNAdaptionsMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase 
                 std::get<1>(canvas_dimensions_)
             );
             layout.setAddPrintCommand(add_print_command_);
-            GPlotSpec spec(monitor_best_only_ ? plotKind::graph_2d : plotKind::hist_2d);
+            GPlotSpec spec(monitor_best_only_ ? PlotKind::GRAPH_2D : PlotKind::HIST_2D);
             spec.x_label = "Iteration";
             spec.y_label = "Number of parameter adaptions";
             spec.columns = {"chain_iteration", "n_adaptions"};
             if(monitor_best_only_) {
-                spec.plot_mode = Gem::Dietrich::graphPlotMode::CURVE;
+                spec.plot_mode = Gem::Dietrich::GraphPlotMode::CURVE;
             }
             else { // one bin per recorded iteration and per number of adaptions (GPlotSink)
                 spec.drawing_args = "BOX";
             }
             layout.declareSeries(spec);
-            GPlotSpec fitness_spec(plotKind::graph_2d);
-            fitness_spec.plot_mode = Gem::Dietrich::graphPlotMode::CURVE;
+            GPlotSpec fitness_spec(PlotKind::GRAPH_2D);
+            fitness_spec.plot_mode = Gem::Dietrich::GraphPlotMode::CURVE;
             fitness_spec.x_label = "Iteration";
             fitness_spec.y_label = "Fitness";
             fitness_spec.columns = {"chain_iteration", "best_fitness"};
@@ -884,9 +884,9 @@ void GProcessingTimesMonitor::observe_(
     InfoMode when,
     OA::GOptimizationAlgorithmBase const &algorithm
 ) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     using Gem::Dietrich::GPlotSpec;
-    using Gem::Dietrich::plotKind;
+    using Gem::Dietrich::PlotKind;
 
     switch(when) {
     case Gem::Geneva::InfoMode::INIT:
@@ -902,9 +902,9 @@ void GProcessingTimesMonitor::observe_(
                  {.column = "total", .label = "Overall processing time [s]"}}
             };
             std::vector<Gem::Common::Record::GColumn> columns;
-            columns.push_back({.name = "individual", .type = columnType::UNSIGNED});
+            columns.push_back({.name = "individual", .type = ColumnType::UNSIGNED});
             for(auto const &time : TIMES) {
-                columns.push_back({.name = time.column, .type = columnType::FLOATING});
+                columns.push_back({.name = time.column, .type = ColumnType::FLOATING});
             }
 
             // The four histograms in the top row, each time over the iterations in the bottom row
@@ -914,7 +914,7 @@ void GProcessingTimesMonitor::observe_(
                 std::get<1>(canvas_dimensions_)
             );
             for(auto const &time : TIMES) {
-                GPlotSpec spec(plotKind::hist_1d);
+                GPlotSpec spec(PlotKind::HIST_1D);
                 spec.x_label = time.label;
                 spec.y_label = "Number of Entries";
                 spec.drawing_args = "hist";
@@ -923,7 +923,7 @@ void GProcessingTimesMonitor::observe_(
                 layout.declareSeries(spec);
             }
             for(auto const &time : TIMES) {
-                GPlotSpec spec(plotKind::hist_2d);
+                GPlotSpec spec(PlotKind::HIST_2D);
                 spec.x_label = "Iteration";
                 spec.y_label = time.label;
                 spec.z_label = "Number of Entries";

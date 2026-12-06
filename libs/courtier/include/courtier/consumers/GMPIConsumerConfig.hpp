@@ -64,7 +64,7 @@ struct MPIConsumerConfig {
 
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of the messages between the submitter and its clients
-    Gem::Common::serializationMode serializationMode{Gem::Common::serializationMode::GEM_BINARY};
+    Gem::Common::SerializationMode serializationMode{Gem::Common::SerializationMode::BINARY};
     /**
      * Server: the number of threads the sessions run on (they encode and decode the messages);
      * 0: as many as the hardware threads assigned to the process. The poll that receives for every

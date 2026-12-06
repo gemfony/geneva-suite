@@ -120,7 +120,7 @@ struct trainingSet {
      * @brief Searches for compliance with expectations with respect to another object of the same type.
      */
     virtual void
-    compare(const trainingSet &cp, const Gem::Common::expectation &e, const double &limit) const;
+    compare(const trainingSet &cp, const Gem::Common::Expectation &e, const double &limit) const;
 
     /***************************************************************************/
     // Local data
@@ -218,7 +218,7 @@ public:
      * @brief Searches for compliance with expectations with respect to another object of the same type.
      */
     virtual void
-    compare(const networkData &cp, const Gem::Common::expectation &e, const double &limit) const;
+    compare(const networkData &cp, const Gem::Common::Expectation &e, const double &limit) const;
 
     /**
      * @brief Saves the data of this struct to disc.
@@ -304,41 +304,39 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /** @brief This enum is used to specify the type of training data that should be generated */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class trainingDataType : Gem::Common::ENUMBASETYPE {
-    TDTNONE = 0,
+enum class TrainingDataType : Gem::Common::ENUMBASETYPE {
+    NONE = 0,
     HYPERCUBE = 1,
     HYPERSPHERE = 2,
-    AXISCENTRIC = 3,
+    AXIS_CENTRIC = 3,
     SINUS = 4
 };
 
 /** @brief The names of the kinds of training data, as the command line takes them */
-constexpr auto gem_enum_names(trainingDataType) {
-    return std::to_array<std::pair<trainingDataType, std::string_view>>(
-        {{trainingDataType::TDTNONE, "TDTNONE"},
-         {trainingDataType::HYPERCUBE, "HYPERCUBE"},
-         {trainingDataType::HYPERSPHERE, "HYPERSPHERE"},
-         {trainingDataType::AXISCENTRIC, "AXISCENTRIC"},
-         {trainingDataType::SINUS, "SINUS"}}
+constexpr auto gem_enum_names(TrainingDataType) {
+    return std::to_array<std::pair<TrainingDataType, std::string_view>>(
+        {{TrainingDataType::NONE, "NONE"},
+         {TrainingDataType::HYPERCUBE, "HYPERCUBE"},
+         {TrainingDataType::HYPERSPHERE, "HYPERSPHERE"},
+         {TrainingDataType::AXIS_CENTRIC, "AXIS_CENTRIC"},
+         {TrainingDataType::SINUS, "SINUS"}}
     );
 }
 /** @brief Allows to specify whether we want to use a sigmoidal transfer function or a radial basis function */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class transferFunction : Gem::Common::ENUMBASETYPE {
+enum class TransferFunction : Gem::Common::ENUMBASETYPE {
     SIGMOID = 0,
     RBF = 1
 };
 
 /** @brief The names of the transfer functions, as a configuration file holds them */
-constexpr auto gem_enum_names(transferFunction) {
-    return std::to_array<std::pair<transferFunction, std::string_view>>(
-        {{transferFunction::SIGMOID, "SIGMOID"}, {transferFunction::RBF, "RBF"}}
+constexpr auto gem_enum_names(TransferFunction) {
+    return std::to_array<std::pair<TransferFunction, std::string_view>>(
+        {{TransferFunction::SIGMOID, "SIGMOID"}, {TransferFunction::RBF, "RBF"}}
     );
 }
 
 /******************************************************************************/
-// trainingDataType and transferFunction stream as their underlying numeric
+// TrainingDataType and TransferFunction stream as their underlying numeric
 // values through the shared machinery in GCommonEnums.hpp. The marker
 // specializations must precede the first in-header streaming use, hence the
 // namespace round-trip right here; the using-declarations re-export the
@@ -378,7 +376,7 @@ using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::networkData
 const std::string GNN_DEF_DATAFILE = "./DataSets/hyper_cube.dat";
 constexpr double GNN_DEF_MINVAR = -10.;
 constexpr double GNN_DEF_MAXVAR = 10.;
-constexpr transferFunction GNN_DEF_TRANSFER = transferFunction::SIGMOID;
+constexpr TransferFunction GNN_DEF_TRANSFER = TransferFunction::SIGMOID;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -607,11 +605,11 @@ public:
     /**
      * @brief Sets the type of the transfer function.
      */
-    void setTransferFunction(transferFunction t_f);
+    void setTransferFunction(TransferFunction t_f);
     /**
      * @brief Retrieves the type of the transfer function.
      */
-    transferFunction getTransferFunction() const;
+    TransferFunction getTransferFunction() const;
 
     /***************************************************************************/
     /**
@@ -880,7 +878,7 @@ public:
 	  * @param n_data_sets The number of data sets to be produced
 	  */
     static void createNetworkData(
-        const Gem::Geneva::Individuals::trainingDataType &t,
+        const Gem::Geneva::Individuals::TrainingDataType &t,
         const std::string &output_file,
         const std::string &architecture_string,
         const std::size_t &n_data_sets
@@ -891,7 +889,7 @@ public:
         std::shared_ptr<networkData> n_d_ptr;
 
         switch(t) {
-        case Gem::Geneva::Individuals::trainingDataType::HYPERCUBE:
+        case Gem::Geneva::Individuals::TrainingDataType::HYPERCUBE:
             n_d_ptr = GNeuralNetworkIndividual::createHyperCubeNetworkData(
                 architecture,
                 n_data_sets,
@@ -899,7 +897,7 @@ public:
             );
             break;
 
-        case Gem::Geneva::Individuals::trainingDataType::HYPERSPHERE:
+        case Gem::Geneva::Individuals::TrainingDataType::HYPERSPHERE:
             n_d_ptr = GNeuralNetworkIndividual::createHyperSphereNetworkData(
                 architecture,
                 n_data_sets,
@@ -907,12 +905,12 @@ public:
             );
             break;
 
-        case Gem::Geneva::Individuals::trainingDataType::AXISCENTRIC:
+        case Gem::Geneva::Individuals::TrainingDataType::AXIS_CENTRIC:
             n_d_ptr =
                 GNeuralNetworkIndividual::createAxisCentricNetworkData(architecture, n_data_sets);
             break;
 
-        case Gem::Geneva::Individuals::trainingDataType::SINUS:
+        case Gem::Geneva::Individuals::TrainingDataType::SINUS:
             n_d_ptr = GNeuralNetworkIndividual::createSinNetworkData(architecture, n_data_sets);
             break;
 
@@ -943,7 +941,7 @@ public:
      */
     void writeVisualizationFile(
         const std::string &vis_file,
-        Gem::Dietrich::plotBackend backend = Gem::Dietrich::plotBackend::ROOT
+        Gem::Dietrich::PlotBackend backend = Gem::Dietrich::PlotBackend::ROOT
     ) const;
     /**
      * @brief Creates a C++ output file for the trained network.
@@ -959,7 +957,7 @@ public:
     struct Config {
         double min_var = GNN_DEF_MINVAR;
         double max_var = GNN_DEF_MAXVAR;
-        transferFunction t_f = GNN_DEF_TRANSFER;
+        TransferFunction t_f = GNN_DEF_TRANSFER;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -1016,7 +1014,7 @@ public:
     bool modifyForTest() {
         Genome::GGenome::modifyForTest();
         t_f_ =
-            (t_f_ == transferFunction::SIGMOID) ? transferFunction::RBF : transferFunction::SIGMOID;
+            (t_f_ == TransferFunction::SIGMOID) ? TransferFunction::RBF : TransferFunction::SIGMOID;
         return true;
     }
 
@@ -1046,7 +1044,7 @@ private:
 
     /***************************************************************************/
     // Local variables
-    transferFunction t_f_; ///< The transfer function to be used for the training
+    TransferFunction t_f_; ///< The transfer function to be used for the training
     /// transient: the training data, shared from the process-wide store (nnTrainingDataStore())
     std::shared_ptr<networkData> n_d_;
     /// transient: the cached semantic architecture, rebuilt from n_d_ on demand

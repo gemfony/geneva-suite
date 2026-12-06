@@ -135,7 +135,7 @@ private:
                 Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
             );
         }
-        if(environment->role() != Gem::Courtier::processRole::CLIENT) {
+        if(environment->role() != Gem::Courtier::ProcessRole::CLIENT) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The MPI client is built on a process whose role is CLIENT only; this process "

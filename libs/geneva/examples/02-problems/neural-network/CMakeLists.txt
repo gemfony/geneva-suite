@@ -69,7 +69,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMENT "Generating ${EXECUTABLENAME} sample training data from code"
 	VERBATIM )
-# The names are listed in the order of the trainingDataType enumeration (HYPERCUBE=1 ... SINUS=4); each
+# The names are listed in the order of the TrainingDataType enumeration (HYPERCUBE=1 ... SINUS=4); each
 # run is routed through GemRunQuiet.cmake, so its output is replayed only if it fails.
 SET ( _nn_type 1 )
 FOREACH ( _nn_name hyper_cube hyper_sphere axis_centric sinus )

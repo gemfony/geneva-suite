@@ -1091,7 +1091,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             name_ + ":io",
             1,
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         threads_.create_thread([this] { io_context_.run(); });
         running_.store(true);

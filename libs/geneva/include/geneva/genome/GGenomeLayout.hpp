@@ -286,7 +286,7 @@ struct GroupSpec {
     std::uint32_t len = 1;   ///< number of values in this group
     std::int32_t label_id =
         -1;                 ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
-    bool active = true;     ///< false ⇔ fixed in the builder or adaptionMode::NEVER (never adapted)
+    bool active = true;     ///< false ⇔ fixed in the builder or AdaptionMode::NEVER (never adapted)
     bool has_gauss = false; ///< whether a Gauss adaptor is configured (FP groups only)
     GaussConfig<adaption_fp_t<T>> gauss{}; ///< the static Gauss configuration (valid iff has_gauss)
     adaption_fp_t<T> start_sigma =
@@ -393,13 +393,13 @@ ng_scale_type<T> ngAnchor(ChannelLayout<T> const &ch, std::size_t k) {
 /** @brief Identifies one of the four value channels (used to address a group across channels). */
 enum class ChannelTag : std::uint8_t {
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    Double,
+    DOUBLE,
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    Float,
+    FLOAT,
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    Int32,
+    INT32,
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    Bool
+    BOOL
 };
 
 /******************************************************************************/
@@ -606,10 +606,10 @@ public:
         if(id < 0) {
             return out;
         }
-        collectGroups(d, ChannelTag::Double, id, out);
-        collectGroups(f, ChannelTag::Float, id, out);
-        collectGroups(i, ChannelTag::Int32, id, out);
-        collectGroups(b, ChannelTag::Bool, id, out);
+        collectGroups(d, ChannelTag::DOUBLE, id, out);
+        collectGroups(f, ChannelTag::FLOAT, id, out);
+        collectGroups(i, ChannelTag::INT32, id, out);
+        collectGroups(b, ChannelTag::BOOL, id, out);
         return out;
     }
 

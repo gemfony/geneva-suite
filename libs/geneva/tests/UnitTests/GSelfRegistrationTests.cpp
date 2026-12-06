@@ -67,7 +67,7 @@
 namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Genome = Gem::Geneva::Genome;
-using Gem::Common::serializationMode;
+using Gem::Common::SerializationMode;
 using Gem::Geneva::Genome::GGenome;
 using Gem::Geneva::Genome::GGenomeBuilder;
 using Gem::Geneva::Genome::GGenomeT;
@@ -213,9 +213,9 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
     Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
         Courtier::container_from_string(
-            Courtier::container_to_string(work, serializationMode::GEM_BINARY),
+            Courtier::container_to_string(work, SerializationMode::BINARY),
             received,
-            serializationMode::GEM_BINARY
+            SerializationMode::BINARY
         )
     );
     auto const item = received.releaseItem();
@@ -223,7 +223,7 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
     REQUIRE(dynamic_cast<GSelfRegisteredProblem const *>(item.get()) != nullptr);
     CHECK_NOTHROW(item->compare(
         original,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 }
@@ -254,7 +254,7 @@ TEST_CASE(
 
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = serializationMode::GEM_BINARY,
+        .serializationMode = SerializationMode::BINARY,
         .nThreads = 2,
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);

@@ -153,22 +153,22 @@ std::vector<std::string> fieldsOf(std::string_view line) {
  * @param type The type of its column
  * @return The value; none if the field is no value of that type
  */
-std::optional<GValue> valueOf(std::string const &field, columnType type) {
+std::optional<GValue> valueOf(std::string const &field, ColumnType type) {
     switch(type) {
-    case columnType::INTEGER:
+    case ColumnType::INTEGER:
         return parseWhole<std::int64_t>(field);
-    case columnType::UNSIGNED:
+    case ColumnType::UNSIGNED:
         return parseWhole<std::uint64_t>(field);
-    case columnType::FLOATING:
+    case ColumnType::FLOATING:
         return parseWhole<double>(field);
-    case columnType::BOOLEAN:
+    case ColumnType::BOOLEAN:
         if(field == TRUE_WORD || field == FALSE_WORD) {
             return GValue(std::in_place_index<3>, field == TRUE_WORD);
         }
         return std::nullopt;
-    case columnType::TEXT:
+    case ColumnType::TEXT:
         return GValue(std::in_place_index<4>, field);
-    case columnType::TIMESTAMP: {
+    case ColumnType::TIMESTAMP: {
         std::istringstream in(field);
         GTimeStamp stamp;
         in >> std::chrono::parse(std::string(TIME_STAMP_FORMAT), stamp);

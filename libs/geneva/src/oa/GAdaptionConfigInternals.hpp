@@ -113,7 +113,7 @@ struct GAdaptionConfigAccess {
  * floating-point group, an integer Gauss or flip adaptor on an int32 group, a flip adaptor on a
  * bool group. A group left without one would never change while the run reports success, so an
  * adapting algorithm refuses such a configuration at the start of its run. The message names the
- * first such group and both ways out: an adaptor, or adaptionMode::NEVER for a group that is
+ * first such group and both ways out: an adaptor, or AdaptionMode::NEVER for a group that is
  * meant to stay fixed.
  *
  * @param cfg The configuration
@@ -148,7 +148,7 @@ inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::strin
             << " group " << gi << label << " without an adaptor, so it would never change." << '\n'
             << "Either give it one, e.g. cfg->" << accessor << "(" << gi << ")." << adaptor
             << "(...), or mark it as fixed: .fixed() in the genome builder, or "
-               ".adaptionMode(adaptionMode::NEVER) on the configuration."
+               ".adaptionMode(AdaptionMode::NEVER) on the configuration."
             << '\n'
         );
     };
@@ -300,7 +300,7 @@ void seedBlock(
     if(std::ranges::none_of(groups, uses)) {
         return;
     }
-    scratch.installAuxBlock<state_type>(key, groups.size(), Genome::AuxScope::PerIndividual);
+    scratch.installAuxBlock<state_type>(key, groups.size(), Genome::AuxScope::PER_INDIVIDUAL);
     seedRecords(scratch.metaRecords<state_type>(key), groups, 0, groups.size());
 }
 } /* namespace Detail */

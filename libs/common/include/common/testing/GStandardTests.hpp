@@ -158,7 +158,7 @@ public:
         requires Gem::Common::gemfony_common_interface<gem_type>
     [[nodiscard]] bool isEqual(const gem_type &x, const gem_type &y) const {
         try {
-            x.compare(y, Gem::Common::expectation::EQUALITY, limit_);
+            x.compare(y, Gem::Common::Expectation::EQUALITY, limit_);
             return true;
         }
         catch(g_expectation_violation &g) {
@@ -184,7 +184,7 @@ public:
         const gem_simplecontainer_type &x,
         const std::vector<typename gem_simplecontainer_type::value_type> &y
     ) const {
-        return this->elementsMeet(x, y, Gem::Common::expectation::EQUALITY);
+        return this->elementsMeet(x, y, Gem::Common::Expectation::EQUALITY);
     }
 
     /***************************************************************************/
@@ -200,7 +200,7 @@ public:
         requires Gem::Common::gemfony_common_interface<gem_type>
     [[nodiscard]] bool isSimilar(const gem_type &x, const gem_type &y) const {
         try {
-            x.compare(y, Gem::Common::expectation::FP_SIMILARITY, limit_);
+            x.compare(y, Gem::Common::Expectation::FP_SIMILARITY, limit_);
             return true;
         }
         catch(g_expectation_violation &g) {
@@ -226,7 +226,7 @@ public:
         const gem_simplecontainer_type &x,
         const std::vector<typename gem_simplecontainer_type::value_type> &y
     ) const {
-        return this->elementsMeet(x, y, Gem::Common::expectation::FP_SIMILARITY);
+        return this->elementsMeet(x, y, Gem::Common::Expectation::FP_SIMILARITY);
     }
 
     /***************************************************************************/
@@ -244,7 +244,7 @@ private:
     [[nodiscard]] bool elementsMeet(
         container_type const &x,
         std::vector<typename container_type::value_type> const &y,
-        Gem::Common::expectation e
+        Gem::Common::Expectation e
     ) const {
         try {
             std::vector<typename container_type::value_type> const x_values(x.begin(), x.end());
@@ -493,7 +493,7 @@ void testCopyAssignment(GEqualityPrinter const &gep) {
  * @param mode The serialization mode
  */
 template <typename T>
-void reportSkippedRoundTrip(std::string const &way, Gem::Common::serializationMode mode) {
+void reportSkippedRoundTrip(std::string const &way, Gem::Common::SerializationMode mode) {
     std::cout << way << " (de-)serialization test for object with name "
               << Gem::Common::typeName<T>()
               << " not run because the object could not be changed / mode "
@@ -507,7 +507,7 @@ void reportSkippedRoundTrip(std::string const &way, Gem::Common::serializationMo
  * @param mode The serialization mode
  */
 template <typename T>
-void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::serializationMode mode) {
+void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
     std::shared_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
     std::shared_ptr<T> const restored = makeUsedTarget<T>();
@@ -528,7 +528,7 @@ void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::serializationMod
  * @param mode The serialization mode
  */
 template <typename T>
-void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::serializationMode mode) {
+void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
     std::shared_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
     std::shared_ptr<T> const fresh = makeTestObject<T>();
@@ -552,8 +552,8 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::serialization
  * @brief The standard tests that every reflective value type should pass.
  *
  * Construction, copy construction, cloning (to the category root and to T), loading (through a pointer
- * and a reference), copy assignment and (de-)serialization round-trips in both modes (GEM_BINARY,
- * GEM_JSON), through the object's own functions and through the Gem::Common helpers. The round-trips
+ * and a reference), copy assignment and (de-)serialization round-trips in both modes (BINARY,
+ * JSON), through the object's own functions and through the Gem::Common helpers. The round-trips
  * run only when the object could be changed (see ModifiableForTest). After each step the copy is used
  * and must give what its original gives, where the type allows it (see UsableForTest).
  *
@@ -573,7 +573,7 @@ void checkRoundTrips() {
     testCopyAssignment<T>(gep);
 
     for(auto const mode :
-        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         testOwnRoundTrip<T>(gep, mode);
         testHelperRoundTrip<T>(gep, mode);
     }

@@ -160,7 +160,7 @@ public:
      */
     GPeerSessionT(
         SessionHooks hooks,
-        Gem::Common::serializationMode serialization_mode,
+        Gem::Common::SerializationMode serialization_mode,
         Gem::Courtier::GWireBlobRegistry *wire_registry = nullptr,
         Gem::Courtier::GWirePeerId peer_id = 0,
         std::chrono::milliseconds keep_alive = std::chrono::milliseconds::zero()
@@ -499,7 +499,7 @@ private:
     std::weak_ptr<GPeerI> peer_; ///< The connection (it owns this session, not the reverse)
     SessionHooks hooks_;         ///< How the session reaches the server
 
-    Gem::Common::serializationMode serialization_mode_ = Gem::Common::serializationMode::GEM_BINARY;
+    Gem::Common::SerializationMode serialization_mode_ = Gem::Common::SerializationMode::BINARY;
 
     /// The frame being read or written
     GCommandContainerT<processable_type> command_container_{GFrameKind::NONE};

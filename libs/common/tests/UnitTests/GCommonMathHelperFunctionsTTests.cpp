@@ -277,12 +277,12 @@ TEST_CASE("getWorstCase/getBestCase bool overloads", "[common][math][worstBestCa
     REQUIRE(Gem::Common::getBestCase<double>(false) < 0.);
 }
 
-TEST_CASE("getWorstCase/getBestCase sortOrder overloads", "[common][math][worstBestCase]") {
-    using so = Gem::Common::sortOrder;
-    REQUIRE(Gem::Common::getWorstCase<double>(so::HIGHERISBETTER) < 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(so::HIGHERISBETTER) > 0.);
-    REQUIRE(Gem::Common::getWorstCase<double>(so::LOWERISBETTER) > 0.);
-    REQUIRE(Gem::Common::getBestCase<double>(so::LOWERISBETTER) < 0.);
+TEST_CASE("getWorstCase/getBestCase SortOrder overloads", "[common][math][worstBestCase]") {
+    using so = Gem::Common::SortOrder;
+    REQUIRE(Gem::Common::getWorstCase<double>(so::HIGHER_IS_BETTER) < 0.);
+    REQUIRE(Gem::Common::getBestCase<double>(so::HIGHER_IS_BETTER) > 0.);
+    REQUIRE(Gem::Common::getWorstCase<double>(so::LOWER_IS_BETTER) > 0.);
+    REQUIRE(Gem::Common::getBestCase<double>(so::LOWER_IS_BETTER) < 0.);
 }
 
 TEST_CASE(
@@ -305,7 +305,7 @@ TEST_CASE(
     "The four comparisons of two values: strict and equal and NaN under both sort orders",
     "[common][math][comparisons]"
 ) {
-    using so = Gem::Common::sortOrder;
+    using so = Gem::Common::SortOrder;
     using Gem::Common::isBetterOrEqual;
     using Gem::Common::isStrictlyBetter;
     using Gem::Common::isStrictlyWorse;
@@ -324,14 +324,14 @@ TEST_CASE(
         bool worse_or_equal;
     };
     std::vector<Row> rows{
-        {1., 2., so::LOWERISBETTER, true, false, true, false},
-        {2., 1., so::LOWERISBETTER, false, true, false, true},
-        {1., 2., so::HIGHERISBETTER, false, true, false, true},
-        {2., 1., so::HIGHERISBETTER, true, false, true, false},
-        {-inf, inf, so::LOWERISBETTER, true, false, true, false},
-        {-inf, inf, so::HIGHERISBETTER, false, true, false, true},
+        {1., 2., so::LOWER_IS_BETTER, true, false, true, false},
+        {2., 1., so::LOWER_IS_BETTER, false, true, false, true},
+        {1., 2., so::HIGHER_IS_BETTER, false, true, false, true},
+        {2., 1., so::HIGHER_IS_BETTER, true, false, true, false},
+        {-inf, inf, so::LOWER_IS_BETTER, true, false, true, false},
+        {-inf, inf, so::HIGHER_IS_BETTER, false, true, false, true},
     };
-    for(auto const order : {so::LOWERISBETTER, so::HIGHERISBETTER}) {
+    for(auto const order : {so::LOWER_IS_BETTER, so::HIGHER_IS_BETTER}) {
         rows.push_back({3., 3., order, false, false, true, true});    // a tie
         rows.push_back({inf, inf, order, false, false, true, true});  // a tie at infinity
         rows.push_back({0., nan, order, true, false, true, false});   // NaN is worse than a number
@@ -344,7 +344,7 @@ TEST_CASE(
     for(auto const &r : rows) {
         INFO(
             "x = " << r.x << ", y = " << r.y
-                   << ", higher is better: " << (r.order == so::HIGHERISBETTER)
+                   << ", higher is better: " << (r.order == so::HIGHER_IS_BETTER)
         );
         CHECK(isStrictlyBetter(r.x, r.y, r.order) == r.strictly_better);
         CHECK(isStrictlyWorse(r.x, r.y, r.order) == r.strictly_worse);
@@ -359,12 +359,12 @@ TEST_CASE(
 ) {
     // A partition by "better or equal" splits a range exactly where a sort by "strictly better" puts
     // the boundary only if the two relations are each other's negation for every pair of values.
-    using so = Gem::Common::sortOrder;
+    using so = Gem::Common::SortOrder;
     double const nan = std::numeric_limits<double>::quiet_NaN();
     double const inf = std::numeric_limits<double>::infinity();
     std::vector<double> const values{nan, -inf, -1., 0., 0., 1., inf, nan};
 
-    for(auto const order : {so::LOWERISBETTER, so::HIGHERISBETTER}) {
+    for(auto const order : {so::LOWER_IS_BETTER, so::HIGHER_IS_BETTER}) {
         for(double const x : values) {
             for(double const y : values) {
                 INFO("x = " << x << ", y = " << y);

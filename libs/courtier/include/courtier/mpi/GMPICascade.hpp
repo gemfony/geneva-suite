@@ -180,7 +180,7 @@ public:
  * <b>The role must be confirmed.</b> Every lead and the submitter call requireRole() with the
  * role their consumer gave them; a wrong consumer (for example a lead without --client) is then
  * refused instead of running nothing while its members idle. A program without a consumer, which
- * calls round() itself, confirms with requireRole(processRole::CLIENT). A lead that has not
+ * calls round() itself, confirms with requireRole(ProcessRole::CLIENT). A lead that has not
  * confirmed its role ends the MPI job at its first lead() or round(), wherever that is called --
  * also inside a client's item processor, where an exception would only flag the item: the cascade
  * releases its group (the members' serve() returns, so no process is left waiting), logs what the
@@ -231,7 +231,7 @@ public:
     GMPICascade &operator=(GMPICascade &&) = delete;
 
     /** @brief The cascade's role of this process: SUBMITTER, CLIENT (a lead), BYSTANDER (a member) */
-    [[nodiscard]] processRole role() const noexcept;
+    [[nodiscard]] ProcessRole role() const noexcept;
     /** @brief The group's communicator; MPI_COMM_NULL on the submitter and without MPI */
     [[nodiscard]] MPI_Comm group() const noexcept;
     /** @brief The configuration of rank 0 of the base communicator, as every rank received it */
@@ -247,7 +247,7 @@ public:
     /** @brief On a lead: announces the stop to the members; latched, waits for a running round */
     void release() noexcept;
     /** @brief On a lead or the submitter: confirms that the consumer gave this process role() */
-    void requireRole(processRole);
+    void requireRole(ProcessRole);
     /** @brief On the submitter: logs the reason and ends the MPI job with the exit code; once */
     [[noreturn]] void abortJob(int, std::string_view);
 
@@ -302,7 +302,7 @@ private:
     /** @brief Throws unless MPI is in use */
     void requireMpi_(std::string_view) const;
     /** @brief Throws unless this process has the given role in the cascade */
-    void requireCascadeRole_(processRole, std::string_view) const;
+    void requireCascadeRole_(ProcessRole, std::string_view) const;
     /** @brief Calls a lifecycle or member function; an exception out of it ends the job */
     template <typename F>
     void guarded_(const char *, F &&) noexcept;
@@ -321,7 +321,7 @@ private:
     MPI_Comm status_ = MPI_COMM_NULL;           ///< The group's communicator for the announcements
     int base_rank_ = 0;                         ///< This process's rank in base_
     GMPICascadeConfig config_;                  ///< Rank 0's configuration
-    processRole role_ = processRole::SUBMITTER; ///< The cascade's role of this process
+    ProcessRole role_ = ProcessRole::SUBMITTER; ///< The cascade's role of this process
 
     std::mutex round_mutex_; ///< Held by a round from its announcement to its end; guards released_
     bool agreed_ = false;    ///< The construction's collectives were made (agree_())

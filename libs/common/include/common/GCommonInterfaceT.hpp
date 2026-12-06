@@ -103,7 +103,7 @@ public:
     void toStream(
         this const self_type &self,
         std::ostream &oarchive_stream,
-        Gem::Common::serializationMode ser_mod
+        Gem::Common::SerializationMode ser_mod
     ) {
         // With deducing this, `self` already IS the most-derived caller object, so taking its address
         // yields a g_class_type pointer by an implicit, compile-time-checked upcast. The object is
@@ -130,7 +130,7 @@ public:
      * @param ser_mod The desired serialization mode
      * @throws GException if the stream holds an empty pointer instead of an object
      */
-    void fromStream(std::istream &istr, Gem::Common::serializationMode ser_mod) {
+    void fromStream(std::istream &istr, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream ss;
         ss << istr.rdbuf();
         auto const loaded = Gem::Common::sharedPtrFromString<g_class_type>(ss.str(), ser_mod);
@@ -153,7 +153,7 @@ public:
      * @return A text-representation of this class (or its derivative)
      */
     template <typename self_type>
-    std::string toString(this const self_type &self, Gem::Common::serializationMode ser_mod) {
+    std::string toString(this const self_type &self, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream oarchive_stream;
         self.toStream(oarchive_stream, ser_mod);
         return oarchive_stream.str();
@@ -169,7 +169,7 @@ public:
      * @param descr The string representation from which the object should be initialized
      * @param ser_mod The desired serialization mode
      */
-    void fromString(const std::string &descr, Gem::Common::serializationMode ser_mod) {
+    void fromString(const std::string &descr, Gem::Common::SerializationMode ser_mod) {
         std::istringstream istr(descr);
         fromStream(istr, ser_mod);
     }
@@ -189,7 +189,7 @@ public:
     void toFile(
         this const self_type &self,
         const std::filesystem::path &p,
-        Gem::Common::serializationMode ser_mod
+        Gem::Common::SerializationMode ser_mod
     ) {
         Gem::Common::replaceFileAtomically(
             p,
@@ -205,7 +205,7 @@ public:
      * @param p The name of the file the object should be loaded from
      * @param ser_mod The desired serialization mode
      */
-    void fromFile(const std::filesystem::path &p, Gem::Common::serializationMode ser_mod) {
+    void fromFile(const std::filesystem::path &p, Gem::Common::SerializationMode ser_mod) {
         // Check that the file exists
         if(not std::filesystem::exists(p)) {
             throw GException(
@@ -235,7 +235,7 @@ public:
      */
     template <typename self_type>
     std::string report(this const self_type &self) {
-        return self.toString(Gem::Common::serializationMode::GEM_JSON);
+        return self.toString(Gem::Common::SerializationMode::JSON);
     }
 
     /***************************************************************************/
@@ -261,7 +261,7 @@ public:
     void compare(
         const g_class_type &cp // the other object
         ,
-        Gem::Common::expectation e // the expectation for this object, e.g. equality
+        Gem::Common::Expectation e // the expectation for this object, e.g. equality
         ,
         double limit // the limit for allowed deviations of floating point types
     ) const {
@@ -410,7 +410,7 @@ protected:
     virtual void compare_(
         const g_class_type &cp // the other object
         ,
-        const Gem::Common::expectation &e // the expectation for this object, e.g. equality
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
         const double &limit // the limit for allowed deviations of floating point types
     ) const = 0;
@@ -427,7 +427,7 @@ protected:
     void compare_(
         const GCommonInterfaceT<g_class_type> &cp // the other object
         ,
-        const Gem::Common::expectation &e // the expectation for this object, e.g. equality
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
         const double & /*limit*/ // the limit for allowed deviations of floating point types
     ) const {
@@ -443,7 +443,7 @@ protected:
         // We consider two instances of this class to be always equal, as they
         // do not have any local data and this is the base class. Hence
         // we throw an expectation violation for the expectation INEQUALITY.
-        if(expectation::INEQUALITY == e) {
+        if(Expectation::INEQUALITY == e) {
             throw g_expectation_violation(
                 "In GCommonInterfaceT<g_class_type>: instance is empty and a base class, hence the "
                 "expectation of inequality is always violated."

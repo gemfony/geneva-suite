@@ -44,7 +44,7 @@
 #include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one device thread
 #include "courtier/GBaseConsumerT.hpp"
-#include "courtier/GCourtierEnums.hpp" // processingStatus
+#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "courtier/gpu/GGPUBackendFactory.hpp"
 #include "courtier/gpu/GGPUConsumerConfig.hpp"
 #include "courtier/gpu/GGPUDeviceBackendIT.hpp"
@@ -176,7 +176,7 @@ private:
     void evaluateBatch_(std::span<item_ptr> items) {
         const auto is_due = [](const item_ptr &item) {
             return item &&
-                   item->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS;
+                   item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
         };
 
         due_slots_.clear();
@@ -403,7 +403,7 @@ private:
     mutable Gem::Common::Concurrency::GThreadPool device_thread_{
         "consumer:gpu",
         1,
-        Gem::Common::Concurrency::ThreadElasticity::Fixed
+        Gem::Common::Concurrency::ThreadElasticity::FIXED
     };
 };
 

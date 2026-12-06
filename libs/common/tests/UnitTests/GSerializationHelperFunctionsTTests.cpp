@@ -102,29 +102,29 @@ private:
 // family that the helpers support.
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_BINARY mode",
+    "GSerializationHelperFunctionsT: shared_ptr round-trip via BINARY mode",
     "[common][serialization-helpers]"
 ) {
     auto const in = std::make_shared<TestPayload>(17, 3.5, "alpha");
 
-    const std::string s = sharedPtrToString(in, serializationMode::GEM_BINARY);
+    const std::string s = sharedPtrToString(in, SerializationMode::BINARY);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<TestPayload>(s, serializationMode::GEM_BINARY);
+    auto out = sharedPtrFromString<TestPayload>(s, SerializationMode::BINARY);
     REQUIRE(out);
     CHECK(*out == *in);
 }
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_JSON mode",
+    "GSerializationHelperFunctionsT: shared_ptr round-trip via JSON mode",
     "[common][serialization-helpers]"
 ) {
     auto const in = std::make_shared<TestPayload>(-3, 1.25, "beta");
 
-    const std::string s = sharedPtrToString(in, serializationMode::GEM_JSON);
+    const std::string s = sharedPtrToString(in, SerializationMode::JSON);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<TestPayload>(s, serializationMode::GEM_JSON);
+    auto out = sharedPtrFromString<TestPayload>(s, SerializationMode::JSON);
     REQUIRE(out);
     CHECK(*out == *in);
 }
@@ -135,11 +135,11 @@ TEST_CASE(
 ) {
     // A decode error reaches the caller, as with sharedPtrToString(); there is no empty pointer.
     CHECK_THROWS_AS(
-        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", serializationMode::GEM_BINARY),
+        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", SerializationMode::BINARY),
         Gem::Weft::weft_exception
     );
     CHECK_THROWS_AS(
-        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", serializationMode::GEM_JSON),
+        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", SerializationMode::JSON),
         std::exception
     );
 }
@@ -149,7 +149,7 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     // Both functions throw alike; sharedPtrFromString() does not return an empty pointer for it
-    auto const unknown = static_cast<serializationMode>(99);
+    auto const unknown = static_cast<SerializationMode>(99);
     CHECK_THROWS_AS(
         sharedPtrToString(std::make_shared<TestPayload>(1, 2.0, "x"), unknown),
         GException
@@ -161,7 +161,7 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: an empty shared_ptr round-trips as empty",
     "[common][serialization-helpers]"
 ) {
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         std::string const s = sharedPtrToString(std::shared_ptr<TestPayload>{}, mode);
         CHECK_FALSE(sharedPtrFromString<TestPayload>(s, mode));
     }
@@ -177,7 +177,7 @@ TEST_CASE(
 ) {
     TestPayload const in(5, -0.75, "gamma");
     std::vector<int> const numbers{1, 2, 3};
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
         TestPayload out;
         archiveFromString("payload", out, archiveToString("payload", in, mode), mode);
@@ -191,8 +191,8 @@ TEST_CASE(
     // The string of sharedPtrToString() is the archive of the pointer under the object name
     auto const ptr = std::make_shared<TestPayload>(in);
     CHECK(
-        sharedPtrToString(ptr, serializationMode::GEM_JSON) ==
-        archiveToString(Detail::OBJECT_STRING_TAG, ptr, serializationMode::GEM_JSON)
+        sharedPtrToString(ptr, SerializationMode::JSON) ==
+        archiveToString(Detail::OBJECT_STRING_TAG, ptr, SerializationMode::JSON)
     );
 }
 
@@ -203,7 +203,7 @@ TEST_CASE(
     auto const path =
         Gem::Common::Testing::processScratchPath("GSerializationHelperFunctionsT-archive.txt");
     TestPayload const in(11, 2.5, "delta");
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
         archiveToFile(path, "payload", in, mode);
         TestPayload out;
@@ -212,24 +212,24 @@ TEST_CASE(
     }
 
     // A refused write leaves the file as it was
-    auto const unknown = static_cast<serializationMode>(99);
+    auto const unknown = static_cast<SerializationMode>(99);
     CHECK_THROWS_AS(archiveToFile(path, "payload", TestPayload{}, unknown), GException);
     TestPayload out;
-    archiveFromFile(path, "payload", out, serializationMode::GEM_JSON);
+    archiveFromFile(path, "payload", out, SerializationMode::JSON);
     CHECK(out == in);
 
     std::filesystem::remove(path);
-    CHECK_THROWS_AS(archiveFromFile(path, "payload", out, serializationMode::GEM_JSON), GException);
+    CHECK_THROWS_AS(archiveFromFile(path, "payload", out, SerializationMode::JSON), GException);
 }
 
 TEST_CASE(
     "GSerializationHelperFunctionsT: a named value refuses a mode that is not one of the two",
     "[common][serialization-helpers]"
 ) {
-    auto const unknown = static_cast<serializationMode>(99);
+    auto const unknown = static_cast<SerializationMode>(99);
     TestPayload value(1, 2.0, "x");
     CHECK_THROWS_AS(archiveToString("payload", value, unknown), GException);
-    std::string const text = archiveToString("payload", value, serializationMode::GEM_BINARY);
+    std::string const text = archiveToString("payload", value, SerializationMode::BINARY);
     CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), GException);
 }
 
@@ -244,12 +244,11 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     const std::vector<double> large(100000, 0.25);
-    const std::size_t size =
-        archiveToString("payload", large, serializationMode::GEM_BINARY).size();
+    const std::size_t size = archiveToString("payload", large, SerializationMode::BINARY).size();
     REQUIRE(size > 100000 * sizeof(double));
 
     allocationControl() = GAllocationControl{.counting = true, .min_size = size};
-    const std::string text = archiveToString("payload", large, serializationMode::GEM_BINARY);
+    const std::string text = archiveToString("payload", large, SerializationMode::BINARY);
     const std::size_t counted = allocationControl().counted;
     allocationControl() = GAllocationControl{};
 
@@ -263,7 +262,7 @@ TEST_CASE(
 ) {
     const TestPayload value(3, 4.5, "a value");
     const std::string prefix{"a frame head\0with a zero", 24};
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
         const std::string plain = archiveToString("payload", value, mode);
         const std::string framed = archiveToString("payload", value, mode, prefix);

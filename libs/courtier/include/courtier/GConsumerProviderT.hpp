@@ -137,10 +137,10 @@ public:
      * @param client_requested Whether --client (or setClientMode()) asked for a client
      * @return The role of this process
      */
-    [[nodiscard]] virtual processRole role(const ConsumerSpec &spec, bool client_requested) const {
+    [[nodiscard]] virtual ProcessRole role(const ConsumerSpec &spec, bool client_requested) const {
         (void)spec;
-        return client_requested && this->needsClient() ? processRole::CLIENT
-                                                       : processRole::SUBMITTER;
+        return client_requested && this->needsClient() ? ProcessRole::CLIENT
+                                                       : ProcessRole::SUBMITTER;
     }
     /**
      * @brief Writes the configuration files this provider owns alone (--update_configs); none by

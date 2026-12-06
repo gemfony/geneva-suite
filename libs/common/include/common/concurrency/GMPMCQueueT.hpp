@@ -54,9 +54,9 @@ namespace Gem::Common::Concurrency {
  * GBlockingMPMCQueueT interface (the MPMCQueue concept) and forwards every call to the backend
  * chosen at compile time by the @p BACKEND template argument:
  *
- *   - QueueBackend::Deque        -> GBlockingMPMCQueueT<T, CAP>        (the default; supports the
+ *   - QueueBackend::DEQUE        -> GBlockingMPMCQueueT<T, CAP>        (the default; supports the
  *                                   unbounded case CAP == 0). Default keeps existing behaviour.
- *   - QueueBackend::Preallocated -> GPreallocatedMPMCQueueT<T, CAP>    (preallocated ring; CAP > 0).
+ *   - QueueBackend::PREALLOCATED -> GPreallocatedMPMCQueueT<T, CAP>    (preallocated ring; CAP > 0).
  *
  * The facade COMPOSES its backend rather than inheriting it, because GBlockingMPMCQueueT is `final`
  * and must not be modified. The forwarders are trivial and fully inlined, so there is no runtime
@@ -73,16 +73,16 @@ namespace Gem::Common::Concurrency {
 template <
     typename T,
     std::size_t CAP = DEFAULTBUFFERSIZE,
-    QueueBackend BACKEND = QueueBackend::Deque>
+    QueueBackend BACKEND = QueueBackend::DEQUE>
 class GMPMCQueueT final {
     static_assert(
-        BACKEND != QueueBackend::Preallocated || CAP > 0,
+        BACKEND != QueueBackend::PREALLOCATED || CAP > 0,
         "GMPMCQueueT: the preallocated backend cannot be unbounded (CAP must be > 0); "
         "use the Deque backend for an unbounded queue"
     );
 
     using impl_type = std::conditional_t<
-        BACKEND == QueueBackend::Deque,
+        BACKEND == QueueBackend::DEQUE,
         GBlockingMPMCQueueT<T, CAP>,
         GPreallocatedMPMCQueueT<T, CAP>>;
 

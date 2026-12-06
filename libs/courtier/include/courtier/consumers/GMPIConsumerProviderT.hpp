@@ -79,7 +79,7 @@ public:
      * @brief The role of this process in the MPI environment; --client plays no part
      * @return The role of this process
      */
-    [[nodiscard]] processRole role(const ConsumerSpec &, bool) const override {
+    [[nodiscard]] ProcessRole role(const ConsumerSpec &, bool) const override {
         return mpiProcessRole();
     }
 
@@ -88,7 +88,7 @@ public:
      * @param spec Mnemonic and configuration @return It
      */
     base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
-        requireRole_(processRole::SUBMITTER, "setup");
+        requireRole_(ProcessRole::SUBMITTER, "setup");
         auto consumer = std::make_shared<GMPIConsumerT<processable_type>>(
             mpiEnvironment(),
             configOf<config_type>(spec)
@@ -101,7 +101,7 @@ public:
      * @return It
      */
     [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
-        requireRole_(processRole::CLIENT, "buildClient");
+        requireRole_(ProcessRole::CLIENT, "buildClient");
         return std::make_shared<Consumers::GMPIConsumerWorkerNodeT<processable_type>>(
             mpiEnvironment(),
             configOf<config_type>(spec)
@@ -114,8 +114,8 @@ private:
      * @brief Throws unless this process has the role @p wanted
      * @param wanted The role the caller is for @param caller The calling function
      */
-    static void requireRole_(processRole wanted, const char *caller) {
-        const processRole actual = mpiProcessRole();
+    static void requireRole_(ProcessRole wanted, const char *caller) {
+        const ProcessRole actual = mpiProcessRole();
         if(actual != wanted) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()

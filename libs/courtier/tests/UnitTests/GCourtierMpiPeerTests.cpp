@@ -792,7 +792,7 @@ TEST_CASE(
         "limit shell",
         std::make_unique<GMPIListener>(world->calls(0), optionsWith()),
         2,
-        Gem::Common::serializationMode::GEM_BINARY
+        Gem::Common::SerializationMode::BINARY
     );
     shell.startServer();
 
@@ -868,7 +868,7 @@ TEST_CASE(
             "greeting shell",
             std::make_unique<GMPIListener>(world->calls(0), optionsWith()),
             1,
-            Gem::Common::serializationMode::GEM_BINARY
+            Gem::Common::SerializationMode::BINARY
         );
         shell.startServer();
         auto client = make_client();
@@ -925,7 +925,7 @@ TEST_CASE("MPI transport: a communicator of one rank is refused at the start", "
             "one-rank shell",
             std::make_unique<GMPIListener>(world->calls(0), optionsWith()),
             1,
-            Gem::Common::serializationMode::GEM_BINARY
+            Gem::Common::SerializationMode::BINARY
         );
         const auto begin = std::chrono::steady_clock::now();
         const std::string what = refusal([&] { shell.startServer(); });

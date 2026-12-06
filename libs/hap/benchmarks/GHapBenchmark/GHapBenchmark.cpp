@@ -78,10 +78,10 @@ enum class Mode {
 
 constexpr auto gem_enum_names(Mode) {
     return std::to_array<std::pair<Mode, std::string_view>>(
-        {{Mode::RAW, "raw"},
-         {Mode::UNIFORM, "uniform_real"},
-         {Mode::NORMAL, "normal"},
-         {Mode::BI_NORMAL, "bi_normal"}}
+        {{Mode::RAW, "RAW"},
+         {Mode::UNIFORM, "UNIFORM"},
+         {Mode::NORMAL, "NORMAL"},
+         {Mode::BI_NORMAL, "BI_NORMAL"}}
     );
 }
 

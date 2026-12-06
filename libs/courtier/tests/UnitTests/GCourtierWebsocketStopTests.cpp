@@ -64,7 +64,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 constexpr auto PATIENCE = 10s; // how long a test waits for something that is due soon
 
 using consumer_type = GWebsocketConsumerT<GFaultyContainer>;

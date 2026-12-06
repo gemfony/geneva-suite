@@ -148,19 +148,19 @@ this many consecutive iterations).
 
 ### Supported functions
 
-The `benchmark_function` key must match one of the `solverFunction` enum names, spelled exactly as in C++, from
+The `benchmark_function` key must match one of the `SolverFunction` enum names, spelled exactly as in C++, from
 `GFunctionIndividual`:
 
 | Name | Description |
 |------|-------------|
 | `PARABOLA` | Simple sum of squares; global minimum at origin |
-| `NOISYPARABOLA` | (cos(‖x‖²)+2)·‖x‖²: a parabola with a cosine overlay of local optima; deterministic |
+| `NOISY_PARABOLA` | (cos(‖x‖²)+2)·‖x‖²: a parabola with a cosine overlay of local optima; deterministic |
 | `ROSENBROCK` | Banana-shaped valley; challenging for gradient-free methods |
 | `ACKLEY` | Many local minima; tests global search ability |
 | `RASTRIGIN` | Highly multimodal; large number of local minima |
 | `SCHWEFEL` | Deceptive function; global minimum far from local minima |
 | `SALOMON` | Concentric rings of local minima |
-| `NEGPARABOLA` | Negated parabola (maximization test) |
+| `NEG_PARABOLA` | Negated parabola (maximization test) |
 | `ACKLEY_CANONICAL` | Canonical Ackley parametrisation |
 | `GRIEWANK` | Widely distributed local minima |
 | `LEVY` | Irregular oscillatory surface |
@@ -193,7 +193,7 @@ Columns:
 | `final_fitness` | Best fitness found at termination |
 | `iterations` | Number of iterations executed |
 | `wall_time_s` | Wall-clock time from `optimize()` start to end |
-| `termination_reason` | `max_iter`, `stall`, or `target_reached` |
+| `termination_reason` | `MAX_ITERATIONS`, `STALL_THRESHOLD`, `QUALITY_THRESHOLD` or `UNKNOWN` |
 | `target_reached` | `1` if a quality threshold was set and reached, else `0` |
 
 ### Summary CSV
@@ -283,8 +283,8 @@ each try to release the process consumer on destruction.
 
 1. Add the function implementation to `GBenchmarkFunctions.hpp` under a new
    `FUNC_*` integer constant and a corresponding `case` in `Benchmarks::eval()`.
-2. Ensure the `solverFunction` enum in `GFunctionIndividual.hpp` has a matching
+2. Ensure the `SolverFunction` enum in `GFunctionIndividual.hpp` has a matching
    entry at the same integer position, so that `getDemoFunction()` returns the
    correct `funcId` for the kernel.
-3. Use the new `solverFunction` name as the `benchmark_function` value in the
+3. Use the new `SolverFunction` name as the `benchmark_function` value in the
    top-level config.

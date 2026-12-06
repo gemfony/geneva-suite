@@ -536,7 +536,7 @@ public:
 	  * GPlotSpec without knowing its concrete type. Any collector whose axes are double
 	  * or int32 accepts rows this way (the same set dataColumns() exposes); an int32 axis
 	  * checked-narrows its value (range-checked, fraction truncated -- the same semantics
-	  * as the tuple insertion operators), so e.g. the integer histogram (hist_1i) is
+	  * as the tuple insertion operators), so e.g. the integer histogram (HIST_1I) is
 	  * fillable through GDataLog rather than throwing at realize time. A row of the wrong
 	  * width, an out-of-range value for an int32 axis, and any other axis type are rejected.
 	  *

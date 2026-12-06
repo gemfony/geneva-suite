@@ -197,28 +197,28 @@ TEST_CASE(
 // two networkData with different initialization ranges differ. compare() and serialize() take
 // their members from one list, localMembers_().
 TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]") {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
     const networkData n_d = makeSampleData();
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     const networkData copy(n_d);
-    CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(copy, Expectation::EQUALITY, 0.));
     CHECK_THROWS_AS(
-        n_d.compare(copy, expectation::INEQUALITY, 0.),
+        n_d.compare(copy, Expectation::INEQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
 
     networkData other_range(n_d);
     other_range.setInitRange({{-1., 1.}, {-3., 3.}});
     CHECK_THROWS_AS(
-        n_d.compare(other_range, expectation::EQUALITY, 0.),
+        n_d.compare(other_range, Expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
-    CHECK_NOTHROW(n_d.compare(other_range, expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(other_range, Expectation::INEQUALITY, 0.));
 
     networkData other_geometry(n_d);
     other_geometry.push_back(1);
     CHECK_THROWS_AS(
-        n_d.compare(other_geometry, expectation::EQUALITY, 0.),
+        n_d.compare(other_geometry, Expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
 }
@@ -227,7 +227,7 @@ TEST_CASE("networkData: compare covers what is serialized", "[individuals][nn]")
 // in the compared members, and a pointer to a trainingSet is compared through
 // trainingSet::compare().
 TEST_CASE("networkData: compare checks the contents of the training sets", "[individuals][nn]") {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
     const networkData n_d = makeSampleData();
 
     networkData other_sets(n_d);
@@ -237,32 +237,32 @@ TEST_CASE("networkData: compare checks the contents of the training sets", "[ind
     t_s->Output[0] = 0.5;
     other_sets.addTrainingSet(t_s, 1); // same number of sets, one with other contents
     CHECK_THROWS_AS(
-        n_d.compare(other_sets, expectation::EQUALITY, 0.),
+        n_d.compare(other_sets, Expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
-    CHECK_NOTHROW(n_d.compare(other_sets, expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(other_sets, Expectation::INEQUALITY, 0.));
 
     // A deep copy holds other trainingSet objects with the same contents: equal
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     const networkData copy(n_d);
-    CHECK_NOTHROW(n_d.compare(copy, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(copy, Expectation::EQUALITY, 0.));
 }
 
 // Training sets of different sizes differ (the element loops of trainingSet::compare() read past the
 // end of the shorter one)
 TEST_CASE("trainingSet: compare refuses sets of different sizes", "[individuals][nn]") {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
     trainingSet const small(1, 1);
     trainingSet const large(3, 2);
     CHECK_THROWS_AS(
-        small.compare(large, expectation::EQUALITY, 0.),
+        small.compare(large, Expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
     CHECK_THROWS_AS(
-        large.compare(small, expectation::EQUALITY, 0.),
+        large.compare(small, Expectation::EQUALITY, 0.),
         Gem::Common::g_expectation_violation
     );
-    CHECK_NOTHROW(large.compare(small, expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(large.compare(small, Expectation::INEQUALITY, 0.));
 }
 
 // The archive of networkData is that of the hand-written serialize() it replaced: the same tags in
@@ -291,14 +291,14 @@ TEST_CASE("networkData: the archive keeps its tags and order", "[individuals][nn
     networkData from_json(0);
     Gem::Weft::GJsonIArchive ia(oa.str());
     ia &Gem::Weft::make_nvp("nd", from_json);
-    CHECK_NOTHROW(n_d.compare(from_json, Gem::Common::expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(from_json, Gem::Common::Expectation::EQUALITY, 0.));
 
     Gem::Weft::GBinaryOArchive boa;
     boa &Gem::Weft::make_nvp("nd", n_d);
     networkData from_binary(0);
     Gem::Weft::GBinaryIArchive bia(boa.str());
     bia &Gem::Weft::make_nvp("nd", from_binary);
-    CHECK_NOTHROW(n_d.compare(from_binary, Gem::Common::expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(n_d.compare(from_binary, Gem::Common::Expectation::EQUALITY, 0.));
 }
 
 // The 2-d hyper-sphere generator set the range of its data point by point, to +-(the radius of the
@@ -337,7 +337,7 @@ TEST_CASE("The figure of the training data holds every training set", "[individu
 
     // makeSampleData(): set 1 has the desired output 0.01, sets 0 and 2 have 0.99
     REQUIRE(series.size() == 2);
-    CHECK(series[0].header.contains("plotkind=graph_2d"));
+    CHECK(series[0].header.contains("plotkind=GRAPH_2D"));
     CHECK(series[0].header.contains("desired output < 0.5"));
     CHECK(series[1].header.contains("desired output >= 0.5"));
     REQUIRE(series[0].rows.size() == 1);

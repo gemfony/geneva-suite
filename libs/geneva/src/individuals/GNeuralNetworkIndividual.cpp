@@ -96,7 +96,7 @@ trainingSet::trainingSet(const std::size_t &n_input, const std::size_t &n_output
  */
 void trainingSet::compare(
     const trainingSet &cp,
-    const Gem::Common::expectation &e,
+    const Gem::Common::Expectation &e,
     const double &limit
 ) const {
     using namespace Gem::Common;
@@ -218,7 +218,7 @@ networkData &networkData::operator=(const networkData &cp) {
  */
 void networkData::compare(
     const networkData &cp,
-    const Gem::Common::expectation &e,
+    const Gem::Common::Expectation &e,
     const double &limit
 ) const {
     Gem::Common::GToken token("networkData", e, limit);
@@ -243,8 +243,8 @@ void networkData::compare(
  */
 void networkData::saveToDisk(const std::string &network_data_file) const {
     // The GArchive JSON codec: self-describing, readable on disk
-    using enum Gem::Common::serializationMode;
-    Gem::Common::archiveToFile(network_data_file, "networkData", *this, GEM_JSON);
+    using enum Gem::Common::SerializationMode;
+    Gem::Common::archiveToFile(network_data_file, "networkData", *this, JSON);
 }
 
 /******************************************************************************/
@@ -259,8 +259,8 @@ void networkData::loadFromDisk(const std::string &network_data_file) {
     // uncaught exception; catch it and bail out with an actionable diagnostic instead.
     networkData loaded(0);
     try {
-        using enum Gem::Common::serializationMode;
-        Gem::Common::archiveFromFile(network_data_file, "networkData", loaded, GEM_JSON);
+        using enum Gem::Common::SerializationMode;
+        Gem::Common::archiveFromFile(network_data_file, "networkData", loaded, JSON);
     }
     catch(const std::exception &e) {
         throw Gem::Common::GException(
@@ -367,7 +367,7 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
             continue;
         }
         const auto series = std::make_shared<Gem::Dietrich::GGraph2D>();
-        series->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+        series->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
         series->setPlotLabel(labels.at(i));
         series->setXAxisLabel("input 1");
         series->setYAxisLabel("input 2");
@@ -381,7 +381,7 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
     }
     Gem::Common::checkThat(primary != nullptr, "The training data hold no training set");
     primary->setPadTitle("Training data in the plane of the two inputs");
-    primary->setLegendPosition(Gem::Dietrich::legendPosition::FREEST);
+    primary->setLegendPosition(Gem::Dietrich::LegendPosition::FREEST);
 
     Gem::Dietrich::GPlotDesigner gpd("Original training data", 1, 1);
     gpd.setCanvasDimensions(1024, 1024);
@@ -407,7 +407,7 @@ void networkData::toROOT(const std::string &output_file) const {
     }
 
     Gem::Dietrich::GPlotDesigner gpd = this->trainingDataPlot();
-    gpd.setPlotBackend(Gem::Dietrich::plotBackend::ROOT);
+    gpd.setPlotBackend(Gem::Dietrich::PlotBackend::ROOT);
     gpd.writeToFile(output_file);
 }
 
@@ -533,7 +533,7 @@ void GNeuralNetworkIndividual::init(const double &min, const double &max) {
  *
  * @param t_f The transfer function to use (SIGMOID or RBF)
  */
-void GNeuralNetworkIndividual::setTransferFunction(transferFunction t_f) {
+void GNeuralNetworkIndividual::setTransferFunction(TransferFunction t_f) {
     t_f_ = t_f;
 }
 
@@ -543,7 +543,7 @@ void GNeuralNetworkIndividual::setTransferFunction(transferFunction t_f) {
  *
  * @return The currently configured transfer function (SIGMOID or RBF)
  */
-transferFunction GNeuralNetworkIndividual::getTransferFunction() const {
+TransferFunction GNeuralNetworkIndividual::getTransferFunction() const {
     return t_f_;
 }
 
@@ -589,7 +589,7 @@ Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
             (*surface) & std::tuple<double, double, double>(input[0], input[1], output);
         }
     }
-    surface->setSurfaceProjection(Gem::Dietrich::surfaceProjection::FLOOR);
+    surface->setSurfaceProjection(Gem::Dietrich::SurfaceProjection::FLOOR);
     surface->setXAxisLabel("input 1");
     surface->setYAxisLabel("input 2");
     surface->setZAxisLabel("network output");
@@ -617,7 +617,7 @@ Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
  */
 void GNeuralNetworkIndividual::writeVisualizationFile(
     const std::string &vis_file,
-    Gem::Dietrich::plotBackend backend
+    Gem::Dietrich::PlotBackend backend
 ) const {
     Gem::Common::checkThat(not vis_file.empty(), "Received empty file name.");
 
@@ -676,10 +676,10 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
         << "    double transfer(double value) {" << '\n';
 
     switch(t_f_) {
-    case transferFunction::SIGMOID:
+    case TransferFunction::SIGMOID:
         header << "      return 1./(1.+exp(-value));" << '\n';
         break;
-    case transferFunction::RBF:
+    case TransferFunction::RBF:
         header << "      return exp(-value*value);" << '\n';
         break;
     }
@@ -967,11 +967,11 @@ std::vector<double> GNeuralNetworkIndividual::networkOutput(
  */
 double GNeuralNetworkIndividual::transfer(const double &value) const {
     switch(t_f_) {
-    case transferFunction::SIGMOID: {
+    case TransferFunction::SIGMOID: {
         return 1. / (1. + exp(-value));
     } break;
 
-    case transferFunction::RBF: {
+    case TransferFunction::RBF: {
         return exp(-Gem::Common::gsquared(value));
     } break;
 

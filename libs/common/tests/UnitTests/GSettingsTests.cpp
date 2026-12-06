@@ -69,7 +69,7 @@ struct Sample {
     double factor = 0.5;
     bool verbose = false;
     std::string name = "sample";
-    serializationMode mode = serializationMode::GEM_BINARY;
+    SerializationMode mode = SerializationMode::BINARY;
     std::chrono::milliseconds lease{250};
     std::chrono::seconds ping{15};
     unsigned short port = 0;
@@ -176,7 +176,7 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
                 .factor = 0.25,
                 .verbose = true,
                 .name = "two words",
-                .mode = serializationMode::GEM_JSON,
+                .mode = SerializationMode::JSON,
                 .lease = 54'321ms,
                 .ping = 2s,
                 .port = 4711
@@ -187,7 +187,7 @@ TEST_CASE("A described struct round-trips through its configuration file", "[com
         CHECK(read.factor == 0.25);
         CHECK(read.verbose);
         CHECK(read.name == "two words");
-        CHECK(read.mode == serializationMode::GEM_JSON);
+        CHECK(read.mode == SerializationMode::JSON);
         CHECK(read.lease == 54'321ms);
         CHECK(read.ping == 2s);
         CHECK(read.port == 4711);
@@ -283,7 +283,7 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
              "--name",
              "x",
              "--mode",
-             "GEM_JSON",
+             "JSON",
              "--lease_ms",
              "40",
              "--ping",
@@ -295,7 +295,7 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
         CHECK(read.factor == 1.5);
         CHECK(read.verbose);
         CHECK(read.name == "x");
-        CHECK(read.mode == serializationMode::GEM_JSON);
+        CHECK(read.mode == SerializationMode::JSON);
         CHECK(read.lease == 40ms);
         CHECK(read.ping == 3s);
         CHECK(read.port == 4711);
@@ -422,7 +422,7 @@ namespace {
 /** A struct with the containers and the pair a description holds */
 struct Lists {
     std::vector<double> start{1., 2.};
-    std::vector<serializationMode> modes{serializationMode::GEM_BINARY};
+    std::vector<SerializationMode> modes{SerializationMode::BINARY};
     std::array<std::int32_t, 3> block{1, 2, 3};
     bool may_throw = false;
     double likelihood = 0.25;
@@ -515,7 +515,7 @@ TEST_CASE("Lists and pairs of a described struct in its file", "[common][setting
             path,
             Lists{
                 .start = {},
-                .modes = {serializationMode::GEM_JSON, serializationMode::GEM_BINARY},
+                .modes = {SerializationMode::JSON, SerializationMode::BINARY},
                 .block = {4, 5, 6},
                 .may_throw = true,
                 .likelihood = 0.5
@@ -523,13 +523,11 @@ TEST_CASE("Lists and pairs of a described struct in its file", "[common][setting
         );
         const auto doc = parseJsonFile(path);
         CHECK(doc.at("start").at("value").as_array().empty());
-        CHECK(doc.at("modes").at("value").as_array().at(0).as_string() == "GEM_JSON");
+        CHECK(doc.at("modes").at("value").as_array().at(0).as_string() == "JSON");
         CHECK(doc.at("throw_behaviour").as_object().contains("throw_probability"));
         const auto read = readSettings<Lists>(path);
         CHECK(read.start.empty());
-        CHECK(
-            read.modes == std::vector{serializationMode::GEM_JSON, serializationMode::GEM_BINARY}
-        );
+        CHECK(read.modes == std::vector{SerializationMode::JSON, SerializationMode::BINARY});
         CHECK(read.block == std::array<std::int32_t, 3>{4, 5, 6});
         CHECK(read.may_throw);
         CHECK(read.likelihood == 0.5);
@@ -539,8 +537,8 @@ TEST_CASE("Lists and pairs of a described struct in its file", "[common][setting
         CHECK_THROWS(readSettings<Lists>(path));
     }
     SECTION("a vector of enumerations is read by name, an unknown name refused") {
-        writeText(path, R"({ "modes": { "value": [ "GEM_JSON" ] } })");
-        CHECK(readSettings<Lists>(path).modes == std::vector{serializationMode::GEM_JSON});
+        writeText(path, R"({ "modes": { "value": [ "JSON" ] } })");
+        CHECK(readSettings<Lists>(path).modes == std::vector{SerializationMode::JSON});
         writeText(path, R"({ "modes": { "value": [ "GEM_XML" ] } })");
         CHECK_THROWS_WITH(readSettings<Lists>(path), ContainsSubstring("GEM_XML"));
     }
@@ -569,7 +567,7 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
              "--start",
              "4.5",
              "--modes",
-             "GEM_JSON",
+             "JSON",
              "--block",
              "7",
              "--block",
@@ -581,7 +579,7 @@ TEST_CASE("Lists and pairs of a described struct on the command line", "[common]
              "0.75"}
         );
         CHECK(read.start == std::vector{3., 4.5});
-        CHECK(read.modes == std::vector{serializationMode::GEM_JSON});
+        CHECK(read.modes == std::vector{SerializationMode::JSON});
         CHECK(read.block == std::array<std::int32_t, 3>{7, 8, 9});
         CHECK(read.may_throw);
         CHECK(read.likelihood == 0.75);
@@ -619,7 +617,7 @@ namespace {
 struct Grouped {
     std::int32_t interval = 0;
     std::string base_name = "cp";
-    serializationMode format = serializationMode::GEM_BINARY;
+    SerializationMode format = SerializationMode::BINARY;
     std::size_t size = 10;
 
     static auto keys() {
@@ -644,13 +642,13 @@ TEST_CASE("A group holds one or more entries under its key", "[common][settings]
         const Grouped values{
             .interval = -1,
             .base_name = "run",
-            .format = serializationMode::GEM_JSON,
+            .format = SerializationMode::JSON,
             .size = 3
         };
         writeSettings(path, values);
         const auto doc = parseJsonFile(path);
         CHECK(doc.at("checkpoint").as_object().size() == 3);
-        CHECK(doc.at("checkpoint").at("format").at("value").as_string() == "GEM_JSON");
+        CHECK(doc.at("checkpoint").at("format").at("value").as_string() == "JSON");
         CHECK(doc.at("population").at("size").at("value").to_number<std::size_t>() == 3);
         CHECK_FALSE(doc.as_object().contains("interval"));
         CHECK(readSettings<Grouped>(path) == values);
@@ -780,7 +778,7 @@ namespace {
 struct Archived : BaseSettings {
     std::string file = "none";
     bool active = false;
-    serializationMode mode = serializationMode::GEM_BINARY;
+    SerializationMode mode = SerializationMode::BINARY;
     std::vector<double> start{1., 2.};
 
     static auto keys() {
@@ -811,10 +809,10 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
         {.max_iterations = 7, .max_duration = GHmsDuration{std::chrono::seconds(3605)}},
         "stop.txt",
         true,
-        serializationMode::GEM_JSON,
+        SerializationMode::JSON,
         {0.5}
     };
-    for(const auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(const auto mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         const std::string text = archiveToString("settings", values, mode);
         Archived read;
         archiveFromString("settings", read, text, mode);
@@ -822,7 +820,7 @@ TEST_CASE("A described struct serializes each member under its key", "[common][s
         CHECK(read.max_duration.value == std::chrono::seconds(3605));
     }
     // The keys of the description, a pair's members by their own keys, are the archive's names
-    const std::string json = archiveToString("settings", values, serializationMode::GEM_JSON);
+    const std::string json = archiveToString("settings", values, SerializationMode::JSON);
     for(const char *key : {"max_iterations", "max_duration", "file", "active", "mode", "start"}) {
         CHECK_THAT(json, ContainsSubstring(std::string("\"") + key + "\""));
     }

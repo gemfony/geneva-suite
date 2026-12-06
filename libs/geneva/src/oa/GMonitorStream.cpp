@@ -58,19 +58,19 @@ void GMonitorStream::declare(
     GOptimizationAlgorithmBase const &goa,
     std::vector<std::shared_ptr<Gem::Common::Record::GSink>> sinks
 ) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     using Gem::Common::Record::GColumn;
     const bool resumed = goa.resumedFromCheckpoint();
     columns.insert(
         columns.begin(),
-        {GColumn{.name = "algorithm", .type = columnType::TEXT},
-         GColumn{.name = "iteration", .type = columnType::UNSIGNED},
-         GColumn{.name = "chain_iteration", .type = columnType::UNSIGNED}}
+        {GColumn{.name = "algorithm", .type = ColumnType::TEXT},
+         GColumn{.name = "iteration", .type = ColumnType::UNSIGNED},
+         GColumn{.name = "chain_iteration", .type = ColumnType::UNSIGNED}}
     );
     stream_ = Gem::Common::Record::recorder().stream(
         name,
         std::move(columns),
-        Gem::Common::Record::withTime::none,
+        Gem::Common::Record::WithTime::NONE,
         {.sinks = std::move(sinks),
          .resume = resumed,
          .resumeColumn = resumed ? "chain_iteration" : "",

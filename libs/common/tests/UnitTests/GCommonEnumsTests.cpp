@@ -63,35 +63,35 @@ TEST_CASE("ENUMBASETYPE: aliases std::uint16_t", "[common][enums]") {
 }
 
 // ---------------------------------------------------------------------------
-// sortOrder / logType / serializationMode / expectation:
+// SortOrder / LogType / serializationMode / expectation:
 // numeric round-trip is the contract.
 
-TEST_CASE("sortOrder: numeric round-trip preserves value", "[common][enums]") {
-    CHECK(roundTripInt(sortOrder::LOWERISBETTER) == sortOrder::LOWERISBETTER);
-    CHECK(roundTripInt(sortOrder::HIGHERISBETTER) == sortOrder::HIGHERISBETTER);
+TEST_CASE("SortOrder: numeric round-trip preserves value", "[common][enums]") {
+    CHECK(roundTripInt(SortOrder::LOWER_IS_BETTER) == SortOrder::LOWER_IS_BETTER);
+    CHECK(roundTripInt(SortOrder::HIGHER_IS_BETTER) == SortOrder::HIGHER_IS_BETTER);
 }
 
-TEST_CASE("logType: numeric round-trip preserves value", "[common][enums]") {
+TEST_CASE("LogType: numeric round-trip preserves value", "[common][enums]") {
     for(auto l :
-        {logType::ERROR_REPORT,
-         logType::TERMINATION,
-         logType::WARNING,
-         logType::LOGGING,
-         logType::FILE,
-         logType::STDOUT,
-         logType::STDERR}) {
+        {LogType::ERROR_REPORT,
+         LogType::TERMINATION,
+         LogType::WARNING,
+         LogType::LOGGING,
+         LogType::FILE,
+         LogType::STDOUT,
+         LogType::STDERR}) {
         CHECK(roundTripInt(l) == l);
     }
 }
 
 TEST_CASE("serializationMode: numeric round-trip preserves value", "[common][enums]") {
-    for(auto m : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto m : {SerializationMode::BINARY, SerializationMode::JSON}) {
         CHECK(roundTripInt(m) == m);
     }
 }
 
 TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") {
-    for(auto e : {expectation::EQUALITY, expectation::FP_SIMILARITY, expectation::INEQUALITY}) {
+    for(auto e : {Expectation::EQUALITY, Expectation::FP_SIMILARITY, Expectation::INEQUALITY}) {
         CHECK(roundTripInt(e) == e);
     }
 }
@@ -101,39 +101,39 @@ TEST_CASE("expectation: numeric round-trip preserves value", "[common][enums]") 
 // manual quote them, and each name leads back to its value.
 
 TEST_CASE("enum names: common's enums", "[common][enums][names]") {
-    checkEnumNames<serializationMode>(
-        {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
+    checkEnumNames<SerializationMode>(
+        {{SerializationMode::BINARY, "BINARY"}, {SerializationMode::JSON, "JSON"}}
     );
-    checkEnumNames<logType>(
-        {{logType::ERROR_REPORT, "ERROR_REPORT"},
-         {logType::TERMINATION, "TERMINATION"},
-         {logType::WARNING, "WARNING"},
-         {logType::LOGGING, "LOGGING"},
-         {logType::FILE, "FILE"},
-         {logType::STDOUT, "STDOUT"},
-         {logType::STDERR, "STDERR"},
-         {logType::EXIT, "EXIT"}}
+    checkEnumNames<LogType>(
+        {{LogType::ERROR_REPORT, "ERROR_REPORT"},
+         {LogType::TERMINATION, "TERMINATION"},
+         {LogType::WARNING, "WARNING"},
+         {LogType::LOGGING, "LOGGING"},
+         {LogType::FILE, "FILE"},
+         {LogType::STDOUT, "STDOUT"},
+         {LogType::STDERR, "STDERR"},
+         {LogType::EXIT, "EXIT"}}
     );
-    checkEnumNames<expectation>(
-        {{expectation::EQUALITY, "EQUALITY"},
-         {expectation::FP_SIMILARITY, "FP_SIMILARITY"},
-         {expectation::INEQUALITY, "INEQUALITY"}}
+    checkEnumNames<Expectation>(
+        {{Expectation::EQUALITY, "EQUALITY"},
+         {Expectation::FP_SIMILARITY, "FP_SIMILARITY"},
+         {Expectation::INEQUALITY, "INEQUALITY"}}
     );
-    using Record::columnType;
-    checkEnumNames<columnType>(
-        {{columnType::INTEGER, "integer"},
-         {columnType::UNSIGNED, "unsigned"},
-         {columnType::FLOATING, "floating"},
-         {columnType::BOOLEAN, "boolean"},
-         {columnType::TEXT, "text"},
-         {columnType::TIMESTAMP, "timestamp"}}
+    using Record::ColumnType;
+    checkEnumNames<ColumnType>(
+        {{ColumnType::INTEGER, "INTEGER"},
+         {ColumnType::UNSIGNED, "UNSIGNED"},
+         {ColumnType::FLOATING, "FLOATING"},
+         {ColumnType::BOOLEAN, "BOOLEAN"},
+         {ColumnType::TEXT, "TEXT"},
+         {ColumnType::TIMESTAMP, "TIMESTAMP"}}
     );
-    CHECK(enumNameList<serializationMode>() == "GEM_BINARY or GEM_JSON");
+    CHECK(enumNameList<SerializationMode>() == "BINARY or JSON");
 }
 
 TEST_CASE("enum names: a name is read at compile time", "[common][enums][names]") {
-    static_assert(enumName(serializationMode::GEM_JSON) == "GEM_JSON");
-    static_assert(enumFromName<logType>("WARNING") == logType::WARNING);
+    static_assert(enumName(SerializationMode::JSON) == "JSON");
+    static_assert(enumFromName<LogType>("WARNING") == LogType::WARNING);
     SUCCEED();
 }
 
@@ -141,13 +141,13 @@ TEST_CASE(
     "enum names: an unknown name is refused; an unknown value is named as such",
     "[common][enums][names]"
 ) {
-    CHECK_FALSE(enumFromName<serializationMode>("GEM_XML").has_value());
-    CHECK_FALSE(enumFromName<serializationMode>("gem_binary").has_value()); // spelled exactly
-    CHECK_FALSE(enumFromName<serializationMode>("").has_value());
+    CHECK_FALSE(enumFromName<SerializationMode>("GEM_XML").has_value());
+    CHECK_FALSE(enumFromName<SerializationMode>("gem_binary").has_value()); // spelled exactly
+    CHECK_FALSE(enumFromName<SerializationMode>("").has_value());
     // A number that is none of the values prints as itself, without an exception
     // Not noexcept: the text for a value without a name is built, which allocates
-    static_assert(not noexcept(enumName(serializationMode::GEM_BINARY)));
-    CHECK(enumName(static_cast<serializationMode>(99)) == "<invalid value 99>");
+    static_assert(not noexcept(enumName(SerializationMode::BINARY)));
+    CHECK(enumName(static_cast<SerializationMode>(99)) == "<invalid value 99>");
 }
 
 namespace {
@@ -178,7 +178,7 @@ TEST_CASE("enum names: an ambiguous table is found at compile time", "[common][e
     // enumName() and enumFromName() assert this; a table like these two does not compile with them
     static_assert(not enumNamesAreComplete<ThreeValues>());
     static_assert(not enumNamesAreComplete<TwoValues>());
-    static_assert(enumNamesAreComplete<serializationMode>());
+    static_assert(enumNamesAreComplete<SerializationMode>());
     SUCCEED();
 }
 
@@ -198,10 +198,10 @@ TEST_CASE("enum stream operators: round-trip through string<->enum", "[common][e
         CHECK(out == in);
     };
 
-    check(sortOrder::HIGHERISBETTER);
-    check(logType::WARNING);
-    check(serializationMode::GEM_JSON);
-    check(expectation::FP_SIMILARITY);
+    check(SortOrder::HIGHER_IS_BETTER);
+    check(LogType::WARNING);
+    check(SerializationMode::JSON);
+    check(Expectation::FP_SIMILARITY);
 }
 
 // ---------------------------------------------------------------------------

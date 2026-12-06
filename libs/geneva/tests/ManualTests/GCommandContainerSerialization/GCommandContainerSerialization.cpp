@@ -64,8 +64,8 @@ using namespace Gem::Common;
 using namespace boost;
 
 const std::uint32_t DEFEXAMPLENTESTS = 5000;
-const Gem::Common::serializationMode DEFEXAMPLESERMOD = Gem::Common::serializationMode::GEM_BINARY;
-const Gem::Common::serializationMode PRINTOUTSERMOD = Gem::Common::serializationMode::GEM_JSON;
+const Gem::Common::SerializationMode DEFEXAMPLESERMOD = Gem::Common::SerializationMode::BINARY;
+const Gem::Common::SerializationMode PRINTOUTSERMOD = Gem::Common::SerializationMode::JSON;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual serialization round-trip test: CL parsing, then one coherent per-iteration round-trip/process/round-trip check sequence with inline error reporting; splitting would scatter one linear test script
 int main(int argc, char **argv) {
@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
     //-----------------------------------------------------------------------------
     // Declare some local parameters
     std::uint32_t n_tests = DEFEXAMPLENTESTS;
-    Gem::Common::serializationMode ser_mod = DEFEXAMPLESERMOD;
+    Gem::Common::SerializationMode ser_mod = DEFEXAMPLESERMOD;
     bool print_last_work_item = false;
 
     //-----------------------------------------------------------------------------
@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
     );
 
     // Add an option for the desired serialization mode
-    gpb.registerCLParameter<Gem::Common::serializationMode>(
+    gpb.registerCLParameter<Gem::Common::SerializationMode>(
         "serialization_mode,s",
         ser_mod,
         DEFEXAMPLESERMOD,

@@ -59,7 +59,7 @@ GGenomeFixedSizePriorityQueue::GGenomeFixedSizePriorityQueue(const std::size_t &
         GGenomeFixedSizePriorityQueue,
         Gem::Common::GUniquePtrFixedSizePriorityQueueT<GGenome>>(
         max_size,
-        Gem::Common::sortOrder::LOWERISBETTER
+        Gem::Common::SortOrder::LOWER_IS_BETTER
     ) { /* nothing */
 }
 

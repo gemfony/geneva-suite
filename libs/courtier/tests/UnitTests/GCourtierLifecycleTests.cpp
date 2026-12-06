@@ -66,7 +66,7 @@ namespace {
 using WebsocketConsumer = Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>;
 using item_ptr = std::unique_ptr<GFaultyContainer>;
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 /** @brief Builds a started server on a port the system chooses. */
 std::shared_ptr<WebsocketConsumer> startedServer() {

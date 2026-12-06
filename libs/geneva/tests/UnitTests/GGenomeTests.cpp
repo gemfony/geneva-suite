@@ -494,7 +494,7 @@ TEST_CASE(
         CHECK(id2 == id1); // false while same==true -> the HASH is unstable (hash bug)
 
         // The genome's inline layout-by-value path uses the OUTER archive, which for a non-binary
-        // consumer mode is GEM_JSON. Does a non-binary (JSON) round-trip preserve the content id
+        // consumer mode is JSON. Does a non-binary (JSON) round-trip preserve the content id
         // (which folds exact double bit patterns)?
         std::string layout_json;
         {
@@ -560,8 +560,8 @@ TEST_CASE("GGenomeLayout::layoutId survives a serialization round-trip", "[flat]
 
     Sphere restored;
     restored.fromString(
-        ind.toString(Gem::Common::serializationMode::GEM_BINARY),
-        Gem::Common::serializationMode::GEM_BINARY
+        ind.toString(Gem::Common::SerializationMode::BINARY),
+        Gem::Common::SerializationMode::BINARY
     );
     CHECK(restored.getLayout()->layoutId() == before);
     CHECK(restored.getLayout()->sameStructure(*ind.getLayout()));
@@ -888,7 +888,7 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     // One-to-many resolution: "position" tags two groups, "scale" one, an absent label none.
     std::vector<GroupRef> pos = layout->groupsForLabel("position");
     REQUIRE(pos.size() == 2);
-    CHECK(pos[0].channel == ChannelTag::Double);
+    CHECK(pos[0].channel == ChannelTag::DOUBLE);
     CHECK(pos[0].index == 0);
     CHECK(pos[1].index == 1);
     CHECK(layout->groupsForLabel("scale").size() == 1);
@@ -897,10 +897,10 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     // Serialize round-trip (through a GGenome) preserves the labels + their resolution.
     Sphere ind;
     ind.setGenome(g);
-    const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
+    const std::string json = ind.toString(Gem::Common::SerializationMode::JSON);
 
     Sphere restored;
-    restored.fromString(json, Gem::Common::serializationMode::GEM_JSON);
+    restored.fromString(json, Gem::Common::SerializationMode::JSON);
 
     std::shared_ptr<const GGenomeLayout> restored_layout = restored.getLayout();
     REQUIRE(restored_layout);
@@ -933,8 +933,8 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
 
     Sphere restored;
     restored.fromString(
-        ind.toString(Gem::Common::serializationMode::GEM_BINARY),
-        Gem::Common::serializationMode::GEM_BINARY
+        ind.toString(Gem::Common::SerializationMode::BINARY),
+        Gem::Common::SerializationMode::BINARY
     );
     auto rl = restored.getLayout();
     REQUIRE(rl);
@@ -1198,7 +1198,7 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
     // Equal right after cloning.
     CHECK_NOTHROW(twin->compare(
         ind,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 
@@ -1213,7 +1213,7 @@ TEST_CASE("GGenome: clone is independent", "[flat]") {
     try {
         twin->compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         );
     }
@@ -1228,14 +1228,14 @@ TEST_CASE("GGenome: serialization round-trip", "[flat]") {
     Sphere ind(5);
     ind.setParameterValues<double>(std::vector<double>{1., -2., 3., -4., 5.});
 
-    const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
+    const std::string json = ind.toString(Gem::Common::SerializationMode::JSON);
 
     Sphere restored;
-    restored.fromString(json, Gem::Common::serializationMode::GEM_JSON);
+    restored.fromString(json, Gem::Common::SerializationMode::JSON);
 
     CHECK_NOTHROW(restored.compare(
         ind,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 
@@ -1279,10 +1279,10 @@ TEST_CASE(
     "GGenome: a derived individual round-trips through toString/fromString in every codec",
     "[flat][serialize][formats]"
 ) {
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
     const std::vector<double> vals{1., -2., 3., -4., 5.};
 
-    for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
+    for(auto const m : {mode::BINARY, mode::JSON}) {
         Sphere ind(5);
         ind.setParameterValues<double>(vals);
 
@@ -1291,7 +1291,7 @@ TEST_CASE(
 
         CHECK_NOTHROW(restored.compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
 
@@ -1373,7 +1373,7 @@ TEST_CASE(
 
         CHECK_NOTHROW(restored.compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
         auto const v = restored.parameterValues<double>();
@@ -1394,7 +1394,7 @@ TEST_CASE(
 
         CHECK_NOTHROW(restored.compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
         auto const v = restored.parameterValues<double>();
@@ -1416,7 +1416,7 @@ TEST_CASE(
     const std::vector<double> vals{1., -2., 3., -4., 5.};
 
     for(const auto mode :
-        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         GemSphere ind(5);
         ind.setParameterValues<double>(vals);
 
@@ -1428,7 +1428,7 @@ TEST_CASE(
 
         CHECK_NOTHROW(restored.compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
         auto const v = restored.parameterValues<double>();
@@ -1830,13 +1830,13 @@ TEST_CASE("GGenome: mixed flip/bigauss genome serialises round-trip", "[flat][fl
         adaptor.adapt(ind);
     }
 
-    const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
+    const std::string json = ind.toString(Gem::Common::SerializationMode::JSON);
     Mixed restored;
-    restored.fromString(json, Gem::Common::serializationMode::GEM_JSON);
+    restored.fromString(json, Gem::Common::SerializationMode::JSON);
 
     CHECK_NOTHROW(restored.compare(
         ind,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 }
@@ -1880,13 +1880,13 @@ TEST_CASE("GGenome: integer Gauss genome serialises round-trip", "[flat][intgaus
         adaptor.adapt(ind);
     }
 
-    const std::string json = ind.toString(Gem::Common::serializationMode::GEM_JSON);
+    const std::string json = ind.toString(Gem::Common::SerializationMode::JSON);
     Int32Gauss restored;
-    restored.fromString(json, Gem::Common::serializationMode::GEM_JSON);
+    restored.fromString(json, Gem::Common::SerializationMode::JSON);
 
     CHECK_NOTHROW(restored.compare(
         ind,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 }
@@ -2016,7 +2016,7 @@ TEST_CASE(
     "Wire send-once: first item carries the layout while later items carry only the id",
     "[flat][wire]"
 ) {
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups a(64);
     ManyGroups c(64);
@@ -2037,8 +2037,8 @@ TEST_CASE(
     std::string s_second;
     {
         GWireSerializationScope const scope(&server_ctx);
-        s_first = a.toString(mode::GEM_BINARY);  // first to peer 1 -> full layout inline
-        s_second = c.toString(mode::GEM_BINARY); // same layout id -> id-only
+        s_first = a.toString(mode::BINARY);  // first to peer 1 -> full layout inline
+        s_second = c.toString(mode::BINARY); // same layout id -> id-only
     }
     // The layout was interned once and peer 1 is recorded as holding it.
     CHECK(server_reg.size() == 1);
@@ -2057,9 +2057,9 @@ TEST_CASE(
     ManyGroups rc;
     {
         GWireSerializationScope const scope(&worker_ctx);
-        ra.fromString(s_first, mode::GEM_BINARY);
+        ra.fromString(s_first, mode::BINARY);
         CHECK(worker_reg.size() == 1); // the worker cached the layout it received
-        rc.fromString(s_second, mode::GEM_BINARY);
+        rc.fromString(s_second, mode::BINARY);
     }
     REQUIRE(ra.getLayout());
     REQUIRE(rc.getLayout());
@@ -2071,7 +2071,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("Wire send-once: an unresolvable id-only reference throws", "[flat][wire]") {
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups const a(16);
     GWireBlobRegistry server_reg;
@@ -2082,8 +2082,8 @@ TEST_CASE("Wire send-once: an unresolvable id-only reference throws", "[flat][wi
     std::string s_idonly;
     {
         GWireSerializationScope const scope(&server_ctx);
-        (void)a.toString(mode::GEM_BINARY);
-        s_idonly = a.toString(mode::GEM_BINARY);
+        (void)a.toString(mode::BINARY);
+        s_idonly = a.toString(mode::BINARY);
     }
 
     // Empty cache -> the miss cannot be resolved and load() must throw rather than silently produce a
@@ -2095,7 +2095,7 @@ TEST_CASE("Wire send-once: an unresolvable id-only reference throws", "[flat][wi
     ManyGroups r;
     {
         GWireSerializationScope const scope(&worker_ctx);
-        CHECK_THROWS(r.fromString(s_idonly, mode::GEM_BINARY));
+        CHECK_THROWS(r.fromString(s_idonly, mode::BINARY));
     }
 }
 
@@ -2104,17 +2104,17 @@ TEST_CASE(
     "Wire send-once: default-off encoding is self-contained and interoperable",
     "[flat][wire]"
 ) {
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups a(32);
     a.randomInit(ActivityMode::ALL);
     const std::vector<double> a_vals = valuesOf(a);
 
     // No active scope -> the self-contained full-layout form (the checkpoint / file path).
-    const std::string s_full = a.toString(mode::GEM_BINARY);
+    const std::string s_full = a.toString(mode::BINARY);
 
     ManyGroups r;
-    r.fromString(s_full, mode::GEM_BINARY); // loads with no scope
+    r.fromString(s_full, mode::BINARY); // loads with no scope
     REQUIRE(r.getLayout());
     CHECK(r.getLayout()->sameStructure(*a.getLayout()));
     CHECK(valuesOf(r) == a_vals);
@@ -2128,7 +2128,7 @@ TEST_CASE(
     ManyGroups r2;
     {
         GWireSerializationScope const scope(&worker_ctx);
-        r2.fromString(s_full, mode::GEM_BINARY);
+        r2.fromString(s_full, mode::BINARY);
     }
     CHECK(r2.getLayout()->sameStructure(*a.getLayout()));
     CHECK(valuesOf(r2) == a_vals);
@@ -2188,7 +2188,7 @@ TEST_CASE("An evaluation return is small and does not scale with the individual"
     // its genome branch omitted would ship every derived leaf member and the pre-/post-processors
     // and shared policy the server already holds).
     namespace Courtier = Gem::Courtier;
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     // Two individuals with the SAME parameter count but wildly different leaf data.
     auto lean = std::make_unique<Gem::Tests::BulkyLeaf>(/*n_params=*/32, /*n_data_points=*/1);
@@ -2198,8 +2198,8 @@ TEST_CASE("An evaluation return is small and does not scale with the individual"
     REQUIRE(lean->is_processed());
     REQUIRE(bulky->is_processed());
 
-    const std::size_t lean_item_size = lean->toString(mode::GEM_BINARY).size();
-    const std::size_t bulky_item_size = bulky->toString(mode::GEM_BINARY).size();
+    const std::size_t lean_item_size = lean->toString(mode::BINARY).size();
+    const std::size_t bulky_item_size = bulky->toString(mode::BINARY).size();
     REQUIRE(bulky_item_size > 10 * lean_item_size); // the leaf data really does dominate
 
     // Build the RESULT frame each of them produces, exactly as a worker client does.
@@ -2209,11 +2209,11 @@ TEST_CASE("An evaluation return is small and does not scale with the individual"
         CHECK(frame.kind() == Courtier::GFrameKind::RESULT);
         CHECK(
             frame.tag() ==
-            static_cast<std::uint32_t>(Gem::Geneva::Genome::geneva_command::evaluation)
+            static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION)
         );
         CHECK(frame.item() == nullptr); // no individual travels back
         REQUIRE(frame.libraryPayload() != nullptr);
-        return Courtier::container_to_string(frame, mode::GEM_BINARY).size();
+        return Courtier::container_to_string(frame, mode::BINARY).size();
     };
     const std::size_t lean_return = frame_size(std::move(lean));
     const std::size_t bulky_return = frame_size(std::move(bulky));
@@ -2237,7 +2237,7 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     // arrive, and NOTHING else about the server-side element is disturbed -- its parameters, its shared
     // layout and its lifecycle stay the server's own.
     namespace Courtier = Gem::Courtier;
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups server_item(16);
     server_item.randomInit(ActivityMode::ALL);
@@ -2260,9 +2260,9 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
         Courtier::container_from_string(
-            Courtier::container_to_string(frame, mode::GEM_BINARY),
+            Courtier::container_to_string(frame, mode::BINARY),
             received,
-            mode::GEM_BINARY
+            mode::BINARY
         )
     );
     REQUIRE(received.libraryPayload() != nullptr);
@@ -2305,7 +2305,7 @@ TEST_CASE(
 ) {
     // compare() does not look at the results, so a round trip that compares equal says nothing
     // about them: they are checked one by one.
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
     Gem::Tests::TwoCriteria ind;
     ind.randomInit(ActivityMode::ALL);
     ind.vetoPostProcessing(true);
@@ -2313,13 +2313,13 @@ TEST_CASE(
     REQUIRE(ind.is_processed());
     REQUIRE(ind.getStoredResult(1).rawFitness() != ind.getStoredResult(0).rawFitness());
 
-    for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
+    for(auto const m : {mode::BINARY, mode::JSON}) {
         Gem::Tests::TwoCriteria restored;
         REQUIRE_NOTHROW(restored.fromString(ind.toString(m), m));
         checkTypedHalf(restored, ind);
         CHECK_NOTHROW(restored.compare(
             ind,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
     }
@@ -2330,16 +2330,16 @@ TEST_CASE("GGenome: the vetoes are part of the compared state", "[flat][compare]
     Gem::Tests::TwoCriteria const a;
     auto b = a.clone<Gem::Tests::TwoCriteria>();
     CHECK_NOTHROW(
-        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+        b->compare(a, Gem::Common::Expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
     );
     b->vetoPreProcessing(true);
     CHECK_THROWS(
-        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+        b->compare(a, Gem::Common::Expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
     );
     b->vetoPreProcessing(false);
     b->vetoPostProcessing(true);
     CHECK_THROWS(
-        b->compare(a, Gem::Common::expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
+        b->compare(a, Gem::Common::Expectation::EQUALITY, Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE)
     );
 }
 
@@ -2351,7 +2351,7 @@ TEST_CASE(
     // The wire form of the whole individual: a WORK frame to the worker, and the
     // `evaluated_and_modified` return that ships the individual back and is applied to the slot.
     namespace Courtier = Gem::Courtier;
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     Gem::Tests::TwoCriteria server_item;
     server_item.randomInit(ActivityMode::ALL);
@@ -2366,9 +2366,9 @@ TEST_CASE(
     Courtier::GCommandContainerT<GGenome> received_work{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
         Courtier::container_from_string(
-            Courtier::container_to_string(work, mode::GEM_BINARY),
+            Courtier::container_to_string(work, mode::BINARY),
             received_work,
-            mode::GEM_BINARY
+            mode::BINARY
         )
     );
     auto worker_item = received_work.releaseItem();
@@ -2382,15 +2382,15 @@ TEST_CASE(
     const auto worker_copy = worker_item->clone<GGenome>();
     Courtier::GCommandContainerT<GGenome> result{Courtier::GFrameKind::NONE};
     result.reset(Courtier::GFrameKind::RESULT);
-    result.setTag(static_cast<std::uint32_t>(geneva_command::evaluated_and_modified));
+    result.setTag(static_cast<std::uint32_t>(GenevaCommand::EVALUATED_AND_MODIFIED));
     result.setOutcome(worker_item->processingOutcome());
     result.setItem(std::move(worker_item));
     Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
         Courtier::container_from_string(
-            Courtier::container_to_string(result, mode::GEM_BINARY),
+            Courtier::container_to_string(result, mode::BINARY),
             received,
-            mode::GEM_BINARY
+            mode::BINARY
         )
     );
     REQUIRE(received.item() != nullptr);
@@ -2518,7 +2518,7 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     // worker's ack bookkeeping is its own, so it cannot see the SERVER evict a blob from its bounded
     // registry, and an id-only return referencing an evicted blob is unresolvable (the server is the
     // source). This pins the rule that a returning endpoint always inlines.
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups original(40);
     original.randomInit(ActivityMode::ALL);
@@ -2533,7 +2533,7 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     std::string submitted;
     {
         GWireSerializationScope const scope(&server_ctx);
-        submitted = original.toString(mode::GEM_BINARY);
+        submitted = original.toString(mode::BINARY);
     }
 
     GWireBlobRegistry worker_reg;
@@ -2546,7 +2546,7 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     ManyGroups on_worker;
     {
         GWireSerializationScope const scope(&worker_ctx);
-        on_worker.fromString(submitted, mode::GEM_BINARY);
+        on_worker.fromString(submitted, mode::BINARY);
     }
     on_worker.process();
 
@@ -2555,8 +2555,8 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     std::string second_return;
     {
         GWireSerializationScope const scope(&worker_ctx);
-        first_return = on_worker.toString(mode::GEM_BINARY);
-        second_return = on_worker.toString(mode::GEM_BINARY);
+        first_return = on_worker.toString(mode::BINARY);
+        second_return = on_worker.toString(mode::BINARY);
     }
     CHECK(second_return.size() == first_return.size()); // neither is an id-only reference
     CHECK(worker_reg.trackedPeers() == 0); // the worker recorded no acks toward the server
@@ -2567,9 +2567,9 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
     {
         GWireSerializationScope const scope(&server_ctx);
         ManyGroups back1;
-        REQUIRE_NOTHROW(back1.fromString(first_return, mode::GEM_BINARY));
+        REQUIRE_NOTHROW(back1.fromString(first_return, mode::BINARY));
         ManyGroups back2;
-        REQUIRE_NOTHROW(back2.fromString(second_return, mode::GEM_BINARY));
+        REQUIRE_NOTHROW(back2.fromString(second_return, mode::BINARY));
         CHECK(back2.getLayout()->sameStructure(*original.getLayout()));
     }
 }
@@ -2578,14 +2578,14 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
 TEST_CASE("Wire send-once: large-genome wire-size before/after", "[flat][wire]") {
     // Quantifies the headline win on a large structured genome (2000 single-value groups -> an O(2000)
     // layout): the per-item wire size for the submit direction, full layout vs id-only.
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
 
     ManyGroups big(2000);
     big.randomInit(ActivityMode::ALL);
 
     // --- submit direction ---
     // Self-contained full encoding (no scope) -- the size before send-once.
-    const std::size_t full_submit = big.toString(mode::GEM_BINARY).size();
+    const std::size_t full_submit = big.toString(mode::BINARY).size();
 
     // Send-once: the first item to a peer carries the full layout, every later one only the 16-byte id.
     GWireBlobRegistry server_reg;
@@ -2597,8 +2597,8 @@ TEST_CASE("Wire send-once: large-genome wire-size before/after", "[flat][wire]")
     std::size_t idonly_submit = 0;
     {
         GWireSerializationScope const scope(&server_ctx);
-        first_submit = big.toString(mode::GEM_BINARY).size();  // present=true (carries the layout)
-        idonly_submit = big.toString(mode::GEM_BINARY).size(); // id-only
+        first_submit = big.toString(mode::BINARY).size();  // present=true (carries the layout)
+        idonly_submit = big.toString(mode::BINARY).size(); // id-only
     }
 
     WARN(
@@ -2628,7 +2628,7 @@ TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[
     // every work item still comes back correctly processed.
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
     constexpr std::size_t N = 100;
     std::vector<std::unique_ptr<GGenome>> items;
@@ -2715,7 +2715,7 @@ TEST_CASE(
     // change and this fails.
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
     constexpr std::size_t N = 60;
     std::vector<std::unique_ptr<GGenome>> items;
@@ -2807,7 +2807,7 @@ TEST_CASE(
     // server re-inline an evicted layout on its next use. Every item must still come back processed.
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
     const std::vector<std::size_t> sizes{8, 16, 24, 32}; // four distinct layout structures
     constexpr std::size_t N = 80;
@@ -2894,7 +2894,7 @@ TEST_CASE(
     namespace Courtier = Gem::Courtier;
     namespace Consumers = Gem::Courtier::Consumers;
     namespace OA = Gem::Geneva::OptimizationAlgorithms;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
@@ -3201,7 +3201,7 @@ TEST_CASE(
     REQUIRE(provider);
     CHECK(provider->getMnemonic() == "cuda");
     CHECK(provider->gpuConfigFile() == PROBE_GPU_CONFIG_FILE);
-    CHECK(provider->provide()->scalarKind() == Gem::Courtier::GPU::GPUScalarKind::Double);
+    CHECK(provider->provide()->scalarKind() == Gem::Courtier::GPU::GPUScalarKind::DOUBLE);
 
     // It registers into marshallerProviderStore() exactly like a compiled-in registerGPUMarshaller, and the
     // one-per-target rule (setOnce) rejects a second marshaller for the same device target -- one problem per
@@ -3690,7 +3690,7 @@ TEST_CASE(
     ind.process();
     REQUIRE(ind.is_processed());
     constexpr AuxKey OUTER_SCRATCH = 0x5eedu;
-    ind.scratch().installAuxBlock<double>(OUTER_SCRATCH, 1, AuxScope::PerIndividual);
+    ind.scratch().installAuxBlock<double>(OUTER_SCRATCH, 1, AuxScope::PER_INDIVIDUAL);
     REQUIRE_FALSE(ind.scratch().empty());
 
     GEvolutionaryAlgorithmPostOptimizer post(config.string());
@@ -3793,10 +3793,10 @@ TEST_CASE(
 ) {
     Sphere p_test(3);
 
-    p_test.settings().max_mode = maxMode::MAXIMIZE;
-    CHECK(p_test.settings().max_mode == maxMode::MAXIMIZE);
-    p_test.settings().max_mode = maxMode::MINIMIZE;
-    CHECK(p_test.settings().max_mode == maxMode::MINIMIZE);
+    p_test.settings().max_mode = MaxMode::MAXIMIZE;
+    CHECK(p_test.settings().max_mode == MaxMode::MAXIMIZE);
+    p_test.settings().max_mode = MaxMode::MINIMIZE;
+    CHECK(p_test.settings().max_mode == MaxMode::MINIMIZE);
 
     for(std::uint32_t i = 1; i < 10; i++) {
         CHECK_NOTHROW(p_test.setAssignedIteration(i));
@@ -3809,10 +3809,10 @@ TEST_CASE(
     "[flat][settings]"
 ) {
     GGenomeSettings values;
-    values.eval_policy = evaluationPolicy::USESIGMOID;
+    values.eval_policy = EvaluationPolicy::SIGMOID;
     values.steepness = 2.5;
     values.barrier = 123.;
-    values.max_mode = maxMode::MAXIMIZE;
+    values.max_mode = MaxMode::MAXIMIZE;
     REQUIRE(not(values == GGenomeSettings{}));
 
     SECTION("through the configuration file") {
@@ -3836,8 +3836,7 @@ TEST_CASE(
         Sphere ind(3);
         ind.settings() = values;
         for(const auto mode :
-            {Gem::Common::serializationMode::GEM_BINARY,
-             Gem::Common::serializationMode::GEM_JSON}) {
+            {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             Sphere restored;
             restored.fromString(ind.toString(mode), mode);
             CHECK(restored.settings() == values);
@@ -3907,7 +3906,7 @@ TEST_CASE("GGenome::modifyForTest changes the genome", "[flat]") {
     CHECK_THROWS_AS(
         changed.compare(
             original,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ),
         Gem::Common::g_expectation_violation

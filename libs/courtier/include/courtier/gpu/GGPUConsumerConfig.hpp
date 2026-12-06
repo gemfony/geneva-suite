@@ -67,7 +67,7 @@ struct GGPUConsumerConfig {
             setting(
                 "backend",
                 &GGPUConsumerConfig::backend,
-                "GPU backend: cuda (device-only; use a CPU consumer such as --consumer stc for CPU "
+                "GPU backend: CUDA (device-only; use a CPU consumer such as --consumer stc for CPU "
                 "runs)"
             ),
             setting(

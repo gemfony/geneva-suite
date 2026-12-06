@@ -44,17 +44,17 @@
     },
     "demo_function": {
         "comment": [
-            "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by its name"
+            "Specifies which benchmark function to minimise (maximise for NEG_PARABOLA), by its name"
         ],
         "names": [
             "PARABOLA",
-            "NOISYPARABOLA",
+            "NOISY_PARABOLA",
             "ROSENBROCK",
             "ACKLEY",
             "RASTRIGIN",
             "SCHWEFEL",
             "SALOMON",
-            "NEGPARABOLA",
+            "NEG_PARABOLA",
             "ACKLEY_CANONICAL",
             "GRIEWANK",
             "LEVY",
@@ -69,17 +69,17 @@
     "eval_policy": {
         "comment": [
             "Specifies which strategy should be used to calculate the evaluation:",
-            "USESIMPLEEVALUATION: Always call the evaluation function, even for invalid solutions",
-            "USEWORSTCASEFORINVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
-            "USESIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
+            "SIMPLE: Always call the evaluation function, even for invalid solutions",
+            "WORST_CASE_FOR_INVALID: Assign the worst possible value to our fitness and evaluate only valid solutions",
+            "SIGMOID: Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations"
         ],
         "names": [
-            "USESIMPLEEVALUATION",
-            "USEWORSTCASEFORINVALID",
-            "USESIGMOID"
+            "SIMPLE",
+            "WORST_CASE_FOR_INVALID",
+            "SIGMOID"
         ],
-        "default": "USESIMPLEEVALUATION",
-        "value": "USESIMPLEEVALUATION"
+        "default": "SIMPLE",
+        "value": "SIMPLE"
     },
     "steepness": {
         "comment": [
@@ -114,13 +114,13 @@
     "constraint_combiner_policy": {
         "comment": [
             "How the validity levels of several violated constraints are combined:",
-            "MULTIPLYINVALID: their product; ADDINVALID: their sum"
+            "MULTIPLY_INVALID: their product; ADD_INVALID: their sum"
         ],
         "names": [
-            "MULTIPLYINVALID",
-            "ADDINVALID"
+            "MULTIPLY_INVALID",
+            "ADD_INVALID"
         ],
-        "default": "MULTIPLYINVALID",
-        "value": "MULTIPLYINVALID"
+        "default": "MULTIPLY_INVALID",
+        "value": "MULTIPLY_INVALID"
     }
 }

@@ -766,8 +766,8 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
     pop->settings().n_parents = 6;
     pop->settings().max_iterations = 120;
     pop->settings().report_interval = 100000;
-    pop->settings().sorting_mode =
-        Gem::Geneva::sortingMode::MUPLUSNU_PARETO; // multi-objective mode, single-objective problem
+    pop->settings().sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::
+        MU_PLUS_NU_PARETO; // multi-objective mode, single-objective problem
     SphereOA const src;
     pop->push_back(src.clone());
     pop->setAdaptionConfig(src.testAdaptionConfig());
@@ -874,7 +874,7 @@ TEST_CASE(
         pop->push_back(proto.clone());
     }
     REQUIRE(pop->size() == 4);
-    populationOf(*pop).at(0)->settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE;
+    populationOf(*pop).at(0)->settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
     populationOf(*pop).at(0)->settings().steepness = 2.5;
     for(auto const &ind : *pop) {
         REQUIRE(
@@ -895,15 +895,15 @@ TEST_CASE(
     for(auto const &ind : *resumed) {
         CHECK(ind->getPolicy() == shared); // one object again
         CHECK(
-            ind->settings().max_mode == Gem::Geneva::maxMode::MAXIMIZE
+            ind->settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE
         ); // the saved settings survived
         CHECK(ind->settings().steepness == 2.5);
     }
 
-    populationOf(*resumed).at(3)->settings().max_mode = Gem::Geneva::maxMode::MINIMIZE;
+    populationOf(*resumed).at(3)->settings().max_mode = Gem::Geneva::MaxMode::MINIMIZE;
     for(auto const &ind : *resumed) {
         CHECK(
-            ind->settings().max_mode == Gem::Geneva::maxMode::MINIMIZE
+            ind->settings().max_mode == Gem::Geneva::MaxMode::MINIMIZE
         ); // a change on one reaches all
     }
 }
@@ -1666,7 +1666,7 @@ TEST_CASE(
     ea->settings().n_parents = 2;
     ea->settings().max_iterations = 2;
     ea->settings().report_interval = 0;
-    ea->settings().step_control = OA::stepControl::CSA;
+    ea->settings().step_control = OA::StepControl::CSA;
     auto const sa = std::make_shared<OA::GSimulatedAnnealing>();
     sa->settings().population_size = 4;
     sa->settings().n_parents = 2;
@@ -1792,7 +1792,8 @@ std::shared_ptr<OA::GEvolutionaryAlgorithm> makeCommaEA() {
     ea->settings().max_iterations = 6;
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 0;
-    ea->settings().sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
+    ea->settings().sorting_mode =
+        Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_COMMA_NU_SINGLE;
     return ea;
 }
 
@@ -2283,7 +2284,7 @@ TEST_CASE("a checkpoint names the Geneva that wrote it and loads with another co
     const std::string foreign_commit(commit.size(), 'f');
 
     for(auto const mode :
-        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         INFO("serialization mode " << Gem::Common::enumName(mode));
         auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-foreign-commit.cp");
         OA::GEvolutionaryAlgorithm ea;
@@ -2314,7 +2315,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-damaged.cp");
 
     OA::GEvolutionaryAlgorithm ea;
-    ea.settings().checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
+    ea.settings().checkpoint_format = Gem::Common::SerializationMode::BINARY;
     ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
     ea.saveCheckpoint(cp);
 
@@ -2325,7 +2326,7 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     writeFileText(cp, text.substr(0, end_of_head + (text.size() - end_of_head) / 2));
 
     OA::GEvolutionaryAlgorithm resumed;
-    resumed.settings().checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
+    resumed.settings().checkpoint_format = Gem::Common::SerializationMode::BINARY;
     const std::string both = std::format(
         "written by Geneva {} ({}), this is {} ({})",
         GEM_VERSION_STRING,
@@ -2420,11 +2421,11 @@ TEST_CASE("a checkpoint refuses a serialization mode that is not one of the two"
     namespace Individuals = Gem::Geneva::Individuals;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-unknown-mode-test.cp");
-    auto const unknown = static_cast<Gem::Common::serializationMode>(99);
+    auto const unknown = static_cast<Gem::Common::SerializationMode>(99);
 
     OA::GEvolutionaryAlgorithm ea;
     ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
-    ea.settings().checkpoint_format = Gem::Common::serializationMode::GEM_JSON;
+    ea.settings().checkpoint_format = Gem::Common::SerializationMode::JSON;
     ea.saveCheckpoint(cp);
 
     ea.settings().checkpoint_format = unknown;
@@ -2650,12 +2651,12 @@ TEST_CASE(
         CHECK(what.contains("\"ea\""));
         CHECK(what.contains("double group 0"));
         CHECK(what.contains("groupDouble(0).gauss"));
-        CHECK(what.contains("adaptionMode::NEVER"));
+        CHECK(what.contains("AdaptionMode::NEVER"));
     }
 
     // The second way out: the group is marked as fixed on the configuration
     auto fixed = OA::makeAdaptionConfig(src);
-    fixed.groupDouble(0).adaptionMode(Gem::Geneva::adaptionMode::NEVER);
+    fixed.groupDouble(0).adaptionMode(Gem::Geneva::AdaptionMode::NEVER);
     CHECK_NOTHROW(OA::checkActiveGroupsHaveAdaptors(fixed, "ea"));
 }
 
@@ -2868,7 +2869,7 @@ TEST_CASE(
     OA::GSwarmAlgorithm restored;
     REQUIRE_NOTHROW(restored.load(*original)); // folded load_: clones the bests
     CHECK_NOTHROW(
-        restored.compare(*original, Gem::Common::expectation::EQUALITY, 0.)
+        restored.compare(*original, Gem::Common::Expectation::EQUALITY, 0.)
     ); // folded compare_: bests compared
 }
 
@@ -3034,7 +3035,7 @@ TEST_CASE("Conjugate gradient descent optimizes a flat individual", "[flat][oa]"
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa]") {
-    using gm = OA::gradientMethod;
+    using gm = OA::GradientMethod;
     for(gm const method :
         {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
         auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
@@ -3086,7 +3087,7 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
          static_cast<std::size_t>(10)}) { // small and default history sizes
         auto const pop = std::make_shared<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
-        pop->settings().gradient_method = OA::gradientMethod::LBFGS;
+        pop->settings().gradient_method = OA::GradientMethod::LBFGS;
         pop->settings().lbfgs_memory = m;
         pop->settings().max_iterations = 500;
         pop->settings().report_interval = 100000;
@@ -3334,7 +3335,7 @@ TEST_CASE("Parameter scan sweeps a flat individual", "[flat][oa]") {
 /******************************************************************************/
 
 TEST_CASE("Parameter scan grid clone round-trip preserves the grid", "[flat][oa][ps]") {
-    // The copy ctor copies the GValueContainerT base: a cloned GRID scan (scan_mode grid)
+    // The copy ctor copies the GValueContainerT base: a cloned GRID scan (scan_mode GRID)
     // keeps its pre-computed grid, so getCurrentItem -> at(step_) does not throw during the sweep.
     // We build a grid scan, CLONE it (via the copy ctor that clone() uses), and run the clone: it
     // must sweep the intact grid and find the origin (which is on a 3-step [-5, 5] grid).
@@ -3531,7 +3532,7 @@ TEST_CASE(
             std::ofstream out(cfg);
             out << R"json({
                 "parameter_options": { "value": "b(0)" },
-                "scan_mode": { "value": "grid" }
+                "scan_mode": { "value": "GRID" }
             })json"
                 << '\n';
         }
@@ -3576,10 +3577,10 @@ TEST_CASE(
         std::filesystem::remove(cfg);
         return pop->settings().scan_mode;
     };
-    CHECK(parse("random") == OA::ScanMode::RANDOM);
-    CHECK(parse("grid") == OA::ScanMode::GRID);
-    CHECK(parse("around_start") == OA::ScanMode::AROUND_START);
-    for(char const *name : {"spiral", "GRID", "1", ""}) {
+    CHECK(parse("RANDOM") == OA::ScanMode::RANDOM);
+    CHECK(parse("GRID") == OA::ScanMode::GRID);
+    CHECK(parse("AROUND_START") == OA::ScanMode::AROUND_START);
+    for(char const *name : {"spiral", "grid", "1", ""}) {
         CAPTURE(name);
         CHECK_THROWS(parse(name));
     }
@@ -3703,7 +3704,7 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
 /******************************************************************************/
 
 TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][ps]") {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
 
     // Two grid scans that differ ONLY in their parameter specs (same everything else) must compare
     // unequal -- which is only detectable if compare_ actually compares the scan-parameter vectors.
@@ -3716,18 +3717,18 @@ TEST_CASE("Parameter scan compare detects scan-state differences", "[flat][oa][p
     b->settings().parameter_options =
         "d(0, -3., 3., 3)"; // same arity / steps, different bounds -> different grid
 
-    CHECK_THROWS(a->compare(*b, expectation::EQUALITY, 0.)); // grids differ -> not equal
+    CHECK_THROWS(a->compare(*b, Expectation::EQUALITY, 0.)); // grids differ -> not equal
 
     // A clone compares equal (the grid and all scan state round-trip through the copy ctor).
     auto const a_clone = std::make_shared<OA::GParameterScan>(*a);
-    CHECK_NOTHROW(a->compare(*a_clone, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(a->compare(*a_clone, Expectation::EQUALITY, 0.));
 }
 
 /******************************************************************************/
 
 TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]") {
-    using Gem::Common::expectation;
-    using Gem::Common::serializationMode;
+    using Gem::Common::Expectation;
+    using Gem::Common::SerializationMode;
 
     // The scan-parameter vectors are part of the single-source localMembers() route (they carry
     // the Gemfony common interface). This pins that serialize_members() (de)serializes them: a grid scan
@@ -3737,12 +3738,12 @@ TEST_CASE("Parameter scan survives a serialization round-trip", "[flat][oa][ps]"
     a->settings().parameter_options =
         "d(0, -5., 5., 3), i(1, 0, 4, 5), b(2)"; // mixed double / int32 / bool grids
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         const std::string archived = a->toString(mode);
         auto const restored = std::make_shared<OA::GParameterScan>();
         restored->fromString(archived, mode);
         // Equal on every scan parameter (the grids included) only if the vectors round-tripped.
-        CHECK_NOTHROW(a->compare(*restored, expectation::EQUALITY, 0.));
+        CHECK_NOTHROW(a->compare(*restored, Expectation::EQUALITY, 0.));
     }
 }
 
@@ -3768,7 +3769,7 @@ TEST_CASE(
     "bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_mode grid every parameter is scanned on its full
+    // Without parameter_options and with scan_mode GRID every parameter is scanned on its full
     // grid within its declared bounds: 100 doubles from the lower bound to just below the upper one,
     // every one of the 121 values of the int32 and both of the boolean, each of the 24200 points
     // once. Guards against a default that scans fixed ranges, only some of the parameters, or a grid
@@ -3819,7 +3820,7 @@ TEST_CASE(
     "Parameter scan without a specification draws 10000 random points within the bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_mode random (the default) the scan draws 10000
+    // Without parameter_options and with scan_mode RANDOM (the default) the scan draws 10000
     // points, each drawing every parameter anew within its bounds (the unbounded one within its
     // initialization range), spread over all of it. Guards against parameters left unscanned,
     // scanned outside their ranges, or drawn fewer times than there are points.
@@ -4247,7 +4248,7 @@ TEST_CASE(
     "Parameter scan without a specification covers the grid of a small genome in its bounds",
     "[flat][oa][ps]"
 ) {
-    // Without parameter_options and with scan_mode grid: 100 floats from -1 to just below 1, the
+    // Without parameter_options and with scan_mode GRID: 100 floats from -1 to just below 1, the
     // three values of the int32's initialization range (it has no bounds), both booleans -- 600
     // points, each once -- and the inactive double keeps its value.
     auto const expected = gridPoints(
@@ -4373,7 +4374,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The scan around the start (scan_mode around_start). Each point scatters every scanned parameter
+// The scan around the start (scan_mode AROUND_START). Each point scatters every scanned parameter
 // around the start individual: a numeric one normally distributed (an integer one rounded), reflected
 // at the ends of its range, a boolean one flipped. The draws are random, so every check is a property
 // of a large sample with a generous tolerance.
@@ -5152,7 +5153,8 @@ TEST_CASE(
         pop->settings().max_iterations = 200;
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 100000;
-        pop->settings().sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_PARETO;
+        pop->settings().sorting_mode =
+            Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_PARETO;
         BiObjective const src;
         pop->push_back(src.clone());
         // Seed the two UNDOMINATABLE corner points of the front, (0,20) at x==0 and (20,0) at x==2:
@@ -5247,7 +5249,7 @@ TEST_CASE(
     "OA base copy preserves every configuration knob (copy ctor vs localMembers_)",
     "[flat][oa]"
 ) {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
 
     // The copy constructor of GOptimizationAlgorithmBase copies THROUGH localMembers_(), so clones
     // keep n_threads, late_return_ttl and late_return_cap_factor (a GOptimizer-configured algorithm
@@ -5268,13 +5270,13 @@ TEST_CASE(
     CHECK(copy->settings().max_iterations == 999);
 
     // ... and the copy compares EQUAL on the full localMembers_-driven state.
-    CHECK_NOTHROW(pop->compare(*copy, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(pop->compare(*copy, Expectation::EQUALITY, 0.));
 }
 
 /******************************************************************************/
 
 TEST_CASE("individual copy runs through localMembers_ (copy ctor vs single source)", "[flat][oa]") {
-    using Gem::Common::expectation;
+    using Gem::Common::Expectation;
 
     // Companion to the OA-base test above, one level down: GGenome's copy constructor copies
     // THROUGH localMembers_() like load_(), so a member added to the single source is cloned as
@@ -5287,7 +5289,7 @@ TEST_CASE("individual copy runs through localMembers_ (copy ctor vs single sourc
 
     // The copy compares EQUAL on the full localMembers_-driven state (a member missing from the
     // copy path would surface as an inequality here).
-    CHECK_NOTHROW(src.compare(*copy, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(src.compare(*copy, Expectation::EQUALITY, 0.));
     CHECK(copy->mayBePostProcessed() == src.mayBePostProcessed());
     CHECK(copy->is_processed());
 }
@@ -5298,8 +5300,8 @@ TEST_CASE(
     "meta-EA orchestration-thread count is real config: copied and serialized AND compared",
     "[flat][oa]"
 ) {
-    using Gem::Common::expectation;
-    using Gem::Common::serializationMode;
+    using Gem::Common::Expectation;
+    using Gem::Common::SerializationMode;
 
     // n_orchestration_threads_ is full config state routed through localMembers_() on all four
     // paths (only the orchestration pool itself is transient): a configured meta-EA keeps the knob
@@ -5310,17 +5312,17 @@ TEST_CASE(
     // Copy path
     auto const copy = std::make_shared<OA::GMetaEvolutionaryAlgorithm>(*meta);
     CHECK(copy->getNOrchestrationThreads() == 5);
-    CHECK_NOTHROW(meta->compare(*copy, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(meta->compare(*copy, Expectation::EQUALITY, 0.));
 
     // Serialization round-trip
     auto const restored = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
-    restored->fromString(meta->toString(serializationMode::GEM_JSON), serializationMode::GEM_JSON);
+    restored->fromString(meta->toString(SerializationMode::JSON), SerializationMode::JSON);
     CHECK(restored->getNOrchestrationThreads() == 5);
 
     // compare_ detects a difference in the knob
     auto const other = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     other->setNOrchestrationThreads(9);
-    CHECK_THROWS(meta->compare(*other, expectation::EQUALITY, 0.));
+    CHECK_THROWS(meta->compare(*other, Expectation::EQUALITY, 0.));
 }
 
 /******************************************************************************/
@@ -5410,22 +5412,22 @@ TEST_CASE("an algorithm factory refuses an empty product on every path", "[oa][f
 }
 
 TEST_CASE(
-    "The four comparisons of two values under a maxMode: strict and equal and NaN",
+    "The four comparisons of two values under a MaxMode: strict and equal and NaN",
     "[helpers]"
 ) {
-    using Gem::Geneva::maxMode;
+    using Gem::Geneva::MaxMode;
     double const nan = std::numeric_limits<double>::quiet_NaN();
     double const inf = std::numeric_limits<double>::infinity();
 
-    CHECK(Gem::Geneva::isStrictlyBetter(1., 2., maxMode::MINIMIZE));
-    CHECK(Gem::Geneva::isStrictlyWorse(1., 2., maxMode::MAXIMIZE));
-    CHECK(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MAXIMIZE));
-    CHECK_FALSE(Gem::Geneva::isBetterOrEqual(2., 1., maxMode::MINIMIZE));
-    CHECK(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MINIMIZE));
-    CHECK_FALSE(Gem::Geneva::isWorseOrEqual(2., 1., maxMode::MAXIMIZE));
+    CHECK(Gem::Geneva::isStrictlyBetter(1., 2., MaxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isStrictlyWorse(1., 2., MaxMode::MAXIMIZE));
+    CHECK(Gem::Geneva::isBetterOrEqual(2., 1., MaxMode::MAXIMIZE));
+    CHECK_FALSE(Gem::Geneva::isBetterOrEqual(2., 1., MaxMode::MINIMIZE));
+    CHECK(Gem::Geneva::isWorseOrEqual(2., 1., MaxMode::MINIMIZE));
+    CHECK_FALSE(Gem::Geneva::isWorseOrEqual(2., 1., MaxMode::MAXIMIZE));
 
     std::vector<double> const values{nan, -inf, -1., 0., 0., 1., inf, nan};
-    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+    for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
         // a tie is neither strictly better nor strictly worse, but both "or equal"
         CHECK_FALSE(Gem::Geneva::isStrictlyBetter(1., 1., m));
         CHECK_FALSE(Gem::Geneva::isStrictlyWorse(1., 1., m));
@@ -5453,7 +5455,7 @@ TEST_CASE(
 
 namespace {
 /** @brief A processed SphereOA under the given direction whose main raw fitness is f */
-std::unique_ptr<SphereOA> sphereWithFitness(double f, Gem::Geneva::maxMode m) {
+std::unique_ptr<SphereOA> sphereWithFitness(double f, Gem::Geneva::MaxMode m) {
     auto ind = std::make_unique<SphereOA>();
     ind->settings().max_mode = m;
     ind->process();
@@ -5485,19 +5487,19 @@ void checkStrictWeakOrder(std::vector<std::unique_ptr<SphereOA>> const &populati
 } // namespace
 
 TEST_CASE(
-    "The four comparisons of two individuals follow their main fitness and maxMode",
+    "The four comparisons of two individuals follow their main fitness and MaxMode",
     "[helpers]"
 ) {
-    using Gem::Geneva::maxMode;
+    using Gem::Geneva::MaxMode;
     double const nan = std::numeric_limits<double>::quiet_NaN();
 
-    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+    for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
         auto const one = sphereWithFitness(1., m);
         auto const two = sphereWithFitness(2., m);
         auto const other_one = sphereWithFitness(1., m);
         auto const nan_a = sphereWithFitness(nan, m);
         auto const nan_b = sphereWithFitness(nan, m);
-        bool const max = maxMode::MAXIMIZE == m;
+        bool const max = MaxMode::MAXIMIZE == m;
 
         CHECK(Gem::Geneva::isStrictlyBetter(*one, *two) == not max);
         CHECK(Gem::Geneva::isStrictlyWorse(*one, *two) == max);
@@ -5518,8 +5520,8 @@ TEST_CASE(
     }
 
     // Two individuals of different directions have no common order.
-    auto const minimizing = sphereWithFitness(1., maxMode::MINIMIZE);
-    auto const maximizing = sphereWithFitness(1., maxMode::MAXIMIZE);
+    auto const minimizing = sphereWithFitness(1., MaxMode::MINIMIZE);
+    auto const maximizing = sphereWithFitness(1., MaxMode::MAXIMIZE);
     CHECK_THROWS_AS(
         Gem::Geneva::isStrictlyBetter(*minimizing, *maximizing),
         Gem::Common::GException
@@ -5531,12 +5533,12 @@ TEST_CASE(
     "[helpers]"
 ) {
     using Gem::Geneva::GBestFirst;
-    using Gem::Geneva::maxMode;
+    using Gem::Geneva::MaxMode;
     double const nan = std::numeric_limits<double>::quiet_NaN();
     double const inf = std::numeric_limits<double>::infinity();
     std::vector<double> const fitness{3., nan, 1., -inf, 2., nan, 1., inf, 3., 1.};
 
-    for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+    for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
         std::vector<std::unique_ptr<SphereOA>> population;
         std::vector<SphereOA const *> offered; // the order in which the individuals were offered
         for(double const f : fitness) {
@@ -5549,7 +5551,7 @@ TEST_CASE(
         // A stable sort puts the best first, NaN last, and keeps tied individuals in their order.
         std::ranges::stable_sort(population, GBestFirst{});
         std::vector<double> const best_first =
-            maxMode::MINIMIZE == m ? std::vector<double>{-inf, 1., 1., 1., 2., 3., 3., inf}
+            MaxMode::MINIMIZE == m ? std::vector<double>{-inf, 1., 1., 1., 2., 3., 3., inf}
                                    : std::vector<double>{inf, 3., 3., 2., 1., 1., 1., -inf};
         for(std::size_t i = 0; i < best_first.size(); ++i) {
             CHECK(population[i]->rawFitness(0) == best_first[i]);
@@ -5559,7 +5561,7 @@ TEST_CASE(
         auto const offered_at = [&](std::size_t i) {
             return std::ranges::find(offered, population[i].get()) - offered.begin();
         };
-        auto const first_one = maxMode::MINIMIZE == m ? std::size_t{1} : std::size_t{4};
+        auto const first_one = MaxMode::MINIMIZE == m ? std::size_t{1} : std::size_t{4};
         CHECK(offered_at(first_one) == 2); // the three individuals of fitness 1 in offer order
         CHECK(offered_at(first_one + 1) == 6);
         CHECK(offered_at(first_one + 2) == 9);
@@ -6311,7 +6313,7 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
         CHECK_THROWS_WITH(parsed.geneva.algorithms(), ContainsSubstring("the entry \"ea(x.json\""));
         // Before the configuration of the random numbers: the refusal leaves the process as it was
         CHECK_THROWS_WITH(
-            parsed.geneva.configure(Gem::Courtier::processRole::SUBMITTER),
+            parsed.geneva.configure(Gem::Courtier::ProcessRole::SUBMITTER),
             ContainsSubstring("the entry \"ea(x.json\"")
         );
     }
@@ -6400,7 +6402,7 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     // Gradient descent's error estimate evaluates after the run, outside the limit's look-ahead
     auto const cgd = std::make_shared<OA::GConjugateGradientDescent>();
     cgd->settings().max_evaluations = 1000;
-    cgd->settings().error_estimation = OA::errorEstimationMode::DIAGONAL;
+    cgd->settings().error_estimation = OA::ErrorEstimationMode::DIAGONAL;
     cgd->settings().report_interval = 0;
     cgd->push_back(SphereWideOA().clone());
     CHECK_THROWS_WITH(
@@ -6663,12 +6665,12 @@ TEST_CASE(
         cgd,
         R"({ "gradient_method": { "value": "LBFGS" }, "error_estimation": { "value": "FULL" } })"
     );
-    CHECK(cgd.settings().gradient_method == OA::gradientMethod::LBFGS);
-    CHECK(cgd.settings().error_estimation == OA::errorEstimationMode::FULL);
+    CHECK(cgd.settings().gradient_method == OA::GradientMethod::LBFGS);
+    CHECK(cgd.settings().error_estimation == OA::ErrorEstimationMode::FULL);
     load(ea, R"({ "step_control": { "value": "CSA" } })");
-    CHECK(ea.settings().step_control == OA::stepControl::CSA);
+    CHECK(ea.settings().step_control == OA::StepControl::CSA);
     load(ea, R"({ "step_control": { "value": 0 } })"); // a number: the numeric form
-    CHECK(ea.settings().step_control == OA::stepControl::SELF_ADAPT);
+    CHECK(ea.settings().step_control == OA::StepControl::SELF_ADAPT);
 }
 
 /******************************************************************************/

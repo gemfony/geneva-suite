@@ -65,7 +65,7 @@ namespace Gem::Geneva {
  */
 enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     PARABOLA = 0,
-    NOISYPARABOLA = 1
+    NOISY_PARABOLA = 1
 };
 
 /**
@@ -74,7 +74,7 @@ enum class TargetFunction : Gem::Common::ENUMBASETYPE {
  */
 constexpr auto gem_enum_names(TargetFunction) {
     return std::to_array<std::pair<TargetFunction, std::string_view>>(
-        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISY_PARABOLA, "NOISY_PARABOLA"}}
     );
 }
 
@@ -198,7 +198,7 @@ public:
                     &Config::target_function,
                     "Specifies which target function should be used:\n"
                     "PARABOLA: a parabola\n"
-                    "NOISYPARABOLA: a parabola with superimposed noise"
+                    "NOISY_PARABOLA: a parabola with superimposed noise"
                 )
             );
         }

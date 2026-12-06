@@ -217,7 +217,7 @@ TEST_CASE(
     "GAdaption: runAdaptionKernels mutates within bounds (config-driven)",
     "[flat][adaptcfg]"
 ) {
-    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
     // Robust over repeats -- stochastic adaption must keep producing in-bounds changes.
     for(int rep = 0; rep < 20; ++rep) {
@@ -277,7 +277,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[flat][adaptcfg]") {
-    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
     AdaptCfgIndividual ind;
     auto const cfg = authoredConfig(ind);
@@ -477,7 +477,7 @@ TEST_CASE(
              .max_sigma = 0.9,
              .adaption_probability = 0.0041,
              .adaption_threshold = 2,
-             .mode = adaptionMode::NEVER}
+             .mode = AdaptionMode::NEVER}
         );
     const OA::GaussSettings unlabelled{
         .sigma = 0.2,
@@ -493,9 +493,9 @@ TEST_CASE(
          .adapt_adaption_probability = 0.1,
          .min_adaption_probability = 0.05,
          .max_adaption_probability = 0.6,
-         .mode = adaptionMode::ALWAYS}
+         .mode = AdaptionMode::ALWAYS}
     );
-    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = AdaptionMode::ALWAYS});
     in_code.setMaxUnsuccessfulAdaptions(7);
     in_code.setMaxRetriesUntilValid(3);
 
@@ -514,13 +514,13 @@ TEST_CASE(
          .adapt_adaption_probability = 0.,
          .adaption_threshold = 2}
     );
-    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = AdaptionMode::ALWAYS});
     positional.groupBool(1).flip(
         {.adaption_probability = 0.07,
          .adapt_adaption_probability = 0.,
          .min_adaption_probability = 0.,
          .max_adaption_probability = 1.,
-         .mode = adaptionMode::ALWAYS}
+         .mode = AdaptionMode::ALWAYS}
     );
     CHECK(named == positional);
     CHECK_FALSE(named == OA::GAdaptionConfig(ind));
@@ -678,7 +678,7 @@ TEST_CASE(
     in_code.forLabel("position").biGauss({.delta = 0.2, .use_symmetric_sigmas = true});
     in_code.groupDouble(2).gauss({.sigma = 0.3});
     in_code.forLabel("count").int32Gauss({.sigma = 0.4});
-    in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
+    in_code.groupBool(0).flip({.mode = AdaptionMode::ALWAYS});
     CHECK(rules.resolve(ind) == in_code);
 
     // One group is resolved from its value type and label alone, as one met later in a run would be

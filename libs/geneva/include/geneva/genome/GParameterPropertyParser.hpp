@@ -198,7 +198,7 @@ protected:
     void compare_(
         const parPropSpec<par_type> &cp // the other object
         ,
-        const Gem::Common::expectation &e // the expectation for this object, e.g. equality
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
         const double &limit // the limit for allowed deviations of floating point types
     ) const override {

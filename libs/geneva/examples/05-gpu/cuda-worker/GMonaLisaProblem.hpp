@@ -129,10 +129,10 @@ enum class FitnessMeasure {
 /** @brief The names of the fitness measures, as the configuration names them */
 constexpr auto gem_enum_names(FitnessMeasure) {
     return std::to_array<std::pair<FitnessMeasure, std::string_view>>(
-        {{FitnessMeasure::PIXEL, "pixel"},
-         {FitnessMeasure::MULTI_RESOLUTION, "multi_resolution"},
-         {FitnessMeasure::SSIM, "ssim"},
-         {FitnessMeasure::MS_SSIM, "ms_ssim"}}
+        {{FitnessMeasure::PIXEL, "PIXEL"},
+         {FitnessMeasure::MULTI_RESOLUTION, "MULTI_RESOLUTION"},
+         {FitnessMeasure::SSIM, "SSIM"},
+         {FitnessMeasure::MS_SSIM, "MS_SSIM"}}
     );
 }
 

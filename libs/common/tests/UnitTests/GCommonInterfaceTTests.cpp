@@ -86,7 +86,7 @@ protected:
         }
     }
 
-    void compare_(TestObj const &cp, expectation const &e, double const &limit) const override {
+    void compare_(TestObj const &cp, Expectation const &e, double const &limit) const override {
         GToken token("TestObj", e, limit);
         compare_base_t<GCommonInterfaceT<TestObj>>(*this, cp, token);
         compare_t(Gem::Common::getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
@@ -114,9 +114,7 @@ private:
 
 } // namespace
 
-GEM_REGISTER_ARCHIVABLE(
-    TestObj
-) // polymorphic-root dispatch for the GEM_BINARY / GEM_JSON toString path
+GEM_REGISTER_ARCHIVABLE(TestObj) // polymorphic-root dispatch for the BINARY / JSON toString path
 
 // ---------------------------------------------------------------------------
 // gemfony_common_interface_indicator: the interface should be detectable.
@@ -214,7 +212,7 @@ TEST_CASE(
 ) {
     TestObj const a(5);
     TestObj const b(5);
-    CHECK_NOTHROW(a.compare(b, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(a.compare(b, Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
@@ -223,7 +221,7 @@ TEST_CASE(
 ) {
     TestObj const a(5);
     TestObj const b(6);
-    CHECK_NOTHROW(a.compare(b, expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(a.compare(b, Expectation::INEQUALITY, 0.));
 }
 
 TEST_CASE(
@@ -232,7 +230,7 @@ TEST_CASE(
 ) {
     TestObj const a(5);
     TestObj const b(6);
-    CHECK_THROWS_AS(a.compare(b, expectation::EQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(a.compare(b, Expectation::EQUALITY, 0.), g_expectation_violation);
 }
 
 // ---------------------------------------------------------------------------
@@ -253,31 +251,31 @@ TEST_CASE(
 // toString / fromString round-trip in each archive mode
 
 // The GArchive (Weft) codec modes are the only serialization modes: the toString/fromString path is
-// driven through the polymorphic root dispatch (GEM_REGISTER_ARCHIVABLE(TestObj)). GEM_BINARY is the
-// networked-wire default, GEM_JSON the checkpoint default.
+// driven through the polymorphic root dispatch (GEM_REGISTER_ARCHIVABLE(TestObj)). BINARY is the
+// networked-wire default, JSON the checkpoint default.
 TEST_CASE(
-    "GCommonInterfaceT: toString/fromString round-trip in GEM_BINARY mode",
+    "GCommonInterfaceT: toString/fromString round-trip in BINARY mode",
     "[common][interface][serialize]"
 ) {
     TestObj const src(456);
-    std::string const s = src.toString(serializationMode::GEM_BINARY);
+    std::string const s = src.toString(SerializationMode::BINARY);
     REQUIRE_FALSE(s.empty());
 
     TestObj dst(0);
-    dst.fromString(s, serializationMode::GEM_BINARY);
+    dst.fromString(s, SerializationMode::BINARY);
     CHECK(dst.v() == 456);
 }
 
 TEST_CASE(
-    "GCommonInterfaceT: toString/fromString round-trip in GEM_JSON mode",
+    "GCommonInterfaceT: toString/fromString round-trip in JSON mode",
     "[common][interface][serialize]"
 ) {
     TestObj const src(-789);
-    std::string const s = src.toString(serializationMode::GEM_JSON);
+    std::string const s = src.toString(SerializationMode::JSON);
     REQUIRE_FALSE(s.empty());
 
     TestObj dst(0);
-    dst.fromString(s, serializationMode::GEM_JSON);
+    dst.fromString(s, SerializationMode::JSON);
     CHECK(dst.v() == -789);
 }
 
@@ -287,7 +285,7 @@ TEST_CASE(
     "GCommonInterfaceT: strings of toString() and sharedPtrToString() are interchangeable",
     "[common][interface][serialize]"
 ) {
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         TestObj const src(123);
         auto const restored = sharedPtrFromString<TestObj>(src.toString(mode), mode);
         REQUIRE(restored);
@@ -307,7 +305,7 @@ TEST_CASE(
     "GCommonInterfaceT::fromString: an archive that holds no object is refused",
     "[common][interface][serialize]"
 ) {
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         std::string const empty = sharedPtrToString(std::shared_ptr<TestObj>{}, mode);
         TestObj dst(5);
         CHECK_THROWS_AS(dst.fromString(empty, mode), GException);
@@ -322,7 +320,7 @@ TEST_CASE(
     "GCommonInterfaceT: toStream/fromStream round-trip in both modes",
     "[common][interface][serialize]"
 ) {
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         TestObj const src(271);
         std::stringstream stream;
         src.toStream(stream, mode);
@@ -338,7 +336,7 @@ TEST_CASE(
 // toFile / fromFile round-trip
 
 TEST_CASE(
-    "GCommonInterfaceT: toFile / fromFile round-trip in GEM_JSON mode",
+    "GCommonInterfaceT: toFile / fromFile round-trip in JSON mode",
     "[common][interface][serialize]"
 ) {
     auto const base = Gem::Common::Testing::processScratchPath("gem_interface_tests");
@@ -347,11 +345,11 @@ TEST_CASE(
     std::filesystem::remove(path);
 
     TestObj const src(314);
-    src.toFile(path, serializationMode::GEM_JSON);
+    src.toFile(path, SerializationMode::JSON);
     REQUIRE(std::filesystem::exists(path));
 
     TestObj dst(0);
-    dst.fromFile(path, serializationMode::GEM_JSON);
+    dst.fromFile(path, SerializationMode::JSON);
     CHECK(dst.v() == 314);
     std::filesystem::remove(path);
 }
@@ -369,15 +367,15 @@ TEST_CASE(
     auto const path = base / "obj.json";
 
     TestObj const before(1);
-    before.toFile(path, serializationMode::GEM_JSON);
+    before.toFile(path, SerializationMode::JSON);
 
     TestObj const after(2);
     TestObj::throw_while_saving = true;
-    CHECK_THROWS(after.toFile(path, serializationMode::GEM_JSON));
+    CHECK_THROWS(after.toFile(path, SerializationMode::JSON));
     TestObj::throw_while_saving = false;
 
     TestObj dst(0);
-    REQUIRE_NOTHROW(dst.fromFile(path, serializationMode::GEM_JSON));
+    REQUIRE_NOTHROW(dst.fromFile(path, SerializationMode::JSON));
     CHECK(dst.v() == 1);
     // Only the file itself is left in the directory: the temporary file was removed
     CHECK(
@@ -392,7 +390,7 @@ TEST_CASE(
 TEST_CASE("GCommonInterfaceT::fromFile: missing file throws", "[common][interface][serialize]") {
     TestObj dst(0);
     CHECK_THROWS_AS(
-        dst.fromFile(std::filesystem::path("/no/such/file/gem_xyz"), serializationMode::GEM_JSON),
+        dst.fromFile(std::filesystem::path("/no/such/file/gem_xyz"), SerializationMode::JSON),
         GException
     );
 }

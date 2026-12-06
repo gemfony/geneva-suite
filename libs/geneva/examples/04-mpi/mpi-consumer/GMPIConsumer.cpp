@@ -78,7 +78,7 @@
 #include "common/GSettings.hpp"
 #include "common/record/GTextSink.hpp"
 #include "courtier/GBaseClientT.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/GLauncherT.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GenevaInitializer.hpp"
@@ -102,8 +102,8 @@ struct ProgramOptions {
     std::uint32_t max_iterations = 200;
     long max_minutes = 10;
     std::uint32_t report_iteration = 1;
-    duplicationScheme r_scheme = duplicationScheme::VALUEDUPLICATIONSCHEME;
-    sortingMode smode = sortingMode::MUCOMMANU_SINGLEEVAL;
+    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
+    OA::SortingMode smode = OA::SortingMode::MU_COMMA_NU_SINGLE;
     bool log_to_file = false;
 
     /** @brief The options, on the command line and in its help text @return The description */
@@ -211,12 +211,12 @@ int main(int argc, char **argv) {
     const Gem::Courtier::ConsumerSpec spec{.mnemonic = "mpi"};
     switch(Gem::Courtier::consumerProvider<Genome::GGenome>("mpi", consumerModules())
                ->role(spec, false)) {
-    case Gem::Courtier::processRole::SUBMITTER:
+    case Gem::Courtier::ProcessRole::SUBMITTER:
         break;
-    case Gem::Courtier::processRole::CLIENT:
+    case Gem::Courtier::ProcessRole::CLIENT:
         Gem::Courtier::buildConsumerClient<Genome::GGenome>(spec, consumerModules())->run();
         return 0;
-    case Gem::Courtier::processRole::BYSTANDER:
+    case Gem::Courtier::ProcessRole::BYSTANDER:
         return 0;
     }
     auto const mpi_consumer =

@@ -309,10 +309,10 @@ void createRandomVector(
 std::shared_ptr<Gem::Hap::GRandomBase> newRandomProxy(std::uint16_t rnr_production_mode) {
     switch(rnr_production_mode) {
     case 0:
-        return std::make_shared<GRandomT<randomSource::QUEUE>>();
+        return std::make_shared<GRandomT<RandomSource::QUEUE>>();
 
     case 1:
-        return std::make_shared<GRandomT<randomSource::LOCAL>>();
+        return std::make_shared<GRandomT<RandomSource::LOCAL>>();
 
     default:
         throw GException(

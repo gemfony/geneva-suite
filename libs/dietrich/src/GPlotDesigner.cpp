@@ -291,14 +291,14 @@ std::string GBasePlotter::padTitleOrLabel() const {
  *
  * @param position A corner, or AUTO (the backend's own choice)
  */
-void GBasePlotter::setLegendPosition(legendPosition position) {
+void GBasePlotter::setLegendPosition(LegendPosition position) {
     legend_position_ = position;
 }
 
 /**
  * @return Where the legend of this plotter's pad lies
  */
-legendPosition GBasePlotter::getLegendPosition() const {
+LegendPosition GBasePlotter::getLegendPosition() const {
     return legend_position_;
 }
 
@@ -309,12 +309,12 @@ legendPosition GBasePlotter::getLegendPosition() const {
  *
  * @return The legend position, never FREEST
  */
-legendPosition GBasePlotter::legendPlace() const {
-    if(legend_position_ != legendPosition::FREEST) {
+LegendPosition GBasePlotter::legendPlace() const {
+    if(legend_position_ != LegendPosition::FREEST) {
         return legend_position_;
     }
     if(isThreeDimensional(this->plotSpec())) {
-        return legendPosition::AUTO;
+        return LegendPosition::AUTO;
     }
     std::vector<std::vector<std::pair<double, double>>> curves;
     std::vector<std::vector<std::pair<double, double>>> points;
@@ -327,7 +327,7 @@ legendPosition GBasePlotter::legendPlace() const {
             return; // nothing to place (a 1-d histogram, a function)
         }
         // x and y: a graph with errors stores (x, ex, y, ey)
-        const std::size_t y_col = p.plotSpec().kind == plotKind::graph_2d_err ? 2 : 1;
+        const std::size_t y_col = p.plotSpec().kind == PlotKind::GRAPH_2D_ERR ? 2 : 1;
         const std::size_t n = std::visit([](const auto *v) { return v->size(); }, cols[0]);
         std::vector<std::pair<double, double>> series;
         series.reserve(n);
@@ -398,16 +398,16 @@ std::uint32_t GBasePlotter::lineWidth() const {
  * Sets the style of the line this plotter draws, where it draws one through the points of a 2-d
  * graph or along a 1-d function; its legend sample follows it.
  *
- * @param line_style The style (gLineStyle::straight: a solid line, the default)
+ * @param line_style The style (LineStyle::STRAIGHT: a solid line, the default)
  */
-void GBasePlotter::setLineStyle(gLineStyle line_style) {
+void GBasePlotter::setLineStyle(LineStyle line_style) {
     line_style_ = line_style;
 }
 
 /**
  * @return The style of the line this plotter draws
  */
-gLineStyle GBasePlotter::lineStyle() const {
+LineStyle GBasePlotter::lineStyle() const {
     return line_style_;
 }
 
@@ -421,7 +421,7 @@ gLineStyle GBasePlotter::lineStyle() const {
  * @return A GPlotSpec describing this plotter
  */
 GPlotSpec GBasePlotter::plotSpec() const {
-    GPlotSpec spec; // kind defaults to graph_2d, role defaulted from it
+    GPlotSpec spec; // kind defaults to GRAPH_2D, role defaulted from it
     spec.name = plot_label_;
     spec.x_label = x_axis_label_;
     spec.y_label = y_axis_label_;
@@ -430,13 +430,13 @@ GPlotSpec GBasePlotter::plotSpec() const {
     spec.y_log = y_axis_logarithmic_;
     spec.drawing_args = drawing_arguments_;
     spec.pad_title = pad_title_;
-    if(legend_position_ != legendPosition::AUTO) {
+    if(legend_position_ != LegendPosition::AUTO) {
         spec.legend = legend_position_;
     }
     if(line_width_ > 0) {
         spec.line_width = line_width_;
     }
-    if(line_style_ != gLineStyle::straight) {
+    if(line_style_ != LineStyle::STRAIGHT) {
         spec.line_style = line_style_;
     }
     if(legend_room_) {
@@ -492,19 +492,19 @@ void GBasePlotter::sortByFirstColumn() { /* nothing */
 std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     std::unique_ptr<GBasePlotter> p;
     switch(spec.kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         p = std::make_unique<GGraph2D>();
         break;
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         p = std::make_unique<GGraph2ED>();
         break;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         p = std::make_unique<GGraph3D>();
         break;
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         p = std::make_unique<GGraph4D>();
         break;
-    case plotKind::hist_1d:
+    case PlotKind::HIST_1D:
         // With a fixed range use the (n_bins, min, max) ctor; otherwise the single-bin-count
         // ctor auto-determines the value range from the data.
         if(spec.range_x.has_value()) {
@@ -514,7 +514,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             p = std::make_unique<GHistogram1D>(spec.n_bins_x.value_or(10));
         }
         break;
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         // A fixed range needs BOTH per-axis ranges (there is no mixed ctor); otherwise auto-range.
         if(spec.range_x.has_value() && spec.range_y.has_value()) {
             p = std::make_unique<GHistogram2D>(
@@ -531,7 +531,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             );
         }
         break;
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1I:
         // GHistogram1I has no auto-range ctor, so it can only be reconstructed when the spec
         // carries an explicit value range.
         if(spec.range_x.has_value()) {
@@ -546,10 +546,10 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             );
         }
         break;
-    case plotKind::function_1d:
-    case plotKind::function_2d: {
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D: {
         // A function needs its formula and the range it is drawn over.
-        const bool two_d = spec.kind == plotKind::function_2d;
+        const bool two_d = spec.kind == PlotKind::FUNCTION_2D;
         if(spec.function.empty() or not spec.range_x.has_value() or
            (two_d and not spec.range_y.has_value())) {
             throw GException(
@@ -590,9 +590,9 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
     }
     p->setPadTitle(spec.pad_title);
-    p->setLegendPosition(spec.legend.value_or(legendPosition::AUTO));
+    p->setLegendPosition(spec.legend.value_or(LegendPosition::AUTO));
     p->setLineWidth(spec.line_width.value_or(0));
-    p->setLineStyle(spec.line_style.value_or(gLineStyle::straight));
+    p->setLineStyle(spec.line_style.value_or(LineStyle::STRAIGHT));
     p->setLegendRoom(spec.legend_room.value_or(false));
 
     // The plot mode (scatter vs. curve) is a GGraph2D / GGraph2ED render choice; apply it
@@ -607,7 +607,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
         else if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
             // For a 3-d graph a curve is a line through the points, in the plot box's own frame.
-            g3d->setDrawLines(*spec.plot_mode == graphPlotMode::CURVE);
+            g3d->setDrawLines(*spec.plot_mode == GraphPlotMode::CURVE);
         }
     }
 
@@ -623,7 +623,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
 
     // A surface projection is a 3-d-graph render choice; on any other kind it would silently mean
     // nothing, so it is refused.
-    if(spec.projection.has_value() && *spec.projection != surfaceProjection::NONE) {
+    if(spec.projection.has_value() && *spec.projection != SurfaceProjection::NONE) {
         if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
             g3d->setSurfaceProjection(*spec.projection);
         }
@@ -632,7 +632,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
                 g_error_streamer()
                 << "a surface projection was requested for a plot of kind \""
                 << Gem::Common::enumName(spec.kind)
-                << "\" -- only a 3-d graph (graph_3d) can be drawn as a projected surface." << '\n'
+                << "\" -- only a 3-d graph (GRAPH_3D) can be drawn as a projected surface." << '\n'
             );
         }
     }
@@ -645,7 +645,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
                 g_error_streamer()
                 << R"("surface" or "floor_shadow" was given for a plot of kind ")"
                 << Gem::Common::enumName(spec.kind)
-                << "\" -- only a 3-d graph (graph_3d) has a surface or a floor." << '\n'
+                << "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor." << '\n'
             );
         }
         g3d->setDrawSurface(spec.surface.value_or(true));
@@ -879,7 +879,7 @@ void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) const {
  *
  * @param backend The plotting backend to use (ROOT, the default; GNUPLOT; MATPLOTLIB; OCTAVE; DATA)
  */
-void GPlotDesigner::setPlotBackend(plotBackend backend) {
+void GPlotDesigner::setPlotBackend(PlotBackend backend) {
     emitter_ = makeEmitter(backend);
 }
 
@@ -890,17 +890,17 @@ void GPlotDesigner::setPlotBackend(plotBackend backend) {
  * @param backend The plotting backend (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE, or DATA as CSV)
  * @return A new emitter of that backend
  */
-std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend) {
+std::shared_ptr<IPlotEmitter> makeEmitter(PlotBackend backend) {
     switch(backend) {
-    case plotBackend::ROOT:
+    case PlotBackend::ROOT:
         return std::make_shared<GRootEmitter>();
-    case plotBackend::GNUPLOT:
+    case PlotBackend::GNUPLOT:
         return std::make_shared<GnuplotEmitter>();
-    case plotBackend::MATPLOTLIB:
+    case PlotBackend::MATPLOTLIB:
         return std::make_shared<MatplotlibEmitter>();
-    case plotBackend::OCTAVE:
+    case PlotBackend::OCTAVE:
         return std::make_shared<OctaveEmitter>();
-    case plotBackend::DATA:
+    case PlotBackend::DATA:
         return std::make_shared<GDataEmitter>();
     }
     return std::make_shared<GRootEmitter>();
@@ -914,7 +914,7 @@ std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend) {
  *
  * @param format The on-disk format to export (CSV, the default, or NPZ)
  */
-void GPlotDesigner::setDataFormat(dataFormat format) {
+void GPlotDesigner::setDataFormat(DataFormat format) {
     emitter_ = std::make_shared<GDataEmitter>(format);
 }
 
@@ -960,7 +960,7 @@ std::string GPlotDesigner::plot(const std::filesystem::path &plot_name) const {
  * @param path The output file path
  * @param backend The rendering backend (defaults to ROOT)
  */
-void GDataLog::writeToFile(const std::filesystem::path &path, plotBackend backend) const {
+void GDataLog::writeToFile(const std::filesystem::path &path, PlotBackend backend) const {
     GPlotDesigner gpd = this->toDesigner();
     gpd.setPlotBackend(backend);
     gpd.writeToFile(path);

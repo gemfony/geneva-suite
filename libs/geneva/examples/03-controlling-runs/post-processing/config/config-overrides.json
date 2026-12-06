@@ -4,6 +4,6 @@
         "max_stall_iterations": 0,
         "report_interval": 0,
         "emit_termination_reason": false,
-        "sorting_mode": "MUPLUSNU_SINGLEEVAL"
+        "sorting_mode": "MU_PLUS_NU_SINGLE"
     }
 }

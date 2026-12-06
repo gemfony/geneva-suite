@@ -66,7 +66,7 @@ namespace Gem::Hap {
  * produced in different ways. We only define the interface here. The actual
  * implementation can be found in the (partial) specializations of this class.
  */
-template <Gem::Hap::randomSource S = Gem::Hap::randomSource::QUEUE>
+template <Gem::Hap::RandomSource S = Gem::Hap::RandomSource::QUEUE>
 class GRandomT : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
@@ -128,7 +128,7 @@ public:
  * the factory's lock-based bounded buffers (no benign race here -- contrast STAGED / QUARANTINE).
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::QUEUE> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::QUEUE> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -163,8 +163,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUEUE> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::QUEUE>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUEUE> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::QUEUE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -177,7 +177,7 @@ public:
 	 * @param cp The object whose random number container is moved from (left in a pristine state)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
-    GRandomT(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false)
+    GRandomT(GRandomT<Gem::Hap::RandomSource::QUEUE> &&cp) noexcept(false)
       : p_(std::move(cp.p_))
       , grf_(randomFactory()) // Make sure we have a local pointer to the factory
     {
@@ -195,9 +195,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUEUE> &
+    GRandomT<Gem::Hap::RandomSource::QUEUE> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUEUE> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUEUE> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -211,9 +211,9 @@ public:
 	 * @param cp The object whose random number container is moved from (re-initialized afterwards)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUEUE> &
+    GRandomT<Gem::Hap::RandomSource::QUEUE> &
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
-    operator=(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false) {
+    operator=(GRandomT<Gem::Hap::RandomSource::QUEUE> &&cp) noexcept(false) {
         p_ = std::move(cp.p_);
         // We keep our own pointer to the random factory
 
@@ -311,13 +311,13 @@ private:
  * source.
  */
 #ifdef HAP_DEFAULT_SOURCE_LOCAL
-using GRandom = GRandomT<Gem::Hap::randomSource::LOCAL>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::LOCAL>;
 #elifdef HAP_DEFAULT_SOURCE_STAGED
-using GRandom = GRandomT<Gem::Hap::randomSource::STAGED>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::STAGED>;
 #elifdef HAP_DEFAULT_SOURCE_QUARANTINE
-using GRandom = GRandomT<Gem::Hap::randomSource::QUARANTINE>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::QUARANTINE>;
 #else
-using GRandom = GRandomT<Gem::Hap::randomSource::QUEUE>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::QUEUE>;
 #endif
 
 /******************************************************************************/
@@ -348,7 +348,7 @@ using GRandom = GRandomT<Gem::Hap::randomSource::QUEUE>;
  * independent stream.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::LOCAL> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::LOCAL> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -366,8 +366,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::LOCAL>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::LOCAL>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -379,8 +379,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose seeding can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::LOCAL>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::LOCAL>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -398,9 +398,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::LOCAL> &
+    GRandomT<Gem::Hap::RandomSource::LOCAL> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -413,8 +413,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::LOCAL> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::LOCAL> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> &&cp) noexcept {
         return *this;
     }
 
@@ -481,7 +481,7 @@ private:
  * twice; that is accepted for optimization, and the default source QUEUE does not do it.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::STAGED> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::STAGED> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -498,8 +498,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::STAGED>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::STAGED>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -509,8 +509,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose chunk claims can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::STAGED>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::STAGED>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -526,9 +526,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::STAGED> &
+    GRandomT<Gem::Hap::RandomSource::STAGED> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -539,8 +539,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::STAGED> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::STAGED> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> &&cp) noexcept {
         return *this;
     }
 
@@ -616,7 +616,7 @@ private:
  * do it. See GRotatingPool for the full derivation.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::QUARANTINE> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::QUARANTINE> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -632,10 +632,10 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> const &cp) noexcept(
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> const &cp) noexcept(
         false
     )
-      : GRandomT<Gem::Hap::randomSource::QUARANTINE>() { /* nothing */
+      : GRandomT<Gem::Hap::RandomSource::QUARANTINE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -645,8 +645,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose span claim can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::QUARANTINE>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::QUARANTINE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -662,9 +662,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUARANTINE> &
+    GRandomT<Gem::Hap::RandomSource::QUARANTINE> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> const &cp) noexcept(
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> const &cp) noexcept(
         false
     ) {
         return *this;
@@ -677,8 +677,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUARANTINE> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::QUARANTINE> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> &&cp) noexcept {
         return *this;
     }
 

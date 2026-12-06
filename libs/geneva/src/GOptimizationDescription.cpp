@@ -415,16 +415,16 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * for its identity but not for the archive fails here, not at the first (possibly remote)
  * deserialization.
  */
-void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
+void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
     // A malformed entry of -a or of the key optimization_algorithms is refused at the start, not when the chain
     // is made, and before anything of the process is configured
-    if(role == Gem::Courtier::processRole::SUBMITTER) {
+    if(role == Gem::Courtier::ProcessRole::SUBMITTER) {
         (void)this->algorithms();
     }
     // Only the submitter takes GPU random numbers when they are chosen, before its first draw. A
     // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
     // context, and many clients on one machine exhaust the device's memory.
-    if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
+    if(role == Gem::Courtier::ProcessRole::SUBMITTER && gpu_random_numbers_) {
         Gem::Hap::setUseGpuRandomNumbers(true);
     }
     static std::once_flag archive_check;

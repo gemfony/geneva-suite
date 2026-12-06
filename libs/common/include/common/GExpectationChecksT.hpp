@@ -79,7 +79,7 @@ public:
      * @brief The standard constructor -- initialization with class name, expectation and the
      * limit of floating point similarity.
      */
-    GToken(std::string caller, Gem::Common::expectation e, double limit);
+    GToken(std::string caller, Gem::Common::Expectation e, double limit);
 
     /*************************************************************************/
     // Defaulted or deleted constructors, destructor and assignment operators
@@ -120,7 +120,7 @@ public:
     /**
      * @brief Allows to retrieve the expectation token.
      */
-    [[nodiscard]] Gem::Common::expectation getExpectation() const;
+    [[nodiscard]] Gem::Common::Expectation getExpectation() const;
     /**
      * @brief Allows to retrieve the maximum deviation of two floating point values that are
      * similar (FP_SIMILARITY).
@@ -168,7 +168,7 @@ private:
     /** @brief The name of the calling class */
     const std::string caller_;
     /** @brief The expectation to be met */
-    const Gem::Common::expectation e_ = Gem::Common::expectation::INEQUALITY;
+    const Gem::Common::Expectation e_ = Gem::Common::Expectation::INEQUALITY;
     /** @brief The maximum deviation of two floating point values that meet FP_SIMILARITY */
     const double limit_;
 };
@@ -369,7 +369,7 @@ identity<base_type> getBaseIdentity(
 template <typename T>
 concept ComparedThroughMember =
     gemfony_common_interface<T> ||
-    requires(T const &x, T const &y, Gem::Common::expectation e, double limit) {
+    requires(T const &x, T const &y, Gem::Common::Expectation e, double limit) {
         x.compare(y, e, limit);
     };
 
@@ -428,19 +428,19 @@ concept ComparedByValue =
  */
 template <typename T>
 [[nodiscard]] bool
-valuesMeet(T const &x, T const &y, Gem::Common::expectation e, [[maybe_unused]] double limit) {
+valuesMeet(T const &x, T const &y, Gem::Common::Expectation e, [[maybe_unused]] double limit) {
     if constexpr(std::floating_point<T>) {
         bool const equal = x == y || (std::isnan(x) && std::isnan(y));
         switch(e) {
-        case Gem::Common::expectation::FP_SIMILARITY:
+        case Gem::Common::Expectation::FP_SIMILARITY:
             return equal || std::abs(x - y) < Gem::Common::narrow<T>(limit);
-        case Gem::Common::expectation::EQUALITY:
+        case Gem::Common::Expectation::EQUALITY:
             return equal;
-        case Gem::Common::expectation::INEQUALITY:
+        case Gem::Common::Expectation::INEQUALITY:
             return not equal;
         }
     }
-    if(Gem::Common::expectation::INEQUALITY == e) {
+    if(Gem::Common::Expectation::INEQUALITY == e) {
         return x != y;
     }
     return x == y;
@@ -487,8 +487,8 @@ template <typename printable_type>
  * @param e The expectation
  * @return "INEQUALITY" or "FP_SIMILARITY / EQUALITY"
  */
-[[nodiscard]] inline std::string_view byValueExpectationName(Gem::Common::expectation e) {
-    return Gem::Common::expectation::INEQUALITY == e ? "INEQUALITY" : "FP_SIMILARITY / EQUALITY";
+[[nodiscard]] inline std::string_view byValueExpectationName(Gem::Common::Expectation e) {
+    return Gem::Common::Expectation::INEQUALITY == e ? "INEQUALITY" : "FP_SIMILARITY / EQUALITY";
 }
 
 /******************************************************************************/
@@ -516,7 +516,7 @@ void compare(
     basic_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
@@ -550,7 +550,7 @@ void compare(
     std::chrono::time_point<clock_type, duration_type> const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
@@ -588,7 +588,7 @@ void compare(
     std::chrono::duration<rep_type, period_type> const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
@@ -618,13 +618,13 @@ void compare(
     fp_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     if(valuesMeet(x, y, e, limit)) {
         return;
     }
-    if(Gem::Common::expectation::FP_SIMILARITY == e) {
+    if(Gem::Common::Expectation::FP_SIMILARITY == e) {
         std::ostringstream deviation;
         deviation << "limit = " << Gem::Common::narrow<fp_type>(limit)
                   << ", deviation = " << std::abs(x - y) << '\n';
@@ -656,7 +656,7 @@ void compare(
     gem_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     try {
@@ -665,7 +665,7 @@ void compare(
     catch(g_expectation_violation const &g) {
         std::ostringstream error;
         error << "Content of " << x_name << " and " << y_name
-              << (Gem::Common::expectation::INEQUALITY == e ? " are equal/similar." : " differ.")
+              << (Gem::Common::Expectation::INEQUALITY == e ? " are equal/similar." : " differ.")
               << '\n'
               << "Thus the expectation of " << byValueExpectationName(e) << " was violated:" << '\n'
               << g.what() << '\n';
@@ -694,7 +694,7 @@ void compare(
     pointer_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     if(x && y) {
@@ -703,7 +703,7 @@ void compare(
     }
 
     bool const both_empty = not x && not y;
-    bool const inequality_expected = Gem::Common::expectation::INEQUALITY == e;
+    bool const inequality_expected = Gem::Common::Expectation::INEQUALITY == e;
     if(both_empty != inequality_expected) {
         return; // Two empty pointers are equal, an empty and a full one differ
     }
@@ -732,7 +732,7 @@ void compare(
     range_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 );
 
@@ -751,7 +751,7 @@ void compare(
  * @return true if the two elements meet the expectation
  */
 template <typename T>
-[[nodiscard]] bool elementsMeet(T const &x, T const &y, Gem::Common::expectation e, double limit) {
+[[nodiscard]] bool elementsMeet(T const &x, T const &y, Gem::Common::Expectation e, double limit) {
     if constexpr(std::floating_point<T> || ComparedByValue<T>) {
         return valuesMeet(x, y, e, limit);
     }
@@ -794,7 +794,7 @@ void compare(
     range_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit
 ) {
     using element_type = std::ranges::range_value_t<range_type const>;
@@ -811,19 +811,19 @@ void compare(
 
     if constexpr(requires { typename range_type::hasher; }) {
         bool const equal = x == y;
-        if(equal == (Gem::Common::expectation::INEQUALITY == e)) {
+        if(equal == (Gem::Common::Expectation::INEQUALITY == e)) {
             throw g_expectation_violation(
                 violation() + (equal ? ": they do not differ\n" : ": they differ\n")
             );
         }
     }
     else {
-        if(Gem::Common::expectation::INEQUALITY == e) {
+        if(Gem::Common::Expectation::INEQUALITY == e) {
             auto const differ = [limit](auto const &xy) {
                 return elementsMeet<element_type>(
                     std::get<0>(xy),
                     std::get<1>(xy),
-                    Gem::Common::expectation::INEQUALITY,
+                    Gem::Common::Expectation::INEQUALITY,
                     limit
                 );
             };

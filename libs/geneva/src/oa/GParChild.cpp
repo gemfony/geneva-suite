@@ -195,7 +195,7 @@ void GParChild::doRecombine() {
 std::vector<double> GParChild::buildRecombinationThresholds() const {
     std::vector<double> threshold(this->settings().n_parents);
     double threshold_sum = 0.;
-    if(duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method &&
+    if(DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
        this->settings().n_parents > 1) {
         for(std::size_t i = 0; i < this->settings().n_parents; i++) {
             threshold_sum += 1. / (static_cast<double>(i) + 2.);
@@ -257,10 +257,10 @@ GParChild::selectParentsForChildren(std::size_t n_children, const std::vector<do
  * @brief The choice of the parent slot to copy into one child, the same for the parallel and the
  * serial path.
  *
- * With one parent it is that parent. Under VALUEDUPLICATIONSCHEME the parents are drawn by the weights of
+ * With one parent it is that parent. Under BY_FITNESS the parents are drawn by the weights of
  * their positions in the parent block (best first, the best most likely); in the first iteration the
  * parents carry no comparable fitness yet, so the choice is uniform there, as it always is under
- * RANDOMDUPLICATIONSCHEME.
+ * RANDOM.
  *
  * @param threshold The value-duplication weight vector (see buildRecombinationThresholds())
  * @return The chosen parent slot index (0 with a single parent)
@@ -269,7 +269,7 @@ std::size_t GParChild::selectParentForChild(const std::vector<double> &threshold
     if(this->settings().n_parents <= 1) {
         return 0;
     }
-    if(duplicationScheme::VALUEDUPLICATIONSCHEME == this->settings().recombination_method &&
+    if(DuplicationScheme::BY_FITNESS == this->settings().recombination_method &&
        not GOptimizationAlgorithmBase::inFirstIteration()) {
         const double rand_test = GOptimizationAlgorithmBase::uniform_real_distribution_(this->gr_);
         for(std::size_t par = 0; par < this->settings().n_parents; ++par) {

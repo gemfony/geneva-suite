@@ -211,7 +211,7 @@ void testEvaluation(GIndividualCheckSettings<T> const &settings) {
  */
 template <typename T>
 void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     std::shared_ptr<T> const original = makeIndividualForCheck(settings);
     REQUIRE_NOTHROW(Gem::Common::Testing::modifyForTestIfAvailable(*original));
@@ -223,7 +223,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
     REQUIRE_NOTHROW(clone = original->clone());
     copies.push_back(clone);
     how.emplace_back("a clone");
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         std::shared_ptr<Genome::GGenome> const as_root = original;
         std::shared_ptr<Genome::GGenome> restored;
         REQUIRE_NOTHROW(
@@ -249,7 +249,7 @@ void testCopiesEvaluateAlike(GIndividualCheckSettings<T> const &settings) {
         }
     }
 
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("An evaluated candidate sent through the archive " << Gem::Common::enumName(mode));
         std::shared_ptr<Genome::GGenome> const as_root = original;
         std::shared_ptr<Genome::GGenome> restored;

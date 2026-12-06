@@ -102,7 +102,7 @@ public:
                    " (a program before its launcher runs, or a module that contributes one).";
         }
         const auto handle = provider->provide();
-        const bool fits = handle->scalarKind() == GPUScalarKind::Double
+        const bool fits = handle->scalarKind() == GPUScalarKind::DOUBLE
                             ? static_cast<bool>(typed_<double>(handle))
                             : static_cast<bool>(typed_<float>(handle));
         if(not fits) {
@@ -121,7 +121,7 @@ public:
             );
         }
         const auto handle = provider->provide();
-        if(handle->scalarKind() == GPUScalarKind::Double) {
+        if(handle->scalarKind() == GPUScalarKind::DOUBLE) {
             return build_<double>(handle, provider->gpuConfigFile());
         }
         return build_<float>(handle, provider->gpuConfigFile());

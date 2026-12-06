@@ -65,7 +65,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 using namespace Gem::Geneva;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 
 namespace {
 
@@ -83,11 +83,11 @@ public:
  * @param base_rank The rank in the base communicator
  * @return The expected role
  */
-processRole expectedRole(int base_rank) {
+ProcessRole expectedRole(int base_rank) {
     if(base_rank == 0) {
-        return processRole::SUBMITTER;
+        return ProcessRole::SUBMITTER;
     }
-    return (base_rank % 2 == 1) ? processRole::CLIENT : processRole::BYSTANDER;
+    return (base_rank % 2 == 1) ? ProcessRole::CLIENT : ProcessRole::BYSTANDER;
 }
 
 /**
@@ -132,7 +132,7 @@ int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
     });
     const int rc = launcher.run(
         geneva,
-        {.prepare = [&cascade](processRole role) -> std::optional<int> {
+        {.prepare = [&cascade](ProcessRole role) -> std::optional<int> {
              cascade.requireRole(role);
              return std::nullopt;
          },
@@ -143,10 +143,10 @@ int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
                  return 0;
              }}
     );
-    if(cascade.role() == processRole::CLIENT) { // also if the launcher ended before its role
+    if(cascade.role() == ProcessRole::CLIENT) { // also if the launcher ended before its role
         cascade.release();
     }
-    if(cascade.role() == processRole::SUBMITTER && rc != 0) {
+    if(cascade.role() == ProcessRole::SUBMITTER && rc != 0) {
         // A submitter that fails must end the job (GMPICascade, "A submitter that fails"):
         // returning would leave MPI_Finalize waiting for the leads. (Its leads fail alike, so a
         // test cannot make the wait certain; GSubClientOverheadGroups runs the case.)
@@ -190,8 +190,8 @@ int runTest(int argc, char **argv) {
 
         // The roles are checked; the run follows the cascade's role either way, so that every rank
         // reaches its end.
-        const processRole expected = expectedRole(base_rank);
-        const processRole consumer_role =
+        const ProcessRole expected = expectedRole(base_rank);
+        const ProcessRole consumer_role =
             Gem::Courtier::consumerProvider<Genome::GGenome>("mpi", consumerModules())
                 ->role(Gem::Courtier::ConsumerSpec{.mnemonic = "mpi"}, false);
         if(cascade.role() != expected || consumer_role != expected) {
@@ -208,7 +208,7 @@ int runTest(int argc, char **argv) {
         }
 
         // A bystander serves; the submitter and the leads run the launcher
-        int const rc = cascade.role() == processRole::BYSTANDER
+        int const rc = cascade.role() == ProcessRole::BYSTANDER
                          ? cascade.serve(member)
                          : runOnLauncher(argc, argv, cascade);
         if(rc != 0) {

@@ -207,7 +207,7 @@ void GAntColonyOptimization::seedInitialArchive() {
 /**
  * Reads an evaluated population slot back into an archivable record. The parameters are read back
  * from the genome so that any constrained folding applied during evaluation is reflected in the
- * archive, and the fitness is the EA/ES min-only transformed one, so maxMode is handled
+ * archive, and the fitness is the EA/ES min-only transformed one, so MaxMode is handled
  * transparently (the archive is always ranked as a minimization).
  */
 ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {

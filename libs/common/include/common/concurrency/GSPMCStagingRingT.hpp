@@ -304,7 +304,7 @@ private:
      * budget for the ring's lifetime (Fixed: the design needs exactly one producer).
      */
     GThreadBudget::Reservation producer_budget_{
-        threadBudget().reserve("staging-ring", 1, ThreadElasticity::Fixed)
+        threadBudget().reserve("staging-ring", 1, ThreadElasticity::FIXED)
     };
     /**
      * The single refill thread (never waits on readers). The last member, so that it is stopped

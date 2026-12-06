@@ -236,7 +236,7 @@ bool writeMacro(const Figure &figure) {
 
 int main() {
     randomFactory()->setNProducerThreads(4);
-    GRandomT<randomSource::QUEUE> gr;
+    GRandomT<RandomSource::QUEUE> gr;
 
     std::normal_distribution<double> gauss(0., 0.5);
     bi_normal_distribution<double>

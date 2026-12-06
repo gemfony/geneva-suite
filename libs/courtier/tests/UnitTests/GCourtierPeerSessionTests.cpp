@@ -85,7 +85,7 @@ namespace {
 
 constexpr auto PATIENCE = 5s; // how long a test waits for something that is due at once
 constexpr auto QUIET = 300ms; // how long a test watches for something that must not come
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 using session_type = Gem::Courtier::Consumers::GPeerSessionT<GFaultyContainer>;
 
@@ -305,7 +305,7 @@ public:
      * @brief The wire format of what this end sends and reads; before start()
      * @param mode The format
      */
-    void setMode(Gem::Common::serializationMode mode) {
+    void setMode(Gem::Common::SerializationMode mode) {
         mode_ = mode;
     }
 
@@ -382,7 +382,7 @@ private:
     bool hello_first_ = false;      ///< The first frame that arrived was a HELLO
     std::string closed_;            ///< How the connection ended
     std::weak_ptr<GPeerI> peer_;    ///< The client's end, weakly (rule 4)
-    Gem::Common::serializationMode mode_ = BIN; ///< The wire format
+    Gem::Common::SerializationMode mode_ = BIN; ///< The wire format
 };
 
 /******************************************************************************/
@@ -409,7 +409,7 @@ Connection connect(
     const boost::asio::any_io_executor &client_executor,
     GWireBlobRegistry *registry = nullptr,
     GWirePeerId peer_id = 1,
-    Gem::Common::serializationMode mode = BIN
+    Gem::Common::SerializationMode mode = BIN
 ) {
     auto [server_end, client_end] =
         GInProcessPeer::makePair(server_executor, {}, client_executor, {});
@@ -639,7 +639,7 @@ TEST_CASE(
     "GPeerSessionT: a RESULT whose payload cannot be read fails its item and resets the blobs",
     "[courtier][peer][session]"
 ) {
-    const auto mode = GENERATE(BIN, Gem::Common::serializationMode::GEM_JSON);
+    const auto mode = GENERATE(BIN, Gem::Common::SerializationMode::JSON);
     constexpr GWirePeerId PEER = 1;
     FakeConsumer consumer;
     GWireBlobRegistry registry;
@@ -718,7 +718,7 @@ TEST_CASE(
     "GPeerSessionT: a message whose head cannot be read ends the connection with ERROR",
     "[courtier][peer][session]"
 ) {
-    const auto mode = GENERATE(BIN, Gem::Common::serializationMode::GEM_JSON);
+    const auto mode = GENERATE(BIN, Gem::Common::SerializationMode::JSON);
     FakeConsumer consumer;
     IoThreads server;
     IoThreads client;

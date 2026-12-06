@@ -372,7 +372,7 @@ boost::json::object GGenome::toJSON() const {
     namespace Json = boost::json;
 
     bool const dirty_flag =
-        (Gem::Courtier::processingStatus::DO_PROCESS == this->getProcessingStatus());
+        (Gem::Courtier::ProcessingStatus::DO_PROCESS == this->getProcessingStatus());
     bool const has_errors = this->has_errors();
 
     Json::object body;
@@ -701,8 +701,7 @@ void GGenome::runEvaluation_(
 ) {
     // Find out whether this is a valid solution (must be called first, to fill validity_level_).
     validity_level_ = this->checkConstraints();
-    if(this->isFeasible() ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
+    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
     else {
@@ -737,7 +736,7 @@ void GGenome::finalizeFeasibleEvaluation_(
     }
 
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
-        if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+        if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
             this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
                 return policy_->sigmoidTransform(raw_value);
             });
@@ -764,8 +763,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
     );
 
     validity_level_ = this->checkConstraints();
-    if(this->isFeasible() ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
+    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         std::vector<individual_processing_result> processing_results(
             f_cnt.size(),
             individual_processing_result()
@@ -774,7 +772,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
             p.reset(f);
 
-            if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+            if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
                 p.setTransformedFitnessWith([this](const double raw_value) {
                     return policy_->sigmoidTransform(raw_value);
                 });
@@ -794,17 +792,17 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 /******************************************************************************/
 /**
  * @brief Applies the configured invalidity policy to a constraint-violating candidate: worst-case
- * the whole quality surface (USEWORSTCASEFORINVALID), or assign the sigmoid barrier value derived
- * from the validity level (USESIGMOID). Shared by runEvaluation_() and setFitness_().
+ * the whole quality surface (WORST_CASE_FOR_INVALID), or assign the sigmoid barrier value derived
+ * from the validity level (SIGMOID). Shared by runEvaluation_() and setFitness_().
  */
 void GGenome::applyInvalidityPolicy_() {
-    if(evaluationPolicy::USEWORSTCASEFORINVALID == this->settings().eval_policy) {
+    if(EvaluationPolicy::WORST_CASE_FOR_INVALID == this->settings().eval_policy) {
         this->setAllFitnessTo(this->getWorstCase());
     }
-    else if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+    else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
         double uniform_fitness_value = 0.;
         const double barrier = this->settings().barrier;
-        if(maxMode::MAXIMIZE == this->settings().max_mode) {
+        if(MaxMode::MAXIMIZE == this->settings().max_mode) {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
                                       ? this->getWorstCase()
                                       : -validity_level_ * barrier;
@@ -846,7 +844,7 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
         "Trying to compare fitness values of an unprocessed individual"
     );
 
-    if(maxMode::MAXIMIZE == this->settings().max_mode) {
+    if(MaxMode::MAXIMIZE == this->settings().max_mode) {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
             if(this->rawFitness(i) < boundaries.at(i)) {
                 return false;

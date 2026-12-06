@@ -216,17 +216,17 @@ public:
      * rows says how many series are not shown. The other backends name the corner (AUTO on a 2-d
      * pad: their own placement; matplotlib's avoids data), and on a 3-d pad AUTO is the upper left.
      */
-    void setLegendPosition(legendPosition position);
+    void setLegendPosition(LegendPosition position);
     /**
      * @brief Where the legend of this plotter's pad lies
      */
-    [[nodiscard]] legendPosition getLegendPosition() const;
+    [[nodiscard]] LegendPosition getLegendPosition() const;
     /**
      * @brief Where the legend of this (primary) plotter's pad lies, as the backends place it: the
      * position that was set, with FREEST resolved from the pad's data (freestLegendCorner()); on a
      * 3-d pad FREEST is AUTO.
      */
-    [[nodiscard]] legendPosition legendPlace() const;
+    [[nodiscard]] LegendPosition legendPlace() const;
     /**
      * @brief Makes room for the legend of this (primary) plotter's 2-d pad: the frame is extended
      * below the data (a legend at the lower left or right) or above them (at the top left or
@@ -257,11 +257,11 @@ public:
      * output starts the pattern anew at every segment of the line, so a line of segments only a
      * pixel or two long looks solid there; such a line is best drawn through fewer points.
      */
-    void setLineStyle(gLineStyle line_style);
+    void setLineStyle(LineStyle line_style);
     /**
      * @brief The style of the line this plotter draws
      */
-    [[nodiscard]] gLineStyle lineStyle() const;
+    [[nodiscard]] LineStyle lineStyle() const;
     /**
      * @brief Allows to assign a marker to data structures
      */
@@ -381,8 +381,7 @@ public:
         pad_title_ += "_m";
         legend_room_ = not legend_room_;
         line_width_ += 1;
-        line_style_ =
-            line_style_ == gLineStyle::straight ? gLineStyle::dotted : gLineStyle::straight;
+        line_style_ = line_style_ == LineStyle::STRAIGHT ? LineStyle::DOTTED : LineStyle::STRAIGHT;
         ++id_;
         return true;
     }
@@ -414,10 +413,10 @@ protected:
         ""
     ); ///< A marker to make the origin of data structures clear in the output file
     std::string pad_title_; ///< The title of the pad, apart from the plot label (empty: the label)
-    legendPosition legend_position_ = legendPosition::AUTO; ///< Where the pad's legend lies
+    LegendPosition legend_position_ = LegendPosition::AUTO; ///< Where the pad's legend lies
     bool legend_room_ = false;     ///< Whether the pad's frame leaves the legend a band of its own
     std::uint32_t line_width_ = 0; ///< The width of the drawn line (0: the backend's default)
-    gLineStyle line_style_ = gLineStyle::straight; ///< The style of the drawn line
+    LineStyle line_style_ = LineStyle::STRAIGHT; ///< The style of the drawn line
 
 private:
     /***************************************************************************/

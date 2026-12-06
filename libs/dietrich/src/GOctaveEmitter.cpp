@@ -118,40 +118,39 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /** @brief Octave's name of a legend corner ('southeast', ...); AUTO has none */
-std::string_view octaveLegendLocation(legendPosition position) {
+std::string_view octaveLegendLocation(LegendPosition position) {
     switch(position) {
-    case legendPosition::TOP_LEFT:
+    case LegendPosition::TOP_LEFT:
         return "northwest";
-    case legendPosition::TOP_RIGHT:
+    case LegendPosition::TOP_RIGHT:
         return "northeast";
-    case legendPosition::BOTTOM_LEFT:
+    case LegendPosition::BOTTOM_LEFT:
         return "southwest";
-    case legendPosition::BOTTOM_RIGHT:
+    case LegendPosition::BOTTOM_RIGHT:
         return "southeast";
-    case legendPosition::CENTER_RIGHT:
+    case LegendPosition::CENTER_RIGHT:
         return "east";
-    case legendPosition::AUTO:
-    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::AUTO:
+    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
     }
     return {};
 }
 
 /**
- * @brief Octave's line style of a gLineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
+ * @brief Octave's line style of a LineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
  * so a long-dashed style is refused rather than drawn as a short one.
  */
-std::string_view octaveLineStyle(gLineStyle line_style) {
-    // In the order of gLineStyle's values, straight (1) to longdashed (7); empty: none in Octave
+std::string_view octaveLineStyle(LineStyle line_style) {
+    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7); empty: none in Octave
     static constexpr std::array<std::string_view, 7> STYLES{"-", "--", ":", "-.", "", "", ""};
     if(const auto style = STYLES.at(static_cast<std::size_t>(line_style) - 1); not style.empty()) {
         return style;
     }
     throw GException(
-        g_error_streamer() << "OctaveEmitter: Octave has no line style \""
-                           << Gem::Common::enumName(line_style)
-                           << "\" (its styles are straight, shortdashed, dotted and shortdashdot)"
-                           << '\n'
+        g_error_streamer()
+        << "OctaveEmitter: Octave has no line style \"" << Gem::Common::enumName(line_style)
+        << "\" (its styles are straight, SHORT_DASHED, dotted and SHORT_DASH_DOT)" << '\n'
     );
 }
 
@@ -206,7 +205,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << "c_ = get(h_, 'Color');" << '\n';
     } break;
     case ScriptKind::G3D: {
-        if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
+        if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
             // range is pinned to the data so the map lies exactly at its minimum or maximum.
@@ -214,7 +213,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
             if(not(z_hi > z_lo)) {
                 z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
             }
-            const double plane = (proj == surfaceProjection::FLOOR) ? z_lo : z_hi;
+            const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             call << "x_ = " << bracketedRowCol(cols[0]) << ";" << '\n'
                  << "y_ = " << bracketedRowCol(cols[1]) << ";" << '\n'
                  << "z_ = " << bracketedRowCol(cols[2]) << ";" << '\n'
@@ -388,7 +387,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "s_ = [];" << '\n';
             for(const auto &e : entries) {
                 const std::string colour = "cs_{" + std::to_string(e.series + 1) + "}";
-                if(e.sample == legendSample::FILL or e.sample == legendSample::COLOUR_MAP) {
+                if(e.sample == LegendSample::FILL or e.sample == LegendSample::COLOUR_MAP) {
                     // A filled square marker: with the gnuplot toolkit (the suite's and the manual's
                     // renderer) a patch without data never reaches the key, a line object does.
                     result << "s_(end + 1) = "
@@ -398,8 +397,8 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
                            << colour << ", 'MarkerEdgeColor', " << colour << ");" << '\n';
                 }
                 else {
-                    const bool line = e.sample != legendSample::MARKER;
-                    const bool marker = e.sample != legendSample::LINE;
+                    const bool line = e.sample != LegendSample::MARKER;
+                    const bool marker = e.sample != LegendSample::LINE;
                     result << "s_(end + 1) = "
                            << (three_d ? "plot3(NaN, NaN, NaN" : "plot(NaN, NaN")
                            << ", 'LineStyle', '" << (line ? octaveLineStyle(e.line_style) : "none")

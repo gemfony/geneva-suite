@@ -99,7 +99,7 @@ std::string place(std::source_location const &where) {
 GStream GRecorder::stream(
     std::string name,
     std::vector<GColumn> columns,
-    withTime time,
+    WithTime time,
     GStreamOptions options,
     std::source_location declarer
 ) {
@@ -107,11 +107,11 @@ GStream GRecorder::stream(
        name.find_first_of("/\\") != std::string::npos) {
         refuse(name, "a stream needs a name that can be the name of a file");
     }
-    if(time == withTime::wall) {
-        columns.insert(columns.begin(), GColumn{.name = "time", .type = columnType::TIMESTAMP});
+    if(time == WithTime::WALL) {
+        columns.insert(columns.begin(), GColumn{.name = "time", .type = ColumnType::TIMESTAMP});
     }
-    else if(time == withTime::steady) {
-        columns.insert(columns.begin(), GColumn{.name = "time", .type = columnType::FLOATING});
+    else if(time == WithTime::STEADY) {
+        columns.insert(columns.begin(), GColumn{.name = "time", .type = ColumnType::FLOATING});
     }
     std::set<std::string_view> names;
     for(auto const &column : columns) {
@@ -122,7 +122,7 @@ GStream GRecorder::stream(
             refuse(
                 name,
                 "the column \"" + column.name + "\" is named twice" +
-                    (column.name == "time" && time != withTime::none
+                    (column.name == "time" && time != WithTime::NONE
                          ? " (the stream has a time column of that name)"
                          : "")
             );
@@ -134,8 +134,8 @@ GStream GRecorder::stream(
     if(not options.resumeColumn.empty()) {
         const auto it = std::ranges::find(columns, options.resumeColumn, &GColumn::name);
         if(it == columns.end() ||
-           (it->type != columnType::INTEGER && it->type != columnType::UNSIGNED &&
-            it->type != columnType::FLOATING)) {
+           (it->type != ColumnType::INTEGER && it->type != ColumnType::UNSIGNED &&
+            it->type != ColumnType::FLOATING)) {
             refuse(
                 name,
                 "the column \"" + options.resumeColumn +

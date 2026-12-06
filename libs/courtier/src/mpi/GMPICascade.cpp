@@ -85,13 +85,13 @@ constexpr std::size_t MAXREASON = 4096;
  * @param role The role
  * @return Its name
  */
-std::string_view roleName(processRole role) {
+std::string_view roleName(ProcessRole role) {
     switch(role) {
-    case processRole::SUBMITTER:
+    case ProcessRole::SUBMITTER:
         return "the submitter";
-    case processRole::CLIENT:
+    case ProcessRole::CLIENT:
         return "a lead";
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         return "a member";
     }
     return "an unknown role";
@@ -103,13 +103,13 @@ std::string_view roleName(processRole role) {
  * @param role The role
  * @return The calls
  */
-std::string_view callsOf(processRole role) {
+std::string_view callsOf(ProcessRole role) {
     switch(role) {
-    case processRole::SUBMITTER:
+    case ProcessRole::SUBMITTER:
         return "the submitter submits through its consumer and takes no part in the rounds";
-    case processRole::CLIENT:
+    case ProcessRole::CLIENT:
         return "a lead calls lead(), round() and release()";
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         return "a member calls serve()";
     }
     return "";
@@ -123,7 +123,7 @@ std::string_view callsOf(processRole role) {
  */
 std::string_view confirmationAdvice() {
     return "Call requireRole() with the role the consumer gave this process (a program without a "
-           "consumer, which calls round() itself: requireRole(processRole::CLIENT)) before the "
+           "consumer, which calls round() itself: requireRole(ProcessRole::CLIENT)) before the "
            "first lead() or round(); a wrong consumer would otherwise run nothing while the "
            "members idle.";
 }
@@ -212,25 +212,25 @@ GMPICascade::~GMPICascade() {
     if(finalized != 0) {
         return; // the program finalized MPI while the cascade lived: nothing can be done
     }
-    if(role_ == processRole::BYSTANDER && not served_ && not stop_received_) {
+    if(role_ == ProcessRole::BYSTANDER && not served_ && not stop_received_) {
         this->endJob_(
             "~GMPICascade()",
             "a member of the cascade left without serve(); its lead would wait for ever. A member "
             "calls serve() before its cascade is destroyed."
         );
     }
-    if(role_ == processRole::CLIENT) {
+    if(role_ == ProcessRole::CLIENT) {
         this->release();
     }
     const bool unwinding = std::uncaught_exceptions() > 0; // through the cascade (see the class)
-    if(role_ != processRole::BYSTANDER && not role_confirmed_ && not unwinding) {
+    if(role_ != ProcessRole::BYSTANDER && not role_confirmed_ && not unwinding) {
         this->endJob_(
             "~GMPICascade()",
             std::string("the role of ") + std::string(roleName(role_)) + " was never confirmed. " +
                 std::string(confirmationAdvice())
         );
     }
-    if(role_ == processRole::SUBMITTER && unwinding && not environment_->consumerBuilt()) {
+    if(role_ == ProcessRole::SUBMITTER && unwinding && not environment_->consumerBuilt()) {
         this->endJob_(
             "~GMPICascade()",
             "an exception leaves the submitter before an MPI consumer was built on it. The leads "
@@ -253,7 +253,7 @@ GMPICascade::~GMPICascade() {
  * BYSTANDER on a lead too).
  * @return SUBMITTER, CLIENT (a lead) or BYSTANDER (a member); SUBMITTER without MPI
  */
-processRole GMPICascade::role() const noexcept {
+ProcessRole GMPICascade::role() const noexcept {
     return role_;
 }
 
@@ -289,7 +289,7 @@ const GMPICascadeConfig &GMPICascade::config() const noexcept {
  */
 int GMPICascade::serve(GMPIGroupMemberI &member) {
     this->requireMpi_("serve()");
-    this->requireCascadeRole_(processRole::BYSTANDER, "serve()");
+    this->requireCascadeRole_(ProcessRole::BYSTANDER, "serve()");
     this->refuseInside_("serve()");
     // Latched: after the stop nothing is posted on the status communicator, where no broadcast of
     // the lead would ever answer, and the member half is not set up again.
@@ -321,7 +321,7 @@ int GMPICascade::serve(GMPIGroupMemberI &member) {
  */
 void GMPICascade::lead(GMPIGroupLifecycleI &lifecycle) {
     this->requireMpi_("lead()");
-    this->requireCascadeRole_(processRole::CLIENT, "lead()");
+    this->requireCascadeRole_(ProcessRole::CLIENT, "lead()");
     this->refuseInside_("lead()");
     const std::scoped_lock lock(round_mutex_);
     if(released_) {
@@ -357,7 +357,7 @@ void GMPICascade::lead(GMPIGroupLifecycleI &lifecycle) {
  * MPI. An exception out of tearDown() ends the MPI job.
  */
 void GMPICascade::release() noexcept {
-    if(not environment_ || role_ != processRole::CLIENT) {
+    if(not environment_ || role_ != ProcessRole::CLIENT) {
         return;
     }
     this->refuseInside_("release()");
@@ -434,12 +434,12 @@ void GMPICascade::requireConfirmedRole_(std::string_view where) {
  * round() (see the class comment).
  *
  * @param consumer_role The role this process's consumer gave it (a program without a consumer
- *                      passes processRole::CLIENT on a lead)
+ *                      passes ProcessRole::CLIENT on a lead)
  * @throws GException on a member (it has no consumer), or if @p consumer_role differs from
  *         role(); the text names the base rank, the layout, both roles and the remedy
  */
-void GMPICascade::requireRole(processRole consumer_role) {
-    if(role_ == processRole::BYSTANDER) {
+void GMPICascade::requireRole(ProcessRole consumer_role) {
+    if(role_ == ProcessRole::BYSTANDER) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "This process (base rank " << base_rank_ << ") is a member of the cascade; a member "
@@ -481,7 +481,7 @@ void GMPICascade::requireRole(processRole consumer_role) {
  *         rules; nothing is ended then
  */
 void GMPICascade::abortJob(int code, std::string_view reason) {
-    this->requireCascadeRole_(processRole::SUBMITTER, "abortJob()");
+    this->requireCascadeRole_(ProcessRole::SUBMITTER, "abortJob()");
     if(aborting_.test_and_set()) {
         // The first call ends the job; it never returns, and neither does this one
         for(;;) {
@@ -612,10 +612,10 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
         "MPI_Comm_split"
     );
     if(submitter) {
-        role_ = processRole::SUBMITTER;
+        role_ = ProcessRole::SUBMITTER;
     }
     else {
-        role_ = lead ? processRole::CLIENT : processRole::BYSTANDER;
+        role_ = lead ? ProcessRole::CLIENT : ProcessRole::BYSTANDER;
     }
 
     if(group_ != MPI_COMM_NULL) {
@@ -692,7 +692,7 @@ void GMPICascade::refuseWithOthers_() noexcept {
  */
 void GMPICascade::announceRound_() {
     this->requireMpi_("round()");
-    this->requireCascadeRole_(processRole::CLIENT, "round()");
+    this->requireCascadeRole_(ProcessRole::CLIENT, "round()");
     this->requireConfirmedRole_("round()");
     if(released_) {
         throw Gem::Common::GException(
@@ -888,7 +888,7 @@ void GMPICascade::requireMpi_(std::string_view where) const {
  * @param where The function that was called
  * @throws GException unless this process has the role @p needed
  */
-void GMPICascade::requireCascadeRole_(processRole needed, std::string_view where) const {
+void GMPICascade::requireCascadeRole_(ProcessRole needed, std::string_view where) const {
     if(role_ != needed) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()

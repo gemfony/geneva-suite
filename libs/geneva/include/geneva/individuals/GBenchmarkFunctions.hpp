@@ -75,7 +75,7 @@
  *   double Gem::Geneva::Benchmarks::eval(solverFunctionId id, const double* x, int n)
  *
  * dispatches to the correct function based on the integer function id (matching
- * the solverFunction enum values in GFunctionIndividual.hpp).
+ * the SolverFunction enum values in GFunctionIndividual.hpp).
  *
  * @{
  */
@@ -104,7 +104,7 @@ inline constexpr double GBM_PI = std::numbers::pi;
 inline constexpr double GBM_E = std::numbers::e;
 #endif
 
-// ── Integer IDs (mirror solverFunction enum, avoids including GFunctionIndividual.hpp from .cu) ──
+// ── Integer IDs (mirror SolverFunction enum, avoids including GFunctionIndividual.hpp from .cu) ──
 
 namespace Gem::Geneva::Benchmarks {
 
@@ -444,7 +444,7 @@ G_CALLABLE inline double zakharov(const double *x, int n) {
  *
  * This is the single entry point used by both the CPU path in
  * GFunctionIndividual::evaluate() and the CUDA batch kernel.
- * func_id values match the solverFunction enum integers 0–14.
+ * func_id values match the SolverFunction enum integers 0–14.
  *
  * @param func_id  Integer function identifier (0=PARABOLA … 14=ZAKHAROV)
  * @param x       Pointer to n parameter values

@@ -87,7 +87,7 @@ using Gem::Common::Testing::CommandLine;
 using Gem::Courtier::GConsumerModules;
 using Gem::Courtier::GLauncherT;
 using Gem::Courtier::GSimpleContainer;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 using Gem::Courtier::Tests::GNeedyConsumerConfig;
 using Gem::Courtier::Tests::lastNeedyConfig;
 using Gem::Courtier::Tests::needyHasClients;
@@ -172,7 +172,7 @@ TEST_CASE("Launcher: the default consumer comes from its module", "[launcher]") 
     CHECK(code == 7);
     CHECK(produced == 1);
     CHECK(processed == 8);
-    CHECK(launcher.role() == processRole::SUBMITTER);
+    CHECK(launcher.role() == ProcessRole::SUBMITTER);
     // Released at the end of run()
     CHECK(Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer() == nullptr);
 }
@@ -325,9 +325,9 @@ TEST_CASE("Launcher: prepare() may end the program before anything runs", "[laun
     launcher_type launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(testModules());
     int produced = 0;
-    std::optional<processRole> seen;
+    std::optional<ProcessRole> seen;
     const int code = launcher.run({
-        .prepare = [&](processRole role) -> std::optional<int> {
+        .prepare = [&](ProcessRole role) -> std::optional<int> {
             seen = role;
             return 5;
         },
@@ -338,7 +338,7 @@ TEST_CASE("Launcher: prepare() may end the program before anything runs", "[laun
             },
     });
     CHECK(code == 5);
-    CHECK(seen == processRole::SUBMITTER);
+    CHECK(seen == ProcessRole::SUBMITTER);
     CHECK(produced == 0);
 }
 
@@ -401,7 +401,7 @@ public:
 private:
     void dispatch_(std::span<item_ptr> items) override {
         for(auto &item : items) {
-            if(item && item->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
+            if(item && item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
             }
         }
@@ -591,9 +591,9 @@ public:
             "the producer's option"
         );
     }
-    void configure(processRole role) override {
+    void configure(ProcessRole role) override {
         calls.emplace_back(
-            role == processRole::SUBMITTER ? "configure submitter" : "configure other"
+            role == ProcessRole::SUBMITTER ? "configure submitter" : "configure other"
         );
     }
 };
@@ -715,13 +715,13 @@ TEST_CASE(
     };
     help = squeeze(help);
     CHECK(help.contains("--beast_serialization_mode"));
-    CHECK(help.contains("(one of GEM_BINARY or GEM_JSON)")); // the names, from the enum's table
+    CHECK(help.contains("(one of BINARY or JSON)")); // the names, from the enum's table
     for(const std::string_view stale : {"TEXTMODE", "XMLMODE", "BINARYMODE (", "GEM_JSONMODE"}) {
         INFO(stale);
         CHECK_FALSE(help.contains(stale));
     }
     for(const auto mode :
-        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         CHECK(
             parsedConfig<GWebsocketConfig>(
                 provider,
@@ -783,7 +783,7 @@ TEST_CASE(
         CHECK(all.contains(listed));
     }
     for(const std::string hidden :
-        {"--beast_serialization_mode arg (=GEM_BINARY)",
+        {"--beast_serialization_mode arg (=BINARY)",
          "--beast_n_listener_threads arg (=",
          "--beast_ping_interval arg (=00:00:15)",
          "--beast_verbose_control_frames [=arg(=1)] (=0)",
@@ -865,7 +865,7 @@ public:
 private:
     void dispatch_(std::span<item_ptr> items) override {
         for(auto &item : items) {
-            if(item && item->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
+            if(item && item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
             }
         }

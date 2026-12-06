@@ -50,16 +50,15 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /** @brief Indicates whether the client executes the init-, run- or finally()-function */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class run_state : Gem::Common::ENUMBASETYPE {
+enum class RunState : Gem::Common::ENUMBASETYPE {
     INIT = 0,
     RUN = 1,
     FINALLY = 2
 };
 
-constexpr auto gem_enum_names(run_state) {
-    return std::to_array<std::pair<run_state, std::string_view>>(
-        {{run_state::INIT, "INIT"}, {run_state::RUN, "RUN"}, {run_state::FINALLY, "FINALLY"}}
+constexpr auto gem_enum_names(RunState) {
+    return std::to_array<std::pair<RunState, std::string_view>>(
+        {{RunState::INIT, "INIT"}, {RunState::RUN, "RUN"}, {RunState::FINALLY, "FINALLY"}}
     );
 }
 
@@ -138,27 +137,24 @@ constexpr auto gem_enum_names(GFrameKind) {
 /**
  * Specification of the different consumer types held in the GConsumerRegistry
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class consumerType : Gem::Common::ENUMBASETYPE {
+enum class ConsumerType : Gem::Common::ENUMBASETYPE {
     SERIAL = 0,
     MULTITHREADED = 1,
-    NETWORKED = 2,
-    LAST = consumerType::NETWORKED
+    NETWORKED = 2
 };
 
 /** @brief The names of the consumer types, as a command line takes them */
-constexpr auto gem_enum_names(consumerType) {
-    return std::to_array<std::pair<consumerType, std::string_view>>(
-        {{consumerType::SERIAL, "SERIAL"},
-         {consumerType::MULTITHREADED, "MULTITHREADED"},
-         {consumerType::NETWORKED, "NETWORKED"}}
+constexpr auto gem_enum_names(ConsumerType) {
+    return std::to_array<std::pair<ConsumerType, std::string_view>>(
+        {{ConsumerType::SERIAL, "SERIAL"},
+         {ConsumerType::MULTITHREADED, "MULTITHREADED"},
+         {ConsumerType::NETWORKED, "NETWORKED"}}
     );
 }
 
 /******************************************************************************/
 /** What a process does in a consumer's protocol. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class processRole : Gem::Common::ENUMBASETYPE {
+enum class ProcessRole : Gem::Common::ENUMBASETYPE {
     SUBMITTER = 0, ///< Builds the consumer and submits work through it
     CLIENT = 1,    ///< Serves work
     /**
@@ -168,11 +164,11 @@ enum class processRole : Gem::Common::ENUMBASETYPE {
     BYSTANDER = 2
 };
 
-constexpr auto gem_enum_names(processRole) {
-    return std::to_array<std::pair<processRole, std::string_view>>(
-        {{processRole::SUBMITTER, "SUBMITTER"},
-         {processRole::CLIENT, "CLIENT"},
-         {processRole::BYSTANDER, "BYSTANDER"}}
+constexpr auto gem_enum_names(ProcessRole) {
+    return std::to_array<std::pair<ProcessRole, std::string_view>>(
+        {{ProcessRole::SUBMITTER, "SUBMITTER"},
+         {ProcessRole::CLIENT, "CLIENT"},
+         {ProcessRole::BYSTANDER, "BYSTANDER"}}
     );
 }
 
@@ -188,8 +184,8 @@ const std::string GCONSUMERDEFAULTSERVER = "localhost"; // NOLINT
  */
 const std::string GCONSUMERDEFAULTLISTENADDRESS = "0.0.0.0"; // NOLINT
 constexpr std::uint16_t GCONSUMERLISTENERTHREADS = 4;
-const Gem::Common::serializationMode GCONSUMERSERIALIZATIONMODE =
-    Gem::Common::serializationMode::GEM_BINARY;
+const Gem::Common::SerializationMode GCONSUMERSERIALIZATIONMODE =
+    Gem::Common::SerializationMode::BINARY;
 /**
  * The keep-alive interval a server names in its HELLO by default (websocket, MPI and
  * MQTT; --beast_ping_interval, --mpi_ping_interval, --mqtt_ping_interval). Websocket: after this much
@@ -368,8 +364,7 @@ constexpr std::uint16_t DEFAULTNSTDTHREADS = 2;
  * items that have not returned (for unknown reasons, e.g. network failure)
  * and items for which an exception was thrown during processing.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class processingStatus : Gem::Common::ENUMBASETYPE {
+enum class ProcessingStatus : Gem::Common::ENUMBASETYPE {
     UNPROCESSED =
         0 // The item was taken out of processing (or reset) and carries no valid result. It is
           // neither processed nor submitted. No defined object value.
@@ -387,26 +382,25 @@ enum class processingStatus : Gem::Common::ENUMBASETYPE {
         4 // Set by an external entity when errors have occurred during processing. No defined object value.
 };
 
-constexpr auto gem_enum_names(processingStatus) {
-    return std::to_array<std::pair<processingStatus, std::string_view>>(
-        {{processingStatus::UNPROCESSED, "UNPROCESSED"},
-         {processingStatus::DO_PROCESS, "DO_PROCESS"},
-         {processingStatus::PROCESSED, "PROCESSED"},
-         {processingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
-         {processingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
+constexpr auto gem_enum_names(ProcessingStatus) {
+    return std::to_array<std::pair<ProcessingStatus, std::string_view>>(
+        {{ProcessingStatus::UNPROCESSED, "UNPROCESSED"},
+         {ProcessingStatus::DO_PROCESS, "DO_PROCESS"},
+         {ProcessingStatus::PROCESSED, "PROCESSED"},
+         {ProcessingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
+         {ProcessingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
     );
 }
 
 /******************************************************************************/
 /**
  * The per-batch SCHEDULING state of a work item, used by the courtier networked consumers. It is
- * distinct from processingStatus (the item's domain/processing truth) and is NOT serialized: it is
+ * distinct from ProcessingStatus (the item's domain/processing truth) and is NOT serialized: it is
  * transient, server-side-only bookkeeping that lets the consumer track, within one dispatch round,
  * which slots are awaiting a client, in flight, or done -- directly on the item, so no side queues
  * are needed.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class dispatchState : Gem::Common::ENUMBASETYPE {
+enum class DispatchState : Gem::Common::ENUMBASETYPE {
     NONE = 0,      ///< Default / not part of an active networked dispatch
     PENDING = 1,   ///< Awaiting a client
     IN_FLIGHT = 2, ///< Handed to a client, result not yet back
@@ -444,14 +438,14 @@ using SUBMISSION_UUID_TYPE = std::array<std::uint64_t, 2>;
 /******************************************************************************/
 // The enums of this namespace stream as their underlying numeric values through the shared
 // machinery in GCommonEnums.hpp, which takes their values from their name tables. Re-export the
-// operators so ADL finds them for this namespace's enums. processingStatus is written by an
-// insertion operator of its own, which prints "processingStatus::" and the value's name for
+// operators so ADL finds them for this namespace's enums. ProcessingStatus is written by an
+// insertion operator of its own, which prints "ProcessingStatus::" and the value's name for
 // diagnostics; it is read as its number, as the others.
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
-/** @brief Puts a Gem::Courtier::processingStatus into a stream, as "processingStatus::" and its name */
-std::ostream &operator<<(std::ostream &o, const Gem::Courtier::processingStatus &srm);
+/** @brief Puts a Gem::Courtier::ProcessingStatus into a stream, as "ProcessingStatus::" and its name */
+std::ostream &operator<<(std::ostream &o, const Gem::Courtier::ProcessingStatus &srm);
 
 /******************************************************************************/
 

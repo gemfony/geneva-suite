@@ -54,7 +54,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GReflectiveInterfaceT.hpp"
-#include "courtier/GCourtierEnums.hpp" // processingStatus
+#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -72,7 +72,7 @@
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
-using Gem::Courtier::processingStatus;
+using Gem::Courtier::ProcessingStatus;
 
 namespace Gem::Tests {
 
@@ -280,7 +280,7 @@ TEST_CASE("fault injector: a THROW fault surfaces as EXCEPTION_CAUGHT", "[faulti
     REQUIRE(ind.is_due_for_processing());
     CHECK_THROWS(ind.process()); // process() rethrows a processing exception on failure
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+    CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 
     GFaultInjectorRegistry::clear();
 }
@@ -295,7 +295,7 @@ TEST_CASE("fault injector: a FLAG_ERROR fault surfaces as ERROR_FLAGGED", "[faul
     REQUIRE(ind.is_due_for_processing());
     CHECK_THROWS(ind.process());
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == processingStatus::ERROR_FLAGGED);
+    CHECK(ind.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
 
     GFaultInjectorRegistry::clear();
 }

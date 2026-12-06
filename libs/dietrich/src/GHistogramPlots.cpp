@@ -155,7 +155,7 @@ std::string GHistogram1D::getPlotterName() const {
  */
 GPlotSpec GHistogram1D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::hist_1d;
+    spec.kind = PlotKind::HIST_1D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"value"};
     spec.n_bins_x = n_bins_x_;
@@ -246,7 +246,7 @@ std::string GHistogram1I::getPlotterName() const {
  */
 GPlotSpec GHistogram1I::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::hist_1i;
+    spec.kind = PlotKind::HIST_1I;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"value"};
     spec.n_bins_x = n_bins_x_;
@@ -288,7 +288,7 @@ GHistogram2D::GHistogram2D(
   , max_x_(max_x)
   , min_y_(min_y)
   , max_y_(max_y)
-  , dropt_(tddropt::TDEMPTY) { /* nothing */
+  , dropt_(DrawOption2D::EMPTY) { /* nothing */
 }
 
 /******************************************************************************/
@@ -312,7 +312,7 @@ GHistogram2D::GHistogram2D(
   , max_x_(std::get<1>(range_x))
   , min_y_(std::get<0>(range_y))
   , max_y_(std::get<1>(range_y))
-  , dropt_(tddropt::TDEMPTY) { /* nothing */
+  , dropt_(DrawOption2D::EMPTY) { /* nothing */
 }
 
 /******************************************************************************/
@@ -327,7 +327,7 @@ GHistogram2D::GHistogram2D(const std::size_t &n_bins_x, const std::size_t &n_bin
   , n_bins_y_(n_bins_y)
   , max_x_(min_x_)
   , max_y_(min_y_)
-  , dropt_(tddropt::TDEMPTY) { /* nothing */
+  , dropt_(DrawOption2D::EMPTY) { /* nothing */
 }
 
 /******************************************************************************/
@@ -338,11 +338,11 @@ GHistogram2D::GHistogram2D(const std::size_t &n_bins_x, const std::size_t &n_bin
  * @param name A ROOT draw option
  * @return The option, or nothing if no option draws as @p name (the empty option included)
  */
-std::optional<tddropt> GHistogram2D::drawingOptionNamed(const std::string &name) {
+std::optional<DrawOption2D> GHistogram2D::drawingOptionNamed(const std::string &name) {
     if(name.empty()) {
         return std::nullopt;
     }
-    return Gem::Common::enumFromName<tddropt>(name);
+    return Gem::Common::enumFromName<DrawOption2D>(name);
 }
 
 /******************************************************************************/
@@ -351,7 +351,7 @@ std::optional<tddropt> GHistogram2D::drawingOptionNamed(const std::string &name)
  *
  * @param dropt The 2D drawing option (e.g. surface, contour, lego, ...) to be used when drawing the histogram
  */
-void GHistogram2D::set2DOpt(tddropt dropt) {
+void GHistogram2D::set2DOpt(DrawOption2D dropt) {
     dropt_ = dropt;
 }
 
@@ -361,7 +361,7 @@ void GHistogram2D::set2DOpt(tddropt dropt) {
  *
  * @return The currently configured 2D drawing option
  */
-tddropt GHistogram2D::get2DOpt() const {
+DrawOption2D GHistogram2D::get2DOpt() const {
     return dropt_;
 }
 
@@ -444,7 +444,7 @@ std::string GHistogram2D::getPlotterName() const {
  */
 GPlotSpec GHistogram2D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::hist_2d;
+    spec.kind = PlotKind::HIST_2D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y"};
     spec.n_bins_x = n_bins_x_;

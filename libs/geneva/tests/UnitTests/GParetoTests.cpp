@@ -65,7 +65,7 @@ namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Catch::Approx;
 using Individuals::GParetoBenchmarkIndividual;
-using Individuals::paretoBenchmark;
+using Individuals::ParetoBenchmark;
 
 namespace {
 /** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
@@ -76,7 +76,7 @@ constexpr double NON_FINITE = 9.5;
  * (0: the problem's default)
  */
 std::vector<double>
-criteriaAt(paretoBenchmark problem, std::vector<double> const &x, std::size_t n_criteria = 0) {
+criteriaAt(ParetoBenchmark problem, std::vector<double> const &x, std::size_t n_criteria = 0) {
     GParetoBenchmarkIndividual ind(
         problem,
         x.size(),
@@ -257,19 +257,19 @@ std::vector<Gem::Geneva::Genome::GGenome const *> greedyByHypervolume(
 TEST_CASE("the ZDT problems evaluate as their formulas say", "[pareto]") {
     // On the front (x2 ... xn = 0, so g = 1): ZDT1 f2 = 1 - sqrt(f1), ZDT2 f2 = 1 - f1^2
     for(double const f1 : {0., 0.25, 0.64}) {
-        auto const zdt1 = criteriaAt(paretoBenchmark::ZDT1, {f1, 0., 0., 0.});
+        auto const zdt1 = criteriaAt(ParetoBenchmark::ZDT1, {f1, 0., 0., 0.});
         REQUIRE(zdt1.size() == 2);
         CHECK(zdt1[0] == Approx(f1));
         CHECK(zdt1[1] == Approx(1. - std::sqrt(f1)));
-        auto const zdt2 = criteriaAt(paretoBenchmark::ZDT2, {f1, 0., 0., 0.});
+        auto const zdt2 = criteriaAt(ParetoBenchmark::ZDT2, {f1, 0., 0., 0.});
         REQUIRE(zdt2.size() == 2);
         CHECK(zdt2[1] == Approx(1. - (f1 * f1)));
     }
 
     // Off the front: n = 4, x = (0.25, 0.5, 0.5, 0.5) -> g = 1 + 9 * 1.5 / 3 = 5.5
-    auto const zdt1 = criteriaAt(paretoBenchmark::ZDT1, {0.25, 0.5, 0.5, 0.5});
+    auto const zdt1 = criteriaAt(ParetoBenchmark::ZDT1, {0.25, 0.5, 0.5, 0.5});
     CHECK(zdt1[1] == Approx(5.5 * (1. - std::sqrt(0.25 / 5.5))));
-    auto const zdt2 = criteriaAt(paretoBenchmark::ZDT2, {0.25, 0.5, 0.5, 0.5});
+    auto const zdt2 = criteriaAt(ParetoBenchmark::ZDT2, {0.25, 0.5, 0.5, 0.5});
     CHECK(zdt2[1] == Approx(5.5 * (1. - ((0.25 / 5.5) * (0.25 / 5.5)))));
 }
 
@@ -277,20 +277,20 @@ TEST_CASE("the ZDT problems evaluate as their formulas say", "[pareto]") {
 
 TEST_CASE("DTLZ2 evaluates as its formula says", "[pareto]") {
     // On the front (x3 ... xn = 0.5, so g = 0) the criteria lie on the unit sphere
-    auto const corner = criteriaAt(paretoBenchmark::DTLZ2, {0., 0., 0.5, 0.5});
+    auto const corner = criteriaAt(ParetoBenchmark::DTLZ2, {0., 0., 0.5, 0.5});
     REQUIRE(corner.size() == 3);
     CHECK(corner[0] == Approx(1.));
     CHECK(corner[1] == Approx(0.).margin(1e-12));
     CHECK(corner[2] == Approx(0.).margin(1e-12));
 
-    auto const mid = criteriaAt(paretoBenchmark::DTLZ2, {0.5, 0.5, 0.5, 0.5});
+    auto const mid = criteriaAt(ParetoBenchmark::DTLZ2, {0.5, 0.5, 0.5, 0.5});
     CHECK(mid[0] == Approx(0.5));
     CHECK(mid[1] == Approx(0.5));
     CHECK(mid[2] == Approx(std::sqrt(0.5)));
     CHECK((mid[0] * mid[0]) + (mid[1] * mid[1]) + (mid[2] * mid[2]) == Approx(1.));
 
     // Off the front: x3 = x4 = 0 -> g = 0.5, so the point lies on the sphere of radius 1.5
-    auto const off = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0., 0., 0.});
+    auto const off = criteriaAt(ParetoBenchmark::DTLZ2, {1. / 3., 0., 0., 0.});
     CHECK(off[0] == Approx(1.5 * std::cos(std::numbers::pi / 6.)));
     CHECK(off[1] == Approx(0.).margin(1e-12));
     CHECK(off[2] == Approx(1.5 * 0.5));
@@ -302,7 +302,7 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
     using std::numbers::pi;
     // Five criteria on the front (x5 ... xn = 0.5): a corner, and a point with angles pi/6, pi/4, 0
     // and pi/4
-    auto const corner = criteriaAt(paretoBenchmark::DTLZ2, {0., 0., 0., 0., 0.5, 0.5}, 5);
+    auto const corner = criteriaAt(ParetoBenchmark::DTLZ2, {0., 0., 0., 0., 0.5, 0.5}, 5);
     REQUIRE(corner.size() == 5);
     CHECK(corner[0] == Approx(1.));
     for(std::size_t k = 1; k < 5; ++k) {
@@ -315,7 +315,7 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
         std::cos(pi / 6.) * std::sin(pi / 4.),
         0.5
     };
-    auto const on = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0.5, 0.5}, 5);
+    auto const on = criteriaAt(ParetoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0.5, 0.5}, 5);
     REQUIRE(on.size() == 5);
     double sum_of_squares = 0.;
     for(std::size_t k = 0; k < 5; ++k) {
@@ -325,13 +325,13 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
     CHECK(sum_of_squares == Approx(1.));
 
     // Off the front: x5 = x6 = 0 -> g = 0.5, so the point lies on the sphere of radius 1.5
-    auto const off = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0., 0.}, 5);
+    auto const off = criteriaAt(ParetoBenchmark::DTLZ2, {1. / 3., 0.5, 0., 0.5, 0., 0.}, 5);
     for(std::size_t k = 0; k < 5; ++k) {
         CHECK(off[k] == Approx(1.5 * inside[k]).margin(1e-12));
     }
 
     // Two criteria: the quarter circle
-    auto const two = criteriaAt(paretoBenchmark::DTLZ2, {1. / 3., 0.5}, 2);
+    auto const two = criteriaAt(ParetoBenchmark::DTLZ2, {1. / 3., 0.5}, 2);
     REQUIRE(two.size() == 2);
     CHECK(two[0] == Approx(std::cos(pi / 6.)));
     CHECK(two[1] == Approx(0.5));
@@ -341,28 +341,28 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
 
 TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "[pareto]") {
     CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 10, 3),
+        GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 10, 3),
         Gem::Common::GException
     );
     CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 10, 1),
+        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 10, 1),
         Gem::Common::GException
     );
     // DTLZ2 takes at least as many parameters as criteria
     CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 4, 5),
+        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 4, 5),
         Gem::Common::GException
     );
-    CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
+    CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
 }
 
 /******************************************************************************/
 
 TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual-kit]") {
     for(auto const &[problem, n_criteria] :
-        {std::pair{paretoBenchmark::ZDT1, std::size_t{2}},
-         std::pair{paretoBenchmark::ZDT2, std::size_t{2}},
-         std::pair{paretoBenchmark::DTLZ2, std::size_t{3}}}) {
+        {std::pair{ParetoBenchmark::ZDT1, std::size_t{2}},
+         std::pair{ParetoBenchmark::ZDT2, std::size_t{2}},
+         std::pair{ParetoBenchmark::DTLZ2, std::size_t{3}}}) {
         Gem::Geneva::Testing::checkIndividual<GParetoBenchmarkIndividual>({.make_individual = [&] {
             return std::make_shared<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
         }});
@@ -372,20 +372,20 @@ TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual
 /******************************************************************************/
 
 TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
-    CHECK_THROWS_AS(GParetoBenchmarkIndividual(paretoBenchmark::ZDT1, 1), Gem::Common::GException);
-    CHECK_THROWS_AS(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 2), Gem::Common::GException);
-    CHECK(GParetoBenchmarkIndividual(paretoBenchmark::DTLZ2, 3).numberOfResults() == 3);
+    CHECK_THROWS_AS(GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 1), Gem::Common::GException);
+    CHECK_THROWS_AS(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 2), Gem::Common::GException);
+    CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 3).numberOfResults() == 3);
 }
 
 /******************************************************************************/
 
 TEST_CASE("a benchmark individual keeps its problem through an archive", "[pareto]") {
-    using mode = Gem::Common::serializationMode;
-    for(auto const m : {mode::GEM_BINARY, mode::GEM_JSON}) {
-        GParetoBenchmarkIndividual const original(paretoBenchmark::DTLZ2, 7, 5);
+    using mode = Gem::Common::SerializationMode;
+    for(auto const m : {mode::BINARY, mode::JSON}) {
+        GParetoBenchmarkIndividual const original(ParetoBenchmark::DTLZ2, 7, 5);
         GParetoBenchmarkIndividual restored;
         restored.fromString(original.toString(m), m);
-        CHECK(restored.getProblem() == paretoBenchmark::DTLZ2);
+        CHECK(restored.getProblem() == ParetoBenchmark::DTLZ2);
         CHECK(restored.parameterValues<double>().size() == 7);
         CHECK(restored.numberOfResults() == 5);
     }

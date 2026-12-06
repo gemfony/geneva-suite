@@ -70,7 +70,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 using Gem::Common::Testing::eventually;
 

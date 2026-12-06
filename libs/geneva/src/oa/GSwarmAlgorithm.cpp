@@ -246,7 +246,7 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
         "ind_ptr is unprocessed or has errors"
     );
 
-    // We assume that the maxMode is the same for all individuals
+    // We assume that the MaxMode is the same for all individuals
     const auto m = population().at(0)->settings().max_mode;
 
     // Update personal best only when the current position is better than the stored best. By design
@@ -521,7 +521,7 @@ void GSwarmAlgorithm::updatePositions() {
             slot->scratch().installAuxBlock<double>(
                 AUXKEY_SWARM_VELOCITY,
                 n_fp_parms_,
-                Genome::AuxScope::PerIndividual
+                Genome::AuxScope::PER_INDIVIDUAL
             );
             std::span<double> const vel =
                 slot->scratch().metaRecords<double>(AUXKEY_SWARM_VELOCITY);
@@ -653,7 +653,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     Gem::Common::subtractVec<double>(glb_best_vec, ind_vec);
 
     switch(settings_.update_rule) {
-    case updateRule::SWARM_UPDATERULE_CLASSIC:
+    case UpdateRule::CLASSIC:
         // Multiply each floating point value with a random fp number in the range [0,1[, times a constant
         for(std::size_t i = 0; i < personal_best_vec.size(); i++) {
             personal_best_vec[i] *=
@@ -674,7 +674,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
         }
         break;
 
-    case updateRule::SWARM_UPDATERULE_LINEAR:
+    case UpdateRule::LINEAR:
         // Multiply each position with the same random floating point number times a constant
         Gem::Common::multVecConst<double>(
             personal_best_vec,
@@ -832,7 +832,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
  * @return A tuple holding the best raw and transformed fitness values found
  */
 Fitness GSwarmAlgorithm::findBests() {
-    // We assume that the maxMode is the same for all individuals
+    // We assume that the MaxMode is the same for all individuals
     auto const mode = population().at(0)->settings().max_mode;
 
     GEM_DEBUG_CHECK(
@@ -878,7 +878,7 @@ void GSwarmAlgorithm::updateAllPersonalBests() {
  *
  * @param mode The optimization mode (shared by all individuals)
  */
-void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
+void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         // identify the first and last id of the individuals in the current neighborhood
         std::size_t const first_counter = getFirstNIPos(n);
@@ -934,7 +934,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(maxMode mode) {
  *
  * @param mode The optimization mode (shared by all individuals)
  */
-void GSwarmAlgorithm::updateGlobalBest(maxMode mode) {
+void GSwarmAlgorithm::updateGlobalBest(MaxMode mode) {
     std::size_t best_local_id = 0;
     Fitness best_local_fitness{
         .raw = population().at(0)->getWorstCase(),

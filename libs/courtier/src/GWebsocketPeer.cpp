@@ -157,7 +157,7 @@ void GWebsocketPeer::configure_() {
     ws_.write_buffer_bytes(GWEBSOCKETWRITEBUFFERBYTES);
     ws_.set_option(limitsFor(options_.pingInterval));
     ws_.read_message_max(GWEBSOCKETMAXMESSAGEBYTES);
-    ws_.binary(options_.mode == Gem::Common::serializationMode::GEM_BINARY);
+    ws_.binary(options_.mode == Gem::Common::SerializationMode::BINARY);
 
     ws_.control_callback([this](
                              boost::beast::websocket::frame_type kind,

@@ -233,7 +233,7 @@ std::string bothGenevas(GCheckpointRead const &cp) {
  */
 void readCheckpointFile(
     std::filesystem::path const &cp_file,
-    Gem::Common::serializationMode ser_mode,
+    Gem::Common::SerializationMode ser_mode,
     GCheckpointRead &cp
 ) {
     std::string const data = Gem::Common::loadTextDataFromFile(cp_file);
@@ -1214,7 +1214,7 @@ void GOptimizationAlgorithmBase::discardUnusableItems_(
 ) {
     if(not status.is_complete) {
         std::erase_if(population_, [](const std::unique_ptr<Genome::GGenome> &p) -> bool {
-            return (p->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS);
+            return (p->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS);
         });
     }
 
@@ -1409,7 +1409,7 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
         ),
         .read_algorithm_of = {}
     };
-    Gem::Common::serializationMode const ser_mode = this->settings().checkpoint_format;
+    Gem::Common::SerializationMode const ser_mode = this->settings().checkpoint_format;
     Gem::Common::archiveToFile(output_file, "checkpoint", cp, ser_mode);
 }
 
@@ -1570,7 +1570,7 @@ void GOptimizationAlgorithmBase::init() {
     tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
         "oa:tp",
         this->settings().n_adaption_threads,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     );
 }
 
@@ -1622,7 +1622,7 @@ void GOptimizationAlgorithmBase::markIndividualPositions() {
  * @param best_eval The best raw and transformed fitness tuple found in the current iteration; the transformed value is compared against the best known so far
  */
 void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
-    // We assume the same maxMode for all individuals
+    // We assume the same MaxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
     if(isStrictlyBetter(best_eval.transformed, best_known_primary_fitness_.transformed, m)) {
         best_known_primary_fitness_ = best_eval;
@@ -1680,7 +1680,7 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
     if(not threshold) {
         return false;
     }
-    // We assume the same maxMode for all individuals
+    // We assume the same MaxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
     if(isBetterOrEqual(
            best_known_primary_fitness_

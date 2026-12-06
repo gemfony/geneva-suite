@@ -88,8 +88,8 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
         work.setTag(7);
         frame_type hello;
         hello.setHello("commit", "program", std::chrono::milliseconds(500), "release");
-        for(const auto mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-            const std::string suffix = mode == serializationMode::GEM_BINARY ? ".bin" : ".json";
+        for(const auto mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+            const std::string suffix = mode == SerializationMode::BINARY ? ".bin" : ".json";
             const std::filesystem::path dir(seeds);
             std::ofstream(dir / ("work" + suffix), std::ios::binary)
                 << Gem::Courtier::container_to_string(work, mode);
@@ -107,7 +107,7 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size) {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): libFuzzer hands bytes
     const std::string_view input(reinterpret_cast<const char *>(data), size);
-    check(input, serializationMode::GEM_BINARY);
-    check(input, serializationMode::GEM_JSON);
+    check(input, SerializationMode::BINARY);
+    check(input, SerializationMode::JSON);
     return 0;
 }

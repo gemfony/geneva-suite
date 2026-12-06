@@ -30,7 +30,7 @@
 /**
  * Measures the trim of the evolutionary algorithm's global archive of a Pareto mode by hypervolume
  * contribution against the unbounded archive, which keeps every non-dominated individual. Both run
- * the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2, DTLZ2 with three and DTLZ2 with
+ * the EA in MU_PLUS_NU_PARETO on the benchmark problems ZDT1, ZDT2, DTLZ2 with three and DTLZ2 with
  * five criteria several times; the
  * program reports the hypervolume of the final archive against the hypervolume of the problem's true
  * front, the size of the archive, and the time an iteration spends in the update of the archive;
@@ -72,7 +72,7 @@
 
 using namespace Gem::Geneva;
 using Individuals::GParetoBenchmarkIndividual;
-using Individuals::paretoBenchmark;
+using Individuals::ParetoBenchmark;
 
 namespace {
 
@@ -110,7 +110,7 @@ private:
  * it runs with
  */
 struct Problem {
-    paretoBenchmark problem;
+    ParetoBenchmark problem;
     std::size_t n_criteria;
     std::size_t n_parameters;
     std::uint32_t iterations;
@@ -131,12 +131,12 @@ struct Trim {
 double trueFrontHypervolume(Problem const &p) {
     double const r = REFERENCE;
     switch(p.problem) {
-    case paretoBenchmark::
+    case ParetoBenchmark::
         ZDT1: // f2 = 1 - sqrt(f1): the integral of r - f2 over [0, 1] plus the strip beyond
         return ((r - 1.) * r) + (r - 1.) + (2. / 3.);
-    case paretoBenchmark::ZDT2: // f2 = 1 - f1^2
+    case ParetoBenchmark::ZDT2: // f2 = 1 - f1^2
         return ((r - 1.) * r) + (r - 1.) + (1. / 3.);
-    case paretoBenchmark::DTLZ2: {
+    case ParetoBenchmark::DTLZ2: {
         // The box minus the part of the unit ball in the positive orthant: the volume of the m-ball,
         // pi^(m/2) / Gamma(m/2 + 1), divided by 2^m
         auto const m = static_cast<double>(p.n_criteria);
@@ -164,7 +164,7 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
     ea->settings().max_iterations = p.iterations;
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 0;
-    ea->settings().sorting_mode = sortingMode::MUPLUSNU_PARETO;
+    ea->settings().sorting_mode = OA::SortingMode::MU_PLUS_NU_PARETO;
     ea->settings().n_record_best_individuals = t.bounded ? archive_size : 0;
     ea->push_back(src.clone());
     ea->setAdaptionRules(
@@ -281,19 +281,19 @@ int main(int argc, char *const *argv) {
     );
 
     std::vector<Problem> const problems{
-        {.problem = paretoBenchmark::ZDT1,
+        {.problem = ParetoBenchmark::ZDT1,
          .n_criteria = 2,
          .n_parameters = 10,
          .iterations = zdt_iterations},
-        {.problem = paretoBenchmark::ZDT2,
+        {.problem = ParetoBenchmark::ZDT2,
          .n_criteria = 2,
          .n_parameters = 10,
          .iterations = zdt_iterations},
-        {.problem = paretoBenchmark::DTLZ2,
+        {.problem = ParetoBenchmark::DTLZ2,
          .n_criteria = 3,
          .n_parameters = 7,
          .iterations = dtlz_iterations},
-        {.problem = paretoBenchmark::DTLZ2,
+        {.problem = ParetoBenchmark::DTLZ2,
          .n_criteria = 5,
          .n_parameters = 9,
          .iterations = dtlz_iterations}
@@ -306,7 +306,7 @@ int main(int argc, char *const *argv) {
     std::cout << std::format(
         "{} runs each, {} iterations on ZDT1 and ZDT2, {} on DTLZ2, population 150 with 50 "
         "parents, "
-        "MUPLUSNU_PARETO, archive size {}, reference point {} on every criterion\n\n",
+        "MU_PLUS_NU_PARETO, archive size {}, reference point {} on every criterion\n\n",
         runs,
         zdt_iterations,
         dtlz_iterations,

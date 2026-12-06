@@ -58,35 +58,35 @@ int main() {
     GPlotDesigner gpd(caption, 2, 3);
 
     auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdo_adapt_ptr->setPlotLabel("GDoubleObject");
     gdo_adapt_ptr->setXAxisLabel("x");
     gdo_adapt_ptr->setYAxisLabel("y");
     // gdo_adapt_ptr->setDrawArrows();
 
     auto const gcdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdo_adapt_ptr->setPlotLabel("GConstrainedDoubleObject");
     gcdo_adapt_ptr->setXAxisLabel("x");
     gcdo_adapt_ptr->setYAxisLabel("y");
     // gcdo_adapt_ptr->setDrawArrows();
 
     auto const gcdoc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdoc_adapt_ptr->setPlotLabel("GConstrainedDoubleObjectCollection");
     gcdoc_adapt_ptr->setXAxisLabel("x");
     gcdoc_adapt_ptr->setYAxisLabel("y");
     // gcdoc_adapt_ptr->setDrawArrows();
 
     auto const gdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdc_adapt_ptr->setPlotLabel("GDoubleCollection");
     gdc_adapt_ptr->setXAxisLabel("x");
     gdc_adapt_ptr->setYAxisLabel("y");
     // gdc_adapt_ptr->setDrawArrows();
 
     auto const gcdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdc_adapt_ptr->setPlotLabel("GConstrainedDoubleCollection");
     gcdc_adapt_ptr->setXAxisLabel("x");
     gcdc_adapt_ptr->setYAxisLabel("y");

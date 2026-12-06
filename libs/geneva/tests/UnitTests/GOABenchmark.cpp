@@ -85,9 +85,9 @@ enum class BenchFn : int {
 
 constexpr auto gem_enum_names(BenchFn) {
     return std::to_array<std::pair<BenchFn, std::string_view>>(
-        {{BenchFn::SPHERE, "Sphere"},
-         {BenchFn::RASTRIGIN, "Rastrigin"},
-         {BenchFn::ROSENBROCK, "Rosenbrock"}}
+        {{BenchFn::SPHERE, "SPHERE"},
+         {BenchFn::RASTRIGIN, "RASTRIGIN"},
+         {BenchFn::ROSENBROCK, "ROSENBROCK"}}
     );
 }
 

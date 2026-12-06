@@ -215,7 +215,7 @@ CheckOptions:
   readability-identifier-naming.StructIgnoredRegexp: '^(param_type|is_[a-z0-9_]+)$'
   readability-identifier-naming.UnionCase: CamelCase
   readability-identifier-naming.EnumCase: CamelCase
-  # Geneva enum constants are UPPER_CASE: TEXT, XML, BINARY, LOWERISBETTER, etc.
+  # Geneva enum constants are UPPER_CASE: TEXT, XML, BINARY, LOWER_IS_BETTER, etc.
   readability-identifier-naming.EnumConstantCase: UPPER_CASE
   readability-identifier-naming.ScopedEnumConstantCase: UPPER_CASE
   # Geneva 5.B / §4 STL carve-out: GContainerT (and its GValueContainerT /

@@ -154,7 +154,8 @@ void runUnder(
     const std::shared_ptr<OA::GMonitorBase> &monitor,
     std::size_t population = 12,
     std::size_t parents = 4,
-    Gem::Geneva::sortingMode sorting = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL
+    Gem::Geneva::OptimizationAlgorithms::SortingMode sorting =
+        Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE
 ) {
     auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = population;
@@ -298,7 +299,7 @@ TEST_CASE("GFitnessMonitor survives a Pareto run (varying best count)", "[monito
     RecordDirectory const dir("pareto");
     auto const monitor = std::make_shared<Gem::Geneva::GFitnessMonitor>();
     monitor->setNMonitorIndividuals(3);
-    runUnder(monitor, 16, 5, Gem::Geneva::sortingMode::MUPLUSNU_PARETO);
+    runUnder(monitor, 16, 5, Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_PARETO);
 
     const auto rows = linesOf(dir / "best_fitness.csv");
     CHECK(rows.size() > 1);
@@ -567,7 +568,7 @@ TEST_CASE(
     p->settings().max_iterations = 2;
     p->settings().report_interval = 1;
     Sphere3 src;
-    src.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIGMOID;
+    src.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIGMOID;
     p->push_back(src.clone());
     p->setAdaptionConfig(src.testAdaptionConfig());
     p->registerMonitor(raw);
@@ -616,7 +617,7 @@ TEST_CASE("A copy of a monitor's stream holder is empty", "[monitor][oa]") {
     OA::GMonitorStream original;
     REQUIRE_FALSE(original.isOpen());
     original
-        .declare("copied", {{.name = "n", .type = Gem::Common::Record::columnType::UNSIGNED}}, ea);
+        .declare("copied", {{.name = "n", .type = Gem::Common::Record::ColumnType::UNSIGNED}}, ea);
     REQUIRE(original.isOpen());
     OA::GMonitorStream copy(original);
     CHECK_FALSE(copy.isOpen());

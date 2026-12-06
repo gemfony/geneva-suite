@@ -141,7 +141,7 @@ TEST_CASE(
     // compare() ignores the scratch: ind (with scratch) equals bare (without).
     CHECK_NOTHROW(ind->compare(
         *bare,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 
@@ -159,7 +159,7 @@ TEST_CASE(
     "[aux][wire]"
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
     namespace Courtier = Gem::Courtier;
 
     auto const with_scratch = [] {
@@ -174,7 +174,7 @@ TEST_CASE(
     {
         auto const original = with_scratch();
         GTestIndividual3 restored;
-        restored.fromString(original->toString(mode::GEM_BINARY), mode::GEM_BINARY);
+        restored.fromString(original->toString(mode::BINARY), mode::BINARY);
         REQUIRE(restored.scratch().hasAux(KEY)); // scratch survived the checkpoint
         CHECK(restored.scratch().metaRecords<AuxGaussRecord>(KEY)[0].sigma == 1.5f);
     }
@@ -193,7 +193,7 @@ TEST_CASE(
         {
             Courtier::GWireSerializationScope const scope(&send_ctx);
             wire = original->toString(
-                mode::GEM_BINARY
+                mode::BINARY
             ); // first send: carries the layout, omits the scratch
         }
 
@@ -204,7 +204,7 @@ TEST_CASE(
         GTestIndividual3 restored;
         {
             Courtier::GWireSerializationScope const scope(&recv_ctx);
-            restored.fromString(wire, mode::GEM_BINARY);
+            restored.fromString(wire, mode::BINARY);
         }
         CHECK_FALSE(
             restored.scratch().hasAux(KEY)
@@ -285,7 +285,7 @@ void checkSameScratch(
         CHECK(a.personalityRef() != b.personalityRef()); // a copy, not shared
         CHECK_NOTHROW(a.personalityRef()->compare(
             *b.personalityRef(),
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
     }

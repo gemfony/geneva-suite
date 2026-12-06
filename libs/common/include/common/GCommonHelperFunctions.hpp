@@ -189,11 +189,11 @@ GProgramResult runExternalCommand(
  * @param s The serialization mode to describe
  * @return A textual label for the given serialization mode (empty for invalid enumerators)
  */
-constexpr std::string_view serializationModeToString(serializationMode s) noexcept {
+constexpr std::string_view serializationModeToString(SerializationMode s) noexcept {
     switch(s) {
-    case serializationMode::GEM_BINARY:
+    case SerializationMode::BINARY:
         return "GArchive binary mode";
-    case serializationMode::GEM_JSON:
+    case SerializationMode::JSON:
         return "GArchive JSON mode";
     }
     return {}; // unreachable for valid enumerator inputs

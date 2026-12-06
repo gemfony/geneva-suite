@@ -367,19 +367,19 @@ public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
     void log(std::string const &message) const override {
-        this->log(message, logType::LOGGING);
+        this->log(message, LogType::LOGGING);
     }
     void logWithSource(std::string const &message, std::string const &extension) const override {
-        this->logWithSource(message, extension, logType::LOGGING);
+        this->logWithSource(message, extension, LogType::LOGGING);
     }
-    void log(std::string const &message, logType severity) const override {
+    void log(std::string const &message, LogType severity) const override {
         std::ofstream("targets.txt", std::ios_base::app)
             << Gem::Common::enumName(severity) << ": " << message;
     }
     void logWithSource(
         std::string const &message,
         std::string const &extension,
-        logType severity
+        LogType severity
     ) const override {
         std::ofstream("targets.txt", std::ios_base::app)
             << Gem::Common::enumName(severity) << " [" << extension << "]: " << message;

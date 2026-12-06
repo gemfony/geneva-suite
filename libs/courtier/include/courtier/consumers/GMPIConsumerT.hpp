@@ -43,7 +43,7 @@
 // Geneva headers
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/mpi/GMPICalls.hpp"               // the MPI calls of courtier's communicator
@@ -176,7 +176,7 @@ private:
                 Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
             );
         }
-        if(environment->role() != Gem::Courtier::processRole::SUBMITTER) {
+        if(environment->role() != Gem::Courtier::ProcessRole::SUBMITTER) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
                 << "The MPI consumer is built on the submitter only; this process has the role "

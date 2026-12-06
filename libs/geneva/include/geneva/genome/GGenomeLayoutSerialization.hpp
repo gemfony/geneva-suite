@@ -347,8 +347,8 @@ namespace Gem::Geneva::Genome {
  */
 inline std::string layoutToWireBlob(const GGenomeLayout &layout) {
     // The layout tree is archive-generic (gem_archive_serialize overloads above)
-    using enum Gem::Common::serializationMode;
-    return Gem::Common::archiveToString("layout", layout, GEM_BINARY);
+    using enum Gem::Common::SerializationMode;
+    return Gem::Common::archiveToString("layout", layout, BINARY);
 }
 
 /******************************************************************************/
@@ -360,8 +360,8 @@ inline std::string layoutToWireBlob(const GGenomeLayout &layout) {
  */
 inline std::shared_ptr<const GGenomeLayout> layoutFromWireBlob(const std::string &blob) {
     auto layout = std::make_shared<GGenomeLayout>();
-    using enum Gem::Common::serializationMode;
-    Gem::Common::archiveFromString("layout", *layout, blob, GEM_BINARY);
+    using enum Gem::Common::SerializationMode;
+    Gem::Common::archiveFromString("layout", *layout, blob, BINARY);
     return layout;
 }
 

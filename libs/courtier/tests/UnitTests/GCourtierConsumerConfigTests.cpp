@@ -192,7 +192,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     const GWebsocketConsumerConfig beast{};
     CHECK(beast.ip == "localhost");
     CHECK(beast.port == 0);
-    CHECK(beast.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
+    CHECK(beast.serializationMode == Gem::Common::SerializationMode::BINARY);
     CHECK(beast.nThreads == Gem::Courtier::GCONSUMERLISTENERTHREADS);
     CHECK(beast.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
     CHECK_FALSE(beast.verboseControlFrames);
@@ -215,7 +215,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     // and its client fetches the next item while it evaluates one
     const MPIConsumerConfig mpi{};
     CHECK(mpi.nHandlerThreads == 2);
-    CHECK(mpi.serializationMode == Gem::Common::serializationMode::GEM_BINARY);
+    CHECK(mpi.serializationMode == Gem::Common::SerializationMode::BINARY);
     CHECK(mpi.clientPrefetchDepth == 2);
     CHECK(mpi.clientParallelEvaluations == 1);
     CHECK(mpi.clientFirstContactLimit.value == std::chrono::seconds(0));

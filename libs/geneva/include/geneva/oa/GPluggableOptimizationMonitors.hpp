@@ -823,18 +823,18 @@ private:
      */
     // NOLINTNEXTLINE(readability-function-size) -- one plot layout per number of profiled variables
     void declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
-        using Gem::Common::Record::columnType;
+        using Gem::Common::Record::ColumnType;
         using Gem::Common::Record::GColumn;
         using Gem::Dietrich::GPlotSpec;
-        using Gem::Dietrich::plotKind;
+        using Gem::Dietrich::PlotKind;
 
         std::vector<GColumn> columns;
         std::vector<std::string> names;
         for(std::size_t i = 0; i < this->nProfileVars(); ++i) {
             names.push_back(this->variableColumn_(i));
-            columns.push_back({.name = names.back(), .type = columnType::FLOATING});
+            columns.push_back({.name = names.back(), .type = ColumnType::FLOATING});
         }
-        columns.push_back({.name = "fitness", .type = columnType::FLOATING});
+        columns.push_back({.name = "fitness", .type = ColumnType::FLOATING});
 
         Gem::Dietrich::GDataLog layout(canvas_label_, 1, 1);
         layout.setCanvasDimensions(
@@ -848,8 +848,8 @@ private:
         std::shared_ptr<Gem::Common::Record::GSink> plot;
         switch(this->nProfileVars()) {
         case 1: {
-            GPlotSpec spec(plotKind::graph_2d);
-            spec.plot_mode = Gem::Dietrich::graphPlotMode::CURVE;
+            GPlotSpec spec(PlotKind::GRAPH_2D);
+            spec.plot_mode = Gem::Dietrich::GraphPlotMode::CURVE;
             spec.name = "Fitness as a function of a parameter value";
             spec.pad_title = canvas_label_;
             spec.x_label = this->getLabel(fp_prof_var_vec_[0]);
@@ -860,7 +860,7 @@ private:
         } break;
 
         case 2: {
-            GPlotSpec spec(plotKind::graph_3d);
+            GPlotSpec spec(PlotKind::GRAPH_3D);
             spec.name = "Fitness as a function of parameter values";
             spec.pad_title = canvas_label_;
             spec.x_label = this->getLabel(fp_prof_var_vec_[0]);
@@ -879,11 +879,11 @@ private:
                 // landscape sink fills it at the end.
                 GPlotSpec map = spec;
                 map.name = "fitness landscape";
-                map.projection = Gem::Dietrich::surfaceProjection::FLOOR;
+                map.projection = Gem::Dietrich::SurfaceProjection::FLOOR;
                 map.surface = false;
                 map.columns = {"landscape_x", "landscape_y", "landscape_fitness"};
                 auto const map_id = layout.declareSeries(map);
-                GPlotSpec points(plotKind::graph_3d);
+                GPlotSpec points(PlotKind::GRAPH_3D);
                 points.name = "evaluated candidates";
                 points.columns = {names[0], names[1], "fitness"};
                 points.floor_shadow = true;
@@ -895,7 +895,7 @@ private:
         } break;
 
         case 3: {
-            GPlotSpec spec(plotKind::graph_4d);
+            GPlotSpec spec(PlotKind::GRAPH_4D);
             spec.name = "Fitness (color-coded) as a function of parameter values";
             spec.pad_title = canvas_label_;
             spec.x_label = this->getLabel(fp_prof_var_vec_[0]);
@@ -1590,13 +1590,13 @@ private:
      * @param algorithm The algorithm, for the resume of its run
      */
     void declareStream_(OA::GOptimizationAlgorithmBase const &algorithm) {
-        using Gem::Common::Record::columnType;
+        using Gem::Common::Record::ColumnType;
         using Gem::Dietrich::GPlotSpec;
-        using Gem::Dietrich::plotKind;
+        using Gem::Dietrich::PlotKind;
 
         std::vector<Gem::Common::Record::GColumn> columns;
-        columns.push_back({.name = property_, .type = columnType::FLOATING});
-        columns.push_back({.name = "best_fitness", .type = columnType::FLOATING});
+        columns.push_back({.name = property_, .type = ColumnType::FLOATING});
+        columns.push_back({.name = "best_fitness", .type = ColumnType::FLOATING});
 
         Gem::Dietrich::GDataLog layout("Adaptor properties", 1, 2);
         layout.setCanvasDimensions(
@@ -1604,15 +1604,15 @@ private:
             std::get<1>(canvas_dimensions_)
         );
         layout.setAddPrintCommand(add_print_command_);
-        GPlotSpec spec(plotKind::hist_2d);
+        GPlotSpec spec(PlotKind::HIST_2D);
         spec.x_label = "Iteration";
         spec.y_label = std::format("Adaptor-Name: {}, Property: {}", adaptor_name_, property_);
         spec.drawing_args = "BOX";
         spec.columns = {"chain_iteration", property_};
         spec.n_bins_y = 100; // the x axis: one bin per recorded iteration (GPlotSink)
         layout.declareSeries(spec);
-        GPlotSpec fitness_spec(plotKind::graph_2d);
-        fitness_spec.plot_mode = Gem::Dietrich::graphPlotMode::CURVE;
+        GPlotSpec fitness_spec(PlotKind::GRAPH_2D);
+        fitness_spec.plot_mode = Gem::Dietrich::GraphPlotMode::CURVE;
         fitness_spec.x_label = "Iteration";
         fitness_spec.y_label = "Fitness";
         fitness_spec.columns = {"chain_iteration", "best_fitness"};

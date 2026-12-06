@@ -124,14 +124,14 @@
         },
         "format": {
             "comment": [
-                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                "The format of the checkpoint files: BINARY or JSON"
             ],
             "names": [
-                "GEM_BINARY",
-                "GEM_JSON"
+                "BINARY",
+                "JSON"
             ],
-            "default": "GEM_JSON",
-            "value": "GEM_JSON"
+            "default": "JSON",
+            "value": "JSON"
         }
     },
     "quality_threshold": {
@@ -222,16 +222,16 @@
     },
     "update_rule": {
         "comment": [
-            "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical",
-            "(SWARM_UPDATERULE_CLASSIC)",
+            "Specifies whether a linear (LINEAR) or classical",
+            "(CLASSIC)",
             "update rule should be used"
         ],
         "names": [
-            "SWARM_UPDATERULE_LINEAR",
-            "SWARM_UPDATERULE_CLASSIC"
+            "LINEAR",
+            "CLASSIC"
         ],
-        "default": "SWARM_UPDATERULE_CLASSIC",
-        "value": "SWARM_UPDATERULE_CLASSIC"
+        "default": "CLASSIC",
+        "value": "CLASSIC"
     },
     "random_fill_up": {
         "comment": [

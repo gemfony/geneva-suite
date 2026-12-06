@@ -51,7 +51,7 @@ namespace Gem::Common {
  * @param limit The maximum deviation of two floating point values that are similar: the limit a
  * caller passed to compare(), handed on to every comparison made under this token
  */
-GToken::GToken(std::string caller, Gem::Common::expectation e, double limit)
+GToken::GToken(std::string caller, Gem::Common::Expectation e, double limit)
   : caller_(std::move(caller))
   , e_(e)
   , limit_(limit) { /* nothing */
@@ -101,14 +101,14 @@ std::size_t GToken::getTestCounter() const {
  */
 bool GToken::expectationMet() const {
     switch(e_) {
-    case Gem::Common::expectation::FP_SIMILARITY:
-    case Gem::Common::expectation::EQUALITY:
+    case Gem::Common::Expectation::FP_SIMILARITY:
+    case Gem::Common::Expectation::EQUALITY:
         if(test_counter_ == success_counter_) {
             return true;
         }
         break;
 
-    case Gem::Common::expectation::INEQUALITY:
+    case Gem::Common::Expectation::INEQUALITY:
         if(success_counter_ > 0) {
             return true;
         }
@@ -134,7 +134,7 @@ GToken::operator bool() const {
  *
  * @return The expectation (equality, similarity or inequality) this token enforces
  */
-Gem::Common::expectation GToken::getExpectation() const {
+Gem::Common::Expectation GToken::getExpectation() const {
     return e_;
 }
 
@@ -225,7 +225,7 @@ std::string GToken::toString() const {
         // Only the information "everything is equal while inequality was expected"
         // is important. If equality or similarity were expected, every single
         // deviation from equality is of interest.
-        if(Gem::Common::expectation::INEQUALITY != e_) {
+        if(Gem::Common::Expectation::INEQUALITY != e_) {
             for(auto const &error : error_messages_) {
                 result += error;
             }

@@ -184,7 +184,7 @@ start of a run states the value chosen.
 `makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
 and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
-both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(adaptionMode::NEVER)` on the
+both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(AdaptionMode::NEVER)` on the
 configuration) for a group meant to stay fixed.
 
 ## 4. Giving the configuration to the algorithm

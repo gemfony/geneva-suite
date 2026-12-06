@@ -60,7 +60,7 @@ enum class BackendKind {
 
 /** @brief The names of the backends, as a configuration names them */
 constexpr auto gem_enum_names(BackendKind) {
-    return std::to_array<std::pair<BackendKind, std::string_view>>({{BackendKind::CUDA, "cuda"}});
+    return std::to_array<std::pair<BackendKind, std::string_view>>({{BackendKind::CUDA, "CUDA"}});
 }
 
 /******************************************************************************/

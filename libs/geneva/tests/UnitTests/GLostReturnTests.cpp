@@ -92,7 +92,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 constexpr std::size_t POPULATION = 6;
 constexpr std::size_t PARENTS = 2;
 

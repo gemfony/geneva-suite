@@ -71,7 +71,7 @@ int main() {
     double sum3 = NAN;
     double sum4 = NAN;
 
-    auto const gr_ptr = std::make_shared<GRandomT<randomSource::QUEUE>>();
+    auto const gr_ptr = std::make_shared<GRandomT<RandomSource::QUEUE>>();
     std::uniform_real_distribution<double> uniform_real_distribution;
 
     auto const x1_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 1.);

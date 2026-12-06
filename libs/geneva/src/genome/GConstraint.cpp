@@ -88,11 +88,11 @@ void GConstraint::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  */
 double combineConstraints(
     std::span<const std::shared_ptr<GConstraint>> constraints,
-    validityCheckCombinerPolicy policy,
+    ValidityCheckCombinerPolicy policy,
     const GGenome *cp
 ) {
     bool any_invalid = false;
-    double result = policy == validityCheckCombinerPolicy::MULTIPLYINVALID ? 1. : 0.;
+    double result = policy == ValidityCheckCombinerPolicy::MULTIPLY_INVALID ? 1. : 0.;
     for(const auto &constraint : constraints) {
         double level = 0.;
         if(constraint->isValid(cp, level)) {
@@ -105,10 +105,10 @@ double combineConstraints(
             return std::numeric_limits<double>::max();
         }
         switch(policy) {
-        case validityCheckCombinerPolicy::MULTIPLYINVALID:
+        case ValidityCheckCombinerPolicy::MULTIPLY_INVALID:
             result *= level;
             break;
-        case validityCheckCombinerPolicy::ADDINVALID:
+        case ValidityCheckCombinerPolicy::ADD_INVALID:
             result += level;
             break;
         default:

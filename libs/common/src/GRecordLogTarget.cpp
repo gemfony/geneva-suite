@@ -61,17 +61,17 @@ GRecordLogTarget::GRecordLogTarget(
 
 /******************************************************************************/
 /**
- * Records a message logged without a severity, as logType::LOGGING.
+ * Records a message logged without a severity, as LogType::LOGGING.
  *
  * @param message The message
  */
 void GRecordLogTarget::log(std::string const &message) const {
-    this->record_(message, std::string(), logType::LOGGING);
+    this->record_(message, std::string(), LogType::LOGGING);
 }
 
 /******************************************************************************/
 /**
- * Records a message and its source, logged without a severity, as logType::LOGGING.
+ * Records a message and its source, logged without a severity, as LogType::LOGGING.
  *
  * @param message The message
  * @param extension The identifier of its source
@@ -80,7 +80,7 @@ void GRecordLogTarget::logWithSource(
     std::string const &message,
     std::string const &extension
 ) const {
-    this->record_(message, extension, logType::LOGGING);
+    this->record_(message, extension, LogType::LOGGING);
 }
 
 /******************************************************************************/
@@ -90,7 +90,7 @@ void GRecordLogTarget::logWithSource(
  * @param message The message
  * @param severity The kind of message
  */
-void GRecordLogTarget::log(std::string const &message, logType severity) const {
+void GRecordLogTarget::log(std::string const &message, LogType severity) const {
     this->record_(message, std::string(), severity);
 }
 
@@ -105,7 +105,7 @@ void GRecordLogTarget::log(std::string const &message, logType severity) const {
 void GRecordLogTarget::logWithSource(
     std::string const &message,
     std::string const &extension,
-    logType severity
+    LogType severity
 ) const {
     this->record_(message, extension, severity);
 }
@@ -123,7 +123,7 @@ void GRecordLogTarget::logWithSource(
 void GRecordLogTarget::record_(
     std::string const &message,
     std::string const &source,
-    logType severity
+    LogType severity
 ) const {
     std::string reason = "the stream is closed, or its name was refused";
     try {
@@ -131,10 +131,10 @@ void GRecordLogTarget::record_(
             stream_.emplace();
             *stream_ = Record::recorder().stream(
                 stream_name_,
-                {Record::GColumn{.name = "severity", .type = Record::columnType::TEXT},
-                 Record::GColumn{.name = "source", .type = Record::columnType::TEXT},
-                 Record::GColumn{.name = "text", .type = Record::columnType::TEXT}},
-                Record::withTime::wall,
+                {Record::GColumn{.name = "severity", .type = Record::ColumnType::TEXT},
+                 Record::GColumn{.name = "source", .type = Record::ColumnType::TEXT},
+                 Record::GColumn{.name = "text", .type = Record::ColumnType::TEXT}},
+                Record::WithTime::WALL,
                 Record::GStreamOptions{.sinks = sinks_}
             );
         }

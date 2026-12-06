@@ -134,7 +134,7 @@ to_type narrow(from_type value) {
 
     // For enum source/target types fall back to their underlying integer
     // representation so the same range checks apply. Without this, a cast
-    // like `narrow<gColor>(some_int)` would be a plain static_cast<gColor>(...)
+    // like `narrow<Color>(some_int)` would be a plain static_cast<Color>(...)
     // without any bounds check.
     using ToCheck = Detail::enum_or_self_t<to_type>;
     using FromCheck = Detail::enum_or_self_t<from_type>;
@@ -884,7 +884,7 @@ template <class gemfony_common_type>
     requires Gem::Common::gemfony_common_interface<gemfony_common_type>
 bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
     try {
-        x.compare(y, Gem::Common::expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+        x.compare(y, Gem::Common::Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
         return true;
     }
     catch(g_expectation_violation &) {

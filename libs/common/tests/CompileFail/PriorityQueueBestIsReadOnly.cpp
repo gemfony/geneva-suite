@@ -52,7 +52,7 @@ protected:
     }
     void compare_(
         Item const & /* cp */,
-        Gem::Common::expectation const & /* e */,
+        Gem::Common::Expectation const & /* e */,
         double const & /* limit */
     ) const override { /* nothing */
     }

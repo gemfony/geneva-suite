@@ -53,10 +53,10 @@ namespace Gem::Dietrich {
  * dimensions, some code duplication is unavoidable. C++ does not allow to add
  * "just" an additional function to a template specialization, unfortunately.
  *
- * @tparam DIM The plot dimension (e.g. dimensions::Dim2, dimensions::Dim3) this decorator caters for
+ * @tparam DIM The plot dimension (e.g. Dimensions::TWO, Dimensions::THREE) this decorator caters for
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
-template <dimensions DIM, Gem::Common::arithmetic coordinate_type>
+template <Dimensions DIM, Gem::Common::arithmetic coordinate_type>
 class GDecorator { /* nothing */
 };
 
@@ -69,10 +69,10 @@ class GDecorator { /* nothing */
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
 template <Gem::Common::arithmetic coordinate_type>
-class GDecorator<dimensions::Dim2, coordinate_type>
+class GDecorator<Dimensions::TWO, coordinate_type>
   : public Gem::Common::GReflectiveInterfaceBaseT<
-        GDecorator<dimensions::Dim2, coordinate_type>,
-        GCommonInterfaceT<GDecorator<dimensions::Dim2, coordinate_type>>> {
+        GDecorator<Dimensions::TWO, coordinate_type>,
+        GCommonInterfaceT<GDecorator<Dimensions::TWO, coordinate_type>>> {
     ///////////////////////////////////////////////////////////////////////
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceBaseT base reach this class's
     // (empty) localMembers_(); this abstract root is never reconstructed on load.
@@ -94,20 +94,20 @@ class GDecorator<dimensions::Dim2, coordinate_type>
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GDecorator<Dim2, coordinate_type>";
+    static constexpr std::string_view class_name = "GDecorator<TWO, coordinate_type>";
 
     /***************************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
     GDecorator() = default;
-    GDecorator(GDecorator<dimensions::Dim2, coordinate_type> const &cp) = default;
-    GDecorator(GDecorator<dimensions::Dim2, coordinate_type> &&cp) noexcept = default;
+    GDecorator(GDecorator<Dimensions::TWO, coordinate_type> const &cp) = default;
+    GDecorator(GDecorator<Dimensions::TWO, coordinate_type> &&cp) noexcept = default;
     ~GDecorator() override = default;
 
-    GDecorator<dimensions::Dim2, coordinate_type> &
-    operator=(GDecorator<dimensions::Dim2, coordinate_type> const &) = default;
-    GDecorator<dimensions::Dim2, coordinate_type> &
-    operator=(GDecorator<dimensions::Dim2, coordinate_type> &&) noexcept = default;
+    GDecorator<Dimensions::TWO, coordinate_type> &
+    operator=(GDecorator<Dimensions::TWO, coordinate_type> const &) = default;
+    GDecorator<Dimensions::TWO, coordinate_type> &
+    operator=(GDecorator<Dimensions::TWO, coordinate_type> &&) noexcept = default;
 
     /***************************************************************************/
     /**
@@ -161,8 +161,8 @@ template <Gem::Common::arithmetic coordinate_type>
 class GMarker
   : public Gem::Common::GReflectiveInterfaceT<
         GMarker<coordinate_type>,
-        GDecorator<dimensions::Dim2, coordinate_type>
-        // clone_() returns the hierarchy root (GDecorator<Dim2>). A covariant return to the
+        GDecorator<Dimensions::TWO, coordinate_type>
+        // clone_() returns the hierarchy root (GDecorator<TWO>). A covariant return to the
         // CRTP-self would need GMarker complete at the base's clone_ declaration, which it
         // is not; clone_ is private, so the wider return is not observable.
         > {
@@ -187,8 +187,8 @@ public:
 	  */
     GMarker(
         const std::tuple<coordinate_type, coordinate_type> &coordinates,
-        const gMarker &marker,
-        const gColor &color,
+        const Marker &marker,
+        const Color &color,
         const double &size
     )
       : coordinates_(coordinates)
@@ -315,9 +315,9 @@ private:
 
     std::tuple<coordinate_type, coordinate_type> coordinates_; ///< The coordinates of the marker
 
-    gMarker marker_ = gMarker::closedCircle; ///< Denotes the type of markers to be drawn
-    gColor color_ = gColor::black;           ///< The color of the marker
-    double size_ = 0.05;                     ///< The size of the marker
+    Marker marker_ = Marker::CLOSED_CIRCLE; ///< Denotes the type of markers to be drawn
+    Color color_ = Color::BLACK;            ///< The color of the marker
+    double size_ = 0.05;                    ///< The size of the marker
 };
 
 /******************************************************************************/
@@ -329,10 +329,10 @@ private:
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
 template <Gem::Common::arithmetic coordinate_type>
-class GDecorator<dimensions::Dim3, coordinate_type>
+class GDecorator<Dimensions::THREE, coordinate_type>
   : public Gem::Common::GReflectiveInterfaceBaseT<
-        GDecorator<dimensions::Dim3, coordinate_type>,
-        GCommonInterfaceT<GDecorator<dimensions::Dim3, coordinate_type>>> {
+        GDecorator<Dimensions::THREE, coordinate_type>,
+        GCommonInterfaceT<GDecorator<Dimensions::THREE, coordinate_type>>> {
     ///////////////////////////////////////////////////////////////////////
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceBaseT base reach this class's
     // (empty) localMembers_(); this abstract root is never reconstructed on load.
@@ -354,20 +354,20 @@ class GDecorator<dimensions::Dim3, coordinate_type>
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GDecorator<dimensions::Dim3, coordinate_type>";
+    static constexpr std::string_view class_name = "GDecorator<Dimensions::THREE, coordinate_type>";
 
     /***************************************************************************/
     // Defaulted constructors, destructor and assignment operators.
 
     GDecorator() = default;
-    GDecorator(GDecorator<dimensions::Dim3, coordinate_type> const &cp) = default;
-    GDecorator(GDecorator<dimensions::Dim3, coordinate_type> &&cp) noexcept = default;
+    GDecorator(GDecorator<Dimensions::THREE, coordinate_type> const &cp) = default;
+    GDecorator(GDecorator<Dimensions::THREE, coordinate_type> &&cp) noexcept = default;
     ~GDecorator() override = default;
 
-    GDecorator<dimensions::Dim3, coordinate_type> &
-    operator=(GDecorator<dimensions::Dim3, coordinate_type> const &) = default;
-    GDecorator<dimensions::Dim3, coordinate_type> &
-    operator=(GDecorator<dimensions::Dim3, coordinate_type> &&) noexcept = default;
+    GDecorator<Dimensions::THREE, coordinate_type> &
+    operator=(GDecorator<Dimensions::THREE, coordinate_type> const &) = default;
+    GDecorator<Dimensions::THREE, coordinate_type> &
+    operator=(GDecorator<Dimensions::THREE, coordinate_type> &&) noexcept = default;
 
     /***************************************************************************/
     /**
@@ -420,10 +420,10 @@ public:
  * is done in the specializations for different dimensions. Hence some code
  * duplications for the different template specializations cannot be avoided.
  *
- * @tparam DIM The plot dimension (e.g. dimensions::Dim2, dimensions::Dim3) of the held decorators
+ * @tparam DIM The plot dimension (e.g. Dimensions::TWO, Dimensions::THREE) of the held decorators
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
-template <dimensions DIM, Gem::Common::arithmetic coordinate_type>
+template <Dimensions DIM, Gem::Common::arithmetic coordinate_type>
 class GDecoratorContainer { /* nothing */
 };
 
@@ -436,11 +436,11 @@ class GDecoratorContainer { /* nothing */
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
 template <Gem::Common::arithmetic coordinate_type>
-class GDecoratorContainer<dimensions::Dim2, coordinate_type>
+class GDecoratorContainer<Dimensions::TWO, coordinate_type>
   : public Gem::Common::GReflectiveInterfaceBaseT<
-        GDecoratorContainer<dimensions::Dim2, coordinate_type>,
-        GCommonInterfaceT<GDecoratorContainer<dimensions::Dim2, coordinate_type>>>
-  , public GPtrContainerT<GDecorator<dimensions::Dim2, coordinate_type>> {
+        GDecoratorContainer<Dimensions::TWO, coordinate_type>,
+        GCommonInterfaceT<GDecoratorContainer<Dimensions::TWO, coordinate_type>>>
+  , public GPtrContainerT<GDecorator<Dimensions::TWO, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
     // This class multiply-inherits GPtrContainerT for its container BEHAVIOUR, but
     // that base's entire serialized state is its data_cnt_ vector -- tied into
@@ -484,20 +484,20 @@ class GDecoratorContainer<dimensions::Dim2, coordinate_type>
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
     static constexpr std::string_view class_name =
-        "GDecoratorContainer<dimensions::Dim2, coordinate_type>";
+        "GDecoratorContainer<Dimensions::TWO, coordinate_type>";
 
     /***************************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
     GDecoratorContainer() = default;
-    GDecoratorContainer(GDecoratorContainer<dimensions::Dim2, coordinate_type> const &cp) = default;
-    GDecoratorContainer(GDecoratorContainer<dimensions::Dim2, coordinate_type> &&cp) noexcept =
+    GDecoratorContainer(GDecoratorContainer<Dimensions::TWO, coordinate_type> const &cp) = default;
+    GDecoratorContainer(GDecoratorContainer<Dimensions::TWO, coordinate_type> &&cp) noexcept =
         default;
 
-    GDecoratorContainer<dimensions::Dim2, coordinate_type> &
-    operator=(GDecoratorContainer<dimensions::Dim2, coordinate_type> const &) = default;
-    GDecoratorContainer<dimensions::Dim2, coordinate_type> &
-    operator=(GDecoratorContainer<dimensions::Dim2, coordinate_type> &&) noexcept = default;
+    GDecoratorContainer<Dimensions::TWO, coordinate_type> &
+    operator=(GDecoratorContainer<Dimensions::TWO, coordinate_type> const &) = default;
+    GDecoratorContainer<Dimensions::TWO, coordinate_type> &
+    operator=(GDecoratorContainer<Dimensions::TWO, coordinate_type> &&) noexcept = default;
 
     ~GDecoratorContainer() override = default;
 
@@ -571,7 +571,7 @@ template <Gem::Common::arithmetic coordinate_type>
 class GDecoratorContainer_2D
   : public Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer_2D<coordinate_type>,
-        GDecoratorContainer<dimensions::Dim2, coordinate_type>> {
+        GDecoratorContainer<Dimensions::TWO, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's (empty) localMembers_().
@@ -596,7 +596,7 @@ public:
     // Relay to the parent class'es constructors (propagated down through the mixin's inherited ctors).
     using Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer_2D<coordinate_type>,
-        GDecoratorContainer<dimensions::Dim2, coordinate_type>>::GReflectiveInterfaceT;
+        GDecoratorContainer<Dimensions::TWO, coordinate_type>>::GReflectiveInterfaceT;
 
     // load_(), compare_(), name_() and clone_() are generated by the
     // Gem::Common::GReflectiveInterfaceT base from class_name and the empty localMembers_() declaration above.
@@ -613,8 +613,8 @@ public:
                     static_cast<coordinate_type>(1),
                     static_cast<coordinate_type>(2)
                 ),
-                gMarker::closedCircle,
-                gColor::black,
+                Marker::CLOSED_CIRCLE,
+                Color::BLACK,
                 0.1
             )
         );
@@ -633,11 +633,11 @@ public:
  * @tparam coordinate_type The arithmetic type used for plot coordinates
  */
 template <Gem::Common::arithmetic coordinate_type>
-class GDecoratorContainer<dimensions::Dim3, coordinate_type>
+class GDecoratorContainer<Dimensions::THREE, coordinate_type>
   : public Gem::Common::GReflectiveInterfaceBaseT<
-        GDecoratorContainer<dimensions::Dim3, coordinate_type>,
-        GCommonInterfaceT<GDecoratorContainer<dimensions::Dim3, coordinate_type>>>
-  , public GPtrContainerT<GDecorator<dimensions::Dim3, coordinate_type>> {
+        GDecoratorContainer<Dimensions::THREE, coordinate_type>,
+        GCommonInterfaceT<GDecoratorContainer<Dimensions::THREE, coordinate_type>>>
+  , public GPtrContainerT<GDecorator<Dimensions::THREE, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
     // Multiply-inherits GPtrContainerT for container BEHAVIOUR; that base's sole
     // serialized state (data_cnt_) rides in localMembers_, so the quartet folds onto
@@ -678,21 +678,22 @@ class GDecoratorContainer<dimensions::Dim3, coordinate_type>
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_() / compare token. */
     static constexpr std::string_view class_name =
-        "GDecoratorContainer<dimensions::Dim3, coordinate_type>";
+        "GDecoratorContainer<Dimensions::THREE, coordinate_type>";
 
     /***************************************************************************/
     // Defaulted constructors, destructor and assignment operators
 
     GDecoratorContainer() = default;
-    GDecoratorContainer(GDecoratorContainer<dimensions::Dim3, coordinate_type> const &cp) = default;
-    GDecoratorContainer(GDecoratorContainer<dimensions::Dim3, coordinate_type> &&cp) noexcept =
+    GDecoratorContainer(GDecoratorContainer<Dimensions::THREE, coordinate_type> const &cp) =
+        default;
+    GDecoratorContainer(GDecoratorContainer<Dimensions::THREE, coordinate_type> &&cp) noexcept =
         default;
     ~GDecoratorContainer() override = default;
 
-    GDecoratorContainer<dimensions::Dim3, coordinate_type> &
-    operator=(GDecoratorContainer<dimensions::Dim3, coordinate_type> const &) = default;
-    GDecoratorContainer<dimensions::Dim3, coordinate_type> &
-    operator=(GDecoratorContainer<dimensions::Dim3, coordinate_type> &&) noexcept = default;
+    GDecoratorContainer<Dimensions::THREE, coordinate_type> &
+    operator=(GDecoratorContainer<Dimensions::THREE, coordinate_type> const &) = default;
+    GDecoratorContainer<Dimensions::THREE, coordinate_type> &
+    operator=(GDecoratorContainer<Dimensions::THREE, coordinate_type> &&) noexcept = default;
 
     /***************************************************************************/
     /**
@@ -767,7 +768,7 @@ template <Gem::Common::arithmetic coordinate_type>
 class GDecoratorContainer_3D
   : public Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer_3D<coordinate_type>,
-        GDecoratorContainer<dimensions::Dim3, coordinate_type>> {
+        GDecoratorContainer<Dimensions::THREE, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's (empty) localMembers_().
@@ -792,7 +793,7 @@ public:
     // Relay to the parent class'es constructors (propagated down through the mixin's inherited ctors).
     using Gem::Common::GReflectiveInterfaceT<
         GDecoratorContainer_3D<coordinate_type>,
-        GDecoratorContainer<dimensions::Dim3, coordinate_type>>::GReflectiveInterfaceT;
+        GDecoratorContainer<Dimensions::THREE, coordinate_type>>::GReflectiveInterfaceT;
 
     // load_(), compare_(), name_() and clone_() are generated by the
     // Gem::Common::GReflectiveInterfaceT base from class_name and the empty localMembers_() declaration above.

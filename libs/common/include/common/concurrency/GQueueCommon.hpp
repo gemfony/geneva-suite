@@ -52,12 +52,10 @@ namespace Gem::Common::Concurrency {
  *  - Preallocated: a fixed-size, preallocated ring buffer (GPreallocatedMPMCQueueT). No per-item
  *                  allocation and contiguous, cache-friendly storage; bounded only (Cap > 0).
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class QueueBackend {
-    Deque,
-    Preallocated
+    DEQUE,
+    PREALLOCATED
 };
-// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**

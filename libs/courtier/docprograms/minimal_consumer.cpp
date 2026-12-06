@@ -67,7 +67,7 @@ using namespace Gem::Courtier;
 class GSerialDocConsumer final : public GBaseConsumerT<GSimpleContainer> {
 protected:
     void dispatch_(std::span<item_ptr> items) override {
-        using enum processingStatus;
+        using enum ProcessingStatus;
         for(auto &item : items) {
             if(item && item->getProcessingStatus() == DO_PROCESS) {
                 // records PROCESSED, or EXCEPTION_CAUGHT if it throws

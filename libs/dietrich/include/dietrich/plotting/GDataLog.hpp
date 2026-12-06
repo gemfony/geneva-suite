@@ -37,7 +37,7 @@
 #include <tuple>
 #include <vector>
 
-#include "dietrich/plotting/GPlotEmitter.hpp" // plotBackend
+#include "dietrich/plotting/GPlotEmitter.hpp" // PlotBackend
 #include "dietrich/plotting/GPlotSpec.hpp"
 
 namespace Gem::Dietrich {
@@ -133,7 +133,7 @@ public:
      * @brief Realizes the log and writes it to a file through the given backend
      */
     void
-    writeToFile(const std::filesystem::path &path, plotBackend backend = plotBackend::ROOT) const;
+    writeToFile(const std::filesystem::path &path, PlotBackend backend = PlotBackend::ROOT) const;
 
     /**
      * @brief The number of declared series (primaries + overlays)

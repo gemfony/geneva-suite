@@ -69,7 +69,7 @@ TEST_CASE(
     "A handler posted through GThreadPoolAsio runs on a worker of the pool",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::Fixed);
+    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::FIXED);
     std::promise<bool> on_worker;
     std::promise<std::thread::id> where;
     auto on_worker_f = on_worker.get_future();
@@ -87,7 +87,7 @@ TEST_CASE(
     "dispatch() on GThreadPoolAsio does not run the handler inline",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::Fixed);
+    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::FIXED);
     std::promise<std::thread::id> where;
     auto where_f = where.get_future();
     boost::asio::dispatch(pool.get_executor(), [&where] {
@@ -101,7 +101,7 @@ TEST_CASE(
     "A move-only handler compiles and runs on GThreadPoolAsio",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::Fixed);
+    GThreadPoolAsio pool("test:asio", 1, ThreadElasticity::FIXED);
     std::promise<int> seen;
     auto seen_f = seen.get_future();
     boost::asio::post(pool, [value = std::make_unique<int>(7), &seen] { seen.set_value(*value); });
@@ -113,8 +113,8 @@ TEST_CASE(
     "Executors of GThreadPoolAsio compare equal only for the same pool",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio a("test:asio", 1, ThreadElasticity::Fixed);
-    GThreadPoolAsio b("test:asio", 1, ThreadElasticity::Fixed);
+    GThreadPoolAsio a("test:asio", 1, ThreadElasticity::FIXED);
+    GThreadPoolAsio b("test:asio", 1, ThreadElasticity::FIXED);
     CHECK(a.get_executor() == a.get_executor());
     CHECK(a.get_executor() != b.get_executor());
 }
@@ -125,7 +125,7 @@ TEST_CASE(
 ) {
     const unsigned int baseline = threadBudget().reserved();
     {
-        GThreadPoolAsio pool("test:asio", 3, ThreadElasticity::Fixed);
+        GThreadPoolAsio pool("test:asio", 3, ThreadElasticity::FIXED);
         CHECK(threadBudget().reserved() == baseline + 3);
     }
     CHECK(threadBudget().reserved() == baseline);
@@ -139,7 +139,7 @@ TEST_CASE(
 ) {
     constexpr std::size_t N_POSTERS = 4;
     constexpr std::size_t N_PER_POSTER = 500;
-    GThreadPoolAsio pool("test:asio", 4, ThreadElasticity::Fixed);
+    GThreadPoolAsio pool("test:asio", 4, ThreadElasticity::FIXED);
     auto strand = boost::asio::make_strand(pool);
 
     std::atomic<int> inside{0};          // handlers running at this moment
@@ -183,7 +183,7 @@ TEST_CASE(
     "A handler posted to a strand from inside one of its handlers runs after it and not inline",
     "[common][thread-pool-asio]"
 ) {
-    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::Fixed);
+    GThreadPoolAsio pool("test:asio", 2, ThreadElasticity::FIXED);
     auto strand = boost::asio::make_strand(pool);
     std::mutex m;
     std::vector<int> order;
@@ -212,7 +212,7 @@ TEST_CASE(
     "[common][thread-pool-asio]"
 ) {
     constexpr int N_QUEUED = 50;
-    auto pool = std::make_unique<GThreadPoolAsio>("test:asio", 1, ThreadElasticity::Fixed);
+    auto pool = std::make_unique<GThreadPoolAsio>("test:asio", 1, ThreadElasticity::FIXED);
     std::promise<void> release;
     std::promise<void> blocking;
     auto const release_f = release.get_future().share();

@@ -53,11 +53,11 @@ TEST_CASE(
     const unsigned int base = budget.reserved();
 
     {
-        auto const r = budget.reserve("test:a", 4, ThreadElasticity::Elastic);
+        auto const r = budget.reserve("test:a", 4, ThreadElasticity::ELASTIC);
         CHECK(r.granted() == 4);
         CHECK(budget.reserved() == base + 4);
 
-        auto const r2 = budget.reserve("test:b", 3, ThreadElasticity::Fixed);
+        auto const r2 = budget.reserve("test:b", 3, ThreadElasticity::FIXED);
         CHECK(r2.granted() == 3);
         CHECK(budget.reserved() == base + 7);
     }
@@ -70,7 +70,7 @@ TEST_CASE(
     "[common][concurrency][thread-budget]"
 ) {
     auto &budget = threadBudget();
-    auto const r = budget.reserve("test:zero", 0, ThreadElasticity::Elastic);
+    auto const r = budget.reserve("test:zero", 0, ThreadElasticity::ELASTIC);
     CHECK(r.granted() == 1);
 }
 
@@ -81,7 +81,7 @@ TEST_CASE(
     auto &budget = threadBudget();
     const unsigned int base = budget.reserved();
 
-    auto r = budget.reserve("test:move", 5, ThreadElasticity::Elastic);
+    auto r = budget.reserve("test:move", 5, ThreadElasticity::ELASTIC);
     GThreadBudget::Reservation moved = std::move(r);
     CHECK(moved.granted() == 5);
     CHECK(budget.reserved() == base + 5);
@@ -103,7 +103,7 @@ TEST_CASE(
     auto &budget = threadBudget();
 
     // Reserve well past the ceiling; delta-safe because the handle releases at scope exit.
-    auto const r = budget.reserve("test:huge", budget.ceiling() * 3 + 1, ThreadElasticity::Fixed);
+    auto const r = budget.reserve("test:huge", budget.ceiling() * 3 + 1, ThreadElasticity::FIXED);
     CHECK(budget.oversubscribed());
 }
 
@@ -133,8 +133,8 @@ TEST_CASE(
 
     GThreadBudget::Reservation empty;
     CHECK(empty.granted() == 0);
-    auto a = budget.reserve("test:assign-a", 2, ThreadElasticity::Fixed);
-    auto b = budget.reserve("test:assign-b", 3, ThreadElasticity::Elastic);
+    auto a = budget.reserve("test:assign-a", 2, ThreadElasticity::FIXED);
+    auto b = budget.reserve("test:assign-b", 3, ThreadElasticity::ELASTIC);
     CHECK(budget.reserved() == base + 5);
 
     a = std::move(b); // a's 2 threads are returned, b's 3 move over
@@ -161,7 +161,7 @@ TEST_CASE(
     const unsigned int base = budget.reserved();
 
     {
-        GThreadPool const pool("test:pool", 3, ThreadElasticity::Elastic);
+        GThreadPool const pool("test:pool", 3, ThreadElasticity::ELASTIC);
         CHECK(pool.getNThreads() == 3);
         CHECK(budget.reserved() == base + 3);
     }
@@ -182,12 +182,12 @@ TEST_CASE(
     // accounting and advice only, so the grant must still equal the request -- a pool is
     // never started smaller than it asked for.
     auto const filler =
-        budget.reserve("test:filler", budget.ceiling() * 2, ThreadElasticity::Fixed);
+        budget.reserve("test:filler", budget.ceiling() * 2, ThreadElasticity::FIXED);
 
-    auto const elastic = budget.reserve("test:elastic", 5, ThreadElasticity::Elastic);
+    auto const elastic = budget.reserve("test:elastic", 5, ThreadElasticity::ELASTIC);
     CHECK(elastic.granted() == 5);
 
-    auto const fixed = budget.reserve("test:fixed", 7, ThreadElasticity::Fixed);
+    auto const fixed = budget.reserve("test:fixed", 7, ThreadElasticity::FIXED);
     CHECK(fixed.granted() == 7);
 }
 
@@ -224,7 +224,7 @@ TEST_CASE(
             static_cast<double>(budget.ceiling()) * GThreadBudget::OVERSUBSCRIPTION_FACTOR
         );
         auto const r =
-            budget.reserve("test:overflow", excess + budget.ceiling(), ThreadElasticity::Fixed);
+            budget.reserve("test:overflow", excess + budget.ceiling(), ThreadElasticity::FIXED);
 
         bool found = false;
         for(const auto &m : capture->messages) {

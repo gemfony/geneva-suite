@@ -288,7 +288,7 @@ public:
      * @brief Step 6: after the parse, when the role of the process is known
      * @param role The role
      */
-    virtual void configure(processRole role) {
+    virtual void configure(ProcessRole role) {
         (void)role;
     }
 };
@@ -355,7 +355,7 @@ public:
         /** Step 4: registers the program's own options into the launcher's parser */
         std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
         /** Step 7, every process: may end the program by returning an exit code */
-        std::move_only_function<std::optional<int>(processRole)> prepare;
+        std::move_only_function<std::optional<int>(ProcessRole)> prepare;
         /** Step 8, the submitter only: produces the work; its value is the exit code */
         std::move_only_function<int()> produce;
     };
@@ -467,7 +467,7 @@ public:
     }
 
     /** @brief The role of this process, valid once run() has asked for it @return The role */
-    [[nodiscard]] processRole role() const {
+    [[nodiscard]] ProcessRole role() const {
         return role_;
     }
 
@@ -546,7 +546,7 @@ private:
     }; ///< --client_wait_limit
     std::string cl_record_dir_;                 ///< --record_dir
     std::string mnemonic_;                      ///< The chosen consumer
-    processRole role_ = processRole::SUBMITTER; ///< The role of this process
+    ProcessRole role_ = ProcessRole::SUBMITTER; ///< The role of this process
 };
 
 /******************************************************************************/
@@ -671,8 +671,8 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
         .mnemonic = mnemonic_,
         .config = provider->configuration(gpb_, chosen_config)
     };
-    role_ = refresh_ ? processRole::SUBMITTER : provider->role(spec, client_requested);
-    if(not role_at_runtime && (role_ == processRole::SUBMITTER) == client_requested &&
+    role_ = refresh_ ? ProcessRole::SUBMITTER : provider->role(spec, client_requested);
+    if(not role_at_runtime && (role_ == ProcessRole::SUBMITTER) == client_requested &&
        not refresh_) {
         throw refusal_(
             "The consumer \"" + mnemonic_ + "\" states the role " + Gem::Common::enumName(role_) +
@@ -691,11 +691,11 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
 
     // Step 8
     switch(role_) {
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         return 0;
-    case processRole::CLIENT:
+    case ProcessRole::CLIENT:
         return runClient_(*provider, spec);
-    case processRole::SUBMITTER:
+    case ProcessRole::SUBMITTER:
         break;
     }
     const int code = runSubmitter_(*provider, spec, steps);

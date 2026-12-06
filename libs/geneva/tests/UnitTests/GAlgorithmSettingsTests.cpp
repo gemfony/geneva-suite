@@ -77,7 +77,7 @@ using Gem::Common::Testing::scratchPath;
 
 /** Changes one setting of an algorithm's own struct (the base's are changed by the caller) */
 void changeOwn(OA::GEvolutionaryAlgorithmSettings &s) {
-    s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
+    s.sorting_mode = Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
     s.population_size = 17; // a member of GParChild's part
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
@@ -91,7 +91,7 @@ void changeOwn(OA::GAntColonyOptimizationSettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GConjugateGradientDescentSettings &s) {
-    s.gradient_method = OA::gradientMethod::LBFGS;
+    s.gradient_method = OA::GradientMethod::LBFGS;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GGeneralizedSimulatedAnnealingSettings &s) {
@@ -126,7 +126,7 @@ settings_type changed() {
     s.termination_file = "stop.txt";
     s.quality_threshold = 0.5;
     s.max_duration = GHmsDuration{std::chrono::seconds(3605)};
-    s.checkpoint_format = Gem::Common::serializationMode::GEM_BINARY;
+    s.checkpoint_format = Gem::Common::SerializationMode::BINARY;
     changeOwn(s);
     return s;
 }
@@ -163,8 +163,7 @@ TEMPLATE_TEST_CASE(
         TestType algorithm;
         algorithm.setSettings(values);
         for(const auto mode :
-            {Gem::Common::serializationMode::GEM_BINARY,
-             Gem::Common::serializationMode::GEM_JSON}) {
+            {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             TestType restored;
             restored.fromString(algorithm.toString(mode), mode);
             CHECK(restored.settings() == values);
@@ -254,20 +253,22 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             [](auto &s) {
                 s.population_size = 1;
                 s.n_parents = 5;
-                s.sorting_mode = Gem::Geneva::sortingMode::MUCOMMANU_SINGLEEVAL;
+                s.sorting_mode =
+                    Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_COMMA_NU_SINGLE;
             },
             "population size 1 (key population.size) is below 2 * n_parents = 10 (key "
-            "population.n_parents), which sorting_mode MUCOMMANU_SINGLEEVAL needs"
+            "population.n_parents), which sorting_mode MU_COMMA_NU_SINGLE needs"
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},
             [](auto &s) {
                 s.population_size = 5;
                 s.n_parents = 5;
-                s.sorting_mode = Gem::Geneva::sortingMode::MUPLUSNU_SINGLEEVAL;
+                s.sorting_mode =
+                    Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_SINGLE;
             },
             "population size 5 (key population.size) is not above n_parents = 5 (key "
-            "population.n_parents), which sorting_mode MUPLUSNU_SINGLEEVAL needs"
+            "population.n_parents), which sorting_mode MU_PLUS_NU_SINGLE needs"
         );
         refused_size(
             OA::GEvolutionaryAlgorithm{},

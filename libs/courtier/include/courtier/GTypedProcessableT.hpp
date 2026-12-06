@@ -171,7 +171,7 @@ public:
         stored_results_cnt_ = result_cnt;
         stored_error_descriptions_.clear();
         // Mark as processed; a begun processing is over
-        this->assignStatus_(processingStatus::PROCESSED);
+        this->assignStatus_(ProcessingStatus::PROCESSED);
 
         return this->stored_results_cnt_.at(0);
     }

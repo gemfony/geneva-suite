@@ -226,7 +226,7 @@ int main(int argc, char **argv) {
         }
         const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
         const bool session_fails = scenario == "session-fails";
-        if(environment->role() == Gem::Courtier::processRole::SUBMITTER) {
+        if(environment->role() == Gem::Courtier::ProcessRole::SUBMITTER) {
             return submitter(environment, session_fails);
         }
         return client(environment, session_fails);

@@ -163,7 +163,7 @@ TEST_CASE(
 
     // ... and must NOT have been clobbered into PROCESSED by the terminal status assignment
     CHECK(c.has_errors());
-    CHECK(c.getProcessingStatus() == processingStatus::ERROR_FLAGGED);
+    CHECK(c.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
     CHECK_FALSE(c.is_processed());
 
     // An error-flagged item exposes no results
@@ -180,7 +180,7 @@ TEST_CASE(
 
     CHECK_THROWS_AS(c.process(), g_processing_exception);
     CHECK(c.has_errors());
-    CHECK(c.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+    CHECK(c.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 }
 
 /******************************************************************************/
@@ -201,7 +201,7 @@ TEST_CASE(
     bad.registerPostProcessor(std::make_shared<RecordingPostProcessor>(&hit_on_error));
     CHECK_THROWS_AS(bad.process(), g_processing_exception);
     CHECK_FALSE(hit_on_error);
-    CHECK(bad.getProcessingStatus() == processingStatus::ERROR_FLAGGED);
+    CHECK(bad.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
 }
 
 /******************************************************************************/
@@ -226,12 +226,12 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     using Gem::Courtier::Consumers::GPeerClose;
     using Gem::Courtier::Consumers::GPeerEnd;
     using Gem::Courtier::GPU::BackendKind;
-    checkEnumNames<processingStatus>(
-        {{processingStatus::UNPROCESSED, "UNPROCESSED"},
-         {processingStatus::DO_PROCESS, "DO_PROCESS"},
-         {processingStatus::PROCESSED, "PROCESSED"},
-         {processingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
-         {processingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
+    checkEnumNames<ProcessingStatus>(
+        {{ProcessingStatus::UNPROCESSED, "UNPROCESSED"},
+         {ProcessingStatus::DO_PROCESS, "DO_PROCESS"},
+         {ProcessingStatus::PROCESSED, "PROCESSED"},
+         {ProcessingStatus::EXCEPTION_CAUGHT, "EXCEPTION_CAUGHT"},
+         {ProcessingStatus::ERROR_FLAGGED, "ERROR_FLAGGED"}}
     );
     checkEnumNames<GFrameKind>(
         {{GFrameKind::NONE, "NONE"},
@@ -240,13 +240,13 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
          {GFrameKind::RESULT, "RESULT"},
          {GFrameKind::HELLO, "HELLO"}}
     );
-    checkEnumNames<run_state>(
-        {{run_state::INIT, "INIT"}, {run_state::RUN, "RUN"}, {run_state::FINALLY, "FINALLY"}}
+    checkEnumNames<RunState>(
+        {{RunState::INIT, "INIT"}, {RunState::RUN, "RUN"}, {RunState::FINALLY, "FINALLY"}}
     );
-    checkEnumNames<processRole>(
-        {{processRole::SUBMITTER, "SUBMITTER"},
-         {processRole::CLIENT, "CLIENT"},
-         {processRole::BYSTANDER, "BYSTANDER"}}
+    checkEnumNames<ProcessRole>(
+        {{ProcessRole::SUBMITTER, "SUBMITTER"},
+         {ProcessRole::CLIENT, "CLIENT"},
+         {ProcessRole::BYSTANDER, "BYSTANDER"}}
     );
     checkEnumNames<GMPICascadeLayout>(
         {{GMPICascadeLayout::SUBMITTER_AND_GROUPS, "SUBMITTER_AND_GROUPS"},
@@ -263,20 +263,20 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
          {GPeerClose::ERROR, "ERROR"},
          {GPeerClose::RUN_ENDED, "RUN_ENDED"}}
     );
-    checkEnumNames<BackendKind>({{BackendKind::CUDA, "cuda"}});
+    checkEnumNames<BackendKind>({{BackendKind::CUDA, "CUDA"}});
 
     std::ostringstream status;
-    status << processingStatus::EXCEPTION_CAUGHT;
-    CHECK(status.str() == "processingStatus::EXCEPTION_CAUGHT");
+    status << ProcessingStatus::EXCEPTION_CAUGHT;
+    CHECK(status.str() == "ProcessingStatus::EXCEPTION_CAUGHT");
     // A status is read as its number; a number that is no status fails the stream (guards against
     // a number outside the table becoming a status that does not exist)
     std::istringstream known("2");
-    auto read = processingStatus::UNPROCESSED;
+    auto read = ProcessingStatus::UNPROCESSED;
     CHECK(static_cast<bool>(known >> read));
-    CHECK(read == processingStatus::PROCESSED);
+    CHECK(read == ProcessingStatus::PROCESSED);
     std::istringstream unknown("9");
     CHECK_FALSE(static_cast<bool>(unknown >> read));
-    CHECK(read == processingStatus::PROCESSED);
+    CHECK(read == ProcessingStatus::PROCESSED);
     const StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
     CHECK(c.getProcessingStatusAsStr() == "DO_PROCESS");
 }
@@ -295,11 +295,11 @@ TEST_CASE("The GPU consumer's configuration names its backend", "[courtier][gpu]
         config = Gem::Common::readSettings(file.string(), config);
         return config.backendKind();
     };
-    CHECK(read("cuda") == BackendKind::CUDA);
+    CHECK(read("CUDA") == BackendKind::CUDA);
     CHECK_THROWS_WITH(
         read("cpu"),
         Catch::Matchers::ContainsSubstring(
-            R"("backend" has the name "cpu", which is not one of the names cuda)"
+            R"("backend" has the name "cpu", which is not one of the names CUDA)"
         )
     );
     std::filesystem::remove(file);

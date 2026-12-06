@@ -44,22 +44,20 @@ namespace Gem::Courtier {
  * that stayed MISSING (never returned) beyond the resubmission budget / was reclassified as a
  * hidden FAILED.
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-submission-policy#1]
-enum class on_unresolved : Gem::Common::ENUMBASETYPE {
+enum class OnUnresolved : Gem::Common::ENUMBASETYPE {
     /**
      * Cannot continue -- terminate the program (a submitter that needs
      * every value)
      */
-    fatal = 0,
+    FATAL = 0,
     /**
      * Refill the slot with a clone of a successfully evaluated item
      * (a tolerant submitter)
      */
-    clone = 1
+    CLONE = 1
 };
 //! [courtier-submission-policy#1]
-// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**
@@ -76,10 +74,10 @@ enum class on_unresolved : Gem::Common::ENUMBASETYPE {
  * *poison* item that crashes the client; once its resubmission budget is exhausted it becomes
  * unresolved rather than being resubmitted forever (see GBaseConsumerT::processBatch).
  *
- * The work item itself tells the submitter what happened: a slot refilled under on_unresolved::clone
+ * The work item itself tells the submitter what happened: a slot refilled under OnUnresolved::CLONE
  * holds an item marked as a substitute (GProcessable::isSubstitute()). An item the submitter marks as
  * not substitutable (GProcessable::setSubstitutable(false)) is never refilled; whatever the policy, it
- * follows the rule of on_unresolved::fatal within the budgets below.
+ * follows the rule of OnUnresolved::FATAL within the budgets below.
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
@@ -87,7 +85,7 @@ struct GSubmissionPolicy {
      * @brief What to do with a slot that cannot be successfully
      * evaluated
      */
-    on_unresolved unresolved_action = on_unresolved::fatal;
+    OnUnresolved unresolved_action = OnUnresolved::FATAL;
 
     /**
      * @brief Maximum number of times a MISSING item is resubmitted before
@@ -122,7 +120,7 @@ struct GSubmissionPolicy {
     static GSubmissionPolicy
     full_success_or_fatal(std::size_t max_resub = 5, std::size_t max_failed_retries = 0) {
         GSubmissionPolicy p;
-        p.unresolved_action = on_unresolved::fatal;
+        p.unresolved_action = OnUnresolved::FATAL;
         p.max_resubmissions = max_resub;
         p.max_failed_retries = max_failed_retries;
         p.fatal_on_none_returned = true;
@@ -149,7 +147,7 @@ struct GSubmissionPolicy {
      */
     static GSubmissionPolicy clone_on_partial_return(std::size_t max_resub = 0) {
         GSubmissionPolicy p;
-        p.unresolved_action = on_unresolved::clone;
+        p.unresolved_action = OnUnresolved::CLONE;
         p.max_resubmissions = max_resub;
         p.max_failed_retries = 0;
         p.fatal_on_none_returned = true; // even a tolerant submitter cannot continue from nothing
@@ -163,7 +161,7 @@ struct GSubmissionPolicy {
      */
     static GSubmissionPolicy fail_on_no_return() {
         GSubmissionPolicy p;
-        p.unresolved_action = on_unresolved::fatal;
+        p.unresolved_action = OnUnresolved::FATAL;
         p.max_resubmissions = 0;
         p.max_failed_retries = 0;
         p.fatal_on_none_returned = true;

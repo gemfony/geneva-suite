@@ -64,7 +64,7 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     double c_velocity = DEFAULTCVELOCITY;         ///< The factor of the velocities
     /// The fraction of a value range used for the initialization of the velocity, in ]0, 1]
     double velocity_range_percentage = DEFAULTVELOCITYRANGEPERCENTAGE;
-    updateRule update_rule = DEFAULTUPDATERULE; ///< How the parameters are updated
+    UpdateRule update_rule = DEFAULTUPDATERULE; ///< How the parameters are updated
     /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
     bool random_fill_up = true;
     /// The number of stalls as of which the swarm repels instead of attracting (0: never)
@@ -122,8 +122,8 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "update_rule",
                     &S::update_rule,
-                    "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical\n"
-                    "(SWARM_UPDATERULE_CLASSIC)\n"
+                    "Specifies whether a linear (LINEAR) or classical\n"
+                    "(CLASSIC)\n"
                     "update rule should be used"
                 ),
                 setting(
@@ -353,9 +353,9 @@ protected:
     /** @brief findBests() phase 1: (re)computes every individual's personal best. */
     void updateAllPersonalBests();
     /** @brief findBests() phase 2: sorts each neighborhood by fitness and refreshes its neighborhood best. */
-    void sortNeighborhoodsAndUpdateBests(maxMode mode);
+    void sortNeighborhoodsAndUpdateBests(MaxMode mode);
     /** @brief findBests() phase 3: picks the best neighborhood best and updates the global best. */
-    void updateGlobalBest(maxMode mode);
+    void updateGlobalBest(MaxMode mode);
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 

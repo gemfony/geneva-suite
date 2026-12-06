@@ -63,7 +63,7 @@
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 using namespace Gem::Geneva;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 
 namespace {
 
@@ -100,7 +100,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     int result = 0;
     std::chrono::steady_clock::time_point end_of_optimization{};
     std::chrono::steady_clock::duration took{};
-    processRole role = processRole::SUBMITTER;
+    ProcessRole role = ProcessRole::SUBMITTER;
     {
         GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
@@ -121,7 +121,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
         }
     }
 
-    if((role == processRole::SUBMITTER) != (world_rank == 0)) {
+    if((role == ProcessRole::SUBMITTER) != (world_rank == 0)) {
         std::println("FAIL: rank {} has the role {}", world_rank, Gem::Common::enumName(role));
         return 1;
     }
@@ -166,12 +166,12 @@ int runTest(int argc, char **argv) {
         const auto environment =
             Gem::Courtier::mpiEnvironmentOn([base] -> MPI_Comm { return base; });
 
-        constexpr std::array<processRole, 3> EXPECTED{
-            processRole::SUBMITTER,
-            processRole::CLIENT,
-            processRole::BYSTANDER
+        constexpr std::array<ProcessRole, 3> EXPECTED{
+            ProcessRole::SUBMITTER,
+            ProcessRole::CLIENT,
+            ProcessRole::BYSTANDER
         };
-        const processRole role =
+        const ProcessRole role =
             Gem::Courtier::consumerProvider<Genome::GGenome>("mpi", consumerModules())
                 ->role(Gem::Courtier::ConsumerSpec{.mnemonic = "mpi"}, false);
         if(world_rank > 2 || role != EXPECTED.at(static_cast<std::size_t>(world_rank))) {

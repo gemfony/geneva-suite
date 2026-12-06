@@ -75,7 +75,7 @@ public:
       : pool_(
             "consumer:stc",
             config.nThreads,
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         ) {
         instances_constructed().fetch_add(1, std::memory_order_relaxed);
     }
@@ -116,7 +116,7 @@ protected:
         // evaluated (null/already-resolved slots are no-ops); an item that throws records its own failure
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
         pool_.blocking_for_each(items, [](item_ptr &it) {
-            if(it && it->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
+            if(it && it->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 try {
                     it->process();
                 }

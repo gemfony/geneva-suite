@@ -62,7 +62,7 @@ namespace Consumers = Gem::Courtier::Consumers;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(

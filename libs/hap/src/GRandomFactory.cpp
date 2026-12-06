@@ -462,7 +462,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
     producer_budget_ = Gem::Common::Concurrency::threadBudget().reserve(
         "hap:producers",
         n_running,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     );
 }
 

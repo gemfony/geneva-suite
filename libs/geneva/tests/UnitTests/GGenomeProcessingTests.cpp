@@ -221,7 +221,7 @@ TEST_CASE("GGenome: a fresh flat individual evaluates and reaches PROCESSED", "[
     // sum of squares of three 1.0 values == 3.0
     CHECK(first.rawFitness() == Approx(3.0));
     CHECK(ind.rawFitness(0) == Approx(3.0));
-    CHECK(ind.transformedFitness(0) == Approx(3.0)); // USESIMPLEEVALUATION: transformed == raw
+    CHECK(ind.transformedFitness(0) == Approx(3.0)); // SIMPLE: transformed == raw
 }
 
 /******************************************************************************/
@@ -292,7 +292,7 @@ TEST_CASE("GGenome: an external evaluation result is accepted verbatim", "[candi
 
     CHECK(ind.is_processed());
     CHECK(ind.rawFitness(0) == Approx(injected));
-    CHECK(ind.transformedFitness(0) == Approx(injected)); // USESIMPLEEVALUATION
+    CHECK(ind.transformedFitness(0) == Approx(injected)); // SIMPLE
 }
 
 /******************************************************************************/
@@ -302,12 +302,12 @@ TEST_CASE(
     "BINARY/JSON",
     "[candidate][serialize]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
 
     NewSphere ind(5, 2, 3);
     ind.process(); // give it results to carry across the wire
 
-    const auto check_format = [&](serializationMode mode) {
+    const auto check_format = [&](SerializationMode mode) {
         NewSphere restored;
         restored.fromString(ind.toString(mode), mode);
         // Structure preserved
@@ -327,8 +327,8 @@ TEST_CASE(
         }
     };
 
-    check_format(serializationMode::GEM_BINARY);
-    check_format(serializationMode::GEM_JSON);
+    check_format(SerializationMode::BINARY);
+    check_format(SerializationMode::JSON);
 }
 
 /******************************************************************************/
@@ -517,7 +517,7 @@ TEST_CASE(
     "GGenome: an error flagged inside evaluate() survives as ERROR_FLAGGED",
     "[candidate][status]"
 ) {
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
 
     Gem::Tests::ErrorFlaggingSphere ind;
     REQUIRE(ind.is_due_for_processing());
@@ -527,7 +527,7 @@ TEST_CASE(
 
     // ... and must NOT be clobbered into PROCESSED by the terminal status assignment
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == processingStatus::ERROR_FLAGGED);
+    CHECK(ind.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
     CHECK_FALSE(ind.is_processed());
 }
 
@@ -590,10 +590,10 @@ TEST_CASE(
     // NaN (infinity divided by infinity), which no sort by fitness can order.
     double const inf = std::numeric_limits<double>::infinity();
     for(auto const policy :
-        {evaluationPolicy::USESIMPLEEVALUATION,
-         evaluationPolicy::USEWORSTCASEFORINVALID,
-         evaluationPolicy::USESIGMOID}) {
-        for(auto const m : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
+        {EvaluationPolicy::SIMPLE,
+         EvaluationPolicy::WORST_CASE_FOR_INVALID,
+         EvaluationPolicy::SIGMOID}) {
+        for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
             for(double const raw : {inf, -inf}) {
                 NewSphere ind(2, 0, 0);
                 ind.settings().eval_policy = policy;
@@ -602,7 +602,7 @@ TEST_CASE(
                     return std::vector<double>{raw};
                 }));
                 CHECK(ind.rawFitness(0) == raw);
-                double const expected = (policy == evaluationPolicy::USESIGMOID)
+                double const expected = (policy == EvaluationPolicy::SIGMOID)
                                           ? std::copysign(ind.settings().barrier, raw)
                                           : raw;
                 CHECK(ind.transformedFitness(0) == expected);
@@ -737,7 +737,7 @@ TEST_CASE(
     "[candidate][evaluation]"
 ) {
     using Gem::Courtier::g_processing_exception;
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
     using Gem::Tests::CountingSphere;
     using Gem::Tests::supplied_evaluation_log;
 
@@ -745,7 +745,7 @@ TEST_CASE(
     std::size_t evaluation_calls = 0;
 
     CountingSphere ind;
-    ind.set_processing_status(processingStatus::DO_PROCESS);
+    ind.set_processing_status(ProcessingStatus::DO_PROCESS);
     REQUIRE(ind.is_due_for_processing());
 
     SECTION("the evaluation is used") {
@@ -753,7 +753,7 @@ TEST_CASE(
             ++evaluation_calls;
             return std::vector<double>{42.};
         });
-        CHECK(ind.getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(ind.getProcessingStatus() == ProcessingStatus::PROCESSED);
         CHECK(ind.rawFitness(0) == 42.);
         CHECK(evaluation_calls == 1);
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
@@ -774,7 +774,7 @@ TEST_CASE(
     SECTION("the feasibility gate") {
         // All parameters are 1.0: the norm sqrt(3) lies outside a sphere of diameter 0.5.
         ind.addConstraint(Gem::Geneva::Individuals::GSphereConstraint(0.5));
-        ind.settings().eval_policy = evaluationPolicy::USEWORSTCASEFORINVALID;
+        ind.settings().eval_policy = EvaluationPolicy::WORST_CASE_FOR_INVALID;
         CHECK_NOTHROW(ind.process([&evaluation_calls](const GGenome &) {
             ++evaluation_calls;
             return std::vector<double>{1.};
@@ -798,7 +798,7 @@ TEST_CASE(
             }),
             g_processing_exception
         );
-        CHECK(ind.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
         CHECK(ind.getStoredErrorDescriptions().contains("injected"));
     }
 
@@ -807,16 +807,16 @@ TEST_CASE(
             ind.process([](const GGenome &) { return std::vector<double>{1., 2.}; }),
             g_processing_exception
         );
-        CHECK(ind.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     }
 
     SECTION("an empty evaluation") {
         CHECK_THROWS_AS(ind.process(GGenome::evaluation_function{}), Gem::Common::GException);
-        CHECK(ind.getProcessingStatus() == processingStatus::DO_PROCESS);
+        CHECK(ind.getProcessingStatus() == ProcessingStatus::DO_PROCESS);
     }
 
     SECTION("an item that is not due") {
-        ind.set_processing_status(processingStatus::UNPROCESSED);
+        ind.set_processing_status(ProcessingStatus::UNPROCESSED);
         CHECK_THROWS(ind.process([&evaluation_calls](const GGenome &) {
             ++evaluation_calls;
             return std::vector<double>{1.};
@@ -1017,14 +1017,14 @@ public:
       : text_(std::move(text)) {
     }
     void log(std::string const &message) const override {
-        this->log(message, Gem::Common::logType::LOGGING);
+        this->log(message, Gem::Common::LogType::LOGGING);
     }
     void
     logWithSource(std::string const &message, std::string const & /*extension*/) const override {
-        this->log(message, Gem::Common::logType::LOGGING);
+        this->log(message, Gem::Common::LogType::LOGGING);
     }
-    void log(std::string const &message, Gem::Common::logType severity) const override {
-        if(severity == Gem::Common::logType::ERROR_REPORT && message.contains(text_)) {
+    void log(std::string const &message, Gem::Common::LogType severity) const override {
+        if(severity == Gem::Common::LogType::ERROR_REPORT && message.contains(text_)) {
             ++count;
         }
     }
@@ -1041,7 +1041,7 @@ TEST_CASE(
     "GGenome: the GPU path keeps the processing contract of the CPU path",
     "[candidate][gpu]"
 ) {
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
     using Gem::Tests::CountingSphere;
     using Gem::Tests::supplied_evaluation_log;
 
@@ -1076,7 +1076,7 @@ TEST_CASE(
             std::vector<std::string>{"pre", "pre", "pre", "device", "post", "post", "post"}
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
+            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
             CHECK(item->rawFitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
             CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // covers the device evaluation
         }
@@ -1091,7 +1091,7 @@ TEST_CASE(
         }
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
+            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
             CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02);
             CHECK(std::get<1>(item->getProcessingTimes()) < 0.15);
             CHECK(std::get<2>(item->getProcessingTimes()) >= 0.2);
@@ -1102,7 +1102,7 @@ TEST_CASE(
     SECTION("a pre-processor that changes the dimension is refused before the buffer is written") {
         batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
         for(auto &item : batch) {
-            item->set_processing_status(processingStatus::DO_PROCESS);
+            item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
         const GBaseGPUMarshallerT<double> marshaller;
         std::vector<double> params;
@@ -1117,7 +1117,7 @@ TEST_CASE(
             item->registerPreProcessor(
                 std::make_shared<Gem::Tests::ParameterSettingPreProcessor>()
             );
-            item->set_processing_status(processingStatus::DO_PROCESS);
+            item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
         const Gem::Tests::ProcessWritingMarshaller marshaller;
         std::vector<double> params;
@@ -1129,7 +1129,7 @@ TEST_CASE(
         CHECK(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre"}
         ); // not run a second time
-        CHECK(batch[0]->getProcessingStatus() == processingStatus::DO_PROCESS);
+        CHECK(batch[0]->getProcessingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_NOTHROW(batch[0]->completeProcessing({individual_processing_result(12.)}));
     }
 
@@ -1149,12 +1149,12 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("device failed")
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == processingStatus::DO_PROCESS); // begun, not done
+            CHECK(item->getProcessingStatus() == ProcessingStatus::DO_PROCESS); // begun, not done
         }
 
         // Un-submitted and submitted again, an item is not begun any more
-        batch[0]->set_processing_status(processingStatus::UNPROCESSED);
-        batch[0]->set_processing_status(processingStatus::DO_PROCESS);
+        batch[0]->set_processing_status(ProcessingStatus::UNPROCESSED);
+        batch[0]->set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(
             batch[0]->completeProcessing({individual_processing_result(3.)}),
             Gem::Common::GException
@@ -1167,7 +1167,7 @@ TEST_CASE(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre", "device"}
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
+            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
         }
     }
 #endif /* GEM_BUILD_WITH_GPU_CONSUMER */
@@ -1178,7 +1178,7 @@ TEST_CASE(
         batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::ThrowingProcessor>());
         batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::ThrowingProcessor>());
         for(auto &item : batch) {
-            item->set_processing_status(processingStatus::DO_PROCESS);
+            item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
         const GBaseGPUMarshallerT<double> marshaller;
         std::vector<double> params;
@@ -1191,49 +1191,49 @@ TEST_CASE(
         GEM_LOGGER.resetLogTargets();
         CHECK(reports->count == 2);
 
-        CHECK(batch[0]->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        CHECK(batch[0]->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
         CHECK(batch[0]->getStoredErrorDescriptions().contains("processor failed"));
-        CHECK(batch[1]->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        CHECK(batch[1]->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
         CHECK(batch[1]->getStoredErrorDescriptions().contains("processor failed"));
-        CHECK(batch[2]->getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(batch[2]->getProcessingStatus() == ProcessingStatus::PROCESSED);
         CHECK(batch[2]->rawFitness(0) == 3.);
     }
 
     SECTION("a completion needs a beginning and results") {
         GGenome &item = *batch[0];
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         const std::vector<individual_processing_result> res{individual_processing_result(3.)};
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_THROWS_AS(item.completeProcessing({}), Gem::Common::GException);
-        CHECK(item.getProcessingStatus() == processingStatus::DO_PROCESS);
+        CHECK(item.getProcessingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_NOTHROW(item.completeProcessing(res));
-        CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(item.getProcessingStatus() == ProcessingStatus::PROCESSED);
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException); // not twice
 
         // A begun item that is un-submitted and submitted again must be begun again
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         item.beginProcessing();
-        item.set_processing_status(processingStatus::UNPROCESSED);
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::UNPROCESSED);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
 
         // So does a submission of a begun item that is due already (DO_PROCESS to DO_PROCESS)
         item.beginProcessing();
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
 
         // A clone of a begun item is not begun
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         item.beginProcessing();
         auto copy = item.clone();
-        CHECK(copy->getProcessingStatus() == processingStatus::DO_PROCESS);
+        CHECK(copy->getProcessingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(copy->completeProcessing(res), Gem::Common::GException);
         CHECK_NOTHROW(item.completeProcessing(res));
 
         // Results adopted with markAsProcessedWith() end a begun processing: the item is refused
         // for its status, not as begun, and a new submission must be begun again
-        item.set_processing_status(processingStatus::DO_PROCESS);
+        item.set_processing_status(ProcessingStatus::DO_PROCESS);
         item.beginProcessing();
         item.markAsProcessedWith(res);
         CHECK_THROWS_WITH(
@@ -1250,7 +1250,7 @@ TEST_CASE(
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_NOTHROW(item.completeProcessing(res));
-        CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(item.getProcessingStatus() == ProcessingStatus::PROCESSED);
     }
 }
 
@@ -1320,7 +1320,7 @@ inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std
     for(std::size_t i = 0; i < n_items; ++i) {
         auto item = std::make_unique<MixedGenome>(n);
         item->randomInit(ActivityMode::ALL);
-        item->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+        item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
     }
     return batch;
@@ -1413,12 +1413,12 @@ TEST_CASE(
 ) {
     // The processing of an item that is no longer due must not go on to PROCESSED; like any other
     // failing step, it is recorded on the item.
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
     Gem::Tests::CountingSphere item;
     item.registerPreProcessor(std::make_shared<Gem::Tests::UnsubmittingPreProcessor>());
-    item.set_processing_status(processingStatus::DO_PROCESS);
+    item.set_processing_status(ProcessingStatus::DO_PROCESS);
     CHECK_THROWS_AS(item.process(), Gem::Courtier::g_processing_exception);
-    CHECK(item.getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+    CHECK(item.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     CHECK(item.getStoredErrorDescriptions().contains("changed the processing status"));
 }
 

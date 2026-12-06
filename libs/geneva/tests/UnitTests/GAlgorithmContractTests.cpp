@@ -69,8 +69,8 @@ public:
     using genome_only = void;
     static constexpr std::string_view class_name = "ContractBowl";
 
-    explicit ContractBowl(Gem::Geneva::maxMode mode = Gem::Geneva::maxMode::MINIMIZE)
-      : sign_(mode == Gem::Geneva::maxMode::MAXIMIZE ? -1. : 1.) {
+    explicit ContractBowl(Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE)
+      : sign_(mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.) {
         Genome::GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
@@ -99,7 +99,7 @@ struct ContractResult {
  * settings file (written with the defaults into a directory of the test's own), the iterations
  * capped for a short run, no adaption configuration.
  */
-ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode mode) {
+ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode mode) {
     namespace Fs = std::filesystem;
     const Fs::path settings =
         Gem::Common::Testing::processScratchPath("geneva-algorithm-contract") /
@@ -127,15 +127,15 @@ TEST_CASE(
     "every registered algorithm started by mnemonic minimizes and maximizes the bowl",
     "[contract]"
 ) {
-    using Gem::Geneva::maxMode;
+    using Gem::Geneva::MaxMode;
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
     REQUIRE(providers.size() >= 10);
 
     for(auto const &provider : providers) {
         std::string const mnemonic = provider->getMnemonic();
-        for(maxMode const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
-            CAPTURE(mnemonic, mode == maxMode::MAXIMIZE);
-            double const sign = mode == maxMode::MAXIMIZE ? -1. : 1.;
+        for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
+            CAPTURE(mnemonic, mode == MaxMode::MAXIMIZE);
+            double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;
 
             bool near_optimum = false;
             for(std::size_t attempt = 0; attempt < 3 and not near_optimum; ++attempt) {

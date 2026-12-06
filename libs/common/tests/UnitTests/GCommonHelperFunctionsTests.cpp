@@ -108,10 +108,8 @@ TEST_CASE(
     "serializationModeToString: maps known modes to their labels",
     "[common][helper-nonT][serialization-mode]"
 ) {
-    static_assert(
-        serializationModeToString(serializationMode::GEM_BINARY) == "GArchive binary mode"
-    );
-    static_assert(serializationModeToString(serializationMode::GEM_JSON) == "GArchive JSON mode");
+    static_assert(serializationModeToString(SerializationMode::BINARY) == "GArchive binary mode");
+    static_assert(serializationModeToString(SerializationMode::JSON) == "GArchive JSON mode");
     SUCCEED();
 }
 

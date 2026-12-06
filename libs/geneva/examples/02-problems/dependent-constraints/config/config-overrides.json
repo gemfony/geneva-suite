@@ -1,5 +1,5 @@
 {
     "GFunctionIndividual.json": {
-        "eval_policy": "USESIGMOID"
+        "eval_policy": "SIGMOID"
     }
 }

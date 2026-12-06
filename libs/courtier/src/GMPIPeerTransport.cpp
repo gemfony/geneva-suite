@@ -634,7 +634,7 @@ void GMPIListener::startPoll_() {
     budget_ = Gem::Common::Concurrency::threadBudget().reserve(
         options_.name + ":poll",
         1,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     );
     thread_.create_thread([this] { poll_context_.run(); });
     running_.store(true);

@@ -318,7 +318,7 @@ protected:
     /** @brief Searches for compliance with expectations with respect to another object of the same type */
     void compare_(
         const OA::GMonitorBase &cp,
-        const Gem::Common::expectation &e,
+        const Gem::Common::Expectation &e,
         const double &limit
     ) const final {
         using namespace Gem::Common;

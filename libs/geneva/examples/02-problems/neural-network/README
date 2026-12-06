@@ -23,7 +23,7 @@ example is built, by running the freshly built binary once per distribution, e.g
 
 GNeuralNetwork --training_data_file ./DataSets/hyper_sphere.dat --training_data_type 2 --n_data_sets 2000
 
-(HYPERCUBE=1, HYPERSPHERE=2, AXISCENTRIC=3, SINUS=4). Each run writes the training set and
+(HYPERCUBE=1, HYPERSPHERE=2, AXIS_CENTRIC=3, SINUS=4). Each run writes the training set and
 its ROOT visualization macro. Regenerate a set with a different size or architecture at any
 time by issuing that command yourself.
 

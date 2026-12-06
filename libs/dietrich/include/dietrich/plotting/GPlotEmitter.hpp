@@ -48,8 +48,7 @@ class GPlotDesigner; // forward declaration
  * both covering graph plotters and histograms; DATA exports the raw series data (CSV text
  * or a numpy .npz archive) rather than a rendered plot. See the per-enumerator notes below.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class plotBackend {
+enum class PlotBackend {
     ROOT,       ///< Emit a ROOT macro (the default; every plot kind)
     GNUPLOT,    ///< Emit a gnuplot script (graph plotters only)
     MATPLOTLIB, ///< Emit a Python/matplotlib script (graph plotters and histograms)
@@ -58,13 +57,13 @@ enum class plotBackend {
 };
 
 /** @brief The names of the backends */
-constexpr auto gem_enum_names(plotBackend) {
-    return std::to_array<std::pair<plotBackend, std::string_view>>(
-        {{plotBackend::ROOT, "root"},
-         {plotBackend::GNUPLOT, "gnuplot"},
-         {plotBackend::MATPLOTLIB, "matplotlib"},
-         {plotBackend::OCTAVE, "octave"},
-         {plotBackend::DATA, "data"}}
+constexpr auto gem_enum_names(PlotBackend) {
+    return std::to_array<std::pair<PlotBackend, std::string_view>>(
+        {{PlotBackend::ROOT, "ROOT"},
+         {PlotBackend::GNUPLOT, "GNUPLOT"},
+         {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
+         {PlotBackend::OCTAVE, "OCTAVE"},
+         {PlotBackend::DATA, "DATA"}}
     );
 }
 
@@ -74,8 +73,7 @@ constexpr auto gem_enum_names(plotBackend) {
  * single, human-inspectable text file; NPZ is a single binary numpy `.npz` archive
  * that numpy.load() reads back as a dict of named float64 arrays (the "binary CSV").
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class dataFormat {
+enum class DataFormat {
     CSV, ///< One human-inspectable text file, one section per plotter (file extension ".csv")
     NPZ  ///< One binary numpy .npz archive of named float64 arrays (file extension ".npz")
 };
@@ -238,7 +236,7 @@ public:
     /**
      * @brief Constructs the emitter in the requested export format
      */
-    explicit GDataEmitter(dataFormat format);
+    explicit GDataEmitter(DataFormat format);
 
     /**
      * @brief Emits the raw series data for a populated designer
@@ -253,10 +251,10 @@ public:
     /**
      * @brief The export format this emitter was constructed with
      */
-    [[nodiscard]] dataFormat getDataFormat() const;
+    [[nodiscard]] DataFormat getDataFormat() const;
 
 private:
-    dataFormat format_ = dataFormat::CSV; ///< The selected on-disk export format
+    DataFormat format_ = DataFormat::CSV; ///< The selected on-disk export format
 };
 
 /******************************************************************************/
@@ -265,7 +263,7 @@ private:
  * what tells a writer the extension of the backend's files (IPlotEmitter::fileExtension()); the
  * DATA backend in its default format, CSV
  */
-[[nodiscard]] std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend);
+[[nodiscard]] std::shared_ptr<IPlotEmitter> makeEmitter(PlotBackend backend);
 
 /******************************************************************************/
 

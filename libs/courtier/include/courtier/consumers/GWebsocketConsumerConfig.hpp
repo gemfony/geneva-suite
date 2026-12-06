@@ -80,7 +80,7 @@ struct GWebsocketConsumerConfig {
      */
     std::string listenAddress = GCONSUMERDEFAULTLISTENADDRESS;
     /// Both: the serialization of work items on the wire
-    Gem::Common::serializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
+    Gem::Common::SerializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
     /**
      * Server: the number of io threads, and of the threads the sessions run on (they encode and
      * decode the messages); 0: as many as the hardware threads assigned to the process

@@ -84,7 +84,7 @@ class GOptimizer; // a friend of the algorithm base (checkpointFits(), the popul
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
-// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD gradientMethod).
+// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD GradientMethod).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -154,7 +154,7 @@ struct GOptimizationAlgorithmSettings {
         DEFAULTCPBASENAME;            ///< The significant part of a checkpoint's file name
     bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
-    Gem::Common::serializationMode checkpoint_format = DEFAULTCPSERMODE;
+    Gem::Common::SerializationMode checkpoint_format = DEFAULTCPSERMODE;
     /**
      * A raw fitness at or beyond which the run stops: equal to it or better in the direction of the
      * optimization (not set: none)
@@ -278,7 +278,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "format",
                     &S::checkpoint_format,
-                    "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                    "The format of the checkpoint files: BINARY or JSON"
                 )
             ),
             setting(

@@ -112,8 +112,7 @@ TEST_CASE(
         CHECK(p_test.getParentId() == id);
 
         for(auto const mode :
-            {Gem::Common::serializationMode::GEM_BINARY,
-             Gem::Common::serializationMode::GEM_JSON}) {
+            {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             OA::GBaseParChildPersonalityTraits restored;
             restored.fromString(p_test.toString(mode), mode);
             REQUIRE(restored.parentIdSet());
@@ -126,8 +125,8 @@ TEST_CASE(
     OA::GBaseParChildPersonalityTraits restored;
     restored.setParentId(5);
     restored.fromString(
-        unset.toString(Gem::Common::serializationMode::GEM_JSON),
-        Gem::Common::serializationMode::GEM_JSON
+        unset.toString(Gem::Common::SerializationMode::JSON),
+        Gem::Common::SerializationMode::JSON
     );
     CHECK_FALSE(restored.parentIdSet());
 }

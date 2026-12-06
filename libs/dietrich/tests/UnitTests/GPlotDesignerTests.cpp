@@ -234,7 +234,7 @@ TEST_CASE("gnuplot backend emits a multiplot script for a GGraph2D", "[plotting]
     g->setXAxisLabel(std::string("the x axis"));
 
     GPlotDesigner gpd("gnuplot graphs", 1, 1);
-    gpd.setPlotBackend(plotBackend::GNUPLOT);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -262,7 +262,7 @@ TEST_CASE("a copied or assigned designer keeps its source's backend", "[plotting
     (*g) & std::tuple<double, double>(1.0, 2.0);
 
     GPlotDesigner gpd("gnuplot copy", 1, 1);
-    gpd.setPlotBackend(plotBackend::GNUPLOT);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
     gpd.registerPlotter(g);
     const std::string original = gpd.plot();
     REQUIRE(original.contains("set multiplot"));
@@ -282,7 +282,7 @@ TEST_CASE("gnuplot backend uses splot for a GGraph3D", "[plotting]") {
     (*g) & std::tuple<double, double, double>(1.0, 2.0, 3.0);
 
     GPlotDesigner gpd("gnuplot 3d", 1, 1);
-    gpd.setPlotBackend(plotBackend::GNUPLOT);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -298,7 +298,7 @@ TEST_CASE("gnuplot backend throws for non-graph plotters", "[plotting]") {
         auto const h = std::make_shared<GHistogram1D>(10, 0.0, 1.0);
         (*h) & 0.5;
         GPlotDesigner gpd("gnuplot hist", 1, 1);
-        gpd.setPlotBackend(plotBackend::GNUPLOT);
+        gpd.setPlotBackend(PlotBackend::GNUPLOT);
         gpd.registerPlotter(h);
         CHECK_THROWS(gpd.plot());
     }
@@ -306,7 +306,7 @@ TEST_CASE("gnuplot backend throws for non-graph plotters", "[plotting]") {
         const std::tuple<double, double> rx(-1., 1.);
         auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
         GPlotDesigner gpd("gnuplot func", 1, 1);
-        gpd.setPlotBackend(plotBackend::GNUPLOT);
+        gpd.setPlotBackend(PlotBackend::GNUPLOT);
         gpd.registerPlotter(f);
         CHECK_THROWS(gpd.plot());
     }
@@ -323,7 +323,7 @@ TEST_CASE("matplotlib backend emits a headless plot script for a GGraph2D", "[pl
     g->setXAxisLabel(std::string("the x axis"));
 
     GPlotDesigner gpd("matplotlib graphs", 1, 1);
-    gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+    gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -348,7 +348,7 @@ TEST_CASE("matplotlib backend uses a 3d projection for a GGraph3D", "[plotting]"
     (*g) & std::tuple<double, double, double>(1.0, 2.0, 3.0);
 
     GPlotDesigner gpd("matplotlib 3d", 1, 1);
-    gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+    gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -364,7 +364,7 @@ TEST_CASE("matplotlib backend emits hist calls for histograms", "[plotting]") {
         (*h) & 0.25;
         (*h) & 0.75;
         GPlotDesigner gpd("matplotlib hist1d", 1, 1);
-        gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+        gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
@@ -377,7 +377,7 @@ TEST_CASE("matplotlib backend emits hist calls for histograms", "[plotting]") {
         auto const h = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
         (*h) & std::tuple<double, double>(0.25, 0.5);
         GPlotDesigner gpd("matplotlib hist2d", 1, 1);
-        gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+        gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
@@ -394,7 +394,7 @@ TEST_CASE("matplotlib backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
     GPlotDesigner gpd("matplotlib func", 1, 1);
-    gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+    gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
     gpd.registerPlotter(f);
     CHECK_THROWS(gpd.plot());
 }
@@ -410,7 +410,7 @@ TEST_CASE("octave backend emits a .m script for a GGraph2D", "[plotting]") {
     g->setXAxisLabel(std::string("the x axis"));
 
     GPlotDesigner gpd("octave graphs", 1, 1);
-    gpd.setPlotBackend(plotBackend::OCTAVE);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -437,7 +437,7 @@ TEST_CASE("octave backend uses plot3 for a GGraph3D", "[plotting]") {
     (*g) & std::tuple<double, double, double>(1.0, 2.0, 3.0);
 
     GPlotDesigner gpd("octave 3d", 1, 1);
-    gpd.setPlotBackend(plotBackend::OCTAVE);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -454,7 +454,7 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         (*h) & 0.25;
         (*h) & 0.75;
         GPlotDesigner gpd("octave hist1d", 1, 1);
-        gpd.setPlotBackend(plotBackend::OCTAVE);
+        gpd.setPlotBackend(PlotBackend::OCTAVE);
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
@@ -466,7 +466,7 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
         auto const h = std::make_shared<GHistogram2D>(5, 3, 0.0, 1.0, 0.0, 1.0);
         (*h) & std::tuple<double, double>(0.25, 0.5);
         GPlotDesigner gpd("octave hist2d", 1, 1);
-        gpd.setPlotBackend(plotBackend::OCTAVE);
+        gpd.setPlotBackend(PlotBackend::OCTAVE);
         gpd.registerPlotter(h);
 
         const std::string s = gpd.plot();
@@ -485,7 +485,7 @@ TEST_CASE("octave backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
     GPlotDesigner gpd("octave func", 1, 1);
-    gpd.setPlotBackend(plotBackend::OCTAVE);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
     gpd.registerPlotter(f);
     CHECK_THROWS(gpd.plot());
 }
@@ -500,7 +500,7 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
     g->setPlotLabel(std::string("my series"));
 
     GPlotDesigner gpd("data csv", 1, 1);
-    gpd.setDataFormat(dataFormat::CSV);
+    gpd.setDataFormat(DataFormat::CSV);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -510,7 +510,7 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
     // The section header comment names the series, its class name, canonical plot kind,
     // (spec) role, columns and its pad / overlay placement.
     CHECK(s.contains(
-        "# series 0: \"my series\" kind=GGraph2D plotkind=graph_2d role=xy "
+        "# series 0: \"my series\" kind=GGraph2D plotkind=GRAPH_2D role=xy "
         "columns=x,y pad=0 secondary=0"
     ));
     // The column-name header row.
@@ -524,15 +524,15 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
 }
 
 /******************************************************************************/
-// GPlotSpec: a GGraph2D reports kind==graph_2d with columns {"x","y"}, and its
+// GPlotSpec: a GGraph2D reports kind==GRAPH_2D with columns {"x","y"}, and its
 // toJson() carries the kind string and the (escaped) label.
-TEST_CASE("GGraph2D reports a graph_2d GPlotSpec", "[plotting]") {
+TEST_CASE("GGraph2D reports a GRAPH_2D GPlotSpec", "[plotting]") {
     GGraph2D g;
     g.setPlotLabel(std::string("a\"b")); // an embedded double quote (must be escaped in JSON)
     g.setXAxisLabel(std::string("the x axis"));
 
     const GPlotSpec spec = g.plotSpec();
-    CHECK(spec.kind == plotKind::graph_2d);
+    CHECK(spec.kind == PlotKind::GRAPH_2D);
     CHECK(spec.role == std::string("xy"));
     CHECK(spec.columns == std::vector<std::string>({"x", "y"}));
     CHECK(spec.name == std::string("a\"b"));
@@ -541,7 +541,7 @@ TEST_CASE("GGraph2D reports a graph_2d GPlotSpec", "[plotting]") {
 
     const std::string j = spec.toJson();
     // The kind string is present.
-    CHECK(j.contains("graph_2d"));
+    CHECK(j.contains("GRAPH_2D"));
     // The embedded quote is JSON-escaped (a\"b), never a bare a"b closing the string early.
     CHECK(j.contains("a\\\"b"));
     // The column names appear in the JSON.
@@ -550,18 +550,18 @@ TEST_CASE("GGraph2D reports a graph_2d GPlotSpec", "[plotting]") {
 }
 
 /******************************************************************************/
-// GPlotSpec: a GHistogram1D reports kind==hist_1d and carries its bin count in n_bins_x.
-TEST_CASE("GHistogram1D reports a hist_1d GPlotSpec with n_bins_x", "[plotting]") {
+// GPlotSpec: a GHistogram1D reports kind==HIST_1D and carries its bin count in n_bins_x.
+TEST_CASE("GHistogram1D reports a HIST_1D GPlotSpec with n_bins_x", "[plotting]") {
     GHistogram1D const h(7, 0.0, 1.0);
 
     const GPlotSpec spec = h.plotSpec();
-    CHECK(spec.kind == plotKind::hist_1d);
+    CHECK(spec.kind == PlotKind::HIST_1D);
     CHECK(spec.role == std::string("distribution"));
     REQUIRE(spec.n_bins_x.has_value());
     CHECK(spec.n_bins_x.value() == 7);
 
     const std::string j = spec.toJson();
-    CHECK(j.contains("hist_1d"));
+    CHECK(j.contains("HIST_1D"));
     CHECK(j.contains("\"n_bins_x\": 7"));
 }
 
@@ -569,7 +569,7 @@ TEST_CASE("GHistogram1D reports a hist_1d GPlotSpec with n_bins_x", "[plotting]"
 // toJson() keeps small numbers (with six fixed decimals, a range of 1e-7 would become 0.000000)
 // and escapes every control character, not only \n, \r, \t, so the text stays JSON.
 TEST_CASE("GPlotSpec toJson keeps small numbers and escapes control characters", "[plotting]") {
-    GPlotSpec spec(plotKind::hist_1d);
+    GPlotSpec spec(PlotKind::HIST_1D);
     spec.x_label = std::string(
         "a\x01"
         "b"
@@ -607,7 +607,7 @@ TEST_CASE("data backend (NPZ) writes a manifest that parses", "[plotting]") {
         1,
         1
     );
-    gpd.setDataFormat(dataFormat::NPZ);
+    gpd.setDataFormat(DataFormat::NPZ);
     gpd.registerPlotter(h);
     const std::string s = gpd.plot();
 
@@ -630,7 +630,7 @@ TEST_CASE("data backend (NPZ) writes a manifest that parses", "[plotting]") {
     auto const &series = obj.at("series").as_array();
     REQUIRE(series.size() == 1);
     auto const &entry = series.at(0).as_object();
-    CHECK(entry.at("kind").as_string() == "hist_1d");
+    CHECK(entry.at("kind").as_string() == "HIST_1D");
     CHECK(entry.at("pad").to_number<std::size_t>() == 0);
     auto const &range = entry.at("range_x").as_array();
     CHECK(range.at(0).to_number<double>() == 1e-7);
@@ -646,7 +646,7 @@ TEST_CASE("data backend (NPZ) emits a non-empty ZIP/.npz archive", "[plotting]")
     (*g) & std::tuple<double, double>(3.0, 4.0);
 
     GPlotDesigner gpd("data npz", 1, 1);
-    gpd.setDataFormat(dataFormat::NPZ);
+    gpd.setDataFormat(DataFormat::NPZ);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -669,7 +669,7 @@ TEST_CASE("data backend (NPZ) writes the numbers of a .npy little-endian", "[plo
     (*g) & std::tuple<double, double>(1.0, -2.5);
 
     GPlotDesigner gpd("data npz", 1, 1);
-    gpd.setDataFormat(dataFormat::NPZ);
+    gpd.setDataFormat(DataFormat::NPZ);
     gpd.registerPlotter(g);
     const std::string s = gpd.plot();
 
@@ -743,7 +743,7 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         REQUIRE(rebuilt != nullptr);
 
         const GPlotSpec rspec = rebuilt->plotSpec();
-        CHECK(rspec.kind == plotKind::graph_2d_err);
+        CHECK(rspec.kind == PlotKind::GRAPH_2D_ERR);
         CHECK(rspec.role == spec.role);
         CHECK(rspec.name == std::string("err series"));
         CHECK(rspec.x_label == std::string("xx"));
@@ -762,7 +762,7 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         const auto rebuilt = makePlotter(spec);
 
         const GPlotSpec rspec = rebuilt->plotSpec();
-        CHECK(rspec.kind == plotKind::hist_2d);
+        CHECK(rspec.kind == PlotKind::HIST_2D);
         REQUIRE(rspec.n_bins_x.has_value());
         REQUIRE(rspec.n_bins_y.has_value());
         CHECK(rspec.n_bins_x.value() == 6);
@@ -815,10 +815,10 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
     }
 
     SECTION("a function without formula and a range-less integer histogram cannot be rebuilt") {
-        GPlotSpec const fspec(plotKind::function_1d);
+        GPlotSpec const fspec(PlotKind::FUNCTION_1D);
         CHECK_THROWS(makePlotter(fspec));
-        // hist_1i with no range still cannot be reconstructed (no auto-range form).
-        GPlotSpec const ispec(plotKind::hist_1i);
+        // HIST_1I with no range still cannot be reconstructed (no auto-range form).
+        GPlotSpec const ispec(PlotKind::HIST_1I);
         CHECK_THROWS(makePlotter(ispec));
     }
 }
@@ -920,10 +920,10 @@ std::size_t occurrences(const std::string &text, const std::string &what) {
 TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
     const std::vector<std::vector<double>> xy{{0., 1.}, {1., 3.}, {2., 2.}};
     SECTION("2-d graph") {
-        GPlotSpec spec(plotKind::graph_2d);
+        GPlotSpec spec(PlotKind::GRAPH_2D);
         spec.name = "a graph";
         spec.x_label = "the x";
-        spec.plot_mode = graphPlotMode::CURVE;
+        spec.plot_mode = GraphPlotMode::CURVE;
         spec.arrows = true;
         const std::string m = rootMacroOf(fromSpec(spec, xy));
         CHECK(m.contains("TGraph *graph_0 = new TGraph(3, x_array__0, y_array__0);"));
@@ -933,16 +933,16 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK(occurrences(m, "new TArrow(") == 2); // between neighbouring points
     }
     SECTION("2-d graph with errors") {
-        GPlotSpec spec(plotKind::graph_2d_err);
-        spec.plot_mode = graphPlotMode::SCATTER;
+        GPlotSpec spec(PlotKind::GRAPH_2D_ERR);
+        spec.plot_mode = GraphPlotMode::SCATTER;
         const std::string m = rootMacroOf(fromSpec(spec, {{0., 0.1, 1., 0.2}, {1., 0.1, 2., 0.3}}));
         CHECK(m.contains("new TGraphErrors(2, x_array__0, y_array__0, ex_array__0 ,ey_array__0);"));
         CHECK(m.contains("ey_array__0[1] = 0.29999999999999999;"));
         CHECK(m.contains("graph__0->Draw(\"AP\");"));
     }
     SECTION("3-d graph") {
-        GPlotSpec spec(plotKind::graph_3d);
-        spec.plot_mode = graphPlotMode::CURVE;
+        GPlotSpec spec(PlotKind::GRAPH_3D);
+        spec.plot_mode = GraphPlotMode::CURVE;
         spec.floor_shadow = true;
         const std::string m =
             rootMacroOf(fromSpec(spec, {{0., 0., 1.}, {1., 0., 2.}, {0., 1., 3.}}));
@@ -951,7 +951,7 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK(m.contains("shadow_graph__0"));
     }
     SECTION("4-d graph: its markers from the spec") {
-        GPlotSpec spec(plotKind::graph_4d);
+        GPlotSpec spec(PlotKind::GRAPH_4D);
         spec.n_best = 2;
         spec.marker_size = std::make_tuple(0.5, 1.5);
         const std::string m = rootMacroOf(
@@ -963,7 +963,7 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK(m.contains("pm3d__0_0->SetPoint(0, 1, 0, 1); // w = 1"));
     }
     SECTION("1-d histograms, fixed and automatic range") {
-        GPlotSpec spec(plotKind::hist_1d);
+        GPlotSpec spec(PlotKind::HIST_1D);
         spec.n_bins_x = 4;
         spec.range_x = std::make_tuple(-1., 1.);
         CHECK(rootMacroOf(fromSpec(spec, {{0.5}}))
@@ -976,7 +976,7 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK_THROWS(rootMacroOf(fromSpec(spec, {}))); // no data to take the range from
     }
     SECTION("1-d integer histogram") {
-        GPlotSpec spec(plotKind::hist_1i);
+        GPlotSpec spec(PlotKind::HIST_1I);
         spec.n_bins_x = 5;
         spec.range_x = std::make_tuple(0., 5.);
         const std::string m = rootMacroOf(fromSpec(spec, {{1.}, {4.}}));
@@ -984,7 +984,7 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK(m.contains("histI_0->Fill(4);"));
     }
     SECTION("2-d histogram") {
-        GPlotSpec spec(plotKind::hist_2d);
+        GPlotSpec spec(PlotKind::HIST_2D);
         spec.n_bins_x = 3;
         spec.n_bins_y = 6;
         spec.range_x = std::make_tuple(0., 3.);
@@ -995,14 +995,14 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         CHECK(m.contains("hist2D_0->Draw(\"LEGO\");"));
     }
     SECTION("functions") {
-        GPlotSpec spec(plotKind::function_1d);
+        GPlotSpec spec(PlotKind::FUNCTION_1D);
         spec.function = "x*x";
         spec.range_x = std::make_tuple(0., 2.);
         spec.n_bins_x = 17;
         const std::string m = rootMacroOf(makePlotter(spec));
         CHECK(m.contains("TF1 *func1D_0 = new TF1(\"func1D_0\", \"x*x\",0, 2);"));
         CHECK(m.contains("func1D_0->SetNpx(17);"));
-        GPlotSpec spec2(plotKind::function_2d);
+        GPlotSpec spec2(PlotKind::FUNCTION_2D);
         spec2.function = "x+y";
         spec2.range_x = std::make_tuple(0., 1.);
         spec2.range_y = std::make_tuple(-1., 1.);
@@ -1019,11 +1019,11 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
 // One plot spec, two backends: ROOT and gnuplot draw the same series -- the same values in the same
 // order -- with the same axis labels and the same legend.
 TEST_CASE("ROOT and gnuplot draw the same content from one GPlotSpec", "[plotting]") {
-    GPlotSpec spec(plotKind::graph_2d);
+    GPlotSpec spec(PlotKind::GRAPH_2D);
     spec.name = "series one";
     spec.x_label = "the x";
     spec.y_label = "the y";
-    spec.plot_mode = graphPlotMode::CURVE;
+    spec.plot_mode = GraphPlotMode::CURVE;
     GPlotSpec spec2 = spec;
     spec2.name = "series two";
     std::vector<std::vector<double>> rows;
@@ -1039,7 +1039,7 @@ TEST_CASE("ROOT and gnuplot draw the same content from one GPlotSpec", "[plottin
     root_gpd.registerPlotter(primary);
     const std::string root = root_gpd.plot();
     GPlotDesigner gp_gpd("one spec", 1, 1);
-    gp_gpd.setPlotBackend(plotBackend::GNUPLOT);
+    gp_gpd.setPlotBackend(PlotBackend::GNUPLOT);
     gp_gpd.registerPlotter(primary);
     const std::string gp = gp_gpd.plot();
 
@@ -1093,14 +1093,14 @@ TEST_CASE("ROOT and gnuplot draw the same content from one GPlotSpec", "[plottin
 // applies it -- so the choice round-trips through the spec.
 TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
     GGraph2D g;
-    g.setPlotMode(graphPlotMode::SCATTER);
+    g.setPlotMode(GraphPlotMode::SCATTER);
     REQUIRE(g.plotSpec().plot_mode.has_value());
-    CHECK(g.plotSpec().plot_mode.value() == graphPlotMode::SCATTER);
+    CHECK(g.plotSpec().plot_mode.value() == GraphPlotMode::SCATTER);
 
     const auto rebuilt = makePlotter(g.plotSpec());
     const auto *g2 = dynamic_cast<const GGraph2D *>(rebuilt.get());
     REQUIRE(g2 != nullptr);
-    CHECK(g2->getPlotMode() == graphPlotMode::SCATTER);
+    CHECK(g2->getPlotMode() == GraphPlotMode::SCATTER);
 }
 
 /******************************************************************************/
@@ -1115,7 +1115,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         prim->setPlotLabel("global best");
         prim->setXAxisLabel("Iteration");
         prim->setYAxisLabel("Best Fitness");
-        prim->setPlotMode(graphPlotMode::CURVE);
+        prim->setPlotMode(GraphPlotMode::CURVE);
         prim->add(0., 5.);
         prim->add(1., 3.);
         prim->add(2., 2.);
@@ -1124,7 +1124,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         over->setPlotLabel("iteration best");
         over->setXAxisLabel("Iteration");
         over->setYAxisLabel("Best Fitness");
-        over->setPlotMode(graphPlotMode::SCATTER);
+        over->setPlotMode(GraphPlotMode::SCATTER);
         over->add(0., 6.);
         over->add(1., 4.);
         over->add(2., 3.);
@@ -1248,7 +1248,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         g->setPlotLabel("progress");
         g->setXAxisLabel("Iteration");
         g->setYAxisLabel("Fitness");
-        g->setPlotMode(graphPlotMode::CURVE);
+        g->setPlotMode(GraphPlotMode::CURVE);
         g->add(2., 1.);
         g->add(0., 5.);
         g->add(1., 3.); // deliberately out of x order
@@ -1264,7 +1264,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         gs->setPlotLabel("progress");
         gs->setXAxisLabel("Iteration");
         gs->setYAxisLabel("Fitness");
-        gs->setPlotMode(graphPlotMode::CURVE);
+        gs->setPlotMode(GraphPlotMode::CURVE);
 
         GDataLog log("Progress information", 1, 1);
         log.setCanvasDimensions(1024, 768);
@@ -1329,8 +1329,8 @@ template <>
 std::shared_ptr<GMarker<double>> makeTestObject<GMarker<double>>() {
     return std::make_shared<GMarker<double>>(
         std::tuple<double, double>(0.0, 0.0),
-        gMarker::closedCircle,
-        gColor::black,
+        Marker::CLOSED_CIRCLE,
+        Color::BLACK,
         0.05
     );
 }
@@ -1389,7 +1389,7 @@ TEST_CASE(
     "[plotting][decorators]"
 ) {
     const GMarker<double>
-        marker(std::tuple<double, double>(0.5, 0.5), gMarker::closedCircle, gColor::black, 0.05);
+        marker(std::tuple<double, double>(0.5, 0.5), Marker::CLOSED_CIRCLE, Color::BLACK, 0.05);
 
     const std::tuple<double, double> x_range(0.0, 1.0);
     const std::tuple<double, double> y_range(0.0, 1.0);
@@ -1407,7 +1407,7 @@ TEST_CASE(
 /******************************************************************************/
 // The integer histogram is fillable through the generic appendRow(span<const double>) path
 // GDataLog::toDesigner() uses, not only constructible through the generic plot machinery
-// (makePlotter / GPlotSpec "hist_1i"), so a hist_1i data log does not throw at realize time.
+// (makePlotter / GPlotSpec "HIST_1I"), so a HIST_1I data log does not throw at realize time.
 // appendRow checked-narrows into int32 axes (range-checked, fraction truncated, matching the
 // tuple insertion operators).
 
@@ -1435,7 +1435,7 @@ TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plott
 // Surface projections: a 3-d graph drawn as a surface with its colour map on the floor or ceiling.
 namespace {
 /** @brief A small sampled surface (3 x 3 grid), optionally projected, with z from 0 to 4 */
-std::shared_ptr<GGraph3D> smallSurface(surfaceProjection where) {
+std::shared_ptr<GGraph3D> smallSurface(SurfaceProjection where) {
     auto g = std::make_shared<GGraph3D>();
     for(int i = -1; i <= 1; ++i) {
         for(int j = -1; j <= 1; ++j) {
@@ -1451,7 +1451,7 @@ std::shared_ptr<GGraph3D> smallSurface(surfaceProjection where) {
 }
 
 /** @brief Renders one plotter on a 1x1 canvas through the given backend */
-std::string render(const std::shared_ptr<GBasePlotter> &p, plotBackend backend) {
+std::string render(const std::shared_ptr<GBasePlotter> &p, PlotBackend backend) {
     GPlotDesigner gpd("projection", 1, 1);
     gpd.setPlotBackend(backend);
     gpd.registerPlotter(p);
@@ -1460,31 +1460,31 @@ std::string render(const std::shared_ptr<GBasePlotter> &p, plotBackend backend) 
 } // namespace
 
 TEST_CASE("A surface projection is reported in the plot spec and its JSON", "[plotting]") {
-    auto const g = smallSurface(surfaceProjection::FLOOR);
+    auto const g = smallSurface(SurfaceProjection::FLOOR);
     const GPlotSpec spec = g->plotSpec();
     REQUIRE(spec.projection.has_value());
-    CHECK(spec.projection.value() == surfaceProjection::FLOOR);
-    CHECK(spec.toJson().contains("\"projection\": \"floor\""));
+    CHECK(spec.projection.value() == SurfaceProjection::FLOOR);
+    CHECK(spec.toJson().contains("\"projection\": \"FLOOR\""));
 
     // An unprojected 3-d graph reports no projection at all.
-    CHECK(not smallSurface(surfaceProjection::NONE)->plotSpec().projection.has_value());
+    CHECK(not smallSurface(SurfaceProjection::NONE)->plotSpec().projection.has_value());
 }
 
 TEST_CASE(
     "makePlotter applies a projection and a 3-d curve and refuses a projection elsewhere",
     "[plotting]"
 ) {
-    GPlotSpec spec(plotKind::graph_3d);
-    spec.projection = surfaceProjection::CEILING;
-    spec.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.projection = SurfaceProjection::CEILING;
+    spec.plot_mode = GraphPlotMode::CURVE;
     auto const p = makePlotter(spec);
     auto *g3d = dynamic_cast<GGraph3D *>(p.get());
     REQUIRE(g3d != nullptr);
-    CHECK(g3d->getSurfaceProjection() == surfaceProjection::CEILING);
+    CHECK(g3d->getSurfaceProjection() == SurfaceProjection::CEILING);
     CHECK(g3d->getDrawLines());
 
-    GPlotSpec flat(plotKind::graph_2d);
-    flat.projection = surfaceProjection::FLOOR;
+    GPlotSpec flat(PlotKind::GRAPH_2D);
+    flat.projection = SurfaceProjection::FLOOR;
     CHECK_THROWS(makePlotter(flat));
 }
 
@@ -1492,12 +1492,12 @@ TEST_CASE(
     "ROOT draws a ceiling projection with SURF3 and a floor projection by hand",
     "[plotting]"
 ) {
-    const std::string ceiling = render(smallSurface(surfaceProjection::CEILING), plotBackend::ROOT);
+    const std::string ceiling = render(smallSurface(SurfaceProjection::CEILING), PlotBackend::ROOT);
     CHECK(ceiling.contains("Draw(\"SURF3Z\")"));
     CHECK(ceiling.contains("SetMinimum(0)"));
     CHECK(ceiling.contains("SetMaximum(4)"));
 
-    const std::string floor = render(smallSurface(surfaceProjection::FLOOR), plotBackend::ROOT);
+    const std::string floor = render(smallSurface(SurfaceProjection::FLOOR), PlotBackend::ROOT);
     CHECK(floor.contains("Draw(\"SURF1Z\")"));
     CHECK(floor.contains("WCtoNDC("));
     CHECK(floor.contains("Draw(\"SURF1 same\")"));
@@ -1505,29 +1505,29 @@ TEST_CASE(
 
 TEST_CASE("ROOT's box of a 3-d graph holds the points laid over it", "[plotting]") {
     // One point at the height z over the 3 x 3 surface, whose values run from 0 to 4.
-    const auto with_point = [](surfaceProjection where, double z) {
+    const auto with_point = [](SurfaceProjection where, double z) {
         auto const surface = smallSurface(where);
         auto const point = std::make_shared<GGraph3D>();
         (*point) & std::tuple<double, double, double>(0.5, 0.5, z);
         surface->registerSecondaryPlotter(point);
-        return render(surface, plotBackend::ROOT);
+        return render(surface, PlotBackend::ROOT);
     };
 
     // Within the surface's range ROOT keeps its own box.
-    CHECK_FALSE(render(smallSurface(surfaceProjection::NONE), plotBackend::ROOT)
+    CHECK_FALSE(render(smallSurface(SurfaceProjection::NONE), PlotBackend::ROOT)
                     .contains("graph__0->SetMinimum"));
-    CHECK_FALSE(with_point(surfaceProjection::NONE, 1.).contains("graph__0->SetMinimum"));
+    CHECK_FALSE(with_point(SurfaceProjection::NONE, 1.).contains("graph__0->SetMinimum"));
 
     // Below or above it the box reaches the point, which ROOT would otherwise leave out.
-    const std::string below = with_point(surfaceProjection::NONE, -3.);
+    const std::string below = with_point(SurfaceProjection::NONE, -3.);
     CHECK(below.contains("graph__0->SetMinimum(-3);"));
     CHECK(below.contains("graph__0->SetMaximum(4);"));
-    const std::string above = with_point(surfaceProjection::NONE, 7.);
+    const std::string above = with_point(SurfaceProjection::NONE, 7.);
     CHECK(above.contains("graph__0->SetMinimum(0);"));
     CHECK(above.contains("graph__0->SetMaximum(7);"));
 
     // A projected map lies at the bottom of the box, below the point.
-    const std::string projected = with_point(surfaceProjection::FLOOR, -3.);
+    const std::string projected = with_point(SurfaceProjection::FLOOR, -3.);
     CHECK(projected.contains("graph__0->SetMinimum(-3);"));
     CHECK(projected.contains("const double z_p = -3;"));
 }
@@ -1537,22 +1537,22 @@ TEST_CASE(
     "[plotting]"
 ) {
     // The default: no resolution of its own, so the backends keep theirs.
-    auto const plain = smallSurface(surfaceProjection::FLOOR);
+    auto const plain = smallSurface(SurfaceProjection::FLOOR);
     CHECK(plain->getSurfaceResolution() == std::make_tuple(std::size_t(0), std::size_t(0)));
     CHECK(not plain->plotSpec().n_bins_x.has_value());
-    CHECK_FALSE(render(plain, plotBackend::ROOT).contains("SetNpx("));
+    CHECK_FALSE(render(plain, PlotBackend::ROOT).contains("SetNpx("));
 
-    auto const fine = smallSurface(surfaceProjection::FLOOR);
+    auto const fine = smallSurface(SurfaceProjection::FLOOR);
     fine->setSurfaceResolution(150, 120);
     const GPlotSpec spec = fine->plotSpec();
     CHECK(spec.n_bins_x == std::size_t(150));
     CHECK(spec.n_bins_y == std::size_t(120));
 
     // ROOT interpolates its TGraph2D onto that grid, gnuplot grids the data with dgrid3d.
-    const std::string root = render(fine, plotBackend::ROOT);
+    const std::string root = render(fine, PlotBackend::ROOT);
     CHECK(root.contains("->SetNpx(150);"));
     CHECK(root.contains("->SetNpy(120);"));
-    CHECK(render(fine, plotBackend::GNUPLOT).contains("set dgrid3d 150,120"));
+    CHECK(render(fine, PlotBackend::GNUPLOT).contains("set dgrid3d 150,120"));
 
     // makePlotter() rebuilds it from the spec, and a copy carries it along.
     auto const rebuilt = makePlotter(spec);
@@ -1569,12 +1569,12 @@ TEST_CASE(
 ) {
     // Two 3-d graphs in one macro: each gets a name of its own, or the second would replace the
     // first in ROOT's current directory.
-    auto const map = smallSurface(surfaceProjection::NONE);
+    auto const map = smallSurface(SurfaceProjection::NONE);
     map->setDrawingArguments("CONT4Z");
-    auto const surface = smallSurface(surfaceProjection::NONE);
+    auto const surface = smallSurface(SurfaceProjection::NONE);
     surface->setDrawingArguments("SURF1");
     GPlotDesigner gpd("two views", 2, 1);
-    gpd.setPlotBackend(plotBackend::ROOT);
+    gpd.setPlotBackend(PlotBackend::ROOT);
     gpd.registerPlotter(map);
     gpd.registerPlotter(surface);
     const std::string m = gpd.plot();
@@ -1592,35 +1592,35 @@ TEST_CASE(
 }
 
 TEST_CASE("A projection refuses custom drawing arguments and being an overlay", "[plotting]") {
-    auto const g = smallSurface(surfaceProjection::FLOOR);
+    auto const g = smallSurface(SurfaceProjection::FLOOR);
     g->setDrawingArguments("SURF2Z");
-    CHECK_THROWS(render(g, plotBackend::ROOT));
+    CHECK_THROWS(render(g, PlotBackend::ROOT));
 
-    auto const primary = smallSurface(surfaceProjection::NONE);
-    primary->registerSecondaryPlotter(smallSurface(surfaceProjection::FLOOR));
-    CHECK_THROWS(render(primary, plotBackend::ROOT));
-    CHECK_THROWS(render(primary, plotBackend::GNUPLOT));
-    CHECK_THROWS(render(primary, plotBackend::MATPLOTLIB));
-    CHECK_THROWS(render(primary, plotBackend::OCTAVE));
+    auto const primary = smallSurface(SurfaceProjection::NONE);
+    primary->registerSecondaryPlotter(smallSurface(SurfaceProjection::FLOOR));
+    CHECK_THROWS(render(primary, PlotBackend::ROOT));
+    CHECK_THROWS(render(primary, PlotBackend::GNUPLOT));
+    CHECK_THROWS(render(primary, PlotBackend::MATPLOTLIB));
+    CHECK_THROWS(render(primary, PlotBackend::OCTAVE));
 }
 
 TEST_CASE("The script backends draw a projected surface with their own means", "[plotting]") {
     const std::string gp_floor =
-        render(smallSurface(surfaceProjection::FLOOR), plotBackend::GNUPLOT);
+        render(smallSurface(SurfaceProjection::FLOOR), PlotBackend::GNUPLOT);
     CHECK(gp_floor.contains("set dgrid3d"));
     CHECK(gp_floor.contains("set pm3d at bs"));
     CHECK(gp_floor.contains("with pm3d"));
     CHECK(gp_floor.contains("unset pm3d")); // the next pad starts from the defaults again
-    CHECK(render(smallSurface(surfaceProjection::CEILING), plotBackend::GNUPLOT)
+    CHECK(render(smallSurface(SurfaceProjection::CEILING), PlotBackend::GNUPLOT)
               .contains("set pm3d at ts"));
 
-    const std::string mpl = render(smallSurface(surfaceProjection::FLOOR), plotBackend::MATPLOTLIB);
+    const std::string mpl = render(smallSurface(SurfaceProjection::FLOOR), PlotBackend::MATPLOTLIB);
     CHECK(mpl.contains("plot_trisurf("));
     CHECK(mpl.contains("tricontourf("));
     CHECK(mpl.contains("offset=0"));
     CHECK(mpl.contains("set_zlim(0, 4)"));
 
-    const std::string oct = render(smallSurface(surfaceProjection::CEILING), plotBackend::OCTAVE);
+    const std::string oct = render(smallSurface(SurfaceProjection::CEILING), PlotBackend::OCTAVE);
     CHECK(oct.contains("delaunay("));
     CHECK(oct.contains("4 * ones(size(z_))"));
     CHECK(oct.contains("zlim([0 4])"));
@@ -1631,7 +1631,7 @@ TEST_CASE(
     "[plotting]"
 ) {
     // The map alone: the surface is not drawn, and with it goes the colour scale.
-    auto const map = smallSurface(surfaceProjection::FLOOR);
+    auto const map = smallSurface(SurfaceProjection::FLOOR);
     map->setDrawSurface(false);
     CHECK(not map->getDrawSurface());
     CHECK(map->plotSpec().toJson().contains("\"surface\": false"));
@@ -1645,28 +1645,28 @@ TEST_CASE(
     CHECK(points->plotSpec().toJson().contains("\"floor_shadow\": true"));
     map->registerSecondaryPlotter(points);
 
-    const std::string root = render(map, plotBackend::ROOT);
+    const std::string root = render(map, PlotBackend::ROOT);
     CHECK(root.contains("WCtoNDC(")); // the map, cell by cell
     CHECK_FALSE(root.contains("SURF1"));
     CHECK(root.contains("TPolyMarker3D")); // the shadows
     CHECK(root.contains("GetRmin()[2]"));  // at the floor of the box
 
-    const std::string gp = render(map, plotBackend::GNUPLOT);
+    const std::string gp = render(map, PlotBackend::GNUPLOT);
     CHECK(gp.contains("set pm3d at b\n"));
     CHECK(gp.contains("using 1:2:(0) with points"));
 
-    const std::string mpl = render(map, plotBackend::MATPLOTLIB);
+    const std::string mpl = render(map, PlotBackend::MATPLOTLIB);
     CHECK_FALSE(mpl.contains("plot_trisurf("));
     CHECK_FALSE(mpl.contains("colorbar("));
     CHECK(mpl.contains("get_zlim()[0]"));
 
-    const std::string oct = render(map, plotBackend::OCTAVE);
+    const std::string oct = render(map, PlotBackend::OCTAVE);
     CHECK_FALSE(oct.contains("colorbar;"));
     CHECK(oct.contains("zl_(1) * ones(size(xs_))"));
 
     // makePlotter honours both fields, and refuses them where there is no 3-d box.
-    GPlotSpec spec(plotKind::graph_3d);
-    spec.projection = surfaceProjection::FLOOR;
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.projection = SurfaceProjection::FLOOR;
     spec.surface = false;
     spec.floor_shadow = true;
     const auto plotter = makePlotter(spec);
@@ -1674,7 +1674,7 @@ TEST_CASE(
     REQUIRE(built != nullptr);
     CHECK(not built->getDrawSurface());
     CHECK(built->getFloorShadow());
-    GPlotSpec flat(plotKind::graph_2d);
+    GPlotSpec flat(PlotKind::GRAPH_2D);
     flat.floor_shadow = true;
     CHECK_THROWS(makePlotter(flat));
 }
@@ -1688,7 +1688,7 @@ TEST_CASE("Octave draws a 3-d graph in a 3-d view", "[plotting]") {
     (*g) & std::tuple<double, double, double>(2.0, 3.0, 4.0);
 
     GPlotDesigner gpd("octave 3d", 1, 1);
-    gpd.setPlotBackend(plotBackend::OCTAVE);
+    gpd.setPlotBackend(PlotBackend::OCTAVE);
     gpd.registerPlotter(g);
 
     const std::string s = gpd.plot();
@@ -1735,7 +1735,7 @@ bool drawnBeforeLegend(const std::string &s) {
 }
 
 /** @brief The script of @p backend for the given plotters, one pad each. */
-std::string scriptFor(plotBackend backend, const std::vector<std::shared_ptr<GGraph2D>> &graphs) {
+std::string scriptFor(PlotBackend backend, const std::vector<std::shared_ptr<GGraph2D>> &graphs) {
     GPlotDesigner gpd("axes", 1, graphs.size());
     gpd.setPlotBackend(backend);
     for(const auto &g : graphs) {
@@ -1753,7 +1753,7 @@ TEST_CASE("A plotter's logarithmic axes reach every backend", "[plotting][logaxi
     const auto linear = decadesGraph(false, false);
 
     SECTION("ROOT sets the scale on the pad before it draws") {
-        const std::string s = scriptFor(plotBackend::ROOT, {log_x, log_y});
+        const std::string s = scriptFor(PlotBackend::ROOT, {log_x, log_y});
         const auto first_pad = s.find("graphPad->cd(1);");
         const auto second_pad = s.find("graphPad->cd(2);");
         REQUIRE(first_pad != std::string::npos);
@@ -1775,7 +1775,7 @@ TEST_CASE("A plotter's logarithmic axes reach every backend", "[plotting][logaxi
     }
 
     SECTION("gnuplot switches the scale on, and off again for the next pad") {
-        const std::string s = scriptFor(plotBackend::GNUPLOT, {log_x, linear, log_y});
+        const std::string s = scriptFor(PlotBackend::GNUPLOT, {log_x, linear, log_y});
         const auto on = s.find("set logscale x");
         const auto off = s.find("unset logscale x");
         const auto on_y = s.find("set logscale y");
@@ -1787,20 +1787,20 @@ TEST_CASE("A plotter's logarithmic axes reach every backend", "[plotting][logaxi
     }
 
     SECTION("matplotlib and Octave set the scale of the axes object") {
-        const std::string py = scriptFor(plotBackend::MATPLOTLIB, {log_x, log_y});
+        const std::string py = scriptFor(PlotBackend::MATPLOTLIB, {log_x, log_y});
         CHECK(py.contains("ax.set_xscale(\"log\")"));
         CHECK(py.contains("ax.set_yscale(\"log\")"));
-        const std::string m = scriptFor(plotBackend::OCTAVE, {log_x, log_y});
+        const std::string m = scriptFor(PlotBackend::OCTAVE, {log_x, log_y});
         CHECK(m.contains("set(gca, 'XScale', 'log');"));
         CHECK(m.contains("set(gca, 'YScale', 'log');"));
     }
 
     SECTION("a plot with linear axes gets no scale command in any backend") {
         for(const auto backend :
-            {plotBackend::ROOT,
-             plotBackend::GNUPLOT,
-             plotBackend::MATPLOTLIB,
-             plotBackend::OCTAVE}) {
+            {PlotBackend::ROOT,
+             PlotBackend::GNUPLOT,
+             PlotBackend::MATPLOTLIB,
+             PlotBackend::OCTAVE}) {
             const std::string s = scriptFor(backend, {linear});
             CHECK_FALSE(s.contains("SetLog"));
             CHECK_FALSE(s.contains("MoreLogLabels"));
@@ -1863,7 +1863,7 @@ TEST_CASE(
     };
 
     SECTION("ROOT: a colour per graph, one frame for all, a legend") {
-        const std::string s = scriptFor(plotBackend::ROOT, {overlaid()});
+        const std::string s = scriptFor(PlotBackend::ROOT, {overlaid()});
         CHECK(s.contains("->SetLineColor(4);"));
         CHECK(s.contains("->SetLineColor(2);"));
         CHECK(s.contains("->SetLineColor(8);"));
@@ -1881,19 +1881,19 @@ TEST_CASE(
     }
 
     SECTION("matplotlib and Octave show the legend their plot calls prepared") {
-        CHECK(scriptFor(plotBackend::MATPLOTLIB, {overlaid()}).contains("ax.legend(handles=["));
-        CHECK(scriptFor(plotBackend::OCTAVE, {overlaid()})
+        CHECK(scriptFor(PlotBackend::MATPLOTLIB, {overlaid()}).contains("ax.legend(handles=["));
+        CHECK(scriptFor(PlotBackend::OCTAVE, {overlaid()})
                   .contains("legend(s_, {'first', 'second', 'third'});"));
     }
 
     SECTION("a pad with a single graph gets none of this") {
         const auto single = decadesGraph(false, false);
-        const std::string root = scriptFor(plotBackend::ROOT, {single});
+        const std::string root = scriptFor(PlotBackend::ROOT, {single});
         CHECK_FALSE(root.contains("SetLineColor"));
         CHECK_FALSE(root.contains("BuildLegend"));
         CHECK_FALSE(root.contains("SetMinimum"));
-        CHECK_FALSE(scriptFor(plotBackend::MATPLOTLIB, {single}).contains("ax.legend("));
-        CHECK_FALSE(scriptFor(plotBackend::OCTAVE, {single}).contains("legend"));
+        CHECK_FALSE(scriptFor(PlotBackend::MATPLOTLIB, {single}).contains("ax.legend("));
+        CHECK_FALSE(scriptFor(PlotBackend::OCTAVE, {single}).contains("legend"));
     }
 }
 
@@ -1914,13 +1914,13 @@ TEST_CASE(
         first->registerSecondaryPlotter(second);
         if(set) {
             first->setPadTitle("Up to 1 s");
-            first->setLegendPosition(legendPosition::BOTTOM_RIGHT);
+            first->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
             first->setLineWidth(2);
             second->setLineWidth(2);
         }
         return first;
     };
-    const auto script = [&pad](plotBackend backend, bool set) {
+    const auto script = [&pad](PlotBackend backend, bool set) {
         GPlotDesigner gpd("The figure", 1, 1);
         gpd.setPlotBackend(backend);
         gpd.setShowCanvasLabel(not set);
@@ -1929,7 +1929,7 @@ TEST_CASE(
     };
 
     SECTION("ROOT: the legend takes the labels, then the pad takes its title") {
-        const std::string s = script(plotBackend::ROOT, true);
+        const std::string s = script(PlotBackend::ROOT, true);
         CHECK(s.contains("SetTitle(\"websocket\");"));
         CHECK(s.contains("SetTitle(\"MPI\");"));
         const auto legend = s.find("new TLegend(0.56, 0.13, 0.88, 0.29);");
@@ -1944,20 +1944,20 @@ TEST_CASE(
     }
 
     SECTION("gnuplot, matplotlib and Octave") {
-        const std::string gp = script(plotBackend::GNUPLOT, true);
+        const std::string gp = script(PlotBackend::GNUPLOT, true);
         CHECK(gp.contains("set title \"Up to 1 s\""));
         CHECK(gp.contains("title \"websocket\""));
         CHECK(gp.contains("set key bottom right"));
         CHECK(gp.contains("set key default"));
         CHECK(gp.contains("linewidth 2"));
         CHECK_FALSE(gp.contains("The figure"));
-        const std::string py = script(plotBackend::MATPLOTLIB, true);
+        const std::string py = script(PlotBackend::MATPLOTLIB, true);
         CHECK(py.contains("ax.set_title(\"Up to 1 s\")"));
         CHECK(py.contains("label=\"websocket\""));
         CHECK(py.contains("], loc=\"lower right\")"));
         CHECK(py.contains("linewidth=2"));
         CHECK_FALSE(py.contains("suptitle"));
-        const std::string m = script(plotBackend::OCTAVE, true);
+        const std::string m = script(PlotBackend::OCTAVE, true);
         CHECK(m.contains("title('Up to 1 s');"));
         CHECK(m.contains("'-o', 'LineWidth', 2"));
         CHECK(m.contains("legend(s_, {'websocket', 'MPI'});"));
@@ -1965,34 +1965,34 @@ TEST_CASE(
     }
 
     SECTION("without the settings every backend emits what it did before") {
-        const std::string root = script(plotBackend::ROOT, false);
+        const std::string root = script(PlotBackend::ROOT, false);
         CHECK(root.contains("new TLegend(0.3, 0.21);"));
         CHECK(root.contains("TPaveLabel"));
         CHECK_FALSE(root.contains("SetLineWidth"));
         CHECK_FALSE(root.contains("the title of the pad"));
-        CHECK(script(plotBackend::GNUPLOT, false).contains("title \"The figure\""));
-        CHECK_FALSE(script(plotBackend::GNUPLOT, false).contains("set key"));
+        CHECK(script(PlotBackend::GNUPLOT, false).contains("title \"The figure\""));
+        CHECK_FALSE(script(PlotBackend::GNUPLOT, false).contains("set key"));
         CHECK(
-            script(plotBackend::MATPLOTLIB, false).contains("labels=[\"websocket\", \"MPI\"])\n")
+            script(PlotBackend::MATPLOTLIB, false).contains("labels=[\"websocket\", \"MPI\"])\n")
         );
-        CHECK(script(plotBackend::MATPLOTLIB, false).contains("fig.suptitle(\"The figure\")"));
-        CHECK_FALSE(script(plotBackend::OCTAVE, false).contains("'location'"));
-        CHECK_FALSE(GPlotSpec(plotKind::graph_2d).toJson().contains("pad_title"));
+        CHECK(script(PlotBackend::MATPLOTLIB, false).contains("fig.suptitle(\"The figure\")"));
+        CHECK_FALSE(script(PlotBackend::OCTAVE, false).contains("'location'"));
+        CHECK_FALSE(GPlotSpec(PlotKind::GRAPH_2D).toJson().contains("pad_title"));
     }
 
     SECTION("the middle of the right side") {
-        const auto [x1, y1, x2, y2] = legendBox(legendPosition::CENTER_RIGHT, 3);
+        const auto [x1, y1, x2, y2] = legendBox(LegendPosition::CENTER_RIGHT, 3);
         CHECK(std::abs(x2 - 0.88) < 1e-12);
         CHECK(std::abs(((y1 + y2) / 2.) - 0.5) < 1e-12);
         auto const first = pad(true);
-        first->setLegendPosition(legendPosition::CENTER_RIGHT);
+        first->setLegendPosition(LegendPosition::CENTER_RIGHT);
         GPlotDesigner gpd("The figure", 1, 1);
         gpd.registerPlotter(first);
-        gpd.setPlotBackend(plotBackend::GNUPLOT);
+        gpd.setPlotBackend(PlotBackend::GNUPLOT);
         CHECK(gpd.plot().contains("set key right center"));
-        gpd.setPlotBackend(plotBackend::MATPLOTLIB);
+        gpd.setPlotBackend(PlotBackend::MATPLOTLIB);
         CHECK(gpd.plot().contains("], loc=\"center right\")"));
-        gpd.setPlotBackend(plotBackend::OCTAVE);
+        gpd.setPlotBackend(PlotBackend::OCTAVE);
         CHECK(gpd.plot().contains("legend('location', 'east');"));
     }
 
@@ -2000,20 +2000,20 @@ TEST_CASE(
         const auto first = pad(true);
         const GPlotSpec spec = first->plotSpec();
         CHECK(spec.pad_title == "Up to 1 s");
-        CHECK(spec.legend == legendPosition::BOTTOM_RIGHT);
+        CHECK(spec.legend == LegendPosition::BOTTOM_RIGHT);
         CHECK(spec.line_width == 2u);
         const std::string json = spec.toJson();
         CHECK(json.contains("\"pad_title\": \"Up to 1 s\""));
-        CHECK(json.contains("\"legend\": \"bottom_right\""));
+        CHECK(json.contains("\"legend\": \"BOTTOM_RIGHT\""));
         CHECK(json.contains("\"line_width\": 2"));
         const auto rebuilt = makePlotter(spec);
         CHECK(rebuilt->padTitle() == "Up to 1 s");
-        CHECK(rebuilt->getLegendPosition() == legendPosition::BOTTOM_RIGHT);
+        CHECK(rebuilt->getLegendPosition() == LegendPosition::BOTTOM_RIGHT);
         CHECK(rebuilt->lineWidth() == 2u);
         CHECK(first->clone<GGraph2D>()->padTitle() == "Up to 1 s");
 
         GDataLog log("The figure", 1, 1);
-        GPlotSpec s(plotKind::graph_2d);
+        GPlotSpec s(PlotKind::GRAPH_2D);
         s.name = "websocket";
         s.pad_title = "All";
         s.columns = {"x", "y"};
@@ -2023,7 +2023,7 @@ TEST_CASE(
         log.setShowCanvasLabel(false);
         auto gpd = log.toDesigner();
         CHECK_FALSE(gpd.getShowCanvasLabel());
-        gpd.setPlotBackend(plotBackend::ROOT);
+        gpd.setPlotBackend(PlotBackend::ROOT);
         CHECK(gpd.plot().contains("n->SetTitle(\"All\");"));
     }
 }
@@ -2043,7 +2043,7 @@ TEST_CASE(
     // a progress plotter draws for two parameters.
     const auto map_under_points = [](const std::string &map_label,
                                      const std::string &points_label) {
-        auto map = smallSurface(surfaceProjection::FLOOR);
+        auto map = smallSurface(SurfaceProjection::FLOOR);
         map->setDrawSurface(false);
         map->setPlotLabel(map_label);
         auto const points = std::make_shared<GGraph3D>();
@@ -2058,25 +2058,25 @@ TEST_CASE(
     SECTION("a 3-d pad with an overlay and no labels has no legend in any backend") {
         const auto map = map_under_points("", "");
         CHECK(map->legendEntries().empty());
-        CHECK_FALSE(render(map, plotBackend::ROOT).contains("Legend"));
-        CHECK_FALSE(render(map, plotBackend::MATPLOTLIB).contains("ax.legend("));
-        CHECK_FALSE(render(map, plotBackend::OCTAVE).contains("legend"));
+        CHECK_FALSE(render(map, PlotBackend::ROOT).contains("Legend"));
+        CHECK_FALSE(render(map, PlotBackend::MATPLOTLIB).contains("ax.legend("));
+        CHECK_FALSE(render(map, PlotBackend::OCTAVE).contains("legend"));
     }
 
     SECTION("a 2-d pad with an overlay and no labels has none either") {
         auto const first = decadesGraph(false, false);
         first->registerSecondaryPlotter(decadesGraph(false, false));
         CHECK(first->legendEntries().empty());
-        CHECK_FALSE(render(first, plotBackend::ROOT).contains("Legend"));
-        CHECK_FALSE(render(first, plotBackend::MATPLOTLIB).contains("ax.legend("));
-        CHECK_FALSE(render(first, plotBackend::OCTAVE).contains("legend"));
+        CHECK_FALSE(render(first, PlotBackend::ROOT).contains("Legend"));
+        CHECK_FALSE(render(first, PlotBackend::MATPLOTLIB).contains("ax.legend("));
+        CHECK_FALSE(render(first, PlotBackend::OCTAVE).contains("legend"));
     }
 
     SECTION("a labelled 3-d pad gets its legend where it was asked for, built from its series") {
         const auto map = map_under_points("the landscape", "evaluated candidates");
-        map->setLegendPosition(legendPosition::BOTTOM_RIGHT);
+        map->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
         CHECK(map->legendEntries().size() == 2);
-        const std::string s = render(map, plotBackend::ROOT);
+        const std::string s = render(map, PlotBackend::ROOT);
         CHECK(s.contains("new TLegend(0.56, 0.13, 0.88, 0.29);"));
         CHECK(s.contains("->SetTextSize(0.045);"));
         // Only the series enter, each once, named in the script: not the map's cells, the shadows
@@ -2087,22 +2087,22 @@ TEST_CASE(
         CHECK_FALSE(s.contains("BuildLegend"));
         // The legend comes after everything of the pad is drawn.
         CHECK(drawnBeforeLegend(s));
-        CHECK(render(map, plotBackend::MATPLOTLIB).contains("], loc=\"lower right\")"));
-        CHECK(render(map, plotBackend::OCTAVE)
+        CHECK(render(map, PlotBackend::MATPLOTLIB).contains("], loc=\"lower right\")"));
+        CHECK(render(map, PlotBackend::OCTAVE)
                   .contains("legend(s_, {'the landscape', 'evaluated candidates'});"));
     }
 
     SECTION("a placed legend is sized for the labelled series only") {
         const auto map = map_under_points("", "evaluated candidates");
-        map->setLegendPosition(legendPosition::BOTTOM_RIGHT);
+        map->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
         CHECK(map->legendEntries().size() == 1);
-        CHECK(render(map, plotBackend::ROOT).contains("new TLegend(0.56, 0.13, 0.88, 0.225);"));
+        CHECK(render(map, PlotBackend::ROOT).contains("new TLegend(0.56, 0.13, 0.88, 0.225);"));
     }
 
     SECTION("a placed legend draws a label too long for its box smaller, ROOT's own one need not") {
         const auto map = map_under_points("the landscape", "evaluated candidates");
-        map->setLegendPosition(legendPosition::TOP_LEFT);
-        const std::string placed = render(map, plotBackend::ROOT);
+        map->setLegendPosition(LegendPosition::TOP_LEFT);
+        const std::string placed = render(map, PlotBackend::ROOT);
         CHECK(placed.contains("widest_at(size)"));
         CHECK(placed.contains("size = TMath::Max(floor_size, size * room / widest);"));
         CHECK(placed.contains("legend->SetTextSize(size);"));
@@ -2113,14 +2113,14 @@ TEST_CASE(
         auto const second = decadesGraph(false, false);
         second->setPlotLabel("second");
         first->registerSecondaryPlotter(second);
-        CHECK_FALSE(render(first, plotBackend::ROOT).contains("widest_at"));
+        CHECK_FALSE(render(first, PlotBackend::ROOT).contains("widest_at"));
     }
 
     SECTION("a single series gets no legend, labelled or not") {
-        auto const single = smallSurface(surfaceProjection::NONE);
+        auto const single = smallSurface(SurfaceProjection::NONE);
         single->setPlotLabel("a surface");
         CHECK(single->legendEntries().empty());
-        CHECK_FALSE(render(single, plotBackend::ROOT).contains("Legend"));
+        CHECK_FALSE(render(single, PlotBackend::ROOT).contains("Legend"));
     }
 }
 
@@ -2135,44 +2135,44 @@ TEST_CASE(
     "[plotting][overlay][legend]"
 ) {
     SECTION("the sample follows the draw mode of every kind of series") {
-        GPlotSpec g2(plotKind::graph_2d);
-        g2.plot_mode = graphPlotMode::SCATTER;
-        CHECK(legendSampleOf(drawStyleOf(g2)) == legendSample::MARKER);
-        g2.plot_mode = graphPlotMode::CURVE;
-        CHECK(legendSampleOf(drawStyleOf(g2)) == legendSample::LINE_AND_MARKER);
+        GPlotSpec g2(PlotKind::GRAPH_2D);
+        g2.plot_mode = GraphPlotMode::SCATTER;
+        CHECK(legendSampleOf(drawStyleOf(g2)) == LegendSample::MARKER);
+        g2.plot_mode = GraphPlotMode::CURVE;
+        CHECK(legendSampleOf(drawStyleOf(g2)) == LegendSample::LINE_AND_MARKER);
         g2.drawing_args = "L,same";
-        CHECK(legendSampleOf(drawStyleOf(g2)) == legendSample::LINE);
+        CHECK(legendSampleOf(drawStyleOf(g2)) == LegendSample::LINE);
         g2.drawing_args = "A*";
-        CHECK(legendSampleOf(drawStyleOf(g2)) == legendSample::MARKER);
-        GPlotSpec g3(plotKind::graph_3d);
-        CHECK(legendSampleOf(drawStyleOf(g3)) == legendSample::MARKER);
-        g3.plot_mode = graphPlotMode::CURVE;
-        CHECK(legendSampleOf(drawStyleOf(g3)) == legendSample::LINE_AND_MARKER);
-        g3.projection = surfaceProjection::FLOOR;
-        CHECK(legendSampleOf(drawStyleOf(g3)) == legendSample::COLOUR_MAP);
-        GPlotSpec surface(plotKind::graph_3d);
+        CHECK(legendSampleOf(drawStyleOf(g2)) == LegendSample::MARKER);
+        GPlotSpec g3(PlotKind::GRAPH_3D);
+        CHECK(legendSampleOf(drawStyleOf(g3)) == LegendSample::MARKER);
+        g3.plot_mode = GraphPlotMode::CURVE;
+        CHECK(legendSampleOf(drawStyleOf(g3)) == LegendSample::LINE_AND_MARKER);
+        g3.projection = SurfaceProjection::FLOOR;
+        CHECK(legendSampleOf(drawStyleOf(g3)) == LegendSample::COLOUR_MAP);
+        GPlotSpec surface(PlotKind::GRAPH_3D);
         surface.drawing_args = "SURF2Z";
-        CHECK(legendSampleOf(drawStyleOf(surface)) == legendSample::COLOUR_MAP);
-        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(plotKind::graph_4d))) == legendSample::MARKER);
-        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(plotKind::hist_1d))) == legendSample::FILL);
-        GPlotSpec h2(plotKind::hist_2d);
-        CHECK(legendSampleOf(drawStyleOf(h2)) == legendSample::COLOUR_MAP); // no option: ROOT's COL
+        CHECK(legendSampleOf(drawStyleOf(surface)) == LegendSample::COLOUR_MAP);
+        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(PlotKind::GRAPH_4D))) == LegendSample::MARKER);
+        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(PlotKind::HIST_1D))) == LegendSample::FILL);
+        GPlotSpec h2(PlotKind::HIST_2D);
+        CHECK(legendSampleOf(drawStyleOf(h2)) == LegendSample::COLOUR_MAP); // no option: ROOT's COL
         h2.drawing_args = "COLZ";
-        CHECK(legendSampleOf(drawStyleOf(h2)) == legendSample::COLOUR_MAP);
+        CHECK(legendSampleOf(drawStyleOf(h2)) == LegendSample::COLOUR_MAP);
         h2.drawing_args = "BOX";
-        CHECK(legendSampleOf(drawStyleOf(h2)) == legendSample::FILL);
-        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(plotKind::function_1d))) == legendSample::LINE);
+        CHECK(legendSampleOf(drawStyleOf(h2)) == LegendSample::FILL);
+        CHECK(legendSampleOf(drawStyleOf(GPlotSpec(PlotKind::FUNCTION_1D))) == LegendSample::LINE);
     }
 
     SECTION("ROOT draws each sample from its series' object as the description says") {
         auto const scatter = decadesGraph(false, false);
-        scatter->setPlotMode(graphPlotMode::SCATTER);
+        scatter->setPlotMode(GraphPlotMode::SCATTER);
         scatter->setPlotLabel("points");
         auto const curve = decadesGraph(false, false);
-        curve->setPlotMode(graphPlotMode::CURVE);
+        curve->setPlotMode(GraphPlotMode::CURVE);
         curve->setPlotLabel("a curve");
         scatter->registerSecondaryPlotter(curve);
-        const std::string s = render(scatter, plotBackend::ROOT);
+        const std::string s = render(scatter, PlotBackend::ROOT);
         CHECK(s.contains("legend->AddEntry(graph_0, \"points\", \"p\");"));
         CHECK(s.contains("legend->AddEntry(graph_0_0, \"a curve\", \"lp\");"));
         CHECK_FALSE(s.contains("InheritsFrom"));
@@ -2189,19 +2189,19 @@ TEST_CASE(
         };
         auto const first = cloud("first");
         first->registerSecondaryPlotter(cloud("second"));
-        const std::string root = render(first, plotBackend::ROOT);
+        const std::string root = render(first, PlotBackend::ROOT);
         CHECK(root.contains("legend->AddEntry(pm3d__0_1, \"first\", \"p\");"));
         CHECK(root.contains("legend->AddEntry(pm3d__0_0_1, \"second\", \"p\");"));
         CHECK_FALSE(
             root.contains("fr__0_0")
         ); // an overlay draws no frame of its own: the pad keeps its box
-        const std::string oct = render(first, plotBackend::OCTAVE);
+        const std::string oct = render(first, PlotBackend::OCTAVE);
         CHECK(oct.contains("legend(s_, {'first', 'second'});"));
         CHECK_FALSE(oct.contains("legend('show')"));
     }
 
     SECTION("a labelled map without its surface is listed in matplotlib and Octave too") {
-        auto const map = smallSurface(surfaceProjection::FLOOR);
+        auto const map = smallSurface(SurfaceProjection::FLOOR);
         map->setDrawSurface(false);
         map->setPlotLabel("the landscape");
         auto const points = std::make_shared<GGraph3D>();
@@ -2209,15 +2209,15 @@ TEST_CASE(
         points->setPlotLabel(" "); // white space names nothing
         map->registerSecondaryPlotter(points);
         REQUIRE(map->legendEntries().size() == 1);
-        CHECK(map->legendEntries()[0].sample == legendSample::COLOUR_MAP);
-        const std::string mpl = render(map, plotBackend::MATPLOTLIB);
+        CHECK(map->legendEntries()[0].sample == LegendSample::COLOUR_MAP);
+        const std::string mpl = render(map, PlotBackend::MATPLOTLIB);
         CHECK(mpl.contains(
-            "ax.legend(handles=[_legend_sample(_colours[0], \"colour_map\", 0, \"-\")], "
+            "ax.legend(handles=[_legend_sample(_colours[0], \"COLOUR_MAP\", 0, \"-\")], "
             "labels=[\"the "
             "landscape\"], loc=\"upper left\")"
         ));
         CHECK_FALSE(mpl.contains("ax.legend()"));
-        const std::string oct = render(map, plotBackend::OCTAVE);
+        const std::string oct = render(map, PlotBackend::OCTAVE);
         // A filled sample is a square marker: a patch without data never reaches the gnuplot
         // toolkit's key.
         CHECK(oct.contains(
@@ -2226,25 +2226,25 @@ TEST_CASE(
         ));
         CHECK_FALSE(oct.contains("patch("));
         CHECK(oct.contains("legend(s_, {'the landscape'});"));
-        const std::string root = render(map, plotBackend::ROOT);
+        const std::string root = render(map, PlotBackend::ROOT);
         CHECK(root.contains("legend->AddEntry(sample, \"the landscape\", \"f\");"));
         CHECK(root.contains("legend entries: 1"));
     }
 
     SECTION("matplotlib and Octave draw a scatter plot as markers alone, as its sample shows") {
         auto const scatter = decadesGraph(false, false);
-        scatter->setPlotMode(graphPlotMode::SCATTER);
+        scatter->setPlotMode(GraphPlotMode::SCATTER);
         scatter->setPlotLabel("points");
         auto const curve = decadesGraph(false, false);
         curve->setPlotLabel("a curve");
         scatter->registerSecondaryPlotter(curve);
-        const std::string mpl = render(scatter, plotBackend::MATPLOTLIB);
+        const std::string mpl = render(scatter, PlotBackend::MATPLOTLIB);
         CHECK(mpl.contains("marker=\"o\", linestyle=\"none\", label=\"points\""));
         CHECK(mpl.contains(
-            "_legend_sample(_colours[0], \"marker\", 0, \"-\"), _legend_sample(_colours[1], "
-            "\"line_and_marker\", 0, \"-\")"
+            "_legend_sample(_colours[0], \"MARKER\", 0, \"-\"), _legend_sample(_colours[1], "
+            "\"LINE_AND_MARKER\", 0, \"-\")"
         ));
-        const std::string oct = render(scatter, plotBackend::OCTAVE);
+        const std::string oct = render(scatter, PlotBackend::OCTAVE);
         CHECK(oct.contains("], 'o');"));
         CHECK(oct.contains("], '-o');"));
         CHECK_FALSE(oct.contains("DisplayName")); // a named object would enter the key twice
@@ -2262,7 +2262,7 @@ TEST_CASE(
 ) {
     const auto pad = [] {
         auto first = decadesGraph(false, false);
-        first->setPlotMode(graphPlotMode::SCATTER);
+        first->setPlotMode(GraphPlotMode::SCATTER);
         first->setPlotLabel("first");
         auto const second = decadesGraph(false, false); // no label
         first->registerSecondaryPlotter(second);
@@ -2270,23 +2270,23 @@ TEST_CASE(
     };
 
     SECTION("gnuplot names the listed series alone and shows no key where there is no legend") {
-        const std::string gp = render(pad(), plotBackend::GNUPLOT);
+        const std::string gp = render(pad(), PlotBackend::GNUPLOT);
         CHECK(gp.contains("with points pointtype 7 title \"first\""));
         CHECK(gp.contains("with linespoints notitle"));
         CHECK_FALSE(gp.contains("unset key"));
         auto const single = decadesGraph(false, false);
         single->setPlotLabel("alone");
-        const std::string one = render(single, plotBackend::GNUPLOT);
+        const std::string one = render(single, PlotBackend::GNUPLOT);
         CHECK(one.contains("unset key"));
         CHECK(one.contains("set key default"));
     }
 
     SECTION("the data export says which series the legend lists, with which sample") {
         GPlotDesigner gpd("data csv", 1, 1);
-        gpd.setDataFormat(dataFormat::CSV);
+        gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(pad());
         const std::string csv = gpd.plot();
-        CHECK(csv.contains("secondary=0 draw_style=markers legend_sample=marker\n"));
+        CHECK(csv.contains("secondary=0 draw_style=markers legend_sample=MARKER\n"));
         CHECK(csv.contains("secondary=1 draw_style=line+markers\n"));
     }
 }
@@ -2302,7 +2302,7 @@ TEST_CASE(
     "[plotting][overlay][legend]"
 ) {
     const auto map_under_points = [](const std::string &points_label) {
-        auto map = smallSurface(surfaceProjection::FLOOR);
+        auto map = smallSurface(SurfaceProjection::FLOOR);
         map->setDrawSurface(false);
         map->setPlotLabel("the landscape");
         auto const points = std::make_shared<GGraph3D>();
@@ -2318,23 +2318,23 @@ TEST_CASE(
         CHECK(std::abs(y2 - 0.92) < 1e-12);
         CHECK(std::abs(y1 - 0.82) < 1e-12);
         CHECK(std::abs(x1 - 0.01) < 1e-12);
-        const std::string root = render(map, plotBackend::ROOT);
+        const std::string root = render(map, PlotBackend::ROOT);
         CHECK(root.contains(
             "TLegend *legend = new TLegend(0.01, 0.82, 0.35, 0.92); // a 3-d pad: the band at the "
             "top left"
         ));
         CHECK(root.contains("legend->SetTextSize(0.035);"));
         CHECK_FALSE(root.contains("new TLegend(0.3, 0.21)"));
-        CHECK(render(map, plotBackend::MATPLOTLIB).contains("], loc=\"upper left\")"));
-        CHECK(render(map, plotBackend::OCTAVE).contains("legend('location', 'northwest');"));
+        CHECK(render(map, PlotBackend::MATPLOTLIB).contains("], loc=\"upper left\")"));
+        CHECK(render(map, PlotBackend::OCTAVE).contains("legend('location', 'northwest');"));
         auto const first = decadesGraph(false, false);
         first->setPlotLabel("first");
         auto const second = decadesGraph(false, false);
         second->setPlotLabel("second");
         first->registerSecondaryPlotter(second);
-        CHECK(render(first, plotBackend::ROOT)
+        CHECK(render(first, PlotBackend::ROOT)
                   .contains("TLegend *legend = new TLegend(0.3, 0.21); // placed by ROOT"));
-        CHECK_FALSE(render(first, plotBackend::MATPLOTLIB).contains("loc="));
+        CHECK_FALSE(render(first, PlotBackend::MATPLOTLIB).contains("loc="));
     }
 
     SECTION("gnuplot puts the key of a 3-d pad at the top left") {
@@ -2345,22 +2345,22 @@ TEST_CASE(
         (*more) & std::tuple<double, double, double>(0.2, 0.1, 1.0);
         more->setPlotLabel("more points");
         points->registerSecondaryPlotter(more);
-        CHECK(render(points, plotBackend::GNUPLOT).contains("set key top left"));
+        CHECK(render(points, PlotBackend::GNUPLOT).contains("set key top left"));
     }
 
     SECTION("a label too long for its box: no smaller than the floor, and the box grows") {
         const std::string long_label(120, 'x');
         auto const map = map_under_points(long_label);
-        map->setLegendPosition(legendPosition::TOP_LEFT);
-        const std::string left = render(map, plotBackend::ROOT);
+        map->setLegendPosition(LegendPosition::TOP_LEFT);
+        const std::string left = render(map, PlotBackend::ROOT);
         CHECK(left.contains("floor_size = 0.035;"));
         CHECK(left.contains(
             "legend->SetX2(TMath::Min(TMath::Max(x2, 1. - gPad->GetRightMargin() - 0.02), x1 + "
             "width));"
         ));
         CHECK(left.contains("e->SetLabel((text + \"...\").Data());"));
-        map->setLegendPosition(legendPosition::BOTTOM_RIGHT);
-        const std::string right = render(map, plotBackend::ROOT);
+        map->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
+        const std::string right = render(map, PlotBackend::ROOT);
         CHECK(right.contains(
             "legend->SetX1(TMath::Max(TMath::Min(x1, gPad->GetLeftMargin() + 0.01), x2 - width));"
         ));
@@ -2390,18 +2390,18 @@ TEST_CASE(
         first->registerSecondaryPlotter(errors("second"));
         CHECK(first->drawStyle().line);
         CHECK(first->drawStyle().error_bars);
-        const std::string mpl = render(first, plotBackend::MATPLOTLIB);
+        const std::string mpl = render(first, PlotBackend::MATPLOTLIB);
         CHECK(mpl.contains("fmt=\"-o\""));
-        CHECK(mpl.contains("_legend_sample(_colours[0], \"line_and_marker\", 0, \"-\")"));
-        const std::string oct = render(first, plotBackend::OCTAVE);
+        CHECK(mpl.contains("_legend_sample(_colours[0], \"LINE_AND_MARKER\", 0, \"-\")"));
+        const std::string oct = render(first, PlotBackend::OCTAVE);
         CHECK(oct.contains("], '-o');"));
-        CHECK(render(first, plotBackend::GNUPLOT).contains("with xyerrorlines title \"first\""));
-        CHECK(render(first, plotBackend::ROOT).contains("->Draw(\"APL\");"));
+        CHECK(render(first, PlotBackend::GNUPLOT).contains("with xyerrorlines title \"first\""));
+        CHECK(render(first, PlotBackend::ROOT).contains("->Draw(\"APL\");"));
         GPlotDesigner gpd("data", 1, 1);
-        gpd.setDataFormat(dataFormat::CSV);
+        gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(first);
         CHECK(
-            gpd.plot().contains("draw_style=line+markers+error_bars legend_sample=line_and_marker")
+            gpd.plot().contains("draw_style=line+markers+error_bars legend_sample=LINE_AND_MARKER")
         );
     }
 
@@ -2413,31 +2413,31 @@ TEST_CASE(
         second->setPlotLabel("second");
         second->setLineWidth(2);
         first->registerSecondaryPlotter(second);
-        CHECK(render(first, plotBackend::MATPLOTLIB)
-                  .contains("_legend_sample(_colours[0], \"line_and_marker\", 2, \"-\")"));
-        CHECK(render(first, plotBackend::OCTAVE).contains("'Color', cs_{1}, 'LineWidth', 2);"));
+        CHECK(render(first, PlotBackend::MATPLOTLIB)
+                  .contains("_legend_sample(_colours[0], \"LINE_AND_MARKER\", 2, \"-\")"));
+        CHECK(render(first, PlotBackend::OCTAVE).contains("'Color', cs_{1}, 'LineWidth', 2);"));
     }
 
     SECTION("a 2-d histogram's own option and a graph's arrows reach the draw style") {
         GHistogram2D boxes(10, 10);
         CHECK(boxes.drawStyle().colour_map); // no option: ROOT draws COL
-        boxes.set2DOpt(tddropt::BOX);
+        boxes.set2DOpt(DrawOption2D::BOX);
         CHECK(boxes.drawStyle().fill); // boxes in the histogram's colours
         CHECK_FALSE(isThreeDimensional(boxes.plotSpec()));
         GHistogram2D surface(10, 10);
-        surface.set2DOpt(tddropt::SURFONE);
+        surface.set2DOpt(DrawOption2D::SURF1);
         CHECK(surface.drawStyle().colour_map);
         CHECK(isThreeDimensional(surface.plotSpec()));
         auto const arrows = decadesGraph(false, false);
         arrows->setDrawArrows(true);
         CHECK(arrows->plotSpec().toJson().contains("\"arrows\": true"));
         CHECK_FALSE(arrows->drawStyle().line); // the arrows join the points, ROOT draws them alone
-        CHECK(legendSampleOf(arrows->drawStyle()) == legendSample::MARKER);
+        CHECK(legendSampleOf(arrows->drawStyle()) == LegendSample::MARKER);
         CHECK(makePlotter(arrows->plotSpec())->drawStyle().arrows);
     }
 
     SECTION("a 3-d curve's sample is an object of its own; the drawn graph keeps its line") {
-        auto const map = smallSurface(surfaceProjection::NONE);
+        auto const map = smallSurface(SurfaceProjection::NONE);
         map->setPlotLabel("points");
         auto const curve = std::make_shared<GGraph3D>();
         (*curve) & std::tuple<double, double, double>(0., 0., 1.);
@@ -2445,7 +2445,7 @@ TEST_CASE(
         curve->setDrawLines(true);
         curve->setPlotLabel("a curve");
         map->registerSecondaryPlotter(curve);
-        const std::string root = render(map, plotBackend::ROOT);
+        const std::string root = render(map, PlotBackend::ROOT);
         // Only the poly-line has width 3, not the drawn graph.
         CHECK(root.contains("lines_graph__0_0->SetLineWidth(3);"));
         CHECK_FALSE(root.contains("\ngraph__0_0->SetLineWidth(3);"));
@@ -2459,8 +2459,8 @@ TEST_CASE(
         emitRootLegend(
             out,
             "",
-            legendPosition::TOP_LEFT,
-            {{"", "mine", legendSample::LINE, 1, 3}},
+            LegendPosition::TOP_LEFT,
+            {{"", "mine", LegendSample::LINE, 1, 3}},
             false
         );
         const std::string s = out.str();
@@ -2483,7 +2483,7 @@ TEST_CASE(
     CHECK(legendTextSize3D(5) == LEGENDMINTEXTSIZE);
     CHECK(legendTextSize3D(6) == LEGENDCROWDEDTEXTSIZE);
 
-    auto const primary = smallSurface(surfaceProjection::NONE);
+    auto const primary = smallSurface(SurfaceProjection::NONE);
     primary->setPlotLabel("series 0");
     for(int i = 1; i < 9; ++i) {
         auto const more = std::make_shared<GGraph3D>();
@@ -2492,7 +2492,7 @@ TEST_CASE(
         primary->registerSecondaryPlotter(more);
     }
     REQUIRE(primary->legendEntries().size() == 9);
-    const std::string root = render(primary, plotBackend::ROOT);
+    const std::string root = render(primary, PlotBackend::ROOT);
     CHECK(
         root.contains("new TLegend(0.01, 0.7, 0.35, 0.92); // a 3-d pad: the band at the top left")
     );
@@ -2519,11 +2519,11 @@ TEST_CASE(
             cloud.emplace_back(i, 8. + 0.05 * (i % 7));
         }
         const std::vector<std::vector<std::pair<double, double>>> curve{{{20., 0.}, {40., 0.5}}};
-        CHECK(freestLegendCorner(curve, {cloud}, 2) == legendPosition::CENTER_RIGHT);
+        CHECK(freestLegendCorner(curve, {cloud}, 2) == LegendPosition::CENTER_RIGHT);
         // A point in the lower left instead of the curve: the lower right is free.
         auto with_point = cloud;
         with_point.emplace_back(0., 0.);
-        CHECK(freestLegendCorner({}, {with_point}, 2) == legendPosition::BOTTOM_RIGHT);
+        CHECK(freestLegendCorner({}, {with_point}, 2) == LegendPosition::BOTTOM_RIGHT);
         // Covered everywhere: the corner that covers the fewest.
         std::vector<std::pair<double, double>> everywhere;
         for(int i = 0; i <= 40; ++i) {
@@ -2533,7 +2533,7 @@ TEST_CASE(
                 }
             }
         }
-        CHECK(freestLegendCorner({}, {everywhere}, 2) == legendPosition::TOP_RIGHT);
+        CHECK(freestLegendCorner({}, {everywhere}, 2) == LegendPosition::TOP_RIGHT);
         // A box that grows for a long label is judged at its grown width: points at the left of the
         // middle of the right side leave it free for a narrow box only.
         std::vector<std::pair<double, double>> left_of_middle{{0., 0.}, {40., 10.}};
@@ -2544,11 +2544,11 @@ TEST_CASE(
             {{0., 0.}, {40., 0.}}
         };
         CHECK(
-            freestLegendCorner(bottom_curve, {left_of_middle}, 2) == legendPosition::CENTER_RIGHT
+            freestLegendCorner(bottom_curve, {left_of_middle}, 2) == LegendPosition::CENTER_RIGHT
         );
         CHECK(
             freestLegendCorner(bottom_curve, {left_of_middle}, 2, false, false, 0.75) !=
-            legendPosition::CENTER_RIGHT
+            LegendPosition::CENTER_RIGHT
         );
         // A vertex of a curve weighs as much as a marker: a box over a piece of line with two
         // vertices is freer than one over ten markers.
@@ -2560,7 +2560,7 @@ TEST_CASE(
             right_cloud.emplace_back(35. + 0.3 * i, 9.); // the top right
         }
         const std::vector<std::vector<std::pair<double, double>>> low_left{{{0., 0.5}, {8., 0.5}}};
-        CHECK(freestLegendCorner(low_left, {right_cloud}, 2) == legendPosition::BOTTOM_LEFT);
+        CHECK(freestLegendCorner(low_left, {right_cloud}, 2) == LegendPosition::BOTTOM_LEFT);
         // A segment that crosses a box without a vertex inside counts like a marker: a box it
         // crosses is no freer than one over a single marker (the first of them in the order of
         // preference is taken), however little of the segment lies inside.
@@ -2581,12 +2581,12 @@ TEST_CASE(
              {37., 9.},
              {38., 9.}}
         }; // and in the top right
-        CHECK(freestLegendCorner(crossing, markers, 2) == legendPosition::BOTTOM_RIGHT);
+        CHECK(freestLegendCorner(crossing, markers, 2) == LegendPosition::BOTTOM_RIGHT);
     }
 
     SECTION("every backend places a FREEST legend in that corner; a 3-d pad keeps its band") {
         auto const points = std::make_shared<GGraph2D>();
-        points->setPlotMode(graphPlotMode::SCATTER);
+        points->setPlotMode(GraphPlotMode::SCATTER);
         points->setPlotLabel("points");
         auto const line = std::make_shared<GGraph2D>();
         line->setPlotLabel("a line");
@@ -2596,23 +2596,23 @@ TEST_CASE(
         (*line) & std::tuple<double, double>(20., 0.);
         (*line) & std::tuple<double, double>(40., 0.5);
         points->registerSecondaryPlotter(line);
-        points->setLegendPosition(legendPosition::FREEST);
-        CHECK(points->getLegendPosition() == legendPosition::FREEST);
-        CHECK(points->legendPlace() == legendPosition::CENTER_RIGHT);
-        CHECK(render(points, plotBackend::ROOT).contains("new TLegend(0.56, 0.42, 0.88, 0.58);"));
-        CHECK(render(points, plotBackend::MATPLOTLIB).contains("], loc=\"center right\")"));
-        CHECK(render(points, plotBackend::OCTAVE).contains("legend('location', 'east');"));
-        CHECK(render(points, plotBackend::GNUPLOT).contains("set key right center"));
-        CHECK(points->plotSpec().toJson().contains("\"legend\": \"freest\""));
+        points->setLegendPosition(LegendPosition::FREEST);
+        CHECK(points->getLegendPosition() == LegendPosition::FREEST);
+        CHECK(points->legendPlace() == LegendPosition::CENTER_RIGHT);
+        CHECK(render(points, PlotBackend::ROOT).contains("new TLegend(0.56, 0.42, 0.88, 0.58);"));
+        CHECK(render(points, PlotBackend::MATPLOTLIB).contains("], loc=\"center right\")"));
+        CHECK(render(points, PlotBackend::OCTAVE).contains("legend('location', 'east');"));
+        CHECK(render(points, PlotBackend::GNUPLOT).contains("set key right center"));
+        CHECK(points->plotSpec().toJson().contains("\"legend\": \"FREEST\""));
 
-        auto const map = smallSurface(surfaceProjection::NONE);
+        auto const map = smallSurface(SurfaceProjection::NONE);
         map->setPlotLabel("a surface");
-        auto const more = smallSurface(surfaceProjection::NONE);
+        auto const more = smallSurface(SurfaceProjection::NONE);
         more->setPlotLabel("another");
         map->registerSecondaryPlotter(more);
-        map->setLegendPosition(legendPosition::FREEST);
-        CHECK(map->legendPlace() == legendPosition::AUTO);
-        CHECK(render(map, plotBackend::ROOT).contains("// a 3-d pad: the band at the top left"));
+        map->setLegendPosition(LegendPosition::FREEST);
+        CHECK(map->legendPlace() == LegendPosition::AUTO);
+        CHECK(render(map, PlotBackend::ROOT).contains("// a 3-d pad: the band at the top left"));
     }
 }
 
@@ -2630,7 +2630,7 @@ TEST_CASE(
     (*second) & std::tuple<double, double, double, double>(3., -1., 4., 1.);
     (*second) & std::tuple<double, double, double, double>(1., 0.5, 0.5, 3.);
     first->registerSecondaryPlotter(second);
-    const std::string root = render(first, plotBackend::ROOT);
+    const std::string root = render(first, PlotBackend::ROOT);
     CHECK(root.contains("new TH3F(\"fr__0\",\"fr__0\",10, 0, 3, 10, -1, 1, 10, 0, 4);"));
     CHECK_FALSE(root.contains("fr__0_0"));
     CHECK(root.contains("pm3d__0_1->SetPoint(0, "));
@@ -2648,23 +2648,23 @@ TEST_CASE("A pad can leave its legend a band of its own", "[plotting][overlay][l
     auto const second = decadesGraph(false, false);
     second->setPlotLabel("second");
     first->registerSecondaryPlotter(second);
-    first->setLegendPosition(legendPosition::BOTTOM_RIGHT);
-    CHECK_FALSE(render(first, plotBackend::ROOT).contains("the legend's band"));
+    first->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
+    CHECK_FALSE(render(first, PlotBackend::ROOT).contains("the legend's band"));
     first->setLegendRoom(true);
-    const std::string below = render(first, plotBackend::ROOT);
+    const std::string below = render(first, PlotBackend::ROOT);
     CHECK(below.contains("the legend's band: no data under the legend, by construction"));
     CHECK(below.contains("const double edge = 0.31; // of the pad"));
     CHECK(below.contains("if(new_lo < lo) first->SetMinimum(g(new_lo));"));
     CHECK(below.contains("// legend room: 1"));
-    first->setLegendPosition(legendPosition::TOP_LEFT);
-    const std::string above = render(first, plotBackend::ROOT);
+    first->setLegendPosition(LegendPosition::TOP_LEFT);
+    const std::string above = render(first, PlotBackend::ROOT);
     CHECK(above.contains("const double edge = 0.7; // of the pad"));
     CHECK(above.contains("if(new_hi > hi) first->SetMaximum(g(new_hi));"));
     // No band where the legend lies in no corner.
-    first->setLegendPosition(legendPosition::CENTER_RIGHT);
-    CHECK_FALSE(render(first, plotBackend::ROOT).contains("the legend's band"));
+    first->setLegendPosition(LegendPosition::CENTER_RIGHT);
+    CHECK_FALSE(render(first, PlotBackend::ROOT).contains("the legend's band"));
     // It travels through the spec.
-    first->setLegendPosition(legendPosition::BOTTOM_RIGHT);
+    first->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
     CHECK(first->plotSpec().toJson().contains("\"legend_room\": true"));
     CHECK(makePlotter(first->plotSpec())->legendRoom());
 }
@@ -2677,20 +2677,20 @@ TEST_CASE(
     "[plotting][overlay]"
 ) {
     auto const primary = std::make_shared<GHistogram2D>(10, 10);
-    primary->set2DOpt(tddropt::BOX);
+    primary->set2DOpt(DrawOption2D::BOX);
     (*primary) & std::tuple<double, double>(0., 0.);
     (*primary) & std::tuple<double, double>(1., 1.);
     auto const original = std::make_shared<GHistogram2D>(10, 10);
-    original->set2DOpt(tddropt::BOX);
+    original->set2DOpt(DrawOption2D::BOX);
     auto rebuilt = makePlotter(original->plotSpec());
     auto *h2 = dynamic_cast<GHistogram2D *>(rebuilt.get());
     REQUIRE(h2 != nullptr);
     (*h2) & std::tuple<double, double>(0.5, 0.5);
     (*h2) & std::tuple<double, double>(0.2, 0.8);
-    CHECK(h2->get2DOpt() == tddropt::BOX);
+    CHECK(h2->get2DOpt() == DrawOption2D::BOX);
     CHECK(h2->plotSpec().drawing_args == "BOX");
     primary->registerSecondaryPlotter(std::shared_ptr<GBasePlotter>(std::move(rebuilt)));
-    const std::string root = render(primary, plotBackend::ROOT);
+    const std::string root = render(primary, PlotBackend::ROOT);
     CHECK(root.contains("->Draw(\"BOX,same\");"));
 }
 
@@ -2756,7 +2756,7 @@ TEST_CASE("writeToFile refuses a file it cannot write", "[plotting]") {
 // colour palette of a projected surface and the y title into the tick labels of its own axis. The
 // titles of the two floor axes are centred and set further out.
 TEST_CASE("The floor-axis titles of a 3-d graph are centred and clear of the ticks", "[plotting]") {
-    for(const auto projection : {surfaceProjection::NONE, surfaceProjection::FLOOR}) {
+    for(const auto projection : {SurfaceProjection::NONE, SurfaceProjection::FLOOR}) {
         auto const g = std::make_shared<GGraph3D>();
         for(int i = 0; i < 3; ++i) {
             for(int j = 0; j < 3; ++j) {
@@ -2784,7 +2784,7 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
     const std::string size = "->SetMarkerSize(0.5);";
 
     auto const scatter = std::make_shared<GGraph2D>();
-    scatter->setPlotMode(graphPlotMode::SCATTER);
+    scatter->setPlotMode(GraphPlotMode::SCATTER);
     (*scatter) & std::tuple<double, double>(1.0, 2.0);
     (*scatter) & std::tuple<double, double>(2.0, 3.0);
     const std::string s = rootMacroOf(scatter);
@@ -2792,7 +2792,7 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
     CHECK(s.contains(size));
 
     auto const with_errors = std::make_shared<GGraph2ED>();
-    with_errors->setPlotMode(graphPlotMode::SCATTER);
+    with_errors->setPlotMode(GraphPlotMode::SCATTER);
     (*with_errors) & std::tuple<double, double, double, double>(1.0, 0.1, 2.0, 0.2);
     (*with_errors) & std::tuple<double, double, double, double>(3.0, 0.3, 4.0, 0.4);
     const std::string e = rootMacroOf(with_errors);
@@ -2800,14 +2800,14 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
     CHECK(e.contains(size));
 
     auto const curve = std::make_shared<GGraph2D>();
-    curve->setPlotMode(graphPlotMode::CURVE);
+    curve->setPlotMode(GraphPlotMode::CURVE);
     (*curve) & std::tuple<double, double>(1.0, 2.0);
     (*curve) & std::tuple<double, double>(2.0, 3.0);
     CHECK_FALSE(rootMacroOf(curve).contains(size));
 
     // A draw option of the plotter's own that names ROOT's star marker keeps its stars as they were
     auto const stars = std::make_shared<GGraph2D>();
-    stars->setPlotMode(graphPlotMode::SCATTER);
+    stars->setPlotMode(GraphPlotMode::SCATTER);
     stars->setDrawingArguments("A*");
     (*stars) & std::tuple<double, double>(1.0, 2.0);
     (*stars) & std::tuple<double, double>(2.0, 3.0);
@@ -2826,73 +2826,73 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         second->setPlotLabel("lower");
         first->registerSecondaryPlotter(second);
         if(set) {
-            first->setLineStyle(gLineStyle::shortdashed);
-            second->setLineStyle(gLineStyle::dotted);
+            first->setLineStyle(LineStyle::SHORT_DASHED);
+            second->setLineStyle(LineStyle::DOTTED);
         }
         return first;
     };
 
     SECTION("ROOT sets the style of each graph") {
-        const std::string s = render(pad(true), plotBackend::ROOT);
+        const std::string s = render(pad(true), PlotBackend::ROOT);
         CHECK(s.contains("->SetLineStyle(2);"));
         CHECK(s.contains("->SetLineStyle(3);"));
     }
 
     SECTION("gnuplot gives each dataset its dash pattern, which its key takes") {
-        const std::string s = render(pad(true), plotBackend::GNUPLOT);
+        const std::string s = render(pad(true), PlotBackend::GNUPLOT);
         CHECK(s.contains("title \"upper\" dashtype \"-\""));
         CHECK(s.contains("title \"lower\" dashtype \".\""));
     }
 
     SECTION("matplotlib draws each line and its legend sample in its style") {
-        const std::string s = render(pad(true), plotBackend::MATPLOTLIB);
+        const std::string s = render(pad(true), PlotBackend::MATPLOTLIB);
         CHECK(s.contains(R"(marker="o", linestyle="--", label="upper")"));
         CHECK(s.contains(R"(marker="o", linestyle=":", label="lower")"));
-        CHECK(s.contains(R"(_legend_sample(_colours[0], "line_and_marker", 0, "--"))"));
-        CHECK(s.contains(R"(_legend_sample(_colours[1], "line_and_marker", 0, ":"))"));
+        CHECK(s.contains(R"(_legend_sample(_colours[0], "LINE_AND_MARKER", 0, "--"))"));
+        CHECK(s.contains(R"(_legend_sample(_colours[1], "LINE_AND_MARKER", 0, ":"))"));
         auto const first = pad(true);
-        first->setLineStyle(gLineStyle::longdashed);
-        CHECK(render(first, plotBackend::MATPLOTLIB).contains("linestyle=(0, (8, 3)), label="));
+        first->setLineStyle(LineStyle::LONG_DASHED);
+        CHECK(render(first, PlotBackend::MATPLOTLIB).contains("linestyle=(0, (8, 3)), label="));
     }
 
     SECTION("Octave draws each line and its legend sample in its style, and refuses a long dash") {
-        const std::string s = render(pad(true), plotBackend::OCTAVE);
+        const std::string s = render(pad(true), PlotBackend::OCTAVE);
         CHECK(s.contains("], '--o');"));
         CHECK(s.contains("], ':o');"));
         CHECK(s.contains("'LineStyle', '--', 'Marker', 'o', 'Color', cs_{1});"));
         CHECK(s.contains("'LineStyle', ':', 'Marker', 'o', 'Color', cs_{2});"));
         auto const first = pad(true);
-        first->setLineStyle(gLineStyle::longdashdot);
-        CHECK_THROWS_AS(render(first, plotBackend::OCTAVE), GException);
+        first->setLineStyle(LineStyle::LONG_DASH_DOT);
+        CHECK_THROWS_AS(render(first, PlotBackend::OCTAVE), GException);
     }
 
     SECTION("the data export names the style of each series") {
         GPlotDesigner gpd("data", 1, 1);
-        gpd.setDataFormat(dataFormat::CSV);
+        gpd.setDataFormat(DataFormat::CSV);
         gpd.registerPlotter(pad(true));
         const std::string s = gpd.plot();
-        CHECK(s.contains("line_style=shortdashed"));
-        CHECK(s.contains("line_style=dotted"));
+        CHECK(s.contains("line_style=SHORT_DASHED"));
+        CHECK(s.contains("line_style=DOTTED"));
     }
 
     SECTION("a graph with errors draws its line in its style") {
         auto const g = std::make_shared<GGraph2ED>();
         (*g) & std::tuple<double, double, double, double>(1., 0.1, 2., 0.2);
         (*g) & std::tuple<double, double, double, double>(2., 0.1, 3., 0.2);
-        g->setLineStyle(gLineStyle::shortdashdot);
+        g->setLineStyle(LineStyle::SHORT_DASH_DOT);
         CHECK(rootMacroOf(g).contains("->SetLineStyle(4);"));
         CHECK(
-            render(g, plotBackend::GNUPLOT).contains("with xyerrorlines notitle dashtype \"-.\"")
+            render(g, PlotBackend::GNUPLOT).contains("with xyerrorlines notitle dashtype \"-.\"")
         );
-        CHECK(render(g, plotBackend::MATPLOTLIB)
+        CHECK(render(g, PlotBackend::MATPLOTLIB)
                   .contains(R"(fmt="", marker="o", linestyle="-.", label=)"));
-        CHECK(render(g, plotBackend::OCTAVE).contains("], '-.o');"));
+        CHECK(render(g, PlotBackend::OCTAVE).contains("], '-.o');"));
     }
 
     SECTION("a 1-d function draws its line in its style") {
         auto const f =
             std::make_shared<GFunctionPlotter1D>("x*x", std::tuple<double, double>(-1., 1.));
-        f->setLineStyle(gLineStyle::longdashdotdot);
+        f->setLineStyle(LineStyle::LONG_DASH_DOT_DOT);
         CHECK(rootMacroOf(f).contains("->SetLineStyle(6);"));
     }
 
@@ -2901,12 +2901,12 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         emitRootLegend(
             out,
             "",
-            legendPosition::TOP_LEFT,
+            LegendPosition::TOP_LEFT,
             {{.object = "",
               .label = "mine",
-              .sample = legendSample::LINE,
+              .sample = LegendSample::LINE,
               .series = 1,
-              .line_style = gLineStyle::dotted}},
+              .line_style = LineStyle::DOTTED}},
             false
         );
         CHECK(out.str().contains("sample->SetLineStyle(3);"));
@@ -2915,17 +2915,17 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
     SECTION("the style travels through a GPlotSpec, its JSON, a clone and a GDataLog") {
         const auto first = pad(true);
         const GPlotSpec spec = first->plotSpec();
-        CHECK(spec.line_style == gLineStyle::shortdashed);
-        CHECK(spec.toJson().contains("\"line_style\": \"shortdashed\""));
-        CHECK(makePlotter(spec)->lineStyle() == gLineStyle::shortdashed);
-        CHECK(first->clone<GGraph2D>()->lineStyle() == gLineStyle::shortdashed);
-        CHECK(first->legendEntries().at(1).line_style == gLineStyle::dotted);
+        CHECK(spec.line_style == LineStyle::SHORT_DASHED);
+        CHECK(spec.toJson().contains("\"line_style\": \"SHORT_DASHED\""));
+        CHECK(makePlotter(spec)->lineStyle() == LineStyle::SHORT_DASHED);
+        CHECK(first->clone<GGraph2D>()->lineStyle() == LineStyle::SHORT_DASHED);
+        CHECK(first->legendEntries().at(1).line_style == LineStyle::DOTTED);
 
         GDataLog log("log", 1, 1);
-        GPlotSpec s(plotKind::graph_2d);
-        s.plot_mode = graphPlotMode::CURVE;
+        GPlotSpec s(PlotKind::GRAPH_2D);
+        s.plot_mode = GraphPlotMode::CURVE;
         s.columns = {"x", "y"};
-        s.line_style = gLineStyle::dotted;
+        s.line_style = LineStyle::DOTTED;
         const auto id = log.declareSeries(s);
         log.append(id, 1., 2.);
         log.append(id, 2., 3.);
@@ -2936,10 +2936,10 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         const auto first = pad(false);
         CHECK_FALSE(first->plotSpec().line_style.has_value());
         CHECK_FALSE(first->plotSpec().toJson().contains("line_style"));
-        CHECK_FALSE(render(first, plotBackend::ROOT).contains("SetLineStyle"));
-        CHECK_FALSE(render(first, plotBackend::GNUPLOT).contains("dashtype"));
-        CHECK_FALSE(render(first, plotBackend::MATPLOTLIB).contains("linestyle=\""));
-        CHECK(render(first, plotBackend::OCTAVE).contains("], '-o');"));
+        CHECK_FALSE(render(first, PlotBackend::ROOT).contains("SetLineStyle"));
+        CHECK_FALSE(render(first, PlotBackend::GNUPLOT).contains("dashtype"));
+        CHECK_FALSE(render(first, PlotBackend::MATPLOTLIB).contains("linestyle=\""));
+        CHECK(render(first, PlotBackend::OCTAVE).contains("], '-o');"));
     }
 
     SECTION("the line through the points of a 3-d graph stays solid") {
@@ -2947,8 +2947,8 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         (*curve) & std::tuple<double, double, double>(0., 0., 1.);
         (*curve) & std::tuple<double, double, double>(1., 1., 2.);
         curve->setDrawLines(true);
-        curve->setLineStyle(gLineStyle::dotted);
+        curve->setLineStyle(LineStyle::DOTTED);
         CHECK(curve->drawStyle().line);
-        CHECK(curve->drawStyle().line_style == gLineStyle::straight);
+        CHECK(curve->drawStyle().line_style == LineStyle::STRAIGHT);
     }
 }

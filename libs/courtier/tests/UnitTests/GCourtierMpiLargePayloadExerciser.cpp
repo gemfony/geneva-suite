@@ -51,7 +51,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     const auto environment = std::make_shared<Courtier::Consumers::GMPIEnvironment>(&argc, &argv);
 
     // A client serves the master until the master announces the end of the run.
-    if(environment->role() == Courtier::processRole::CLIENT) {
+    if(environment->role() == Courtier::ProcessRole::CLIENT) {
         const auto client =
             std::make_shared<Courtier::Consumers::GMPIConsumerWorkerNodeT<GRandomNumberContainer>>(
                 environment,

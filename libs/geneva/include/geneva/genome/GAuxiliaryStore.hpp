@@ -61,9 +61,9 @@ using AuxKey = std::uint32_t;
 /** @brief Whether an auxiliary POD block holds one record per genome group or one per individual */
 enum class AuxScope : std::uint8_t {
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    PerIndividual,
+    PER_INDIVIDUAL,
     // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    PerGroup
+    PER_GROUP
 };
 
 /******************************************************************************/
@@ -75,10 +75,10 @@ enum class AuxScope : std::uint8_t {
  * record — so the block is memcpy-clonable and (later) GPU-uploadable.
  */
 struct AuxBlock {
-    AuxScope scope = AuxScope::PerGroup; ///< per-group or per-individual
-    std::uint32_t stride = 0;            ///< bytes per record (== sizeof(POD))
-    std::uint32_t tag = 0;               ///< hash of the POD type, for a debug sanity check
-    std::vector<std::byte> bytes;        ///< stride * record_count bytes
+    AuxScope scope = AuxScope::PER_GROUP; ///< per-group or per-individual
+    std::uint32_t stride = 0;             ///< bytes per record (== sizeof(POD))
+    std::uint32_t tag = 0;                ///< hash of the POD type, for a debug sanity check
+    std::vector<std::byte> bytes;         ///< stride * record_count bytes
 
     /**
      * @brief Serialization of one opaque POD block (used for full-state checkpointing of the
@@ -254,7 +254,7 @@ public:
      */
     template <typename pod_type>
     void
-    installAuxBlock(AuxKey key, std::size_t record_count, AuxScope scope = AuxScope::PerGroup) {
+    installAuxBlock(AuxKey key, std::size_t record_count, AuxScope scope = AuxScope::PER_GROUP) {
         static_assert(
             std::is_trivially_copyable_v<pod_type> && std::is_standard_layout_v<pod_type>,
             "GAuxiliaryStore: auxiliary POD blocks must be standard-layout, trivially-copyable"

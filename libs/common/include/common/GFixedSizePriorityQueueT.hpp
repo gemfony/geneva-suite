@@ -61,7 +61,7 @@
 namespace Gem::Common {
 // Some default values
 constexpr std::size_t GFSPQ_DEF_MAX_SIZE = 10;
-constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
+constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::SortOrder::LOWER_IS_BETTER;
 
 /******************************************************************************/
 /**
@@ -259,7 +259,7 @@ public:
      * @param max_size The maximum size of the queue (0 means unlimited)
      * @param sort_order Indicates whether the queue should minimize or maximize
      */
-    GFixedSizePriorityQueueT(const std::size_t &max_size, const sortOrder &sort_order)
+    GFixedSizePriorityQueueT(const std::size_t &max_size, const SortOrder &sort_order)
       : max_size_(max_size)
       , sort_order_(sort_order) {
         /* nothing */
@@ -509,15 +509,15 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Allows to set the priority mode. A value of "HIGHERISBETTER" means that higher
-     * values are considered better, "LOWERISBETTER" means that lower values are
+     * @brief Allows to set the priority mode. A value of "HIGHER_IS_BETTER" means that higher
+     * values are considered better, "LOWER_IS_BETTER" means that lower values are
      * considered to be better.
      *
      * The items held are ordered anew at once; items of equal evaluation keep their order.
      *
      * @param sort_order The new sort order to be used for prioritizing items
      */
-    void setSortOrder(const sortOrder &sort_order) {
+    void setSortOrder(const SortOrder &sort_order) {
         sort_order_ = sort_order;
         std::ranges::stable_sort(data_cnt_, [this](StoredType const &x, StoredType const &y) {
             return this->precedes_(x, y);
@@ -530,7 +530,7 @@ public:
      *
      * @return The currently configured sort order
      */
-    [[nodiscard]] sortOrder getSortOrder() const {
+    [[nodiscard]] SortOrder getSortOrder() const {
         return sort_order_;
     }
 
@@ -758,7 +758,7 @@ protected:
     /***************************************************************************/
 
     std::size_t max_size_{GFSPQ_DEF_MAX_SIZE}; ///< The maximum number of work-items
-    sortOrder sort_order_{sortOrder::LOWERISBETTER};
+    SortOrder sort_order_{SortOrder::LOWER_IS_BETTER};
     ///< Indicates whether higher evaluations of items indicate a higher priority
 
     ContainerType data_cnt_{}; ///< Holds the actual data. Empty at the beginning.

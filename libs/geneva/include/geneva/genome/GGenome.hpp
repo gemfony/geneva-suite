@@ -1743,7 +1743,7 @@ private:
 } /* namespace Gem::Geneva::Genome */
 
 /******************************************************************************/
-// The wire-protocol seam: what a courtier message MEANS to Geneva (the geneva_command vocabulary and
+// The wire-protocol seam: what a courtier message MEANS to Geneva (the GenevaCommand vocabulary and
 // the GWireProtocolT<GGenome> specialization). Included HERE, at the end of the type's own header, so
 // that no translation unit can instantiate a courtier transport for a Geneva individual without the
 // specialization being visible -- the primary template must never be picked up by accident.

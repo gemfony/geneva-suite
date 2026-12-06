@@ -47,7 +47,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp" // ascendingNaNLast
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, maxMode)
+#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, MaxMode)
 #include "geneva/genome/GGenome.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -64,7 +64,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * @brief Strict Pareto dominance: `a` dominates `b` iff `a` is no worse than `b` on @e every fitness
  * criterion and strictly better on @e at least one. Uses each criterion's transformed fitness and the
- * individual's maxMode (so it is correct for both minimisation and maximisation). Equal values on a
+ * individual's MaxMode (so it is correct for both minimisation and maximisation). Equal values on a
  * criterion count as neither worse nor better, so equal fitness vectors dominate neither way. A NaN
  * criterion is worse than every number and equal to another NaN (isStrictlyBetter()): an individual with a
  * NaN where the other has a number cannot dominate it.
@@ -76,7 +76,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
     const std::size_t n_crit = a.numberOfResults();
-    const maxMode m = a.settings().max_mode;
+    const MaxMode m = a.settings().max_mode;
 
     bool strictly_better_somewhere = false;
     for(std::size_t c = 0; c < n_crit; ++c) {

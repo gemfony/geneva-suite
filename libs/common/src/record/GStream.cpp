@@ -59,7 +59,7 @@ namespace Detail {
  */
 GStreamCore::GStreamCore(
     GStreamInfo info,
-    withTime time,
+    WithTime time,
     GStreamOptions options,
     std::source_location declarer
 )
@@ -88,7 +88,7 @@ GStreamCore::GStreamCore(
  * @param row One value per column (the time column excepted), in column order
  */
 void GStreamCore::append(GRow row) {
-    const std::size_t offset = time_ == withTime::none ? 0 : 1;
+    const std::size_t offset = time_ == WithTime::NONE ? 0 : 1;
     checkThat(
         row.size() + offset == info_.columns.size(),
         "The stream \"",
@@ -120,10 +120,10 @@ void GStreamCore::append(GRow row) {
     const std::scoped_lock lk(mutex_);
     checkThat(not closed_, "The stream \"", info_.name, "\" is closed; it takes no further row");
     this->refuseAfterFailedOpen_();
-    if(time_ == withTime::wall) {
+    if(time_ == WithTime::WALL) {
         row.insert(row.begin(), GValue(std::chrono::system_clock::now()));
     }
-    else if(time_ == withTime::steady) {
+    else if(time_ == WithTime::STEADY) {
         row.insert(
             row.begin(),
             GValue(std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count())

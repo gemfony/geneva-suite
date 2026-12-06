@@ -565,7 +565,7 @@ TEST_CASE("A draw throws when no producer thread is left", "[no-producer-left]")
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
     std::string what;
     try {
-        GRandomT<randomSource::QUEUE> proxy; // the only producer ends while it starts
+        GRandomT<RandomSource::QUEUE> proxy; // the only producer ends while it starts
         std::ignore = proxy();
     }
     catch(std::exception const &e) {

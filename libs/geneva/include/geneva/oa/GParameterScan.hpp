@@ -78,9 +78,9 @@ enum class ScanMode : std::uint8_t {
 /** @brief The names of the scan modes, as a configuration file holds them */
 constexpr auto gem_enum_names(ScanMode) {
     return std::to_array<std::pair<ScanMode, std::string_view>>(
-        {{ScanMode::RANDOM, "random"},
-         {ScanMode::GRID, "grid"},
-         {ScanMode::AROUND_START, "around_start"}}
+        {{ScanMode::RANDOM, "RANDOM"},
+         {ScanMode::GRID, "GRID"},
+         {ScanMode::AROUND_START, "AROUND_START"}}
     );
 }
 
@@ -782,13 +782,13 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     /// How the points are chosen: drawn uniformly, on the grid, or scattered around the start
     ScanMode scan_mode = ScanMode::RANDOM;
     /**
-     * Mode around_start: the standard deviation of each numeric parameter, a fraction of its range
+     * Mode AROUND_START: the standard deviation of each numeric parameter, a fraction of its range
      * (or, with scan_sigma_absolute, in its own units); integers at least 0.5 (> 0)
      */
     double scan_sigma = DEFAULTPARSCANSIGMA;
-    /// Mode around_start: whether scan_sigma is in the parameters' own units (or relative to the ranges)
+    /// Mode AROUND_START: whether scan_sigma is in the parameters' own units (or relative to the ranges)
     bool scan_sigma_absolute = false;
-    /// Mode around_start: the probability with which each boolean parameter is flipped (in [0, 1])
+    /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
     double scan_flip_probability = DEFAULTPARSCANFLIPPROB;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
@@ -824,9 +824,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "scan_mode",
                     &S::scan_mode,
                     "How the points are chosen. Options\n"
-                    "random: each point draws every scanned parameter uniformly in its range\n"
-                    "grid: the points of the full grid, each once\n"
-                    "around_start: each point scatters every scanned parameter around the\n"
+                    "RANDOM: each point draws every scanned parameter uniformly in its range\n"
+                    "GRID: the points of the full grid, each once\n"
+                    "AROUND_START: each point scatters every scanned parameter around the\n"
                     "   start individual: a numeric one normally distributed (scan_sigma),\n"
                     "   reflected at the ends of its range, a boolean one flipped with\n"
                     "   scan_flip_probability"
@@ -834,21 +834,21 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "scan_sigma",
                     &S::scan_sigma,
-                    "around_start: the standard deviation of each numeric parameter, a\n"
+                    "AROUND_START: the standard deviation of each numeric parameter, a\n"
                     "fraction of its range (or, with scan_sigma_absolute, in its own\n"
                     "units); integers at least 0.5"
                 ),
                 setting(
                     "scan_sigma_absolute",
                     &S::scan_sigma_absolute,
-                    "around_start: whether scan_sigma is in the parameters' own units (true)\n"
+                    "AROUND_START: whether scan_sigma is in the parameters' own units (true)\n"
                     "or a fraction of each parameter's range (false). Use true when the bounds\n"
                     "are only nominal (e.g. +/-1e100)"
                 ),
                 setting(
                     "scan_flip_probability",
                     &S::scan_flip_probability,
-                    "around_start: the probability with which each boolean parameter is\n"
+                    "AROUND_START: the probability with which each boolean parameter is\n"
                     "flipped"
                 ),
                 setting(
@@ -883,9 +883,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * @details
  * A single registered individual defines the genome; it is duplicated and its scanned parameters are
  * overwritten with each combination to be tested. The setting scan_mode chooses how the points of
- * a specification are chosen (grid, random, around_start); a simple scan replaces the specification.
+ * a specification are chosen (GRID, RANDOM, AROUND_START); a simple scan replaces the specification.
  *
- * @par Grid scan (scan_mode grid)
+ * @par Grid scan (scan_mode GRID)
  * Each scanned coordinate \f$ j \f$ is given an (inclusive) range \f$ [l_j, u_j] \f$ and a step count
  * \f$ s_j \f$; its grid points are spread evenly over the range,
  * \f[
@@ -909,13 +909,13 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * A specification whose range leaves the bounds, or that names a parameter the individual does not
  * have, is refused when the run starts, in every mode.
  *
- * @par Random scan (scan_mode random, the default)
+ * @par Random scan (scan_mode RANDOM, the default)
  * In random mode each scanned coordinate's value is instead drawn uniformly at random from its range on
  * every visit (floating point: \f$ [l_j, u_j) \f$; integer: the inclusive \f$ [l_j, u_j] \f$; boolean:
  * a fair coin). The per-coordinate step count then bounds how many random draws are taken, scattering
  * sample points throughout the chosen subspace.
  *
- * @par Scan around the start (scan_mode around_start)
+ * @par Scan around the start (scan_mode AROUND_START)
  * The points scatter around the start individual: the first individual the scan is given, which is the
  * best of a population handed over by a preceding algorithm of a chain (individuals are handed over
  * best first). The number of points follows the rule of the random scan. On every visit a scanned
@@ -939,7 +939,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
  * values); a parameter without bounds is scanned within its declared initialization range, and an
  * integer one that can take a single value only is left as it is. In the modes that draw their points
- * (random, around_start), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every
+ * (RANDOM, AROUND_START), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every
  * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS (100)
  * points per floating-point parameter, every value of an integer one and both of a boolean one. Around
  * the start, a parameter without bounds takes its standard deviation from its initialization range and

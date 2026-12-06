@@ -174,7 +174,7 @@ private:
 /******************************************************************************/
 /**
  * @brief Combines the validity levels of several constraints by a policy: 0 if every constraint
- * holds, otherwise the product (MULTIPLYINVALID) or the sum (ADDINVALID) of the levels of the
+ * holds, otherwise the product (MULTIPLY_INVALID) or the sum (ADD_INVALID) of the levels of the
  * violated ones, the largest double if one of them is at the numeric limits.
  *
  * @param constraints The constraints
@@ -184,14 +184,14 @@ private:
  */
 double combineConstraints(
     std::span<const std::shared_ptr<GConstraint>> constraints,
-    validityCheckCombinerPolicy policy,
+    ValidityCheckCombinerPolicy policy,
     const GGenome *cp
 );
 
 /******************************************************************************/
 /**
  * @brief A constraint that combines a group of constraints by a policy of its own
- * (setCombinerPolicy(), default MULTIPLYINVALID): valid if each of them holds, otherwise the
+ * (setCombinerPolicy(), default MULTIPLY_INVALID): valid if each of them holds, otherwise the
  * combined level of the violated ones (combineConstraints()). An individual with several
  * constraints needs none (GGenome::addConstraint()); a combiner nests a group with another policy.
  */
@@ -233,11 +233,11 @@ public:
     void addConstraint(const GConstraint &constraint);
 
     /** @brief Sets how the constraints are combined @param combiner_policy The policy */
-    void setCombinerPolicy(validityCheckCombinerPolicy combiner_policy) {
+    void setCombinerPolicy(ValidityCheckCombinerPolicy combiner_policy) {
         combiner_policy_ = combiner_policy;
     }
     /** @brief @return How the constraints are combined */
-    [[nodiscard]] validityCheckCombinerPolicy getCombinerPolicy() const {
+    [[nodiscard]] ValidityCheckCombinerPolicy getCombinerPolicy() const {
         return combiner_policy_;
     }
 
@@ -264,7 +264,7 @@ protected:
 private:
     std::vector<std::shared_ptr<GConstraint>> constraints_; ///< The constraints of the group
     /// How the validity levels of the violated constraints are combined
-    validityCheckCombinerPolicy combiner_policy_ = validityCheckCombinerPolicy::MULTIPLYINVALID;
+    ValidityCheckCombinerPolicy combiner_policy_ = ValidityCheckCombinerPolicy::MULTIPLY_INVALID;
 };
 
 /******************************************************************************/

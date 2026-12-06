@@ -134,7 +134,7 @@ TEST_CASE(
 ) {
     Doubler const a;
     Doubler const b;
-    CHECK_NOTHROW(a.compare(b, expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(a.compare(b, Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
@@ -145,7 +145,7 @@ TEST_CASE(
     // never be met between two empty function objects of the same type.
     Doubler const a;
     Doubler const b;
-    CHECK_THROWS_AS(a.compare(b, expectation::INEQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(a.compare(b, Expectation::INEQUALITY, 0.), g_expectation_violation);
 }
 
 // ---------------------------------------------------------------------------

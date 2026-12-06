@@ -223,8 +223,7 @@ private:
      * @brief Where the single optimization problem (individual) came from, so the one-individual-per-
      * process rule can name the incumbent when a second registration is refused.
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    enum class individualSource {
+    enum class IndividualSource {
         NONE,        ///< no individual provided yet
         COMPILED_IN, ///< registered by user code via registerContentCreator()
         LOADED       ///< loaded at runtime from an individual module (--individual)
@@ -238,7 +237,7 @@ private:
      */
     void claimContentCreator_(
         const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
-        individualSource source
+        IndividualSource source
     );
 
     // GOptimizerIT NVI hooks: keep these overrides private (do not
@@ -363,7 +362,7 @@ private:
     // Holds an object capable of producing objects of the desired type
     std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr_;
     // Where content_creator_ptr_ came from (enforces one-individual-per-process, see claimContentCreator_)
-    individualSource content_creator_source_ = individualSource::NONE;
+    IndividualSource content_creator_source_ = IndividualSource::NONE;
     // A user-defined means for information retrieval. Shared ownership is deliberate: on
     // hand-over, every algorithm of a chain registers the SAME monitor object rather than a
     // clone of it, so a monitor accumulates across the whole chain (which is what a progress

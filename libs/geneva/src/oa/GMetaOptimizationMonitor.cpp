@@ -127,7 +127,7 @@ void GMetaOptimizationMonitor::observe_(
     InfoMode when,
     OA::GOptimizationAlgorithmBase const &algorithm
 ) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     using Gem::Common::Record::GColumn;
 
     switch(when) {
@@ -136,12 +136,12 @@ void GMetaOptimizationMonitor::observe_(
             break;
         }
         std::vector<GColumn> columns{
-            {.name = "rank", .type = columnType::UNSIGNED},
-            {.name = "fitness", .type = columnType::FLOATING}
+            {.name = "rank", .type = ColumnType::UNSIGNED},
+            {.name = "fitness", .type = ColumnType::FLOATING}
         };
         for(auto const &[name, value] :
             umbrellaOf(algorithm.individualAs<Genome::GGenome>(0)).knobs()) {
-            columns.push_back({.name = name, .type = columnType::FLOATING});
+            columns.push_back({.name = name, .type = ColumnType::FLOATING});
         }
 
         // One graph per column after the rank, two per row of the canvas
@@ -149,9 +149,9 @@ void GMetaOptimizationMonitor::observe_(
         Gem::Dietrich::GDataLog layout("Progress information", 2, (n_graphs + 1) / 2);
         layout.setCanvasDimensions(CANVAS_X, CANVAS_Y);
         for(std::size_t i = 1; i < columns.size(); ++i) {
-            Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::plotKind::graph_2d);
-            spec.plot_mode = n_best_ > 1 ? Gem::Dietrich::graphPlotMode::SCATTER
-                                         : Gem::Dietrich::graphPlotMode::CURVE;
+            Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
+            spec.plot_mode = n_best_ > 1 ? Gem::Dietrich::GraphPlotMode::SCATTER
+                                         : Gem::Dietrich::GraphPlotMode::CURVE;
             spec.name = i == 1 ? std::string("Best result as a function of the iteration")
                                : columns[i].name + " as a function of the iteration";
             spec.x_label = "Iteration";

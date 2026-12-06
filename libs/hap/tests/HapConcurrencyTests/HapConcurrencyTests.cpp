@@ -107,7 +107,7 @@ TEST_CASE("Hap concurrency: 16 STAGED proxies draw raw values", "[hap][concurren
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::STAGED> rng; // each thread owns its proxy
+            GRandomT<RandomSource::STAGED> rng; // each thread owns its proxy
             std::uint64_t local = 0;
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 local += static_cast<std::uint64_t>(rng());
@@ -131,7 +131,7 @@ TEST_CASE(
     // shared buffer again and again), then resumes. Its stream must continue
     // intact (no crash, values still in range) and -- under TSan -- show no race
     // between its dormant private buffer and the others' refills.
-    GRandomT<randomSource::STAGED> dormant;
+    GRandomT<RandomSource::STAGED> dormant;
     std::uniform_real_distribution<double> u(0., 1.);
     for(int i = 0; i < 10; ++i) {
         double const a = u(dormant);
@@ -143,7 +143,7 @@ TEST_CASE(
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::STAGED> rng;
+            GRandomT<RandomSource::STAGED> rng;
             std::uniform_real_distribution<double> v(0., 1.);
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 double const a = v(rng);
@@ -180,7 +180,7 @@ TEST_CASE(
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::QUARANTINE> rng;
+            GRandomT<RandomSource::QUARANTINE> rng;
             std::uniform_real_distribution<double> u(0., 1.);
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 double const a = u(rng);
