@@ -140,12 +140,12 @@ public:
      */
     void applyTimeoutConfig(const GNetworkedTimeoutConfig &cfg) {
         const auto lease = Gem::Common::checkedDuration<std::chrono::milliseconds>(
-            "reclaim_lease_ms",
-            cfg.reclaim_lease.count()
+            "reclaim_lease",
+            cfg.reclaim_lease.value.count()
         );
         const auto window = Gem::Common::checkedDuration<std::chrono::milliseconds>(
-            "give_up_window_ms",
-            cfg.give_up_window.count()
+            "give_up_window",
+            cfg.give_up_window.value.count()
         );
         {
             std::scoped_lock const lk(mtx_);

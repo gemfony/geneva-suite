@@ -4,18 +4,18 @@
             "This configuration file was automatically created by GParserBuilder"
         ]
     },
-    "reclaim_lease_ms": {
+    "reclaim_lease": {
         "comment": [
-            "An item in flight longer than this (ms) is handed out to another client; 0 (the default): never. The one bound on a client that hangs while its process answers"
+            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
         ],
-        "default": 0,
-        "value": 0
+        "default": "00:00:00",
+        "value": "00:00:00"
     },
-    "give_up_window_ms": {
+    "give_up_window": {
         "comment": [
-            "A batch without any result for longer than this (ms), counted from its start or its last result, is given up and its open items go to the submission policy; 0 (the default): never"
+            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
         ],
-        "default": 0,
-        "value": 0
+        "default": "00:00:00",
+        "value": "00:00:00"
     }
 }

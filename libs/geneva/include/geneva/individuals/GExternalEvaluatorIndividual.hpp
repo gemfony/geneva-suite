@@ -263,7 +263,7 @@ public:
                     "evaluation_time_limit",
                     &Config::evaluation_time_limit,
                     "0: none. The time after which an evaluation is ended and counts as failed, "
-                    "as hh:mm:ss, mm:ss or seconds"
+                    "as hh:mm:ss, mm:ss or seconds (whole seconds; a fraction is rounded up)"
                 )
             );
         }

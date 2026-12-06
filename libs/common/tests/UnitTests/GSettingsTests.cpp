@@ -686,6 +686,30 @@ TEST_CASE("GHmsDuration reads and writes hh:mm:ss", "[common][settings]") {
     CHECK(Gem::Common::to_string(GHmsDuration{std::chrono::hours(120)}) == "120:00:00");
 }
 
+TEST_CASE("GHmsDuration reads fractions of a second to the millisecond", "[common][settings]") {
+    using std::chrono::milliseconds;
+    const auto read = [](const std::string &text) { return parseWhole<GHmsDuration>(text); };
+    CHECK(read("0.3").value().value == milliseconds(300));
+    CHECK(read("00:00:00.300").value().value == milliseconds(300));
+    CHECK(read("10:00.5").value().value == milliseconds(600'500));
+    CHECK(read("1.25").value().value == milliseconds(1250));
+    CHECK(read("0.001").value().value == milliseconds(1));
+    CHECK_FALSE(read("1:2:3:4").has_value());
+    CHECK_FALSE(read("-0.1").has_value());
+    CHECK_FALSE(read("0.3s").has_value());
+    CHECK_FALSE(read("0.0001").has_value()); // finer than a millisecond
+    CHECK_FALSE(read("0.").has_value());
+    CHECK_FALSE(read(".5").has_value());
+    CHECK_FALSE(read("1.5:30").has_value()); // a fraction only on the seconds
+    CHECK(Gem::Common::to_string(GHmsDuration{milliseconds(300)}) == "00:00:00.300");
+    CHECK(Gem::Common::to_string(GHmsDuration{milliseconds(3'605'007)}) == "01:00:05.007");
+    // what it writes, it reads back
+    CHECK(
+        read(Gem::Common::to_string(GHmsDuration{milliseconds(600'500)})).value().value ==
+        milliseconds(600'500)
+    );
+}
+
 TEST_CASE("A derived struct joins its base's description", "[common][settings]") {
     const auto path = scratchPath("derived.json");
     SECTION("an instance's own values are the defaults of the file it writes") {

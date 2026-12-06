@@ -63,7 +63,7 @@ namespace Gem::Courtier {
  * by the idle limit and what it held is put back at once; without it a client that vanishes
  * without a TCP reset is not noticed. There is no time limit by default: a client that hangs
  * inside an evaluation while its process answers is not noticed unless the user sets
- * reclaim_lease_ms (GNetworkedTimeoutConfig).
+ * reclaim_lease (GNetworkedTimeoutConfig).
  *
  * @tparam processable_type The work-item type handed to clients and reconciled back into the batch
  */

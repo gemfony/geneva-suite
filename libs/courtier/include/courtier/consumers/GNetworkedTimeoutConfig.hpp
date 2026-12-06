@@ -30,10 +30,10 @@
 #pragma once
 
 // Standard headers
-#include <chrono>
 #include <tuple>
 
 // Geneva headers
+#include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"
 
 namespace Gem::Courtier {
@@ -42,7 +42,8 @@ namespace Gem::Courtier {
 /**
  * @brief The two time limits of the networked consumers, read from a Geneva-style JSON config file
  * (Gem::Common::readSettings()), which is created with the defaults if it is absent. Both are
- * whole milliseconds in the file (the keys say so); 0 means "no limit", the default of both.
+ * times (Gem::Common::GHmsDuration: "hh:mm:ss", "mm:ss" or seconds, to the millisecond, "0.3");
+ * 0 means "no limit", the default of both.
  *
  * By default a networked consumer sets no time limit at all: how long an evaluation takes is the
  * user's problem's business (milliseconds to weeks), so the consumer does not guess. A lost client
@@ -58,29 +59,30 @@ namespace Gem::Courtier {
  */
 struct GNetworkedTimeoutConfig {
     /// An item in flight longer than this is handed out again (0: never)
-    std::chrono::milliseconds reclaim_lease{0};
+    Gem::Common::GHmsDuration reclaim_lease;
     /**
      * A batch without any result for longer than this, counted from its start or its last
      * result, is given up: its open items go to the submission policy (0: never)
      */
-    std::chrono::milliseconds give_up_window{0};
+    Gem::Common::GHmsDuration give_up_window;
 
     /** @brief The keys of the file (Gem::Common::GSettings.hpp) @return The description */
     static auto keys() {
         using Gem::Common::setting;
         return std::make_tuple(
             setting(
-                "reclaim_lease_ms",
+                "reclaim_lease",
                 &GNetworkedTimeoutConfig::reclaim_lease,
-                "An item in flight longer than this (ms) is handed out to another client; 0 (the "
-                "default): never. The one bound on a client that hangs while its process answers"
+                "0: never (the default). An item in flight longer than this is handed out to "
+                "another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one "
+                "bound on a client that hangs while its process answers"
             ),
             setting(
-                "give_up_window_ms",
+                "give_up_window",
                 &GNetworkedTimeoutConfig::give_up_window,
-                "A batch without any result for longer than this (ms), counted from its start or "
-                "its last result, is given up and its open items go to the submission policy; 0 "
-                "(the default): never"
+                "0: never (the default). A batch without any result for longer than this "
+                "(hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its "
+                "last result, is given up and its open items go to the submission policy"
             )
         );
     }

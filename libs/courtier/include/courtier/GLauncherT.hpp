@@ -939,7 +939,11 @@ bool GLauncherT<processable_type>::waitForClients_(
             throw refusal_(
                 "only " + std::to_string(*connected) + " of " + std::to_string(wanted) +
                 " clients connected within the limit of " +
-                std::to_string(cl_client_wait_limit_.value.count()) + " s (--client_wait_limit)"
+                std::format(
+                    "{}",
+                    std::chrono::duration<double>(cl_client_wait_limit_.value).count()
+                ) +
+                " s (--client_wait_limit)"
             );
         }
         std::this_thread::sleep_for(std::chrono::milliseconds{100});

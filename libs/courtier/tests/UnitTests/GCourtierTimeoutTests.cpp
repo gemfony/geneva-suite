@@ -104,7 +104,7 @@ template <typename victim_pred_type>
 void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pred_type victim) {
     GSimNetConsumer consumer;
     Courtier::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease = 30ms; // reclaim an abandoned item quickly
+    limits.reclaim_lease = {30ms}; // reclaim an abandoned item quickly
     consumer.applyTimeoutConfig(limits);
 
     std::atomic<bool> finished{false};
@@ -231,7 +231,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
 ) {
     using batch_item_ptr = std::unique_ptr<typename consumer_type::item_type>;
     Courtier::GNetworkedTimeoutConfig limits;
-    limits.give_up_window = 300ms;
+    limits.give_up_window = {300ms};
     consumer.applyTimeoutConfig(limits);
     std::vector<batch_item_ptr> slow(victims.size());
     std::atomic<bool> finished{false};
@@ -790,8 +790,8 @@ TEST_CASE(
         std::filesystem::remove(path);
         // absent -> written with defaults, then read back
         const auto cfg = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
-        CHECK(cfg.reclaim_lease == 0ms);
-        CHECK(cfg.give_up_window == 0ms);
+        CHECK(cfg.reclaim_lease.value == 0ms);
+        CHECK(cfg.give_up_window.value == 0ms);
         std::filesystem::remove(path);
     }
 
@@ -801,12 +801,15 @@ TEST_CASE(
         // absent -> writes THESE values, reads them back
         (void)Gem::Common::readSettings(
             path,
-            Courtier::GNetworkedTimeoutConfig{.reclaim_lease = 1234ms, .give_up_window = 54'321ms}
+            Courtier::GNetworkedTimeoutConfig{
+                .reclaim_lease = {1234ms},
+                .give_up_window = {54'321ms}
+            }
         );
         // file now present -> reads the written values into a fresh struct
         const auto r = Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path);
-        CHECK(r.reclaim_lease == 1234ms);
-        CHECK(r.give_up_window == 54'321ms);
+        CHECK(r.reclaim_lease.value == 1234ms);
+        CHECK(r.give_up_window.value == 54'321ms);
         std::filesystem::remove(path);
     }
 
@@ -821,19 +824,19 @@ TEST_CASE(
         for(const auto &entry : doc) {
             keys.emplace_back(entry.key());
         }
-        CHECK(keys == std::vector<std::string>{"header", "reclaim_lease_ms", "give_up_window_ms"});
-        CHECK(doc.at("reclaim_lease_ms").at("default").as_int64() == 0);
-        CHECK(doc.at("give_up_window_ms").at("default").as_int64() == 0);
+        CHECK(keys == std::vector<std::string>{"header", "reclaim_lease", "give_up_window"});
+        CHECK(doc.at("reclaim_lease").at("default").as_string() == "00:00:00");
+        CHECK(doc.at("give_up_window").at("default").as_string() == "00:00:00");
         std::filesystem::remove(path);
     }
 
     SECTION("a value in the file that is no time limit is refused, naming its key") {
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_negative.json");
         std::filesystem::remove(path);
-        std::ofstream(path) << R"({ "give_up_window_ms": { "value": -5 } })";
+        std::ofstream(path) << R"({ "give_up_window": { "value": "-0.1" } })";
         CHECK_THROWS_WITH(
             Gem::Common::readSettings<Courtier::GNetworkedTimeoutConfig>(path),
-            ContainsSubstring("give_up_window_ms")
+            ContainsSubstring("give_up_window")
         );
         std::filesystem::remove(path);
     }
@@ -841,17 +844,11 @@ TEST_CASE(
     SECTION("a negative value is refused, naming its key") {
         GSimNetConsumer consumer;
         Courtier::GNetworkedTimeoutConfig lease;
-        lease.reclaim_lease = -1ms;
-        CHECK_THROWS_WITH(
-            consumer.applyTimeoutConfig(lease),
-            ContainsSubstring("reclaim_lease_ms")
-        );
+        lease.reclaim_lease = {-1ms};
+        CHECK_THROWS_WITH(consumer.applyTimeoutConfig(lease), ContainsSubstring("reclaim_lease"));
         Courtier::GNetworkedTimeoutConfig window;
-        window.give_up_window = -5ms;
-        CHECK_THROWS_WITH(
-            consumer.applyTimeoutConfig(window),
-            ContainsSubstring("give_up_window_ms")
-        );
+        window.give_up_window = {-5ms};
+        CHECK_THROWS_WITH(consumer.applyTimeoutConfig(window), ContainsSubstring("give_up_window"));
     }
 }
 

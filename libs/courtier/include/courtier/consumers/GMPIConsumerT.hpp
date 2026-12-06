@@ -95,7 +95,7 @@ namespace Gem::Courtier {
  * the environment ends the job (MPI_Abort, exit code EXIT_FAILURE) where it would finalize MPI
  * (GMPIEnvironment). With an interval of 0 a client that hangs is not noticed. There is no time
  * limit by default: a client that hangs inside an evaluation while its process answers is not
- * noticed unless the user sets reclaim_lease_ms (GNetworkedTimeoutConfig).
+ * noticed unless the user sets reclaim_lease (GNetworkedTimeoutConfig).
  *
  * Size: MPI carries a message of at most INT_MAX bytes (about 2 GiB). A work item whose message
  * would be longer fails where the submitter hands it out, and a result that would be longer comes

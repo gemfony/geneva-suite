@@ -91,7 +91,7 @@ using IndividualFactory =
 struct Schedule {
     std::vector<std::chrono::duration<double>> delays; ///< The evaluation times, one after another
     std::uint32_t n_measurements = 1;                  ///< Measurements per evaluation time
-    std::chrono::seconds inter_measurement_delay{1};   ///< The wait after an evaluation time
+    std::chrono::milliseconds inter_measurement_delay{1000}; ///< The wait after an evaluation time
 };
 
 /******************************************************************************/

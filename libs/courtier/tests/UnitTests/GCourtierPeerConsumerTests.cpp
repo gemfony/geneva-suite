@@ -772,7 +772,7 @@ TEST_CASE(
     GIoThreads clients;
     GShell shell{listener, 2};
     Gem::Courtier::GNetworkedTimeoutConfig config;
-    config.reclaim_lease = std::chrono::milliseconds(LEASE_MS);
+    config.reclaim_lease = {std::chrono::milliseconds(LEASE_MS)};
     shell.applyTimeoutConfig(config);
     shell.startServer();
 

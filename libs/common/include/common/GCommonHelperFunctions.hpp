@@ -251,7 +251,8 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
 
 /******************************************************************************/
 /**
- * @brief Translates a string of the type "00:10:30" into a std::chrono::duration<double>.
+ * @brief Translates a string of the type "00:10:30" into a std::chrono::duration<double>; the
+ * seconds may carry a fraction to the millisecond ("00:00:00.300").
  */
 std::chrono::duration<double> durationFromString(std::string const &duration_string);
 

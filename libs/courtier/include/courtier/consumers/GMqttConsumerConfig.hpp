@@ -81,12 +81,12 @@ struct GMqttConsumerConfig {
      */
     std::size_t n_threads = CONSUMER_LISTENER_THREADS;
     /**
-     * Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
-     * has not heard from within one and a half intervals, which ends the other end. The server
-     * names its value to its clients; a client keeps its own (it is fixed when it connects), so
-     * both sides set it alike. A client that waits for its server joins again after two
-     * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
-     * at most both, about a minute at the defaults (see GMqttClientT).
+     * Both: the MQTT keep-alive, whole seconds (a fraction is rounded up; 0: off). The broker
+     * publishes the will of an end it has not heard from within one and a half intervals, which
+     * ends the other end. The server names its value to its clients; a client keeps its own (it
+     * is fixed when it connects), so both sides set it alike. A client that waits for its server
+     * joins again after two intervals and its reconnect pause (up to 30 s): it finds a server
+     * that has started within at most both, about a minute at the defaults (see GMqttClientT).
      */
     Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)

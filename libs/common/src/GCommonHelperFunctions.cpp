@@ -791,26 +791,45 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
 /******************************************************************************/
 /**
  * Translates a string of the type "00:10:30" into a std::chrono::duration<double>
- * object denoting hours:minutes:seconds
+ * object denoting hours:minutes:seconds. The seconds may carry a fraction of up to three digits,
+ * to the millisecond ("0.3", "10:00.5", "00:00:00.300").
  *
- * @param duration_string A "hours:minutes:seconds" style string (1, 2 or 3 colon-separated fields)
+ * @param duration_string A "hours:minutes:seconds" style string (1, 2 or 3 colon-separated fields
+ *        of whole numbers, the last one optionally followed by a fraction)
  * @return The corresponding duration as a std::chrono::duration<double>
+ * @throws GException if the text is no such duration
  */
 std::chrono::duration<double> durationFromString(std::string const &duration_string) {
-    std::vector<unsigned int> timings = stringToUIntVec(duration_string, ':');
+    const std::size_t dot = duration_string.find('.');
+    std::chrono::milliseconds fraction{0};
+    if(dot != std::string::npos) {
+        std::string digits = duration_string.substr(dot + 1);
+        checkThat(
+            not digits.empty() && digits.size() <= 3 &&
+                std::ranges::all_of(digits, [](unsigned char c) { return std::isdigit(c) != 0; }),
+            "The fraction of a second in \"",
+            duration_string,
+            "\" is not one to three digits at the end"
+        );
+        digits.resize(3, '0'); // ".3" is 300 ms
+        fraction = std::chrono::milliseconds(std::stoi(digits));
+    }
+    const std::vector<unsigned int> timings = stringToUIntVec(duration_string.substr(0, dot), ':');
 
+    std::chrono::seconds whole{0};
     switch(timings.size()) {
     case 1:
-        return std::chrono::seconds(timings.at(0));
+        whole = std::chrono::seconds(timings.at(0));
+        break;
 
     case 2:
-        return (std::chrono::minutes(timings.at(0)) + std::chrono::seconds(timings.at(1)));
+        whole = std::chrono::minutes(timings.at(0)) + std::chrono::seconds(timings.at(1));
+        break;
 
     case 3:
-        return (
-            std::chrono::hours(timings.at(0)) + std::chrono::minutes(timings.at(1)) +
-            std::chrono::seconds(timings.at(2))
-        );
+        whole = std::chrono::hours(timings.at(0)) + std::chrono::minutes(timings.at(1)) +
+                std::chrono::seconds(timings.at(2));
+        break;
 
     default:
         throw GException(
@@ -818,6 +837,7 @@ std::chrono::duration<double> durationFromString(std::string const &duration_str
                              << "\": " << timings.size() << '\n'
         );
     }
+    return whole + fraction;
 }
 
 /******************************************************************************/

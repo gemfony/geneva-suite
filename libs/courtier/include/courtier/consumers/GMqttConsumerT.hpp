@@ -93,7 +93,8 @@ public:
                     .host = config.ip,
                     .port = config.port,
                     .topic = config.topic,
-                    .keep_alive = config.ping_interval.value
+                    .keep_alive =
+                        std::chrono::ceil<std::chrono::seconds>(config.ping_interval.value)
                 },
                 stop_grace
             ),

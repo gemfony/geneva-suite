@@ -185,7 +185,7 @@ std::string cfgExpectedValue() {
         return Detail::durationRule<T>();
     }
     else if constexpr(std::is_same_v<T, GHmsDuration>) {
-        return R"(a time limit "hh:mm:ss" (or "mm:ss" or "ss", whole numbers))";
+        return R"(a time limit "hh:mm:ss" (or "mm:ss" or "ss"; the seconds to the millisecond))";
     }
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         return "a number or \"auto\"";

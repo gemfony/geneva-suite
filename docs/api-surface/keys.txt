@@ -141,8 +141,8 @@ GNelderMead.json: restart_threshold integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
 GNelderMead.json: termination_file null
-GNetworkedConsumer.json: give_up_window_ms integer
-GNetworkedConsumer.json: reclaim_lease_ms integer
+GNetworkedConsumer.json: give_up_window string
+GNetworkedConsumer.json: reclaim_lease string
 GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
 GOptimizer.json: copy_best_individuals_only bool

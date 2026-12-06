@@ -295,7 +295,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Common::GHmsDuration`), `--client_wait_limit` and `--max_client_duration` of the launcher, the
   external evaluator's `evaluation_time_limit` and the `inter_measurement_delay` of GDelayIndividual
   and the sub-client benchmark. A plain number of seconds is read as before; `--help` shows the
-  defaults as hh:mm:ss.
+  defaults as hh:mm:ss. The seconds take a fraction to the millisecond ("0.3", "10:00.5",
+  "00:00:00.300"; `GHmsDuration::value` is `std::chrono::milliseconds`), so the networked consumers'
+  `reclaim_lease_ms` and `give_up_window_ms` are the times `reclaim_lease` and `give_up_window`.
 - **A probability is called one** (a breaking change for configuration files): `amalgamation_likelihood`
   (EA, SA) is `amalgamation_probability`, GDelayIndividual's `throw_likelihood` is `throw_probability`
   (the members follow), the meta-optimizer's keys of the EA's knobs spell `adaption_probability`
@@ -661,9 +663,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Checkpoint/file serialization stays self-contained (full layout by value).
 - **Networked consumers set no time limit by default.** A lost client is noticed by its
   connection (both transports keep signs of life), and what it held is handed out again at once.
-  `config/GNetworkedConsumer.json` holds two limits, both 0 (none) by default: `reclaim_lease_ms`
+  `config/GNetworkedConsumer.json` holds two limits, both 0 (none) by default: `reclaim_lease`
   (an item in flight longer than this is handed out again -- the only bound on a client that hangs
-  inside an evaluation while its process answers) and `give_up_window_ms` (a batch without any
+  inside an evaluation while its process answers) and `give_up_window` (a batch without any
   result for that long is given up; the submission policy decides the rest). A negative value is
   refused. The estimate from measured return times (the treatments `adaptive` / `fixed` /
   `wait_indefinitely` and their ten keys) is gone.
@@ -728,7 +730,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   time. A connection is accepted, opened and kept alive while every session thread of the server
   is busy: the server takes a new client on, and answers its handshake and its pings, on the
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
-  (an interval of 0) a lost client is not noticed by the transport; only a `reclaim_lease_ms` the
+  (an interval of 0) a lost client is not noticed by the transport; only a `reclaim_lease` the
   user sets brings its items back.
 - **The number of threads of the websocket server** is set with `--beast_n_listener_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as

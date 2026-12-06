@@ -503,7 +503,7 @@ TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("lease");
     {
-        GLossyNetwork const network(script, {.reclaim_lease = 300ms});
+        GLossyNetwork const network(script, {.reclaim_lease = {300ms}});
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
         CHECK(network.figure("requeued") >= 1);
@@ -520,7 +520,7 @@ TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][los
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("substitute");
     {
-        GLossyNetwork const network(script, {.give_up_window = 300ms});
+        GLossyNetwork const network(script, {.give_up_window = {300ms}});
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
     }
@@ -538,7 +538,7 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     script->hold(3, POPULATION);
     Fs::path const cp_dir = checkpointDirectory("late");
     {
-        GLossyNetwork const network(script, {.give_up_window = 300ms});
+        GLossyNetwork const network(script, {.give_up_window = {300ms}});
         checkpointingEA(3, cp_dir)->optimize();
         CHECK(script->nReleased() == 1);
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken, not dropped
@@ -580,7 +580,7 @@ TEST_CASE(
     script->lose(0);
     ending_case_directory = checkpointDirectory("parent");
     REQUIRE(std::atexit(reportCheckpointsAtExit) == 0);
-    GLossyNetwork const network(script, {.give_up_window = 300ms});
+    GLossyNetwork const network(script, {.give_up_window = {300ms}});
     checkpointingEA(2, ending_case_directory)->optimize();
     FAIL("the run went on after the return of a parent was given up");
 }

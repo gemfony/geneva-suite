@@ -521,7 +521,7 @@ TEST_CASE(
     GSimNetConsumer consumer;
     // Long enough for the caller to park and to complete Y before the item of X is due
     Courtier::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease = 500ms;
+    limits.reclaim_lease = {500ms};
     consumer.applyTimeoutConfig(limits);
 
     auto batch_x = makeBatch(1, tag(0, 0));
@@ -575,8 +575,8 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
     GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
     Courtier::GNetworkedTimeoutConfig limits;
-    limits.reclaim_lease = 20ms;
-    limits.give_up_window = 200ms;
+    limits.reclaim_lease = {20ms};
+    limits.give_up_window = {200ms};
     consumer.applyTimeoutConfig(limits);
 
     // Only the return of a slot that had not returned when its batch ended is kept, so a batch of

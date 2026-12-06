@@ -2439,8 +2439,8 @@ TEST_CASE(
         /*ttl_rounds*/ 100
     );                                        // buffering on -> originals are retained
     Courtier::GNetworkedTimeoutConfig limits; // the batch must end with the victim's slot open
-    limits.reclaim_lease = 20ms;
-    limits.give_up_window = 200ms;
+    limits.reclaim_lease = {20ms};
+    limits.give_up_window = {200ms};
     consumer.applyTimeoutConfig(limits);
 
     constexpr std::size_t N = 3;
