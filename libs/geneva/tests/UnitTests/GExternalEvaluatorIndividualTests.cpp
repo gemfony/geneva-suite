@@ -45,69 +45,24 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
-#include <set>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include "common/GCommonHelperFunctions.hpp"
-#include "common/GCommonHelperFunctionsT.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "courtier/GProcessable.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
+using Gem::Common::Testing::GScratchDirectory;
 
 namespace {
 
 namespace Fs = std::filesystem;
-
-/******************************************************************************/
-/**
- * @brief A directory of the test's own that is the working directory while the object lives: the
- * evaluator puts its run directories into the working directory
- */
-class GScratchDirectory {
-public:
-    /** @brief Creates the directory and makes it the working directory */
-    explicit GScratchDirectory(std::string const &name)
-      : previous_(Fs::current_path())
-      , path_(Fs::temp_directory_path() / (name + "-" + Gem::Common::generateUuidV4())) {
-        Fs::create_directories(path_);
-        Fs::current_path(path_);
-    }
-    /** @brief Returns to the previous working directory and removes the directory */
-    ~GScratchDirectory() {
-        std::error_code ignored;
-        Fs::current_path(previous_, ignored);
-        Fs::remove_all(path_, ignored);
-    }
-    GScratchDirectory(GScratchDirectory const &) = delete;
-    GScratchDirectory(GScratchDirectory &&) = delete;
-    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
-    GScratchDirectory &operator=(GScratchDirectory &&) = delete;
-
-    /** @brief The absolute path of the directory */
-    [[nodiscard]] Fs::path const &path() const {
-        return path_;
-    }
-    /** @brief The names of the entries of the directory */
-    [[nodiscard]] std::set<std::string> entries() const {
-        std::set<std::string> names;
-        for(auto const &entry : Fs::directory_iterator(path_)) {
-            names.insert(entry.path().filename().string());
-        }
-        return names;
-    }
-
-private:
-    Fs::path previous_; ///< the working directory before
-    Fs::path path_;     ///< the directory
-};
 
 /******************************************************************************/
 /**
