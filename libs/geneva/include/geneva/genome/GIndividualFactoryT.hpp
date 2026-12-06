@@ -129,7 +129,7 @@ concept HasMemberNamedApplyConfig = requires { &derived_type::applyConfig; };
  *       };
  *       static GGenomeData buildGenome(const Config& c) {
  *           GGenomeBuilder b;
- *           b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
+ *           b.add<double>(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
  *           return b.build();
  *       }
  *

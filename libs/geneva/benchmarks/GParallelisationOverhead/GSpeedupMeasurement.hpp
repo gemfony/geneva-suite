@@ -50,6 +50,8 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -85,6 +87,41 @@ using Timings = std::vector<std::tuple<double, double, double, double>>;
 /// Builds the individual that is measured, for one evaluation time
 using IndividualFactory =
     std::function<std::shared_ptr<Genome::GGenome>(const std::chrono::duration<double> &)>;
+
+/******************************************************************************/
+/**
+ * A pre-processor that notes the thread each evaluation of an individual runs on. It runs on the
+ * evaluating thread at the start of every evaluation; the copies a clone of the individual takes
+ * share one record, so it counts the threads of all evaluations of all clones.
+ */
+class GEvaluatingThreads final : public Gem::Common::GSerializableFunctionObjectT<Genome::GGenome> {
+public:
+    /// @return The number of different threads that have evaluated so far
+    [[nodiscard]] std::size_t count() const {
+        const std::scoped_lock lock(record_->mutex);
+        return record_->threads.size();
+    }
+
+protected:
+    bool process_(Genome::GGenome & /*individual*/) override {
+        const std::scoped_lock lock(record_->mutex);
+        record_->threads.insert(std::this_thread::get_id());
+        return true;
+    }
+
+private:
+    struct Record {
+        std::mutex mutex;
+        std::set<std::thread::id> threads;
+    };
+
+    [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<Genome::GGenome> *
+    clone_() const override {
+        return new GEvaluatingThreads(*this); // The raw return is the clone_() contract.
+    }
+
+    std::shared_ptr<Record> record_ = std::make_shared<Record>();
+};
 
 /******************************************************************************/
 /** What is measured: the evaluation times, and how often and with which pause */
@@ -134,18 +171,17 @@ inline Line readReferenceLine(const std::string &file_name) {
 
 /******************************************************************************/
 /**
- * Measures the serial reference. An algorithm submits through the one consumer of its process,
- * so this registers the local thread consumer with a single worker as that consumer; it therefore
- * runs in a process of its own. Before it measures, it refuses a schedule that cannot give a line
- * with errors: fewer measurements than that needs, or fewer than two different evaluation times
- * (measurements at one evaluation time give the line no slope). At the end it checks that the
- * evaluations did run one after another.
+ * Measures the line of the serial reference through the consumer of the process. Before it
+ * measures, it refuses a schedule that cannot give a line with errors: fewer measurements than that
+ * needs, or fewer than two different evaluation times (measurements at one evaluation time give the
+ * line no slope). At the end it refuses a measurement whose evaluations did not all run on one
+ * thread: only evaluations on one worker are sure to have run one after another.
  *
  * @param schedule The evaluation times and measurements
  * @param make_individual Builds the individual for one evaluation time
  * @return The line through the run times over the evaluation time
  */
-inline Line measureReference(const Schedule &schedule, const IndividualFactory &make_individual) {
+inline Line measureSerialLine(const Schedule &schedule, const IndividualFactory &make_individual) {
     // A line through two points has no error estimate (the errors come out infinite or
     // undefined), and a reference without errors would make every speed-up error meaningless.
     const std::size_t n_points = schedule.delays.size() * schedule.n_measurements;
@@ -171,17 +207,12 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     std::vector<std::tuple<double, double>> reference_times;
     OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm> ea_serial_factory;
     auto ea_alg_master = ea_serial_factory.get<OA::GEvolutionaryAlgorithm>();
-
-    // The algorithm submits through the process-wide consumer. Make that the serial one, whatever
-    // was asked for on the command line: the reference is the time one worker needs.
-    const auto serial_consumer = Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
-        Gem::Geneva::consumerModules()
-    );
+    const auto evaluating_threads = std::make_shared<GEvaluatingThreads>();
 
     std::size_t iter = 0;
     for(const auto &delay : schedule.delays) {
         const auto individual = make_individual(delay);
+        individual->registerPreProcessor(evaluating_threads);
         for(std::uint32_t i = 0; i < schedule.n_measurements; i++) {
             std::cout << "Serial measurement " << i << " in iteration " << iter << '\n';
             auto ea_alg = ea_alg_master->clone<OA::GEvolutionaryAlgorithm>();
@@ -191,6 +222,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
             ea_alg->optimize();
             const std::chrono::duration<double> duration = std::chrono::system_clock::now() - start;
             reference_times.emplace_back(delay.count(), duration.count());
+            std::cout << "The run took " << duration.count() << " s" << '\n';
         }
         // Wait for late arrivals
         std::this_thread::sleep_for(schedule.inter_measurement_delay);
@@ -198,28 +230,37 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     }
 
     const Line ab = Gem::Common::getRegressionParameters(reference_times);
-
-    // A run that evaluates n individuals one after another takes n times the delay (plus a
-    // constant), so the slope of the line is the number of evaluations of a run. If the slope is
-    // well below that number, the evaluations overlapped and this was no serial reference.
-    // The first iteration evaluates the whole population, every later one the children only.
-    const auto population = static_cast<double>(ea_alg_master->configuredPopulationSize());
-    const auto n_children = static_cast<double>(ea_alg_master->defaultNChildren());
-    const double n_evaluations =
-        population +
-        (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;
-    const double slope = std::get<2>(ab);
-    std::cout << "Reference: " << slope << " s of run time per second of delay; a serial run has "
-              << n_evaluations << " evaluations" << '\n';
-    if(slope < 0.8 * n_evaluations) {
+    std::cout << "Reference: " << std::get<2>(ab) << " s of run time per second of delay" << '\n';
+    if(evaluating_threads->count() != 1) {
         throw std::runtime_error(
-            "the reference measurement did not run serially (its evaluations overlapped), so it "
-            "cannot serve as a reference."
+            "the evaluations of the reference measurement ran on " +
+            std::to_string(evaluating_threads->count()) +
+            " threads, not on one; only evaluations on one thread are sure not to have "
+            "overlapped, so it cannot serve as a serial reference."
         );
     }
 
     std::cout << "End of reference measurement" << '\n';
     return ab;
+}
+
+/**
+ * Measures the serial reference. An algorithm submits through the one consumer of its process,
+ * so this registers the local thread consumer with a single worker as that consumer; it therefore
+ * runs in a process of its own. Otherwise as measureSerialLine().
+ *
+ * @param schedule The evaluation times and measurements
+ * @param make_individual Builds the individual for one evaluation time
+ * @return The line through the run times over the evaluation time
+ */
+inline Line measureReference(const Schedule &schedule, const IndividualFactory &make_individual) {
+    // The algorithm submits through the process-wide consumer. Make that the serial one, whatever
+    // was asked for on the command line: the reference is the time one worker needs.
+    Gem::Courtier::buildConsumer<Genome::GGenome>(
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
+        Gem::Geneva::consumerModules()
+    );
+    return measureSerialLine(schedule, make_individual);
 }
 
 /******************************************************************************/

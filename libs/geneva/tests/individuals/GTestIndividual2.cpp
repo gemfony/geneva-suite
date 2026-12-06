@@ -74,31 +74,31 @@ GTestIndividual2::GTestIndividual2(const std::size_t &n_objects, const PERFOBJEC
     case PERFOBJECTTYPE::PERFGDOUBLEOBJECT: {
         // n unbounded double scalars, each with its own Gauss adaptor (GDoubleObject + adaptor).
         for(std::size_t i = 0; i < n_objects; i++) {
-            b.addDouble(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
+            b.add<double>(Genome::Unbounded{.init_range = {0., 1.}}).init(0.);
         }
     } break;
 
     case PERFOBJECTTYPE::PERFGCONSTRDOUBLEOBJECT: {
         // n constrained double scalars [-10, 10], each with its own Gauss adaptor.
         for(std::size_t i = 0; i < n_objects; i++) {
-            b.addDouble(Genome::Bounds{-10., 10.}).init(0.);
+            b.add<double>(Genome::Bounds{-10., 10.}).init(0.);
         }
     } break;
 
     case PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION: {
         // n constrained double parameters [-10, 10], each its own adaption group
         // (GConstrainedDoubleObjectCollection of GConstrainedDoubleObject, each with own adaptor).
-        b.addDoubles(n_objects, Genome::Bounds{-10., 10.}).separateGroups();
+        b.add<double>(n_objects, Genome::Bounds{-10., 10.}).separateGroups();
     } break;
 
     case PERFOBJECTTYPE::PERFGDOUBLECOLLECTION: {
         // n unbounded double parameters sharing one adaptor.
-        b.addDoubles(n_objects, Genome::Unbounded{.init_range = {-10., 10.}});
+        b.add<double>(n_objects, Genome::Unbounded{.init_range = {-10., 10.}});
     } break;
 
     case PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLECOLLECTION: {
         // n constrained double parameters [-10, 10] sharing one adaptor (GConstrainedDoubleCollection).
-        b.addDoubles(n_objects, Genome::Bounds{-10., 10.});
+        b.add<double>(n_objects, Genome::Bounds{-10., 10.});
     } break;
 
     default: {

@@ -122,8 +122,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is refused with the expected signature; before, it was taken for a hook left out and never called.
 - **Author a problem by subclassing `GGenome`** (typically via the CRTP helper
   `GGenomeT<derived_type>`). Build a flat, fixed-structure array of double / float / int32 /
-  bool values once in the constructor with `GGenomeBuilder` (`addDoubles(n, Genome::Bounds{lo, hi})`,
-  `addInt32s`, `addBools`, …; section 7 has the calls) and install it with `setGenome()`.
+  bool values once in the constructor with `GGenomeBuilder` (`add<double>(n, Genome::Bounds{lo, hi})`,
+  `add<std::int32_t>`, `add<bool>`, …; section 7 has the calls) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
@@ -1063,9 +1063,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
   and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
-  see that -1 and 1 were no bounds. Every type now has the same eight calls -- `addDoubles`,
-  `addFloats`, `addInt32s`, `addBools` for n parameters in one adaption group, `addDouble`,
-  `addFloat`, `addInt32`, `addBool` for one -- and the range is a named value:
+  see that -1 and 1 were no bounds. One template, `add<T>`, adds every type: `add<T>(n, spec)` adds
+  n parameters of type T (`double`, `float` or `std::int32_t`) in one adaption group, `add<T>(spec)` adds one, and `add<bool>(n)` and
+  `add<bool>()` add bools, which take no range. The range is a named value:
   `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`. The 24 older
   forms are gone (source-breaking); a program replaces each call by its line of this table, in
   which `B{a, b}` stands for `Genome::Bounds{a, b}` and `U{a, b}` for
@@ -1073,20 +1073,20 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
   | old call | new call |
   |---|---|
-  | `addDouble(init, min, max)` | `addDouble(B{min, max}).init(init)` |
-  | `addDouble(init)` | `addDouble(U{0., 1.}).init(init)` |
-  | `addDoubleGroup(n, min, max)` | `addDoubles(n, B{min, max})` |
-  | `addDoubleArray(n, min, max)` | `addDoubles(n, B{min, max}).separateGroups()` |
-  | `addDoublePlainGroup(n, lo, hi)` | `addDoubles(n, U{lo, hi})` |
-  | `addDoublePlainArray(n, lo, hi)` | `addDoubles(n, U{lo, hi}).separateGroups()` |
-  | `addDoubleGroup(starts, min, max)` | `addDoubles(starts.size(), B{min, max}).init(starts)` |
-  | `addDoublePlainGroup(starts, lo, hi)` | `addDoubles(starts.size(), U{lo, hi}).init(starts)` |
-  | `addDoubleRandom(min, max)` | `addDouble(B{min, max})` |
-  | `addDoublePlainRandom(lo, hi)` | `addDouble(U{lo, hi})` |
-  | `addFloat...`, `addInt32...` | as for double, with `addFloats` / `addFloat`, `addInt32s` / `addInt32` |
-  | `addBool(init)` | `addBool().init(init)` |
-  | `addBoolGroup(n)` | `addBools(n)` |
-  | `addBoolArray(n)` | `addBools(n).separateGroups()` |
+  | `addDouble(init, min, max)` | `add<double>(B{min, max}).init(init)` |
+  | `addDouble(init)` | `add<double>(U{0., 1.}).init(init)` |
+  | `addDoubleGroup(n, min, max)` | `add<double>(n, B{min, max})` |
+  | `addDoubleArray(n, min, max)` | `add<double>(n, B{min, max}).separateGroups()` |
+  | `addDoublePlainGroup(n, lo, hi)` | `add<double>(n, U{lo, hi})` |
+  | `addDoublePlainArray(n, lo, hi)` | `add<double>(n, U{lo, hi}).separateGroups()` |
+  | `addDoubleGroup(starts, min, max)` | `add<double>(starts.size(), B{min, max}).init(starts)` |
+  | `addDoublePlainGroup(starts, lo, hi)` | `add<double>(starts.size(), U{lo, hi}).init(starts)` |
+  | `addDoubleRandom(min, max)` | `add<double>(B{min, max})` |
+  | `addDoublePlainRandom(lo, hi)` | `add<double>(U{lo, hi})` |
+  | `addFloat...`, `addInt32...` | as for double, with `add<float>` / `add<std::int32_t>` |
+  | `addBool(init)` | `add<bool>().init(init)` |
+  | `addBoolGroup(n)` | `add<bool>(n)` |
+  | `addBoolArray(n)` | `add<bool>(n).separateGroups()` |
 
   The layout these calls build, and with it what is serialized, is the same as before. What a
   program meets beyond the new spelling:
@@ -1101,8 +1101,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     fixed at that value);
   - `.separateGroups()` is called before further parameters of the same type are added;
   - `.initRange(lo, hi)` is for bounded parameters and lies inside their bounds. On a parameter
-    without bounds it is refused: `addDouble(x).initRange(lo, hi)` is written
-    `addDouble(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
+    without bounds it is refused: `add<double>(x).initRange(lo, hi)` is written
+    `add<double>(Genome::Unbounded{.init_range = {lo, hi}}).init(x)`.
 
 - **The libraries below geneva and the collection's build say `gem`, not `geneva`.** Their names
   are collection-neutral: inside a name `geneva` became `gem`, `Geneva` became `Gem`, `GENEVA`

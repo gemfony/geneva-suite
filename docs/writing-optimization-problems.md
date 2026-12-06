@@ -39,7 +39,7 @@ protected:
 private:
     void buildGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(5, Genome::Bounds{-10., 10.}).init(1.0);     // STRUCTURE only, no adaptor here
+        b.add<double>(5, Genome::Bounds{-10., 10.}).init(1.0);     // STRUCTURE only, no adaptor
         this->setGenome(b.build());
     }
 };
@@ -69,18 +69,19 @@ optional label). It does **not** attach adaptors.
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-builder] -->
 ```cpp
 Genome::GGenomeBuilder b;
-b.addDouble(Genome::Bounds{-1., 1.}).init(0.);               // a double in [-1, 1), start 0
-b.addDoubles(4, Genome::Bounds{-2., 2.});                    // ONE group of 4 doubles
-b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups();   // 3 independent groups of 1
-b.addDoubles(8, Genome::Unbounded{.init_range = {-1., 1.}}); // no bounds; start range
-b.addInt32s(3, Genome::Bounds{0, 9});                        // int32s in [0, 9]
-b.addBools(2).separateGroups();                              // booleans
-b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position"); // a label for the config
+b.add<double>(Genome::Bounds{-1., 1.}).init(0.);              // double in [-1, 1), start 0
+b.add<double>(4, Genome::Bounds{-2., 2.});                    // ONE group of 4 doubles
+b.add<double>(3, Genome::Bounds{-3., 3.}).separateGroups();   // 3 independent groups of 1
+b.add<double>(8, Genome::Unbounded{.init_range = {-1., 1.}}); // no bounds
+b.add<std::int32_t>(3, Genome::Bounds{0, 9});                 // int32s in [0, 9]
+b.add<bool>(2).separateGroups();                              // booleans
+b.add<double>(2, Genome::Bounds{-1., 1.}).label("position");  // a label for the config
 this->setGenome(b.build());
 ```
 
-Every type has the same calls. `addDoubles`, `addFloats`, `addInt32s` and `addBools` add n parameters
-that share one adaption group; `addDouble`, `addFloat`, `addInt32` and `addBool` add one. The range is
+One template adds every type: `add<T>(n, spec)` adds n parameters of type T (`double`, `float` or
+`std::int32_t`) that share one adaption group, `add<T>(spec)` adds one, and `add<bool>(n)` and `add<bool>()`
+add bools, which have no range. The range is
 `Genome::Bounds{lower, upper}` or `Genome::Unbounded{.init_range = {lo, hi}}`, and its numbers have
 the type of the parameter (`-5.f` for a float, `0` for an int32). A call that could be misread does
 not compile: a floating-point number as the count, numbers without the name that says what they are,

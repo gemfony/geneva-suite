@@ -91,11 +91,11 @@ private:
     void buildGenome() {
         // Structure + labels only; the adaptors are authored on the OA config (see authoredConfig()).
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position"); // d group 0
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position"); // d group 1
-        b.addDouble(Genome::Bounds{-5., 5.}).init(0.);              // d group 2 (unlabelled)
-        b.addInt32s(2, Genome::Bounds{-10, 10}).label("count");     // i group 0
-        b.addBools(2);                                              // b group 0
+        b.add<double>(3, Genome::Bounds{-5., 5.}).label("position");    // d group 0
+        b.add<double>(2, Genome::Bounds{-5., 5.}).label("position");    // d group 1
+        b.add<double>(Genome::Bounds{-5., 5.}).init(0.);                // d group 2 (unlabelled)
+        b.add<std::int32_t>(2, Genome::Bounds{-10, 10}).label("count"); // i group 0
+        b.add<bool>(2);                                                 // b group 0
         this->setGenome(b.build());
     }
 };
@@ -236,7 +236,7 @@ TEST_CASE(
 
     // A structurally different genome (1 double, no other channels) -> throws.
     GGenomeBuilder other;
-    other.addDouble(Genome::Bounds{-1., 1.}).init(0.); // structure only
+    other.add<double>(Genome::Bounds{-1., 1.}).init(0.); // structure only
     std::shared_ptr<const GGenomeLayout> const other_layout = other.buildLayout();
     CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::GException);
 }
@@ -423,11 +423,11 @@ public:
 
     GRuleIndividual() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position");
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position");
-        b.addDouble(Genome::Bounds{-5., 5.});
-        b.addBools(2).label("flags");
-        b.addBool();
+        b.add<double>(3, Genome::Bounds{-5., 5.}).label("position");
+        b.add<double>(2, Genome::Bounds{-5., 5.}).label("position");
+        b.add<double>(Genome::Bounds{-5., 5.});
+        b.add<bool>(2).label("flags");
+        b.add<bool>();
         this->setGenome(b.build());
     }
 
@@ -445,8 +445,8 @@ public:
 
     GFloatRuleIndividual() {
         GGenomeBuilder b;
-        b.addFloats(2, Genome::Bounds<float>{-1.f, 1.f});
-        b.addFloats(3, Genome::Bounds<float>{-1.f, 1.f}).label("fine");
+        b.add<float>(2, Genome::Bounds<float>{-1.f, 1.f});
+        b.add<float>(3, Genome::Bounds<float>{-1.f, 1.f}).label("fine");
         this->setGenome(b.build());
     }
 

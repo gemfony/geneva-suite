@@ -43,12 +43,18 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BestIndividualOfAnotherType SOURCE Be
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BiGaussOnInt32Group SOURCE BiGaussOnInt32Group.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT ": biGauss\\(\\) is only available for floating point groups")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-AddBoolWithRange SOURCE AddBoolWithRange.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "'bool' does not satisfy 'RangedParameter'|satisfaction of [^\n]*RangedParameter<T>[^\n]*T = bool")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-AddOfUnsupportedType SOURCE AddOfUnsupportedType.cpp
+	LIBRARIES ${GENEVA_LIBNAME}
+	EXPECT "'long' does not satisfy 'RangedParameter'|satisfaction of [^\n]*RangedParameter<T>[^\n]*T = long int")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsForBool SOURCE BoundsForBool.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "'bool' does not satisfy 'RangedParameter'|requires +RangedParameter<T> struct Gem::Geneva::Genome::Bounds")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BoundsOfAnotherType SOURCE BoundsOfAnotherType.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "ParameterSpec<Gem::Geneva::Genome::Bounds<double>, float>' evaluated to false|satisfaction of [^\n]*ParameterSpec<auto:[0-9]+, float>[^\n]*= Gem::Geneva::Genome::Bounds<double>")
+	EXPECT "ParameterSpec<Gem::Geneva::Genome::Bounds<double>, float>' evaluated to false|satisfaction of [^\n]*ParameterSpec<S, T>[^\n]*S = Gem::Geneva::Genome::Bounds<double>; T = float")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsBool SOURCE CountIsBool.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "does not satisfy 'ParameterCount'|satisfaction of [^\n]*ParameterCount")

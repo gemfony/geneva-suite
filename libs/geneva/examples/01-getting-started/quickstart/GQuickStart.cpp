@@ -73,8 +73,8 @@ public:
     /** @brief Declares the parameters: x in [-4, 6) and y in [-7, 3), both starting at 2 */
     GFirstProblem() {
         Genome::GGenomeBuilder builder;
-        builder.addDouble(Genome::Bounds{.lower = -4., .upper = 6.}).init(2.);
-        builder.addDouble(Genome::Bounds{.lower = -7., .upper = 3.}).init(2.);
+        builder.add<double>(Genome::Bounds{.lower = -4., .upper = 6.}).init(2.);
+        builder.add<double>(Genome::Bounds{.lower = -7., .upper = 3.}).init(2.);
         this->setGenome(builder.build());
     }
 

@@ -81,7 +81,7 @@ public:
 
     GFailedEvaluationSphere() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
     }
 

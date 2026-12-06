@@ -1041,7 +1041,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
             (layer_number == 0) ? (2 * n_nodes) : (n_nodes * (n_nodes_previous + 1));
 
         for(std::size_t i = 0; i < n_weights; i++) {
-            gb.addDouble(
+            gb.add<double>(
                   Genome::Unbounded{.init_range = {c.min_var, c.max_var}}
             ).init(uniform_real_distribution(gr_l));
         }

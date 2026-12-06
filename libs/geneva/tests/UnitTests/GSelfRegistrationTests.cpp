@@ -84,7 +84,7 @@ public:
     /** @brief Two doubles in [-5, 5), both starting at 4 */
     GSelfRegisteredProblem() {
         GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+        builder.add<double>(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
     }
 
@@ -113,7 +113,7 @@ public:
     /** @brief One double in [-1, 1] */
     GUnregisteredProblem() {
         GGenomeBuilder builder;
-        builder.addDoubles(1, Genome::Bounds{-1., 1.}).init(0.5);
+        builder.add<double>(1, Genome::Bounds{-1., 1.}).init(0.5);
         this->setGenome(builder.build());
     }
 

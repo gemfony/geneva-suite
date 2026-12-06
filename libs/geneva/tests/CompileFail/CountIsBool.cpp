@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// A count is an integer, but not a bool or a character: addDoubles(true, ...) added one parameter.
+// A count is an integer, but not a bool or a character: add<double>(true, ...) would add one parameter.
 
 #include "geneva/genome/GGenomeBuilder.hpp"
 
@@ -36,8 +36,8 @@ using namespace Gem::Geneva::Genome;
 int main() {
     GGenomeBuilder b;
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    b.addDoubles(1, Bounds{-5., 5.});
+    b.add<double>(1, Bounds{-5., 5.});
 #else
-    b.addDoubles(true, Bounds{-5., 5.});
+    b.add<double>(true, Bounds{-5., 5.});
 #endif
 }

@@ -36,8 +36,8 @@ using namespace Gem::Geneva::Genome;
 int main() {
     GGenomeBuilder b;
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    b.addBools(2);
+    b.add<bool>(2);
 #else
-    b.addBools(2, Bounds{false, true});
+    b.add<bool>(2, Bounds{false, true});
 #endif
 }

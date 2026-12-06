@@ -72,17 +72,17 @@ public:
     GMistakenProblem() {
         Genome::GGenomeBuilder builder;
         if(g_mistake == "inverted_bounds") {
-            builder.addDoubles(2, Genome::Bounds{5., -5.});
+            builder.add<double>(2, Genome::Bounds{5., -5.});
         }
         else if(g_mistake == "wrong_parameter_count") {
-            builder.addDouble(Genome::Bounds{-5., 5.})
-                .init(2.); // meant: addDoubles(2, ...); declares one
+            builder.add<double>(Genome::Bounds{-5., 5.})
+                .init(2.); // meant: add<double>(2, ...); declares one
         }
         else if(g_mistake == "start_outside_bounds") {
-            builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(40.);
+            builder.add<double>(2, Genome::Bounds{-5., 5.}).init(40.);
         }
         else {
-            builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
+            builder.add<double>(2, Genome::Bounds{-5., 5.}).init(4.);
         }
         this->setGenome(builder.build());
     }

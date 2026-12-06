@@ -62,7 +62,7 @@ GTestIndividual1::GTestIndividual1() {
     // min_sigma == 0 the shared sigma can collapse toward zero, the value steps fall back to a
     // one-ULP nudge, and 100 such nudges can round away in the sum-of-squares fitness.
     Genome::GGenomeBuilder b;
-    b.addDoubles(
+    b.add<double>(
         100,
         Genome::Unbounded{.init_range = {-10., 10.}}
     ); // structure only; the adaptor lives on the OA config

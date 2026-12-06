@@ -186,7 +186,7 @@ protected:
 private:
     void buildGenome(std::size_t n) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{-10., 10.})
+        b.add<double>(n, Genome::Bounds{-10., 10.})
             .init(1.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -224,7 +224,7 @@ protected:
 private:
     void buildGenome(std::size_t n) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(n, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
 };
@@ -266,7 +266,7 @@ public:
     /** @brief Builds the value arrays + the shared, immutable layout from the parsed config */
     static Genome::GGenomeData buildGenome(const Config &c) {
         GGenomeBuilder b;
-        b.addDoubles(
+        b.add<double>(
             c.par_dim,
             Genome::Bounds{c.min, c.max}
         ); // structure only; the adaptor lives on the OA config
@@ -297,7 +297,7 @@ using Gem::Tests::GSphere;
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent test inspecting a single built layout+adaptor from several angles (structure fields, adaptor config, per-element bounds)
 TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
     GGenomeBuilder b;
-    b.addDoubles(5, Genome::Bounds{-10., 10.})
+    b.add<double>(5, Genome::Bounds{-10., 10.})
         .init(1.0); // structure only -- adaptors are authored on the OA config
     Genome::GGenomeData const g = b.build();
 
@@ -346,7 +346,7 @@ TEST_CASE("GGenomeBuilder produces the expected shared layout", "[flat]") {
 TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]") {
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{lo, hi});
+        b.add<double>(n, Genome::Bounds{lo, hi});
         return b.build().layout();
     };
 
@@ -368,7 +368,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
 
     {
         GGenomeBuilder b;
-        b.addDoubles(5, Genome::Bounds{-10., 10.})
+        b.add<double>(5, Genome::Bounds{-10., 10.})
             .separateGroups(); // 5 groups of 1 instead of one group of 5
         auto const grouped_differently = b.build().layout();
         CHECK(a->layoutId() != grouped_differently->layoutId());
@@ -378,7 +378,7 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     // Interned labels are part of the structure -> they participate in the id.
     {
         GGenomeBuilder lb;
-        lb.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
+        lb.add<double>(5, Genome::Bounds{-10., 10.}).label("x");
         auto const labelled = lb.build().layout();
         CHECK(a->layoutId() != labelled->layoutId());
     }
@@ -391,8 +391,8 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
     // A different channel mix (an int group added) changes the id.
     {
         GGenomeBuilder mb;
-        mb.addDoubles(5, Genome::Bounds{-10., 10.});
-        mb.addInt32s(2, Genome::Bounds{-5, 5});
+        mb.add<double>(5, Genome::Bounds{-10., 10.});
+        mb.add<std::int32_t>(2, Genome::Bounds{-5, 5});
         CHECK(a->layoutId() != mb.build().layout()->layoutId());
     }
 }
@@ -404,9 +404,9 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
  */
 TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]") {
     GGenomeBuilder b;
-    b.addDoubles(5, Genome::Bounds{-10., 10.}).label("x");
-    b.addInt32s(2, Genome::Bounds{-5, 5});
-    b.addBools(3).separateGroups();
+    b.add<double>(5, Genome::Bounds{-10., 10.}).label("x");
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+    b.add<bool>(3).separateGroups();
     const LayoutId id = b.build().layout()->layoutId();
     CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
     CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
@@ -428,7 +428,7 @@ TEST_CASE(
 ) {
     auto const build_layout = [](std::size_t n, double lo, double hi) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{lo, hi});
+        b.add<double>(n, Genome::Bounds{lo, hi});
         return b.build().layout();
     };
 
@@ -521,7 +521,7 @@ TEST_CASE(
 
     SECTION("double array (n single-value groups)") {
         GGenomeBuilder b;
-        b.addDoubles(1000, Genome::Bounds{-10., 10.}).separateGroups();
+        b.add<double>(1000, Genome::Bounds{-10., 10.}).separateGroups();
         GSphere ind;
         ind.setGenome(b.build());
         roundtrip(ind.layout());
@@ -529,7 +529,7 @@ TEST_CASE(
     SECTION("double groups of 10 (the image case)") {
         GGenomeBuilder b;
         for(int t = 0; t < 100; ++t) {
-            b.addDoubles(10, Genome::Bounds{-1., 1.});
+            b.add<double>(10, Genome::Bounds{-1., 1.});
         }
         GSphere ind;
         ind.setGenome(b.build());
@@ -537,10 +537,10 @@ TEST_CASE(
     }
     SECTION("the existing mixed layout") {
         GGenomeBuilder b;
-        b.addDoubles(4, Genome::Bounds{-10., 10.});
-        b.addDoubles(3, Genome::Bounds{-2., 2.}).separateGroups();
-        b.addInt32s(2, Genome::Bounds{-5, 5});
-        b.addBools(2);
+        b.add<double>(4, Genome::Bounds{-10., 10.});
+        b.add<double>(3, Genome::Bounds{-2., 2.}).separateGroups();
+        b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+        b.add<bool>(2);
         GSphere ind;
         ind.setGenome(b.build());
         roundtrip(ind.layout());
@@ -552,10 +552,10 @@ TEST_CASE("GGenomeLayout::layoutId survives a serialization round-trip", "[flat]
     // The structure round-trips losslessly, so a deserialised genome's layout must carry the same id as
     // the original -- this is exactly what lets a receiver match a sent layout to a cached one by id.
     GGenomeBuilder b;
-    b.addDoubles(4, Genome::Bounds{-10., 10.});
-    b.addDoubles(3, Genome::Bounds{-2., 2.}).separateGroups();
-    b.addInt32s(2, Genome::Bounds{-5, 5});
-    b.addBools(2);
+    b.add<double>(4, Genome::Bounds{-10., 10.});
+    b.add<double>(3, Genome::Bounds{-2., 2.}).separateGroups();
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+    b.add<bool>(2);
     GSphere ind;
     ind.setGenome(b.build());
     const LayoutId before = ind.layout()->layoutId();
@@ -580,15 +580,15 @@ TEST_CASE(
     // themselves. Each channel has an active and an inactive group, so every activity mode selects a
     // different subset; bounded and unbounded doubles are both present.
     GGenomeBuilder b;
-    b.addDoubles(3, Genome::Bounds{-10., 10.});
-    b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 3.}});
-    b.addDoubles(2, Genome::Bounds{5., 7.}).fixed();
-    b.addFloats(2, Genome::Bounds{-5.f, 5.f});
-    b.addFloats(1, Genome::Bounds{0.f, 1.f}).fixed();
-    b.addInt32s(3, Genome::Bounds{0, 9});
-    b.addInt32s(2, Genome::Bounds{-4, 4}).fixed();
-    b.addBools(2);
-    b.addBools(1).fixed();
+    b.add<double>(3, Genome::Bounds{-10., 10.});
+    b.add<double>(2, Genome::Unbounded{.init_range = {-1., 3.}});
+    b.add<double>(2, Genome::Bounds{5., 7.}).fixed();
+    b.add<float>(2, Genome::Bounds{-5.f, 5.f});
+    b.add<float>(1, Genome::Bounds{0.f, 1.f}).fixed();
+    b.add<std::int32_t>(3, Genome::Bounds{0, 9});
+    b.add<std::int32_t>(2, Genome::Bounds{-4, 4}).fixed();
+    b.add<bool>(2);
+    b.add<bool>(1).fixed();
     GSphere ind;
     ind.setGenome(b.build());
     ind.randomInit(ActivityMode::ALL); // vary the stored values, so the map does work
@@ -730,16 +730,16 @@ TEST_CASE(
     // from the layout with the same helpers (affine image, half-open clamp of a bounded value, fold of a
     // constrained integer), for every channel kind, with inactive values and in every activity mode.
     GGenomeBuilder b;
-    b.addDoubles(4, Genome::Bounds{-10., 10.});
-    b.addDoubles(3, Genome::Unbounded{.init_range = {-1., 3.}});
-    b.addDoubles(2, Genome::Bounds{5., 7.}).fixed();
-    b.addFloats(4, Genome::Bounds{-5.f, 5.f});
-    b.addFloats(2, Genome::Unbounded{.init_range = {0.f, 2.f}});
-    b.addFloats(2, Genome::Bounds{0.f, 1.f}).fixed();
-    b.addInt32s(3, Genome::Bounds{0, 9});
-    b.addInt32s(2, Genome::Bounds{-4, 4}).fixed();
-    b.addBools(2);
-    b.addBools(1).fixed();
+    b.add<double>(4, Genome::Bounds{-10., 10.});
+    b.add<double>(3, Genome::Unbounded{.init_range = {-1., 3.}});
+    b.add<double>(2, Genome::Bounds{5., 7.}).fixed();
+    b.add<float>(4, Genome::Bounds{-5.f, 5.f});
+    b.add<float>(2, Genome::Unbounded{.init_range = {0.f, 2.f}});
+    b.add<float>(2, Genome::Bounds{0.f, 1.f}).fixed();
+    b.add<std::int32_t>(3, Genome::Bounds{0, 9});
+    b.add<std::int32_t>(2, Genome::Bounds{-4, 4}).fixed();
+    b.add<bool>(2);
+    b.add<bool>(1).fixed();
     GSphere ind;
     ind.setGenome(b.build());
     ind.randomInit(ActivityMode::ALL);
@@ -848,9 +848,9 @@ TEST_CASE(
 /******************************************************************************/
 TEST_CASE("GGenomeBuilder: groups vs arrays vs single parameters", "[flat]") {
     GGenomeBuilder b;
-    b.addDouble(Genome::Bounds{-1., 1.}).init(0.);             // group of 1
-    b.addDoubles(4, Genome::Bounds{-2., 2.});                  // ONE group of 4 (shared sigma)
-    b.addDoubles(3, Genome::Bounds{-3., 3.}).separateGroups(); // 3 groups of 1
+    b.add<double>(Genome::Bounds{-1., 1.}).init(0.);            // group of 1
+    b.add<double>(4, Genome::Bounds{-2., 2.});                  // ONE group of 4 (shared sigma)
+    b.add<double>(3, Genome::Bounds{-3., 3.}).separateGroups(); // 3 groups of 1
     Genome::GGenomeData const g = b.build();
 
     const ChannelLayout<double> &ch = g.layout()->d;
@@ -862,11 +862,11 @@ TEST_CASE("GGenomeBuilder: groups vs arrays vs single parameters", "[flat]") {
 TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     GGenomeBuilder b;
     //! [problem-handle-tuning#2]
-    b.addDoubles(3, Genome::Bounds{-1., 1.}).label("position"); // structural label
+    b.add<double>(3, Genome::Bounds{-1., 1.}).label("position"); // structural label
     //! [problem-handle-tuning#2]
-    b.addDoubles(2, Genome::Bounds{-1., 1.}).label("position");   // group 1
-    b.addDouble(Genome::Bounds{-1., 1.}).init(0.).label("scale"); // group 2
-    b.addDouble(Genome::Bounds{-1., 1.}).init(0.);                // group 3 (unlabeled)
+    b.add<double>(2, Genome::Bounds{-1., 1.}).label("position");    // group 1
+    b.add<double>(Genome::Bounds{-1., 1.}).init(0.).label("scale"); // group 2
+    b.add<double>(Genome::Bounds{-1., 1.}).init(0.);                // group 3 (unlabeled)
     Genome::GGenomeData const g = b.build();
 
     std::shared_ptr<const GGenomeLayout> layout = g.layout();
@@ -924,10 +924,10 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
     // COMPACT PATH: a genome whose channels are all group-uniform (the normal case) must round-trip with
     // its per-value layout arrays reconstructed EXACTLY from the compact per-group wire form.
     GGenomeBuilder b;
-    b.addDoubles(4, Genome::Bounds{-10., 10.});                // one uniform double group of 4
-    b.addDoubles(3, Genome::Bounds{-2., 2.}).separateGroups(); // 3 single-value double groups
-    b.addInt32s(2, Genome::Bounds{-5, 5});                     // one int group
-    b.addBools(2);                                             // one bool group
+    b.add<double>(4, Genome::Bounds{-10., 10.});                // one uniform double group of 4
+    b.add<double>(3, Genome::Bounds{-2., 2.}).separateGroups(); // 3 single-value double groups
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});              // one int group
+    b.add<bool>(2);                                             // one bool group
     GSphere ind;
     ind.setGenome(b.build());
     auto l = ind.layout();
@@ -1051,11 +1051,11 @@ TEST_CASE("GGenome: parameterValues<T N>() refuses a genome of another size", "[
 // The parameters of a label are read by it, in genome order, across the groups that carry it.
 TEST_CASE("GGenome: parameterValues<T>(label) reads the parameters of a label", "[flat]") {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.).label("position");
-    b.addDoubles(1, Genome::Bounds{-10., 10.}).init(2.).label("weights");
-    b.addDoubles(2, Genome::Bounds{-10., 10.}).init(3.).label("position").fixed();
-    b.addInt32s(2, Genome::Bounds{0, 9}).init(7).label("weights");
-    b.addBools(1).init(true).label("position");
+    b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.).label("position");
+    b.add<double>(1, Genome::Bounds{-10., 10.}).init(2.).label("weights");
+    b.add<double>(2, Genome::Bounds{-10., 10.}).init(3.).label("position").fixed();
+    b.add<std::int32_t>(2, Genome::Bounds{0, 9}).init(7).label("weights");
+    b.add<bool>(1).init(true).label("position");
     GSphere ind;
     ind.setGenome(b.build());
 
@@ -1077,10 +1077,10 @@ TEST_CASE("GGenome: parameterValues<T>(label) reads the parameters of a label", 
 // A parameter without bounds has none: no limits of its type that a caller would compute with.
 TEST_CASE("GGenome: bounds<T>() and fpBounds() say which parameters have bounds", "[flat]") {
     GGenomeBuilder b;
-    b.addDouble(Genome::Bounds{-2., 3.});
-    b.addDouble(Genome::Unbounded{.init_range = {-1., 1.}});
-    b.addFloat(Genome::Bounds{0.f, 0.5f}).fixed();
-    b.addInt32(Genome::Bounds{1, 4});
+    b.add<double>(Genome::Bounds{-2., 3.});
+    b.add<double>(Genome::Unbounded{.init_range = {-1., 1.}});
+    b.add<float>(Genome::Bounds{0.f, 0.5f}).fixed();
+    b.add<std::int32_t>(Genome::Bounds{1, 4});
     GSphere ind;
     ind.setGenome(b.build());
 
@@ -1148,8 +1148,8 @@ TEST_CASE("GGenome: setParameterValues with the wrong number of values throws", 
 // parameters alone were refused as the wrong number of values.
 TEST_CASE("GGenome: setParameterValues writes the parameters of its activity mode", "[flat]") {
     GGenomeBuilder b;
-    b.addDoubles(2, Genome::Bounds{-10., 10.});
-    b.addDoubles(1, Genome::Bounds{5., 7.}).fixed();
+    b.add<double>(2, Genome::Bounds{-10., 10.});
+    b.add<double>(1, Genome::Bounds{5., 7.}).fixed();
     GSphere ind;
     ind.setGenome(b.build());
     auto const inactive = ind.parameterValues<double>(ActivityMode::FIXED);
@@ -1319,10 +1319,10 @@ TEST_CASE(
     // A layout with several groups across double / int32 / bool channels + labels, so the compact
     // per-group encoding, the escape route and the bool proxy channel are all exercised.
     GGenomeBuilder b;
-    b.addDoubles(4, Genome::Bounds{-10., 10.}).init(1.0);
-    b.addDoubles(3, Genome::Bounds{-1., 1.}).separateGroups();
-    b.addInt32s(2, Genome::Bounds{-5, 5});
-    b.addBools(3).separateGroups();
+    b.add<double>(4, Genome::Bounds{-10., 10.}).init(1.0);
+    b.add<double>(3, Genome::Bounds{-1., 1.}).separateGroups();
+    b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
+    b.add<bool>(3).separateGroups();
     GSphere host;
     host.setGenome(b.build());
     const GGenomeLayout original = *host.layout();
@@ -1530,9 +1530,9 @@ TEST_CASE(
     "[flat]"
 ) {
     GGenomeBuilder b;
-    b.addDouble(Genome::Bounds{5., 7.}).fixed().init(6.);
-    b.addInt32s(1, Genome::Bounds{0, 1000000}).fixed().init(500000);
-    b.addDouble(Genome::Bounds{-10., 10.});
+    b.add<double>(Genome::Bounds{5., 7.}).fixed().init(6.);
+    b.add<std::int32_t>(1, Genome::Bounds{0, 1000000}).fixed().init(500000);
+    b.add<double>(Genome::Bounds{-10., 10.});
     GSphere ind;
     ind.setGenome(b.build());
 
@@ -1589,10 +1589,10 @@ public:
 
     GMixed() {
         GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.})
+        b.add<double>(3, Genome::Bounds{-5., 5.})
             .init(2.0); // structure only; the adaptors live on the OA config
-        b.addInt32s(4, Genome::Bounds{-10, 10}).init(3);
-        b.addBools(5).init(false);
+        b.add<std::int32_t>(4, Genome::Bounds{-10, 10}).init(3);
+        b.add<bool>(5).init(false);
         this->setGenome(b.build());
     }
 
@@ -1640,9 +1640,9 @@ public:
     GInt32Gauss() {
         GGenomeBuilder b;
         // Gauss-adapted constrained ints in [-50, 50], own state each (groups 0..2).
-        b.addInt32s(3, Genome::Bounds{-50, 50}).separateGroups().init(0);
+        b.add<std::int32_t>(3, Genome::Bounds{-50, 50}).separateGroups().init(0);
         // Flip-adapted constrained ints in [-10, 10], shared state (group 3).
-        b.addInt32s(2, Genome::Bounds{-10, 10}).init(5);
+        b.add<std::int32_t>(2, Genome::Bounds{-10, 10}).init(5);
         this->setGenome(b.build());
     }
 
@@ -1711,7 +1711,7 @@ protected:
 private:
     void build(std::size_t n) {
         GGenomeBuilder b;
-        b.addDoubles(n, Genome::Bounds{-10., 10.})
+        b.add<double>(n, Genome::Bounds{-10., 10.})
             .separateGroups(); // n single-value groups -> an O(n) layout
         this->setGenome(b.build());
     }
@@ -1730,7 +1730,7 @@ public:
     explicit GBulkyLeaf(std::size_t n_params, std::size_t n_data_points)
       : data_points_(n_data_points, 1.25) {
         GGenomeBuilder b;
-        b.addDoubles(n_params, Genome::Bounds{-10., 10.}).separateGroups();
+        b.add<double>(n_params, Genome::Bounds{-10., 10.}).separateGroups();
         this->setGenome(b.build());
     }
 
@@ -1767,7 +1767,7 @@ public:
 
     GTwoCriteria() {
         GGenomeBuilder b;
-        b.addDoubles(8, Genome::Bounds{-10., 10.}).separateGroups();
+        b.add<double>(8, Genome::Bounds{-10., 10.}).separateGroups();
         this->setGenome(b.build());
         this->setNumberOfResults(2);
     }

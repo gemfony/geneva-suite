@@ -112,7 +112,7 @@ public:
 
     GHighDimSphereT() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N, Genome::Bounds{-5., 5.}).init(2.0);
+        b.add<double>(N, Genome::Bounds{-5., 5.}).init(2.0);
         this->setGenome(b.build());
     }
 
@@ -281,8 +281,8 @@ public:
 
     GTwoBandGenome() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-1., 1.}).label("loc");
-        b.addDoubles(4, Genome::Bounds{-1., 1.}).label("main");
+        b.add<double>(3, Genome::Bounds{-1., 1.}).label("loc");
+        b.add<double>(4, Genome::Bounds{-1., 1.}).label("main");
         this->setGenome(b.build());
     }
 
@@ -834,8 +834,8 @@ public:
 
     explicit GParetoPoint(double x = 4., double y = 4.) {
         Genome::GGenomeBuilder b;
-        b.addDoubles(1, Genome::Bounds{0., 8.}).init(x);
-        b.addDoubles(1, Genome::Bounds{0., 8.}).init(y);
+        b.add<double>(1, Genome::Bounds{0., 8.}).init(x);
+        b.add<double>(1, Genome::Bounds{0., 8.}).init(y);
         this->setGenome(b.build());
         this->setNumberOfResults(2);
     }
@@ -1268,9 +1268,9 @@ public:
 
     GRateGroups() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-10., 10.}).init(4.).separateGroups();
-        b.addDoubles(4, Genome::Bounds{-10., 10.}).init(4.);
-        b.addInt32s(1, Genome::Bounds{0, 9}).init(4);
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(4.).separateGroups();
+        b.add<double>(4, Genome::Bounds{-10., 10.}).init(4.);
+        b.add<std::int32_t>(1, Genome::Bounds{0, 9}).init(4);
         this->setGenome(b.build());
     }
 

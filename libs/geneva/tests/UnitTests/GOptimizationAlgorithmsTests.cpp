@@ -164,7 +164,7 @@ public:
 
     GSphereOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
+        b.add<double>(N_DIM, Genome::Bounds{-5., 5.})
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -230,7 +230,7 @@ public:
 
     GSphereWideOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N_DIM, Genome::Bounds{-25., 25.}).init(3.0);
+        b.add<double>(N_DIM, Genome::Bounds{-25., 25.}).init(3.0);
         this->setGenome(b.build());
     }
 
@@ -260,7 +260,7 @@ public:
         Genome::GGenomeBuilder b;
         // sigma1, sigmaSigma1, minSigma1, maxSigma1, sigma2, sigmaSigma2, minSigma2, maxSigma2,
         // delta, sigmaDelta, minDelta, maxDelta, adProb
-        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.})
+        b.add<double>(N_DIM, Genome::Bounds{-5., 5.})
             .init(3.0); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -309,7 +309,7 @@ public:
 
     GIntSphereOA() {
         Genome::GGenomeBuilder b;
-        b.addInt32s(5, Genome::Bounds{-10, 10})
+        b.add<std::int32_t>(5, Genome::Bounds{-10, 10})
             .init(7); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -342,7 +342,7 @@ public:
 
     GOneMaxOA() {
         Genome::GGenomeBuilder b;
-        b.addBools(16).init(false); // structure only; the adaptor lives on the OA config
+        b.add<bool>(16).init(false); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
 
@@ -380,8 +380,8 @@ public:
 
     GFrozenOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(3.0);
-        b.addDouble(Genome::Bounds{4., 4.}).init(4.); // a parameter frozen at 4 (lower == upper)
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<double>(Genome::Bounds{4., 4.}).init(4.); // a parameter frozen at 4 (lower == upper)
         this->setGenome(b.build());
     }
 
@@ -424,7 +424,7 @@ public:
 
     GScanIntProbe() {
         Genome::GGenomeBuilder b;
-        b.addInt32s(1, Genome::Bounds{-10, 10}).init(0);
+        b.add<std::int32_t>(1, Genome::Bounds{-10, 10}).init(0);
         this->setGenome(b.build());
     }
 
@@ -447,7 +447,7 @@ public:
 
     GScanBoolProbe() {
         Genome::GGenomeBuilder b;
-        b.addBools(1).init(false);
+        b.add<bool>(1).init(false);
         this->setGenome(b.build());
     }
 
@@ -470,8 +470,8 @@ public:
 
     GScanBoolDoubleProbe() {
         Genome::GGenomeBuilder b;
-        b.addBools(1).init(false);
-        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(0.0);
+        b.add<bool>(1).init(false);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
 
@@ -496,7 +496,7 @@ public:
 
     GScanPairProbe() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(0.0);
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(0.0);
         this->setGenome(b.build());
     }
 
@@ -526,9 +526,9 @@ public:
 
     GScanMixedProbe() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(1, Genome::Bounds{-2., 3.}).init(0.);
-        b.addInt32s(1, Genome::Bounds{-60, 60}).init(2);
-        b.addBools(1).init(false);
+        b.add<double>(1, Genome::Bounds{-2., 3.}).init(0.);
+        b.add<std::int32_t>(1, Genome::Bounds{-60, 60}).init(2);
+        b.add<bool>(1).init(false);
         this->setGenome(b.build());
     }
 
@@ -557,10 +557,10 @@ public:
 
     GScanWideProbe() {
         Genome::GGenomeBuilder b;
-        b.addDouble(Genome::Bounds{-1., 1.}).init(0.);
-        b.addDouble(Genome::Bounds{10., 20.}).init(15.);
-        b.addDouble(Genome::Bounds{-5., -4.}).init(-4.5);
-        b.addDouble(Genome::Unbounded{.init_range = {100., 101.}}).init(100.5);
+        b.add<double>(Genome::Bounds{-1., 1.}).init(0.);
+        b.add<double>(Genome::Bounds{10., 20.}).init(15.);
+        b.add<double>(Genome::Bounds{-5., -4.}).init(-4.5);
+        b.add<double>(Genome::Unbounded{.init_range = {100., 101.}}).init(100.5);
         this->setGenome(b.build());
     }
 
@@ -587,7 +587,7 @@ public:
 
     GSphere1D() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
 
@@ -612,7 +612,7 @@ public:
 
     GInvertedBoundsOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.});
+        b.add<double>(3, Genome::Bounds{-5., 5.});
         Genome::GGenomeData g = b.build();
         auto const inverted = std::make_shared<Genome::GGenomeLayout>(*g.layout());
         std::swap(inverted->d.lower, inverted->d.upper); // lower = 5 > upper = -5
@@ -644,8 +644,8 @@ public:
 
     GMixedOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
-        b.addInt32s(2, Genome::Bounds{-10, 10}).init(7);
+        b.add<double>(3, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<std::int32_t>(2, Genome::Bounds{-10, 10}).init(7);
         this->setGenome(b.build());
     }
 
@@ -675,11 +675,11 @@ public:
 
     GAllChannelsOA() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-1., 1.});
-        b.addFloats(2, Genome::Bounds{-1.f, 1.f});
-        b.addInt32s(2, Genome::Bounds{0, 9});
-        b.addBools(2).separateGroups();
-        b.addDouble(Genome::Bounds{-1., 1.}).init(0.).fixed();
+        b.add<double>(2, Genome::Bounds{-1., 1.});
+        b.add<float>(2, Genome::Bounds{-1.f, 1.f});
+        b.add<std::int32_t>(2, Genome::Bounds{0, 9});
+        b.add<bool>(2).separateGroups();
+        b.add<double>(Genome::Bounds{-1., 1.}).init(0.).fixed();
         this->setGenome(b.build());
     }
 
@@ -3161,7 +3161,7 @@ public:
 
     GElongatedBowl2D() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
+        b.add<double>(2, Genome::Unbounded{.init_range = {-1., 1.}}).init(0.);
         this->setGenome(b.build());
     }
 
@@ -3263,10 +3263,10 @@ public:
     explicit GInfiniteEnergy(double sign = 1.) {
         Genome::GGenomeBuilder b;
         if(sign > 0.) {
-            b.addDoubles(1, Genome::Bounds{0.5, 5.}).init(3.);
+            b.add<double>(1, Genome::Bounds{0.5, 5.}).init(3.);
         }
         else {
-            b.addDoubles(1, Genome::Bounds{-5., -0.5}).init(-3.);
+            b.add<double>(1, Genome::Bounds{-5., -0.5}).init(-3.);
         }
         this->setGenome(b.build());
     }
@@ -3924,22 +3924,22 @@ public:
         Genome::GGenomeBuilder b;
         if(genome == GridGenome::MIXED) {
             for(double const start : {0.25, 0.5, 0.75, 1.25}) {
-                b.addDouble(Genome::Bounds{-4., 4.}).init(start);
+                b.add<double>(Genome::Bounds{-4., 4.}).init(start);
             }
             for(float const start : {0.125F, -0.375F}) {
-                b.addFloat(Genome::Bounds{-1.F, 1.F}).init(start);
+                b.add<float>(Genome::Bounds{-1.F, 1.F}).init(start);
             }
             for(std::int32_t const start : {3, -7, 11}) {
-                b.addInt32(Genome::Bounds{-20, 20}).init(start);
+                b.add<std::int32_t>(Genome::Bounds{-20, 20}).init(start);
             }
-            b.addBool().init(true);
-            b.addBool().init(false);
+            b.add<bool>().init(true);
+            b.add<bool>().init(false);
         }
         else {
-            b.addDouble(Genome::Bounds{-4., 4.}).init(2.5).fixed();
-            b.addFloat(Genome::Bounds{-1.F, 1.F}).init(0.F);
-            b.addInt32(Genome::Unbounded<std::int32_t>{.init_range = {2, 4}}).init(3);
-            b.addBool();
+            b.add<double>(Genome::Bounds{-4., 4.}).init(2.5).fixed();
+            b.add<float>(Genome::Bounds{-1.F, 1.F}).init(0.F);
+            b.add<std::int32_t>(Genome::Unbounded<std::int32_t>{.init_range = {2, 4}}).init(3);
+            b.add<bool>();
         }
         this->setGenome(b.build());
     }
@@ -4870,7 +4870,7 @@ public:
 
     GHighDimSphereT() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<double>(N, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
     }
 
@@ -4921,7 +4921,7 @@ public:
 
     GBiObjective() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
+        b.add<double>(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
         this->setNumberOfResults(2); // two evaluation criteria
     }
@@ -4963,7 +4963,7 @@ public:
 
     GOpposedCriteria() {
         Genome::GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
         this->setNumberOfResults(2);
     }

@@ -65,11 +65,11 @@ GTestIndividual3::GTestIndividual3() {
     Genome::GGenomeBuilder bld;
 
     for(std::size_t i_cnt = 0; i_cnt < GTI_DEFAULT_N_ITEMS; i_cnt++) {
-        bld.addDoubles(2, Genome::Bounds{0., 1.});         // a: middle of the circle
-        bld.addDouble(Genome::Bounds{0., 0.3}).init(0.);   // b
-        bld.addDoubles(3, Genome::Bounds{0., 1.});         // c: three angles
-        bld.addDoubles(3, Genome::Bounds{0., 1.});         // d: three colors
-        bld.addDouble(Genome::Bounds{0.3, 0.6}).init(0.3); // e: alpha channel
+        bld.add<double>(2, Genome::Bounds{0., 1.});          // a: middle of the circle
+        bld.add<double>(Genome::Bounds{0., 0.3}).init(0.);   // b
+        bld.add<double>(3, Genome::Bounds{0., 1.});          // c: three angles
+        bld.add<double>(3, Genome::Bounds{0., 1.});          // d: three colors
+        bld.add<double>(Genome::Bounds{0.3, 0.6}).init(0.3); // e: alpha channel
     }
 
     this->setGenome(bld.build());

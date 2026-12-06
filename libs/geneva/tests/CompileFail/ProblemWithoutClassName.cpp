@@ -42,7 +42,7 @@ public:
     using genome_only = void;
     GProblem() {
         GGenomeBuilder b;
-        b.addDouble(Bounds{-1., 1.});
+        b.add<double>(Bounds{-1., 1.});
         this->setGenome(b.build());
     }
 #ifdef GEM_COMPILE_FAIL_CONTROL

@@ -51,7 +51,7 @@ class GProblem : public GGenomeT<GProblem> {
 public:
     GProblem() {
         GGenomeBuilder b;
-        b.addDouble(Bounds{-1., 1.});
+        b.add<double>(Bounds{-1., 1.});
         this->setGenome(b.build());
     }
     static constexpr std::string_view class_name = "Problem";

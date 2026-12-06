@@ -60,7 +60,7 @@ public:
     static constexpr bool genome_only = true; // opt into the generated empty member list
     GMyIndividual() {
         GGenomeBuilder b;
-        b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
+        b.add<double>(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
         this->setGenome(b.build());
     }
     static constexpr std::string_view class_name = "MyIndividual";
@@ -125,7 +125,7 @@ public:
     };
     static GGenomeData buildGenome(const Config& c) {
         GGenomeBuilder b;
-        b.addDoubles(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
+        b.add<double>(c.par_dim, Bounds{c.min, c.max}); // structure only; adaptors on the OA config
         return b.build();
     }
 

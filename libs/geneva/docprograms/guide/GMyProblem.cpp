@@ -46,7 +46,7 @@
  */
 Gem::Geneva::Genome::GGenomeData GMyProblem::buildGenome(const Config &config) {
     Gem::Geneva::Genome::GGenomeBuilder b;
-    b.addDoubles(config.n_parameters, Gem::Geneva::Genome::Bounds{.lower = -10., .upper = 10.})
+    b.add<double>(config.n_parameters, Gem::Geneva::Genome::Bounds{.lower = -10., .upper = 10.})
         .init(1.0);
     return b.build();
 }

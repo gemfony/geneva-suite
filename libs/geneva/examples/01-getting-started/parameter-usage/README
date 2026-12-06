@@ -1,7 +1,7 @@
 This sample program illustrates how the parameters of an optimization problem are
 authored with Geneva's flat genome. Parameters are declared once through the
-GGenomeBuilder fluent API (addDoubles / addFloats / addInt32s / addBools and their
-single-parameter forms, with Genome::Bounds or Genome::Unbounded, as one adaption
+GGenomeBuilder fluent API (add<double>, add<float>, add<std::int32_t> and add<bool>, for
+one or for n parameters, with Genome::Bounds or Genome::Unbounded, as one adaption
 group or one group per parameter); the adaptors (Gauss / bi-Gauss / integer-Gauss /
 flip) are authored on the algorithm's adaption configuration.
 

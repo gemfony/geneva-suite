@@ -77,7 +77,7 @@ public:
 
     GLRSphere() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
 
@@ -102,7 +102,7 @@ public:
 
     GLRThrower() {
         GGenomeBuilder b;
-        b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
+        b.add<double>(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
     }
 

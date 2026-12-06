@@ -73,6 +73,20 @@ ADD_EXECUTABLE(GSpeedupFigure GSpeedupFigure.cpp)
 TARGET_LINK_LIBRARIES(GSpeedupFigure ${DIETRICH_LIBNAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
 INSTALL ( TARGETS GSpeedupFigure DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
 
+# The check of the serial reference (GSpeedupMeasurement.hpp): a reference on one worker is accepted,
+# one whose evaluations ran on two workers is refused.
+IF (GEM_BUILD_TESTS)
+	ADD_EXECUTABLE(GSpeedupMeasurementTests GSpeedupMeasurementTests.cpp)
+	TARGET_LINK_LIBRARIES(GSpeedupMeasurementTests
+		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
+	FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-measurement)
+	ADD_TEST(NAME GSpeedupMeasurementTests COMMAND GSpeedupMeasurementTests
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-measurement)
+	SET_TESTS_PROPERTIES(GSpeedupMeasurementTests PROPERTIES
+		LABELS "geneva;benchmark" TIMEOUT 120 PROCESSORS 2)
+	GEM_TEST_SIZE(GSpeedupMeasurementTests S)
+ENDIF ()
+
 # The tools around this benchmark are checked with short runs (they are not measurements): the
 # figure of prepared tables, whose means must be those of compareSpeedups.py; a run of
 # runWithClients.sh with two websocket clients, and one with the MPI consumer that shares its serial
