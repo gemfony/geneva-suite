@@ -54,10 +54,10 @@ namespace Gem::Geneva::Genome {
  *
  * The values are part of the wire format and are therefore stable.
  *
- * - `evaluate`: server -> worker, evaluate this individual.
- * - `evaluation`: worker -> server, the computed results of an individual whose genome the worker
+ * - `EVALUATE`: server -> worker, evaluate this individual.
+ * - `EVALUATION`: worker -> server, the computed results of an individual whose genome the worker
  *   did not change (a GEvaluationResults).
- * - `evaluated_and_modified`: worker -> server, the whole individual, whose genome the worker
+ * - `EVALUATED_AND_MODIFIED`: worker -> server, the whole individual, whose genome the worker
  *   changed.
  */
 //! [courtier-geneva-commands#1]
@@ -70,7 +70,7 @@ enum class GenevaCommand : std::uint32_t {
 
 /******************************************************************************/
 /**
- * The payload of an `evaluation` message: exactly the two OUTPUTS an evaluation produces.
+ * The payload of an `EVALUATION` message: exactly the two OUTPUTS an evaluation produces.
  *
  * A worker that did not change the genome has nothing to return but these -- the result store and the
  * feasibility level. Everything else about the individual (its parameters, its structural layout, its
@@ -134,13 +134,13 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      * @brief Worker side: chooses the message a processed individual comes back as.
      *
      * An evaluation that left the genome alone -- the overwhelmingly common case -- answers with an
-     * `evaluation`: the two computed outputs, nothing else. A worker that MODIFIED the individual (a
+     * `EVALUATION`: the two computed outputs, nothing else. A worker that MODIFIED the individual (a
      * nested / tiered optimization that found a better point) has to send the whole thing back, and says
-     * so with `evaluated_and_modified`. The choice is a message type, not a flag inside a payload.
+     * so with `EVALUATED_AND_MODIFIED`. The choice is a message type, not a flag inside a payload.
      *
      * @param item The processed individual
      * @param tag Receives the GenevaCommand describing the return
-     * @param payload Receives the computed results, for an `evaluation`
+     * @param payload Receives the computed results, for an `EVALUATION`
      * @return true if the whole individual travels back, false if @p payload replaces it
      */
     static bool buildReturn(
@@ -164,8 +164,8 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      *
      * @param slot The live population element the return belongs to
      * @param tag The GenevaCommand the worker chose
-     * @param payload The computed results, for an `evaluation`
-     * @param item The returned individual, for an `evaluated_and_modified`
+     * @param payload The computed results, for an `EVALUATION`
+     * @param item The returned individual, for an `EVALUATED_AND_MODIFIED`
      */
     static void applyReturn(
         Gem::Geneva::Genome::GGenome &slot,

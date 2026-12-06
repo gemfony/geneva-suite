@@ -113,14 +113,13 @@ public:
 
     struct Config {
         std::size_t par_dim = 5;
-        double min = -10., max = 10., sigma = 0.5;
+        double min = -10., max = 10.;
         static auto keys() {
             using Gem::Common::setting;
             return std::make_tuple(
                 setting("par_dim", &Config::par_dim, "Number of parameters"),
                 setting("min", &Config::min, "Lower bound"),
-                setting("max", &Config::max, "Upper bound"),
-                setting("sigma", &Config::sigma, "Step width")
+                setting("max", &Config::max, "Upper bound")
             );
         }
     };

@@ -58,9 +58,9 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 
 namespace Gem::Common::Concurrency {
@@ -82,7 +82,7 @@ namespace Gem::Common::Concurrency {
  * wait() blocks until the pool has run empty. Workers are started eagerly in the
  * constructor, so nThreads() always reports the live worker count.
  *
- * Note: tasks are type-erased through std::move_only_function, so the submitted
+ * Note: tasks are type-erased through GMoveOnlyFunctionT, so the submitted
  * callable plus its bound arguments only need to be movable, not copyable. The single-owner task
  * type expresses that a queued task is never copied, only moved to the worker that
  * runs it.
@@ -103,13 +103,6 @@ public:
      * process, getNHardwareThreads())
      */
     explicit GThreadPool(unsigned int n_threads);
-    /**
-     * @brief Budgeted initialisation: reserves the requested thread count in the process-wide
-     * GThreadBudget under the given source name (holding the reservation for the pool's life)
-     * and starts the granted number of workers. The plain constructor above stays unbudgeted,
-     * so leaf tests/benchmarks are unaffected.
-     */
-    GThreadPool(std::string_view source, unsigned int n_threads, ThreadElasticity elasticity);
     /** @brief The destructor drains the queue and joins all workers */
     ~GThreadPool();
 
@@ -192,7 +185,7 @@ public:
 
         // Submitters take a SHARED lock; wait()/setNThreads() take it exclusively,
         // so submissions run concurrently except while the pool is being drained.
-        if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+        if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
             // The queue is closed (pool shutting down): surface the failure through
             // the future rather than losing it silently.
             promise_ptr->set_exception(
@@ -230,7 +223,7 @@ public:
                            << GEM_ERROR;
             }
         };
-        if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+        if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
             GEM_LOGGER << "submission after the pool was closed;"
                        << " task dropped." << '\n'
                        << GEM_WARNING;
@@ -292,7 +285,7 @@ public:
                                    << GEM_ERROR;
                     }
                 };
-                if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+                if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
                     latch->count_down(); // refused (the pool is closing): no task will count it
                     ++n_refused;
                 }
@@ -324,7 +317,7 @@ private:
      * submission lock. Returns false if the queue was closed (pool shutting down),
      * having left the counter unchanged.
      */
-    bool enqueue(std::move_only_function<void()> task);
+    bool enqueue(GMoveOnlyFunctionT<void()> task);
 
     /***************************************************************************/
     /**
@@ -344,26 +337,10 @@ private:
     void refuseFromOwnWorker(std::string_view caller) const;
 
     /***************************************************************************/
-    /**
-     * The pool's reservation in the process-wide thread budget (empty for the unbudgeted
-     * constructor). Declared FIRST so it is destroyed LAST -- the reservation must only be
-     * returned to the budget after the workers below have been joined.
-     */
-    GThreadBudget::GReservation budget_reservation_;
-
-    /**
-     * The reservation's source name and elasticity, retained from the budgeted constructor so
-     * setNThreads() can re-reserve at the new worker count. Without them the budget would keep
-     * counting the pool's ORIGINAL size for the rest of its life, and the oversubscription
-     * warning would be computed from a stale total.
-     */
-    std::string budget_source_;
-    ThreadElasticity budget_elasticity_ = ThreadElasticity::FIXED;
-
     // The task queue is held in an optional so setNThreads() can replace it (the
     // queue's close() is terminal). It is unbounded (capacity 0): submission never
     // blocks on fullness. Always engaged after construction.
-    std::optional<GBlockingMPMCQueueT<std::move_only_function<void()>, 0>> task_queue_;
+    std::optional<GBlockingMPMCQueueT<GMoveOnlyFunctionT<void()>, 0>> task_queue_;
 
     GThreadGroup worker_group_; ///< Holds the worker threads (std::jthread)
 

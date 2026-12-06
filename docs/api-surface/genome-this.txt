@@ -175,7 +175,7 @@ Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalB
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalDoubleValues(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalFloatValues(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalInt32Values(this self_type&&) noexcept
-Gem::Geneva::Genome::GGenome: public typedef std::move_only_function<std::vector<double>(const GGenome&)> evaluation_function
+Gem::Geneva::Genome::GGenome: public typedef Gem::Common::GMoveOnlyFunctionT<std::vector<double>(const GGenome&)> evaluation_function
 Gem::Geneva::Genome::GGenome: public virtual boost::json::object toJSON() const
 Gem::Geneva::Genome::GGenome: public virtual double bestCase() const
 Gem::Geneva::Genome::GGenome: public virtual double worstCase() const

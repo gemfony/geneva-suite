@@ -167,7 +167,7 @@ class GMarkerT
         // is not; clone_ is private, so the wider return is not observable.
         > {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -574,7 +574,7 @@ class GDecoratorContainer2DT
         GDecoratorContainer2DT<coordinate_type>,
         GDecoratorContainerT<Dimensions::TWO, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's (empty) localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -770,7 +770,7 @@ class GDecoratorContainer3DT
         GDecoratorContainer3DT<coordinate_type>,
         GDecoratorContainerT<Dimensions::THREE, coordinate_type>> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's (empty) localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 

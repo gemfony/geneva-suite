@@ -63,7 +63,6 @@
 #include "common/GSingletonT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GMPMCQueueT.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GXoshiro256pp.hpp"
@@ -389,9 +388,9 @@ public:
      * the reason and the last producer's error, so that no caller waits for ever.
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the
-     * producer count (nRandomNumberThreads()) and the reservation in the thread budget become k, a
-     * warning names both numbers, and the start counts as done. If not one can be created, the call
-     * throws, and the factory stays as if never started: a later call tries again.
+     * producer count (nRandomNumberThreads()) becomes k, a warning names both numbers, and the
+     * start counts as done. If not one can be created, the call throws, and the factory stays as
+     * if never started: a later call tries again.
      */
     std::unique_ptr<GRandomContainer> getNewRandomContainer();
     /**
@@ -450,11 +449,6 @@ private:
     std::shared_ptr<GProducerStart> startProducers(std::uint16_t n_new);
 
     /**
-     * @brief Makes the producers' reservation in the thread budget fit the producers that run.
-     */
-    void accountProducers(std::uint16_t n_running);
-
-    /**
      * @brief Returns when each producer of a start has finished its start; warns while it waits.
      */
     void awaitStart(GProducerStart &start);
@@ -488,12 +482,6 @@ private:
      * producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.
      */
     std::atomic<std::uint32_t> n_living_producers_{0};
-
-    /**
-     * The producers' reservation in the process-wide thread budget (taken when the producer
-     * threads are lazily started, returned after they are joined in finalize()).
-     */
-    Gem::Common::Concurrency::GThreadBudget::GReservation producer_budget_;
 
     Gem::Common::Concurrency::GThreadGroup
         producer_threads_; ///< A thread group that holds the raw-random-word producer threads

@@ -52,7 +52,7 @@ class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-membe
   : public Gem::Common::
         GReflectiveInterfaceT<GSwarmAlgorithmPersonalityTraits, GPositionPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the base reach localMembers_() for the generated
     // serialize()/load_()/compare_()/name_()/clone_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;

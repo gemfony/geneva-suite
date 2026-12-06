@@ -113,11 +113,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
             auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
             n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
         }
-        orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
-            "meta:orchestration",
-            n_threads,
-            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-        );
+        orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(n_threads);
     }
 
     //! [meta.orchestrationpool]

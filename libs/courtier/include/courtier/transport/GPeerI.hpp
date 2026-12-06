@@ -46,7 +46,8 @@
 #include <boost/asio/any_io_executor.hpp>
 
 // Geneva headers go here
-#include "common/GCommonEnums.hpp"                // Gem::Common::ENUMBASETYPE
+#include "common/GCommonEnums.hpp" // Gem::Common::ENUMBASETYPE
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
 
 /******************************************************************************/
@@ -183,15 +184,15 @@ constexpr auto gem_enum_names(GPeerClose) {
  */
 struct GPeerHandlers {
     /// The connection is usable: messages may be sent.
-    std::move_only_function<void()> on_open;
+    Gem::Common::GMoveOnlyFunctionT<void()> on_open;
     /// One complete message has arrived. The role may take the string.
-    std::move_only_function<void(std::string &&)> on_message;
+    Gem::Common::GMoveOnlyFunctionT<void(std::string &&)> on_message;
     /**
      * The connection is over. Called at most once, and exactly once while the executor runs
      * (rule 5). The second argument is what the other end's close said, if one arrived; NORMAL
      * if none arrived. The third is a description for the log.
      */
-    std::move_only_function<void(GPeerEnd, GPeerClose, std::string_view)> on_closed;
+    Gem::Common::GMoveOnlyFunctionT<void(GPeerEnd, GPeerClose, std::string_view)> on_closed;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -282,7 +283,8 @@ public:
      * @brief What is called for every client: a peer that has not been started, and the
      * client's id in the blob registry
      */
-    using on_peer_type = std::move_only_function<void(std::shared_ptr<GPeerI>, GWirePeerId)>;
+    using on_peer_type =
+        Gem::Common::GMoveOnlyFunctionT<void(std::shared_ptr<GPeerI>, GWirePeerId)>;
 
     /** @brief The default constructor */
     GListenerI() = default;
@@ -368,7 +370,8 @@ public:
      * @brief What is called when an attempt is over: a peer that has not been started and an
      * empty text, or no peer and the reason
      */
-    using done_type = std::move_only_function<void(std::shared_ptr<GPeerI>, std::string_view)>;
+    using done_type =
+        Gem::Common::GMoveOnlyFunctionT<void(std::shared_ptr<GPeerI>, std::string_view)>;
 
     /** @brief The default constructor */
     GConnectorI() = default;

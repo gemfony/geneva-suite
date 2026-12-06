@@ -327,7 +327,7 @@ members a class supplies to a Geneva concept (`class_name`, `genome_only`, `oa_m
 `oa_algorithm_name`), the traits of an archive (`is_saving`, `is_loading`), and the `is_...` traits,
 `..._v` variable templates, the free functions `to_string` and `from_string` and the `default_seed` of a
 random engine. A class that merely resembles a standard or third-party class is named by the rules
-(`GNormalDistributionT`, not `GNormalDistributionT`); the names of a library the collection no longer
+(`GNormalDistributionT`, not `g_normal_distribution`); the names of a library the collection no longer
 uses are no contract (weft: `Nvp`, `makeNvp`, `GAccess`); an old project or company name goes
 (`CommonInterface`). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point
 of a module, an archive hook or an enumeration's name table found by ADL -- carries the prefix

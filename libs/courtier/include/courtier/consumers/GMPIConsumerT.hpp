@@ -189,7 +189,7 @@ private:
         return environment;
     }
 
-    /// The name of this consumer, for the log and the thread budget
+    /// The name of this consumer, for the log
     static constexpr const char *CONSUMER_NAME = "Gem::Courtier::GMPIConsumerT";
 };
 

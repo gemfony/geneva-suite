@@ -56,7 +56,6 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GBackoff.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPoolAsio.hpp"
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCommandContainerT.hpp"
@@ -922,11 +921,9 @@ private:
     /// The PULL, encoded once and shared by every send
     GMessage pull_ = makeMessage(containerToString(frame_type{GFrameKind::PULL}, options_.mode));
 
-    /// Decodes and evaluates; its threads are counted in the thread budget
+    /// Decodes and evaluates
     Gem::Common::Concurrency::GThreadPoolAsio compute_pool_{
-        "client:compute",
-        static_cast<unsigned int>(this->poolThreads_()),
-        Gem::Common::Concurrency::ThreadElasticity::FIXED
+        static_cast<unsigned int>(this->poolThreads_())
     };
     /// Decodes the server's messages one at a time, in order, on the compute pool
     boost::asio::strand<Gem::Common::Concurrency::GThreadPoolAsio::executor_type> decode_strand_{

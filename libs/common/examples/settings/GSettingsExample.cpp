@@ -30,7 +30,7 @@
 /**
  * @file
  * One description per settings struct (common/GSettings.hpp), outside of any optimization: the
- * settings of a small backup job. The struct states each key once, in settings(); its check() refuses
+ * settings of a small backup job. The struct states each key once, in keys(); its check() refuses
  * values that do not fit; the program reads the struct from its file (written with the defaults if
  * it is absent), lets the command line override what the user typed, writes a second file without a
  * program that reads it, and reads keys known only at run time through a GSettingsListT.
