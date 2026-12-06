@@ -247,7 +247,7 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
 /**
  * @brief Access shim invoking a class's (often private) @c serialize member.
  * A serializable class grants access with
- * @c "friend struct Gem::Weft::access;".
+ * @c "friend struct Gem::Weft::GAccess;".
  */
 struct GAccess {
     /** @brief Invokes @c obj.serialize(ar, 0). @param ar The archive. @param obj The object to (de)serialize. */
@@ -272,7 +272,7 @@ struct GAccess {
      * @brief Default-constructs a @p T on the heap through this friend shim,
      * reaching a *private* default constructor (the analogue of Boost's
      * @c access::construct). A concrete pointee kept default-constructible only for
-     * de-serialization grants access with @c "friend struct Gem::Weft::access;";
+     * de-serialization grants access with @c "friend struct Gem::Weft::GAccess;";
      * the non-polymorphic owned-pointer load path calls this when the pointee is
      * not publicly default-constructible. (Hierarchy types instead reconstruct
      * through @c GReflectiveInterfaceAccess::construct via the registry.)
@@ -755,7 +755,7 @@ private:
                 Detail::SerializableClass<derived_type, U>,
                 "GOArchiveT: type is neither a supported primitive/container/pointer nor a "
                 "serializable "
-                "class (needs a serialize member reachable via Weft::access, or a non-intrusive "
+                "class (needs a serialize member reachable via Weft::GAccess, or a non-intrusive "
                 "free "
                 "gem_archive_serialize(archive_type&, T&) in the type's namespace)"
             );
@@ -1113,7 +1113,7 @@ private:
                 Detail::SerializableClass<derived_type, U>,
                 "GIArchiveT: type is neither a supported primitive/container/pointer nor a "
                 "serializable "
-                "class (needs a serialize member reachable via Weft::access, or a non-intrusive "
+                "class (needs a serialize member reachable via Weft::GAccess, or a non-intrusive "
                 "free "
                 "gem_archive_serialize(archive_type&, T&) in the type's namespace)"
             );

@@ -150,8 +150,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the genome has no parameter (e.g. `float` on a genome of doubles) throws, naming the counts of
   the four channels, instead of returning an empty vector that `evaluate()` then indexed.
   *Migration:* code that reads every channel generically asks `countParameters<T>()` first. For a
-  genome of fixed size the checked accessor `parameters<T, N>()` returns a `std::array<T, N>`
-  (`auto const [x, y] = this->parameters<double, 2>();`) and throws if the genome does not have
+  genome of fixed size the checked accessor `parameterValues<T, N>()` returns a `std::array<T, N>`
+  (`auto const [x, y] = this->parameterValues<double, 2>();`) and throws if the genome does not have
   exactly N parameters of type T.
 - **Fitness hook changed: override `std::vector<double> evaluate()`** — a virtual member
   returning the raw fitness values (size 1 for a single-criterion problem, one entry per

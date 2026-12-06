@@ -81,7 +81,7 @@ namespace Gem::Weft {
  * Identity is the codec-agnostic @c GPolymorphicRegistryT (tag <-> factory).
  * Dispatch is @ref Gem::Weft::GArchivePointerDispatchT, a per-hierarchy table mapping a tag
  * to four function-pointer thunks (one per concrete archive type) that each call
- * the concrete type's @c serialize through @c Weft::access. A single
+ * the concrete type's @c serialize through @c Weft::GAccess. A single
  * mechanism -- the registry -- carries identity; this table carries the typed
  * entry points a template @c serialize cannot expose as a virtual. Both are
  * populated together by @ref GEM_REGISTER_ARCHIVABLE.
@@ -152,7 +152,7 @@ public:
      * under wire tag @p tag. Idempotent for a repeated identical registration: the first one
      * stays, as an entry is never changed once in the table (@ref lookup hands out a reference
      * to it, which a concurrent replacement would race).
-     * @tparam derived_type The concrete type (must derive from @p root_type and be reachable via @c Weft::access).
+     * @tparam derived_type The concrete type (must derive from @p root_type and be reachable via @c Weft::GAccess).
      * @param tag The wire tag (the same one used for the identity registry).
      */
     template <typename derived_type>

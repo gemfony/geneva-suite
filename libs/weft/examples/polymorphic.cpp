@@ -36,7 +36,7 @@
  *
  *   - the root exposes @c gemfony_common_root_t (deducing the hierarchy) and is
  *     polymorphic (a virtual), so the dynamic type is recoverable;
- *   - each concrete type has a @c serialize reachable through @c Gem::Weft::access;
+ *   - each concrete type has a @c serialize reachable through @c Gem::Weft::GAccess;
  *   - one @c GEM_REGISTER_ARCHIVABLE(Type) at namespace scope wires the type into
  *     both the content-addressed identity registry (tag <-> factory) and the codec
  *     dispatch table.

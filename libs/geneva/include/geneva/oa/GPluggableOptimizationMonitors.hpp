@@ -82,7 +82,7 @@ namespace Gem::Geneva {
 class GStandardMonitor // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's
     // (empty) localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
@@ -236,7 +236,7 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
         GCollectiveMonitor,
         Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_() for the
     // generated serialize()/load_()/compare_()/name_()/clone_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
@@ -387,7 +387,7 @@ class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions
         GProgressPlotMonitorT<fp_type>,
         Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
-    // Gem::Weft::access default-constructs this concrete type on load;
+    // Gem::Weft::GAccess default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach localMembers_().
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // The test-access point: the unit tests check which landscape sink an assigned plotter draws on
