@@ -41,6 +41,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -60,6 +61,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaOptimizationMonitor.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GMonitorStream.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
@@ -327,6 +329,114 @@ TEST_CASE(
     CHECK(content.contains("Number of parameter adaptions"));
     CHECK(content.contains("TH2D"));   // the 2-d histogram
     CHECK(content.contains("TGraph")); // the fitness curve
+}
+
+/******************************************************************************/
+
+TEST_CASE("The settings of the plot monitors read back as they were set", "[monitor][plot]") {
+    using Gem::Geneva::GProgressPlotMonitorT;
+    using canvas_type = std::tuple<std::uint32_t, std::uint32_t>;
+
+    SECTION(
+        "the progress monitor: the constructor's two flags, the canvas, the label, the profile"
+    ) {
+        const GProgressPlotMonitorT<double> flagged(true, false);
+        CHECK(flagged.monitorBestOnly());
+        CHECK_FALSE(flagged.monitorValidOnly());
+        CHECK(flagged.canvasDimensions() == canvas_type(1024, 768));
+
+        GProgressPlotMonitorT<double> monitor;
+        CHECK_FALSE(monitor.addPrintCommand());
+        monitor.setAddPrintCommand(true);
+        CHECK(monitor.addPrintCommand());
+        monitor.setCanvasDimensions(640, 480);
+        CHECK(monitor.canvasDimensions() == canvas_type(640, 480));
+        monitor.setCanvasLabel("a label");
+        CHECK(monitor.canvasLabel() == "a label");
+        monitor.setMonitorBestOnly(true);
+        CHECK(monitor.monitorBestOnly());
+        monitor.setMonitorValidOnly(true);
+        CHECK(monitor.monitorValidOnly());
+        monitor.setObserveBoundaries(true);
+        CHECK(monitor.observeBoundaries());
+        CHECK_FALSE(monitor.parameterProfileCreationRequested());
+        monitor.setProfileSpec("d(0, -10, 10, 100)");
+        CHECK(monitor.parameterProfileCreationRequested());
+    }
+
+    SECTION("the monitor of the numbers of adaptions") {
+        Gem::Geneva::GNAdaptionsMonitor monitor;
+        monitor.setAddPrintCommand(true);
+        CHECK(monitor.addPrintCommand());
+        monitor.setMonitorBestOnly(true);
+        CHECK(monitor.monitorBestOnly());
+        monitor.setCanvasDimensions(300, 200);
+        CHECK(monitor.canvasDimensions() == canvas_type(300, 200));
+    }
+
+    SECTION("the monitor of an adaptor's property") {
+        Gem::Geneva::GAdaptorPropertyMonitorT<double> monitor("GDoubleGaussAdaptor", "sigma");
+        CHECK(monitor.adaptorName() == "GDoubleGaussAdaptor");
+        CHECK(monitor.propertyName() == "sigma");
+        monitor.setAdaptorName("GDoubleBiGaussAdaptor");
+        monitor.setPropertyName("sigma1");
+        CHECK(monitor.adaptorName() == "GDoubleBiGaussAdaptor");
+        CHECK(monitor.propertyName() == "sigma1");
+        monitor.setAddPrintCommand(true);
+        CHECK(monitor.addPrintCommand());
+        monitor.setMonitorBestOnly(true);
+        CHECK(monitor.monitorBestOnly());
+        monitor.setCanvasDimensions(500, 400);
+        CHECK(monitor.canvasDimensions() == canvas_type(500, 400));
+    }
+
+    SECTION("the monitor of the processing times") {
+        Gem::Geneva::GProcessingTimesMonitor monitor;
+        CHECK(monitor.streamName() == "processing_times");
+        monitor.setStreamName("times");
+        CHECK(monitor.streamName() == "times");
+        monitor.setCanvasDimensions(800, 600);
+        CHECK(monitor.canvasDimensions() == canvas_type(800, 600));
+    }
+
+    SECTION("the monitor of all solutions") {
+        Gem::Geneva::GAllSolutionsMonitor monitor;
+        monitor.setUseRawFitness(true);
+        CHECK(monitor.usesRawFitness());
+        monitor.setShowValidity(true);
+        CHECK(monitor.showValidity());
+        monitor.setRecordInitial(true);
+        CHECK(monitor.recordsInitial());
+        monitor.setStreamName("all");
+        CHECK(monitor.streamName() == "all");
+    }
+
+    SECTION("the monitors of the fitness and of the meta-optimization") {
+        Gem::Geneva::GFitnessMonitor fitness;
+        fitness.setStreamName("fitness");
+        CHECK(fitness.streamName() == "fitness");
+        fitness.setNMonitorIndividuals(4);
+        CHECK(fitness.nMonitorIndividuals() == 4);
+
+        Gem::Geneva::GMetaOptimizationMonitor meta;
+        meta.setStreamName("meta");
+        CHECK(meta.streamName() == "meta");
+        meta.setNBest(5);
+        CHECK(meta.nBest() == 5);
+    }
+}
+
+TEST_CASE("A collective monitor holds and moves and resets its monitors", "[monitor]") {
+    Gem::Geneva::GCollectiveMonitor collective;
+    CHECK_FALSE(collective.hasMonitors());
+    collective.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    CHECK(collective.hasMonitors());
+
+    // A moved collective takes the monitors along
+    Gem::Geneva::GCollectiveMonitor moved(std::move(collective));
+    CHECK(moved.hasMonitors());
+    moved.resetMonitors();
+    CHECK_FALSE(moved.hasMonitors());
 }
 
 /******************************************************************************/

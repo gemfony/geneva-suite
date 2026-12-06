@@ -55,6 +55,7 @@
 #include <boost/system/error_code.hpp>
 
 // Geneva headers go here
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
@@ -178,7 +179,7 @@ public:
      * close's word as one byte). A hook may sever() the connection: what it was shown is then not
      * delivered. Before start(). @param hook What runs
      */
-    void setTransmitHook(std::move_only_function<void(std::string_view)> hook) {
+    void setTransmitHook(Gem::Common::GMoveOnlyFunctionT<void(std::string_view)> hook) {
         transmit_hook_ = std::move(hook);
     }
 
@@ -526,7 +527,8 @@ private:
     };
     std::shared_ptr<Link> link_; ///< Shared with the other end (set once, before any start())
     std::size_t side_ = 0;       ///< This end's place in the link
-    std::move_only_function<void(std::string_view)> transmit_hook_; ///< See setTransmitHook()
+    Gem::Common::GMoveOnlyFunctionT<void(std::string_view)>
+        transmit_hook_; ///< See setTransmitHook()
 
     Gem::Courtier::Consumers::GPeerHandlers handlers_; ///< On the strand; dropped at the end
     State state_ = State::NEW;                         ///< On the strand
@@ -692,7 +694,7 @@ public:
      * @brief Runs @p hold on the accept thread, where the calls of on_peer run: a call posted
      * while it runs waits for it. After start(). @param hold What occupies the thread
      */
-    void holdAcceptThread(std::move_only_function<void()> hold) {
+    void holdAcceptThread(Gem::Common::GMoveOnlyFunctionT<void()> hold) {
         boost::asio::post(accept_context_, std::move(hold));
     }
 

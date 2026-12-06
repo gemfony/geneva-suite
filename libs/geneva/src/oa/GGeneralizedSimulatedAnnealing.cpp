@@ -66,16 +66,17 @@ using Gem::Geneva::ActivityMode;
 void GGeneralizedSimulatedAnnealingSettings::check() const {
     using Gem::Common::checkThat;
     GOptimizationAlgorithmSettings::check();
-    checkThat(n_chains > 0, "Got invalid number of chains (0).");
+    checkThat(n_chains > 0, "n_chains is ", n_chains, "; it must be at least 1");
     // The Tsallis visiting form is defined for 1 < q_v < 3
-    checkThat(qv > 1. && qv < 3., "q_v must be in ]1,3[, got ", qv);
+    checkThat(qv > 1. && qv < 3., "qv is ", qv, "; it must lie in ]1, 3[");
     // q_a == 1 is the classical exponential limit, intentionally excluded here
-    checkThat(qa != 1., "q_a must not be exactly 1 (the classical exponential limit).");
-    checkThat(t0 >= 0., "t0 must be >= 0 (0 means derive from parameter ranges), got ", t0);
+    checkThat(qa != 1., "qa is 1; it must not be 1 (the classical exponential limit)");
+    checkThat(t0 >= 0., "t0 is ", t0, "; it must be >= 0 (0 derives it from the parameter ranges)");
     checkThat(
         cooling_timescale >= 1.,
-        "The cooling timescale must be >= 1 (1: the strict Tsallis schedule), got ",
-        cooling_timescale
+        "cooling_timescale is ",
+        cooling_timescale,
+        "; it must be >= 1 (1: the strict Tsallis schedule)"
     );
 }
 

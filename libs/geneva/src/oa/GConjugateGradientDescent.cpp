@@ -92,22 +92,27 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_COUNT =
  */
 void GConjugateGradientDescentSettings::check() const {
     GOptimizationAlgorithmSettings::check();
-    checkThat(n_starting_points > 0, "Got invalid number of starting points.");
+    checkThat(
+        n_starting_points > 0,
+        "n_starting_points is ",
+        n_starting_points,
+        "; it must be at least 1"
+    );
     // Both are specified in per mill of the allowed or preferred value range
     checkThat(
         finite_step > 0. && finite_step <= 1000.,
-        "Invalid value of finite_step: ",
+        "finite_step is ",
         finite_step,
-        ". Must be in the range ]0.:1000.]"
+        "; it must lie in ]0, 1000]"
     );
     checkThat(
         step_size > 0. && step_size <= 1000.,
-        "Invalid value of step_size: ",
+        "step_size is ",
         step_size,
-        ". Must be in the range ]0.:1000.]"
+        "; it must lie in ]0, 1000]"
     );
-    checkThat(lbfgs_memory > 0, "The L-BFGS history size lbfgs_memory must be > 0");
-    checkThat(error_definition > 0., "UP must be positive, got ", error_definition);
+    checkThat(lbfgs_memory > 0, "lbfgs_memory is ", lbfgs_memory, "; it must be at least 1");
+    checkThat(error_definition > 0., "error_definition is ", error_definition, "; it must be > 0");
 }
 
 /******************************************************************************/

@@ -92,37 +92,40 @@ void GOptimizationAlgorithmSettings::check() const {
     // A maximum of 0 means: no limit
     checkThat(
         max_iterations == 0 || max_iterations > min_iterations,
-        "The maximum number of iterations ",
+        "max_iterations is ",
         max_iterations,
-        " is <= the minimum number ",
-        min_iterations
+        "; it must be 0 (no limit) or above min_iterations (",
+        min_iterations,
+        ")"
     );
     checkThat(
         max_duration.value.count() == 0 || max_duration >= min_duration,
-        "The maximum duration ",
+        "max_duration is ",
         max_duration,
-        " is smaller than the minimum duration ",
-        min_duration
+        "; it must be 0 (no limit) or at least min_duration (",
+        min_duration,
+        ")"
     );
     checkThat(
         not checkpoint_base_name.empty(),
-        "Invalid checkpoint/base_name: \"",
+        "checkpoint.base_name is \"",
         checkpoint_base_name,
-        "\""
+        "\"; it must not be empty"
     );
     checkThat(
         not checkpoint_directory.empty(),
-        "Invalid checkpoint/directory: \"",
+        "checkpoint.directory is \"",
         checkpoint_directory.string(),
-        "\""
+        "\"; it must not be empty"
     );
     // A missing directory is created when the first checkpoint is written; an existing path must
     // be a directory
     const std::filesystem::path &dir = checkpoint_directory;
     checkThat(
         not std::filesystem::exists(dir) || std::filesystem::is_directory(dir),
+        "checkpoint.directory is \"",
         dir.string(),
-        " exists but is no directory"
+        "\"; it must be a directory, but the path exists and is none"
     );
 }
 
@@ -230,6 +233,13 @@ void readCheckpointFile(
     Gem::Common::SerializationMode ser_mode,
     GCheckpointRead &cp
 ) {
+    if(not std::filesystem::exists(cp_file)) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Cannot load the checkpoint file " << cp_file << '\n'
+            << "It does not exist: name an existing checkpoint file." << '\n'
+        );
+    }
     std::string const data = Gem::Common::loadTextDataFromFile(cp_file);
     if(data.empty()) {
         throw Gem::Common::GException(

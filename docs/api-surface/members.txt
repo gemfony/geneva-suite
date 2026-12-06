@@ -26,7 +26,7 @@ Gem::Common::GSettingT: public value_type struct_type::* member() const
 Gem::Courtier::GLauncherT: public GLauncherT& addModulePath(std::filesystem::path)
 Gem::Courtier::GLauncherT: public GLauncherT& registerItemProcessor(GItemProcessorT<processable_type>)
 Gem::Courtier::GLauncherT: public GLauncherT& setClientMode(bool)
-Gem::Courtier::GLauncherT: public GLauncherT& setConsumer(std::move_only_function<consumer_ptr()>)
+Gem::Courtier::GLauncherT: public GLauncherT& setConsumer(Gem::Common::GMoveOnlyFunctionT<consumer_ptr()>)
 Gem::Courtier::GLauncherT: public GLauncherT& setConsumerModules(GConsumerModules)
 Gem::Courtier::GLauncherT: public GLauncherT& setMaxClientTime(std::chrono::duration<double>)
 Gem::Courtier::GLauncherT: public GLauncherT(int, char**, std::filesystem::path = LAUNCHER_CONFIG_FILE)
@@ -354,7 +354,7 @@ Gem::Geneva::GOptimizationDescription: public bool gpuRandomNumbers() const
 Gem::Geneva::GOptimizationDescription: public bool recordBestFitness() const
 Gem::Geneva::GOptimizationDescription: public const std::optional<std::filesystem::path>& checkpointFile() const
 Gem::Geneva::GOptimizationDescription: public std::string algorithmsSource() const
-Gem::Geneva::GOptimizationDescription: public std::uint16_t nProducerThreads() const
+Gem::Geneva::GOptimizationDescription: public std::uint16_t nRandomNumberThreads() const
 Gem::Geneva::GOptimizationDescription: public std::vector<GAlgorithmEntry> algorithms() const
 Gem::Geneva::GOptimizationDescription: public virtual std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override
 Gem::Geneva::GOptimizationDescription: public virtual std::vector<Gem::Common::GContributionHandler> moduleHandlers() override
@@ -1393,6 +1393,6 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t adaption_threshold = DEFAULT_ADAPTION_THRESHOLD
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()") const
 Gem::Geneva::OptimizationSteps: public variable GOptimizationCall optimize
+Gem::Geneva::OptimizationSteps: public variable Gem::Common::GMoveOnlyFunctionT<std::optional<int>(Gem::Courtier::ProcessRole)> prepare
+Gem::Geneva::OptimizationSteps: public variable Gem::Common::GMoveOnlyFunctionT<void(Gem::Common::GParserBuilder&)> user_options
 Gem::Geneva::OptimizationSteps: public variable std::filesystem::path config_file = GOPTIMIZER_CONFIG_FILE
-Gem::Geneva::OptimizationSteps: public variable std::move_only_function<std::optional<int>(Gem::Courtier::ProcessRole)> prepare
-Gem::Geneva::OptimizationSteps: public variable std::move_only_function<void(Gem::Common::GParserBuilder&)> user_options

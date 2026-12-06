@@ -39,6 +39,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <cstdlib>
@@ -191,4 +192,62 @@ TEST_CASE("The header of the trained network compiles as C++17", "[individuals][
     INFO(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
     CHECK(status == 0);
     std::filesystem::remove_all(dir);
+}
+
+/******************************************************************************/
+// What a user gets for a network that cannot be built or trained: the message names what is wrong
+// with the architecture, the training data or the transfer function.
+TEST_CASE(
+    "A network architecture that does not fit is refused with its reason",
+    "[individuals][nn]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createHyperCubeNetworkData({3}, 10, 1.),
+        ContainsSubstring("createHyperCubeNetworkData(): Error!") &&
+            ContainsSubstring("Got invalid number of layers: 1")
+    );
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createHyperCubeNetworkData({2, 3, 2}, 10, 1.),
+        ContainsSubstring("The output layer must have exactly one node for this training data.") &&
+            ContainsSubstring("Got 2 instead.")
+    );
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createSinNetworkData({3, 3, 1}, 10),
+        ContainsSubstring("The input layer must have exactly 2 node(s) for this example.") &&
+            ContainsSubstring("Got 3 instead.")
+    );
+    CHECK_THROWS_WITH(
+        GNeuralNetworkIndividual::createHyperCubeNetworkData({2, 0, 1}, 10, 1.),
+        ContainsSubstring("Layer 1 has invalid size 0")
+    );
+}
+
+TEST_CASE(
+    "Training data that cannot be read are refused with the way to regenerate them",
+    "[individuals][nn]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const auto file =
+        Gem::Common::Testing::processScratchPath("geneva-nn-no-such-training-data.dat");
+    std::filesystem::remove(file);
+    Individuals::GNetworkData data(0);
+    CHECK_THROWS_WITH(
+        data.loadFromDisk(file.string()),
+        ContainsSubstring("Failed to read the training-data file") &&
+            ContainsSubstring(file.string()) &&
+            ContainsSubstring(
+                "The file is missing, stale or was written by an incompatible version."
+            ) &&
+            ContainsSubstring("GNeuralNetwork --training_data_file")
+    );
+}
+
+TEST_CASE("A transfer function that is none of the functions is refused", "[individuals][nn]") {
+    GNeuralNetworkIndividual ind = makeIndividual();
+    ind.setTransferFunction(static_cast<Individuals::TransferFunction>(99));
+    CHECK_THROWS_WITH(
+        ind.outputPlot(),
+        Catch::Matchers::ContainsSubstring("Got invalid transfer function")
+    );
 }

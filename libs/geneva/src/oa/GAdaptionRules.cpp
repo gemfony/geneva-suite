@@ -270,7 +270,13 @@ GAdaptionRules::GAdaptionRules(std::filesystem::path file)
     if(not std::filesystem::is_regular_file(file_)) {
         refuse(file_, "does not exist or is not a file");
     }
-    const boost::json::value root = Gem::Common::parseJsonFile(file_);
+    boost::json::value root;
+    try {
+        root = Gem::Common::parseJsonFile(file_);
+    }
+    catch(const std::exception &e) {
+        refuse(file_, std::string("is not valid JSON: ") + e.what());
+    }
     if(not root.is_object()) {
         refuse(file_, "holds no JSON object at its root");
     }

@@ -326,6 +326,75 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
     }
 }
 
+TEST_CASE("A duration that is no time limit is refused with its rule", "[common][settings]") {
+    const std::string rule = "0 or a positive number of ms up to ";
+    SECTION("in a file: a count that is negative or too large, text, a quoted number") {
+        const auto path = scratchPath("lease-wrong.json");
+        writeText(path, R"({ "lease_ms": { "value": -5 } })");
+        CHECK_THROWS_WITH(
+            readSettings<Sample>(path),
+            ContainsSubstring("The value -5 of \"lease_ms\" is not a time limit: it must be") &&
+                ContainsSubstring(rule)
+        );
+        writeText(path, R"({ "lease_ms": { "value": 9223372036854775807 } })");
+        CHECK_THROWS_WITH(
+            readSettings<Sample>(path),
+            ContainsSubstring("of \"lease_ms\" is not a time limit")
+        );
+        writeText(path, R"({ "lease_ms": { "value": "fast" } })");
+        CHECK_THROWS_WITH(
+            readSettings<Sample>(path),
+            ContainsSubstring(
+                "The configuration entry \"lease_ms\" has the value \"fast\", which is not " + rule
+            ) && ContainsSubstring(": a number is written without quotes")
+        );
+        writeText(path, R"({ "lease_ms": { "value": 1.5 } })");
+        CHECK_THROWS_WITH(
+            readSettings<Sample>(path),
+            ContainsSubstring("has the value 1.5E0, which is not " + rule)
+        );
+    }
+    SECTION("on the command line") {
+        CHECK_THROWS_WITH(
+            parsedSample({"--lease_ms", "-1"}),
+            ContainsSubstring("'--lease_ms' is not a time limit: it must be " + rule)
+        );
+        CHECK_THROWS_WITH(
+            parsedSample({"--lease_ms", "soon"}),
+            ContainsSubstring("the argument ('soon') for option '--lease_ms' is not a time limit")
+        );
+    }
+}
+
+TEST_CASE("An option that takes a number refuses a text", "[common][settings]") {
+    CHECK_THROWS_WITH(
+        parsedSample({"--factor", "much"}),
+        ContainsSubstring("the argument ('much') for option '--factor' is invalid")
+    );
+    CHECK_THROWS_WITH(
+        parsedSample({"--count"}),
+        ContainsSubstring("the required argument for option '--count' is missing")
+    );
+    CHECK_THROWS_WITH(
+        parsedSample({"--count", "1", "--count", "2"}),
+        ContainsSubstring("option '--count' cannot be specified more than once")
+    );
+    CHECK_THROWS_WITH(parsedSample({"--nonsense"}), ContainsSubstring("unrecognised option"));
+}
+
+TEST_CASE(
+    "A setting reports whether it is hidden and its own command-line default",
+    "[common][settings]"
+) {
+    const auto plain = setting("port", &Sample::port, "A port");
+    CHECK_FALSE(plain.isHidden());
+    CHECK_FALSE(plain.commandLineDefault().has_value());
+    const auto hidden = setting("port", &Sample::port, "A port").hidden().commandLineDefault(10000);
+    CHECK(hidden.isHidden());
+    REQUIRE(hidden.commandLineDefault().has_value());
+    CHECK(hidden.commandLineDefault().value() == 10000);
+}
+
 TEST_CASE("A std::optional member is written only when its option is given", "[common][settings]") {
     const auto parse = [](std::vector<std::string> args) {
         GParserBuilder gpb;

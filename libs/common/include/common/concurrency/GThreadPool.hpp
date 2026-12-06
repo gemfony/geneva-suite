@@ -58,6 +58,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
+#include "common/GMoveOnlyFunctionT.hpp"
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
@@ -81,7 +82,7 @@ namespace Gem::Common::Concurrency {
  * wait() blocks until the pool has run empty. Workers are started eagerly in the
  * constructor, so nThreads() always reports the live worker count.
  *
- * Note: tasks are type-erased through std::move_only_function, so the submitted
+ * Note: tasks are type-erased through GMoveOnlyFunctionT, so the submitted
  * callable plus its bound arguments only need to be movable, not copyable. The single-owner task
  * type expresses that a queued task is never copied, only moved to the worker that
  * runs it.
@@ -184,7 +185,7 @@ public:
 
         // Submitters take a SHARED lock; wait()/setNThreads() take it exclusively,
         // so submissions run concurrently except while the pool is being drained.
-        if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+        if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
             // The queue is closed (pool shutting down): surface the failure through
             // the future rather than losing it silently.
             promise_ptr->set_exception(
@@ -222,7 +223,7 @@ public:
                            << GEM_ERROR;
             }
         };
-        if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+        if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
             GEM_LOGGER << "submission after the pool was closed;"
                        << " task dropped." << '\n'
                        << GEM_WARNING;
@@ -284,7 +285,7 @@ public:
                                    << GEM_ERROR;
                     }
                 };
-                if(not enqueue(std::move_only_function<void()>(std::move(task)))) {
+                if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
                     latch->count_down(); // refused (the pool is closing): no task will count it
                     ++n_refused;
                 }
@@ -316,7 +317,7 @@ private:
      * submission lock. Returns false if the queue was closed (pool shutting down),
      * having left the counter unchanged.
      */
-    bool enqueue(std::move_only_function<void()> task);
+    bool enqueue(GMoveOnlyFunctionT<void()> task);
 
     /***************************************************************************/
     /**
@@ -339,7 +340,7 @@ private:
     // The task queue is held in an optional so setNThreads() can replace it (the
     // queue's close() is terminal). It is unbounded (capacity 0): submission never
     // blocks on fullness. Always engaged after construction.
-    std::optional<GBlockingMPMCQueueT<std::move_only_function<void()>, 0>> task_queue_;
+    std::optional<GBlockingMPMCQueueT<GMoveOnlyFunctionT<void()>, 0>> task_queue_;
 
     GThreadGroup worker_group_; ///< Holds the worker threads (std::jthread)
 

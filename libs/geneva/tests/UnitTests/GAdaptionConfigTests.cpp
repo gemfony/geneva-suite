@@ -195,6 +195,36 @@ TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]"
 
 /******************************************************************************/
 TEST_CASE(
+    "GAdaptionConfig: a handle spans its groups and a label handle sets the mode of all its types "
+    "and a configuration is assigned as a whole",
+    "[flat][adaptcfg]"
+) {
+    GAdaptCfgIndividual const ind;
+    auto cfg = authoredConfig(ind);
+
+    CHECK(cfg.groupDouble(0).size() == 1);
+    CHECK(cfg.groupInt32(0).size() == 1);
+    CHECK(cfg.groupBool(0).size() == 1);
+
+    CHECK(cfg.doubleGroups()[0].active);
+    CHECK(cfg.doubleGroups()[1].active);
+    cfg.forLabel("position").adaptionMode(AdaptionMode::NEVER);
+    CHECK_FALSE(cfg.doubleGroups()[0].active);
+    CHECK_FALSE(cfg.doubleGroups()[1].active);
+    CHECK(cfg.doubleGroups()[2].active); // the unlabelled group is untouched
+
+    // Assigned by copy and by move: the target is equal to the source
+    OA::GAdaptionConfig copied(ind);
+    copied = cfg;
+    CHECK(copied == cfg);
+    OA::GAdaptionConfig moved(ind);
+    const OA::GAdaptionConfig before_move = cfg;
+    moved = std::move(cfg);
+    CHECK(moved == before_move);
+}
+
+/******************************************************************************/
+TEST_CASE(
     "GAdaptionConfig: checkConsistency accepts the authoring genome and rejects a different one",
     "[flat][adaptcfg]"
 ) {
@@ -624,6 +654,62 @@ TEST_CASE(
             label_rules.resolve(ind),
             ContainsSubstring("is wrong under \"labels/flags\"") and
                 ContainsSubstring("the unknown key \"max_sigma\"")
+        );
+    }
+
+    SECTION("a file that is no JSON is reported as an adaption file") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("broken.json", "{ \"defaults\": ")),
+            ContainsSubstring("The adaption file ") and ContainsSubstring("is not valid JSON: ")
+        );
+    }
+
+    SECTION("a part that is no object") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("defaults-array.json", R"({ "defaults": [] })")),
+            ContainsSubstring("holds no JSON object under \"defaults\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile("labels-number.json", R"({ "labels": 1 })")),
+            ContainsSubstring("holds no JSON object under \"labels\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(
+                adaptionFile("label-entry.json", R"({ "labels": { "position": 1 } })")
+            ),
+            ContainsSubstring("holds no JSON object under \"labels/position\"")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(
+                adaptionFile("type-entry.json", R"({ "defaults": { "double": "gauss" } })")
+            ),
+            ContainsSubstring("holds no JSON object under \"defaults/double\"")
+        );
+    }
+
+    SECTION("an adaptor that is no name") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "adaptor-array.json",
+                R"({ "defaults": { "double": { "adaptor": { "value": [1, 2] } } } })"
+            )),
+            ContainsSubstring("is wrong under \"defaults/double\"")
+        );
+    }
+
+    SECTION("a limit of the wrong type") {
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(adaptionFile(
+                "limit.json",
+                R"({ "max_unsuccessful_adaptions": { "value": "many" } })"
+            )),
+            ContainsSubstring("The adaption file ") and ContainsSubstring(" is wrong: ")
+        );
+        CHECK_THROWS_WITH(
+            OA::GAdaptionRules(
+                adaptionFile("retries.json", R"({ "max_retries_until_valid": { "value": -1 } })")
+            ),
+            ContainsSubstring(" is wrong: ")
         );
     }
 

@@ -985,7 +985,7 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
 
     default: {
         throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "Got invalid tranfer function " << t_f_ << '\n'
+            Gem::Common::GErrorStreamer() << "Got invalid transfer function " << t_f_ << '\n'
         );
     } break;
     }

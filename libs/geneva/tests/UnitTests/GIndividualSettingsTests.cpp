@@ -50,6 +50,7 @@
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
 using Catch::Matchers::ContainsSubstring;
@@ -120,7 +121,7 @@ TEST_CASE(
                                 "throw_probability": { "value": 1.5 } } })";
     CHECK_THROWS_WITH(
         Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(path),
-        ContainsSubstring("throw_probability") && ContainsSubstring("1.5")
+        ContainsSubstring("The throw_probability of GDelayIndividual is 1.5; it must lie in [0, 1]")
     );
     // The pair keeps its group key in the file
     std::filesystem::remove(path);
@@ -162,4 +163,54 @@ TEST_CASE(
     );
     const auto doc = Gem::Common::parseJsonFile(third);
     CHECK(doc.at("par_dim").at("default").to_number<std::size_t>() == def_dim);
+}
+
+TEST_CASE(
+    "GFunctionIndividual refuses a setting that does not fit its function",
+    "[geneva][settings]"
+) {
+    using Individuals::GFunctionIndividual;
+    const auto config_file = scratchPath("function-individual-refusals.json");
+
+    // A function of at least two dimensions, given fewer
+    for(const auto function :
+        {Individuals::SolverFunction::ROSENBROCK, Individuals::SolverFunction::ACKLEY}) {
+        GFunctionIndividual::Config config;
+        config.par_dim = 1;
+        config.demo_function = function;
+        CHECK_THROWS_WITH(
+            GFunctionIndividual::buildConfigured(config, config_file),
+            ContainsSubstring("function " + Gem::Common::enumName(function)) &&
+                ContainsSubstring("requires at least 2 dimensions, but the genome has only 1")
+        );
+    }
+
+    // A parameter type that is none of the types (a value set in code: the file names a type)
+    GFunctionIndividual::Config config;
+    config.p_t = static_cast<Individuals::ParameterType>(99);
+    CHECK_THROWS_WITH(
+        GFunctionIndividual::buildGenome(config),
+        ContainsSubstring("Found invalid parameter_type: ")
+    );
+}
+
+TEST_CASE(
+    "The benchmark individual of the Pareto fronts refuses what its problem does not take",
+    "[geneva][settings]"
+) {
+    using Individuals::GParetoBenchmarkIndividual;
+    using Individuals::ParetoBenchmark;
+    CHECK_THROWS_WITH(
+        GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 4, 3),
+        ContainsSubstring("the problem ZDT1 does not take 3 criteria")
+    );
+    CHECK_THROWS_WITH(
+        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 1, 3),
+        ContainsSubstring("the problem DTLZ2 takes at least ") &&
+            ContainsSubstring(" parameters, not 1")
+    );
+    CHECK_THROWS_WITH(
+        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 5, 1),
+        ContainsSubstring("the problem DTLZ2 does not take 1 criteria")
+    );
 }
