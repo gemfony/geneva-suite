@@ -324,11 +324,11 @@ inline constexpr auto ascendingNaNLast = [](double x, double y) static {
 /**
  * @brief Named convenience constants for the boundary-openness and warning flags of checkValueRange().
  */
-constexpr bool GFPLOWERCLOSED = false;
-constexpr bool GFPLOWEROPEN = true;
-constexpr bool GFPUPPERCLOSED = false;
-constexpr bool GFPUPPEROPEN = true;
-constexpr bool GFNOWARNING = false;
+inline constexpr bool FP_LOWER_CLOSED = false;
+inline constexpr bool FP_LOWER_OPEN = true;
+inline constexpr bool FP_UPPER_CLOSED = false;
+inline constexpr bool FP_UPPER_OPEN = true;
+inline constexpr bool FP_NO_WARNING = false;
 
 /**
  * @brief Checks that a value is contained in a given range, warning or throwing otherwise.

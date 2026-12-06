@@ -50,7 +50,7 @@ using namespace Gem::Geneva;
 // runs: a choice of consumer made in code.
 int main(int argc, char **argv) {
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
 
     // Every evaluation starts the external evaluator program as a process of its own: on the local
     // thread pool at most four of them run at once. A choice made here loses against the command

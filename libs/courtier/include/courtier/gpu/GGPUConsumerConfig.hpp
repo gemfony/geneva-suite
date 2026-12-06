@@ -54,7 +54,7 @@ struct GGPUConsumerConfig {
     std::string kernel_path;               ///< path to the kernel source / prebuilt module
     std::string kernel_entry = "evaluate"; ///< kernel entry-point name
     int device_id = 0;                     ///< which device
-    unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX; ///< launch block size (x)
+    unsigned int block_x = Gem::Courtier::GPU_CONSUMER_BLOCK_X; ///< launch block size (x)
 
     /**
      * @brief The keys of the configuration file, read with Gem::Common::readSettings() (which

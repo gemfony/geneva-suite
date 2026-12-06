@@ -141,7 +141,7 @@ int optimize(GOptimizer &go) {
     // any necessary initial work.
     auto const gmoi_ptr = std::make_shared<
         Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual>>(
-        Individuals::GMETAOPTIMIZERINDIVIDUALCONFIGFILE
+        Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
     );
 
     // Record the knobs and the result of the best candidates of every meta-iteration
@@ -162,7 +162,7 @@ int optimize(GOptimizer &go) {
     if(Gem::Common::GParserBuilder::updateInPlace()) {
         (void)gfi_ptr->get();
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(
-            Individuals::GMETAOPT_DEF_SUBEACONFIG
+            Individuals::GMETAOPT_DEFAULT_SUB_EA_CONFIG
         )
             .get<OA::GOptimizationAlgorithmBase>();
     }

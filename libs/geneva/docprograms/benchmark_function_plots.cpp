@@ -108,12 +108,6 @@ struct Landscape {
 
 /** Evaluations along a cut: fine enough for the shells of the noisy parabola near the edge. */
 constexpr std::size_t CUT_NODES = 1601;
-/**
- * An envelope is drawn through every 50th node of the cut (33 nodes, the origin among them), which
- * its smooth curve needs. ROOT's PNG output starts a dash pattern anew at every segment of a line,
- * so the line through all nodes, whose segments are a pixel or two long, would look solid.
- */
-constexpr std::size_t ENVELOPE_STRIDE = 50;
 
 /**
  * @brief Draws one cut, its envelopes and its minimum at the origin into a ROOT macro.
@@ -152,7 +146,7 @@ double drawCut(const Cut &c) {
         const double x = -c.half_width + 2. * c.half_width * static_cast<double>(i) /
                                              static_cast<double>(CUT_NODES - 1);
         log.append(curve_id, x, f(c.id, x, 0.));
-        for(std::size_t e = 0; e < c.envelopes.size() and i % ENVELOPE_STRIDE == 0; ++e) {
+        for(std::size_t e = 0; e < c.envelopes.size() and i % 50 == 0; ++e) {
             log.append(envelope_ids[e], x, c.envelopes[e].bound(x));
         }
     }
@@ -244,7 +238,7 @@ int main() {
          .name = "Parabola",
          .half_width = 8.,
          .envelopes = {}},
-        {.id = FUNC_NOISYPARABOLA,
+        {.id = FUNC_NOISY_PARABOLA,
          .file = "benchmark-noisy-parabola",
          .name = "Berlich noisy parabola",
          .half_width = 8.,
@@ -302,7 +296,7 @@ int main() {
          .box = sq(500.),
          .nodes = 161,
          .surface_nodes = 81},
-        {.id = FUNC_NEGPARABOLA,
+        {.id = FUNC_NEG_PARABOLA,
          .file = "benchmark-negative-parabola",
          .name = "Negative parabola",
          .box = sq(10.),

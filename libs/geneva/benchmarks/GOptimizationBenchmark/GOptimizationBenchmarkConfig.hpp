@@ -50,8 +50,6 @@
 
 namespace Gem::Geneva::Benchmarks {
 
-const std::size_t DEFNOPTBENCHTESTS = 10;
-
 /*********************************************************************************/
 /**
  * A class that parses configuration options for the GOptimizationBenchmark test
@@ -65,8 +63,7 @@ public:
 	 * @param config_file The name of a configuration file
 	 */
     explicit GOptimizationBenchmarkConfig(std::filesystem::path const &config_file)
-      : n_tests_(DEFNOPTBENCHTESTS)
-      , par_dim_(0)
+      : par_dim_(0)
       , result_file_("result.C") {
         using namespace Gem::Common;
 
@@ -150,7 +147,7 @@ public:
 private:
     Gem::Common::GParserBuilder gpb_; ///< Handles the actual parsing
 
-    std::size_t n_tests_; ///< The number of tests to be performed for each dimension
+    std::size_t n_tests_ = 10; ///< The number of tests to be performed for each dimension
     std::vector<std::uint32_t> par_dim_;
     std::string result_file_; ///< The name of a file to which results should be written
 };

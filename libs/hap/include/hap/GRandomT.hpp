@@ -92,7 +92,7 @@ public:
  * @brief QUEUE proxy: hands out raw words from container packages produced by the global factory.
  *
  * The default source. The proxy holds one @c random_container (a package of @f$B=@f$
- * @c DEFAULTARRAYSIZE 64-bit words) borrowed from the process-global Gem::Hap::GRandomFactory.
+ * @c DEFAULT_ARRAY_SIZE 64-bit words) borrowed from the process-global Gem::Hap::GRandomFactory.
  * It serves the package one word at a time; when the package is exhausted it returns the empty
  * shell to the factory for recycling and acquires a fresh, full one. GRandomBase layers the
  * distributions on top of this raw stream. Copy/move are dedicated to keeping each instance's
@@ -271,7 +271,7 @@ private:
         Gem::Common::checkThat(nullptr != grf_, "No connection to GRandomFactory object.");
 
         // Try until a valid container has been received. getNewRandomContainer() waits at most
-        // DEFAULTFACTORYGETWAIT for a container (after the start of the producers, which the first call
+        // DEFAULT_FACTORY_GET_WAIT for a container (after the start of the producers, which the first call
         // waits for) and signals "nothing available yet" with an empty pointer.
         // An empty return is normally TRANSIENT (the producers simply have not refilled the buffer
         // yet), so we retry. (When no producer is left at all, getNewRandomContainer() throws.) Once the factory has been FINALIZED, however, its buffers are closed for

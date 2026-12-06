@@ -56,7 +56,7 @@ namespace Gem::Courtier {
  * the shell's (0: one per hardware thread).
  *
  * The end of a run (stopServer()): every client is told that the run has ended and the server waits
- * for the connections to end, at most the stop grace (GMQTTCONSUMERSTOPGRACE by default).
+ * for the connections to end, at most the stop grace (MQTT_CONSUMER_STOP_GRACE by default).
  *
  * Lost clients: the broker publishes the will of a client it has lost -- at once for a process that
  * died, after one and a half keep-alive intervals for one that hangs -- and the session ends; what
@@ -82,7 +82,7 @@ public:
      */
     explicit GMqttConsumerT(
         const config_type &config,
-        std::chrono::milliseconds stop_grace = GMQTTCONSUMERSTOPGRACE
+        std::chrono::milliseconds stop_grace = MQTT_CONSUMER_STOP_GRACE
     )
       : GPeerConsumerT<processable_type>(
             CONSUMER_NAME,

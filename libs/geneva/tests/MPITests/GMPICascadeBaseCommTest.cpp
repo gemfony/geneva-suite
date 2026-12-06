@@ -116,7 +116,7 @@ void optimize(GOptimizer &go) {
  */
 int runOnLauncher(int argc, char **argv, Gem::Courtier::GMPICascade &cascade) {
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
     launcher.registerItemProcessor([&cascade](Genome::GGenome &item) {
         std::ignore = item.process([&cascade](const Genome::GGenome &candidate) {
             auto const parameters = candidate.parameterValues<double>();

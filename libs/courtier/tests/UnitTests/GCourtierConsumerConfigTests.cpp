@@ -193,21 +193,21 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(beast.ip == "localhost");
     CHECK(beast.port == 0);
     CHECK(beast.serializationMode == Gem::Common::SerializationMode::BINARY);
-    CHECK(beast.nThreads == Gem::Courtier::GCONSUMERLISTENERTHREADS);
-    CHECK(beast.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(beast.nThreads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
+    CHECK(beast.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
     CHECK_FALSE(beast.verboseControlFrames);
     CHECK(beast.clientPrefetchDepth == 1);
-    CHECK(beast.ip == Gem::Courtier::GCONSUMERDEFAULTSERVER);
+    CHECK(beast.ip == "localhost");
     // The server listens on every IPv4 interface
     CHECK(beast.listenAddress == "0.0.0.0");
-    CHECK(beast.listenAddress == Gem::Courtier::GCONSUMERDEFAULTLISTENADDRESS);
+    CHECK(beast.listenAddress == "0.0.0.0");
 
     // The MQTT consumer meets its clients on a broker on this host, under the prefix "gem"
     const GMqttConsumerConfig mqtt{};
     CHECK(mqtt.ip == "127.0.0.1");
     CHECK(mqtt.port == 1883);
     CHECK(mqtt.topic == "gem");
-    CHECK(mqtt.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(mqtt.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
     CHECK(mqtt.clientPrefetchDepth == 1);
     CHECK(mqtt.clientParallelEvaluations == 1);
 
@@ -219,7 +219,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(mpi.clientPrefetchDepth == 2);
     CHECK(mpi.clientParallelEvaluations == 1);
     CHECK(mpi.clientFirstContactLimit.value == std::chrono::seconds(0));
-    CHECK(mpi.pingInterval.value == Gem::Courtier::GBEASTCONSUMERPINGINTERVAL);
+    CHECK(mpi.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
 }
 
 /******************************************************************************/
@@ -293,7 +293,7 @@ TEST_CASE("configOf() refuses the configuration of another family", "[courtier][
 /******************************************************************************/
 // The default consumer is the thread-pool consumer, by the mnemonic of its struct; the family
 // structs satisfy the concept the typed front door is constrained on, a plain value does not.
-static_assert(Gem::Courtier::GDEFAULTCONSUMERMNEMONIC == GStdThreadConsumerConfig::MNEMONIC);
+static_assert(Gem::Courtier::DEFAULT_CONSUMER_MNEMONIC == GStdThreadConsumerConfig::MNEMONIC);
 static_assert(Gem::Courtier::ConsumerConfig<GStdThreadConsumerConfig>);
 static_assert(Gem::Courtier::ConsumerConfig<GWebsocketConsumerConfig>);
 static_assert(Gem::Courtier::ConsumerConfig<MPIConsumerConfig>);
@@ -330,7 +330,7 @@ TEST_CASE(
         const auto file = dir / "config" / "GMPICascade.json";
         Gem::Courtier::GMPICascadeConfig config;
         config = Gem::Common::readSettings(file.string(), config);
-        CHECK(config.groupSize == Gem::Courtier::GMPICASCADEDEFAULTGROUPSIZE);
+        CHECK(config.groupSize == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
         CHECK(config.groupSize == 4);
         REQUIRE(std::filesystem::exists(file));
         std::string text;
@@ -352,8 +352,8 @@ TEST_CASE(
         Gem::Courtier::GMPICascadeConfig config;
         config = Gem::Common::readSettings(file.string(), config);
         CHECK(config.groupSize == 3);
-        CHECK(config.pauseMin == Gem::Courtier::GMPIPEERPOLLPAUSEMIN);
-        CHECK(config.pauseMax == Gem::Courtier::GMPIPEERPOLLPAUSEMAX);
+        CHECK(config.pauseMin == Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN);
+        CHECK(config.pauseMax == Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX);
     }
 
     SECTION("a file with the two poll pauses gives them") {
@@ -364,7 +364,7 @@ TEST_CASE(
         config = Gem::Common::readSettings(file.string(), config);
         CHECK(config.pauseMin == std::chrono::microseconds(20));
         CHECK(config.pauseMax == std::chrono::microseconds(400));
-        CHECK(config.groupSize == Gem::Courtier::GMPICASCADEDEFAULTGROUPSIZE);
+        CHECK(config.groupSize == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
     }
 
     SECTION("a file that cannot be parsed is refused") {
@@ -394,8 +394,10 @@ TEST_CASE(
         Gem::Common::GException
     );
     // An unknown layout, the value that check() refuses
-    constexpr auto UNKNOWN_LAYOUT = static_cast<Gem::Courtier::GMPICascadeLayout>(7);
-    CHECK_THROWS_AS((GMPICascadeConfig{.layout = UNKNOWN_LAYOUT}.check()), Gem::Common::GException);
+    CHECK_THROWS_AS(
+        (GMPICascadeConfig{.layout = (static_cast<Gem::Courtier::GMPICascadeLayout>(7))}.check()),
+        Gem::Common::GException
+    );
     CHECK_THROWS_AS(
         (GMPICascadeConfig{.pauseMin = microseconds(20), .pauseMax = microseconds(10)}.check()),
         Gem::Common::GException

@@ -93,11 +93,11 @@
 namespace Gem::Geneva::MonaLisa {
 
 /** @brief The edge of a square tile, in pixels. */
-constexpr int TILE = 16;
+inline constexpr int TILE = 16;
 /** @brief The pixels of a tile = the parts of the sum = the threads of a block on the GPU. */
-constexpr int TILE_PARTS = TILE * TILE;
+inline constexpr int TILE_PARTS = TILE * TILE;
 /** @brief The parts that are joined first, one group each (a warp on the GPU). */
-constexpr int PART_GROUP = 32;
+inline constexpr int PART_GROUP = 32;
 
 /** @brief The factor of the rational saturation function. */
 template <typename T>
@@ -137,8 +137,8 @@ constexpr auto gem_enum_names(FitnessMeasure) {
 }
 
 /** @brief The edge of the blocks of the coarse levels of multi_resolution, in pixels */
-constexpr int LEVEL1_EDGE = 2;
-constexpr int LEVEL2_EDGE = 4;
+inline constexpr int LEVEL1_EDGE = 2;
+inline constexpr int LEVEL2_EDGE = 4;
 
 /**
  * @brief The sum of the 2x2 block whose top left element is (@p x, @p y) in the image @p img of
@@ -208,14 +208,14 @@ Pyramid<T> pyramidOf(int w, int h, const T *rgb) {
 }
 
 /** @brief The half edge of the window of ssim: 11 x 11 pixels around its centre */
-constexpr int SSIM_RADIUS = 5;
+inline constexpr int SSIM_RADIUS = 5;
 /** @brief The edge of the window of ssim, in pixels */
-constexpr int SSIM_EDGE = 2 * SSIM_RADIUS + 1;
+inline constexpr int SSIM_EDGE = 2 * SSIM_RADIUS + 1;
 /** @brief The constants of ssim for values in [0,1]: C1 = (0.01 * 1)^2, C2 = (0.03 * 1)^2 */
 template <typename T>
-constexpr T SSIM_C1 = static_cast<T>(0.0001);
+inline constexpr T SSIM_C1 = static_cast<T>(0.0001);
 template <typename T>
-constexpr T SSIM_C2 = static_cast<T>(0.0009);
+inline constexpr T SSIM_C2 = static_cast<T>(0.0009);
 
 /**
  * @brief The weights of the window of ssim along one axis: the one-dimensional Gaussian of standard
@@ -246,7 +246,7 @@ std::array<T, SSIM_EDGE> ssimWeights() {
  * vanishes where the image approaches the target (moments of x itself would carry the rounding of
  * E[x x], about 1e-7 in float, into variances that are smaller than that near the optimum).
  */
-constexpr int SSIM_MOMENTS = 3;
+inline constexpr int SSIM_MOMENTS = 3;
 
 /**
  * @brief The weighted moments of channel @p c along the SSIM_EDGE pixels of a row from @p a on,
@@ -413,7 +413,7 @@ SsimStatistics<T> ssimStatisticsOf(int w, int h, const T *rgb) {
 }
 
 /** @brief The scales of ms_ssim: the image and four halvings of it */
-constexpr int MS_SSIM_SCALES = 5;
+inline constexpr int MS_SSIM_SCALES = 5;
 /**
  * @brief The exponents of the scales of ms_ssim (Wang, Simoncelli and Bovik 2003, section 3.2):
  * those of contrast and structure at scales 1 to 5; at scale 5 that of the luminance is the same
@@ -427,10 +427,6 @@ constexpr std::array<double, MS_SSIM_SCALES>
 constexpr int scaleEdge(int edge, int j) {
     return static_cast<int>(static_cast<unsigned>(edge) >> static_cast<unsigned>(j));
 }
-
-/** @brief The shortest edge of an image whose coarsest scale of ms_ssim holds a window */
-constexpr int MS_SSIM_MIN_EDGE =
-    static_cast<int>(static_cast<unsigned>(SSIM_EDGE) << (MS_SSIM_SCALES - 1U));
 
 /**
  * @brief The image @p rgb (@p w x @p h, three channels) halved, the low-pass filter and the
@@ -508,7 +504,7 @@ inline const Target &target() {
  */
 constexpr int minimumEdge(FitnessMeasure measure) {
     if(measure == FitnessMeasure::MS_SSIM) {
-        return MS_SSIM_MIN_EDGE;
+        return (static_cast<int>(static_cast<unsigned>(SSIM_EDGE) << (MS_SSIM_SCALES - 1U)));
     }
     return measure == FitnessMeasure::SSIM ? SSIM_EDGE : 1;
 }
@@ -969,7 +965,7 @@ inline double msSsimDissimilarity(const MsSsimSums &sums, int w, int h) {
 
 /**
  * @brief The measure ms_ssim of the image @p rendered against the target @p target_rgb (both
- * @p w x @p h, at least MS_SSIM_MIN_EDGE on each side) with the target's statistics @p stats: per
+ * @p w x @p h, at least (static_cast<int>(static_cast<unsigned>(SSIM_EDGE) << (MS_SSIM_SCALES - 1U))) on each side) with the target's statistics @p stats: per
  * channel 1 - MS-SSIM (msSsimDissimilarity()), summed, so in [0, 3]. Scale 1 is the image, each
  * further one the one before halved(); at scales 1 to 4 a window adds 1 - c s
  * (windowContrastDissimilarity()), at scale 5 1 - SSIM (windowDissimilarity()), each to the part of

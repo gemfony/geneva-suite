@@ -798,10 +798,9 @@ private:
     // freshly minted batch. The slot field bounds a single batch to 2^24 items; dispatch_() refuses
     // a larger span (see maxBatchSize()).
     using batch_key_t = Gem::Courtier::CORRELATION_ID_TYPE;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_BITS = GCORRELATIONIDSLOTBITS;
+    static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_BITS = 24;
     static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_MASK = (1ull << SLOT_BITS) - 1ull;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_BITS = GCORRELATIONIDBATCHBITS;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << BATCH_BITS) - 1ull;
+    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << 40) - 1ull;
     static constexpr std::size_t MAX_BATCH_SIZE = std::size_t{1} << SLOT_BITS;
 
     /**

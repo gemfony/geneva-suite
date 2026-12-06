@@ -638,8 +638,8 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
     CHECK(produced == 1);
     CHECK(processed == 8);
     CHECK_FALSE(lastNeedyConfig().has_value()); // the default consumer, not the one asked for
-    CHECK(std::filesystem::exists(Gem::Courtier::GLAUNCHERCONFIGFILE));
-    CHECK(std::filesystem::exists(Gem::Courtier::GNETWORKEDCONSUMERCONFIGFILE));
+    CHECK(std::filesystem::exists(Gem::Courtier::LAUNCHER_CONFIG_FILE));
+    CHECK(std::filesystem::exists(Gem::Courtier::NETWORKED_CONSUMER_CONFIG_FILE));
 }
 
 /******************************************************************************/
@@ -689,7 +689,7 @@ TEST_CASE("The io thread option of the websocket consumer takes effect", "[launc
     // Without the option the documented default applies, not the number of hardware threads.
     CHECK(
         parsedConfig<GWebsocketConfig>(provider, {}).nThreads ==
-        Gem::Courtier::GCONSUMERLISTENERTHREADS
+        Gem::Courtier::CONSUMER_LISTENER_THREADS
     );
 }
 
@@ -741,13 +741,13 @@ TEST_CASE(
 // The defaults of the websocket consumer's options are those of its configuration struct: an
 // option left unset leaves the consumer as a default-constructed configuration describes it. The
 // port is the one exception: on the command line server and client are two processes and meet on
-// GCONSUMERDEFAULTPORT, while a configuration built in a program lets the server pick a free port.
+// CONSUMER_DEFAULT_PORT, while a configuration built in a program lets the server pick a free port.
 TEST_CASE("The websocket consumer's options default to its configuration", "[launcher][options]") {
     GWebsocketProvider provider;
     const auto beast = parsedConfig<GWebsocketConfig>(provider, {});
     const Gem::Courtier::GWebsocketConsumerConfig defaults;
     CHECK(beast.ip == defaults.ip);
-    CHECK(beast.port == Gem::Courtier::GCONSUMERDEFAULTPORT);
+    CHECK(beast.port == Gem::Courtier::CONSUMER_DEFAULT_PORT);
     CHECK(beast.listenAddress == defaults.listenAddress);
     CHECK(beast.serializationMode == defaults.serializationMode);
     CHECK(beast.nThreads == defaults.nThreads);
@@ -910,7 +910,7 @@ TEST_CASE("Launcher: a consumer that counts records its end-of-run report", "[la
         linesOf(dir.path() / "courtier.csv") ==
         std::vector<std::string>{
             "consumer,counted",
-            std::string(Gem::Courtier::GDEFAULTCONSUMERMNEMONIC) + ",3"
+            std::string(Gem::Courtier::DEFAULT_CONSUMER_MNEMONIC) + ",3"
         }
     );
 }

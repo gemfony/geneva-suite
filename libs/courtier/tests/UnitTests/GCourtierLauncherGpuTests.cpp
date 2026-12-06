@@ -99,7 +99,7 @@ public:
     }
 
 private:
-    std::string file_{Gem::Courtier::GGPUCONSUMERCONFIGFILE};
+    std::string file_{Gem::Courtier::GPU_CONSUMER_CONFIG_FILE};
 };
 
 /** @brief Runs --consumer gpu up to prepare() @return What it throws; empty if nothing */

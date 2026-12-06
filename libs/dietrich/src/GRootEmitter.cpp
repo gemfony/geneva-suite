@@ -74,18 +74,8 @@ using namespace Gem::Common;
 
 namespace {
 
-/** @brief The marker of the points of a 2-d scatter plot: ROOT's small filled circle */
-constexpr int SCATTERMARKERSTYLE = 20;
-/** @brief The size of the marker of a 2-d scatter plot (ROOT's unit: about 8 pixels per 1) */
-constexpr double SCATTERMARKERSIZE = 0.5;
-/** @brief The offset of the x-axis title of a 3-d graph from its axis (ROOT's unit: the title size) */
-constexpr double GRAPH3DXTITLEOFFSET = 2.0;
-/** @brief The offset of the y-axis title of a 3-d graph; its tick labels stand further out */
-constexpr double GRAPH3DYTITLEOFFSET = 2.5;
 /** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
-constexpr double GRAPH3DFLATTITLEOFFSET = 1.25;
-/** @brief The right margin of a pad with a 3-d graph seen from above and its colour scale */
-constexpr std::string_view FLATPALETTEMARGIN = "0.17"; // as text: the stream writes 17 digits
+constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
 
 /******************************************************************************/
 /**
@@ -407,8 +397,8 @@ void graph2DLook(
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
     // the plotter's own that names ROOT's star marker ("*") still decides, in shape and size.
     if(style.markers and not style.line and not s.spec.drawing_args.contains('*')) {
-        out << indent << graph << "->SetMarkerStyle(" << SCATTERMARKERSTYLE << ");" << '\n'
-            << indent << graph << "->SetMarkerSize(" << SCATTERMARKERSIZE << ");" << '\n';
+        out << indent << graph << "->SetMarkerStyle(" << 20 << ");" << '\n'
+            << indent << graph << "->SetMarkerSize(" << 0.5 << ");" << '\n';
     }
 }
 
@@ -723,7 +713,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     std::ranges::transform(view, view.begin(), [](unsigned char c) { return std::toupper(c); });
     const bool flat = view.starts_with("COL") or view.starts_with("CONT");
     if(flat and view.contains('Z') and not s.secondary) {
-        out << indent << "gPad->SetRightMargin(" << FLATPALETTEMARGIN << ");" << '\n';
+        out << indent << "gPad->SetRightMargin(" << "0.17" << ");" << '\n';
     }
     if(s.spec.projection.value_or(SurfaceProjection::NONE) == SurfaceProjection::NONE) {
         // The box of a primary is widened where an overlay's points lie below or above it; otherwise
@@ -758,12 +748,12 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         << '\n'
         << indent << graph << "->GetXaxis()->CenterTitle();" << '\n'
         << indent << graph << "->GetXaxis()->SetTitleOffset("
-        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DXTITLEOFFSET) << ");" << '\n'
+        << (flat ? GRAPH_3D_FLAT_TITLE_OFFSET : 2.0) << ");" << '\n'
         << indent << graph << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
         << '\n'
         << indent << graph << "->GetYaxis()->CenterTitle();" << '\n'
         << indent << graph << "->GetYaxis()->SetTitleOffset("
-        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DYTITLEOFFSET) << ");" << '\n'
+        << (flat ? GRAPH_3D_FLAT_TITLE_OFFSET : 2.5) << ");" << '\n'
         << indent << graph << "->GetZaxis()->SetTitle(\"" << rootEscape(s.spec.z_label) << "\");"
         << '\n'
         << indent << graph << "->GetZaxis()->SetTitleOffset(1.5);" << '\n'
@@ -793,8 +783,9 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     const auto &z_col = doublesOf(s, 2);
     const auto &w_col = doublesOf(s, 3);
     const std::size_t data_size = pointsOf(s);
-    const auto [min_marker_size, max_marker_size] =
-        s.spec.marker_size.value_or(std::make_tuple(DEFMINMARKERSIZE, DEFMAXMARKERSIZE));
+    const auto [min_marker_size, max_marker_size] = s.spec.marker_size.value_or(
+        std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)
+    );
     const bool small_w_large_marker = s.spec.small_w_large_marker.value_or(true);
     const std::size_t n_best = s.spec.n_best.value_or(0);
     const std::string suffix = suffixOf(s);
@@ -915,7 +906,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
-    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULTNBINSGPD);
+    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD);
     const auto range = [&s](
                            const std::optional<std::tuple<double, double>> &fixed,
                            std::size_t column,
@@ -928,7 +919,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
         return rangeHolding(s.columns[column], n_bins);
     };
     if(s.spec.kind == PlotKind::HIST_2D) {
-        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULTNBINSGPD);
+        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD);
         // A fixed range needs both axes; otherwise both come from the data.
         const bool fixed = s.spec.range_x.has_value() and s.spec.range_y.has_value();
         const auto [lo_x, hi_x] = range(fixed ? s.spec.range_x : std::nullopt, 0, n_x);
@@ -1058,11 +1049,11 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
         out << indent << function << "->GetZaxis()->SetTitle(\"" << rootEscape(s.spec.z_label)
             << "\");" << '\n';
     }
-    out << indent << function << "->SetNpx(" << s.spec.n_bins_x.value_or(DEFNSAMPLES) << ");"
+    out << indent << function << "->SetNpx(" << s.spec.n_bins_x.value_or(DEFAULT_N_SAMPLES) << ");"
         << '\n';
     if(two_d) {
-        out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFNSAMPLES) << ");"
-            << '\n';
+        out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFAULT_N_SAMPLES)
+            << ");" << '\n';
     }
     emitRootLineStyle(out, indent, function, s.plotter->drawStyle().line_style);
     emitRootTitle(out, indent, function, s.spec.name);
@@ -1272,11 +1263,11 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
     // Whether the frame leaves the legend a band of its own, for the same reader.
     out << indent << "// legend room: " << (room ? 1 : 0) << '\n';
     // The number of rows ROOT draws of the description (the band of a 3-d pad shows at most
-    // LEGEND3DMAXROWS), for a reader of the script that checks what ROOT drew (the validity test
+    // LEGEND_3D_MAX_ROWS), for a reader of the script that checks what ROOT drew (the validity test
     // of the plotting library).
     const bool band = primary.legendPlace() == LegendPosition::AUTO and three_d;
     out << indent << "// legend entries: "
-        << (band ? std::min(entries.size(), LEGEND3DMAXROWS) : entries.size()) << '\n';
+        << (band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size()) << '\n';
     // A pad title set apart from the first series' label replaces that label as the title, once
     // the legend has taken the label.
     if(not spec.pad_title.empty()) {
@@ -1289,7 +1280,7 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
 /**
  * The canvas of the macro: ROOT's style, the canvas, its label (the title of the figure, in a box
  * above the pads; without it the pads take the whole canvas) and the pad divided into the grid of
- * the plots. The label's text has one size (CANVASLABELTEXTSIZE), whatever its letters, unless it is
+ * the plots. The label's text has one size (CANVAS_LABEL_TEXT_SIZE), whatever its letters, unless it is
  * too wide for the box: then it is drawn just small enough (ROOT measures it, as TPaveLabel would,
  * at the size TPaveLabel derives from the box's height in pixels).
  *
@@ -1320,7 +1311,7 @@ std::string canvasOf(
     if(show_label) {
         std::ostringstream size;
         size.imbue(std::locale::classic());
-        size << CANVASLABELTEXTSIZE;
+        size << CANVAS_LABEL_TEXT_SIZE;
         result << indent << "TPaveLabel* canvasTitle = new TPaveLabel(0.2,0.95,0.8,0.99, \""
                << rootEscape(label) << "\");" << '\n'
                << indent << "{ // one text size, whatever the letters; smaller only if too wide"

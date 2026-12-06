@@ -162,7 +162,7 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
     // A copied algorithm starts a NEW run: its iteration offset reverts to the default
     // instead of inheriting a chaining offset from the source. It is set after g_load_members, which
     // copies the source's offset, so it cannot move into the initializer list.
-    offset_ = DEFAULTOFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
+    offset_ = DEFAULT_OFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
 }
 
 /******************************************************************************/

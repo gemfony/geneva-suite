@@ -230,7 +230,7 @@ int main(int argc, char **argv) {
     gpb.registerFileParameter<std::string>(
         "gpu_config",
         consumer_config,
-        std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
         Gem::Common::VAR_IS_ESSENTIAL,
         "The courtier GPU consumer configuration file (backend + kernel selection)"
     );

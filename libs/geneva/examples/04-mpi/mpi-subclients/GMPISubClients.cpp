@@ -119,7 +119,7 @@ int main(int argc, char **argv) {
     // help text is answered before the cascade would start MPI (the long form of a main(), as the
     // launcher is given the leads' item processor below)
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
     if(launcher.helpRequested()) {
         return launcher.run(geneva, {});
     }
@@ -130,12 +130,12 @@ int main(int argc, char **argv) {
 
     // Declared before the cascade, so that it outlives it
     GParaboloidGroupMember member(
-        GParaboloidGroupIndividual::NPARAMETERS,
-        GParaboloidGroupIndividual::DELAYPERPARAMETER
+        GParaboloidGroupIndividual::N_PARAMETERS,
+        GParaboloidGroupIndividual::DELAY_PER_PARAMETER
     );
     GMPICascade cascade([] {
         auto config = Gem::Common::readSettings<Gem::Courtier::GMPICascadeConfig>(
-            std::string(Gem::Courtier::GMPICASCADECONFIGFILE)
+            std::string(Gem::Courtier::MPI_CASCADE_CONFIG_FILE)
         );
         config.layout = Gem::Courtier::GMPICascadeLayout::SUBMITTER_AND_GROUPS;
         return config;
@@ -156,7 +156,7 @@ int main(int argc, char **argv) {
                 return leadHalf(
                     group,
                     parameters,
-                    GParaboloidGroupIndividual::DELAYPERPARAMETER,
+                    GParaboloidGroupIndividual::DELAY_PER_PARAMETER,
                     pause_min,
                     pause_max
                 );

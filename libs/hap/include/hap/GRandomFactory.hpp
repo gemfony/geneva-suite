@@ -106,7 +106,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * @brief A fixed-size package of @f$B@f$ pre-generated raw random words, handed to a QUEUE proxy.
  *
  * A @c random_container is the unit of work the factory ships to a @c GRandomT<QUEUE> proxy: a flat
- * array of @f$B=@f$ @c DEFAULTARRAYSIZE 64-bit words plus a read cursor. The proxy consumes it one
+ * array of @f$B=@f$ @c DEFAULT_ARRAY_SIZE 64-bit words plus a read cursor. The proxy consumes it one
  * word at a time and returns the empty shell for recycling. It does minimal error checking (it is
  * an internal hot-path type) and is @b not thread-safe: exactly one proxy owns a container at a
  * time, so no synchronization is needed on it -- all cross-thread coordination lives in the
@@ -116,7 +116,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * @verbatim
    random_container
    +-------------------------------------------+
-   | r_ : array<uint64_t, B>   (B = DEFAULTARRAYSIZE)
+   | r_ : array<uint64_t, B>   (B = DEFAULT_ARRAY_SIZE)
    | current_pos_ : read cursor 0..B           |
    +-------------------------------------------+
      fill_from(rng,n): bulk-generate n words   (one SIMD/cuRAND call when rng supports it)
@@ -156,10 +156,10 @@ public:
     /**
 	  * @brief Returns the size of the buffer.
 	  *
-	  * @return The fixed number of random numbers a full container holds (DEFAULTARRAYSIZE)
+	  * @return The fixed number of random numbers a full container holds (DEFAULT_ARRAY_SIZE)
 	  */
     static std::size_t size() {
-        return DEFAULTARRAYSIZE;
+        return DEFAULT_ARRAY_SIZE;
     }
 
     /***************************************************************************/
@@ -179,7 +179,7 @@ public:
 	  * @return true if every random number in the container has been consumed, false otherwise
 	  */
     [[nodiscard]] bool empty() const {
-        return (current_pos_ >= DEFAULTARRAYSIZE);
+        return (current_pos_ >= DEFAULT_ARRAY_SIZE);
     }
 
     /***************************************************************************/
@@ -193,7 +193,7 @@ public:
 	  * @return The next raw random value, then increments the read position
 	  */
     G_CPU_BASE_GENERATOR::result_type next() {
-        GEM_DEBUG_CHECK(not empty(), "next() on an exhausted container of ", DEFAULTARRAYSIZE);
+        GEM_DEBUG_CHECK(not empty(), "next() on an exhausted container of ", DEFAULT_ARRAY_SIZE);
 
         return r_[current_pos_++];
     }
@@ -259,7 +259,7 @@ private:
     /***************************************************************************/
 
     std::size_t current_pos_ = 0; ///< The current position in the array
-    std::array<G_CPU_BASE_GENERATOR::result_type, DEFAULTARRAYSIZE>
+    std::array<G_CPU_BASE_GENERATOR::result_type, DEFAULT_ARRAY_SIZE>
         r_{}; ///< Holds the actual random numbers
 };
 
@@ -379,12 +379,12 @@ public:
      * The first call starts the producer threads and waits until each of them has finished its start
      * -- has built its engine and filled its first container, or has ended -- so that no producer is
      * still creating GPU resources when the program can end. That wait has no time limit; if it takes
-     * longer than PRODUCERSTARTFIRSTWARNING, a warning names what is waited for, and again every
-     * PRODUCERSTARTREPEATWARNING. Other threads that draw meanwhile are served from the producers that
+     * longer than 10 s, a warning names what is waited for, and again every
+     * 60 s. Other threads that draw meanwhile are served from the producers that
      * have finished their start. Only the call that starts the producers is held behind their
      * start: a program must not end -- return from main() or call std::exit() -- while another of
      * its threads is still in a call to hap. Every call, the first after its wait included, then
-     * waits at most DEFAULTFACTORYGETWAIT milliseconds for a filled container and returns a null
+     * waits at most DEFAULT_FACTORY_GET_WAIT milliseconds for a filled container and returns a null
      * pointer if none came (counted in nGetTimeouts()); callers retry. If none came and no
      * producer thread is left -- each has ended with an error -- the call throws GException with
      * the reason and the last producer's error, so that no caller waits for ever.
@@ -501,18 +501,18 @@ private:
 
     /**
      * @brief A bounded buffer holding the random number packages. Its queue backend is
-     * FACTORYQUEUEBACKEND (GHapEnums.hpp).
+     * FACTORY_QUEUE_BACKEND (GHapEnums.hpp).
      */
     Gem::Common::Concurrency::GMPMCQueueT<
         std::unique_ptr<random_container>,
-        DEFAULTFACTORYBUFFERSIZE,
-        FACTORYQUEUEBACKEND>
+        DEFAULT_FACTORY_BUFFER_SIZE,
+        FACTORY_QUEUE_BACKEND>
         p_fresh_bfr_; // Note: Absolutely needs to be defined after the thread group !!!
     /** @brief A bounded buffer holding random number packages ready for recycling */
     Gem::Common::Concurrency::GMPMCQueueT<
         std::unique_ptr<random_container>,
-        DEFAULTFACTORYBUFFERSIZE,
-        FACTORYQUEUEBACKEND>
+        DEFAULT_FACTORY_BUFFER_SIZE,
+        FACTORY_QUEUE_BACKEND>
         p_ret_bfr_;
 
     /**
@@ -533,7 +533,7 @@ private:
 
     mutable std::mutex seeding_mutex_; ///< Regulates start-up of the seeding process
     std::vector<seed_type> seed_collection_ =
-        std::vector<seed_type>(DEFAULTSEEDVECTORSIZE); ///< Holds pre-calculated seeds
+        std::vector<seed_type>(DEFAULT_SEED_VECTOR_SIZE); ///< Holds pre-calculated seeds
     std::vector<seed_type>::const_iterator seed_cit_ =
         seed_collection_.begin(); ///< Iterator over the seed_collection_
     std::atomic<bool> seeding_has_started_{false};
@@ -644,7 +644,7 @@ void failProducerThreadCreationsForTests(bool fail, std::size_t n_pass = 0);
  * @brief Sets how long the call that starts producer threads waits before its first warning about a
  * start that has not finished, and how long between the warnings that follow (test hook).
  *
- * The defaults are PRODUCERSTARTFIRSTWARNING and PRODUCERSTARTREPEATWARNING.
+ * The defaults are 10 s and 60 s.
  *
  * @param first The wait before the first warning
  * @param repeat The wait between later warnings

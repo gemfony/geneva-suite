@@ -38,7 +38,7 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
-#include "courtier/GCourtierEnums.hpp" // GGPUCONSUMERBLOCKX
+#include "courtier/GCourtierEnums.hpp" // GPU_CONSUMER_BLOCK_X
 
 namespace Gem::Courtier::GPU {
 
@@ -71,7 +71,7 @@ constexpr auto gem_enum_names(BackendKind) {
  * and block_x does not apply. The grid always follows from the item count and the block size.
  */
 struct LaunchConfig {
-    unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX;
+    unsigned int block_x = Gem::Courtier::GPU_CONSUMER_BLOCK_X;
 };
 
 /******************************************************************************/

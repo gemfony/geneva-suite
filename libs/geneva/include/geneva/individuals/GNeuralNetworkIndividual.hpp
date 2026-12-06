@@ -373,10 +373,7 @@ using GDatStore = Gem::Common::GSingletonT<Gem::Geneva::Individuals::networkData
 // A number of default settings for the factory. The training-data file is the one read when no
 // "training_data_file" is set in neuralNetworkOptions() -- as when the generic optimizer loads the
 // individual as a module; example neural-network writes it into ./DataSets of its build directory.
-const std::string GNN_DEF_DATAFILE = "./DataSets/hyper_cube.dat";
-constexpr double GNN_DEF_MINVAR = -10.;
-constexpr double GNN_DEF_MAXVAR = 10.;
-constexpr TransferFunction GNN_DEF_TRANSFER = TransferFunction::SIGMOID;
+inline constexpr TransferFunction GNN_DEF_TRANSFER = TransferFunction::SIGMOID;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
@@ -955,8 +952,8 @@ public:
      * the per-weight Gauss-adaptor settings plus the parameter init range and transfer function.
      */
     struct Config {
-        double min_var = GNN_DEF_MINVAR;
-        double max_var = GNN_DEF_MAXVAR;
+        double min_var = -10.;
+        double max_var = 10.;
         TransferFunction t_f = GNN_DEF_TRANSFER;
 
         /**

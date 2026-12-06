@@ -89,12 +89,12 @@ struct GPeerClientOptions {
      * How long the client tries to reach a server before its first contact (a HELLO); 0: for as
      * long as it runs
      */
-    std::chrono::milliseconds firstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
+    std::chrono::milliseconds firstContactLimit = CLIENT_FIRST_CONTACT_LIMIT;
     /**
      * How long the client tries to reach a server again, counted from the end of the last
      * connection on which it had contact; 0: for as long as it runs
      */
-    std::chrono::milliseconds reconnectLimit = GCLIENTRECONNECTLIMIT;
+    std::chrono::milliseconds reconnectLimit = CLIENT_RECONNECT_LIMIT;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -117,8 +117,8 @@ struct GPeerClientOptions {
  *    being evaluated -- at the prefetch depth by sending PULLs. Every finished item goes back as a
  *    RESULT, which asks for nothing; a PULL follows it if there is room.
  *  - PAUSE: after a lost connection, or an attempt that failed, a random pause before the next
- *    attempt; it doubles with every attempt up to GCLIENTRECONNECTPAUSEMAX and starts again at
- *    GCLIENTRECONNECTPAUSEMIN after a contact.
+ *    attempt; it doubles with every attempt up to CLIENT_RECONNECT_PAUSE_MAX and starts again at
+ *    CLIENT_RECONNECT_PAUSE_MIN after a contact.
  *  - ENDING: after a halt condition (a time or an item limit, a close request), the end of the run
  *    (GPeerClose::RUN_ENDED), a message it cannot handle, a HELLO that does not match, or a limit
  *    without a server. The client asks for nothing more and starts no evaluation: what it holds,
@@ -416,7 +416,7 @@ private:
     //-------------------------------------------------------------------------
     /** @brief Arms the poll of the halt conditions and of the limits without a server. */
     void armHaltTimer_() {
-        halt_timer_.expires_after(GCLIENTHALTPOLLINTERVAL);
+        halt_timer_.expires_after(CLIENT_HALT_POLL_INTERVAL);
         const auto self = this->shared_from_this();
         halt_timer_.async_wait([self](boost::system::error_code ec) {
             if(ec || self->state_ == LinkState::ENDING) {
@@ -900,8 +900,8 @@ private:
     clock::time_point run_started_at_;    ///< When run_() began
     clock::time_point last_contact_end_;  ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{
-        GCLIENTRECONNECTPAUSEMIN,
-        GCLIENTRECONNECTPAUSEMAX
+        CLIENT_RECONNECT_PAUSE_MIN,
+        CLIENT_RECONNECT_PAUSE_MAX
     }; ///< The upper bounds of the pauses before the attempts (each drawn from its upper half)
     std::size_t max_message_bytes_ = std::numeric_limits<std::size_t>::max(); ///< The transport's
 

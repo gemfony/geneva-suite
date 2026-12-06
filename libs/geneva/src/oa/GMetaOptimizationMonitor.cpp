@@ -53,9 +53,6 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 namespace {
-/** @brief The size of the canvas of the plot, in pixels */
-constexpr std::uint32_t CANVAS_X = 1200;
-constexpr std::uint32_t CANVAS_Y = 1400; ///< See CANVAS_X
 
 /**
  * @brief The umbrella interface of a candidate, refused loudly if it has none
@@ -147,7 +144,7 @@ void GMetaOptimizationMonitor::observe_(
         // One graph per column after the rank, two per row of the canvas
         std::size_t const n_graphs = columns.size() - 1;
         Gem::Dietrich::GDataLog layout("Progress information", 2, (n_graphs + 1) / 2);
-        layout.setCanvasDimensions(CANVAS_X, CANVAS_Y);
+        layout.setCanvasDimensions(1200, 1400);
         for(std::size_t i = 1; i < columns.size(); ++i) {
             Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
             spec.plot_mode = n_best_ > 1 ? Gem::Dietrich::GraphPlotMode::SCATTER

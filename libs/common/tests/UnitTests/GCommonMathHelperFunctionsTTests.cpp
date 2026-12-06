@@ -411,8 +411,8 @@ TEST_CASE(
             0.,
             0.,
             10.,
-            Gem::Common::GFPLOWEROPEN,
-            Gem::Common::GFPUPPERCLOSED
+            Gem::Common::FP_LOWER_OPEN,
+            Gem::Common::FP_UPPER_CLOSED
         ),
         Gem::Common::GException
     );
@@ -421,8 +421,8 @@ TEST_CASE(
             10.,
             0.,
             10.,
-            Gem::Common::GFPLOWERCLOSED,
-            Gem::Common::GFPUPPEROPEN
+            Gem::Common::FP_LOWER_CLOSED,
+            Gem::Common::FP_UPPER_OPEN
         ),
         Gem::Common::GException
     );
@@ -473,13 +473,13 @@ TEST_CASE(
     "[common][math][checkValueRange]"
 ) {
     using namespace Gem::Common;
-    CHECK(checkValueRange(0., 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "x") == 0.);
+    CHECK(checkValueRange(0., 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, FP_NO_WARNING, "x") == 0.);
     CHECK_THROWS_AS(
-        checkValueRange(1., 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, GFNOWARNING, "x"),
+        checkValueRange(1., 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, FP_NO_WARNING, "x"),
         GException
     );
     // A warning instead of an exception returns the value unchanged
-    CHECK(checkValueRange(2, 0, 1, GFPLOWERCLOSED, GFPUPPERCLOSED, true, "n") == 2);
+    CHECK(checkValueRange(2, 0, 1, FP_LOWER_CLOSED, FP_UPPER_CLOSED, true, "n") == 2);
 }
 
 // --- NaN in the range checks ---------------------------------------------

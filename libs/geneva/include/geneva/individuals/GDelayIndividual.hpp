@@ -304,7 +304,7 @@ private:
  * The configuration file of GDelayIndividual, relative to the working directory, for the programs
  * that do not name another one.
  */
-inline constexpr std::string_view GDELAYINDIVIDUALCONFIGFILE = "./config/GDelayIndividual.json";
+inline constexpr std::string_view GDELAYINDIVIDUAL_CONFIG_FILE = "./config/GDelayIndividual.json";
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

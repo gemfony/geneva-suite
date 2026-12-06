@@ -158,7 +158,7 @@ static Gem::Common::GProgramResult runStep(
  */
 GExternalEvaluatorIndividual::GExternalEvaluatorIndividual()
   : program_name_(GEEI_DEF_PROGNAME)
-  , parameter_file_base_name_(GEEI_DEF_PARFILEBASENAME) { /* nothing */
+  , parameter_file_base_name_(GEEI_DEFAULT_PAR_FILE_BASE_NAME) { /* nothing */
 }
 
 /******************************************************************************/

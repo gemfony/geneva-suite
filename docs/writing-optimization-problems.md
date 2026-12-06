@@ -240,8 +240,8 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (EA, SA, or a loaded one deriving from `GParChild`) that has **no** adaption
 configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
-neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automatic self-adaption rates
+adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
+values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates
 (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
 `GaussSettings` and a `FlipSettings`) is a quick way to a configuration for an algorithm object:

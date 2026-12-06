@@ -54,16 +54,13 @@ class GParserBuilder;
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/** @brief The default population size of the random search */
-inline constexpr std::size_t GRSEARCH_DEF_POPSIZE = 100;
-
 /******************************************************************************/
 /**
  * @brief The settings of the random search: those of every algorithm, and the size of the population
  * (the number of random samples drawn per iteration).
  */
 struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
-    std::size_t population_size = GRSEARCH_DEF_POPSIZE; ///< The size of the population
+    std::size_t population_size = 100; ///< The size of the population
 
     /**
      * @brief The description of the settings: the base's and this struct's

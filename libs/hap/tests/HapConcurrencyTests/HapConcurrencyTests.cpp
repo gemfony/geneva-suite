@@ -47,7 +47,6 @@ using namespace Gem::Hap;
 namespace {
 constexpr unsigned K_THREADS = 16;
 constexpr std::uint64_t K_RAW_PER = 500'000;
-constexpr std::uint64_t K_DIST_PER = 200'000;
 } // namespace
 
 TEST_CASE("Hap concurrency: 16 proxies draw raw values", "[hap][concurrency]") {
@@ -80,7 +79,7 @@ TEST_CASE("Hap concurrency: 16 proxies draw distributions", "[hap][concurrency]"
             std::uniform_real_distribution<double> u(0., 1.);
             std::normal_distribution<double> n;
             bi_normal_distribution<double> bn(1., 2., 1., 3.);
-            for(std::uint64_t i = 0; i < K_DIST_PER; ++i) {
+            for(std::uint64_t i = 0; i < 200'000; ++i) {
                 double const a = u(rng);
                 if(a < 0. || a >= 1.) {
                     out_of_range.fetch_add(1, std::memory_order_relaxed);

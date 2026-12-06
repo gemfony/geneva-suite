@@ -75,7 +75,7 @@ stream_base::timeout limitsFor(std::chrono::milliseconds ping_interval) {
     const stream_base::duration idle_limit = 2 * ping_interval;
     return stream_base::timeout{
         .handshake_timeout =
-            keep_alive ? idle_limit : stream_base::duration{GWEBSOCKETHANDSHAKETIMEOUT},
+            keep_alive ? idle_limit : stream_base::duration{WEBSOCKET_HANDSHAKE_TIMEOUT},
         .idle_timeout = keep_alive ? idle_limit : stream_base::none(),
         .keep_alive_pings = keep_alive
     };
@@ -92,7 +92,7 @@ close_code codeFor(GPeerClose how) {
     case GPeerClose::ERROR:
         return close_code::internal_error;
     case GPeerClose::RUN_ENDED:
-        return static_cast<close_code>(GCONSUMERCLOSECODERUNENDED);
+        return static_cast<close_code>(CONSUMER_CLOSE_CODE_RUN_ENDED);
     }
     return close_code::normal;
 }
@@ -102,7 +102,7 @@ close_code codeFor(GPeerClose how) {
  * regular one, says NORMAL, a code of a failure (Beast's own closes among them) ERROR
  */
 GPeerClose closeFor(std::uint16_t code) {
-    if(code == GCONSUMERCLOSECODERUNENDED) {
+    if(code == CONSUMER_CLOSE_CODE_RUN_ENDED) {
         return GPeerClose::RUN_ENDED;
     }
     if(code == close_code::normal || code == close_code::none) {
@@ -154,9 +154,9 @@ GWebsocketPeer::GWebsocketPeer(
  */
 void GWebsocketPeer::configure_() {
     ws_.auto_fragment(true);
-    ws_.write_buffer_bytes(GWEBSOCKETWRITEBUFFERBYTES);
+    ws_.write_buffer_bytes(16384);
     ws_.set_option(limitsFor(options_.pingInterval));
-    ws_.read_message_max(GWEBSOCKETMAXMESSAGEBYTES);
+    ws_.read_message_max(0);
     ws_.binary(options_.mode == Gem::Common::SerializationMode::BINARY);
 
     ws_.control_callback([this](
@@ -263,7 +263,7 @@ void GWebsocketPeer::read_() {
 /**
  * Called when a read has completed: hands the message to the role's strand and reads on at once, so
  * that the keep-alive goes on while the role works on the message. Reading pauses only while the
- * role has GWEBSOCKETMAXUNHANDLEDMESSAGES messages still to handle, and ends once the close frame
+ * role has WEBSOCKET_MAX_UNHANDLED_MESSAGES messages still to handle, and ends once the close frame
  * has been sent (Beast reads the other end's close itself). An error ends the connection; this is
  * also where an expired idle limit and the other end's close arrive. A message that arrives after
  * close() was called is handed on as well (GPeerI.hpp, rule 6): the other end sent it before it
@@ -280,7 +280,7 @@ void GWebsocketPeer::readDone_(const error_code &ec) {
     last_inbound_ = std::chrono::steady_clock::now();
     std::string message = boost::beast::buffers_to_string(incoming_.data());
     incoming_.consume(incoming_.size());
-    if(unhandled_.fetch_add(1) + 1 >= GWEBSOCKETMAXUNHANDLEDMESSAGES) {
+    if(unhandled_.fetch_add(1) + 1 >= WEBSOCKET_MAX_UNHANDLED_MESSAGES) {
         read_paused_ = true;
     }
     boost::asio::post(
@@ -307,7 +307,7 @@ void GWebsocketPeer::deliver_(std::string &message) {
     if(handlers_.onMessage) {
         handlers_.onMessage(std::move(message));
     }
-    if(unhandled_.fetch_sub(1) == GWEBSOCKETMAXUNHANDLEDMESSAGES) {
+    if(unhandled_.fetch_sub(1) == WEBSOCKET_MAX_UNHANDLED_MESSAGES) {
         boost::asio::post(io_executor_, [self = this->shared_from_this()] {
             self->resumeReading_();
         });

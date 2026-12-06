@@ -210,7 +210,7 @@ void resolveAutomaticRatesOf(
     for(GroupSpec<T> &g : groups) {
         const double rate = scaled_c and std::is_floating_point_v<T>
                               ? scaledSelfAdaptionRate(cfg, *scaled_c, g.len)
-                              : DEFAULTSIGMASIGMA;
+                              : DEFAULT_SIGMA_SIGMA;
         const auto set = [&](adaption_fp_t<T> &field, bool is_automatic) {
             if(is_automatic) {
                 field = static_cast<adaption_fp_t<T>>(rate);
@@ -310,8 +310,8 @@ void seedBlock(
  * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
  * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
  * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
- * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULTSIGMASIGMA otherwise; an automatic
- * rate of an int32 group is always DEFAULTSIGMASIGMA. Each adapting algorithm calls it when it
+ * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise; an automatic
+ * rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
  * adopts the configuration; the mark stays, so a later call with another constant is correct.
  *
  * @param cfg The configuration the algorithm adopted
@@ -370,24 +370,24 @@ inline void seedAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaptionC
     const auto gauss = [](const auto &g) { return g.has_gauss; };
     const auto bigauss = [](const auto &g) { return g.has_bigauss; };
     const auto flip = [](const auto &g) { return g.has_flip; };
-    Detail::seedBlock<GaussState<double>>(scratch, cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE, gauss);
-    Detail::seedBlock<GaussState<float>>(scratch, cfg.floatGroups(), AUXKEY_GAUSS_FLOAT, gauss);
+    Detail::seedBlock<GaussState<double>>(scratch, cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE, gauss);
+    Detail::seedBlock<GaussState<float>>(scratch, cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT, gauss);
     // An int32 group adapts with a double sigma: GaussState<adaption_fp_t<int32>> is GaussState<double>
-    Detail::seedBlock<GaussState<double>>(scratch, cfg.int32Groups(), AUXKEY_GAUSS_INT, gauss);
+    Detail::seedBlock<GaussState<double>>(scratch, cfg.int32Groups(), AUX_KEY_GAUSS_INT, gauss);
     Detail::seedBlock<BiGaussState<double>>(
         scratch,
         cfg.doubleGroups(),
-        AUXKEY_BIGAUSS_DOUBLE,
+        AUX_KEY_BI_GAUSS_DOUBLE,
         bigauss
     );
     Detail::seedBlock<BiGaussState<float>>(
         scratch,
         cfg.floatGroups(),
-        AUXKEY_BIGAUSS_FLOAT,
+        AUX_KEY_BI_GAUSS_FLOAT,
         bigauss
     );
-    Detail::seedBlock<FlipState>(scratch, cfg.int32Groups(), AUXKEY_FLIP_INT, flip);
-    Detail::seedBlock<FlipState>(scratch, cfg.boolGroups(), AUXKEY_FLIP_BOOL, flip);
+    Detail::seedBlock<FlipState>(scratch, cfg.int32Groups(), AUX_KEY_FLIP_INT, flip);
+    Detail::seedBlock<FlipState>(scratch, cfg.boolGroups(), AUX_KEY_FLIP_BOOL, flip);
 }
 
 /******************************************************************************/

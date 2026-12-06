@@ -44,7 +44,7 @@
 #include "common/GCommonEnums.hpp" // serializationMode
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
-#include "courtier/GCourtierEnums.hpp" // GCLIENTFIRSTCONTACTLIMIT, GMPICONSUMERSESSIONTHREADS
+#include "courtier/GCourtierEnums.hpp" // CLIENT_FIRST_CONTACT_LIMIT, 2
 
 // No MPI header: a program can fill the configuration of the MPI consumer without seeing MPI (the
 // consumer itself is in courtier/consumers/GMPIConsumerT.hpp).
@@ -70,13 +70,13 @@ struct MPIConsumerConfig {
      * 0: as many as the hardware threads assigned to the process. The poll that receives for every
      * session runs on a thread of its own besides them.
      */
-    std::uint32_t nHandlerThreads{GMPICONSUMERSESSIONTHREADS};
+    std::uint32_t nHandlerThreads{2};
     /**
      * Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
      * often; a rank not heard from for more than twice that long is lost, and the job is ended
      * where MPI would be finalized. The clients take it from the HELLO.
      */
-    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
+    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
     /**
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
@@ -93,7 +93,7 @@ struct MPIConsumerConfig {
      * Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
      * as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
+    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**

@@ -56,15 +56,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * Default values for the continuous Ant Colony Optimization (ACOR).
- */
-constexpr std::size_t DEFAULTACORARCHIVESIZE = 50; ///< Archive size k (the pheromone model)
-constexpr std::size_t DEFAULTACORNANTS = 10;       ///< Number of ants m constructed per iteration
-constexpr double DEFAULTACORQ = 1.e-4;             ///< Locality / intensification parameter q
-constexpr double DEFAULTACORXI = 0.85;             ///< Evaporation / convergence-speed parameter xi
-
-/******************************************************************************/
-/**
  * @brief One archived ACOR solution: a candidate parameter vector plus the fitness it scored.
  *
  * The parameters are the individual's ACTIVE floating-point values in the normalized internal
@@ -166,10 +157,10 @@ protected:
  */
 struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     /// The archive size k (the continuous pheromone model, at least 2): the population size
-    std::size_t archive_size = DEFAULTACORARCHIVESIZE;
-    std::size_t n_ants = DEFAULTACORNANTS; ///< The number of ants m constructed per iteration (> 0)
-    double q = DEFAULTACORQ;               ///< The locality / intensification parameter (> 0)
-    double xi = DEFAULTACORXI;             ///< The evaporation / convergence-speed parameter (> 0)
+    std::size_t archive_size = 50;
+    std::size_t n_ants = 10; ///< The number of ants m constructed per iteration (> 0)
+    double q = 1.e-4;        ///< The locality / intensification parameter (> 0)
+    double xi = 0.85;        ///< The evaporation / convergence-speed parameter (> 0)
 
     /**
      * @brief The description of the settings: the base's and this struct's

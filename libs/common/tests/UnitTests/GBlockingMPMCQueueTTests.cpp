@@ -45,7 +45,7 @@
 
 #include "GQueueTestPayloads.hpp"
 
-using Gem::Common::DEFAULTBUFFERSIZE;
+using Gem::Common::DEFAULT_BUFFER_SIZE;
 using Gem::Common::Concurrency::GBlockingMPMCQueueT;
 using Gem::Common::Tests::MoveOnly;
 using Gem::Common::Tests::Tracked;
@@ -412,7 +412,7 @@ TEST_CASE(
     CHECK_NOTHROW((GBlockingMPMCQueueT<std::unique_ptr<int>, 10>{}));
     CHECK_NOTHROW((GBlockingMPMCQueueT<std::shared_ptr<int>, 10>{}));
 
-    STATIC_REQUIRE(GBlockingMPMCQueueT<int>::capacity() == DEFAULTBUFFERSIZE);
+    STATIC_REQUIRE(GBlockingMPMCQueueT<int>::capacity() == DEFAULT_BUFFER_SIZE);
     STATIC_REQUIRE(GBlockingMPMCQueueT<int>::bounded());
     STATIC_REQUIRE(GBlockingMPMCQueueT<int, 0>::capacity() == 0);
     STATIC_REQUIRE_FALSE(GBlockingMPMCQueueT<int, 0>::bounded());
@@ -430,7 +430,7 @@ TEST_CASE(
 // High-volume single-thread FIFO integrity
 
 TEST_CASE("GBlockingMPMCQueueT high-volume FIFO integrity", "[GBlockingMPMCQueueT]") {
-    constexpr std::size_t N = 2 * DEFAULTBUFFERSIZE;
+    constexpr std::size_t N = 2 * DEFAULT_BUFFER_SIZE;
 
     SECTION("unbounded") {
         GBlockingMPMCQueueT<std::size_t, 0> q;

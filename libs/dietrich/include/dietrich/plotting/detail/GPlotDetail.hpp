@@ -218,15 +218,15 @@ inline std::string_view rootLegendOption(LegendSample sample) {
  * there.
  *
  * Every box but ROOT's own has a fixed text size, so that pads of one size show their legends
- * alike: LEGENDTEXTSIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
+ * alike: LEGEND_TEXT_SIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
  * box at that size would run out of it over the pad; then the legend is drawn smaller, just small
  * enough for its widest label (ROOT measures the labels), but never smaller than
- * LEGENDMINTEXTSIZE, ROOT's default size of axis labels (in a crowded band, its own size). Where
+ * LEGEND_MIN_TEXT_SIZE, ROOT's default size of axis labels (in a crowded band, its own size). Where
  * the widest label does not fit even at that size, the box grows instead, away from the side of
  * the pad it is placed at (a box at the left grows to the right, one at the right to the left),
  * at most to the pad's frame -- on a 3-d pad that keeps it left of the palette -- and the samples
  * keep their width. A label that does not fit even the grown box is shortened at its end and
- * marked with "...". The band of a 3-d pad shows at most LEGEND3DMAXROWS rows: with more series
+ * marked with "...". The band of a 3-d pad shows at most LEGEND_3D_MAX_ROWS rows: with more series
  * the last row says how many more there are, without a sample.
  *
  * @param s The stream the ROOT macro lines are written to
@@ -247,7 +247,7 @@ inline void emitRootLegend(
     const bool roots_own = position == LegendPosition::AUTO and not three_d;
     const bool band = position == LegendPosition::AUTO and three_d;
     // A crowded band: its first rows, and a last one that sums up the rest.
-    const std::size_t shown = band ? std::min(entries.size(), LEGEND3DMAXROWS) : entries.size();
+    const std::size_t shown = band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size();
     const std::size_t listed = shown < entries.size() ? shown - 1 : shown;
     double box_x1 = 0.;
     double box_x2 = 0.;
@@ -264,7 +264,7 @@ inline void emitRootLegend(
         box << "new TLegend(" << x1 << ", " << y1 << ", " << x2 << ", " << y2 << ");";
         std::ostringstream text_size;
         text_size.imbue(std::locale::classic());
-        text_size << (band ? legendTextSize3D(shown) : LEGENDTEXTSIZE);
+        text_size << (band ? legendTextSize3D(shown) : LEGEND_TEXT_SIZE);
         s << indent << "   TLegend *legend = " << box.str()
           << (band ? " // a 3-d pad: the band at the top left" : "") << '\n'
           << indent << "   legend->SetTextSize(" << text_size.str() << ");" << '\n';
@@ -335,7 +335,7 @@ inline void emitRootLegend(
         std::ostringstream box;
         box.imbue(std::locale::classic());
         box << "const double x1 = " << box_x1 << ", x2 = " << box_x2
-            << ", floor_size = " << (band ? legendTextSize3D(shown) : LEGENDMINTEXTSIZE) << ";";
+            << ", floor_size = " << (band ? legendTextSize3D(shown) : LEGEND_MIN_TEXT_SIZE) << ";";
         s << indent
           << "   { // labels too long for the box are drawn smaller, down to a readable size; then "
              "the box grows"

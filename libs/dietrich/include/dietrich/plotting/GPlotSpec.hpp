@@ -558,21 +558,21 @@ legendBox(LegendPosition position, std::size_t n_series) {
  * without descenders (g, j, p, q, y) came out smaller than one with them; with this size every label
  * has one size. A label too wide for its box at this size is drawn smaller.
  */
-constexpr double CANVASLABELTEXTSIZE = 0.75;
+inline constexpr double CANVAS_LABEL_TEXT_SIZE = 0.75;
 /** The text size of a legend placed in a corner, relative to the pad's height (ROOT) */
-constexpr double LEGENDTEXTSIZE = 0.045;
+inline constexpr double LEGEND_TEXT_SIZE = 0.045;
 /**
  * The smallest text size of a legend with a box of its own (ROOT): ROOT's default size of axis
  * labels, relative to the pad's height. A legend whose widest label does not fit its box at this
  * size gets a wider box rather than smaller text.
  */
-constexpr double LEGENDMINTEXTSIZE = 0.035;
+inline constexpr double LEGEND_MIN_TEXT_SIZE = 0.035;
 /**
  * The second, lower floor of a legend's text size (ROOT): the rows of a crowded band of a 3-d pad
  * (six or seven entries, see legendBox3D()) share its height at this size, and no legend's text
  * gets smaller.
  */
-constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
+inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
 
 /******************************************************************************/
 /**
@@ -739,17 +739,17 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
 }
 
 /** The most rows the band of a 3-d pad shows (legendBox3D()); more series are summed up in the last */
-constexpr std::size_t LEGEND3DMAXROWS = 7;
+inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
 
 /**
- * The text size of the band of a 3-d pad for its number of rows: LEGENDMINTEXTSIZE for up to five,
- * which fill the band to its bottom, and LEGENDCROWDEDTEXTSIZE for six or seven, which share it.
+ * The text size of the band of a 3-d pad for its number of rows: LEGEND_MIN_TEXT_SIZE for up to five,
+ * which fill the band to its bottom, and LEGEND_CROWDED_TEXT_SIZE for six or seven, which share it.
  *
- * @param n_rows The number of rows (at most LEGEND3DMAXROWS)
+ * @param n_rows The number of rows (at most LEGEND_3D_MAX_ROWS)
  * @return The text size, relative to the pad's height
  */
 [[nodiscard]] inline double legendTextSize3D(std::size_t n_rows) {
-    return n_rows <= 5 ? LEGENDMINTEXTSIZE : LEGENDCROWDEDTEXTSIZE;
+    return n_rows <= 5 ? LEGEND_MIN_TEXT_SIZE : LEGEND_CROWDED_TEXT_SIZE;
 }
 
 /**

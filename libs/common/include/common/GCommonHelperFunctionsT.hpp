@@ -191,11 +191,11 @@ to_type narrow(from_type value) {
         constexpr ToCheck TO_MAX = std::numeric_limits<ToCheck>::max();
         constexpr ToCheck TO_MIN = std::numeric_limits<ToCheck>::min();
         constexpr auto MAX_AS_FROM = static_cast<FromCheck>(TO_MAX);
-        constexpr auto MAX_MINUS_ONE_AS_FROM = static_cast<FromCheck>(TO_MAX - 1);
-        constexpr auto MIN_AS_FROM = static_cast<FromCheck>(TO_MIN);
-        constexpr bool MAX_IS_EXACT = (MAX_AS_FROM - MAX_MINUS_ONE_AS_FROM) == FromCheck{1};
+        constexpr bool MAX_IS_EXACT =
+            (MAX_AS_FROM - (static_cast<FromCheck>(TO_MAX - 1))) == FromCheck{1};
 
-        if(std::isnan(check_value) || check_value < MIN_AS_FROM) { // NaN fails every comparison
+        if(std::isnan(check_value) ||
+           check_value < (static_cast<FromCheck>(TO_MIN))) { // NaN fails every comparison
             throw refuse(check_value);
         }
         if constexpr(MAX_IS_EXACT) {

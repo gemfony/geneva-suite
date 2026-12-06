@@ -119,8 +119,8 @@ template <>
 inline std::shared_ptr<Individuals::GNeuralNetworkIndividual>
 makeTestObject<Individuals::GNeuralNetworkIndividual>() {
     return std::make_shared<Individuals::GNeuralNetworkIndividual>(
-        Individuals::GNN_DEF_MINVAR,
-        Individuals::GNN_DEF_MAXVAR
+        Individuals::GNeuralNetworkIndividual::Config{}.min_var,
+        Individuals::GNeuralNetworkIndividual::Config{}.max_var
     );
 }
 
@@ -367,7 +367,7 @@ TEST_CASE(
     using meta_type = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto const sub_factory = std::make_shared<Individuals::GFunctionIndividualFactory>();
     Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual> factory(
-        Individuals::GMETAOPTIMIZERINDIVIDUALCONFIGFILE
+        Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
     );
     factory.registerIndividualFactory(sub_factory);
     Gem::Geneva::Testing::checkIndividual<meta_type>(

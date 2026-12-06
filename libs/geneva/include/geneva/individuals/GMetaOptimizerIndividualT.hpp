@@ -99,18 +99,13 @@ using Gem::Common::operator>>;
 /******************************************************************************/
 // Default settings of the individual (the knobs' defaults are those of the tunable manifest)
 
-constexpr std::size_t GMETAOPT_DEF_NRUNSPEROPT = 10; ///< The number of successive optimization runs
-constexpr double GMETAOPT_DEF_FITNESSTARGET = 0.001; ///< The fitness target
-const MetaOptimizationTarget GMETAOPT_DEF_MOTARGET =
-    MetaOptimizationTarget::BEST_FITNESS; ///< The target used for the meta optimization
-
-const std::string GMETAOPT_DEF_SUBEACONFIG =
+inline constexpr std::string_view GMETAOPT_DEFAULT_SUB_EA_CONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
 /**
  * The configuration file of GMetaOptimizerIndividualT, relative to the working directory, for the
  * programs that do not name another one.
  */
-inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
+inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE =
     "./config/GMetaOptimizerIndividual.json";
 
 /******************************************************************************/
@@ -121,13 +116,13 @@ inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
  */
 struct GMetaOptimizerSettings {
     /// The number of sub-optimizations per evaluation (> 0)
-    std::size_t n_runs_per_optimization = GMETAOPT_DEF_NRUNSPEROPT;
+    std::size_t n_runs_per_optimization = 10;
     /// The fitness below which a sub-optimization stops (the target MIN_SOLVER_CALLS)
-    double fitness_target = GMETAOPT_DEF_FITNESSTARGET;
+    double fitness_target = 0.001;
     /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
-    MetaOptimizationTarget mo_target = GMETAOPT_DEF_MOTARGET;
+    MetaOptimizationTarget mo_target = MetaOptimizationTarget::BEST_FITNESS;
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
-    std::string sub_ea_config = GMETAOPT_DEF_SUBEACONFIG;
+    std::string sub_ea_config = std::string(GMETAOPT_DEFAULT_SUB_EA_CONFIG);
 
     /**
      * @brief The description of the settings (the keys of the configuration file)

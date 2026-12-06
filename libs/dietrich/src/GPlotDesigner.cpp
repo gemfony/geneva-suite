@@ -350,7 +350,7 @@ LegendPosition GBasePlotter::legendPlace() const {
         longest = std::max(longest, e.label.size());
     }
     const double width =
-        (static_cast<double>(longest) * 0.55 * LEGENDMINTEXTSIZE * 0.75 / 0.95) + 0.08;
+        (static_cast<double>(longest) * 0.55 * LEGEND_MIN_TEXT_SIZE * 0.75 / 0.95) + 0.08;
     return freestLegendCorner(
         curves,
         points,
@@ -562,13 +562,13 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         if(two_d) {
             auto f =
                 std::make_unique<GFunctionPlotter2D>(spec.function, *spec.range_x, *spec.range_y);
-            f->setNSamplesX(spec.n_bins_x.value_or(DEFNSAMPLES));
-            f->setNSamplesY(spec.n_bins_y.value_or(DEFNSAMPLES));
+            f->setNSamplesX(spec.n_bins_x.value_or(DEFAULT_N_SAMPLES));
+            f->setNSamplesY(spec.n_bins_y.value_or(DEFAULT_N_SAMPLES));
             p = std::move(f);
         }
         else {
             auto f = std::make_unique<GFunctionPlotter1D>(spec.function, *spec.range_x);
-            f->setNSamplesX(spec.n_bins_x.value_or(DEFNSAMPLES));
+            f->setNSamplesX(spec.n_bins_x.value_or(DEFAULT_N_SAMPLES));
             p = std::move(f);
         }
     } break;
@@ -613,8 +613,9 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
 
     // The markers of a 4-d graph.
     if(auto *g4d = dynamic_cast<GGraph4D *>(p.get())) {
-        const auto [min_size, max_size] =
-            spec.marker_size.value_or(std::make_tuple(DEFMINMARKERSIZE, DEFMAXMARKERSIZE));
+        const auto [min_size, max_size] = spec.marker_size.value_or(
+            std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)
+        );
         g4d->setMinMarkerSize(min_size);
         g4d->setMaxMarkerSize(max_size);
         g4d->setSmallWLargeMarker(spec.small_w_large_marker.value_or(true));
@@ -1010,8 +1011,6 @@ std::vector<std::vector<double>> const &GDataLog::rows(SeriesId id) const {
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-
 /******************************************************************************/
 /**
  * Allows to add a new plotter object

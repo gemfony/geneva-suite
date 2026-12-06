@@ -325,7 +325,7 @@ TEST_CASE(
             OA::GOptimizationAlgorithmFactoryT<OA::GParameterScan>(path),
             OA::GParameterScan().settings()
         );
-        CHECK(ps->settings().max_stall_iterations == Gem::Geneva::DEFAULTMAXPARSCANSTALLIT);
+        CHECK(ps->settings().max_stall_iterations == Gem::Geneva::DEFAULT_MAX_PAR_SCAN_STALL_IT);
         const auto read = Gem::Common::readSettings<OA::GParameterScanSettings>(path);
         CHECK(read == OA::GParameterScan().settings());
     }
@@ -341,8 +341,6 @@ TEST_CASE(
         );
     }
 }
-
-/******************************************************************************/
 
 /******************************************************************************/
 

@@ -54,9 +54,9 @@ namespace Gem::Geneva::SubClientOverhead {
 namespace {
 
 /// lead to member: the time to sleep, then the member's share of the parameters
-constexpr int PARTTAG = 1;
+constexpr int PART_TAG = 1;
 /// member to lead: its result (one double)
-constexpr int DONETAG = 2;
+constexpr int DONE_TAG = 2;
 
 /******************************************************************************/
 /**
@@ -136,7 +136,7 @@ double leadHalf(
                 static_cast<int>(message.size()),
                 MPI_DOUBLE,
                 static_cast<int>(rank),
-                PARTTAG,
+                PART_TAG,
                 group,
                 &requests.back()
             ),
@@ -149,7 +149,7 @@ double leadHalf(
                 1,
                 MPI_DOUBLE,
                 static_cast<int>(rank),
-                DONETAG,
+                DONE_TAG,
                 group,
                 &requests.back()
             ),
@@ -185,12 +185,13 @@ void GSleepGroupMember::setPauses(
  * @param group The group's communicator
  */
 void GSleepGroupMember::serveRound(MPI_Comm group) {
-    const MPI_Status status = Gem::Courtier::probePolled(0, PARTTAG, group, pause_min_, pause_max_);
+    const MPI_Status status =
+        Gem::Courtier::probePolled(0, PART_TAG, group, pause_min_, pause_max_);
     int count = 0;
     check(MPI_Get_count(&status, MPI_DOUBLE, &count), "MPI_Get_count");
     std::vector<double> message(static_cast<std::size_t>(std::max(count, 1)));
     check(
-        MPI_Recv(message.data(), count, MPI_DOUBLE, 0, PARTTAG, group, MPI_STATUS_IGNORE),
+        MPI_Recv(message.data(), count, MPI_DOUBLE, 0, PART_TAG, group, MPI_STATUS_IGNORE),
         "MPI_Recv"
     );
     std::this_thread::sleep_for(std::chrono::duration<double>(message.front()));
@@ -198,7 +199,7 @@ void GSleepGroupMember::serveRound(MPI_Comm group) {
     // The MPI checker does not see that waitPolled() waits for the request.
     // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker)
     MPI_Request request = MPI_REQUEST_NULL;
-    check(MPI_Isend(&result, 1, MPI_DOUBLE, 0, DONETAG, group, &request), "MPI_Isend");
+    check(MPI_Isend(&result, 1, MPI_DOUBLE, 0, DONE_TAG, group, &request), "MPI_Isend");
     check(Gem::Courtier::waitPolled(std::span(&request, 1), pause_min_, pause_max_), "MPI_Testall");
     // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
     parts_++;

@@ -56,15 +56,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 using Gem::Geneva::ActivityMode;
 
-/**
- * @brief A dimensionless floor on the sampling sigma, as a fraction of a parameter's (normalized)
- * range. Without it a collapsed archive (all members coincident) drives the mean-distance bandwidth to
- * zero regardless of remaining search volume, so the sampler stops exploring and the run converges
- * prematurely. The floor is universal because every parameter is normalized to the unit interval. It is
- * small enough not to cap the achievable precision.
- */
-constexpr double ACOR_SIGMA_FLOOR_FRACTION = 1.e-4;
-
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
@@ -347,7 +338,7 @@ void GAntColonyOptimization::constructAnts() {
             // and stall the search prematurely.
             const double sigma = std::max(
                 settings_.xi * sum_dist / static_cast<double>(settings_.archive_size - 1),
-                ACOR_SIGMA_FLOOR_FRACTION
+                1.e-4
             );
 
             // 3. Sample the new coordinate ~ N(mu, sigma).

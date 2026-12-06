@@ -482,7 +482,7 @@ TEST_CASE(
     }
 
     // Five times the time limit of a draw: the first draw still waits, it does not return empty
-    std::this_thread::sleep_for(5 * std::chrono::milliseconds(DEFAULTFACTORYGETWAIT));
+    std::this_thread::sleep_for(5 * std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT));
     CHECK_FALSE(returned.load());
 
     hold.release();

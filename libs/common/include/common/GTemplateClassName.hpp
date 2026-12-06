@@ -48,9 +48,6 @@ namespace Gem::Common {
 
 namespace Detail {
 
-/** @brief Room for the digits and the sign of any integer argument */
-inline constexpr std::size_t MAX_INTEGER_CHARS = 48;
-
 /**
  * @brief The number of characters of one template argument in a class name.
  * @param arg An integer, an enumerator (written as its number), or a pointer to a std::string_view
@@ -66,7 +63,7 @@ consteval std::size_t templateArgumentLength(T arg) {
         return templateArgumentLength(static_cast<int>(arg));
     }
     else if constexpr(std::integral<T>) {
-        std::array<char, MAX_INTEGER_CHARS> chars{};
+        std::array<char, 48> chars{};
         return static_cast<std::size_t>(
             std::to_chars(chars.data(), chars.data() + chars.size(), arg).ptr - chars.data()
         );

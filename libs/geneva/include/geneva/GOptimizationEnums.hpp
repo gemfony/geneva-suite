@@ -68,22 +68,7 @@ constexpr auto gem_enum_names(MaxMode) {
 /**
  * The default number of individuals to be monitored by GFitnessMonitorT<>
  */
-constexpr std::size_t DEFNMONITORINDS = 1;
-
-/******************************************************************************/
-/**
- * The default number of stalls, as of which Genevas swarm implementation switches
- * to repulsion mode. Setting this to 0 will force the swarm algorithm to always
- * use the attraction-mode
- */
-constexpr std::uint32_t DEFREPULSIONTHRESHOLD = 0;
-
-/******************************************************************************/
-/**
- * The maximum number an adaption of an individual should be performed until a
- * valid parameter set was found
- */
-constexpr std::size_t DEFMAXRETRIESUNTILVALID = 10;
+inline constexpr std::size_t DEFAULT_N_MONITOR_INDS = 1;
 
 /******************************************************************************/
 /**
@@ -107,60 +92,13 @@ constexpr auto gem_enum_names(ActivityMode) {
 
 /******************************************************************************/
 /**
- * The number of calls to the genome's adaption function
- * without actual modifications
- */
-constexpr std::size_t DEFMAXUNSUCCESSFULADAPTIONS = 1000;
-
-/******************************************************************************/
-/**
  * The number of individuals to be recorded in each iteration
  */
-constexpr std::size_t DEFNRECORDBESTINDIVIDUALS = 10;
-
-/******************************************************************************/
-/**
- * The worst allowed valid fitness value (positive or negative). This
- * value forms the upper and lower (negative) limit of a sigmoid function.
- */
-constexpr double WORSTALLOWEDVALIDFITNESS = 10000.;
-constexpr double FITNESSSIGMOIDSTEEPNESS = 1000.;
-
-/******************************************************************************/
-/** @brief The optimization algorithm to be used if no others were found */
-const std::string DEFAULTOPTALG = "ea";
+inline constexpr std::size_t DEFAULT_N_RECORD_BEST_INDIVIDUALS = 10;
 
 /******************************************************************************/
 // The default number of threads for parallelization with threads lives in the courtier layer as
 // Gem::Courtier::DEFAULTNSTDTHREADS (courtier/GCourtierEnums.hpp) -- qualify it at the use site.
-
-/******************************************************************************/
-/**
- * The general default population size
- */
-constexpr std::size_t DEFAULTPOPULATIONSIZE = 100;
-
-/**
- * The default population size in evolutionary algorithms
- */
-constexpr std::size_t DEFAULTEAPOPULATIONSIZE = 42;
-
-/**
- * The default number of parents in evolutionary algorithms
- */
-constexpr std::size_t DEFAULTEANPARENTS = 2;
-
-/**
- * The default likelihood for an amalgamation of two obects to take place
- */
-constexpr double DEFAULTAMALGAMATIONLIKELIHOOD = 0.;
-
-/******************************************************************************/
-/******************************************************************************/
-/**
- * Whether reasons for the termination of an optimization run should be emitted
- */
-constexpr bool DEFAULTEMITTERMINATIONREASON = true;
 
 /******************************************************************************/
 /**
@@ -169,109 +107,24 @@ constexpr bool DEFAULTEMITTERMINATIONREASON = true;
 
 /******************************************************************************/
 /**
- * The number of iterations after which information should be
- * emitted about the inner state of the optimization algorithm.
- */
-constexpr std::uint32_t DEFAULTREPORTITER = 1;
-
-/******************************************************************************/
-/**
- * The number of iterations after which a checkpoint should be written.
- * 0 means that no checkpoints are written at all.
- */
-constexpr std::uint32_t DEFAULTCHECKPOINTIT = 0;
-
-/******************************************************************************/
-/**
- * The default base name used for check-pointing. Derivatives of this
- * class can build distinguished filenames from this e.g. by adding
- * the current generation.
- */
-const std::string DEFAULTCPBASENAME = "geneva.cp";
-
-/******************************************************************************/
-/**
- * The default directory used for check-pointing. We choose a directory
- * that will always exist.
- */
-const std::string DEFAULTCPDIR = "./checkpoints/";
-
-/******************************************************************************/
-/**
- * The default serialization mode used for check-pointing
- */
-const Gem::Common::SerializationMode DEFAULTCPSERMODE = Gem::Common::SerializationMode::JSON;
-
-/******************************************************************************/
-/**
  * The default offset for a new optimization run
  */
-constexpr std::uint32_t DEFAULTOFFSET = 0;
+inline constexpr std::uint32_t DEFAULT_OFFSET = 0;
 
 /******************************************************************************/
-/**
- * The default maximum number of iterations
- */
-constexpr std::uint32_t DEFAULTMAXIT = 1000;
-
-/******************************************************************************/
-/**
- * The default minimum number of iterations
- */
-constexpr std::uint32_t DEFAULTMINIT = 0;
-
-/******************************************************************************/
-/**
- * The default maximum number of iterations without improvement. 0 means: ignore
- */
-constexpr std::uint32_t DEFAULTMAXSTALLIT = 20;
-
-/******************************************************************************/
-/**
- * The default maximum number of evaluations of a run. 0 means: no limit
- */
-constexpr std::uint64_t DEFAULTMAXEVALUATIONS = 0;
-
-/**
- * The default time-to-live (in dispatch rounds) of an entry in a networked consumer's late-return
- * buffer: a buffered late return that is not reaped within this many rounds is evicted (and the drop
- * counted/logged). Kept deliberately small -- a late return is only useful for the iteration that
- * immediately follows its submission.
- */
-constexpr std::uint64_t DEFAULTLATERETURNTTL = 2;
-
-/**
- * The default capacity of a networked consumer's late-return buffer, expressed as a MULTIPLE of the
- * population size (the cap scales with the population so it is independent of how a generation is
- * chunked into submission batches). 2.0 lets a full generation's worth of returns linger while the
- * next generation is in flight. 0.0 disables late-return buffering entirely.
- */
-constexpr double DEFAULTLATERETURNCAPFACTOR = 2.0;
 
 /**
  * The default maximum number of iterations without improvement for paramneter
  * scans. As the algorithm has been instructed to scan an entire range, the
  * value is set to 0 (i.e. it is disabled).
  */
-constexpr std::uint32_t DEFAULTMAXPARSCANSTALLIT = 0;
+inline constexpr std::uint32_t DEFAULT_MAX_PAR_SCAN_STALL_IT = 0;
 
 /**
  * The number of points a parameter scan without a specification of its own evaluates when it draws
  * them (its setting scan_mode RANDOM or AROUND_START); each point draws every parameter anew.
  */
-constexpr std::size_t DEFAULTPARSCANPOINTS = 10000;
-
-/**
- * The default standard deviation of a parameter scan around its start (scan_mode AROUND_START), as a
- * fraction of each parameter's range
- */
-constexpr double DEFAULTPARSCANSIGMA = 0.05;
-
-/**
- * The default probability with which a parameter scan around its start (scan_mode AROUND_START)
- * flips a boolean parameter
- */
-constexpr double DEFAULTPARSCANFLIPPROB = 0.1;
+inline constexpr std::size_t DEFAULT_PAR_SCAN_POINTS = 10000;
 
 /******************************************************************************/
 /**
@@ -392,24 +245,10 @@ constexpr auto gem_enum_names(SortingMode) {
 } /* namespace OptimizationAlgorithms */
 
 /******************************************************************************/
-/**
- * Settings for simulated annealing
- */
-constexpr double SA_T0 = 1000.;   ///< The default start temperature in simulated annealing
-constexpr double SA_ALPHA = 0.95; ///< The degradation strength in simulated annealing
 
-/******************************************************************************/
-
-constexpr double DEFAULTSIGMA = 0.025;    ///< Default start value for sigma_
-constexpr double DEFAULTSIGMASIGMA = 0.2; ///< Default width of the gaussian used for sigma adaption
-constexpr double DEFAULTMINSIGMA = 0.001; ///< Default minimum allowed value for sigma_
-constexpr double DEFAULTMAXSIGMA = 1;     ///< Default maximum allowed value for sigma_
-constexpr double DEFAULTADPROB = 1.0;     ///< 100 percent adaption probability for all other cases
-/// Default probability that a flip adaptor flips one value of its group (bool and int32 groups)
-constexpr double DEFAULTFLIPADPROB = 0.05;
-/// Default start distance of the two peaks of a bi-Gauss adaptor, a fraction of the range
-constexpr double DEFAULTDELTA = 0.5;
-constexpr std::uint32_t DEFAULTADAPTIONTHRESHOLD =
+inline constexpr double DEFAULT_SIGMA_SIGMA =
+    0.2; ///< Default width of the gaussian used for sigma adaption
+inline constexpr std::uint32_t DEFAULT_ADAPTION_THRESHOLD =
     1; // Adaption parameters should be adapted whenever an adaption takes place
 
 /******************************************************************************/
@@ -432,17 +271,8 @@ constexpr auto gem_enum_names(AdaptionMode) {
 
 /******************************************************************************/
 
-constexpr double DEFAULTCPERSONAL = 1.49; ///< Default multiplier for personal distances (swarm)
-constexpr double DEFAULTCNEIGHBORHOOD =
-    1.49;                                 ///< Default multiplier for neighborhood distances (swarm)
-constexpr double DEFAULTCGLOBAL = 1.;     ///< Default multiplier for global distances (swarm)
-constexpr double DEFAULTCVELOCITY = 0.72; ///< Default multiplier for velocities (swarm)
-constexpr double DEFAULTVELOCITYRANGEPERCENTAGE =
-    0.15; ///< Default percentage of velocity range used for initialization of velocities
-constexpr std::size_t DEFAULTNNEIGHBORHOODS =
+inline constexpr std::size_t DEFAULT_N_NEIGHBORHOODS =
     5; ///< The default size of each neighborhood in swarm algorithms
-constexpr std::size_t DEFAULTNNEIGHBORHOODMEMBERS =
-    10; ///< The default number of members in each neighborhood
 
 /******************************************************************************/
 namespace OptimizationAlgorithms {
@@ -466,7 +296,7 @@ constexpr auto gem_enum_names(UpdateRule) {
 
 /******************************************************************************/
 
-const OptimizationAlgorithms::UpdateRule DEFAULTUPDATERULE =
+const OptimizationAlgorithms::UpdateRule DEFAULT_UPDATE_RULE =
     OptimizationAlgorithms::UpdateRule::CLASSIC; ///< The default update rule in swarms
 
 /******************************************************************************/

@@ -113,16 +113,6 @@ constexpr auto gem_enum_names(ErrorEstimationMode) {
 // The operator re-export for Gem::Geneva::OptimizationAlgorithms lives in
 // GOptimizationAlgorithmBase.hpp (included above).
 
-/**
- * Default values for the conjugate gradient descent. They mirror the plain
- * gradient descent so a user coming from a plain gradient descent can switch to "cgd" without re-tuning.
- */
-constexpr std::size_t DEFAULTCGDSTARTINGPOINTS = 1;
-constexpr double DEFAULTCGDFINITESTEP = 0.001;
-constexpr double DEFAULTCGDSTEPSIZE = 0.1;
-constexpr std::size_t DEFAULTCGDLBFGSMEMORY =
-    10; ///< Default L-BFGS history size m (gradient_method LBFGS only)
-
 /******************************************************************************/
 /**
  * @brief The settings of conjugate gradient descent: the base's, the starting points, the steps,
@@ -130,15 +120,15 @@ constexpr std::size_t DEFAULTCGDLBFGSMEMORY =
  */
 struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The number of simultaneous, independent descents (> 0)
-    std::size_t n_starting_points = DEFAULTCGDSTARTINGPOINTS;
+    std::size_t n_starting_points = 1;
     /// The size of the difference-quotient step, in per mill of the value range (in ]0, 1000])
-    double finite_step = DEFAULTCGDFINITESTEP;
+    double finite_step = 0.001;
     /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
-    double step_size = DEFAULTCGDSTEPSIZE;
+    double step_size = 0.1;
     /// The search-direction rule (STEEPEST_DESCENT is what "gd" selects)
     GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
     /// The L-BFGS history size m (LBFGS only; > 0)
-    std::size_t lbfgs_memory = DEFAULTCGDLBFGSMEMORY;
+    std::size_t lbfgs_memory = 10;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
     /// The parameter-error estimate at convergence
     ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE;
@@ -509,7 +499,7 @@ private:
 
     // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
     // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed
-    // AUXKEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
+    // AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
     // It remains transient (recomputed during optimization, neither serialized nor restored).
 
     /** @brief Checks the settings (settings_type::check()) */

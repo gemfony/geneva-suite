@@ -45,15 +45,16 @@ namespace Gem::Geneva::Genome {
  * adaption kernels in GAdaption.hpp). Defining them here, rather than privately in one translation
  * unit, keeps both sides addressing the very same blocks.
  *
- * Note: the int32 channel's adaption-fp type is double, so AUXKEY_GAUSS_INT addresses GaussState<double>.
+ * Note: the int32 channel's adaption-fp type is double, so AUX_KEY_GAUSS_INT addresses GaussState<double>.
  */
-constexpr AuxKey AUXKEY_GAUSS_DOUBLE = 1;   ///< GaussState<double>  over the double channel
-constexpr AuxKey AUXKEY_GAUSS_FLOAT = 2;    ///< GaussState<float>   over the float channel
-constexpr AuxKey AUXKEY_BIGAUSS_DOUBLE = 3; ///< BiGaussState<double> over the double channel
-constexpr AuxKey AUXKEY_BIGAUSS_FLOAT = 4;  ///< BiGaussState<float>  over the float channel
-constexpr AuxKey AUXKEY_FLIP_INT = 5;       ///< FlipState           over the int32 channel
-constexpr AuxKey AUXKEY_FLIP_BOOL = 6;      ///< FlipState           over the bool channel
-constexpr AuxKey AUXKEY_GAUSS_INT = 7;      ///< GaussState<double>  over the int32 channel
+inline constexpr AuxKey AUX_KEY_GAUSS_DOUBLE = 1; ///< GaussState<double>  over the double channel
+inline constexpr AuxKey AUX_KEY_GAUSS_FLOAT = 2;  ///< GaussState<float>   over the float channel
+inline constexpr AuxKey AUX_KEY_BI_GAUSS_DOUBLE =
+    3; ///< BiGaussState<double> over the double channel
+inline constexpr AuxKey AUX_KEY_BI_GAUSS_FLOAT = 4; ///< BiGaussState<float>  over the float channel
+inline constexpr AuxKey AUX_KEY_FLIP_INT = 5;       ///< FlipState           over the int32 channel
+inline constexpr AuxKey AUX_KEY_FLIP_BOOL = 6;      ///< FlipState           over the bool channel
+inline constexpr AuxKey AUX_KEY_GAUSS_INT = 7;      ///< GaussState<double>  over the int32 channel
 
 /******************************************************************************/
 

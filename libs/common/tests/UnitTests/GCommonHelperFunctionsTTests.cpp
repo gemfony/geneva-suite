@@ -121,7 +121,7 @@ private:
     bool active_ = false;
 };
 
-constexpr const char *COMMALOCALE = "de_DE.UTF-8";
+constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 
 // A minimal class with the common interface (clone, load, compare), for the helpers that take one
 struct TCommon : Gem::Common::gemfony_common_interface_indicator {
@@ -675,9 +675,9 @@ TEST_CASE(
     "to_string / from_string: numbers do not follow the global locale",
     "[common][helper][to_string]"
 ) {
-    const GGlobalLocale comma(COMMALOCALE);
+    const GGlobalLocale comma(COMMA_LOCALE);
     if(not comma.hasDecimalComma()) {
-        SKIP("the decimal-comma locale " << COMMALOCALE << " is not installed");
+        SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
     }
     CHECK(Gem::Common::to_string(1.5) == "1.5");
     CHECK(Gem::Common::to_string(1234567.5) == "1234567.5");
@@ -943,8 +943,11 @@ TEST_CASE(
 ) {
     // int32_max (2^31-1) IS exactly representable as a double, so equality at
     // the boundary is legitimate (the max_is_exact path).
-    constexpr auto I32MAX = static_cast<double>(std::numeric_limits<std::int32_t>::max());
-    REQUIRE(Gem::Common::narrow<std::int32_t>(I32MAX) == std::numeric_limits<std::int32_t>::max());
+    REQUIRE(
+        Gem::Common::narrow<std::int32_t>(
+            (static_cast<double>(std::numeric_limits<std::int32_t>::max()))
+        ) == std::numeric_limits<std::int32_t>::max()
+    );
 }
 
 TEST_CASE("narrow: int64/double boundary (2^63) is rejected", "[common][helper][narrow]") {

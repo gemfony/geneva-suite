@@ -386,7 +386,7 @@ void GOptimizer::claimContentCreator_(
  * have either been registered with the GOptimizer object or with the first algorithm
  * which has been added to the object. When no algorithm was added to the GOptimizer
  * object (either on the command line or by passing a mnemonic or smart pointer),
- * a default algorithm will be used. Check the @c \#define @c DEFAULTOPTALG for information
+ * a default algorithm will be used. Check the @c \#define @c "ea" for information
  * on the type of algorithm being used. The default algorithm may also be altered
  * by the user. A chain given with -a or the key optimization_algorithms replaces every algorithm set
  * in code, the default algorithm included (takeCommandLineChain_()).

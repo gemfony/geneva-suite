@@ -50,7 +50,7 @@ using namespace Gem::Dietrich;
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 
-const std::size_t NPOINTS = 1000;
+const std::size_t N_POINTS = 1000;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: sets up one GPlotDesigner canvas and its per-parameter-object graphs, then runs the shared random-walk/adaption loop for each; splitting would scatter one linear demo script
 int main() {
@@ -92,7 +92,7 @@ int main() {
     gcdc_adapt_ptr->setYAxisLabel("y");
     // gcdc_adapt_ptr->setDrawArrows();
 
-    for(std::size_t o = 0; o < NPERFOBJECTTYPES; o++) {
+    for(std::size_t o = 0; o < N_PERF_OBJECT_TYPES; o++) {
         // Create a GTestIndividual2 object of size 2
         auto const gti_ptr = std::make_shared<GTestIndividual2>(2, PERFOBJECTTYPE(o));
 
@@ -104,7 +104,7 @@ int main() {
             gti_ptr->testAdaptionConfig()
         );
 
-        for(std::size_t i = 0; i < NPOINTS; i++) {
+        for(std::size_t i = 0; i < N_POINTS; i++) {
             auto const par = gti_ptr->parameterValues<double>();
 
             switch(o) {

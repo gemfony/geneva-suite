@@ -45,7 +45,7 @@
 #include <utility>
 
 // Geneva headers go here
-#include "common/GCommonEnums.hpp" // for DEFAULTBUFFERSIZE
+#include "common/GCommonEnums.hpp" // for DEFAULT_BUFFER_SIZE
 
 namespace Gem::Common::Concurrency {
 
@@ -87,7 +87,7 @@ namespace Gem::Common::Concurrency {
  * @tparam T The element type stored in the queue (must be move-constructible)
  * @tparam T_CAPACITY The maximum number of items; 0 selects an unbounded queue
  */
-template <typename T, std::size_t T_CAPACITY = DEFAULTBUFFERSIZE>
+template <typename T, std::size_t T_CAPACITY = DEFAULT_BUFFER_SIZE>
 class GBlockingMPMCQueueT final {
     static_assert(
         std::is_move_constructible_v<T>,

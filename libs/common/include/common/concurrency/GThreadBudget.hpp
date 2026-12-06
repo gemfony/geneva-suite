@@ -194,7 +194,7 @@ public:
             total = reserved_;
 
             const unsigned int threshold = warnThreshold_();
-            if(reserved_ > threshold && not warned_ && n_warnings_ < MAX_WARNINGS) {
+            if(reserved_ > threshold && not warned_ && n_warnings_ < 3) {
                 warned_ = true;
                 ++n_warnings_;
                 warn = true;
@@ -318,12 +318,6 @@ private:
     }
 
     /***************************************************************************/
-    /**
-     * The warning re-arms when the total drops back below the threshold, but fires at most
-     * this often per process -- a run whose pool churn oscillates around the threshold (e.g. a
-     * meta-optimization constructing sub-pools per generation) must not spam the log.
-     */
-    static constexpr unsigned int MAX_WARNINGS = 3;
 
     mutable std::mutex mutex_;             ///< Guards all bookkeeping below
     std::map<std::size_t, Entry> entries_; ///< Live reservations by key

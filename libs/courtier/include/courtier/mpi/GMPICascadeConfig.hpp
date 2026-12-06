@@ -88,20 +88,20 @@ constexpr auto gem_enum_names(GMPICascadeLayout) {
 struct GMPICascadeConfig {
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The processes of one group, the lead included; the key sub_client_group_size of the file
-    std::uint16_t groupSize = GMPICASCADEDEFAULTGROUPSIZE;
+    std::uint16_t groupSize = MPI_CASCADE_DEFAULT_GROUP_SIZE;
     /// How the base communicator is laid out; set by the program, no key
     GMPICascadeLayout layout = GMPICascadeLayout::SUBMITTER_AND_GROUPS;
     /**
      * The first pause of a polled wait of the cascade after a look that found nothing; the key
      * sub_client_poll_pause_min_us of the file
      */
-    std::chrono::microseconds pauseMin = GMPIPEERPOLLPAUSEMIN;
+    std::chrono::microseconds pauseMin = MPI_PEER_POLL_PAUSE_MIN;
     /// The longest pause of a polled wait of the cascade; the key sub_client_poll_pause_max_us
-    std::chrono::microseconds pauseMax = GMPIPEERPOLLPAUSEMAX;
+    std::chrono::microseconds pauseMax = MPI_PEER_POLL_PAUSE_MAX;
     // NOLINTEND(readability-identifier-naming)
 
     /**
-     * @brief The keys of the file GMPICASCADECONFIGFILE, read with Gem::Common::readSettings(),
+     * @brief The keys of the file MPI_CASCADE_CONFIG_FILE, read with Gem::Common::readSettings(),
      * which writes the file with the current values as its defaults if it is absent (under
      * --update_configs it is refreshed in place) and runs check(). The layout has no key: the
      * program sets it.

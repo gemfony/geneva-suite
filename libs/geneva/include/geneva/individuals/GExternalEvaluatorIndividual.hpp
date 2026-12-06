@@ -64,16 +64,10 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 
-constexpr std::size_t GEEI_DEF_PARDIM = 2;
-constexpr double GEEI_DEF_MINVAR = -10.;
-constexpr double GEEI_DEF_MAXVAR = 10.;
-constexpr bool GEEI_DEF_USECONSTRAINEDDOUBLECOLLECTION = false;
-const std::string GEEI_DEF_PROGNAME = "./evaluator/evaluator.py";
-const std::string GEEI_DEF_PARFILEBASENAME = "parameter_file";
-constexpr std::size_t GEEI_DEF_NRESULTS = 1;
-const std::string GEEI_DEF_STARTMODE = "random";
-constexpr bool GEEI_DEF_REMOVETEMPORARIES = true;
-constexpr std::chrono::seconds GEEI_DEF_EVALUATIONTIMELIMIT{0};
+inline constexpr std::string_view GEEI_DEF_PROGNAME = "./evaluator/evaluator.py";
+inline constexpr std::string_view GEEI_DEFAULT_PAR_FILE_BASE_NAME = "parameter_file";
+inline constexpr bool GEEI_DEFAULT_REMOVE_TEMPORARIES = true;
+inline constexpr std::chrono::seconds GEEI_DEFAULT_EVALUATION_TIME_LIMIT{0};
 
 /******************************************************************************/
 /**
@@ -215,15 +209,15 @@ public:
      * applyConfig() can hand them to each produced individual.
      */
     struct Config {
-        std::string program_name = GEEI_DEF_PROGNAME;
+        std::string program_name = std::string(GEEI_DEF_PROGNAME);
         std::optional<std::string> custom_options; ///< null: no custom options
-        std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
-        std::string init_values = GEEI_DEF_STARTMODE;
-        bool remove_exec_temporaries = GEEI_DEF_REMOVETEMPORARIES;
-        Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEF_EVALUATIONTIMELIMIT};
+        std::string parameter_file_base_name = std::string(GEEI_DEFAULT_PAR_FILE_BASE_NAME);
+        std::string init_values = "random";
+        bool remove_exec_temporaries = GEEI_DEFAULT_REMOVE_TEMPORARIES;
+        Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEFAULT_EVALUATION_TIME_LIMIT};
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
         std::string run_id;
-        std::size_t n_results_expected = GEEI_DEF_NRESULTS;
+        std::size_t n_results_expected = 1;
         bool random_start = false; ///< whether the setup asked for random start values
 
         /**
@@ -296,8 +290,6 @@ public:
 
 protected:
     /***************************************************************************/
-
-    /***************************************************************************/
     /**
      * @brief The evaluation hook: runs the external evaluation program and returns its per-criterion results.
      */
@@ -320,8 +312,8 @@ private:
     std::string parameter_file_base_name_; ///< The name of the parameter file in the run directory
     std::string run_id_;                   ///< Identifies this run with a unique id
     bool remove_exec_temporaries_ =
-        GEEI_DEF_REMOVETEMPORARIES; ///< Indicates whether the run directories should be removed
-    std::chrono::seconds evaluation_time_limit_{GEEI_DEF_EVALUATIONTIMELIMIT}; ///< 0: none
+        GEEI_DEFAULT_REMOVE_TEMPORARIES; ///< Indicates whether the run directories should be removed
+    std::chrono::seconds evaluation_time_limit_{GEEI_DEFAULT_EVALUATION_TIME_LIMIT}; ///< 0: none
 };
 
 /******************************************************************************/

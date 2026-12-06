@@ -66,11 +66,11 @@ namespace Gem::Hap {
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_first_warning_ms{
-    std::chrono::duration_cast<std::chrono::milliseconds>(PRODUCERSTARTFIRSTWARNING).count()
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{10}).count()
 };
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_repeat_warning_ms{
-    std::chrono::duration_cast<std::chrono::milliseconds>(PRODUCERSTARTREPEATWARNING).count()
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{60}).count()
 };
 
 /**
@@ -174,10 +174,10 @@ void GRandomFactory::finalize() {
 /**
  * @brief Allows to retrieve the size of random number arrays.
  *
- * @return The size of a random number array (DEFAULTARRAYSIZE)
+ * @return The size of a random number array (DEFAULT_ARRAY_SIZE)
  */
 std::size_t GRandomFactory::currentArraySize() {
-    return DEFAULTARRAYSIZE;
+    return DEFAULT_ARRAY_SIZE;
 }
 
 /******************************************************************************/
@@ -186,10 +186,10 @@ std::size_t GRandomFactory::currentArraySize() {
  *
  * The random buffer is the data structure holding the random number packages.
  *
- * @return The size of the random buffer (DEFAULTFACTORYBUFFERSIZE)
+ * @return The size of the random buffer (DEFAULT_FACTORY_BUFFER_SIZE)
  */
 std::size_t GRandomFactory::bufferSize() {
-    return DEFAULTFACTORYBUFFERSIZE;
+    return DEFAULT_FACTORY_BUFFER_SIZE;
 }
 
 /******************************************************************************/
@@ -329,7 +329,7 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
  * merely draws starts nothing.
  *
  * @return A unique_ptr to a filled container, or a null pointer if none came within
- *   DEFAULTFACTORYGETWAIT milliseconds
+ *   DEFAULT_FACTORY_GET_WAIT milliseconds
  * @throws GException if none came and no producer thread is left (each has ended with an error),
  *   so that a caller does not wait for ever
  */
@@ -359,7 +359,7 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
     }
 
     std::unique_ptr<random_container> p; // empty
-    if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULTFACTORYGETWAIT))) {
+    if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
         p = std::move(*popped);
     }
     else {
@@ -484,7 +484,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
  *
  * The wait has no time limit: a start that never ends cannot be left behind safely. So that a wedged
  * device is seen as such, a warning names how many producers are at which stage of their start after
- * PRODUCERSTARTFIRSTWARNING, and again every PRODUCERSTARTREPEATWARNING while the wait goes on.
+ * 10 s, and again every 60 s while the wait goes on.
  *
  * @param start The state of the start, as startProducers() returned it
  */

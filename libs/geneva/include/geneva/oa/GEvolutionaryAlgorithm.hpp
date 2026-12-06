@@ -51,10 +51,6 @@
 #include "geneva/oa/GTunableManifest.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
-/**
- * The default sorting mode (matches the classic EA)
- */
-constexpr auto DEFAULTEASORTINGMODE = SortingMode::MU_COMMA_NU_SINGLE;
 
 /******************************************************************************/
 /**
@@ -62,7 +58,7 @@ constexpr auto DEFAULTEASORTINGMODE = SortingMode::MU_COMMA_NU_SINGLE;
  * step-size control. GMetaEvolutionaryAlgorithm has the same.
  */
 struct GEvolutionaryAlgorithmSettings : GParChildSettings {
-    SortingMode sorting_mode = DEFAULTEASORTINGMODE; ///< The sorting scheme
+    SortingMode sorting_mode = SortingMode::MU_COMMA_NU_SINGLE; ///< The sorting scheme
     /// The step-size-control strategy (StepControl)
     StepControl step_control = StepControl::SELF_ADAPT_SCALED;
     /// The constant c of an automatic rate under SELF_ADAPT_SCALED (tau = c/sqrt(2n))

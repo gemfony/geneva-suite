@@ -806,7 +806,7 @@ void GParChild::adjustPopulation_() {
 
 /******************************************************************************/
 /**
- * @brief Writes the unscaled number (DEFAULTSIGMASIGMA) into every automatic self-adaption rate of
+ * @brief Writes the unscaled number (DEFAULT_SIGMA_SIGMA) into every automatic self-adaption rate of
  * the configuration and states it in the log; a given rate is used as written.
  *
  * @param cfg The configuration of the run
@@ -842,10 +842,10 @@ void GParChild::logAutomaticRates_(
             counts.automatic_single,
             "floating-point group(s) of one value");
         add(scaledSelfAdaptionRate(cfg, *scaled_c, 2), counts.automatic_shared, "longer group(s)");
-        add(DEFAULTSIGMASIGMA, counts.automatic_int, "int32 group(s)");
+        add(DEFAULT_SIGMA_SIGMA, counts.automatic_int, "int32 group(s)");
     }
     else {
-        add(DEFAULTSIGMASIGMA,
+        add(DEFAULT_SIGMA_SIGMA,
             counts.automatic_single + counts.automatic_shared + counts.automatic_int,
             "group(s)");
     }

@@ -41,7 +41,7 @@
 #include <utility>
 
 // Geneva headers go here
-#include "common/GCommonEnums.hpp" // for DEFAULTBUFFERSIZE
+#include "common/GCommonEnums.hpp" // for DEFAULT_BUFFER_SIZE
 #include "common/concurrency/GBlockingMPMCQueueT.hpp"
 #include "common/concurrency/GPreallocatedMPMCQueueT.hpp"
 #include "common/concurrency/GQueueCommon.hpp"
@@ -72,7 +72,7 @@ namespace Gem::Common::Concurrency {
  */
 template <
     typename T,
-    std::size_t CAP = DEFAULTBUFFERSIZE,
+    std::size_t CAP = DEFAULT_BUFFER_SIZE,
     QueueBackend BACKEND = QueueBackend::DEQUE>
 class GMPMCQueueT final {
     static_assert(

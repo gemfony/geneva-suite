@@ -85,8 +85,6 @@ private:
 
 constexpr std::size_t SIZE = 24;
 constexpr std::align_val_t WIDE{256};
-constexpr std::size_t PLAIN_ALIGNMENT = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
-constexpr auto WIDE_ALIGNMENT = static_cast<std::size_t>(WIDE);
 
 /**
  * @brief Checks that the memory of @p allocate is counted, observed and aligned to @p alignment,
@@ -140,8 +138,8 @@ TEST_CASE(
     "[weft][testing]"
 ) {
     const auto &nt = std::nothrow;
-    const std::size_t plain = PLAIN_ALIGNMENT;
-    const std::size_t wide = WIDE_ALIGNMENT;
+    const std::size_t plain = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+    const std::size_t wide = (static_cast<std::size_t>(WIDE));
     // new, sized delete and the array forms
     checkPair(plain, [] { return ::operator new(SIZE); }, [](void *p) { ::operator delete(p); });
     checkPair(

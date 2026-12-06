@@ -67,9 +67,9 @@ struct GGenomeSettings {
     /// What to do with a solution flagged invalid by the constraint
     EvaluationPolicy eval_policy = EvaluationPolicy::SIMPLE;
     /// The steepness of the sigmoid transform at its centre (> 0)
-    double steepness = Gem::Geneva::FITNESSSIGMOIDSTEEPNESS;
+    double steepness = 1000.;
     /// The extreme (barrier) values of the sigmoid transform (> 0)
-    double barrier = Gem::Geneva::WORSTALLOWEDVALIDFITNESS;
+    double barrier = 10000.;
     /// The optimization direction (the algorithms always see a minimization problem)
     MaxMode max_mode = MaxMode::MINIMIZE;
     /// How the validity levels of several violated constraints (GGenome::addConstraint()) combine

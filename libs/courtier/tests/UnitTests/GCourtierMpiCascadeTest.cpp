@@ -307,8 +307,8 @@ void pollBarrier(MPI_Comm group) {
     MPI_Ibarrier(group, &request);
     std::ignore = Courtier::waitPolled(
         std::span<MPI_Request>(&request, 1),
-        Courtier::GMPIPEERPOLLPAUSEMIN,
-        Courtier::GMPIPEERPOLLPAUSEMAX
+        Courtier::MPI_PEER_POLL_PAUSE_MIN,
+        Courtier::MPI_PEER_POLL_PAUSE_MAX
     );
     // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
 }
@@ -356,8 +356,8 @@ public:
             MPI_DOUBLE,
             0,
             group,
-            Courtier::GMPIPEERPOLLPAUSEMIN,
-            Courtier::GMPIPEERPOLLPAUSEMAX
+            Courtier::MPI_PEER_POLL_PAUSE_MIN,
+            Courtier::MPI_PEER_POLL_PAUSE_MAX
         );
         const double square = number * number;
         std::ignore = Courtier::mpiGather(
@@ -367,8 +367,8 @@ public:
             MPI_DOUBLE,
             0,
             group,
-            Courtier::GMPIPEERPOLLPAUSEMIN,
-            Courtier::GMPIPEERPOLLPAUSEMAX
+            Courtier::MPI_PEER_POLL_PAUSE_MIN,
+            Courtier::MPI_PEER_POLL_PAUSE_MAX
         );
         ++rounds_;
     }
@@ -474,9 +474,9 @@ private:
 
 /******************************************************************************/
 /** @brief The tag of the item number a lead sends to its members in the websocket scenario */
-constexpr int NUMBERTAG = 7;
+constexpr int NUMBER_TAG = 7;
 /** @brief The tag of a member's answer */
-constexpr int ANSWERTAG = 8;
+constexpr int ANSWER_TAG = 8;
 
 /**
  * A member that waits for its lead's message with probePolled(), receives it and answers with
@@ -493,22 +493,22 @@ public:
     void serveRound(MPI_Comm group) override {
         const MPI_Status status = Courtier::probePolled(
             0,
-            NUMBERTAG,
+            NUMBER_TAG,
             group,
-            Courtier::GMPIPEERPOLLPAUSEMIN,
-            Courtier::GMPIPEERPOLLPAUSEMAX
+            Courtier::MPI_PEER_POLL_PAUSE_MIN,
+            Courtier::MPI_PEER_POLL_PAUSE_MAX
         );
         std::int64_t number = 0;
-        MPI_Recv(&number, 1, MPI_INT64_T, status.MPI_SOURCE, NUMBERTAG, group, MPI_STATUS_IGNORE);
+        MPI_Recv(&number, 1, MPI_INT64_T, status.MPI_SOURCE, NUMBER_TAG, group, MPI_STATUS_IGNORE);
         std::int64_t answer = number * (rankIn(group) + 1);
         // NOLINTBEGIN(clang-analyzer-optin.mpi.MPI-Checker): waitPolled() completes the request;
         // the checker does not know it
         MPI_Request request = MPI_REQUEST_NULL;
-        MPI_Isend(&answer, 1, MPI_INT64_T, 0, ANSWERTAG, group, &request);
+        MPI_Isend(&answer, 1, MPI_INT64_T, 0, ANSWER_TAG, group, &request);
         std::ignore = Courtier::waitPolled(
             std::span<MPI_Request>(&request, 1),
-            Courtier::GMPIPEERPOLLPAUSEMIN,
-            Courtier::GMPIPEERPOLLPAUSEMAX
+            Courtier::MPI_PEER_POLL_PAUSE_MIN,
+            Courtier::MPI_PEER_POLL_PAUSE_MAX
         );
         // NOLINTEND(clang-analyzer-optin.mpi.MPI-Checker)
         ++rounds_;
@@ -531,22 +531,22 @@ std::int64_t probingRound(MPI_Comm group, std::int64_t number) {
     std::vector<MPI_Request> requests;
     for(int member = 1; member < size; ++member) {
         requests.push_back(MPI_REQUEST_NULL);
-        MPI_Isend(&number, 1, MPI_INT64_T, member, NUMBERTAG, group, &requests.back());
+        MPI_Isend(&number, 1, MPI_INT64_T, member, NUMBER_TAG, group, &requests.back());
         requests.push_back(MPI_REQUEST_NULL);
         MPI_Irecv(
             &answers[static_cast<std::size_t>(member)],
             1,
             MPI_INT64_T,
             member,
-            ANSWERTAG,
+            ANSWER_TAG,
             group,
             &requests.back()
         );
     }
     std::ignore = Courtier::waitPolled(
         requests,
-        Courtier::GMPIPEERPOLLPAUSEMIN,
-        Courtier::GMPIPEERPOLLPAUSEMAX
+        Courtier::MPI_PEER_POLL_PAUSE_MIN,
+        Courtier::MPI_PEER_POLL_PAUSE_MAX
     );
     std::int64_t sum = number; // the lead's own share: the number times 1
     for(const auto answer : answers) {
@@ -675,8 +675,8 @@ void checkLayout(
     );
     report.check(config.layout == layout, "config().layout differs");
     report.check(
-        config.pauseMin == Courtier::GMPIPEERPOLLPAUSEMIN &&
-            config.pauseMax == Courtier::GMPIPEERPOLLPAUSEMAX,
+        config.pauseMin == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
+            config.pauseMax == Courtier::MPI_PEER_POLL_PAUSE_MAX,
         "config()'s pauses differ"
     );
 }
@@ -1014,12 +1014,12 @@ int refreshScenario(Report &report, int argc, char *const *argv) {
         report.fail("the scenario must be started with --update_configs");
         return report.failures();
     }
-    const std::filesystem::path file{std::string(Courtier::GMPICASCADECONFIGFILE)};
+    const std::filesystem::path file{std::string(Courtier::MPI_CASCADE_CONFIG_FILE)};
     std::filesystem::remove(file); // so that its existence afterwards says something
     Gem::Common::beginConfigEmission();
     Courtier::GMPICascade cascade([] {
         Courtier::GMPICascadeConfig config;
-        config = Gem::Common::readSettings(std::string(Courtier::GMPICASCADECONFIGFILE), config);
+        config = Gem::Common::readSettings(std::string(Courtier::MPI_CASCADE_CONFIG_FILE), config);
         return config;
     });
     report.check(
@@ -1051,8 +1051,8 @@ int refreshScenario(Report &report, int argc, char *const *argv) {
         std::format("the file has the group size {}, not 4", reread.groupSize)
     );
     report.check(
-        reread.pauseMin == Courtier::GMPIPEERPOLLPAUSEMIN &&
-            reread.pauseMax == Courtier::GMPIPEERPOLLPAUSEMAX,
+        reread.pauseMin == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
+            reread.pauseMax == Courtier::MPI_PEER_POLL_PAUSE_MAX,
         "the file does not have the default poll pauses"
     );
     return report.failures();
@@ -1555,7 +1555,7 @@ int neverUsedScenario(Report &report) {
  */
 int configFileScenario(Report &report) {
     Courtier::GMPICascade cascade([] {
-        const std::filesystem::path file{std::string(Courtier::GMPICASCADECONFIGFILE)};
+        const std::filesystem::path file{std::string(Courtier::MPI_CASCADE_CONFIG_FILE)};
         std::filesystem::create_directories(file.parent_path());
         std::ofstream(file) << R"({ "sub_client_group_size": { "value": 3 },
   "sub_client_poll_pause_min_us": { "value": 20 },
@@ -1931,7 +1931,7 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
 }
 
 /** The exit code a submitter of submitterAbortsScenario() ends the job with */
-constexpr int ABORTCODE = 42;
+constexpr int ABORT_CODE = 42;
 
 /**
  * Holds the first call of abortJob() between its log and its MPI_Abort, for a second call to be
@@ -1995,12 +1995,12 @@ private:
 /**
  * A submitter that catches its failure and ends the job explicitly (entries ...SubmitterAborts and
  * ...SubmitterAbortsTwice): in SUBMITTER_AND_GROUPS rank 0 confirms its role, catches an exception
- * before its consumer exists and calls abortJob() with ABORTCODE and the exception's text. The
+ * before its consumer exists and calls abortJob() with ABORT_CODE and the exception's text. The
  * leads wait for the greeting as MPI clients, without a limit, their members for them: had the
  * submitter returned after the catch instead, the job would never end. abortJob() is refused on
- * every lead and member first. With @p twice a second thread calls abortJob() with ABORTCODE + 1
+ * every lead and member first. With @p twice a second thread calls abortJob() with ABORT_CODE + 1
  * and a reason of its own while the first call is held between its log and its MPI_Abort
- * (GAbortHold): the second call must wait for the first, so that the job ends with ABORTCODE and
+ * (GAbortHold): the second call must wait for the first, so that the job ends with ABORT_CODE and
  * the second reason is never logged. A second call that went on would log its reason and end the
  * job with its own code within the hold.
  *
@@ -2015,7 +2015,7 @@ int submitterAbortsScenario(Report &report, bool twice) {
         report.expectThrow(
             "abortJob() on a lead or a member",
             "abortJob() is called on the submitter",
-            [&] { cascade.abortJob(ABORTCODE, "refused here"); }
+            [&] { cascade.abortJob(ABORT_CODE, "refused here"); }
         );
     }
     if(cascade.role() == ProcessRole::BYSTANDER) {
@@ -2036,10 +2036,10 @@ int submitterAbortsScenario(Report &report, bool twice) {
                 hold.emplace();
                 threads.create_thread([&cascade, &hold] {
                     hold->waitHeld();
-                    cascade.abortJob(ABORTCODE + 1, "a second call of abortJob()");
+                    cascade.abortJob(ABORT_CODE + 1, "a second call of abortJob()");
                 });
             }
-            cascade.abortJob(ABORTCODE, std::format("the submitter failed: {}", e.what()));
+            cascade.abortJob(ABORT_CODE, std::format("the submitter failed: {}", e.what()));
         }
     }
     std::atomic<int> led{0};
@@ -2061,7 +2061,7 @@ int abortWithoutMpiScenario(Report &report, int argc, char *const *argv) {
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
-    cascade.abortJob(ABORTCODE, "the submitter failed without MPI");
+    cascade.abortJob(ABORT_CODE, "the submitter failed without MPI");
 }
 
 /** The time of an empty round (entry ...EmptyRound): a number for a caption, not a gate. */

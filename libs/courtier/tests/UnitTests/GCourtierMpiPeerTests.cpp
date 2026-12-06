@@ -879,7 +879,7 @@ TEST_CASE(
         });
         REQUIRE(eventually([&] { return shell.connectedClients() == 1U; })); // greeted, it asks
         // Past the limit, and past two halt polls that look at it, the client still waits
-        std::this_thread::sleep_for(1s + 2 * Gem::Courtier::GCLIENTHALTPOLLINTERVAL + 500ms);
+        std::this_thread::sleep_for(1s + 2 * Gem::Courtier::CLIENT_HALT_POLL_INTERVAL + 500ms);
         CHECK_FALSE(returned.load());
         shell.stopServer();
         CHECK(eventually([&] { return returned.load(); }));

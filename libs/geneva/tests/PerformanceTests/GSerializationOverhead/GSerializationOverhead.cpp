@@ -47,17 +47,15 @@
 #include "geneva/oa/GAdaption.hpp"
 
 // The number of consecutive measurements
-const std::size_t NMEASUREMENTS = 100;
+const std::size_t N_MEASUREMENTS = 100;
 
 // The maximum object size
-const std::size_t MAXOBJECTSIZE = 100;
 
 // The step size
-const std::size_t STEPSIZE = 10;
 
 // The default serialization mode
-const Gem::Common::SerializationMode DEFAULTSERMODE = Gem::Common::SerializationMode::BINARY;
-// const Gem::Common::serializationMode DEFAULTSERMODE = Gem::Common::SerializationMode::JSON;
+const Gem::Common::SerializationMode DEFAULT_SER_MODE = Gem::Common::SerializationMode::BINARY;
+// const Gem::Common::serializationMode DEFAULT_SER_MODE = Gem::Common::SerializationMode::JSON;
 
 using namespace Gem::Common;
 using namespace Gem::Dietrich;
@@ -68,10 +66,10 @@ using namespace Gem::Geneva::Individuals;
 int main() {
     Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
     std::string const caption = "Times for adaption and serialization (" +
-                                Gem::Common::to_string(NMEASUREMENTS) +
+                                Gem::Common::to_string(N_MEASUREMENTS) +
                                 " measurements each; serialization in " +
-                                std::string(serializationModeToString(DEFAULTSERMODE)) + ")";
-    GPlotDesigner gpd(caption, 2, NPERFOBJECTTYPES);
+                                std::string(serializationModeToString(DEFAULT_SER_MODE)) + ")";
+    GPlotDesigner gpd(caption, 2, N_PERF_OBJECT_TYPES);
 
     auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
     gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
@@ -133,10 +131,10 @@ int main() {
     gcdc_ser_ptr->setXAxisLabel("Number of parameters");
     gcdc_ser_ptr->setYAxisLabel("Time (s)");
 
-    for(std::size_t s = 1; s <= MAXOBJECTSIZE; s += (s < 10 ? 1 : STEPSIZE)) {
+    for(std::size_t s = 1; s <= 100; s += (s < 10 ? 1 : 10)) {
         std::cout << "Starting measurement for object size " << s << '\n';
 
-        for(std::size_t o = 0; o < NPERFOBJECTTYPES; o++) {
+        for(std::size_t o = 0; o < N_PERF_OBJECT_TYPES; o++) {
             // Create a GTestIndividual2 object of the desired size
             auto const gti_ptr = std::make_shared<GTestIndividual2>(s, PERFOBJECTTYPE(o));
 
@@ -148,22 +146,22 @@ int main() {
                 gti_ptr->testAdaptionConfig()
             );
 
-            // First test the time needed for NMEASUREMENTS
+            // First test the time needed for N_MEASUREMENTS
             // consecutive adaptions
             std::chrono::system_clock::time_point const pre_adapt =
                 std::chrono::system_clock::now();
-            for(std::size_t i = 1; i <= NMEASUREMENTS; i++) {
+            for(std::size_t i = 1; i <= N_MEASUREMENTS; i++) {
                 adaptor.adapt(*gti_ptr);
             }
             std::chrono::system_clock::time_point const post_adapt =
                 std::chrono::system_clock::now();
 
-            // Now measure the time needed for NMEASUREMENTS
+            // Now measure the time needed for N_MEASUREMENTS
             // consecutive (de-)serializations in the fastest mode (binary)
             std::chrono::system_clock::time_point const pre_serialization =
                 std::chrono::system_clock::now();
-            for(std::size_t i = 1; i <= NMEASUREMENTS; i++) {
-                gti_ptr->fromString(gti_ptr->toString(DEFAULTSERMODE), DEFAULTSERMODE);
+            for(std::size_t i = 1; i <= N_MEASUREMENTS; i++) {
+                gti_ptr->fromString(gti_ptr->toString(DEFAULT_SER_MODE), DEFAULT_SER_MODE);
             }
             std::chrono::system_clock::time_point const post_serialization =
                 std::chrono::system_clock::now();

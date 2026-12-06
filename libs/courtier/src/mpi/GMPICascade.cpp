@@ -69,15 +69,15 @@ namespace Gem::Courtier {
 namespace {
 
 /// The two commands a lead announces to its members, one MPI_INT on the status communicator
-constexpr int ROUNDSTOP = 0;
-constexpr int ROUNDGO = 1;
+constexpr int ROUND_STOP = 0;
+constexpr int ROUND_GO = 1;
 
 /// The first number of rank 0's packed configuration (GMPICascade::packed_config_type)
-constexpr std::int64_t CONFIGFAILED = 0;
-constexpr std::int64_t CONFIGPROVIDED = 1;
+constexpr std::int64_t CONFIG_FAILED = 0;
+constexpr std::int64_t CONFIG_PROVIDED = 1;
 
 /// The longest part of rank 0's failure text that reaches the other ranks
-constexpr std::size_t MAXREASON = 4096;
+constexpr std::size_t MAX_REASON = 4096;
 
 /******************************************************************************/
 /**
@@ -376,7 +376,7 @@ void GMPICascade::releaseLocked_() noexcept {
         return;
     }
     released_ = true;
-    this->guarded_("release()", [this] { this->announce_(ROUNDSTOP); });
+    this->guarded_("release()", [this] { this->announce_(ROUND_STOP); });
     if(lifecycle_ != nullptr) {
         this->guarded_("tearDown()", [this] { lifecycle_->tearDown(group_); });
     }
@@ -525,14 +525,14 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
     // every rank. The reason itself follows in a broadcast of its own (below), in a fixed buffer:
     // nothing before a broadcast may throw.
     packed_config_type packed{};
-    packed[0] = CONFIGFAILED;
+    packed[0] = CONFIG_FAILED;
     std::exception_ptr failure;
-    std::array<char, MAXREASON> reason{};
+    std::array<char, MAX_REASON> reason{};
     if(base_rank_ == 0) {
         try {
             const GMPICascadeConfig provided = config_on_rank0();
             packed = {
-                CONFIGPROVIDED,
+                CONFIG_PROVIDED,
                 provided.groupSize,
                 static_cast<std::int64_t>(provided.layout),
                 provided.pauseMin.count(),
@@ -563,19 +563,19 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
             "cascade on every rank before any MPI environment exists."
         );
     }
-    if(packed[0] != CONFIGPROVIDED) {
+    if(packed[0] != CONFIG_PROVIDED) {
         // Every rank prints rank 0's reason: rank 0 alone may be ended by the launcher before it
         // prints, once another rank has failed and left.
         const auto length = static_cast<std::size_t>(
-            std::clamp<std::int64_t>(packed[1], 0, static_cast<std::int64_t>(MAXREASON))
+            std::clamp<std::int64_t>(packed[1], 0, static_cast<std::int64_t>(MAX_REASON))
         );
         this->broadcast_(
             reason.data(),
             static_cast<int>(length),
             MPI_CHAR,
             base_,
-            GMPIPEERPOLLPAUSEMIN,
-            GMPIPEERPOLLPAUSEMAX,
+            MPI_PEER_POLL_PAUSE_MIN,
+            MPI_PEER_POLL_PAUSE_MAX,
             "GMPICascade(), the broadcast of rank 0's failure"
         );
         if(failure) {
@@ -649,8 +649,8 @@ bool GMPICascade::agree_(packed_config_type &packed, bool refuse) noexcept {
         static_cast<int>(packed.size()),
         MPI_INT64_T,
         base_,
-        GMPIPEERPOLLPAUSEMIN,
-        GMPIPEERPOLLPAUSEMAX,
+        MPI_PEER_POLL_PAUSE_MIN,
+        MPI_PEER_POLL_PAUSE_MAX,
         "GMPICascade(), the broadcast of the configuration"
     );
     int refused_here = refuse ? 1 : 0;
@@ -661,8 +661,8 @@ bool GMPICascade::agree_(packed_config_type &packed, bool refuse) noexcept {
     this->waitStarted_(
         MPI_Iallreduce(&refused_here, &refused_anywhere, 1, MPI_INT, MPI_MAX, base_, &request),
         request,
-        GMPIPEERPOLLPAUSEMIN,
-        GMPIPEERPOLLPAUSEMAX,
+        MPI_PEER_POLL_PAUSE_MIN,
+        MPI_PEER_POLL_PAUSE_MAX,
         "GMPICascade(), the agreement of the ranks"
     );
     agreed_ = true;
@@ -678,7 +678,7 @@ bool GMPICascade::agree_(packed_config_type &packed, bool refuse) noexcept {
 void GMPICascade::refuseWithOthers_() noexcept {
     this->mpiChecked_(MPI_Comm_rank(base_, &base_rank_), "MPI_Comm_rank");
     packed_config_type packed{};
-    packed[0] = CONFIGFAILED;
+    packed[0] = CONFIG_FAILED;
     std::ignore = this->agree_(packed, true);
 }
 
@@ -701,7 +701,7 @@ void GMPICascade::announceRound_() {
         );
     }
     announced_ = true;
-    this->announce_(ROUNDGO);
+    this->announce_(ROUND_GO);
 }
 
 /******************************************************************************/
@@ -709,7 +709,7 @@ void GMPICascade::announceRound_() {
  * @brief Broadcasts @p command from the lead to its members on the status communicator and waits
  * for the broadcast to complete, polled. An MPI error ends the job (broadcast_()).
  *
- * @param command ROUNDGO or ROUNDSTOP
+ * @param command ROUND_GO or ROUND_STOP
  */
 void GMPICascade::announce_(int command) {
     this->broadcast_(
@@ -850,7 +850,7 @@ void GMPICascade::mpiChecked_(int result, std::string_view call) const noexcept 
  * @return true for a round, false for the stop (which is latched)
  */
 bool GMPICascade::waitForRound_() {
-    int command = ROUNDSTOP;
+    int command = ROUND_STOP;
     this->broadcast_(
         &command,
         1,
@@ -860,7 +860,7 @@ bool GMPICascade::waitForRound_() {
         config_.pauseMax,
         "the wait for a command of the lead"
     );
-    stop_received_ = (command != ROUNDGO);
+    stop_received_ = (command != ROUND_GO);
     return not stop_received_;
 }
 

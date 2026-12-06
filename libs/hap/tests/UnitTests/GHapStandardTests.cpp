@@ -56,18 +56,18 @@ TEST_CASE("GHap autoProducerThreadCount is hardware-derived and clamped", "[hap]
     const std::uint16_t n = Gem::Hap::autoProducerThreadCount();
 
     // Always within the documented clamp, and never zero (so producers actually start).
-    REQUIRE(n >= Gem::Hap::DEFAULT01PRODUCERTHREADS);
-    REQUIRE(n <= Gem::Hap::MAXAUTOPRODUCERTHREADS);
+    REQUIRE(n >= Gem::Hap::DEFAULT_01_PRODUCER_THREADS);
+    REQUIRE(n <= Gem::Hap::MAX_AUTO_PRODUCER_THREADS);
 
     // Exactly the clamp(hw / divisor, floor, cap) the helper documents, of the hardware threads
     // assigned to the process.
     const unsigned int hw = Gem::Common::getNHardwareThreads();
     const unsigned int scaled = std::max<unsigned int>(
-        Gem::Hap::DEFAULT01PRODUCERTHREADS,
-        hw / Gem::Hap::PRODUCERTHREADS_HW_DIVISOR
+        Gem::Hap::DEFAULT_01_PRODUCER_THREADS,
+        hw / Gem::Hap::PRODUCER_THREADS_HW_DIVISOR
     );
     const std::uint16_t expected = static_cast<std::uint16_t>(
-        std::min<unsigned int>(scaled, Gem::Hap::MAXAUTOPRODUCERTHREADS)
+        std::min<unsigned int>(scaled, Gem::Hap::MAX_AUTO_PRODUCER_THREADS)
     );
     REQUIRE(n == expected);
 }

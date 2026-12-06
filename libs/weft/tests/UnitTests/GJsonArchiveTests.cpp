@@ -275,7 +275,7 @@ private:
     bool active_;
 };
 
-constexpr const char *COMMALOCALE = "de_DE.UTF-8";
+constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 using fp_values = std::tuple<float, double, long double, std::vector<double>>;
 
 std::string writeFp(const fp_values &v) {
@@ -301,9 +301,9 @@ TEST_CASE(
 
     std::string under_comma;
     {
-        const GNumericLocale comma(COMMALOCALE);
+        const GNumericLocale comma(COMMA_LOCALE);
         if(not comma.hasDecimalComma()) {
-            SKIP("the decimal-comma locale " << COMMALOCALE << " is not installed");
+            SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
         }
         under_comma = writeFp(values);
     }
@@ -317,7 +317,7 @@ TEST_CASE(
         const GNumericLocale c("C");
         under_c = writeFp(values);
     }
-    const GNumericLocale comma(COMMALOCALE);
+    const GNumericLocale comma(COMMA_LOCALE);
     CHECK(readFp(under_c) == values);
     CHECK(under_c == under_comma);
 }

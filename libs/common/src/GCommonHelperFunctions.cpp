@@ -255,7 +255,7 @@ std::uint64_t randomBits64() {
  * Linux the size of its affinity mask, elsewhere std::thread::hardware_concurrency(). It is read
  * once, on the first call, from the mask of the calling thread (normally the one the process
  * started with), and then stays the same. If the system says nothing, a warning is logged and
- * DEFAULTNHARDWARETHREADS is used. A request for 0 threads throughout the collection means this
+ * DEFAULT_N_HARDWARE_THREADS is used. A request for 0 threads throughout the collection means this
  * number. Thread-safe.
  *
  * @return The number of hardware threads assigned to this process, at least 1
@@ -266,10 +266,10 @@ unsigned int getNHardwareThreads() {
         if(n == 0) {
             GEM_LOGGER << "The system does not say how many hardware threads this process may use."
                        << '\n'
-                       << "Using the default value " << DEFAULTNHARDWARETHREADS << " instead."
+                       << "Using the default value " << DEFAULT_N_HARDWARE_THREADS << " instead."
                        << '\n'
                        << GEM_WARNING;
-            return DEFAULTNHARDWARETHREADS;
+            return DEFAULT_N_HARDWARE_THREADS;
         }
         return n;
     }();

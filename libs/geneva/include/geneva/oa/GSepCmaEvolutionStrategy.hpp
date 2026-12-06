@@ -53,19 +53,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * The default offspring count (lambda) per generation. 0 means "use the textbook
- * default 4 + floor(3*ln(n))".
- */
-constexpr std::size_t DEFAULTSEPCMALAMBDA = 0;
-
-/******************************************************************************/
-/**
  * @brief The settings of the separable CMA evolution strategy: the base's, the numbers of offspring
  * and parents, the covariance adaptation, the selection and the initial step size.
  */
 struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     /// The number of offspring per generation (0: the textbook default 4 + floor(3 ln n))
-    std::size_t lambda = DEFAULTSEPCMALAMBDA;
+    std::size_t lambda = 0;
     std::size_t mu = 0;           ///< The number of selected parents (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
     bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
@@ -380,7 +373,7 @@ private:
     // User-facing strategy parameters (configured by the user / factory)
 
     /// The number of offspring per generation of this run (from the setting lambda)
-    std::size_t lambda_ = DEFAULTSEPCMALAMBDA;
+    std::size_t lambda_ = 0;
     std::size_t mu_ = 0; ///< The number of selected parents of this run (from the setting mu)
 
     /***************************************************************************/

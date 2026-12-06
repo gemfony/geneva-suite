@@ -64,7 +64,6 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 // Default values for the variables used by the optimizer
-constexpr bool GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY = true;
 
 /******************************************************************************/
 /**
@@ -345,7 +344,7 @@ private:
         0; ///< The iterations of the chain so far: the chain offset of the next algorithm, and getIteration_()
     /// Whether only the best individuals of an algorithm are copied to the next one
     //! [coding-naming-example#3]
-    bool copy_best_individuals_only_ = GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY;
+    bool copy_best_individuals_only_ = true;
     //! [coding-naming-example#3]
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
@@ -357,7 +356,7 @@ private:
     // The default algorithm (if any)
     std::shared_ptr<OA::GOptimizationAlgorithmBase> default_algorithm_;
     // A string representation of the default algorithm
-    const std::string default_algorithm_str_ = DEFAULTOPTALG; ///< This is the last fall-back
+    const std::string default_algorithm_str_ = "ea"; ///< This is the last fall-back
     // Holds an object capable of producing objects of the desired type
     std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr_;
     // Where content_creator_ptr_ came from (enforces one-individual-per-process, see claimContentCreator_)

@@ -2364,7 +2364,7 @@ TEST_CASE(
         CHECK(right.contains(
             "legend->SetX1(TMath::Max(TMath::Min(x1, gPad->GetLeftMargin() + 0.01), x2 - width));"
         ));
-        CHECK(LEGENDMINTEXTSIZE < LEGENDTEXTSIZE);
+        CHECK(LEGEND_MIN_TEXT_SIZE < LEGEND_TEXT_SIZE);
     }
 }
 
@@ -2480,8 +2480,8 @@ TEST_CASE(
 ) {
     CHECK(std::abs(std::get<1>(legendBox3D(5)) - 0.70) < 1e-12);
     CHECK(std::abs(std::get<1>(legendBox3D(9)) - 0.70) < 1e-12);
-    CHECK(legendTextSize3D(5) == LEGENDMINTEXTSIZE);
-    CHECK(legendTextSize3D(6) == LEGENDCROWDEDTEXTSIZE);
+    CHECK(legendTextSize3D(5) == LEGEND_MIN_TEXT_SIZE);
+    CHECK(legendTextSize3D(6) == LEGEND_CROWDED_TEXT_SIZE);
 
     auto const primary = smallSurface(SurfaceProjection::NONE);
     primary->setPlotLabel("series 0");
@@ -2710,7 +2710,7 @@ TEST_CASE(
     const std::string s = gpd.plot();
     std::ostringstream size;
     size.imbue(std::locale::classic());
-    size << "double size = " << CANVASLABELTEXTSIZE << ";";
+    size << "double size = " << CANVAS_LABEL_TEXT_SIZE << ";";
     const auto label = s.find("new TPaveLabel(");
     const auto set = s.find("canvasTitle->SetTextSize(size);");
     const auto draw = s.find("canvasTitle->Draw();");

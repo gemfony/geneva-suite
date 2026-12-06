@@ -57,10 +57,7 @@ using Gem::Geneva::ActivityMode;
 /******************************************************************************/
 /** The SPSO-2011 inertia / acceleration constants */
 namespace {
-const double SPSO_W = 1. / (2. * std::numbers::ln2); ///< inertia weight w = 1/(2 ln 2)
-const double SPSO_C = 0.5 + std::numbers::ln2;       ///< acceleration c = 1/2 + ln 2
-constexpr double SPSO_VMAX_FACTOR =
-    0.2; ///< velocity clamp as a fraction of the normalized unit interval
+const double SPSO_C = 0.5 + std::numbers::ln2; ///< acceleration c = 1/2 + ln 2
 } // namespace
 
 /******************************************************************************/
@@ -88,14 +85,6 @@ void GStandardPSO2011Settings::check() const {
 std::size_t GStandardPSO2011::configuredPopulationSize_() const {
     return settings_.swarm_size;
 }
-
-/******************************************************************************/
-
-/******************************************************************************/
-
-/******************************************************************************/
-
-/******************************************************************************/
 
 /******************************************************************************/
 /**
@@ -384,10 +373,10 @@ void GStandardPSO2011::updatePositions() {
         // the swarm settle and refine.
         std::vector<double> &v = velocities_[i];
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-            v[d] = (SPSO_W * v[d]) + (x_prime[d] - x[d]);
-            // Velocity stabilization (not boundary clamping): cap each component to SPSO_VMAX_FACTOR, a
+            v[d] = ((1. / (2. * std::numbers::ln2)) * v[d]) + (x_prime[d] - x[d]);
+            // Velocity stabilization (not boundary clamping): cap each component to 0.2, a
             // dimensionless fraction of the normalized unit interval (uniform across parameters).
-            v[d] = std::clamp(v[d], -SPSO_VMAX_FACTOR, SPSO_VMAX_FACTOR);
+            v[d] = std::clamp(v[d], -0.2, 0.2);
             x[d] = x[d] + v[d];
         }
 

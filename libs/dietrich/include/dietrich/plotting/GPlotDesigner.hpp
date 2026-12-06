@@ -253,8 +253,8 @@ private:
         plotters_cnt_; ///< A list of plots to be added to the diagram
 
     std::size_t c_x_div_ = 1, c_y_div_ = 1; ///< The number of divisions in x- and y-direction
-    std::uint32_t c_x_dim_ = DEFCXDIM,
-                  c_y_dim_ = DEFCYDIM; ///< Holds the number of pixels of the canvas
+    std::uint32_t c_x_dim_ = 1024,
+                  c_y_dim_ = 768; ///< Holds the number of pixels of the canvas
 
     std::string canvas_label_ =
         std::string("empty"); ///< A label to be assigned to the entire canvas
@@ -264,7 +264,7 @@ private:
 
     bool show_canvas_label_ = true; ///< Whether the canvas label is shown as the figure's title
 
-    std::size_t n_indention_spaces_ = DEFNINDENTIONSPACES;
+    std::size_t n_indention_spaces_ = 3;
 
     // --- Backend selection (transient; not part of the serialized / compared state) ---
 

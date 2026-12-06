@@ -61,7 +61,7 @@ class GOptimizer;
  * The configuration file of the launcher and of Geneva (OptimizationSteps::config_file), relative
  * to the working directory, for the programs that do not name another one.
  */
-inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.json";
+inline constexpr std::string_view GOPTIMIZER_CONFIG_FILE = "./config/GOptimizer.json";
 
 /******************************************************************************/
 /**
@@ -262,7 +262,7 @@ private:
  */
 struct OptimizationSteps {
     /** The configuration file of the launcher and of Geneva */
-    std::filesystem::path config_file = GOPTIMIZERCONFIGFILE;
+    std::filesystem::path config_file = GOPTIMIZER_CONFIG_FILE;
     /** Registers the program's own options into the launcher's parser */
     std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
     /** Every process, once its role is known: may end the program by returning an exit code */

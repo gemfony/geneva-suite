@@ -53,24 +53,13 @@
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
-/**
- * Default values for the Generalized (Dual) Simulated Annealing algorithm.
- */
-constexpr std::size_t DEFAULTGSANCHAINS = 1; ///< Number of independent Markov chains
-constexpr double DEFAULTGSAQV = 2.62;        ///< Visiting (distribution) parameter q_v
-constexpr double DEFAULTGSAQA = -5.0;        ///< Acceptance parameter q_a
-constexpr double DEFAULTGSAT0 = 0.; ///< Initial visiting temperature (0 => derive from ranges)
-constexpr std::uint32_t DEFAULTGSAREANNEAL =
-    0; ///< Per-chain stall steps before a cooling-clock restart (0 = disabled)
-constexpr double DEFAULTGSACOOLING =
-    1.; ///< Cooling timescale: divides the step counter in the schedule (1 = strict/faithful schedule)
 
 /** @brief Number of population slots used per chain (current + proposal) */
-constexpr std::size_t GSA_SLOTS_PER_CHAIN = 2;
+inline constexpr std::size_t GSA_SLOTS_PER_CHAIN = 2;
 /** @brief Slot offset of the current ("incumbent") point within a chain block */
-constexpr std::size_t GSA_CURRENT = 0;
+inline constexpr std::size_t GSA_CURRENT = 0;
 /** @brief Slot offset of the proposal point within a chain block */
-constexpr std::size_t GSA_PROPOSAL = 1;
+inline constexpr std::size_t GSA_PROPOSAL = 1;
 
 /******************************************************************************/
 /**
@@ -78,14 +67,14 @@ constexpr std::size_t GSA_PROPOSAL = 1;
  * parameters of visiting, acceptance and cooling.
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
-    std::size_t n_chains = DEFAULTGSANCHAINS; ///< The number of independent Markov chains (> 0)
-    double qv = DEFAULTGSAQV; ///< The visiting (distribution) parameter q_v, in ]1,3[
-    double qa = DEFAULTGSAQA; ///< The acceptance parameter q_a (!= 1)
-    double t0 = DEFAULTGSAT0; ///< The initial visiting temperature (0: derived from the ranges)
+    std::size_t n_chains = 1; ///< The number of independent Markov chains (> 0)
+    double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in ]1,3[
+    double qa = -5.0;         ///< The acceptance parameter q_a (!= 1)
+    double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
     /// The per-chain stall steps before a cooling-clock restart (0: none)
-    std::uint32_t reannealing_steps = DEFAULTGSAREANNEAL;
+    std::uint32_t reannealing_steps = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
-    double cooling_timescale = DEFAULTGSACOOLING;
+    double cooling_timescale = 1.;
 
     /**
      * @brief The description of the settings: the base's and this struct's

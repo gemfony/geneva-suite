@@ -53,9 +53,6 @@ constexpr std::string_view TRUE_WORD = "true";
 constexpr std::string_view FALSE_WORD = "false";
 /** @brief A time stamp in a field, as std::format writes it: ISO 8601, in UTC */
 constexpr std::string_view TIME_STAMP_FIELD = "{:%FT%TZ}";
-/** @brief The same format as std::chrono::parse reads it: TIME_STAMP_FIELD without its braces */
-constexpr std::string_view TIME_STAMP_FORMAT =
-    TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3);
 
 /******************************************************************************/
 /**
@@ -171,7 +168,10 @@ std::optional<GValue> valueOf(std::string const &field, ColumnType type) {
     case ColumnType::TIMESTAMP: {
         std::istringstream in(field);
         GTimeStamp stamp;
-        in >> std::chrono::parse(std::string(TIME_STAMP_FORMAT), stamp);
+        in >> std::chrono::parse(
+                  std::string(TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3)),
+                  stamp
+              );
         if(in.fail() || in.peek() != std::istringstream::traits_type::eof()) {
             return std::nullopt;
         }

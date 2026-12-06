@@ -241,14 +241,13 @@ private:
 /******************************************************************************/
 TEST_CASE("The defaults of the poll's timing are the constants and an unusable timing is refused") {
     const GMPIPollTiming timing;
-    CHECK(timing.pauseMin == Gem::Courtier::GMPIPEERPOLLPAUSEMIN);
-    CHECK(timing.pauseMax == Gem::Courtier::GMPIPEERPOLLPAUSEMAX);
-    CHECK(timing.rounds == Gem::Courtier::GMPIPEERPOLLROUNDS);
-    CHECK(timing.drainGrace == Gem::Courtier::GMPIPEERDRAINGRACE);
-    CHECK(Gem::Courtier::GMPIPEERPOLLPAUSEMIN == 50us);
-    CHECK(Gem::Courtier::GMPIPEERPOLLPAUSEMAX == 1ms);
-    CHECK(Gem::Courtier::GMPIPEERPOLLROUNDS == 16);
-    CHECK(Gem::Courtier::GMPIPEERDRAINGRACE == 2s);
+    CHECK(timing.pauseMin == Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN);
+    CHECK(timing.pauseMax == Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX);
+    CHECK(timing.rounds == 16);
+    CHECK(timing.drainGrace == Gem::Courtier::MPI_PEER_DRAIN_GRACE);
+    CHECK(Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN == 50us);
+    CHECK(Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX == 1ms);
+    CHECK(Gem::Courtier::MPI_PEER_DRAIN_GRACE == 2s);
 
     const auto world = std::make_shared<GMPIFakeWorld>(2);
     Threads threads(1);

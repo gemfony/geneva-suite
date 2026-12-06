@@ -69,7 +69,7 @@ namespace Gem::Common {
  * limit. A fixed constant, not a build switch: it is part of the
  * type of installed queues, so a program and the libraries must agree on it.
  */
-constexpr std::size_t DEFAULTBUFFERSIZE = 5000;
+inline constexpr std::size_t DEFAULT_BUFFER_SIZE = 5000;
 
 /******************************************************************************/
 // A basetype used for all enums in Geneva
@@ -279,7 +279,7 @@ std::string numericEnumValueList() {
 /**
  * The limit for similarity checks of floating point numbers
  */
-constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
+inline constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
 
 /******************************************************************************/
 /**
@@ -332,8 +332,8 @@ constexpr auto gem_enum_names(LogType) {
 /**
  * Used in parameter definitions (GParserBuilder)
  */
-constexpr bool VAR_IS_ESSENTIAL = true;
-constexpr bool VAR_IS_SECONDARY = false;
+inline constexpr bool VAR_IS_ESSENTIAL = true;
+inline constexpr bool VAR_IS_SECONDARY = false;
 
 /******************************************************************************/
 /**
@@ -357,11 +357,7 @@ constexpr auto gem_enum_names(SerializationMode) {
 }
 
 /******************************************************************************/
-/**
- * Specification of whether checkExpectation should emit messages
- */
-constexpr bool CE_SILENT = false;
-constexpr bool CE_WITH_MESSAGES = true;
+inline constexpr bool CE_WITH_MESSAGES = true;
 
 /******************************************************************************/
 /**
@@ -389,11 +385,11 @@ constexpr auto gem_enum_names(Expectation) {
  * The number of threads getNHardwareThreads() reports when the system does not say how many
  * hardware threads the process may use.
  */
-constexpr unsigned int DEFAULTNHARDWARETHREADS = 2;
+inline constexpr unsigned int DEFAULT_N_HARDWARE_THREADS = 2;
 /**
  * Specification of the default maximum number of threads
  */
-constexpr unsigned int DEFAULTMAXNHARDWARETHREADS = 4;
+inline constexpr unsigned int DEFAULT_MAX_N_HARDWARE_THREADS = 4;
 
 /******************************************************************************/
 

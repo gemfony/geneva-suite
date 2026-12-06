@@ -125,7 +125,7 @@ private:
     bool active_ = false;
 };
 
-constexpr const char *COMMALOCALE = "de_DE.UTF-8";
+constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -214,10 +214,10 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        const GGlobalLocale comma(COMMALOCALE);
+        const GGlobalLocale comma(COMMA_LOCALE);
         if(not comma.hasDecimalComma()) {
             std::filesystem::remove(cfg);
-            SKIP("the decimal-comma locale " << COMMALOCALE << " is not installed");
+            SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
         }
         GParserBuilder gpb;
         double scale = 0.0;

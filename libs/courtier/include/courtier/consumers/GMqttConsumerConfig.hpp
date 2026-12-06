@@ -43,7 +43,7 @@
 #include "common/GCommonEnums.hpp" // serializationMode
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
-#include "courtier/GCourtierEnums.hpp" // GMQTTDEFAULT*, GBEASTCONSUMERPINGINTERVAL
+#include "courtier/GCourtierEnums.hpp" // GMQTTDEFAULT*, CONSUMER_PING_INTERVAL
 
 namespace Gem::Courtier {
 
@@ -64,23 +64,23 @@ struct GMqttConsumerConfig {
     static constexpr std::string_view MNEMONIC = "mqtt";
 
     /// Both: the name or address of the broker
-    std::string ip = GMQTTDEFAULTBROKER;
+    std::string ip = "127.0.0.1";
     /// Both: the broker's port
-    unsigned short port = GMQTTDEFAULTPORT;
+    unsigned short port = 1883;
     /**
      * Both: the prefix of the topics; a server and its clients use the same one, and servers on
      * one broker use different ones
      */
-    std::string topic = GMQTTDEFAULTTOPIC;
+    std::string topic = "gem";
     // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of work items on the wire
-    Gem::Common::SerializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
+    Gem::Common::SerializationMode serializationMode = CONSUMER_SERIALIZATION_MODE;
     /**
      * Server: the number of threads the sessions run on (they encode and decode the messages); 0:
      * as many as the hardware threads assigned to the process. The transport moves the bytes on one
      * thread of its own.
      */
-    std::size_t nThreads = GCONSUMERLISTENERTHREADS;
+    std::size_t nThreads = CONSUMER_LISTENER_THREADS;
     /**
      * Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
      * has not heard from within one and a half intervals, which ends the other end. The server
@@ -89,7 +89,7 @@ struct GMqttConsumerConfig {
      * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
      * at most both, about a minute at the defaults (see GMqttClientT).
      */
-    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
+    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
     std::size_t clientPrefetchDepth = 1;
     /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
@@ -98,12 +98,12 @@ struct GMqttConsumerConfig {
      * Client: seconds it tries to reach a server before its first contact with one (0: for as
      * long as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
+    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: seconds it tries to reach a server again after it has lost its connection (0: for
      * as long as it runs)
      */
-    Gem::Common::GHmsDuration clientReconnectLimit{GCLIENTRECONNECTLIMIT};
+    Gem::Common::GHmsDuration clientReconnectLimit{CLIENT_RECONNECT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**

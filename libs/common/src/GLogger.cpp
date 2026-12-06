@@ -396,10 +396,6 @@ void appendToFile(std::filesystem::path const &file, std::string const &text) {
 /// The advisory shown for hard errors (ERROR_REPORT / TERMINATION).
 constexpr std::string_view ERROR_ADVICE = "If you suspect that this error is due to Geneva,\n"
                                           "then please consider filing a bug.";
-/// The advisory shown for warnings.
-constexpr std::string_view WARNING_ADVICE =
-    "If you suspect that there is an underlying problem with Geneva,\n"
-    "then please consider filing a bug.";
 
 /// The file to which errors are appended where they are finally handled (recordError(), GEM_ERROR).
 constexpr std::string_view EXCEPTION_LOG_FILE = "GEM-EXCEPTION.log";
@@ -479,7 +475,8 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
             Gem::Common::currentTimeAsString(),
             gm.accompInfo(),
             oss_.str(),
-            WARNING_ADVICE
+            "If you suspect that there is an underlying problem with Geneva,\n"
+            "then please consider filing a bug."
         );
 
         // Do all necessary logging.

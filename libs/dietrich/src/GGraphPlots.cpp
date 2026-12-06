@@ -470,7 +470,7 @@ GPlotSpec GGraph4D::plotSpec() const {
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y", "z", "w"};
     // The markers' settings appear where they differ from the defaults.
-    if(min_marker_size_ != DEFMINMARKERSIZE or max_marker_size_ != DEFMAXMARKERSIZE) {
+    if(min_marker_size_ != DEFAULT_MIN_MARKER_SIZE or max_marker_size_ != DEFAULT_MAX_MARKER_SIZE) {
         spec.marker_size = std::make_tuple(min_marker_size_, max_marker_size_);
     }
     if(not small_w_large_marker_) {

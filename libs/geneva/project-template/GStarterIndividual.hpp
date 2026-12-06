@@ -84,7 +84,7 @@ constexpr auto gem_enum_names(TargetFunction) {
 
 /******************************************************************************/
 // A default setting for the factory
-const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::PARABOLA;
+const TargetFunction GO_DEFAULT_TARGET_FUNCTION = TargetFunction::PARABOLA;
 
 /******************************************************************************/
 /**
@@ -161,7 +161,7 @@ public:
         std::vector<double> start_values{1., 1., 1.};
         std::vector<double> lower_boundaries{0., 0., 0.};
         std::vector<double> upper_boundaries{2., 2., 2.};
-        TargetFunction target_function = GO_DEF_TARGETFUNCTION;
+        TargetFunction target_function = GO_DEFAULT_TARGET_FUNCTION;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -260,7 +260,7 @@ private:
     /***************************************************************************/
 
     TargetFunction target_function_ =
-        GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
+        GO_DEFAULT_TARGET_FUNCTION; ///< Specifies which demo function should be used
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */

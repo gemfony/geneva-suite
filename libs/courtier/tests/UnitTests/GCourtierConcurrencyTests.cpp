@@ -77,9 +77,8 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 
 // A unique, decodable stored number per (batch, slot), so we can verify each result came home to its
 // own batch's slot and was not mis-routed to another concurrent batch.
-constexpr std::size_t BATCH_STRIDE = 100'000;
 std::size_t tag(std::size_t batch, std::size_t slot) {
-    return batch * BATCH_STRIDE + slot;
+    return batch * 100'000 + slot;
 }
 
 /**
@@ -323,8 +322,6 @@ TEST_CASE(
         }
     }
 }
-
-/******************************************************************************/
 
 /******************************************************************************/
 // Parked pulls

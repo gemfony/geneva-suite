@@ -87,7 +87,7 @@ struct ProgramOptions {
     double c_neighborhood = 2.;
     double c_global = 1.;
     double c_velocity = 0.4;
-    OA::UpdateRule ur = DEFAULTUPDATERULE;
+    OA::UpdateRule ur = DEFAULT_UPDATE_RULE;
     bool all_random_init = true;
     std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;

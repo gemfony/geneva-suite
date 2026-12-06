@@ -230,7 +230,7 @@ endif()
 if("GPD-PLACED-LABEL overflows" IN_LIST _placed)
 	message(FATAL_ERROR "A label of a placed legend runs out of its box.\nstdout:\n${_out}")
 endif()
-# ... but no smaller than ROOT's default size of axis labels (LEGENDMINTEXTSIZE): a label that
+# ... but no smaller than ROOT's default size of axis labels (LEGEND_MIN_TEXT_SIZE): a label that
 # does not fit at that size widens the box.
 if(NOT _out MATCHES "GPD-CROWDED-BAND 7")
 	message(FATAL_ERROR "The generator's crowded 3-d band was not drawn with six series and a summing row.\nstdout:\n${_out}")

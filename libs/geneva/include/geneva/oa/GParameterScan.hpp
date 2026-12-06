@@ -757,13 +757,12 @@ struct parSet {
 std::ostream &operator<<(std::ostream &os, const parSet &p_s);
 
 /******************************************************************************/
-/******************************************************************************/
 /**
  * @brief The settings of the parameter scan: the base's, the population size and what is scanned how.
- * A parameter scan needs no stall iterations: its maximum is DEFAULTMAXPARSCANSTALLIT.
+ * A parameter scan needs no stall iterations: its maximum is DEFAULT_MAX_PAR_SCAN_STALL_IT.
  */
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
-    std::size_t population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
+    std::size_t population_size = DEFAULT_POPULATION_SIZE; ///< The size of the population
     /**
      * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
      * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
@@ -776,11 +775,11 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
      * Mode AROUND_START: the standard deviation of each numeric parameter, a fraction of its range
      * (or, with scan_sigma_absolute, in its own units); integers at least 0.5 (> 0)
      */
-    double scan_sigma = DEFAULTPARSCANSIGMA;
+    double scan_sigma = 0.05;
     /// Mode AROUND_START: whether scan_sigma is in the parameters' own units (or relative to the ranges)
     bool scan_sigma_absolute = false;
     /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
-    double scan_flip_probability = DEFAULTPARSCANFLIPPROB;
+    double scan_flip_probability = 0.1;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
@@ -930,8 +929,8 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
  * values); a parameter without bounds is scanned within its declared initialization range, and an
  * integer one that can take a single value only is left as it is. In the modes that draw their points
- * (RANDOM, AROUND_START), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every
- * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS (100)
+ * (RANDOM, AROUND_START), DEFAULT_PAR_SCAN_POINTS (10000) points are drawn, each of them drawing every
+ * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEFAULT_N_STEPS (100)
  * points per floating-point parameter, every value of an integer one and both of a boolean one. Around
  * the start, a parameter without bounds takes its standard deviation from its initialization range and
  * is not reflected (it has no bounds to be reflected at).

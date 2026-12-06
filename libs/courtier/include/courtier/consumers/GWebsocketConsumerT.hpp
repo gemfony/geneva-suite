@@ -56,8 +56,8 @@ namespace Gem::Courtier {
  * as long as it likes over a message without its connection, or any other, missing a ping.
  *
  * The end of a run (stopServer()): every client is told that the run has ended (close code
- * GCONSUMERCLOSECODERUNENDED) and the server waits for the connections to end, at most the stop
- * grace (GWEBSOCKETCONSUMERSTOPGRACE by default); see GPeerConsumerT.
+ * CONSUMER_CLOSE_CODE_RUN_ENDED) and the server waits for the connections to end, at most the stop
+ * grace (WEBSOCKET_CONSUMER_STOP_GRACE by default); see GPeerConsumerT.
  *
  * Lost clients: with the keep-alive on (a ping interval above 0) a lost client ends its connection
  * by the idle limit and what it held is put back at once; without it a client that vanishes
@@ -87,7 +87,7 @@ public:
      */
     explicit GWebsocketConsumerT(
         const config_type &config,
-        std::chrono::milliseconds stop_grace = GWEBSOCKETCONSUMERSTOPGRACE
+        std::chrono::milliseconds stop_grace = WEBSOCKET_CONSUMER_STOP_GRACE
     )
       : GPeerConsumerT<processable_type>(
             CONSUMER_NAME,

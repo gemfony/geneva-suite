@@ -102,7 +102,7 @@ par_type readToken(const std::string &s, const std::string &raw) {
  * @param tok The comma-split argument tokens of the spec
  * @param first The position of the step count in @p tok
  * @param raw The raw fragment content, for the error messages
- * @return The step count, or GPP_DEF_NSTEPS if none is given
+ * @return The step count, or GPP_DEFAULT_N_STEPS if none is given
  */
 std::size_t
 readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::string &raw) {
@@ -120,7 +120,7 @@ readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::st
     if(tok.size() > first + 1) {
         fail(raw);
     }
-    return tok.size() == first + 1 ? readToken<std::size_t>(tok[first], raw) : GPP_DEF_NSTEPS;
+    return tok.size() == first + 1 ? readToken<std::size_t>(tok[first], raw) : GPP_DEFAULT_N_STEPS;
 }
 
 /**
@@ -128,7 +128,7 @@ readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::st
  *
  * Fills the index, lower/upper boundaries and step count of the spec. The first three tokens
  * are the mandatory index, lower boundary and upper boundary; an optional fourth is the step
- * count (GPP_DEF_NSTEPS when none is given). See readNSteps() for what else is refused.
+ * count (GPP_DEFAULT_N_STEPS when none is given). See readNSteps() for what else is refused.
  *
  * @tparam par_type The parameter value type of the spec (double, float or std::int32_t)
  * @param tok The comma-split argument tokens of the spec (at least index, lower, upper)
@@ -338,7 +338,7 @@ void GParameterPropertyParser::applyFragment(char type, std::string const &conte
 /**
  * @brief applyFragment() 'b' branch: parse a boolean parameter-scan spec.
  *
- * Layout: index[,lowerBoundary,upperBoundary][,nSteps]. nSteps (default GPP_DEF_NSTEPS) is the
+ * Layout: index[,lowerBoundary,upperBoundary][,nSteps]. nSteps (default GPP_DEFAULT_N_STEPS) is the
  * number of draws of a random scan; a grid scan visits the two boolean values whatever it says.
  * See readNSteps() for what else is refused.
  *

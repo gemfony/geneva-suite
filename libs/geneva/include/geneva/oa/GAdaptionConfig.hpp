@@ -95,7 +95,7 @@ using Gem::Common::automatic;
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
- *                       (DEFAULTSIGMASIGMA).
+ *                       (DEFAULT_SIGMA_SIGMA).
  * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
  *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
  *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
@@ -213,14 +213,14 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
  * adaption file (GAdaptionRules) gives the same fields under the same names (keys()).
  */
 struct GaussSettings {
-    double sigma = DEFAULTSIGMA;           ///< the start sigma, a fraction of the parameter's range
+    double sigma = 0.025;                  ///< the start sigma, a fraction of the parameter's range
     GNumberOrAuto sigma_sigma = automatic; ///< the self-adaption rate of sigma, or automatic
-    double min_sigma = DEFAULTMINSIGMA;    ///< the lower bound of sigma (fraction of the range)
-    double max_sigma = DEFAULTMAXSIGMA;    ///< the upper bound of sigma (fraction of the range)
-    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
+    double min_sigma = 0.001;              ///< the lower bound of sigma (fraction of the range)
+    double max_sigma = 1;                  ///< the upper bound of sigma (fraction of the range)
+    double adaption_probability = 1.0;     ///< the probability that a value is changed
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
-    std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD; ///< sigma adapts every that many
+    std::uint32_t adaption_threshold = DEFAULT_ADAPTION_THRESHOLD; ///< sigma adapts every that many
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -292,24 +292,24 @@ using Int32GaussSettings = GaussSettings;
  * delta are fractions of the parameter's range.
  */
 struct BiGaussSettings {
-    double sigma1 = DEFAULTSIGMA;                ///< the start sigma of the first Gaussian
-    GNumberOrAuto sigma_sigma1 = automatic;      ///< the self-adaption rate of sigma1, or automatic
-    double min_sigma1 = DEFAULTMINSIGMA;         ///< the lower bound of sigma1
-    double max_sigma1 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma1
-    double sigma2 = DEFAULTSIGMA;                ///< the start sigma of the second Gaussian
-    GNumberOrAuto sigma_sigma2 = automatic;      ///< the self-adaption rate of sigma2, or automatic
-    double min_sigma2 = DEFAULTMINSIGMA;         ///< the lower bound of sigma2
-    double max_sigma2 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma2
-    double delta = DEFAULTDELTA;                 ///< the start distance of the two peaks
-    GNumberOrAuto sigma_delta = automatic;       ///< the self-adaption rate of delta, or automatic
-    double min_delta = 0.;                       ///< the lower bound of delta
-    double max_delta = DEFAULTMAXSIGMA;          ///< the upper bound of delta
-    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
-    bool use_symmetric_sigmas = false;           ///< whether both Gaussians use sigma1
+    double sigma1 = 0.025;                  ///< the start sigma of the first Gaussian
+    GNumberOrAuto sigma_sigma1 = automatic; ///< the self-adaption rate of sigma1, or automatic
+    double min_sigma1 = 0.001;              ///< the lower bound of sigma1
+    double max_sigma1 = 1;                  ///< the upper bound of sigma1
+    double sigma2 = 0.025;                  ///< the start sigma of the second Gaussian
+    GNumberOrAuto sigma_sigma2 = automatic; ///< the self-adaption rate of sigma2, or automatic
+    double min_sigma2 = 0.001;              ///< the lower bound of sigma2
+    double max_sigma2 = 1;                  ///< the upper bound of sigma2
+    double delta = 0.5;                     ///< the start distance of the two peaks
+    GNumberOrAuto sigma_delta = automatic;  ///< the self-adaption rate of delta, or automatic
+    double min_delta = 0.;                  ///< the lower bound of delta
+    double max_delta = 1;                   ///< the upper bound of delta
+    double adaption_probability = 1.0;      ///< the probability that a value is changed
+    bool use_symmetric_sigmas = false;      ///< whether both Gaussians use sigma1
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t adaption_threshold =
-        DEFAULTADAPTIONTHRESHOLD;                       ///< the sigmas adapt every that many
+        DEFAULT_ADAPTION_THRESHOLD;                     ///< the sigmas adapt every that many
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -387,7 +387,7 @@ struct BiGaussSettings {
  * default as its initializer (see GaussSettings): flip({.adaption_probability = 0.1})
  */
 struct FlipSettings {
-    double adaption_probability = DEFAULTFLIPADPROB; ///< the probability that a value is flipped
+    double adaption_probability = 0.05; ///< the probability that a value is flipped
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
@@ -613,7 +613,7 @@ private:
      */
     static void setRate(adaption_value_type &field, bool &is_automatic, GNumberOrAuto rate) {
         is_automatic = rate.isAutomatic();
-        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULTSIGMASIGMA));
+        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULT_SIGMA_SIGMA));
     }
 
     std::vector<GroupSpec<T> *> groups_;
@@ -1200,10 +1200,10 @@ private:
     // Adaption-retry policy (moved off the individual: the retry loop is an OA-owned adaption concern,
     // not per-individual data). Bounds the "guarantee a change, then a valid solution" loop in
     // adaptIndividual(). Defaults reproduce the previous per-individual values.
-    std::size_t max_unsuccessful_adaptions_ = Gem::Geneva::
-        DEFMAXUNSUCCESSFULADAPTIONS; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
-    std::size_t max_retries_until_valid_ = Gem::Geneva::
-        DEFMAXRETRIESUNTILVALID; ///< Max adaption retries until a valid solution is found (0 disables)
+    std::size_t max_unsuccessful_adaptions_ =
+        1000; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
+    std::size_t max_retries_until_valid_ =
+        10; ///< Max adaption retries until a valid solution is found (0 disables)
 };
 
 /******************************************************************************/

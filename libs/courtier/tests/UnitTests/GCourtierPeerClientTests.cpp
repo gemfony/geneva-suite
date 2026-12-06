@@ -1682,7 +1682,7 @@ TEST_CASE(
         watch->last()->sever(); // the second loss, while an answer of it is decoded
         REQUIRE(eventually([&] { return client->losses() == 2; }));
         // The halt poll looks at the limits while the decode is held
-        std::this_thread::sleep_for(Gem::Courtier::GCLIENTHALTPOLLINTERVAL + 500ms);
+        std::this_thread::sleep_for(Gem::Courtier::CLIENT_HALT_POLL_INTERVAL + 500ms);
         CHECK_FALSE(client->terminalErrorFlagged());
         decode_held.store(false);
 
@@ -2828,7 +2828,6 @@ bool &evaluatesItems() {
 class EvaluatorBuffers final : public Gem::Weft::Testing::GAllocationObserver {
 public:
     static constexpr std::size_t MIN_SIZE = 64; ///< Smaller allocations are not recorded
-    static constexpr std::size_t SLOTS = 4096;  ///< Buffers recorded at most at the same time
 
     /**
      * @brief Records @p p, if armed and allocated by an evaluating thread @param size Its size
@@ -2876,7 +2875,7 @@ public:
 
 private:
     mutable std::mutex mutex_;
-    std::array<const void *, SLOTS> slots_{};
+    std::array<const void *, 4096> slots_{};
     bool overflowed_ = false;
 };
 

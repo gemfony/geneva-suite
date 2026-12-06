@@ -43,7 +43,7 @@
 #include "common/GCommonEnums.hpp" // serializationMode
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
-#include "courtier/GCourtierEnums.hpp" // GBEASTCONSUMERPINGINTERVAL, GCONSUMERDEFAULTPORT
+#include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CONSUMER_DEFAULT_PORT
 
 namespace Gem::Courtier {
 
@@ -64,10 +64,10 @@ struct GWebsocketConsumerConfig {
     static constexpr std::string_view MNEMONIC = "beast";
 
     /// Client: the name or address of the server
-    std::string ip = GCONSUMERDEFAULTSERVER;
+    std::string ip = "localhost";
     /**
      * Server: the port to listen on (0: a free port, see port()). Client: the server's port.
-     * The command line's default is GCONSUMERDEFAULTPORT instead: there server and client are
+     * The command line's default is CONSUMER_DEFAULT_PORT instead: there server and client are
      * two processes and have to agree on a port without being told
      */
     unsigned short port = 0;
@@ -78,20 +78,20 @@ struct GWebsocketConsumerConfig {
      * "127.0.0.1" this host only (clients that come through an ssh tunnel), or the address of one
      * interface (a cluster's internal network)
      */
-    std::string listenAddress = GCONSUMERDEFAULTLISTENADDRESS;
+    std::string listenAddress = "0.0.0.0";
     /// Both: the serialization of work items on the wire
-    Gem::Common::SerializationMode serializationMode = GCONSUMERSERIALIZATIONMODE;
+    Gem::Common::SerializationMode serializationMode = CONSUMER_SERIALIZATION_MODE;
     /**
      * Server: the number of io threads, and of the threads the sessions run on (they encode and
      * decode the messages); 0: as many as the hardware threads assigned to the process
      */
-    std::size_t nThreads = GCONSUMERLISTENERTHREADS;
+    std::size_t nThreads = CONSUMER_LISTENER_THREADS;
     /**
      * Both: the silence after which a ping is sent; the connection is closed after twice that
      * time without inbound data (0: off). The server names its value to its clients; on a client
      * the value holds until its server has named its own in the HELLO.
      */
-    Gem::Common::GHmsDuration pingInterval{GBEASTCONSUMERPINGINTERVAL};
+    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
     /// Both: whether ping, pong and close frames are announced in the log
     bool verboseControlFrames = false;
     /**
@@ -110,18 +110,18 @@ struct GWebsocketConsumerConfig {
      * Client: how long it tries to reach the server before its first contact with it (0: for as
      * long as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{GCLIENTFIRSTCONTACTLIMIT};
+    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: how long it tries to reach the server again after it has lost its connection (0:
      * for as long as it runs)
      */
-    Gem::Common::GHmsDuration clientReconnectLimit{GCLIENTRECONNECTLIMIT};
+    Gem::Common::GHmsDuration clientReconnectLimit{CLIENT_RECONNECT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
      * @brief The command-line options, in the order of the help text. Their defaults are the
      * members', the port excepted: on the command line server and client are two processes, which
-     * meet on GCONSUMERDEFAULTPORT.
+     * meet on CONSUMER_DEFAULT_PORT.
      * @return The description (common/GSettings.hpp)
      */
     static auto keys() {
@@ -130,7 +130,7 @@ struct GWebsocketConsumerConfig {
         return std::make_tuple(
             setting("beast_ip", &config_type::ip, "[beast] The name or ip of the server"),
             setting("beast_port", &config_type::port, "[beast] The port of the server")
-                .commandLineDefault(GCONSUMERDEFAULTPORT),
+                .commandLineDefault(CONSUMER_DEFAULT_PORT),
             setting(
                 "beast_listen_address",
                 &config_type::listenAddress,

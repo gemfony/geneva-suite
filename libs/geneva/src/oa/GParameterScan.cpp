@@ -225,10 +225,10 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
 /******************************************************************************/
 /**
  * @brief The default constructor. A parameter scan needs no stall iterations: its maximum number of
- * them is DEFAULTMAXPARSCANSTALLIT (the default of its configuration file as well).
+ * them is DEFAULT_MAX_PAR_SCAN_STALL_IT (the default of its configuration file as well).
  */
 GParameterScan::GParameterScan() {
-    settings_.max_stall_iterations = DEFAULTMAXPARSCANSTALLIT;
+    settings_.max_stall_iterations = DEFAULT_MAX_PAR_SCAN_STALL_IT;
 }
 
 /******************************************************************************/
@@ -686,7 +686,7 @@ void GParameterScanSettings::check() const {
 namespace {
 /**
  * @brief The scan of each active parameter of one channel within its bounds (a parameter without
- * bounds: its initialization range), with the step count of its full grid: GPP_DEF_NSTEPS for floating
+ * bounds: its initialization range), with the step count of its full grid: GPP_DEFAULT_N_STEPS for floating
  * point, every value of an integer parameter, two for a boolean. An integer parameter that can take a
  * single value only is left out.
  *
@@ -703,7 +703,7 @@ std::vector<Genome::parPropSpec<T>> specsFromBounds(Genome::ChannelLayout<T> con
         }
         Genome::parPropSpec<T> spec;
         spec.index = k;
-        spec.nSteps = Genome::GPP_DEF_NSTEPS;
+        spec.nSteps = Genome::GPP_DEFAULT_N_STEPS;
         if constexpr(std::is_same_v<T, bool>) {
             spec.lowerBoundary = false;
             spec.upperBoundary = true;
@@ -926,7 +926,7 @@ void GParameterScan::buildScanParameters_() {
 /******************************************************************************/
 /**
  * @brief Builds the parameters to be scanned without a specification of its own: every active
- * parameter of the first individual within its bounds, with DEFAULTPARSCANPOINTS points in the modes
+ * parameter of the first individual within its bounds, with DEFAULT_PAR_SCAN_POINTS points in the modes
  * that draw them, otherwise on its full grid. Around the start, a parameter without bounds is drawn
  * unbounded, with the standard deviation taken from its initialization range.
  */
@@ -939,10 +939,10 @@ void GParameterScan::buildScanParametersFromBounds_() {
     auto b_specs = specsFromBounds(layout.b);
 
     // A scan that draws its points draws as many as the product of the step counts: the first
-    // parameter takes DEFAULTPARSCANPOINTS draws, every other one draws once per visit, so each of the
-    // DEFAULTPARSCANPOINTS points draws every parameter anew
+    // parameter takes DEFAULT_PAR_SCAN_POINTS draws, every other one draws once per visit, so each of the
+    // DEFAULT_PAR_SCAN_POINTS points draws every parameter anew
     if(ScanMode::GRID != settings_.scan_mode) {
-        std::size_t first_n_steps = DEFAULTPARSCANPOINTS;
+        std::size_t first_n_steps = DEFAULT_PAR_SCAN_POINTS;
         const auto set_draws = [&first_n_steps](auto &specs) {
             for(auto &spec : specs) {
                 spec.nSteps = std::exchange(first_n_steps, 1);

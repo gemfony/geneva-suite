@@ -50,12 +50,6 @@ namespace {
 constexpr const char *CUDA_DRIVER_LIBRARY = "libcuda.so.1";
 
 /**
- * The exported name of cuGetProcAddress in the signature cuda.h declares (cuda.h maps the plain name
- * to this one with a macro, which a symbol lookup by string does not see).
- */
-constexpr const char *CUDA_GET_PROC_ADDRESS = "cuGetProcAddress_v2";
-
-/**
  * @brief Loads the driver library and fills the function table.
  * @return The function table
  */
@@ -79,7 +73,7 @@ GCUDADriver loadDriver() {
     }
 
     using get_proc_address_t = std::remove_pointer_t<decltype(&::cuGetProcAddress)>;
-    auto &get_proc_address = library->get<get_proc_address_t>(CUDA_GET_PROC_ADDRESS);
+    auto &get_proc_address = library->get<get_proc_address_t>("cuGetProcAddress_v2");
 
     GCUDADriver driver;
     const auto resolve = [&get_proc_address](const char *name, auto &function) {

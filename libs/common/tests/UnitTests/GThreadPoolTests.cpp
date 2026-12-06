@@ -82,7 +82,7 @@ TEST_CASE(
     "[common][thread-pool]"
 ) {
     // Both constructors and setNThreads() start the hardware default for a request of 0, not
-    // DEFAULTNHARDWARETHREADS (2).
+    // DEFAULT_N_HARDWARE_THREADS (2).
     GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::ELASTIC);
     CHECK(budgeted.nThreads() == Gem::Common::getNHardwareThreads());
 

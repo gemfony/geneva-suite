@@ -1082,9 +1082,7 @@ std::shared_ptr<Gem::Geneva::Individuals::networkData> TFactory_GSingletonT() {
             neuralNetworkOptions()->at("training_data_file")
         );
     }
-    return std::make_shared<Gem::Geneva::Individuals::networkData>(
-        Gem::Geneva::Individuals::GNN_DEF_DATAFILE
-    );
+    return std::make_shared<Gem::Geneva::Individuals::networkData>("./DataSets/hyper_cube.dat");
 }
 
 } /* namespace Gem::Common */

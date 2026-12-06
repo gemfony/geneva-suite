@@ -89,26 +89,26 @@ void GImageIndividual::Config::check() const {
                           bool lower_open,
                           bool upper_open,
                           std::string const &name) {
-        checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
+        checkValueRange(value, lower, upper, lower_open, upper_open, FP_NO_WARNING, name);
     };
 
     // [1,500]: the GPU kernel caches the triangles in the 48 KB of shared memory a block gets
     // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
     // in the kernel, and fewer triangles leave room for more blocks on a multiprocessor.
-    checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, GFNOWARNING, "n_triangles");
-    range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
-    range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");
+    checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, FP_NO_WARNING, "n_triangles");
+    range(min_size, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_size");
+    range(max_size, min_size, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_size");
     if(start_size >= 0.) { // a value < 0 draws each radius at random in [min_size,max_size[
-        range(start_size, min_size, max_size, GFPLOWERCLOSED, GFPUPPEROPEN, "start_size");
+        range(start_size, min_size, max_size, FP_LOWER_CLOSED, FP_UPPER_OPEN, "start_size");
     }
-    range(min_opaqueness, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_opaqueness");
-    range(max_opaqueness, min_opaqueness, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_opaqueness");
+    range(min_opaqueness, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_opaqueness");
+    range(max_opaqueness, min_opaqueness, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_opaqueness");
     for(auto const &[value, name] :
         {std::pair<double, char const *>{bg_red, "bg_red"},
          {bg_green, "bg_green"},
          {bg_blue, "bg_blue"}}) {
         if(value >= 0.) { // a value < 0 means a random background colour
-            range(value, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, name);
+            range(value, 0., 1., FP_LOWER_CLOSED, FP_UPPER_CLOSED, name);
         }
     }
 }
@@ -330,10 +330,6 @@ std::vector<double> GImageIndividual::evaluate() {
         Gem::Geneva::MonaLisa::scoreAgainstTarget(par_vec.data(), static_cast<int>(par_vec.size()))
     };
 }
-
-/******************************************************************************/
-
-/******************************************************************************/
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

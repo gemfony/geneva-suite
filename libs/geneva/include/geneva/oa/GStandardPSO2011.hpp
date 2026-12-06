@@ -53,21 +53,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * Default values for the Standard PSO 2011 algorithm.
- */
-constexpr std::size_t DEFAULTSPSOSWARMSIZE = 40; ///< The default number of particles in the swarm
-constexpr std::size_t DEFAULTSPSOK = 3; ///< The default number of particles each particle informs
-
-/******************************************************************************/
-/**
  * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and its
  * informants.
  */
 struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     /// The number of particles (at least 2): the population size
-    std::size_t swarm_size = DEFAULTSPSOSWARMSIZE;
-    std::size_t n_informants =
-        DEFAULTSPSOK; ///< The number of particles each particle informs (> 0)
+    std::size_t swarm_size = 40;
+    std::size_t n_informants = 3; ///< The number of particles each particle informs (> 0)
 
     /**
      * @brief The description of the settings: the base's and this struct's

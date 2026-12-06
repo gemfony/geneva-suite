@@ -154,7 +154,7 @@ std::string GFitnessMonitor::streamName() const {
  * @param n_monitor_inds The number of individuals in the population that should be monitored (0 selects the built-in default)
  */
 void GFitnessMonitor::setNMonitorIndividuals(const std::size_t &n_monitor_inds) {
-    n_monitor_inds_ = n_monitor_inds == 0 ? DEFNMONITORINDS : n_monitor_inds;
+    n_monitor_inds_ = n_monitor_inds == 0 ? DEFAULT_N_MONITOR_INDS : n_monitor_inds;
 }
 
 /******************************************************************************/

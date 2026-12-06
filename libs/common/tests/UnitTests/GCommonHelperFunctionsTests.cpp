@@ -147,11 +147,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "DEFAULTMAXNHARDWARETHREADS: not below the fallback thread count",
+    "DEFAULT_MAX_N_HARDWARE_THREADS: not below the fallback thread count",
     "[common][helper-nonT][threads]"
 ) {
-    STATIC_CHECK(DEFAULTNHARDWARETHREADS >= 1u);
-    STATIC_CHECK(DEFAULTMAXNHARDWARETHREADS >= DEFAULTNHARDWARETHREADS);
+    STATIC_CHECK(DEFAULT_N_HARDWARE_THREADS >= 1u);
+    STATIC_CHECK(DEFAULT_MAX_N_HARDWARE_THREADS >= DEFAULT_N_HARDWARE_THREADS);
 }
 
 // ---------------------------------------------------------------------------

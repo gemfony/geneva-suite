@@ -542,10 +542,10 @@ private:
         uniform_bool_; ///< Needed to decide whether a gaussian is created for the left or right peak
 
     param_type params_{
-        fp_type(DEF_BINORM_MEAN),
-        fp_type(DEF_BINORM_SIGMA1),
-        fp_type(DEF_BINORM_SIGMA2),
-        fp_type(DEF_BINORM_DISTANCE)
+        fp_type(0.),
+        fp_type(0.1),
+        fp_type(0.1),
+        fp_type(0.5)
     }; ///< The actual parameter values being used
     param_type params_store_{
         params_

@@ -76,9 +76,6 @@ using Gem::Dietrich::LegendPosition;
 using Gem::Dietrich::PlotBackend;
 using Gem::Dietrich::PlotKind;
 
-/// The width of the drawn lines, and of their samples in the legend
-constexpr std::uint32_t LINEWIDTH = 2;
-
 /******************************************************************************/
 /** One evaluation time of a speed-up series: the speed-up, its error, and how many runs gave it */
 struct SpeedupPoint {
@@ -286,7 +283,7 @@ void declarePad(
         GPlotSpec spec(PlotKind::GRAPH_2D_ERR);
         spec.plot_mode = GraphPlotMode::CURVE;
         spec.name = name;
-        spec.line_width = LINEWIDTH;
+        spec.line_width = 2;
         if(not primary) {
             spec.pad_title = title;
             spec.legend = legend;

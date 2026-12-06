@@ -249,7 +249,7 @@ void GWebsocketListener::whenAccepted_(const error_code &ec, GWebsocketPeer::soc
         GEM_LOGGER << "In " << name_ << ": " << ec.message() << " -- pausing before the next accept"
                    << '\n'
                    << GEM_WARNING;
-        retry_timer_.expires_after(Gem::Courtier::GCONSUMERACCEPTRETRYPAUSE);
+        retry_timer_.expires_after(std::chrono::milliseconds{100});
         retry_timer_.async_wait(boost::asio::bind_executor(accept_strand_, [this](error_code tec) {
             if(not tec && not stopped_.load()) {
                 this->accept_();

@@ -96,9 +96,9 @@ public:
         }; ///< Between two times
         bool split_evaluation = true; ///< The group shares the time (or each sleeps all of it)
         /// The shortest pause between two looks; courtier's default for the waits of MPI
-        std::chrono::microseconds poll_pause_min = Gem::Courtier::GMPIPEERPOLLPAUSEMIN;
+        std::chrono::microseconds poll_pause_min = Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN;
         /// The longest pause between two looks; courtier's default for the waits of MPI
-        std::chrono::microseconds poll_pause_max = Gem::Courtier::GMPIPEERPOLLPAUSEMAX;
+        std::chrono::microseconds poll_pause_max = Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX;
 
         /** @brief The keys of the configuration file (common/GSettings.hpp) @return The description */
         static auto keys() {
@@ -185,7 +185,7 @@ private:
  * The configuration file of GSleepGroupIndividual, relative to the working directory, for the
  * programs that do not name another one.
  */
-inline constexpr std::string_view GSLEEPGROUPINDIVIDUALCONFIGFILE =
+inline constexpr std::string_view GSLEEPGROUPINDIVIDUAL_CONFIG_FILE =
     "./config/GSleepGroupIndividual.json";
 
 } /* namespace Gem::Geneva::SubClientOverhead */

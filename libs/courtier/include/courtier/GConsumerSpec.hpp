@@ -55,7 +55,7 @@ namespace Gem::Courtier {
  * launcher's default (GLauncherT: the configuration file's key "consumer", and so --consumer) and
  * the consumer ensureProcessConsumer() builds for a standalone submitter that was never given one.
  */
-inline constexpr std::string_view GDEFAULTCONSUMERMNEMONIC = "stc";
+inline constexpr std::string_view DEFAULT_CONSUMER_MNEMONIC = "stc";
 
 /******************************************************************************/
 /**

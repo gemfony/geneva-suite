@@ -82,7 +82,7 @@ namespace Gem::Courtier {
  * finish as soon as their closes have been handed to the poll, and nothing waits for an answer
  * (the stop grace, a second, bounds that); see GPeerConsumerT. A send that is still under way when
  * the work ends (a large item for a rank that has left without receiving it, say) is waited for up
- * to the drain grace more (GMPIPEERDRAINGRACE, 2 s) and then given up, so stopServer() may take
+ * to the drain grace more (MPI_PEER_DRAIN_GRACE, 2 s) and then given up, so stopServer() may take
  * that much longer than the stop grace. A client that leaves by its own limits during the run is
  * let go; what it held is handed out again.
  *

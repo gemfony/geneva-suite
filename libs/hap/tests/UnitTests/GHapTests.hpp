@@ -102,7 +102,7 @@ private:
     void seedsStayDistinct() const {
         // Check that we are running with more seeds than the amount of
         // pre-fabricated seeds, i.e. that we cross at least one batch refill
-        CHECK(n_seeds_ > DEFAULTSEEDVECTORSIZE);
+        CHECK(n_seeds_ > DEFAULT_SEED_VECTOR_SIZE);
 
         // Check that we always get different seeds
         // A throw fails the test case (Catch2 reports it); wrapping the draw in CHECK_NOTHROW
@@ -110,9 +110,9 @@ private:
         seed_type last_seed = randomFactory()->getSeed();
 
         // Seeds must stay distinct ACROSS batch refills, not merely between neighbours. The
-        // seed collection is (re)generated in batches of DEFAULTSEEDVECTORSIZE; a batch
+        // seed collection is (re)generated in batches of DEFAULT_SEED_VECTOR_SIZE; a batch
         // generated from a std::seed_seq that is not re-entropied reproduces the previous one
-        // verbatim, so the seeds would repeat with a period of DEFAULTSEEDVECTORSIZE while
+        // verbatim, so the seeds would repeat with a period of DEFAULT_SEED_VECTOR_SIZE while
         // every ADJACENT pair still differs -- which a neighbour-only comparison cannot see.
         // Collect the whole run and count distinct values instead.
         //
@@ -132,7 +132,7 @@ private:
         const std::size_t max_tolerated_repeats = 64;
         INFO(
             "distinct seeds: " << distinct_seeds.size() << " out of " << n_seeds_
-                               << " drawn (batch size " << DEFAULTSEEDVECTORSIZE << ')'
+                               << " drawn (batch size " << DEFAULT_SEED_VECTOR_SIZE << ')'
         );
         CHECK(distinct_seeds.size() + max_tolerated_repeats >= n_seeds_);
     }

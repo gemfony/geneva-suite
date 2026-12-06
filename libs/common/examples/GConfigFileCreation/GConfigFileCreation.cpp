@@ -52,7 +52,7 @@
 using namespace Gem::Common;
 
 // The default of the parameter that a call-back receives
-const int SOMEGLOBALINTDEFAULT = 1;
+const int SOME_GLOBAL_INT_DEFAULT = 1;
 
 // The same can be done with a function object
 class TwoVariableFunctionObject {
@@ -75,17 +75,15 @@ private:
     double d_ = 0.;
 };
 
-// The default file to write or read; the creation forced by --update_configs writes it as well
-constexpr char DEFAULT_FILE_NAME[] = "./config/configFile.json";
-
 // The size of the std::array parameters
-const std::size_t ARRAYSIZE = 5;
+const std::size_t ARRAY_SIZE = 5;
 
 /** The demo's command-line options */
 struct DemoOptions {
-    int creation_switcher = 0;                 ///< 0: create the file, 1: parse it
-    bool use_operator = false;                 ///< Comments given with operator<<
-    std::string file_name = DEFAULT_FILE_NAME; ///< The file written or read
+    int creation_switcher = 0; ///< 0: create the file, 1: parse it
+    bool use_operator = false; ///< Comments given with operator<<
+    std::string file_name =
+        "./config/configFile.json"; ///< The file written or read (the creation forced by --update_configs writes it as well)
 
     /** @brief The options, on the command line and in its help text @return The description */
     static auto keys() {
@@ -126,12 +124,12 @@ int main(int argc, char **argv) {
     // that takes the parsed value: here lambdas that capture the variable they set.
     int callback_int = 0;
     std::vector<double> callback_double_vec;
-    std::array<int, ARRAYSIZE> callback_std_array{};
+    std::array<int, ARRAY_SIZE> callback_std_array{};
     auto const set_int = [&callback_int](int value) { callback_int = value; };
     auto const set_double_vec = [&callback_double_vec](std::vector<double> values) {
         callback_double_vec = std::move(values);
     };
-    auto const set_std_array = [&callback_std_array](std::array<int, ARRAYSIZE> values) {
+    auto const set_std_array = [&callback_std_array](std::array<int, ARRAY_SIZE> values) {
         callback_std_array = values;
     };
 
@@ -155,13 +153,13 @@ int main(int argc, char **argv) {
     // Example 1: Registering a call-back (which in this
     // case sets an integer variable of main())
     if(options.use_operator) {
-        gpb.registerFileParameter<int>("i_option2", SOMEGLOBALINTDEFAULT, set_int)
+        gpb.registerFileParameter<int>("i_option2", SOME_GLOBAL_INT_DEFAULT, set_int)
             << "This is a comment for a call-back option" << '\n';
     }
     else {
         gpb.registerFileParameter<int>(
             "i_option2",
-            SOMEGLOBALINTDEFAULT,
+            SOME_GLOBAL_INT_DEFAULT,
             set_int,
             Gem::Common::VAR_IS_SECONDARY // Could also be VAR_IS_ESSENTIAL
             ,
@@ -279,21 +277,21 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
     // Example 6: Adding an array of fixed size to the collection
 
-    std::array<int, ARRAYSIZE> def_val_array{};
+    std::array<int, ARRAY_SIZE> def_val_array{};
     i = 0;                         // Already declared above
     for(auto &x : def_val_array) { // Set the default values
         x = Gem::Common::narrow<int>(i++);
     }
 
     if(options.use_operator) {
-        gpb.registerFileParameter<int, ARRAYSIZE>(
+        gpb.registerFileParameter<int, ARRAY_SIZE>(
             "std_array_with_callback",
             def_val_array,
             set_std_array // The call-back
         ) << "A comment regarding arrays with call-back functions";
     }
     else {
-        gpb.registerFileParameter<int, ARRAYSIZE>(
+        gpb.registerFileParameter<int, ARRAY_SIZE>(
             "std_array_with_callback",
             def_val_array,
             set_std_array // The call-back
@@ -308,17 +306,17 @@ int main(int argc, char **argv) {
     // Example 7: Adding a reference to a std::array object. We
     // use the same default values as in example 6.
 
-    std::array<int, ARRAYSIZE> target_array{};
+    std::array<int, ARRAY_SIZE> target_array{};
 
     if(options.use_operator) {
-        gpb.registerFileParameter<int, ARRAYSIZE>(
+        gpb.registerFileParameter<int, ARRAY_SIZE>(
             "std_array_reference",
             target_array,
             def_val_array
         ) << "A comment regarding std::array references";
     }
     else {
-        gpb.registerFileParameter<int, ARRAYSIZE>(
+        gpb.registerFileParameter<int, ARRAY_SIZE>(
             "std_array_reference",
             target_array,
             def_val_array,

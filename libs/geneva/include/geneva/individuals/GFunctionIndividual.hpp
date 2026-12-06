@@ -268,8 +268,6 @@ constexpr auto gem_enum_names(SolverFunction) {
     );
 }
 
-const SolverFunction MAXDEMOFUNCTION = SolverFunction::ZAKHAROV;
-
 // SolverFunction and ParameterType stream as their underlying numeric values through the shared
 // machinery in GCommonEnums.hpp. Re-export the operators so ADL finds them for this namespace's
 // enums.
@@ -303,8 +301,6 @@ constexpr auto gem_enum_names(ParameterType) {
 constexpr std::size_t GFI_DEF_PARDIM = 2;
 constexpr double GFI_DEF_MINVAR = -10.;
 constexpr double GFI_DEF_MAXVAR = 10.;
-const ParameterType GFI_DEF_PARAMETERTYPE = ParameterType::BOUNDED_PER_PARAMETER;
-const SolverFunction GO_DEF_EVALFUNCTION = SolverFunction::PARABOLA;
 
 /******************************************************************************/
 /**
@@ -531,8 +527,8 @@ public:
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
-        ParameterType p_t = GFI_DEF_PARAMETERTYPE;
-        SolverFunction demo_function = GO_DEF_EVALFUNCTION;
+        ParameterType p_t = ParameterType::BOUNDED_PER_PARAMETER;
+        SolverFunction demo_function = SolverFunction::PARABOLA;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)

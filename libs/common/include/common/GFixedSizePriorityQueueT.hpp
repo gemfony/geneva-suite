@@ -60,8 +60,8 @@
 
 namespace Gem::Common {
 // Some default values
-constexpr std::size_t GFSPQ_DEF_MAX_SIZE = 10;
-constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::SortOrder::LOWER_IS_BETTER;
+inline constexpr std::size_t GFSPQ_DEF_MAX_SIZE = 10;
+inline constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::SortOrder::LOWER_IS_BETTER;
 
 /******************************************************************************/
 /**

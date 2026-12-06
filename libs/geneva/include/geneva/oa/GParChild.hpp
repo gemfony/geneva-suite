@@ -79,10 +79,10 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
      */
-    double amalgamation_probability = DEFAULTAMALGAMATIONLIKELIHOOD;
+    double amalgamation_probability = 0.;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
-    std::size_t population_size = DEFAULTEAPOPULATIONSIZE;
-    std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
+    std::size_t population_size = 42;
+    std::size_t n_parents = 2; ///< The number of parents
     /// The recombination method
     DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
@@ -412,8 +412,6 @@ protected:
     [[nodiscard]] bool populationGrowthDue_() const;
 
     /***************************************************************************/
-
-    /***************************************************************************/
     /**
      * @brief transient: the OA-owned adaption configuration in effect for this run: the
      * a copy of the externally-provided config (validated and copied in adjustPopulation_(), so that
@@ -554,6 +552,4 @@ private:
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-
 /******************************************************************************/

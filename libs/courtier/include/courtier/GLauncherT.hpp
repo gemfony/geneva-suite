@@ -91,9 +91,7 @@ namespace Gem::Courtier {
 void claimItemType(const std::type_info &item_type);
 
 /// How long the submitter waits at most for the clients of --wait_for_clients (--client_wait_limit)
-inline constexpr std::chrono::seconds GDEFAULTCLIENTWAITLIMIT{600};
-/// How often the submitter asks its consumer how many clients are connected, while it waits
-inline constexpr std::chrono::milliseconds GCLIENTGATEPOLL{100};
+inline constexpr std::chrono::seconds DEFAULT_CLIENT_WAIT_LIMIT{600};
 
 /******************************************************************************/
 /**
@@ -131,7 +129,7 @@ template <ProcessableItem processable_type>
 void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
     if(auto *networked = dynamic_cast<GNetworkedConsumerT<processable_type> *>(&consumer)) {
         networked->applyTimeoutConfig(
-            Gem::Common::readSettings<GNetworkedTimeoutConfig>(GNETWORKEDCONSUMERCONFIGFILE)
+            Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE)
         );
     }
 }
@@ -221,7 +219,7 @@ buildConsumerClient(const config_type &config, const std::optional<GConsumerModu
 
 /**
  * @brief The process consumer; if the process has none, the default consumer
- * (GDEFAULTCONSUMERMNEMONIC) is built from its module and registered. For a producer that runs
+ * (DEFAULT_CONSUMER_MNEMONIC) is built from its module and registered. For a producer that runs
  * without a launcher and was given no consumer.
  * @param location Where the consumer modules lie, if anywhere
  * @return The process consumer (never null)
@@ -331,7 +329,7 @@ public:
  * --record_dir sets the directory they are written to (default ./records).
  *
  * The client gate: with --wait_for_clients N the submitter asks its consumer every
- * GCLIENTGATEPOLL how many clients are connected (GBaseConsumerT::connectedClients()) until it
+ * 100 ms how many clients are connected (GBaseConsumerT::connectedClients()) until it
  * reports N, and throws if fewer have connected within --client_wait_limit seconds; a consumer that
  * cannot tell (std::nullopt) is not waited for, and the output says so. A connected client asks
  * for work at once and waits until the first batch is submitted, so no item is processed before
@@ -366,7 +364,7 @@ public:
      * @param config_file The launcher's configuration file
      * @throws GException if a launcher for another item type was built in this process
      */
-    GLauncherT(int argc, char **argv, std::filesystem::path config_file = GLAUNCHERCONFIGFILE)
+    GLauncherT(int argc, char **argv, std::filesystem::path config_file = LAUNCHER_CONFIG_FILE)
       : argc_(argc)
       , argv_(argv)
       , config_file_(std::move(config_file)) {
@@ -542,7 +540,7 @@ private:
     Gem::Common::GHmsDuration cl_max_client_duration_; ///< --max_client_duration
     std::size_t cl_wait_for_clients_ = 0;              ///< --wait_for_clients
     Gem::Common::GHmsDuration cl_client_wait_limit_{
-        GDEFAULTCLIENTWAITLIMIT
+        DEFAULT_CLIENT_WAIT_LIMIT
     }; ///< --client_wait_limit
     std::string cl_record_dir_;                 ///< --record_dir
     std::string mnemonic_;                      ///< The chosen consumer
@@ -609,7 +607,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     gpb_.registerCLParameter<Gem::Common::GHmsDuration>(
         "client_wait_limit",
         cl_client_wait_limit_,
-        Gem::Common::GHmsDuration{GDEFAULTCLIENTWAITLIMIT},
+        Gem::Common::GHmsDuration{DEFAULT_CLIENT_WAIT_LIMIT},
         "How long the submitter waits for the clients of --wait_for_clients, as hh:mm:ss, mm:ss or "
         "seconds; the program ends with an error if fewer have connected by then",
         Gem::Common::GCL_IMPLICIT_NOT_ALLOWED,
@@ -709,7 +707,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
     // Step 2: the configuration file
     gpb_.registerFileParameter<std::string>(
         "consumer",
-        std::string(GDEFAULTCONSUMERMNEMONIC),
+        std::string(DEFAULT_CONSUMER_MNEMONIC),
         [this](const std::string &c) { file_consumer_ = c; }
     ) << "The consumer used when none is given on the command line (--consumer).";
     gpb_.registerFileParameter<std::string>(
@@ -738,7 +736,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         std::string(),
         "The consumer that processes the items (the available ones are listed below); default: "
         "the configuration file's, " +
-            std::string(GDEFAULTCONSUMERMNEMONIC) + " if it names none"
+            std::string(DEFAULT_CONSUMER_MNEMONIC) + " if it names none"
     );
     gpb_.registerCLRepeatableParameter<std::string>(
         "module,m",
@@ -789,7 +787,7 @@ GConsumerProviderPtrT<processable_type>
 GLauncherT<processable_type>::chosenProvider_(const GProducerDescriptionI &description) {
     // The command line wins over main(), main() over the configuration file
     if(refresh_) {
-        mnemonic_ = std::string(GDEFAULTCONSUMERMNEMONIC);
+        mnemonic_ = std::string(DEFAULT_CONSUMER_MNEMONIC);
     }
     else if(not cl_consumer_.empty()) {
         mnemonic_ = cl_consumer_;
@@ -839,7 +837,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     Steps &steps
 ) {
     if(refresh_) { // the files of the consumers, which are not built under --update_configs
-        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(GNETWORKEDCONSUMERCONFIGFILE);
+        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE);
         for(const auto &p : consumerCatalog<processable_type>()->values()) {
             p->materializeConfigFiles();
         }
@@ -942,7 +940,7 @@ bool GLauncherT<processable_type>::waitForClients_(
                 std::to_string(cl_client_wait_limit_.value.count()) + " s (--client_wait_limit)"
             );
         }
-        std::this_thread::sleep_for(GCLIENTGATEPOLL);
+        std::this_thread::sleep_for(std::chrono::milliseconds{100});
         connected = consumer.connectedClients().value_or(0);
     }
     // Formatted apart, so that std::cout keeps its precision for what the program prints
@@ -1057,7 +1055,7 @@ template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
 ensureProcessConsumer(const std::optional<GConsumerModules> &location) {
     return GConsumerRegistryT<processable_type>::instance().ensureConsumer([&location] {
-        const std::string mnemonic(GDEFAULTCONSUMERMNEMONIC);
+        const std::string mnemonic(DEFAULT_CONSUMER_MNEMONIC);
         std::shared_ptr<GBaseConsumerT<processable_type>> consumer =
             consumerProvider<processable_type>(mnemonic, location)
                 ->setup(ConsumerSpec{.mnemonic = mnemonic});

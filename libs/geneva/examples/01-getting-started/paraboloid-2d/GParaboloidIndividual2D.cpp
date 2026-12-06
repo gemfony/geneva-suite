@@ -46,12 +46,12 @@ namespace Gem::Geneva {
  */
 //! [problem-constructor]
 GParaboloidIndividual2D::GParaboloidIndividual2D() {
-    // Build a flat genome of two constrained doubles in [M_PAR_MIN, M_PAR_MAX[, each
+    // Build a flat genome of two constrained doubles in [-10., 10.[, each
     // its own Gauss group adapted with the default GDoubleGaussAdaptor configuration.
     // The genome holds structure only; the adaptor lives on the OA config.
     Genome::GGenomeBuilder b;
     for(std::size_t npar = 0; npar < 2; npar++) {
-        b.addDouble(Genome::Bounds{.lower = M_PAR_MIN, .upper = M_PAR_MAX});
+        b.addDouble(Genome::Bounds{.lower = -10., .upper = 10.});
     }
     this->setGenome(b.build());
 

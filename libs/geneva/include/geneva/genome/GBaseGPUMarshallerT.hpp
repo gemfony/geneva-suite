@@ -159,8 +159,9 @@ public:
         params_out.resize(items.size() * dim);
 
         const std::size_t n_items = items.size();
+        // A part of a parallel gather has at least 2^15 scalars; a batch with fewer gathers serially
         const auto n_parts = std::min<std::size_t>(
-            {gather_pool_.nThreads(), n_items, n_items * dim / MIN_SCALARS_PER_PART}
+            {gather_pool_.nThreads(), n_items, n_items * dim / (std::size_t{1} << 15)}
         );
         if(n_parts <= 1) {
             flattenItems_(items, 0, n_items, dim, params_out.data());
@@ -236,11 +237,6 @@ public:
     }
 
 private:
-    /// The fewest scalars a part of a parallel gather has; a batch with fewer gathers serially
-    static constexpr std::size_t MIN_SCALARS_PER_PART = std::size_t{1} << 15;
-    /// The threads of the gather pool: the gather is bound by memory traffic, more do not help
-    static constexpr unsigned int N_GATHER_THREADS = 8;
-
     /***************************************************************************/
     /**
      * @brief Begins the processing of the items [@p first, @p last) of @p items and copies their
@@ -299,7 +295,7 @@ private:
     /// Gathers the parts of a large batch in flatten(); its workers wait idle between batches
     mutable Gem::Common::Concurrency::GThreadPool gather_pool_{
         "marshaller:gather",
-        N_GATHER_THREADS,
+        8,
         Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     };
 };

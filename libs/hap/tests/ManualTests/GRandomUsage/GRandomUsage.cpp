@@ -67,11 +67,7 @@ using namespace boost;
 
 /************************************************************************************************/
 // Default settings
-const std::size_t DEFAULTNENTRIES = 10000;
-const std::uint16_t DEFAULTNPRODUCERTHREADS = 10;
-const bool DEFAULTVERBOSE = true;
-const std::uint16_t DEFAULTRNRPRODUCTIONMODE = 0;
-const std::string DEFAULTRESULTFILE = "randomResult.C";
+const std::uint16_t DEFAULT_N_PRODUCER_THREADS = 10;
 
 /************************************************************************************************/
 /**
@@ -92,28 +88,28 @@ bool parseCommandLine(
     gpb.registerCLParameter<std::size_t>(
         "n_entries,n",
         n_entries,
-        DEFAULTNENTRIES,
+        10000,
         "Number of random numbers to generate for each distribution"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_random_number_threads,t",
         n_producer_threads,
-        DEFAULTNPRODUCERTHREADS,
+        DEFAULT_N_PRODUCER_THREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "rnr_production_mode,r",
         rnr_production_mode,
-        DEFAULTRNRPRODUCTIONMODE,
+        0,
         "QUEUE(0), or LOCAL(1)"
     );
 
     gpb.registerCLParameter<std::string>(
         "result_file,f",
         result_file,
-        DEFAULTRESULTFILE,
+        "randomResult.C",
         "The name of the file to which results should be written"
     );
 

@@ -46,7 +46,7 @@ namespace Gem::Hap {
  * serves that many numbers with no further synchronisation. Sized so the copy
  * amortises the per-claim cost to a negligible fraction of a single draw.
  */
-constexpr std::size_t STAGED_CHUNK_WORDS = 4096;
+inline constexpr std::size_t STAGED_CHUNK_WORDS = 4096;
 
 namespace Detail {
 

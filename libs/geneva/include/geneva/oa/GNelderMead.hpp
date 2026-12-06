@@ -52,29 +52,17 @@
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/**
- * Default values for the Nelder-Mead downhill simplex.
- */
-constexpr std::size_t DEFAULTNMSIMPLICES = 1;
-constexpr double DEFAULTNMALPHA = 1.0;       ///< Reflection coefficient
-constexpr double DEFAULTNMGAMMA = 2.0;       ///< Expansion coefficient
-constexpr double DEFAULTNMRHO = 0.5;         ///< Contraction coefficient
-constexpr double DEFAULTNMSIGMA = 0.5;       ///< Shrink coefficient
-constexpr double DEFAULTNMINITIALEDGE = 0.1; ///< Initial simplex edge (fraction of range)
-constexpr std::uint32_t DEFAULTNMRESTARTTHRESHOLD =
-    0; ///< Stall count triggering an oriented restart (0 = disabled)
-
 //! [algo-nm-trial-slots]
 /**
  * @brief Number of speculative trial points evaluated per simplex and iteration
  * (reflection, expansion, inside contraction, outside contraction).
  */
-constexpr std::size_t NM_NTRIALS = 4;
+inline constexpr std::size_t NM_N_TRIALS = 4;
 /** @brief Trial slot offsets within a simplex block */
-constexpr std::size_t NM_REFLECT = 0;
-constexpr std::size_t NM_EXPAND = 1;
-constexpr std::size_t NM_CONTRACT = 2;  ///< inside contraction
-constexpr std::size_t NM_OCONTRACT = 3; ///< outside contraction
+inline constexpr std::size_t NM_REFLECT = 0;
+inline constexpr std::size_t NM_EXPAND = 1;
+inline constexpr std::size_t NM_CONTRACT = 2;         ///< inside contraction
+inline constexpr std::size_t NM_OUTSIDE_CONTRACT = 3; ///< outside contraction
 //! [algo-nm-trial-slots]
 
 /******************************************************************************/
@@ -82,15 +70,15 @@ constexpr std::size_t NM_OCONTRACT = 3; ///< outside contraction
  * @brief The settings of Nelder-Mead: the base's, the simplices, their coefficients and restarts.
  */
 struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
-    std::size_t n_simplices = DEFAULTNMSIMPLICES; ///< The number of simultaneous simplices (> 0)
-    double alpha = DEFAULTNMALPHA;                ///< The reflection coefficient (> 0)
-    double gamma = DEFAULTNMGAMMA;                ///< The expansion coefficient (> 1)
-    double rho = DEFAULTNMRHO;                    ///< The contraction coefficient, in ]0,1[
-    double sigma = DEFAULTNMSIGMA;                ///< The shrink coefficient, in ]0,1[
+    std::size_t n_simplices = 1; ///< The number of simultaneous simplices (> 0)
+    double alpha = 1.0;          ///< The reflection coefficient (> 0)
+    double gamma = 2.0;          ///< The expansion coefficient (> 1)
+    double rho = 0.5;            ///< The contraction coefficient, in ]0,1[
+    double sigma = 0.5;          ///< The shrink coefficient, in ]0,1[
     /// The relative size of the initial simplex, a fraction of each value range (> 0)
-    double initial_edge = DEFAULTNMINITIALEDGE;
+    double initial_edge = 0.1;
     /// The stall count after which the simplices are restarted (0: never)
-    std::uint32_t restart_threshold = DEFAULTNMRESTARTTHRESHOLD;
+    std::uint32_t restart_threshold = 0;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 

@@ -314,7 +314,7 @@ protected:
         for(std::size_t i = 0; i < parent_sigmas.size(); ++i) {
             auto const states =
                 this->population().at(i)->scratch().metaRecords<Genome::GaussState<double>>(
-                    Genome::AUXKEY_GAUSS_DOUBLE
+                    Genome::AUX_KEY_GAUSS_DOUBLE
                 );
             for(std::size_t gi = 0; gi < parent_sigmas[i].size(); ++gi) {
                 states[gi].sigma = parent_sigmas[i][gi];
@@ -1177,8 +1177,6 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-
-/******************************************************************************/
 namespace {
 /** @brief A stream buffer that keeps what is written to it, and the text at each flush */
 class GFlushRecorder : public std::stringbuf {
@@ -1375,7 +1373,7 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
 }
 
 // An automatic rate is the number each algorithm used before rates could be left automatic: the
-// EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2 (DEFAULTSIGMASIGMA) under SELF_ADAPT and
+// EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2 (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and
 // in simulated annealing, 0.2 on an int32 group always, 0 where a global step control owns sigma.
 TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea][sa][oa]") {
     RateGroups const src;
@@ -1387,7 +1385,7 @@ TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea]
     double const n = 7.; // the adapted floating-point values
     double const single = 1. / std::sqrt(2. * std::sqrt(n));
     double const shared = 1. / std::sqrt(2. * n);
-    double const d = Gem::Geneva::DEFAULTSIGMASIGMA;
+    double const d = Gem::Geneva::DEFAULT_SIGMA_SIGMA;
     REQUIRE(d == 0.2);
 
     SECTION("ea, SELF_ADAPT_SCALED: the dimension-scaled rate") {

@@ -92,8 +92,6 @@ constexpr double SCAN_RANGE = 4.;
 /** Grid nodes per axis. 81 x 81 = 6561 evaluations -- the "exhaustive" half of the picture. */
 constexpr std::size_t SCAN_NODES = 81;
 
-/** The searching half: a deliberately small population over few iterations, a short run. */
-constexpr std::size_t POPULATION_SIZE = 18;
 constexpr std::size_t N_PARENTS = 6;
 constexpr std::uint32_t MAX_ITERATIONS = 40;
 
@@ -339,7 +337,7 @@ int main() {
     auto parent = makeIndividual(problem);
 
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().population_size = POPULATION_SIZE;
+    pop->settings().population_size = 18;
     pop->settings().n_parents = N_PARENTS;
     pop->settings().max_iterations = MAX_ITERATIONS;
     pop->settings().max_stall_iterations =

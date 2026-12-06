@@ -75,12 +75,6 @@ constexpr char GONE = 2;  ///< The will: the other end's broker connection was l
  * MQTT's own maximum (268,435,455 bytes) would cost every client 256 MiB and 0.1 s.
  */
 constexpr std::uint32_t MQTT_MAX_PACKET = 2'000'000;
-/**
- * What a PUBLISH of QoS 0 adds to its topic and to the role's message: the fixed header (1), the
- * remaining length (at most 4), the topic's length (2), the properties' length (1) and the first
- * byte of the payload (1)
- */
-constexpr std::size_t PUBLISH_OVERHEAD = 9;
 /// How long stop() waits for the listener's strand, after the call of on_peer under way
 constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
@@ -221,7 +215,7 @@ std::string subscriptionError(const error_code &ec, const std::vector<Mqtt::reas
 /** @brief @param keep_alive An MQTT keep-alive @return The handshake limit that goes with it */
 std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
     return keep_alive.count() > 0 ? std::chrono::milliseconds(2 * keep_alive)
-                                  : std::chrono::milliseconds(GMQTTHANDSHAKETIMEOUT);
+                                  : std::chrono::milliseconds(std::chrono::seconds{30});
 }
 
 /**
@@ -399,7 +393,7 @@ void GMqttPeer::subscribed_(const std::string &error) {
         MQTT_MAX_PACKET,
         link_->client.connack_property(Mqtt::prop::maximum_packet_size).value_or(MQTT_MAX_PACKET)
     );
-    const std::size_t overhead = PUBLISH_OVERHEAD + out_topic_.size();
+    const std::size_t overhead = 9 + out_topic_.size();
     max_message_bytes_ = packet_max > overhead ? packet_max - overhead : 0;
     this->read_();
     if(side_ == GSide::SERVER) {
@@ -1031,7 +1025,10 @@ struct GMqttListener::GJoins {
     std::uint64_t generation = 0;
     boost::asio::steady_timer retry; ///< The pause before the next client is made
     /// Its lengths
-    Gem::Common::Concurrency::GBackoff pauses{GCLIENTRECONNECTPAUSEMIN, GCLIENTRECONNECTPAUSEMAX};
+    Gem::Common::Concurrency::GBackoff pauses{
+        CLIENT_RECONNECT_PAUSE_MIN,
+        CLIENT_RECONNECT_PAUSE_MAX
+    };
     bool down = false;    ///< The broker was lost and has not answered again (said once in the log)
     bool decided = false; ///< start() has its answer (strand only)
     std::string why;      ///< Why the client could not subscribe; empty if it did
@@ -1192,7 +1189,7 @@ void GMqttListener::connect_() {
  * On the strand: the listener's client has lost the broker (GLinkWatch), or the broker refused it
  * the subscription. The client stops. Before the first subscription start() is told why;
  * afterwards the log says once that no client can join, and a new client is made after a pause
- * that doubles from GCLIENTRECONNECTPAUSEMIN to GCLIENTRECONNECTPAUSEMAX, as a client's does
+ * that doubles from CLIENT_RECONNECT_PAUSE_MIN to CLIENT_RECONNECT_PAUSE_MAX, as a client's does
  * (without its random spread: there is one listener), until the broker answers or the listener
  * stops. @param generation The number of the client @param what What happened
  */

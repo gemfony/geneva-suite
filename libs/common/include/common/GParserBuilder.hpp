@@ -579,12 +579,12 @@ void cfgWriteEnumNames(boost::json::object &target) {
 
 /******************************************************************************/
 // Indicates whether help was requested using the -h or --help switch on the command line
-constexpr bool GCL_HELP_REQUESTED = true;
-constexpr bool GCL_NO_HELP_REQUESTED = false;
+inline constexpr bool GCL_HELP_REQUESTED = true;
+inline constexpr bool GCL_NO_HELP_REQUESTED = false;
 
 // Indicates whether implicit values are allowed (such as in --server vs. --server=true)
-constexpr bool GCL_IMPLICIT_ALLOWED = true;
-constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
+inline constexpr bool GCL_IMPLICIT_ALLOWED = true;
+inline constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
 
 /******************************************************************************/
 /**

@@ -202,7 +202,7 @@ public:
     /**
      * @brief Sets where the legend of this (primary) plotter's pad lies, if the pad has one
      * (legendEntries()). In ROOT a corner gets the box of legendBox() and a fixed text size
-     * (LEGENDTEXTSIZE); labels too long for the box are drawn smaller, down to LEGENDMINTEXTSIZE,
+     * (LEGEND_TEXT_SIZE); labels too long for the box are drawn smaller, down to LEGEND_MIN_TEXT_SIZE,
      * and where the widest still does not fit, the box grows away from its side of the pad, at
      * most to the pad's frame (on a 3-d pad: left of the palette); a label longer still is
      * shortened at its end and marked with "...". AUTO is ROOT's own placement on a 2-d pad
@@ -212,7 +212,7 @@ public:
      * its data points and line samples (freestLegendCorner()), in every backend -- the freest, not
      * necessarily a free one, measured for the box before it grows for a long label; on a 3-d
      * pad it is AUTO. The band of a 3-d pad reaches down to 0.70 of the pad for five entries,
-     * six or seven share it at LEGENDCROWDEDTEXTSIZE, and with more the last of LEGEND3DMAXROWS
+     * six or seven share it at LEGEND_CROWDED_TEXT_SIZE, and with more the last of LEGEND_3D_MAX_ROWS
      * rows says how many series are not shown. The other backends name the corner (AUTO on a 2-d
      * pad: their own placement; matplotlib's avoids data), and on a 3-d pad AUTO is the upper left.
      */

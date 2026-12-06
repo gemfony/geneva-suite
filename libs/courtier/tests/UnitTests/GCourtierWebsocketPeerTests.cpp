@@ -338,7 +338,7 @@ TEST_CASE(
 /******************************************************************************/
 // The same close without the keep-alive (a ping interval of 0): Beast then has no idle limit, and
 // the close's own timer is all that ends the wait for the queue, at the handshake limit
-// GWEBSOCKETHANDSHAKETIMEOUT (30 s) -- neither at once nor never -- and the end is FAILED: what was
+// WEBSOCKET_HANDSHAKE_TIMEOUT (30 s) -- neither at once nor never -- and the end is FAILED: what was
 // queued could not be written (GPeerI.hpp, rule 6). This case takes that long.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one linear scenario; the count comes from the assertion macros
 TEST_CASE(
@@ -346,7 +346,7 @@ TEST_CASE(
     "limit",
     "[courtier][websocket][peer]"
 ) {
-    using Gem::Courtier::GWEBSOCKETHANDSHAKETIMEOUT;
+    using Gem::Courtier::WEBSOCKET_HANDSHAKE_TIMEOUT;
     constexpr std::size_t N_LARGE = 8; // 24 MiB: far more than the buffers of a loopback socket
     boost::asio::io_context ctx;
     auto [accepted, connecting] = connectedPair(ctx);
@@ -373,13 +373,13 @@ TEST_CASE(
     });
     client.reset();
 
-    REQUIRE(runsDry(ctx, GWEBSOCKETHANDSHAKETIMEOUT + std::chrono::seconds(10)));
+    REQUIRE(runsDry(ctx, WEBSOCKET_HANDSHAKE_TIMEOUT + std::chrono::seconds(10)));
     const auto took = std::chrono::steady_clock::now() - closed_at;
 
     CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::FAILED);
-    CHECK(took >= GWEBSOCKETHANDSHAKETIMEOUT - 1s);
-    CHECK(took < GWEBSOCKETHANDSHAKETIMEOUT + 5s);
+    CHECK(took >= WEBSOCKET_HANDSHAKE_TIMEOUT - 1s);
+    CHECK(took < WEBSOCKET_HANDSHAKE_TIMEOUT + 5s);
     CHECK(client_weak.expired());
 }
 

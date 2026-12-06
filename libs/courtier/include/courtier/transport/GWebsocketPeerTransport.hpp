@@ -98,7 +98,7 @@ public:
         unsigned short,
         GWebsocketPeer::GOptions,
         std::size_t,
-        std::chrono::milliseconds = GWEBSOCKETCONSUMERSTOPGRACE
+        std::chrono::milliseconds = WEBSOCKET_CONSUMER_STOP_GRACE
     );
 
     /**

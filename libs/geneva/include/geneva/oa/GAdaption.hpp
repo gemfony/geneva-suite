@@ -193,36 +193,36 @@ inline std::size_t runAdaptionKernels(
         scratch,
         cfg.doubleGroups(),
         ind.internalDoubleValues(),
-        AUXKEY_GAUSS_DOUBLE,
+        AUX_KEY_GAUSS_DOUBLE,
         gr
     );
     n += Detail::adaptGaussChannel<float>(
         scratch,
         cfg.floatGroups(),
         ind.internalFloatValues(),
-        AUXKEY_GAUSS_FLOAT,
+        AUX_KEY_GAUSS_FLOAT,
         gr
     );
     n += Detail::adaptBiGaussChannel<double>(
         scratch,
         cfg.doubleGroups(),
         ind.internalDoubleValues(),
-        AUXKEY_BIGAUSS_DOUBLE,
+        AUX_KEY_BI_GAUSS_DOUBLE,
         gr
     );
     n += Detail::adaptBiGaussChannel<float>(
         scratch,
         cfg.floatGroups(),
         ind.internalFloatValues(),
-        AUXKEY_BIGAUSS_FLOAT,
+        AUX_KEY_BI_GAUSS_FLOAT,
         gr
     );
 
     // Integer Gauss. Integers are NOT normalized (§2.7), so the step is still scaled by the parameter's
     // integer range, taken from the genome's int channel layout (upper-lower constrained, init span plain).
-    if(scratch.hasAux(AUXKEY_GAUSS_INT)) {
+    if(scratch.hasAux(AUX_KEY_GAUSS_INT)) {
         std::span<GaussState<double>> const states =
-            scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_INT);
+            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_INT);
         std::span<std::int32_t> const values = ind.internalInt32Values();
         const auto &groups = cfg.int32Groups();
         const ChannelLayout<std::int32_t> &layout_i = ind.layout()->i;
@@ -243,8 +243,8 @@ inline std::size_t runAdaptionKernels(
     }
 
     // Flip over the int32 channel.
-    if(scratch.hasAux(AUXKEY_FLIP_INT)) {
-        std::span<FlipState> const states = scratch.metaRecords<FlipState>(AUXKEY_FLIP_INT);
+    if(scratch.hasAux(AUX_KEY_FLIP_INT)) {
+        std::span<FlipState> const states = scratch.metaRecords<FlipState>(AUX_KEY_FLIP_INT);
         std::span<std::int32_t> const values = ind.internalInt32Values();
         const auto &groups = cfg.int32Groups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
@@ -257,8 +257,8 @@ inline std::size_t runAdaptionKernels(
     }
 
     // Flip over the bool channel.
-    if(scratch.hasAux(AUXKEY_FLIP_BOOL)) {
-        std::span<FlipState> const states = scratch.metaRecords<FlipState>(AUXKEY_FLIP_BOOL);
+    if(scratch.hasAux(AUX_KEY_FLIP_BOOL)) {
+        std::span<FlipState> const states = scratch.metaRecords<FlipState>(AUX_KEY_FLIP_BOOL);
         std::span<std::uint8_t> const values = ind.internalBoolValues();
         const auto &groups = cfg.boolGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
@@ -396,16 +396,16 @@ inline void resetAdaptionState(Genome::GAuxiliaryStore &scratch, const GAdaption
         }
     };
 
-    reset_gauss(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
-    reset_gauss(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
+    reset_gauss(cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE);
+    reset_gauss(cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT);
     reset_gauss(
         cfg.int32Groups(),
-        AUXKEY_GAUSS_INT
+        AUX_KEY_GAUSS_INT
     ); // GaussState<adaption_fp_t<int32>> = GaussState<double>
-    reset_bi_gauss(cfg.doubleGroups(), AUXKEY_BIGAUSS_DOUBLE);
-    reset_bi_gauss(cfg.floatGroups(), AUXKEY_BIGAUSS_FLOAT);
-    reset_flip(cfg.int32Groups(), AUXKEY_FLIP_INT);
-    reset_flip(cfg.boolGroups(), AUXKEY_FLIP_BOOL);
+    reset_bi_gauss(cfg.doubleGroups(), AUX_KEY_BI_GAUSS_DOUBLE);
+    reset_bi_gauss(cfg.floatGroups(), AUX_KEY_BI_GAUSS_FLOAT);
+    reset_flip(cfg.int32Groups(), AUX_KEY_FLIP_INT);
+    reset_flip(cfg.boolGroups(), AUX_KEY_FLIP_BOOL);
 }
 
 /******************************************************************************/
@@ -425,9 +425,9 @@ inline std::vector<double> readAdaptionSigmas(
     using namespace Gem::Geneva::Genome;
     std::vector<double> out;
 
-    if(adaptor_name == "GDoubleGaussAdaptor" && scratch.hasAux(AUXKEY_GAUSS_DOUBLE)) {
+    if(adaptor_name == "GDoubleGaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_DOUBLE)) {
         std::span<const GaussState<double>> const states =
-            scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
         const auto &groups = cfg.doubleGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -435,9 +435,9 @@ inline std::vector<double> readAdaptionSigmas(
             }
         }
     }
-    else if(adaptor_name == "GFloatGaussAdaptor" && scratch.hasAux(AUXKEY_GAUSS_FLOAT)) {
+    else if(adaptor_name == "GFloatGaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_FLOAT)) {
         std::span<const GaussState<float>> const states =
-            scratch.metaRecords<GaussState<float>>(AUXKEY_GAUSS_FLOAT);
+            scratch.metaRecords<GaussState<float>>(AUX_KEY_GAUSS_FLOAT);
         const auto &groups = cfg.floatGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -445,9 +445,9 @@ inline std::vector<double> readAdaptionSigmas(
             }
         }
     }
-    else if(adaptor_name == "GInt32GaussAdaptor" && scratch.hasAux(AUXKEY_GAUSS_INT)) {
+    else if(adaptor_name == "GInt32GaussAdaptor" && scratch.hasAux(AUX_KEY_GAUSS_INT)) {
         std::span<const GaussState<double>> const states =
-            scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_INT);
+            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_INT);
         const auto &groups = cfg.int32Groups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -524,9 +524,9 @@ inline void writeGlobalSigma(
     double global_sigma
 ) {
     using namespace Gem::Geneva::Genome;
-    if(scratch.hasAux(AUXKEY_GAUSS_DOUBLE)) {
+    if(scratch.hasAux(AUX_KEY_GAUSS_DOUBLE)) {
         std::span<GaussState<double>> const st =
-            scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
         const auto &groups = cfg.doubleGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -534,9 +534,9 @@ inline void writeGlobalSigma(
             }
         }
     }
-    if(scratch.hasAux(AUXKEY_GAUSS_FLOAT)) {
+    if(scratch.hasAux(AUX_KEY_GAUSS_FLOAT)) {
         std::span<GaussState<float>> const st =
-            scratch.metaRecords<GaussState<float>>(AUXKEY_GAUSS_FLOAT);
+            scratch.metaRecords<GaussState<float>>(AUX_KEY_GAUSS_FLOAT);
         const auto &groups = cfg.floatGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -602,8 +602,8 @@ inline void recombineSigmaPerGroup(
             }
         };
 
-    recombine_channel(cfg.doubleGroups(), AUXKEY_GAUSS_DOUBLE);
-    recombine_channel(cfg.floatGroups(), AUXKEY_GAUSS_FLOAT);
+    recombine_channel(cfg.doubleGroups(), AUX_KEY_GAUSS_DOUBLE);
+    recombine_channel(cfg.floatGroups(), AUX_KEY_GAUSS_FLOAT);
 }
 
 /******************************************************************************/
@@ -623,9 +623,9 @@ inline double readRepresentativeSigma(
     double fallback
 ) {
     using namespace Gem::Geneva::Genome;
-    if(scratch.hasAux(AUXKEY_GAUSS_DOUBLE)) {
+    if(scratch.hasAux(AUX_KEY_GAUSS_DOUBLE)) {
         std::span<const GaussState<double>> const st =
-            scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+            scratch.metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
         const auto &groups = cfg.doubleGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -633,9 +633,9 @@ inline double readRepresentativeSigma(
             }
         }
     }
-    if(scratch.hasAux(AUXKEY_GAUSS_FLOAT)) {
+    if(scratch.hasAux(AUX_KEY_GAUSS_FLOAT)) {
         std::span<const GaussState<float>> const st =
-            scratch.metaRecords<GaussState<float>>(AUXKEY_GAUSS_FLOAT);
+            scratch.metaRecords<GaussState<float>>(AUX_KEY_GAUSS_FLOAT);
         const auto &groups = cfg.floatGroups();
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             if(groups[gi].has_gauss) {
@@ -683,7 +683,7 @@ inline double readRepresentativeMaxSigma(const GAdaptionConfig &cfg, double fall
  * individual's authored OA-owned config and call adapt() repeatedly to preserve sigma self-adaptation
  * across iterations. The config is validated against the genome's structure, must give every active
  * group an adaptor (as an adapting algorithm demands) and is copied (its base data is all the
- * data-oriented adaption needs). An automatic self-adaption rate is DEFAULTSIGMASIGMA here, as in
+ * data-oriented adaption needs). An automatic self-adaption rate is DEFAULT_SIGMA_SIGMA here, as in
  * simulated annealing.
  */
 // clang-format off

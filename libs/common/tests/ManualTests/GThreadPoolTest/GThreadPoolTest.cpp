@@ -50,12 +50,9 @@
 using namespace Gem::Common;
 using namespace Gem::Common::Concurrency;
 
-const std::size_t NRESIZEEVENTS = 0;
+const std::size_t N_RESIZE_EVENTS = 0;
 const std::size_t NJOBS = 100;
-const std::size_t NITERATIONS = 5;
-const unsigned int MINTHREADS = 1;
-const unsigned int MAXTHREADS = 20;
-const unsigned int NINITIALTHREADS = 4;
+const std::size_t N_ITERATIONS = 5;
 
 /************************************************************************/
 /**
@@ -162,9 +159,9 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
     // Local variables
     bool simulate_thread_crash = false;
-    std::size_t n_resize_events = NRESIZEEVENTS;
-    std::size_t n_jobs = NJOBS;             // The number of tasks in each iteration
-    std::size_t n_iterations = NITERATIONS; // The default number of iterations
+    std::size_t n_resize_events = N_RESIZE_EVENTS;
+    std::size_t n_jobs = NJOBS;              // The number of tasks in each iteration
+    std::size_t n_iterations = N_ITERATIONS; // The default number of iterations
     bool show_cl_options = false; // When set to true, will show a summary of command line options
 
     //----------------------------------------------------------------
@@ -175,10 +172,10 @@ int main(int argc, char **argv) {
     gpb.registerCLParameter<std::size_t>("n_jobs,j", n_jobs, NJOBS)
         << "The number of TestTask objects on which work is performed";
 
-    gpb.registerCLParameter<std::size_t>("n_iterations,i", n_iterations, NITERATIONS)
+    gpb.registerCLParameter<std::size_t>("n_iterations,i", n_iterations, N_ITERATIONS)
         << "The number of test iteration";
 
-    gpb.registerCLParameter<std::size_t>("n_resize_events,r", n_resize_events, NRESIZEEVENTS)
+    gpb.registerCLParameter<std::size_t>("n_resize_events,r", n_resize_events, N_RESIZE_EVENTS)
         << "Tests random resizing of the thread pool \"n_resize_events\" times";
 
     gpb.registerCLParameter<bool>(
@@ -218,7 +215,7 @@ int main(int argc, char **argv) {
     }
 
     // Submit each task to the pool a number of times
-    Gem::Common::Concurrency::GThreadPool gtp{NINITIALTHREADS};
+    Gem::Common::Concurrency::GThreadPool gtp{4};
     double const resize_likelihood =
         (std::min)(static_cast<double>(n_resize_events) / static_cast<double>(n_iterations), 1.);
     std::bernoulli_distribution weighted_bool(resize_likelihood);
@@ -235,10 +232,8 @@ int main(int argc, char **argv) {
         }
 
         if(n_resize_events > 0 && weighted_bool(gr)) {
-            unsigned int const nt = uniform_int(
-                gr,
-                std::uniform_int_distribution<unsigned int>::param_type(MINTHREADS, MAXTHREADS)
-            );
+            unsigned int const nt =
+                uniform_int(gr, std::uniform_int_distribution<unsigned int>::param_type(1, 20));
             gtp.setNThreads(nt);
 
             GEM_LOGGER << "Resized thread pool to size " << nt << '\n' << GEM_LOGGING;

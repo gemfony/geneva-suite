@@ -45,7 +45,7 @@ namespace Gem::Hap {
  * the shared pool (the "stable span in place" that makes QUARANTINE lower-overhead
  * than STAGED, at the price of a benign race; see GQuarantineSource.cpp).
  */
-constexpr std::size_t QUARANTINE_CHUNK_WORDS = 4096;
+inline constexpr std::size_t QUARANTINE_CHUNK_WORDS = 4096;
 
 namespace Detail {
 

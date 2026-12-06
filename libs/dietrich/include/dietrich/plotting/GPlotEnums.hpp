@@ -329,20 +329,15 @@ constexpr auto gem_enum_names(DrawOption2D) {
 
 //Some default values
 
-constexpr std::uint32_t DEFCXDIM = 1024;
-constexpr std::uint32_t DEFCYDIM = 768;
-
-constexpr std::size_t DEFNINDENTIONSPACES = 3;
-
-constexpr std::size_t DEFNSAMPLES = 100;
+inline constexpr std::size_t DEFAULT_N_SAMPLES = 100;
 
 /** @brief The default number of bins of a histogram */
-constexpr std::size_t DEFAULTNBINSGPD = 100;
+inline constexpr std::size_t DEFAULT_N_BINS_GPD = 100;
 
-const GraphPlotMode DEFPLOTMODE = GraphPlotMode::CURVE;
+const GraphPlotMode DEFAULT_PLOT_MODE = GraphPlotMode::CURVE;
 
-constexpr double DEFMINMARKERSIZE = 0.001;
-constexpr double DEFMAXMARKERSIZE = 1.;
+inline constexpr double DEFAULT_MIN_MARKER_SIZE = 0.001;
+inline constexpr double DEFAULT_MAX_MARKER_SIZE = 1.;
 
 // Forward declaration in order to allow a friend statement in GBasePlotter
 class GPlotDesigner;

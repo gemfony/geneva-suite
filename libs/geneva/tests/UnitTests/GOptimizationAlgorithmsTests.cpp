@@ -299,11 +299,6 @@ protected:
 };
 
 /******************************************************************************/
-/**
- * A combinatorial INTEGER problem driven by a FLIP adaptor: N_INT constrained int32 in [-10, 10],
- * started at 7, minimising the sum of squares (optimum: all zero). Demonstrates the int flip kernel.
- */
-constexpr std::size_t N_INT = 5;
 
 class IntSphereOA : public Genome::GGenomeT<IntSphereOA> {
 public:
@@ -313,7 +308,7 @@ public:
 
     IntSphereOA() {
         Genome::GGenomeBuilder b;
-        b.addInt32s(N_INT, Genome::Bounds{-10, 10})
+        b.addInt32s(5, Genome::Bounds{-10, 10})
             .init(7); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
@@ -337,11 +332,6 @@ protected:
 };
 
 /******************************************************************************/
-/**
- * A combinatorial BOOLEAN problem (OneMax) driven by a FLIP adaptor: N_BOOL booleans, minimising the
- * count of false bits (optimum: all true). Demonstrates the bool flip kernel end-to-end.
- */
-constexpr std::size_t N_BOOL = 16;
 
 class OneMaxOA : public Genome::GGenomeT<OneMaxOA> {
 public:
@@ -351,7 +341,7 @@ public:
 
     OneMaxOA() {
         Genome::GGenomeBuilder b;
-        b.addBools(N_BOOL).init(false); // structure only; the adaptor lives on the OA config
+        b.addBools(16).init(false); // structure only; the adaptor lives on the OA config
         this->setGenome(b.build());
     }
 
@@ -781,7 +771,7 @@ TEST_CASE("EA in a PARETO mode degenerates safely on a single-objective individu
 /******************************************************************************/
 
 TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratch", "[flat][oa]") {
-    using Gem::Geneva::Genome::AUXKEY_GAUSS_DOUBLE;
+    using Gem::Geneva::Genome::AUX_KEY_GAUSS_DOUBLE;
     using Gem::Geneva::Genome::GaussState;
     using Genome::GGenome;
 
@@ -801,7 +791,7 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
     // The Gauss adaptor lives on the OA-owned config the individual authors (the genome is structure-only).
     auto const cfg = Gem::Tests::lineFitAdaption(*ind0);
     OA::seedAdaptionState(ind0->scratch(), cfg);
-    auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+    auto const states = ind0->scratch().metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
     REQUIRE(not states.empty());
     states[0].sigma = 0.123456;
     states[0].counter = 17;
@@ -816,8 +806,8 @@ TEST_CASE("EA checkpoint round-trip preserves the per-individual adaption scratc
 
     REQUIRE(resumed->size() == pop->size());
     auto &rind0 = populationOf(*resumed).at(0);
-    REQUIRE(rind0->scratch().hasAux(AUXKEY_GAUSS_DOUBLE)); // the POD scratch block rode along
-    auto const rstates = rind0->scratch().metaRecords<GaussState<double>>(AUXKEY_GAUSS_DOUBLE);
+    REQUIRE(rind0->scratch().hasAux(AUX_KEY_GAUSS_DOUBLE)); // the POD scratch block rode along
+    auto const rstates = rind0->scratch().metaRecords<GaussState<double>>(AUX_KEY_GAUSS_DOUBLE);
     REQUIRE(not rstates.empty());
     CHECK(rstates[0].sigma == 0.123456); // the evolved sigma survived the checkpoint intact
     CHECK(rstates[0].counter == 17u);
@@ -1758,8 +1748,6 @@ TEST_CASE(
 
 /******************************************************************************/
 
-/******************************************************************************/
-
 TEST_CASE("GOptimizer refuses a problem without parameters", "[oa][goptimizer]") {
     // A genome without parameters was optimized without a word (fitness 0, exit 0)
     using Catch::Matchers::ContainsSubstring;
@@ -2049,7 +2037,7 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     // and a checkpoint holds it, so a resume has it as well.
     namespace Fs = std::filesystem;
     namespace Individuals = Gem::Geneva::Individuals;
-    constexpr std::size_t N_RECORD = Gem::Geneva::DEFNRECORDBESTINDIVIDUALS + 2;
+    constexpr std::size_t N_RECORD = Gem::Geneva::DEFAULT_N_RECORD_BEST_INDIVIDUALS + 2;
     const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
     const Individuals::GLineFitIndividual src(data_points);
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -2610,7 +2598,7 @@ TEST_CASE("An adapting algorithm without an adaption config derives the default"
     REQUIRE(cfg);
     REQUIRE(cfg->doubleGroups().size() == 1);
     CHECK(cfg->doubleGroups()[0].has_gauss);
-    CHECK(cfg->doubleGroups()[0].start_sigma == Gem::Geneva::DEFAULTSIGMA);
+    CHECK(cfg->doubleGroups()[0].start_sigma == OA::GaussSettings{}.sigma);
 }
 
 /******************************************************************************/
@@ -3835,10 +3823,10 @@ TEST_CASE(
     pop->settings().report_interval = 0;
     pop->push_back(ScanWideProbe().clone());
     pop->optimize();
-    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
 
     std::scoped_lock const lock(g_scan_probe_mutex);
-    REQUIRE(g_scan_wide_samples.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    REQUIRE(g_scan_wide_samples.size() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     constexpr std::array<std::pair<double, double>, 4> RANGES{
         {{-1., 1.}, {10., 20.}, {-5., -4.}, {100., 101.}}
     };
@@ -3851,7 +3839,7 @@ TEST_CASE(
         // Every point draws the parameter anew (continuous draws do not repeat)
         CHECK(
             std::set<double>(values.begin(), values.end()).size() ==
-            Gem::Geneva::DEFAULTPARSCANPOINTS
+            Gem::Geneva::DEFAULT_PAR_SCAN_POINTS
         );
         CHECK(lowest >= lower);
         CHECK(highest < upper);
@@ -4453,9 +4441,9 @@ TEST_CASE(
     // lies more than four standard deviations inside its bounds, so the reflection hardly matters.
     // Guards against draws around another centre, with another width, or out of the bounds.
     auto const pop = runAroundStart(ScanGridProbe());
-    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     auto const points = recordedPoints();
-    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    REQUIRE(points.size() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     checkMixedBounds(points);
 
     auto const start = mixedStart();
@@ -4505,7 +4493,7 @@ TEST_CASE(
         s.scan_flip_probability = 0.5;
     });
     auto const points = recordedPoints();
-    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    REQUIRE(points.size() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     auto const start = mixedStart();
     for(std::size_t coord = 0; coord < 6; ++coord) {
         CAPTURE(coord);
@@ -4578,7 +4566,7 @@ TEST_CASE(
     start.setParameterValues<std::int32_t>(std::vector<std::int32_t>{100});
     auto const pop = runAroundStart(start);
     auto const points = recordedPoints();
-    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    REQUIRE(points.size() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     auto const [mean, sd] = coordStats(points, 2);
     CHECK(std::abs(mean - 100.) < 0.05);
     CHECK(sd > 0.45);
@@ -4639,7 +4627,7 @@ TEST_CASE(
     }
     ps->optimize();
     auto const points = recordedPoints();
-    REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    REQUIRE(points.size() == Gem::Geneva::DEFAULT_PAR_SCAN_POINTS);
     std::size_t off_centre = 0;
     for(auto const &point : points) {
         for(std::size_t coord = 0; coord < point.size(); ++coord) {
@@ -4773,7 +4761,7 @@ TEST_CASE("EA optimizes a flat INTEGER individual with a FLIP adaptor", "[flat][
         CHECK(x >= -10);
         CHECK(x <= 10);
     }
-    CHECK(sphere < 15.0); // far below the N_INT * 49 = 245 start; flips march toward 0
+    CHECK(sphere < 15.0); // far below the 5 * 49 = 245 start; flips march toward 0
 }
 
 /******************************************************************************/
@@ -5956,8 +5944,8 @@ TEST_CASE(
     SECTION("without adaption= the default is derived from the genome, and the log says so") {
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
-        CHECK(cfg.doubleGroups().at(0).start_sigma == Gem::Geneva::DEFAULTSIGMA);
-        CHECK(cfg.doubleGroups().at(0).start_ad_prob == Gem::Geneva::DEFAULTADPROB);
+        CHECK(cfg.doubleGroups().at(0).start_sigma == OA::GaussSettings{}.sigma);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == OA::GaussSettings{}.adaption_probability);
         CHECK(log->messagesWith({from_file}).empty());
         CHECK(
             log->messagesWith({"no adaption configuration was given, so the default is derived",
@@ -6632,8 +6620,6 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
 
 /******************************************************************************/
 
-/******************************************************************************/
-
 TEST_CASE(
     "A configuration file refuses step_control and gradient_method and error_estimation "
     "outside their enumerations",
@@ -7204,5 +7190,5 @@ TEST_CASE(
     CHECK(alone(go, description) == 3);
     CHECK(with_description(go, description) == 4);
     CHECK_FALSE(none);
-    CHECK(Gem::Geneva::OptimizationSteps{}.config_file == Gem::Geneva::GOPTIMIZERCONFIGFILE);
+    CHECK(Gem::Geneva::OptimizationSteps{}.config_file == Gem::Geneva::GOPTIMIZER_CONFIG_FILE);
 }

@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
         auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
         // Built only for its constructor, which writes the consumer's configuration
         Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome> const config_emitter(
-            std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+            std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
             marshaller
         );
         Gem::Common::finishConfigEmission();
@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
     // device-only).
     auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
     auto const consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
-        std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
         marshaller
     );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);

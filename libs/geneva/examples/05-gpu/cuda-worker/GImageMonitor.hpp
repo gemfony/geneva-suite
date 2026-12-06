@@ -168,7 +168,7 @@ public:
     void submit(fn_type &&task) {
         std::scoped_lock const lock(mutex_);
         reapDone();
-        if(pending_.size() >= MAX_IN_FLIGHT) {
+        if(pending_.size() >= 4) {
             // Back-pressure: writing has fallen behind the optimizer -- wait for the oldest to finish.
             pending_.front().wait();
             pending_.erase(pending_.begin());
@@ -196,7 +196,6 @@ private:
 
     std::mutex mutex_;
     std::vector<std::future<void>> pending_;
-    static constexpr std::size_t MAX_IN_FLIGHT = 4;
 };
 
 /******************************************************************************/

@@ -67,12 +67,6 @@ using Gem::Courtier::ProcessRole;
 
 namespace {
 
-/** The longest a bystander's run() may take. */
-constexpr std::chrono::seconds BYSTANDERLIMIT{1};
-
-/** The longest the end of the run may take on the submitter. */
-constexpr std::chrono::seconds SHUTDOWNLIMIT{5};
-
 /**
  * @brief The submitter's part: one iteration of a small population.
  * @param go The GOptimizer of the run
@@ -103,7 +97,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     ProcessRole role = ProcessRole::SUBMITTER;
     {
         GOptimizationDescription geneva;
-        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+        Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
         const auto start = std::chrono::steady_clock::now();
         const int rc = launcher.run(geneva, {.produce = [&] {
                                         GOptimizer go(geneva);
@@ -125,7 +119,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
         std::println("FAIL: rank {} has the role {}", world_rank, Gem::Common::enumName(role));
         return 1;
     }
-    if(world_rank == 2 && took > BYSTANDERLIMIT) {
+    if(world_rank == 2 && took > std::chrono::seconds{1}) {
         std::println(
             "FAIL: rank 2, the bystander, took {} in run()",
             std::chrono::duration_cast<std::chrono::milliseconds>(took)
@@ -134,7 +128,7 @@ int runAsGenevaProgram(int argc, char **argv, int world_rank) {
     }
     if(world_rank == 0) {
         const auto end = std::chrono::steady_clock::now() - end_of_optimization;
-        if(end > SHUTDOWNLIMIT) {
+        if(end > std::chrono::seconds{5}) {
             std::println(
                 "FAIL: the end of the run took {} on the submitter",
                 std::chrono::duration_cast<std::chrono::milliseconds>(end)

@@ -70,7 +70,7 @@ using Gem::Common::checkThat;
  * value is distinct from the adaption AuxKeys 1-7 (a swarm never installs adaption state and vice versa,
  * but distinct keys keep the scratch self-describing).
  */
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_SWARM_VELOCITY = 8;
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_SWARM_VELOCITY = 8;
 
 /******************************************************************************/
 /**
@@ -514,14 +514,14 @@ void GSwarmAlgorithm::updatePositions() {
     // individuals wrapped in empty slots) to fill short neighborhoods after lost returns -- give those a
     // freshly randomised velocity here so the velocity always travels with its particle.
     for(const auto &slot : population()) {
-        if(not slot->scratch().hasAux(AUXKEY_SWARM_VELOCITY)) {
+        if(not slot->scratch().hasAux(AUX_KEY_SWARM_VELOCITY)) {
             slot->scratch().installAuxBlock<double>(
-                AUXKEY_SWARM_VELOCITY,
+                AUX_KEY_SWARM_VELOCITY,
                 n_fp_parms_,
                 Genome::AuxScope::PER_INDIVIDUAL
             );
             std::span<double> const vel =
-                slot->scratch().metaRecords<double>(AUXKEY_SWARM_VELOCITY);
+                slot->scratch().metaRecords<double>(AUX_KEY_SWARM_VELOCITY);
             for(std::size_t i = 0; i < n_fp_parms_; i++) {
                 vel[i] = GOptimizationAlgorithmBase::uniform_real_distribution_(
                     gr_,
@@ -599,7 +599,7 @@ void GSwarmAlgorithm::updatePositions() {
 /**
  * Update the individual's positions. Note that we use a std::tuple as an argument,
  * so that we do not have to pass too many parameters. The particle's velocity is not
- * passed in: it lives as a per-slot POD double block in the slot's OA scratch (AUXKEY_SWARM_VELOCITY)
+ * passed in: it lives as a per-slot POD double block in the slot's OA scratch (AUX_KEY_SWARM_VELOCITY)
  * and is read/written there.
  *
  * @param neighborhood The id of the neighborhood the individual belongs to (currently unused)
@@ -634,7 +634,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     checkThat(nullptr != global_best, "Found empty individual \"global_best\"");
 
     // The particle's velocity is a per-slot POD double block in its OA scratch (installed in init()).
-    std::span<double> const velocity = ind->scratch().metaRecords<double>(AUXKEY_SWARM_VELOCITY);
+    std::span<double> const velocity = ind->scratch().metaRecords<double>(AUX_KEY_SWARM_VELOCITY);
 
     // Extract the vectors for the individual, the personal, neighborhood and global bests,
     // as well as the velocity

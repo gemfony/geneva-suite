@@ -44,8 +44,6 @@
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
-const int NPROD = 1000;
-
 // All GRandom-related code is in the namespace Gem::Hap
 using namespace Gem::Hap;
 
@@ -155,7 +153,7 @@ int main() {
     double sum = 0.;
     std::int64_t n_true = 0;
 
-    for(int i = 0; i < NPROD; i++) {
+    for(int i = 0; i < 1000; i++) {
         sum += drawRealNumbers(
             gr,
             uniform_real_distribution,
