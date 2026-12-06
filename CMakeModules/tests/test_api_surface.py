@@ -102,6 +102,35 @@ class ConsumerOptions(unittest.TestCase):
         self.assertNotIn("Consumer options [net]: --record_dir value", opts)
 
 
+class UnbuiltConsumers(unittest.TestCase):
+    """The tracked lines of a consumer this build does not have are kept while the tree has the
+    consumer and dropped once it is gone; guards against the lists keeping the options and the
+    library of a renamed or removed consumer for ever."""
+
+    TRACKED = ["Consumer options [gone]: --gone_port value",
+               "Consumer options [mpi]: --prefetch_depth value",
+               "GenevaTargets.cmake: Geneva::courtier-gone shared",
+               "GenevaTargets.cmake: Geneva::courtier-mpi shared"]
+
+    def test_a_stale_section_is_dropped_and_an_unbuilt_one_kept(self) -> None:
+        generated = ["Consumer options [threads]: --n_threads value"]
+        kept = ApiSurface.keep_unbuilt(generated, self.TRACKED, ["threads"], {"threads", "mpi"})
+        self.assertEqual(kept, generated + ["Consumer options [mpi]: --prefetch_depth value",
+                                            "GenevaTargets.cmake: Geneva::courtier-mpi shared"])
+
+    def test_the_consumers_of_the_tree_are_those_whose_module_source_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            cmake = pathlib.Path(root) / "libs" / "geneva" / "src" / "CMakeLists.txt"
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text("SET ( _GENEVA_CONSUMERS threads )\n"
+                             "SET ( _GENEVA_CONSUMER_SOURCE_threads GThreadsConsumerModule.cpp )\n"
+                             "IF ( GEM_MPI_CONSUMER_ENABLED )\n"
+                             "\tSET ( _GENEVA_CONSUMER_SOURCE_mpi GMPIConsumerModule.cpp )\n"
+                             "ENDIF ()\n"
+                             "ADD_LIBRARY ( m MODULE ${_GENEVA_CONSUMER_SOURCE_${_consumer}} )\n")
+            self.assertEqual(ApiSurface.consumers_in_tree(pathlib.Path(root)), {"threads", "mpi"})
+
+
 class VariableDefaults(unittest.TestCase):
     """A variable's default is listed in one line, also where the formatter wrapped its initializer
     over several; guards against the default being dropped from the list."""

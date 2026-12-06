@@ -37,7 +37,8 @@ difference and the command that accepts it). Each part is one sorted list, one e
                        the text of -a)
   options.txt          each option of geneva-optimize --show_all, by section: short and long name
                        and whether it takes a value; a consumer's own section is compared only when
-                       the consumer is built (its tracked lines are kept otherwise)
+                       the consumer is built (its tracked lines are kept otherwise, as long as the
+                       tree still has the consumer)
   keys.txt             each key path of each standard configuration file with its type, an
                        enumeration with its names (the files --update_configs writes, of which the
                        configuration reference is made)
@@ -166,13 +167,21 @@ def consumer_options(consumer, general, own):
     return visible + options(title, own.get("Further consumer options", []))
 
 
-def keep_unbuilt(generated, tracked, built):
+def consumers_in_tree(root):
+    """The consumers the tree has, built here or not: those whose module source Geneva's build names
+    (SET ( _GENEVA_CONSUMER_SOURCE_<consumer> ... ) in libs/geneva/src/CMakeLists.txt)."""
+    text = (root / "libs" / "geneva" / "src" / "CMakeLists.txt").read_text()
+    return set(re.findall(r"SET \( _GENEVA_CONSUMER_SOURCE_([\w-]+) ", text))
+
+
+def keep_unbuilt(generated, tracked, built, existing):
     """The tracked lines of a consumer this build does not have -- its options and its library -- are
-    kept as they are (they are not compared)."""
+    kept as they are (they are not compared), if the tree still has the consumer (@p existing); those
+    of a consumer the tree no longer has are dropped."""
     def unbuilt(line):
         match = (re.match(r"Consumer options \[([\w-]+)\]:", line)
                  or re.match(r"\w+Targets\.cmake: \w+::courtier-([\w-]+) ", line))
-        return match is not None and match.group(1) not in built
+        return match is not None and match.group(1) not in built and match.group(1) in existing
     return generated + [line for line in tracked if unbuilt(line)]
 
 
@@ -667,7 +676,8 @@ def main():
         tracked_file = args.dest / name
         tracked = tracked_file.read_text().splitlines() if tracked_file.exists() else []
         if name in ("options.txt", "build-interface.txt"):
-            generated = keep_unbuilt(generated, tracked, built)
+            generated = keep_unbuilt(generated, tracked, built,
+                                     consumers_in_tree(args.dest.parent.parent))
         if name != PAGE:  # the page keeps its order and its blank lines
             generated = sorted(set(generated))
         if args.mode == "generate":
