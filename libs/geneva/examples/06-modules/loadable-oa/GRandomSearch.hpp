@@ -154,21 +154,16 @@ public:
 
     /** @brief The settings struct of this algorithm */
     using settings_type = GRandomSearchSettings;
-    /** @brief The settings of this algorithm @return The settings */
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them (checkSettings() checks them at once) @return The settings
+     */
     [[nodiscard]] settings_type &settings() override {
         return settings_;
     }
     /** @brief The settings of this algorithm @return The settings */
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
-    }
-    /**
-     * @brief Checks settings (settings_type::check()) and takes them over
-     * @param settings The settings
-     */
-    void setSettings(const settings_type &settings) {
-        settings.check();
-        settings_ = settings;
     }
 
 protected:

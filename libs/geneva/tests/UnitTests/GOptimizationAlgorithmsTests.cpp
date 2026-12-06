@@ -2710,13 +2710,12 @@ TEST_CASE("Simulated annealing parameter validation and round-trip", "[flat][oa]
     sa->settings().alpha = 0.7;
     CHECK(sa->settings().alpha == 0.7);
 
-    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    // checkSettings() refuses values that do not fit
     const auto refused = [&sa](auto change) {
-        auto s = sa->settings();
-        change(s);
-        CHECK_THROWS(sa->setSettings(s));
-        CHECK(sa->settings().t0 == 5.0);
-        CHECK(sa->settings().alpha == 0.7);
+        const auto kept = sa->settings();
+        change(sa->settings());
+        CHECK_THROWS(sa->checkSettings());
+        sa->settings() = kept;
     };
     // The start temperature must be strictly positive
     refused([](auto &s) { s.t0 = 0.0; });
@@ -3620,10 +3619,9 @@ TEST_CASE(
     }
     // The settings of a parameter scan refuse such a specification
     OA::GParameterScan scan;
-    auto settings = scan.settings();
-    settings.parameter_options = "d(0, -1., 1., 10, x)";
-    CHECK_THROWS_AS(scan.setSettings(settings), Gem::Common::GException);
-    CHECK(scan.settings().parameter_options == OA::GParameterScanSettings{}.parameter_options);
+    scan.settings().parameter_options = "d(0, -1., 1., 10, x)";
+    CHECK_THROWS_AS(scan.checkSettings(), Gem::Common::GException);
+    scan.settings() = OA::GParameterScanSettings{};
 
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
     CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::GException);

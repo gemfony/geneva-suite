@@ -91,12 +91,12 @@ TEST_CASE("Standard PSO 2011 parameter validation", "[spso2011]") {
     pso->settings().n_informants = 5;
     CHECK(pso->settings().n_informants == 5);
 
-    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    // checkSettings() refuses values that do not fit
     const auto refused = [&pso](auto change) {
-        auto s = pso->settings();
-        change(s);
-        CHECK_THROWS(pso->setSettings(s));
-        CHECK(pso->settings().swarm_size == 25);
+        const auto kept = pso->settings();
+        change(pso->settings());
+        CHECK_THROWS(pso->checkSettings());
+        pso->settings() = kept;
     };
     refused([](auto &s) { s.swarm_size = 1; });   // need at least 2 particles
     refused([](auto &s) { s.n_informants = 0; }); // need at least 1 informant

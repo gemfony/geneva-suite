@@ -51,7 +51,8 @@ TEST_CASE("GSepCmaEvolutionStrategy: strategy parameters can be set and read", "
     s.use_diagonal_cma = false;
     s.pareto_mode = true;
     s.initial_sigma = 0.5;
-    CHECK_NOTHROW(p_test.setSettings(s));
+    p_test.settings() = s;
+    CHECK_NOTHROW(p_test.checkSettings());
     CHECK(p_test.settings().lambda == 20);
     CHECK(p_test.settings().mu == 7);
     CHECK(p_test.settings().use_diagonal_cma == false);
@@ -61,10 +62,8 @@ TEST_CASE("GSepCmaEvolutionStrategy: strategy parameters can be set and read", "
 
 TEST_CASE("GSepCmaEvolutionStrategy: an invalid initial sigma is refused", "[geneva][sepcma]") {
     OA::GSepCmaEvolutionStrategy p_test;
-    auto s = p_test.settings();
-    s.initial_sigma = -1.;
-    CHECK_THROWS(p_test.setSettings(s));
-    CHECK(p_test.settings().initial_sigma == 0.3);
+    p_test.settings().initial_sigma = -1.;
+    CHECK_THROWS(p_test.checkSettings());
 }
 
 /******************************************************************************/

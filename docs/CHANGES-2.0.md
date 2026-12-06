@@ -345,7 +345,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GOptimizationAlgorithmSettings` (the keys every algorithm has), `GParChildSettings` derived from
   it, and one struct per algorithm derived from one of the two (`GEvolutionaryAlgorithmSettings`,
   ..., the meta-EA has the EA's). `alg.settings().max_iterations = 100;` sets a value,
-  `alg.setSettings(s)` checks a whole struct and takes it over; the single setters and getters of
+  `alg.settings() = s;` takes a whole struct and `alg.checkSettings()` checks it at once (one way, as
+  for an individual: there is no `setSettings()`); the single setters and getters of
   configured values are gone (`setMaxIteration()`, `setPopulationSizes()`, `setCheckpointBaseName()`,
   `setMaxTime()`, the parameter scan's `setParameterSpecs()` and `setNSimpleScans()` -- a simple
   scan is `parameter_options: "s(N)"` --, ...). A member is named after its former member, the key
@@ -361,7 +362,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GGeneralizedSimulatedAnnealing(n_chains)`, `GNelderMead(n_simplices)`,
   `GConjugateGradientDescent(n_starting_points, finite_step, step_size)`): construct the algorithm
   with its default constructor and set the member (`alg.settings().archive_size = 20;`) or a whole
-  struct (`setSettings()`). A size they replaced silently when it was too small (an archive or
+  struct (`alg.settings() = s;`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
   (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
@@ -2049,6 +2050,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::isGoodEnough()` not `const` | `const` |
   | `GGenome::sumCombiner()`, `fabsSumCombiner()`, `squaredSumCombiner()`, `weighedSquaredSumCombiner()` (they read the fitness of the previous evaluation) | gone: `evaluate()` combines the values it computes itself |
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
+  | an algorithm's `setSettings(s)` (EA, SA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
 - **First contact: a problem's name is written once** (source-breaking where a name below is gone):
 

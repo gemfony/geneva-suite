@@ -30,7 +30,7 @@
 /**
  * The settings structs of the optimization algorithms: each round-trips through its configuration
  * file and through the serialization of its algorithm, check() refuses what does not fit (and never
- * corrects it), setSettings() and the start of a run check, the factory's configuration file holds
+ * corrects it), checkSettings() and the start of a run check, the factory's configuration file holds
  * the defaults of a default-constructed algorithm, and the factory's command-line limits are set
  * only when they are given.
  */
@@ -161,7 +161,7 @@ TEMPLATE_TEST_CASE(
 
     SECTION("through the serialization of the algorithm") {
         TestType algorithm;
-        algorithm.setSettings(values);
+        algorithm.settings() = values;
         for(const auto mode :
             {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             TestType restored;
@@ -177,10 +177,9 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
     SECTION("the base's part: iterations and durations in order, the checkpoint location") {
         OA::GNelderMead nm;
         const auto refused = [&nm](auto change, const char *what) {
-            auto s = nm.settings();
-            change(s);
-            CHECK_THROWS_WITH(nm.setSettings(s), ContainsSubstring(what));
-            CHECK(nm.settings() == OA::GNelderMeadSettings{}); // nothing was taken over
+            change(nm.settings());
+            CHECK_THROWS_WITH(nm.checkSettings(), ContainsSubstring(what));
+            nm.settings() = OA::GNelderMeadSettings{}; // the next case starts from the defaults
         };
         refused([](auto &s) { s.min_iterations = s.max_iterations; }, "minimum number");
         refused(
@@ -197,10 +196,12 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         auto s = nm.settings();
         s.max_iterations = 0;
         s.min_iterations = 5;
-        CHECK_NOTHROW(nm.setSettings(s));
+        nm.settings() = s;
+        CHECK_NOTHROW(nm.checkSettings());
         // No limit on the archives is a choice, not a mistake
         s.n_record_best_individuals = 0;
-        CHECK_NOTHROW(nm.setSettings(s));
+        nm.settings() = s;
+        CHECK_NOTHROW(nm.checkSettings());
     }
 
     SECTION("values the former setters corrected are refused now") {
@@ -216,13 +217,10 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
     }
 
     SECTION("sizes the former value constructors replaced are refused, the default is kept") {
-        // An algorithm is constructed with its defaults; a size is set through setSettings()
+        // An algorithm is constructed with its defaults; a size is set through settings()
         const auto refused_size = [](auto algorithm, auto change, const std::string &what) {
-            const auto defaults = algorithm.settings();
-            auto s = algorithm.settings();
-            change(s);
-            CHECK_THROWS_WITH(algorithm.setSettings(s), ContainsSubstring(what));
-            CHECK(algorithm.settings() == defaults);
+            change(algorithm.settings());
+            CHECK_THROWS_WITH(algorithm.checkSettings(), ContainsSubstring(what));
         };
         refused_size(
             OA::GAntColonyOptimization{},

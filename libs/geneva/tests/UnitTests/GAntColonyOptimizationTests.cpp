@@ -109,12 +109,12 @@ TEST_CASE("Ant Colony Optimization parameter validation", "[acor]") {
     acor->settings().xi = 0.7;
     CHECK(acor->settings().xi == 0.7);
 
-    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    // checkSettings() refuses values that do not fit
     const auto refused = [&acor](auto change) {
-        auto s = acor->settings();
-        change(s);
-        CHECK_THROWS(acor->setSettings(s));
-        CHECK(acor->settings().archive_size == 25);
+        const auto kept = acor->settings();
+        change(acor->settings());
+        CHECK_THROWS(acor->checkSettings());
+        acor->settings() = kept;
     };
     refused([](auto &s) { s.archive_size = 1; }); // need at least 2 archive members
     refused([](auto &s) { s.n_ants = 0; });       // need at least 1 ant
