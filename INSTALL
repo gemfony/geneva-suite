@@ -554,11 +554,18 @@ into /opt requires root:
 
 sudo ./b2 -j$(nproc) \
    cxxflags="-std=c++23" \
+   dll-path=/opt/boost/lib \
    variant=release \
    link=shared \
    threading=multi \
    boost.process.fs=std \
    install
+
+dll-path gives Boost's libraries a run path to their own directory, so that a
+Boost library finds the Boost libraries it needs itself (Boost.Process those of
+Boost.Container, Boost.Context and Boost.DateTime). Geneva's run paths reach
+only the libraries Geneva links directly; without dll-path, or an entry for
+the directory in /etc/ld.so.conf.d/, Geneva's programs do not start.
 
 boost.process.fs=std lets Boost.Process, through which Geneva starts external
 programs, use std::filesystem instead of Boost.Filesystem, which Geneva does not
@@ -577,3 +584,59 @@ Afterwards, point genevaConfig.gcfg (BOOSTROOT="/opt/boost") or the cmake call
 (-DBOOST_ROOT="/opt/boost") at this location. Geneva's libraries and programs
 find this Boost through their run paths; for programs of your own see "Finding
 the libraries at run time on Linux" above.
+
+
+Building against libc++ on Linux
+================================
+
+On Linux the recommended choice is the compiler's own C++ standard library,
+GCC's libstdc++, with gcc and with clang alike. It is the default, and a
+genevaConfig.gcfg without the setting below keeps it. LLVM's libc++ is an
+option for checking portability, for example toward macOS; it is used only
+when genevaConfig.gcfg asks for it:
+
+STDLIB="libc++"
+
+It needs COMPILER="clang" (the configure stops with another compiler). Every
+library, program and module of the build is then compiled and linked against
+libc++, a program of your own against the installed Geneva as well (Geneva's
+CMake targets carry the flags), and no CUDA code is built (nvcc compiles host
+code against libstdc++). Where libc++ lacks a facility of the standard that
+Geneva uses, Geneva switches to an implementation of its own by the standard's
+feature-test macro. In a build against libc++, programs export their symbols
+(-Wl,--export-dynamic), so that a module loaded at run time and the program
+agree on the identity of the types they share; a program of your own linked
+with Geneva's CMake targets does so as well.
+
+Every C++ library linked into a libc++ build must be compiled against the same
+libc++: a library compiled against libstdc++ cannot be linked into it. This
+concerns Boost and, for the tests, Catch2. With the distribution's libc++
+(Debian/Ubuntu: libc++-dev libc++abi-dev), compile Boost as described in
+"Compiling Boost on Linux" above, with clang and libc++, into a prefix of its
+own:
+
+./bootstrap.sh --with-toolset=clang --prefix=$HOME/boost-libcxx
+./b2 -j$(nproc) toolset=clang \
+   cxxflags="-std=c++23 -stdlib=libc++" linkflags="-stdlib=libc++" \
+   dll-path=$HOME/boost-libcxx/lib \
+   variant=release link=shared threading=multi boost.process.fs=std \
+   --with-json --with-program_options --with-process install
+
+and Catch2 3 from its sources (https://github.com/catchorg/Catch2):
+
+cmake -S Catch2 -B catch2-build -DCMAKE_CXX_COMPILER=clang++ \
+   -DCMAKE_CXX_FLAGS="-stdlib=libc++" -DCMAKE_CXX_STANDARD=23 \
+   -DCMAKE_INSTALL_PREFIX=$HOME/catch2-libcxx
+cmake --build catch2-build -j$(nproc) && cmake --install catch2-build
+
+Then set in genevaConfig.gcfg:
+
+COMPILER="clang"
+STDLIB="libc++"
+BOOSTROOT="$HOME/boost-libcxx"
+CMAKEEXTRAFLAGS="-DCatch2_ROOT=$HOME/catch2-libcxx"
+
+With CMake 4.5 and Ninja, a C++23 project of your own may fail to configure
+against Ubuntu's libc++: CMake prepares the module of the standard library from
+libc++.modules.json, which names sources that do not exist there. A project
+that imports no modules avoids it with -DCMAKE_CXX_SCAN_FOR_MODULES=OFF.

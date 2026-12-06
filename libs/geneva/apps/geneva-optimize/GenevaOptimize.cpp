@@ -54,6 +54,7 @@
 #include <string_view>
 
 // Geneva headers
+#include "common/GEnumerate.hpp"
 #include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -101,7 +102,7 @@ int main(int argc, char **argv) {
                 if(best->countParameters<T>() == 0) {
                     return;
                 }
-                for(auto const &[i, x] : std::views::enumerate(best->parameterValues<T>())) {
+                for(auto const &[i, x] : Gem::Common::enumerate(best->parameterValues<T>())) {
                     std::cout << "  " << name << "[" << i << "] = " << std::boolalpha << x << '\n';
                 }
             };

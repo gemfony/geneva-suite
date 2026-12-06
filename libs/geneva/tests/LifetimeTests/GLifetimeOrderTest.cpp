@@ -38,7 +38,7 @@
  * hap's lifecycle guard, which finalizes the factory, and then the factory itself is destroyed. A
  * check runs after all of that: it is registered before any library is initialized (from
  * .preinit_array, which the dynamic loader runs before the initializers of the shared libraries),
- * and for no shared object (abi::__cxa_atexit() with a null handle), so that it runs after the
+ * and for no shared object (__cxa_atexit() with a null handle), so that it runs after the
  * dynamic loader has ended the program's and every library's statics; std::atexit() in a program
  * would register it for the program, whose statics end first. The factory must have been destroyed,
  * which joins its producer threads. A failed check prints its reason and ends the process with the
@@ -48,7 +48,6 @@
 // Standard header files go here
 #include <cstdio>
 #include <cstdlib>
-#include <cxxabi.h>
 #include <exception>
 #include <memory>
 #include <print>
@@ -95,13 +94,19 @@ void checkTheEnd(void * /* unused */) {
 #define GEM_LIFETIME_PREINIT_HOOK
 #endif
 
+// The registration of the C++ ABI (Itanium) for an exit function of a shared object, which the C
+// library provides. Not every <cxxabi.h> declares it (libc++abi's does not), so it is declared here,
+// also where another header has declared it already
+// NOLINTNEXTLINE(readability-identifier-naming,bugprone-reserved-identifier,readability-redundant-declaration) -- the ABI's name
+extern "C" int __cxa_atexit(void (*function)(void *), void *argument, void *dso_handle) noexcept;
+
 /**
  * @brief Registers the end check before the initializers of the shared libraries run, for no
  * shared object, so that it runs after their static destructors (file comment)
  */
 GEM_LIFETIME_PREINIT_HOOK void
 registerTheEndCheck(int /* argc */, char ** /* argv */, char ** /* envp */) {
-    if(abi::__cxa_atexit(&checkTheEnd, nullptr, nullptr) != 0) {
+    if(__cxa_atexit(&checkTheEnd, nullptr, nullptr) != 0) {
         std::print(stderr, "FAIL: the end check could not be registered\n");
         std::_Exit(1);
     }

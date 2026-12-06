@@ -48,10 +48,15 @@
 #include <memory>
 #include <mutex>
 #include <type_traits>
+#include <utility>
+#include <version>
 
 // Boost headers go here
 
 // Geneva headers go here
+#ifndef __cpp_lib_atomic_shared_ptr
+#include "common/concurrency/GMutableCellT.hpp"
+#endif
 
 namespace Gem::Common {
 
@@ -127,16 +132,16 @@ public:
         // Load once into a local. An implicit `if(not s.p)` on the atomic would
         // construct-and-destroy a temporary shared_ptr (extra refcount round-trip)
         // on every check; loading into `sp` once covers both checks and the return.
-        auto sp = s.p.load();
+        auto sp = s.load();
         if(not sp) {
             // Prevent concurrent "first" access. Re-check under the lock: another
             // thread may have completed initialisation between our unlocked load
             // and our acquisition of the mutex.
             std::scoped_lock const lk(s.creation_mutex);
-            sp = s.p.load();
+            sp = s.load();
             if(not sp) {
                 sp = Gem::Common::singletonFactory<T>();
-                s.p.store(sp);
+                s.store(sp);
             }
         }
         return sp;
@@ -166,18 +171,38 @@ public:
         // without this lock, an initialiser could store the freshly-built
         // singleton AFTER our reset, silently undoing it.
         std::scoped_lock const lk(s.creation_mutex);
-        s.p.store(nullptr);
+        s.store(nullptr);
     }
 
 private:
     /***************************************************************************/
     /**
-	  * Storage shared by instance() and reset(). The atomic makes the unlocked
-	  * first check in instance() a well-defined load instead of a data race
-	  * against the locked init / reset writes.
+	  * Storage shared by instance() and reset(). The pointer is published thread-safely, which
+	  * makes the unlocked first check in instance() a well-defined load instead of a data race
+	  * against the locked init / reset writes. Where the standard library has
+	  * std::atomic<std::shared_ptr> (feature-test macro __cpp_lib_atomic_shared_ptr) it holds the
+	  * pointer; where it has none (libc++), a GMutableCellT, which guards it with a mutex.
 	  */
     struct StorageType {
+#ifdef __cpp_lib_atomic_shared_ptr
         std::atomic<std::shared_ptr<T>> p;
+
+        [[nodiscard]] std::shared_ptr<T> load() const {
+            return p.load();
+        }
+        void store(std::shared_ptr<T> sp) {
+            p.store(std::move(sp));
+        }
+#else
+        Concurrency::GMutableCellT<std::shared_ptr<T>> p;
+
+        [[nodiscard]] std::shared_ptr<T> load() const {
+            return p.get();
+        }
+        void store(std::shared_ptr<T> sp) {
+            p.set(std::move(sp));
+        }
+#endif
         std::mutex creation_mutex;
     };
 

@@ -50,6 +50,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp" // GErrorStreamer (a refused time limit)
 #include "common/GExceptions.hpp"    // GException (a refused time limit)
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
@@ -707,7 +708,7 @@ protected:
             // item keeps the state an earlier round left on it (IN_FLIGHT for a slot that timed
             // out), and a stale IN_FLIGHT would be picked up by this batch's lease sweep.
             std::size_t n_sel = 0;
-            for(auto &&[k, item] : items | std::views::enumerate) {
+            for(auto &&[k, item] : Gem::Common::enumerate(items)) {
                 if(not item) {
                     continue;
                 }

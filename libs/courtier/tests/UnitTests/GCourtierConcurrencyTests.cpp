@@ -61,6 +61,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GNetworkedConsumerT.hpp"
@@ -203,9 +204,9 @@ TEST_CASE(
 
     // Every batch fully evaluated, and every slot still holds ITS OWN item (correct (batch,slot)
     // routing -- a broken router would land batch B's result in batch A's slot, changing its tag).
-    for(auto const &[b, batch] : batches | std::views::enumerate) {
+    for(auto const &[b, batch] : Gem::Common::enumerate(batches)) {
         CHECK(countProcessed(batch) == N);
-        for(auto const &[i, item] : batch | std::views::enumerate) {
+        for(auto const &[i, item] : Gem::Common::enumerate(batch)) {
             CHECK(item->get_stored_number() == tag(b, i));
             CHECK(item->is_processed());
         }
@@ -315,9 +316,9 @@ TEST_CASE(
         s.join();
     }
 
-    for(auto const &[b, batch] : batches | std::views::enumerate) {
+    for(auto const &[b, batch] : Gem::Common::enumerate(batches)) {
         CHECK(countProcessed(batch) == N);
-        for(auto const &[i, item] : batch | std::views::enumerate) {
+        for(auto const &[i, item] : Gem::Common::enumerate(batch)) {
             CHECK(item->get_stored_number() == tag(b, i));
         }
     }
@@ -359,7 +360,7 @@ TEST_CASE(
                static_cast<std::ptrdiff_t>(ITEMS);
     }));
     CHECK(consumer.parkedCount() == CALLERS - ITEMS);
-    for(const auto &[i, count] : woken | std::views::enumerate) {
+    for(const auto &[i, count] : Gem::Common::enumerate(woken)) {
         CHECK(count.load() == (std::cmp_less(i, ITEMS) ? 1 : 0));
     }
 

@@ -26,6 +26,7 @@
         "GEM_BUILD_WITH_COVERAGE":         { "type": "BOOL",     "value": "0" },
         "GEM_BUILD_FUZZ_TESTS":            { "type": "BOOL",     "value": "0" },
         "GEM_SANITIZER":                   { "type": "STRING",   "value": "none" },
+        "GEM_STDLIB":                      { "type": "STRING",   "value": "" },
         "CMAKE_C_COMPILER":                { "type": "STRING",   "value": "clang" },
         "CMAKE_CXX_COMPILER":              { "type": "STRING",   "value": "clang++" }
       }

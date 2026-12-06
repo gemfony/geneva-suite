@@ -419,6 +419,7 @@ _print_preset() {
 	_preset_add "GEM_BUILD_WITH_COVERAGE"      "BOOL"   "${WITHCOVERAGE}"
 	_preset_add "GEM_BUILD_FUZZ_TESTS"         "BOOL"   "${WITHFUZZTESTS}"
 	_preset_add "GEM_SANITIZER"                "STRING" "${SANITIZER}"
+	_preset_add "GEM_STDLIB"                   "STRING" "${STDLIB}"
 	[ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CMAKE_CUDA_COMPILER" "FILEPATH" "${CUDA_NVCC}"
 	[ -n "${CUDA_ROOT}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CUDAToolkit_ROOT"   "PATH"     "${CUDA_ROOT}"
 	[ -n "${CLANG_FORMAT}" ]     && _preset_add "GEM_CLANG_FORMAT"       "FILEPATH" "${CLANG_FORMAT}"
@@ -427,7 +428,11 @@ _print_preset() {
 	[ -n "${_C_NAME}" ]          && _preset_add "CMAKE_C_COMPILER"       "STRING"   "${_C_NAME}"
 	[ -n "${_CXX_NAME}" ]        && _preset_add "CMAKE_CXX_COMPILER"     "STRING"   "${_CXX_NAME}"
 	[ -n "${CXXEXTRAFLAGS}" ]    && _preset_add "CMAKE_CXX_FLAGS"        "STRING"   "${CXXEXTRAFLAGS}"
-	[ -n "${LINKEREXTRAFLAGS}" ] && _preset_add "CMAKE_EXE_LINKER_FLAGS" "STRING"   "${LINKEREXTRAFLAGS}"
+	if [ -n "${LINKEREXTRAFLAGS}" ]; then
+		for _kind in EXE SHARED MODULE; do
+			_preset_add "CMAKE_${_kind}_LINKER_FLAGS" "STRING" "${LINKEREXTRAFLAGS}"
+		done
+	fi
 	cat <<ENDOFPRESET
 {
   "version": 3,
@@ -502,6 +507,7 @@ cmake_args+=(
 	"-DGEM_BUILD_WITH_COVERAGE=${WITHCOVERAGE}"
 	"-DGEM_BUILD_FUZZ_TESTS=${WITHFUZZTESTS}"
 	"-DGEM_SANITIZER=${SANITIZER}"
+	"-DGEM_STDLIB=${STDLIB}"
 )
 [ -n "${MPIROOT}" ]          && cmake_args+=("-DMPI_HOME=${MPIROOT}")
 [ -n "${CLANG_FORMAT}" ]     && cmake_args+=("-DGEM_CLANG_FORMAT=${CLANG_FORMAT}")
@@ -516,7 +522,12 @@ fi
 [ -n "${_C_COMPILER}" ]      && cmake_args+=("-DCMAKE_C_COMPILER=${_C_COMPILER}")
 [ -n "${_CXX_COMPILER}" ]    && cmake_args+=("-DCMAKE_CXX_COMPILER=${_CXX_COMPILER}")
 [ -n "${CXXEXTRAFLAGS}" ]    && cmake_args+=("-DCMAKE_CXX_FLAGS=${CXXEXTRAFLAGS}")
-[ -n "${LINKEREXTRAFLAGS}" ] && cmake_args+=("-DCMAKE_EXE_LINKER_FLAGS=${LINKEREXTRAFLAGS}")
+# The linker flags reach programs, shared libraries and loadable modules alike
+if [ -n "${LINKEREXTRAFLAGS}" ]; then
+	for _kind in EXE SHARED MODULE; do
+		cmake_args+=("-DCMAKE_${_kind}_LINKER_FLAGS=${LINKEREXTRAFLAGS}")
+	done
+fi
 if [ -n "${CMAKEEXTRAFLAGS}" ]; then
 	# CMAKEEXTRAFLAGS holds multiple tokens — intentional word splitting
 	read -ra _extra_flags <<< "${CMAKEEXTRAFLAGS}"

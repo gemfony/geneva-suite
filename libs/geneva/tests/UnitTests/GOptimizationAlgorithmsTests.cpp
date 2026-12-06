@@ -126,6 +126,7 @@
 #include "GSphereTestIndividual.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "common/GEnumerate.hpp"
 
 using Gem::Tests::populationOf;
 
@@ -6024,7 +6025,7 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
          },
          "sa, nm, the default algorithm swarm"},
     };
-    for(auto const &[i, set_chain_and_log] : in_code | std::views::enumerate) {
+    for(auto const &[i, set_chain_and_log] : Gem::Common::enumerate(in_code)) {
         auto const &[set_chain, replaced] = set_chain_and_log;
         CAPTURE(i);
         const GParsedDescription parsed({"-a", chain});

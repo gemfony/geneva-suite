@@ -33,6 +33,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -347,7 +348,7 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Per pad: select the subplot, set labels/title, then plot the pad's primary-and-
     // secondary plotters into it (secondaries overlay via the active `hold on`).
     for(const auto &[idx, p] :
-        gpd.plotters_cnt_ | std::views::enumerate | std::views::take(max_plots)) {
+        Gem::Common::enumerate(gpd.plotters_cnt_) | std::views::take(max_plots)) {
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
         const ScriptKind k =
@@ -412,7 +413,7 @@ std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
                 }
             }
             result << "legend(s_, {";
-            for(const auto &[i, e] : entries | std::views::enumerate) {
+            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
                 result << (i == 0 ? "" : ", ") << "'" << octaveEscape(e.label) << "'";
             }
             result << "});" << '\n';

@@ -33,6 +33,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -437,7 +438,7 @@ std::string emitNpz(const std::vector<DataSeries> &series, const CanvasInfo &can
         {"c_y_div", canvas.c_y_div}
     };
     boost::json::array entries;
-    for(const auto &[si, s] : series | std::views::enumerate) {
+    for(const auto &[si, s] : Gem::Common::enumerate(series)) {
         const std::size_t rows = seriesRows(s);
 
         // The .npy member.
@@ -479,7 +480,7 @@ std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlo
     // which place plotter i into pad i); its secondary plotters overlay the same pad. A
     // dataless plotter (function plotter) still consumes its pad index, so the exported
     // pad numbers line up with where ROOT / matplotlib would draw each plot.
-    for(const auto &[idx, p] : plotters | std::views::enumerate) {
+    for(const auto &[idx, p] : Gem::Common::enumerate(plotters)) {
         const auto pad = static_cast<std::size_t>(idx);
         const auto entries = scriptLegendEntries(*p);
         const auto sample_of =
@@ -498,7 +499,7 @@ std::vector<DataSeries> collectSeries(const std::vector<std::shared_ptr<GBasePlo
             series.push_back(std::move(*s));
         }
         // Secondary plotters are independent datasets sharing the primary's pad.
-        for(const auto &[pos, sp] : p->secondaryPlotters() | std::views::enumerate) {
+        for(const auto &[pos, sp] : Gem::Common::enumerate(p->secondaryPlotters())) {
             if(auto s = captureSeries(*sp)) {
                 s->pad = pad;
                 s->secondary = true;
