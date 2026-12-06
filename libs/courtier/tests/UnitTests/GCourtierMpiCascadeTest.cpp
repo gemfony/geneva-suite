@@ -1172,7 +1172,7 @@ int refusedConfigScenario(GReport &report, Refusal refusal) {
         );
     }
     if(refusal == Refusal::PAUSES) {
-        expected = "pause_min is 500 us and pause_max is 100 us";
+        expected = "sub_client_poll_pause_min_us is 500 and sub_client_poll_pause_max_us is 100";
     }
     report.check(
         text.contains(expected),

@@ -154,7 +154,19 @@ struct GMPICascadeConfig {
                 << static_cast<Gem::Common::ENUMBASETYPE>(layout) << '\n'
             );
         }
-        Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max);
+        try {
+            Gem::Common::Concurrency::GBackoff::check(pause_min, pause_max);
+        }
+        catch(const Gem::Common::GException &) {
+            using micro = std::chrono::duration<double, std::micro>;
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "The poll pauses of the MPI cascade must satisfy "
+                << "0 < sub_client_poll_pause_min_us <= sub_client_poll_pause_max_us, but "
+                << "sub_client_poll_pause_min_us is " << micro(pause_min).count()
+                << " and sub_client_poll_pause_max_us is " << micro(pause_max).count() << '\n'
+            );
+        }
     }
 };
 

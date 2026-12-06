@@ -396,7 +396,7 @@ TEST_CASE(
     );
     CHECK_THROWS_WITH(
         GMPICascadeConfig{.pause_min = microseconds(0)}.check(),
-        ContainsSubstring("pause_min is 0 us")
+        ContainsSubstring("sub_client_poll_pause_min_us is 0 and")
     );
     // An unknown layout, the value that check() refuses
     CHECK_THROWS_WITH(
@@ -405,7 +405,9 @@ TEST_CASE(
     );
     CHECK_THROWS_WITH(
         (GMPICascadeConfig{.pause_min = microseconds(20), .pause_max = microseconds(10)}.check()),
-        ContainsSubstring("pause_min is 20 us and pause_max is 10 us")
+        ContainsSubstring(
+            "sub_client_poll_pause_min_us is 20 and sub_client_poll_pause_max_us is 10"
+        )
     );
     CHECK_NOTHROW((GMPICascadeConfig{
         .group_size = 1,
