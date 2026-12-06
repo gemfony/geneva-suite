@@ -42,6 +42,7 @@
 #include <system_error>
 #include <type_traits>
 #include <vector>
+#include <version>
 
 // Boost headers go here
 #include <boost/json/array.hpp>
@@ -60,6 +61,13 @@
 
 namespace Gem::Weft {
 
+namespace Detail {
+/** @brief The exact hexadecimal text of a long double, for a library without an exact std::to_chars */
+[[nodiscard]] std::string longDoubleToHex(long double v);
+/** @brief Reads a long double from its hexadecimal text, for a library without std::from_chars */
+[[nodiscard]] bool longDoubleFromHex(std::string_view text, long double &v);
+} // namespace Detail
+
 /******************************************************************************/
 /**
  * @file GJsonArchive.hpp
@@ -76,7 +84,11 @@ namespace Gem::Weft {
  * float (e.g. @c "a.aaaaaaaaaaaaaabp-5", without a @c 0x prefix). Both are written
  * with @c std::to_chars and read with @c std::from_chars, which do not follow the
  * C locale: an archive written after a program set a decimal-comma @c LC_NUMERIC
- * reads anywhere. Strings are used because boost::json's number serializer is not
+ * reads anywhere. A standard library without the complete @c std::to_chars /
+ * @c std::from_chars (feature-test macro @c __cpp_lib_to_chars; libc++, whose
+ * @c std::to_chars of a @c long @c double rounds it to a @c double and which has
+ * no @c std::from_chars for it) writes and reads a @c long @c double through
+ * Detail::longDoubleToHex() and Detail::longDoubleFromHex() instead. Strings are used because boost::json's number serializer is not
  * round-trip-exact for every double, and because a JSON number can hold neither a
  * @c long @c double nor a NaN/Inf; the decimal form stays human-readable.
  *
@@ -269,14 +281,20 @@ private:
     // a view into @p buf: no string is built per value, the JSON tree copies the text
     template <typename float_type>
     static std::string_view fp_to_chars(float_type v, fp_buffer_t &buf) {
-        std::to_chars_result r{};
         if constexpr(std::is_same_v<float_type, long double>) {
-            r = std::to_chars(buf.data(), buf.data() + buf.size(), v, std::chars_format::hex);
+#ifdef __cpp_lib_to_chars
+            auto const r =
+                std::to_chars(buf.data(), buf.data() + buf.size(), v, std::chars_format::hex);
+            return {buf.data(), static_cast<std::size_t>(r.ptr - buf.data())};
+#else
+            std::string const text = Detail::longDoubleToHex(v);
+            return {buf.data(), text.copy(buf.data(), buf.size())};
+#endif
         }
         else {
-            r = std::to_chars(buf.data(), buf.data() + buf.size(), v);
+            auto const r = std::to_chars(buf.data(), buf.data() + buf.size(), v);
+            return {buf.data(), static_cast<std::size_t>(r.ptr - buf.data())};
         }
-        return {buf.data(), static_cast<std::size_t>(r.ptr - buf.data())};
     }
 
     boost::json::value root_;
@@ -354,7 +372,14 @@ public:
         const char *const last = s.data() + s.size();
         std::from_chars_result r{};
         if constexpr(std::is_same_v<float_type, long double>) {
+#ifdef __cpp_lib_to_chars
             r = std::from_chars(s.data(), last, v, std::chars_format::hex);
+#else
+            if(not Detail::longDoubleFromHex({s.data(), s.size()}, v)) {
+                r.ec = std::errc::invalid_argument;
+            }
+            r.ptr = last;
+#endif
         }
         else {
             r = std::from_chars(s.data(), last, v);

@@ -87,7 +87,12 @@ TEST_CASE("typeName(): the readable name of a type", "[common][type-to-string]")
     CHECK(typeName<int>() == "int");
     CHECK(typeName<const int &>() == "int"); // as typeid(): no reference, no const
     CHECK(typeName<Gem::Tests::GNamedType>() == "Gem::Tests::GNamedType");
-    CHECK(typeName<std::vector<int>>().starts_with("std::vector<int"));
+    // As the standard library names it: libc++ declares it in its inline namespace std::__1
+    std::string const vector_name = typeName<std::vector<int>>();
+    CHECK(
+        (vector_name.starts_with("std::vector<int") ||
+         vector_name.starts_with("std::__1::vector<int"))
+    );
 
     // The same name from the type's std::type_info and from the text type_info::name() gives
     CHECK(typeName(typeid(Gem::Tests::GNamedType)) == "Gem::Tests::GNamedType");

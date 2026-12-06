@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <map>
@@ -147,12 +148,10 @@ private:
     bool foreign_;
 };
 
-GTimeStamp parseTimeStamp(std::string const &text) {
-    std::istringstream in(text);
-    std::chrono::sys_time<std::chrono::nanoseconds> tp;
-    in >> std::chrono::parse("%FT%TZ", tp);
-    REQUIRE(not in.fail());
-    return std::chrono::time_point_cast<GTimeStamp::duration>(tp);
+GTimeStamp stampOf(std::string const &text) {
+    auto const stamp = parseTimeStamp(text);
+    REQUIRE(stamp);
+    return stamp.value();
 }
 
 } // namespace
@@ -195,7 +194,7 @@ TEST_CASE(
     CHECK(std::stod(fields[2]) == value);
     CHECK(fields[3] == "true");
     CHECK(fields[4] == text);
-    CHECK(parseTimeStamp(fields[5]) == stamp);
+    CHECK(stampOf(fields[5]) == stamp);
     auto const second = csvFields(csv_lines[2]);
     CHECK(second[2] == "inf");
     CHECK(second[3] == "false");
@@ -210,7 +209,7 @@ TEST_CASE(
     CHECK(object.at("d").as_double() == value);
     CHECK(object.at("b").as_bool());
     CHECK(object.at("s").as_string() == text);
-    CHECK(parseTimeStamp(std::string(object.at("t").as_string())) == stamp);
+    CHECK(stampOf(std::string(object.at("t").as_string())) == stamp);
     // The members come in column order
     std::vector<std::string> keys;
     for(auto const &member : object) {
@@ -268,7 +267,7 @@ TEST_CASE("the time column comes first: of the wall or the steady clock", "[comm
         REQUIRE(wall_lines.size() == 2);
         CHECK(wall_lines[0] == "time,symbol,price");
         auto const fields = csvFields(wall_lines[1]);
-        CHECK(parseTimeStamp(fields[0]) >= before);
+        CHECK(stampOf(fields[0]) >= before);
         CHECK(fields[1] == "ACME");
     }
     auto const lines = linesOf(dir / "ticks.csv");
@@ -709,6 +708,45 @@ TEST_CASE(
         std::vector<GRow>{{std::uint64_t{1}, true}, {std::uint64_t{5}, false}}
     );
     CHECK_FALSE(GCsvSink::readValues(dir / "missing.csv", edited));
+}
+
+TEST_CASE(
+    "parseTimeStamp() and its fallback read every time stamp a GCsvSink writes and nothing else",
+    "[common][record]"
+) {
+    using std::chrono::duration_cast;
+    // The fallback is what a standard library without std::chrono::parse uses; both are run here,
+    // whichever of them parseTimeStamp() is, so that the fallback is tested with every library
+    for(auto const parse :
+        {&parseTimeStamp, &Gem::Common::Record::Detail::parseTimeStampFallback}) {
+        for(auto const since_epoch :
+            {std::chrono::nanoseconds{0},
+             std::chrono::nanoseconds{1'795'000'000'123'456'789},
+             std::chrono::nanoseconds{-86'400'500'000'000},
+             std::chrono::nanoseconds{951'782'400'000'000'000}, // 2000-02-29, a leap day
+             duration_cast<std::chrono::nanoseconds>(
+                 std::chrono::system_clock::now().time_since_epoch()
+             )}) {
+            const GTimeStamp stamp(duration_cast<GTimeStamp::duration>(since_epoch));
+            const std::string text = std::format("{:%FT%TZ}", stamp);
+            CAPTURE(text);
+            CHECK(parse(text) == stamp);
+        }
+        // Digits beyond the clock's precision, and none at all
+        CHECK(parse("1970-01-01T00:00:01.5Z") == GTimeStamp{} + std::chrono::milliseconds{1500});
+        CHECK(parse("1970-01-01T00:00:01Z") == GTimeStamp{} + std::chrono::seconds{1});
+        for(std::string_view const wrong :
+            {"",
+             "1970-01-01T00:00:00",
+             "1970-01-01 00:00:00Z",
+             "1970-02-30T00:00:00Z",
+             "1970-01-01T24:00:00Z",
+             "1970-01-01T00:00:00Zx",
+             "1970-01-01T00:00:0xZ"}) {
+            CAPTURE(wrong);
+            CHECK_FALSE(parse(wrong));
+        }
+    }
 }
 
 TEST_CASE("asNumber() gives a value of each column type as a number", "[common][record]") {

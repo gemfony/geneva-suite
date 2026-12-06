@@ -31,6 +31,7 @@
 
 // Standard header files go here
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <format>
@@ -39,6 +40,7 @@
 #include <sstream>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -166,22 +168,112 @@ std::optional<GValue> valueOf(std::string const &field, ColumnType type) {
     case ColumnType::TEXT:
         return GValue(std::in_place_index<4>, field);
     case ColumnType::TIMESTAMP: {
-        std::istringstream in(field);
-        GTimeStamp stamp;
-        in >> std::chrono::parse(
-                  std::string(TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3)),
-                  stamp
-              );
-        if(in.fail() || in.peek() != std::istringstream::traits_type::eof()) {
+        auto const stamp = parseTimeStamp(field);
+        if(not stamp) {
             return std::nullopt;
         }
-        return GValue(std::in_place_index<5>, stamp);
+        return GValue(std::in_place_index<5>, *stamp);
     }
     }
     return std::nullopt;
 }
 
 } /* namespace */
+
+/******************************************************************************/
+/**
+ * A time stamp in the form TIME_STAMP_FIELD writes it, ISO 8601 in UTC
+ * ("2026-11-21T22:15:03.123456789Z", the fraction of a second as long as the clock's precision):
+ * through std::chrono::parse where the standard library has it (__cpp_lib_chrono 201907), else
+ * through Detail::parseTimeStampFallback() (libc++).
+ *
+ * @param text The time stamp
+ * @return The time stamp; none if @p text is no time stamp of this form
+ */
+std::optional<GTimeStamp> parseTimeStamp(std::string_view text) {
+#if __cpp_lib_chrono >= 201907L
+    std::istringstream in{std::string(text)};
+    GTimeStamp stamp;
+    in >> std::chrono::parse(
+              std::string(TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3)),
+              stamp
+          );
+    if(in.fail() || in.peek() != std::istringstream::traits_type::eof()) {
+        return std::nullopt;
+    }
+    return stamp;
+#else
+    return Detail::parseTimeStampFallback(text);
+#endif
+}
+
+/******************************************************************************/
+/**
+ * A time stamp in the form TIME_STAMP_FIELD writes it, "YYYY-MM-DDThh:mm:ss[.fraction]Z", read
+ * field by field, for a standard library without std::chrono::parse. Digits of the fraction beyond
+ * the clock's precision are dropped.
+ *
+ * @param text The time stamp
+ * @return The time stamp; none if @p text is no time stamp of this form
+ */
+std::optional<GTimeStamp> Detail::parseTimeStampFallback(std::string_view text) {
+    char const *pos = text.data();
+    char const *const end = text.data() + text.size();
+    // Reads a number of exactly `digits` digits (any number of digits, with a sign, if 0)
+    auto const number = [&](int &value, std::size_t digits) {
+        auto const [ptr, ec] = std::from_chars(pos, end, value);
+        bool const ok =
+            ec == std::errc{} && (digits == 0 || (std::cmp_equal(ptr - pos, digits) && value >= 0));
+        pos = ptr;
+        return ok;
+    };
+    auto const separator = [&](char c) {
+        if(pos == end || *pos != c) {
+            return false;
+        }
+        ++pos;
+        return true;
+    };
+
+    int year{};
+    int month{};
+    int day{};
+    int hour{};
+    int minute{};
+    int second{};
+    if(not(number(year, 0) && separator('-') && number(month, 2) && separator('-') &&
+           number(day, 2) && separator('T') && number(hour, 2) && separator(':') &&
+           number(minute, 2) && separator(':') && number(second, 2))) {
+        return std::nullopt;
+    }
+    std::chrono::nanoseconds fraction{};
+    if(pos != end && *pos == '.') {
+        ++pos;
+        char const *const first = pos;
+        std::int64_t scale = 100'000'000;
+        for(; pos != end && *pos >= '0' && *pos <= '9'; ++pos, scale /= 10) {
+            fraction += std::chrono::nanoseconds{(*pos - '0') * scale};
+        }
+        if(pos == first) {
+            return std::nullopt;
+        }
+    }
+    if(not separator('Z') || pos != end) {
+        return std::nullopt;
+    }
+    std::chrono::year_month_day const date{
+        std::chrono::year{year},
+        std::chrono::month{static_cast<unsigned>(month)},
+        std::chrono::day{static_cast<unsigned>(day)}
+    };
+    if(not date.ok() || hour > 23 || minute > 59 || second > 59) {
+        return std::nullopt;
+    }
+    return std::chrono::floor<GTimeStamp::duration>(
+        std::chrono::sys_days{date} + std::chrono::hours{hour} + std::chrono::minutes{minute} +
+        std::chrono::seconds{second} + fraction
+    );
+}
 
 /******************************************************************************/
 /**

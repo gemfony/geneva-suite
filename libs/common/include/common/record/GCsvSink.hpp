@@ -38,6 +38,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Boost header files go here
@@ -89,6 +90,15 @@ protected:
     /** @brief Reads the next CSV record, also one whose quoted text spans several lines */
     [[nodiscard]] bool readRecord_(std::istream &in, std::string &record) const override;
 };
+
+/******************************************************************************/
+/** @brief Reads a time stamp in the form a GCsvSink writes it */
+[[nodiscard]] std::optional<GTimeStamp> parseTimeStamp(std::string_view text);
+
+namespace Detail {
+/** @brief parseTimeStamp() for a standard library without std::chrono::parse (libc++) */
+[[nodiscard]] std::optional<GTimeStamp> parseTimeStampFallback(std::string_view text);
+} /* namespace Detail */
 
 /******************************************************************************/
 

@@ -30,7 +30,10 @@
 # The serialization engine itself is header-only (template codecs + a header
 # registry); GWeft.cpp is a genuine identity/version source that anchors the
 # shared object so Weft builds and installs uniformly with the other libraries.
+# GJsonArchive.cpp holds the JSON archive's long double text for a standard
+# library without an exact std::to_chars / std::from_chars of it.
 SET ( WEFTSOURCES
+	GJsonArchive.cpp
 	GWeft.cpp
 )
 
