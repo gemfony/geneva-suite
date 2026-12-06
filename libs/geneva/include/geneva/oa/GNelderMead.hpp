@@ -236,10 +236,10 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("n_fp_parms_first_", self.n_fp_parms_first_),
-            Gem::Common::make_member("trials_pending_", self.trials_pending_),
-            Gem::Common::make_member("vertex_births_", self.vertex_births_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_),
+            Gem::Common::makeMember("trials_pending_", self.trials_pending_),
+            Gem::Common::makeMember("vertex_births_", self.vertex_births_)
         );
     }
 

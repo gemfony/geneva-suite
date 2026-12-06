@@ -104,13 +104,13 @@ namespace {
  * A work item that records the thread it was processed on, in a set shared by all items, and
  * then registers a result.
  */
-class ThreadProbe : public Gem::Courtier::GProcessingContainerT<ThreadProbe, double> {
+class GThreadProbe : public Gem::Courtier::GProcessingContainerT<GThreadProbe, double> {
     ///////////////////////////////////////////////////////////////////////
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Gem::Courtier::GProcessingContainerT<ThreadProbe, double>>(
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GThreadProbe, double>>(
             ar,
             "GProcessingContainerT_ThreadProbe",
             *this
@@ -129,12 +129,12 @@ public:
      * @brief An item due for processing that records into @p seen
      * @param seen Where the thread is recorded
      */
-    explicit ThreadProbe(Seen *seen)
+    explicit GThreadProbe(Seen *seen)
       : seen_(seen) {
         this->mark_as_due_for_processing();
     }
     /** @brief For deserialization only */
-    ThreadProbe() = default;
+    GThreadProbe() = default;
 
 private:
     /** @brief Records the thread, takes a little time, and registers a result */
@@ -150,7 +150,7 @@ private:
     Seen *seen_ = nullptr; ///< Where the thread is recorded (not owned)
 };
 
-using probe_ptr = std::unique_ptr<ThreadProbe>;
+using probe_ptr = std::unique_ptr<GThreadProbe>;
 
 /**
  * @brief Runs @p n items through @p consumer and returns how many were processed
@@ -160,14 +160,14 @@ using probe_ptr = std::unique_ptr<ThreadProbe>;
  * @return The number of processed items
  */
 std::size_t runBatch(
-    Gem::Courtier::GStdThreadConsumerT<ThreadProbe> &consumer,
-    ThreadProbe::Seen &seen,
+    Gem::Courtier::GStdThreadConsumerT<GThreadProbe> &consumer,
+    GThreadProbe::Seen &seen,
     std::size_t n
 ) {
     std::vector<probe_ptr> batch;
     batch.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        batch.push_back(std::make_unique<ThreadProbe>(&seen));
+        batch.push_back(std::make_unique<GThreadProbe>(&seen));
     }
     consumer.processBatch(
         std::span<probe_ptr>(batch.data(), batch.size()),
@@ -187,39 +187,39 @@ std::size_t runBatch(
 /******************************************************************************/
 TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     const GStdThreadConsumerConfig stc{};
-    CHECK(stc.nThreads == 0);
+    CHECK(stc.n_threads == 0);
 
     const GWebsocketConsumerConfig beast{};
     CHECK(beast.ip == "localhost");
     CHECK(beast.port == 0);
-    CHECK(beast.serializationMode == Gem::Common::SerializationMode::BINARY);
-    CHECK(beast.nThreads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
-    CHECK(beast.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
-    CHECK_FALSE(beast.verboseControlFrames);
-    CHECK(beast.clientPrefetchDepth == 1);
+    CHECK(beast.serialization_mode == Gem::Common::SerializationMode::BINARY);
+    CHECK(beast.n_threads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
+    CHECK(beast.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
+    CHECK_FALSE(beast.verbose_control_frames);
+    CHECK(beast.client_prefetch_depth == 1);
     CHECK(beast.ip == "localhost");
     // The server listens on every IPv4 interface
-    CHECK(beast.listenAddress == "0.0.0.0");
-    CHECK(beast.listenAddress == "0.0.0.0");
+    CHECK(beast.listen_address == "0.0.0.0");
+    CHECK(beast.listen_address == "0.0.0.0");
 
     // The MQTT consumer meets its clients on a broker on this host, under the prefix "gem"
     const GMqttConsumerConfig mqtt{};
     CHECK(mqtt.ip == "127.0.0.1");
     CHECK(mqtt.port == 1883);
     CHECK(mqtt.topic == "gem");
-    CHECK(mqtt.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
-    CHECK(mqtt.clientPrefetchDepth == 1);
-    CHECK(mqtt.clientParallelEvaluations == 1);
+    CHECK(mqtt.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
+    CHECK(mqtt.client_prefetch_depth == 1);
+    CHECK(mqtt.client_parallel_evaluations == 1);
 
     // The MPI consumer's sessions run on two threads unless told otherwise (one more thread polls),
     // and its client fetches the next item while it evaluates one
     const MPIConsumerConfig mpi{};
-    CHECK(mpi.nHandlerThreads == 2);
-    CHECK(mpi.serializationMode == Gem::Common::SerializationMode::BINARY);
-    CHECK(mpi.clientPrefetchDepth == 2);
-    CHECK(mpi.clientParallelEvaluations == 1);
-    CHECK(mpi.clientFirstContactLimit.value == std::chrono::seconds(0));
-    CHECK(mpi.pingInterval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
+    CHECK(mpi.n_handler_threads == 2);
+    CHECK(mpi.serialization_mode == Gem::Common::SerializationMode::BINARY);
+    CHECK(mpi.client_prefetch_depth == 2);
+    CHECK(mpi.client_parallel_evaluations == 1);
+    CHECK(mpi.client_first_contact_limit.value == std::chrono::seconds(0));
+    CHECK(mpi.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
 }
 
 /******************************************************************************/
@@ -228,9 +228,9 @@ TEST_CASE(
     "[courtier][config]"
 ) {
     SECTION("one thread") {
-        ThreadProbe::Seen seen;
-        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>(
-            GStdThreadConsumerConfig{.nThreads = 1}
+        GThreadProbe::Seen seen;
+        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<GThreadProbe>>(
+            GStdThreadConsumerConfig{.n_threads = 1}
         );
         CHECK(runBatch(*consumer, seen, 16) == 16);
         CHECK(seen.ids.size() == 1);
@@ -239,8 +239,8 @@ TEST_CASE(
     }
 
     SECTION("built without arguments") {
-        ThreadProbe::Seen seen;
-        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<ThreadProbe>>();
+        GThreadProbe::Seen seen;
+        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<GThreadProbe>>();
         CHECK(runBatch(*consumer, seen, 16) == 16);
         CHECK_FALSE(seen.ids.empty());
     }
@@ -259,9 +259,9 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
     const auto defaults = configOf<GWebsocketConsumerConfig>(ConsumerSpec{.mnemonic = "beast"});
     CHECK(defaults.ip == reference.ip);
     CHECK(defaults.port == reference.port);
-    CHECK(defaults.nThreads == reference.nThreads);
-    CHECK(defaults.pingInterval == reference.pingInterval);
-    CHECK(defaults.clientPrefetchDepth == reference.clientPrefetchDepth);
+    CHECK(defaults.n_threads == reference.n_threads);
+    CHECK(defaults.ping_interval == reference.ping_interval);
+    CHECK(defaults.client_prefetch_depth == reference.client_prefetch_depth);
 
     const ConsumerSpec carried{
         .mnemonic = "beast",
@@ -275,7 +275,7 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
 TEST_CASE("configOf() refuses the configuration of another family", "[courtier][config]") {
     const Gem::Courtier::ConsumerSpec mismatched{
         .mnemonic = "beast",
-        .config = GStdThreadConsumerConfig{.nThreads = 2}
+        .config = GStdThreadConsumerConfig{.n_threads = 2}
     };
     std::string message;
     try {
@@ -330,8 +330,8 @@ TEST_CASE(
         const auto file = dir / "config" / "GMPICascade.json";
         Gem::Courtier::GMPICascadeConfig config;
         config = Gem::Common::readSettings(file.string(), config);
-        CHECK(config.groupSize == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
-        CHECK(config.groupSize == 4);
+        CHECK(config.group_size == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
+        CHECK(config.group_size == 4);
         REQUIRE(std::filesystem::exists(file));
         std::string text;
         {
@@ -341,9 +341,9 @@ TEST_CASE(
         CHECK(text.contains("\"sub_client_group_size\""));
         CHECK(text.contains("\"sub_client_poll_pause_min_us\""));
         CHECK(text.contains("\"sub_client_poll_pause_max_us\""));
-        Gem::Courtier::GMPICascadeConfig reread{.groupSize = 0};
+        Gem::Courtier::GMPICascadeConfig reread{.group_size = 0};
         reread = Gem::Common::readSettings(file.string(), reread);
-        CHECK(reread.groupSize == 4);
+        CHECK(reread.group_size == 4);
     }
 
     SECTION("a file with a group size of 3 gives 3") {
@@ -351,9 +351,9 @@ TEST_CASE(
         std::ofstream(file) << R"({ "sub_client_group_size": { "value": 3 } })";
         Gem::Courtier::GMPICascadeConfig config;
         config = Gem::Common::readSettings(file.string(), config);
-        CHECK(config.groupSize == 3);
-        CHECK(config.pauseMin == Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN);
-        CHECK(config.pauseMax == Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX);
+        CHECK(config.group_size == 3);
+        CHECK(config.pause_min == Gem::Courtier::MPI_PEER_POLL_PAUSE_MIN);
+        CHECK(config.pause_max == Gem::Courtier::MPI_PEER_POLL_PAUSE_MAX);
     }
 
     SECTION("a file with the two poll pauses gives them") {
@@ -362,9 +362,9 @@ TEST_CASE(
                                     "sub_client_poll_pause_max_us": { "value": 400 } })";
         Gem::Courtier::GMPICascadeConfig config;
         config = Gem::Common::readSettings(file.string(), config);
-        CHECK(config.pauseMin == std::chrono::microseconds(20));
-        CHECK(config.pauseMax == std::chrono::microseconds(400));
-        CHECK(config.groupSize == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
+        CHECK(config.pause_min == std::chrono::microseconds(20));
+        CHECK(config.pause_max == std::chrono::microseconds(400));
+        CHECK(config.group_size == Gem::Courtier::MPI_CASCADE_DEFAULT_GROUP_SIZE);
     }
 
     SECTION("a file that cannot be parsed is refused") {
@@ -388,9 +388,9 @@ TEST_CASE(
     using Gem::Courtier::GMPICascadeConfig;
     using std::chrono::microseconds;
     CHECK_NOTHROW(GMPICascadeConfig{}.check());
-    CHECK_THROWS_AS(GMPICascadeConfig{.groupSize = 0}.check(), Gem::Common::GException);
+    CHECK_THROWS_AS(GMPICascadeConfig{.group_size = 0}.check(), Gem::Common::GException);
     CHECK_THROWS_AS(
-        GMPICascadeConfig{.pauseMin = microseconds(0)}.check(),
+        GMPICascadeConfig{.pause_min = microseconds(0)}.check(),
         Gem::Common::GException
     );
     // An unknown layout, the value that check() refuses
@@ -399,11 +399,13 @@ TEST_CASE(
         Gem::Common::GException
     );
     CHECK_THROWS_AS(
-        (GMPICascadeConfig{.pauseMin = microseconds(20), .pauseMax = microseconds(10)}.check()),
+        (GMPICascadeConfig{.pause_min = microseconds(20), .pause_max = microseconds(10)}.check()),
         Gem::Common::GException
     );
-    CHECK_NOTHROW(
-        (GMPICascadeConfig{.groupSize = 1, .pauseMin = microseconds(1), .pauseMax = microseconds(1)}
-             .check())
-    );
+    CHECK_NOTHROW((GMPICascadeConfig{
+        .group_size = 1,
+        .pause_min = microseconds(1),
+        .pause_max = microseconds(1)
+    }
+                       .check()));
 }

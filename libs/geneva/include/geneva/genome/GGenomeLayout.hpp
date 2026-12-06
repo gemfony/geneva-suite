@@ -60,20 +60,19 @@ namespace Gem::Geneva::Genome {
  * @tparam T The parameter type whose adaption floating-point type is being selected.
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct adaption_fp {
+struct AdaptionFp {
     using type = double;
 };
 template <>
-struct adaption_fp<double> {
+struct AdaptionFp<double> {
     using type = double;
 };
 template <>
-struct adaption_fp<float> {
+struct AdaptionFp<float> {
     using type = float;
 };
 template <typename T>
-using adaption_fp_t = adaption_fp<T>::type;
+using adaption_fp_t = AdaptionFp<T>::type;
 
 /******************************************************************************/
 /**
@@ -93,7 +92,7 @@ template <typename T>
 T foldConstrainedFP(const T &val, const T &lo, const T &hi) {
     if(std::isnan(val) || std::isinf(val)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "val is " << (std::isnan(val) ? "NaN" : "infinite") << '\n'
         );
     }
@@ -253,7 +252,7 @@ T ngClampHalfOpen(T x, const T &lo, const T &hi) {
  * a longer group a collection). This is structure ONLY -- the adaptor configuration (Gauss / bi-Gauss /
  * flip rates and seeds) is NOT here; it lives on the OA-owned GAdaptionConfig (a GroupSpec, below). The
  * layout therefore carries no adaption intent at all, staying a pure, shared, immutable structural
- * descriptor. `active` is structural (whether the group is mutable at all -- false for GParameterHandle::fixed()), so it
+ * descriptor. `active` is structural (whether the group is mutable at all -- false for GParameterHandleT::fixed()), so it
  * stays here and is copied into the config when one is built from the genome. A parameter's natural scale
  * is NOT stored: it is the single `scale` concept of the normalized model, computed on demand from the
  * channel's bounds (ngScale) wherever it is needed -- there is no redundant `range` field.
@@ -265,7 +264,7 @@ struct GroupStructure {
     std::int32_t label_id =
         -1; ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
     bool active =
-        true; ///< false ⇔ GParameterHandle::fixed() (the group is never adapted / mutated)
+        true; ///< false ⇔ GParameterHandleT::fixed() (the group is never adapted / mutated)
 
     /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
     bool operator==(const GroupStructure &) const = default;
@@ -392,13 +391,9 @@ ng_scale_type<T> ngAnchor(ChannelLayout<T> const &ch, std::size_t k) {
 /******************************************************************************/
 /** @brief Identifies one of the four value channels (used to address a group across channels). */
 enum class ChannelTag : std::uint8_t {
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     DOUBLE,
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     FLOAT,
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     INT32,
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     BOOL
 };
 

@@ -37,7 +37,7 @@
 #include <vector>
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named
+#include "common/GArchiveNamed.hpp" // archiveNamed
 #include "common/GLogger.hpp"
 #include "courtier/GWireProtocolT.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -86,7 +86,7 @@ enum class GenevaCommand : std::uint32_t {
 //! [courtier-geneva-commands#2]
 struct GEvaluationResults {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises the results and the validity level.
@@ -96,13 +96,13 @@ struct GEvaluationResults {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned version) {
-        Gem::Common::archive_named(ar, "results", results);
-        Gem::Common::archive_named(ar, "validity_level", validity_level);
+        Gem::Common::archiveNamed(ar, "results", results);
+        Gem::Common::archiveNamed(ar, "validity_level", validity_level);
     }
     ///////////////////////////////////////////////////////////////////////
 
-    std::vector<individual_processing_result> results; ///< per criterion
-    double validity_level = 0.;                        ///< feasibility
+    std::vector<GIndividualProcessingResult> results; ///< per criterion
+    double validity_level = 0.;                       ///< feasibility
 };
 //! [courtier-geneva-commands#2]
 

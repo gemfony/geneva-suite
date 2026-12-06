@@ -73,22 +73,22 @@ using Gem::Common::operator>>;
 // own API surface (enum base type, comparison tokens, member reflection). They are imported per-name here -- the public headers deliberately do NOT
 // re-export all of Gem::Common with a using-directive (that would hand every common name to
 // all users of dietrich, where a name such as to_string can shadow their own).
-using Gem::Common::compare_t;
+using Gem::Common::compareIdentity;
+using Gem::Common::convertAndCompare;
 using Gem::Common::ENUMBASETYPE;
 using Gem::Common::Expectation;
-using Gem::Common::g_convert_and_compare;
-using Gem::Common::g_load_members;
 using Gem::Common::GCommonInterfaceT;
 using Gem::Common::getMinMax;
 using Gem::Common::GPtrContainerT;
 using Gem::Common::GToken;
-using Gem::Common::make_member;
+using Gem::Common::loadMembers;
+using Gem::Common::makeMember;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * The number of dimensions of a plot; it selects the decorators of a 2-d or a 3-d plot (GDecorator)
+ * The number of dimensions of a plot; it selects the decorators of a 2-d or a 3-d plot (GDecoratorT)
  */
 enum class Dimensions : ENUMBASETYPE {
     ONE = 1,

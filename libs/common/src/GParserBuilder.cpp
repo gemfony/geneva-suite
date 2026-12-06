@@ -98,7 +98,7 @@ std::atomic<bool> Gem::Common::GParserBuilder::emit_timestamp_{DEFAULT_EMIT_TIME
  *
  * @param cl The comment level (index into a parameter's comment vector) this object represents
  */
-commentLevel::commentLevel(std::size_t cl)
+GCommentLevel::GCommentLevel(std::size_t cl)
   : comment_level_(cl) { /* nothing */
 }
 
@@ -108,7 +108,7 @@ commentLevel::commentLevel(std::size_t cl)
  *
  * @return The comment level held by this object
  */
-std::size_t commentLevel::getCommentLevel() const {
+std::size_t GCommentLevel::commentLevel() const {
     return comment_level_;
 }
 
@@ -267,13 +267,13 @@ GParsableI &GParsableI::operator<<(std::ios_base &(*val)(std::ios_base &)) {
  *
  * Subsequent streamed text is appended to the comment at the selected level.
  *
- * @param cl A commentLevel object carrying the comment level to switch to
+ * @param cl A GCommentLevel object carrying the comment level to switch to
  * @return A reference to this object (to allow chaining)
  */
-GParsableI &GParsableI::operator<<(commentLevel const &cl) {
-    checkThat(cl.getCommentLevel() < comment_.size(), "no comment at level ", cl.getCommentLevel());
+GParsableI &GParsableI::operator<<(GCommentLevel const &cl) {
+    checkThat(cl.commentLevel() < comment_.size(), "no comment at level ", cl.commentLevel());
 
-    cl_ = cl.getCommentLevel();
+    cl_ = cl.commentLevel();
     return *this;
 }
 
@@ -284,10 +284,10 @@ GParsableI &GParsableI::operator<<(commentLevel const &cl) {
  * Increments the current comment level by one; subsequent streamed text is
  * appended to the comment at the new level.
  *
- * @param nc A nextComment tag object that triggers the level increment (unused)
+ * @param nc A GNextComment tag object that triggers the level increment (unused)
  * @return A reference to this object (to allow chaining)
  */
-GParsableI &GParsableI::operator<<([[maybe_unused]] nextComment const &nc) {
+GParsableI &GParsableI::operator<<([[maybe_unused]] GNextComment const &nc) {
     checkThat(cl_ + 1 < comment_.size(), "no comment at level ", cl_ + 1);
 
     // Increment the comment level
@@ -438,8 +438,8 @@ void GParserBuilder::loadFromDocument(
     // A configuration document is always a JSON object at the root. Anything else is malformed.
     if(not root.is_object()) {
         throw GException(
-            g_error_streamer() << "Configuration file " << config_path.string() << '\n'
-                               << "does not contain a JSON object at its root." << '\n'
+            GErrorStreamer() << "Configuration file " << config_path.string() << '\n'
+                             << "does not contain a JSON object at its root." << '\n'
         );
     }
     boost::json::object const &obj = root.get_object();
@@ -515,12 +515,11 @@ void GParserBuilder::checkUnknownKeys_(
             nearest ? std::format("Did you mean \"{}\"?", *nearest) : "No known key is similar.";
         if(unknown_key_is_error_) {
             throw GException(
-                g_error_streamer()
-                << "Configuration file " << config_path.string() << '\n'
-                << "contains the unknown key \"" << key
-                << "\" that no registered parameter consumes. " << proposal << '\n'
-                << "A program started with " << IGNORE_UNKNOWN_KEYS_FLAG
-                << " warns about such a key and ignores it." << '\n'
+                GErrorStreamer() << "Configuration file " << config_path.string() << '\n'
+                                 << "contains the unknown key \"" << key
+                                 << "\" that no registered parameter consumes. " << proposal << '\n'
+                                 << "A program started with " << IGNORE_UNKNOWN_KEYS_FLAG
+                                 << " warns about such a key and ignores it." << '\n'
             );
         }
         GEM_LOGGER << "In GParserBuilder::loadFromDocument(): Warning!" << '\n'
@@ -596,11 +595,11 @@ void GParserBuilder::doParseConfigFile_(
         // on its defaults while the file said otherwise. This adds the file to the cause; like
         // every error, it is logged where it is finally handled.
         throw GException(
-            g_error_streamer() << "The configuration file " << config_path.string()
-                               << " could not be read or applied:" << '\n'
-                               << e.what() << '\n'
-                               << "Correct the file, or remove it to have it written anew with "
-                               << "the default values." << '\n'
+            GErrorStreamer() << "The configuration file " << config_path.string()
+                             << " could not be read or applied:" << '\n'
+                             << e.what() << '\n'
+                             << "Correct the file, or remove it to have it written anew with "
+                             << "the default values." << '\n'
         );
     }
 }
@@ -638,7 +637,7 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
             std::filesystem::create_directories(config_base_dir_, ec);
             if(ec) {
                 throw GException(
-                    g_error_streamer()
+                    GErrorStreamer()
                     << "Base-directory " << config_base_dir_.string()
                     << " does not exist and could not be created: " << ec.message() << '\n'
                 );
@@ -650,8 +649,8 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         }
         else if(not std::filesystem::is_directory(config_base_dir_)) {
             throw GException(
-                g_error_streamer()
-                << "Base-directory " << config_base_dir_.string() << " is not a directory" << '\n'
+                GErrorStreamer() << "Base-directory " << config_base_dir_.string()
+                                 << " is not a directory" << '\n'
             );
         }
     }
@@ -680,8 +679,8 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         // Is it a regular file ?
         if(not std::filesystem::is_regular_file(config_path)) {
             throw GException(
-                g_error_streamer()
-                << config_path.string() << " exists but is no regular file." << '\n'
+                GErrorStreamer() << config_path.string() << " exists but is no regular file."
+                                 << '\n'
             );
         }
 
@@ -689,8 +688,8 @@ std::filesystem::path GParserBuilder::resolveConfigPathAndEnsureFile(
         if(not std::filesystem::path(config_path).has_extension() ||
            std::filesystem::path(config_path).extension() != ".json") {
             throw GException(
-                g_error_streamer()
-                << config_path.string() << " does not have the required extension \".json\"" << '\n'
+                GErrorStreamer() << config_path.string()
+                                 << " does not have the required extension \".json\"" << '\n'
             );
         }
     }
@@ -843,15 +842,15 @@ void GParserBuilder::writeConfigFile(
 
     // Is config_path a directory ?
     if(std::filesystem::is_directory(config_path)) {
-        throw GException(g_error_streamer() << config_path.string() << " is a directory." << '\n');
+        throw GException(GErrorStreamer() << config_path.string() << " is a directory." << '\n');
     }
 
     // We do not allow to overwrite existing files
     if(std::filesystem::exists(config_path) && std::filesystem::is_regular_file(config_path)) {
         throw GException(
-            g_error_streamer() << "The configuration file " << config_path.string()
-                               << " exists; writeConfigFile() does not overwrite a file "
-                               << "(updateConfigFile() rewrites an existing one)" << '\n'
+            GErrorStreamer() << "The configuration file " << config_path.string()
+                             << " exists; writeConfigFile() does not overwrite a file "
+                             << "(updateConfigFile() rewrites an existing one)" << '\n'
         );
     }
 
@@ -899,8 +898,8 @@ void GParserBuilder::createConfigFile_(
             if(std::filesystem::exists(target_dir)) {
                 if(not std::filesystem::is_directory(target_dir)) {
                     throw GException(
-                        g_error_streamer() << "The target path " << target_dir.string()
-                                           << " is not a directory." << '\n'
+                        GErrorStreamer() << "The target path " << target_dir.string()
+                                         << " is not a directory." << '\n'
                     );
                 }
             }
@@ -909,8 +908,8 @@ void GParserBuilder::createConfigFile_(
                 std::filesystem::create_directories(target_dir, ec);
                 if(ec) {
                     throw GException(
-                        g_error_streamer() << "Could not create the target directory "
-                                           << target_dir.string() << ": " << ec.message() << '\n'
+                        GErrorStreamer() << "Could not create the target directory "
+                                         << target_dir.string() << ": " << ec.message() << '\n'
                     );
                 }
                 GEM_LOGGER << "Note: In GParserBuilder::writeConfigFile():" << '\n'
@@ -1177,7 +1176,7 @@ bool GParserBuilder::givenExplicitly(std::string const &option_name) const {
  *        the section; if empty, they are listed in the section itself
  */
 void GParserBuilder::beginCLSection(std::string const &caption, std::string const &hidden_caption) {
-    cl_sections_.push_back({.caption = caption, .hiddenCaption = hidden_caption});
+    cl_sections_.push_back({.caption = caption, .hidden_caption = hidden_caption});
 }
 
 /******************************************************************************/
@@ -1247,7 +1246,7 @@ void GParserBuilder::describeCLOptions_(
         bool const under_usage = (0 == pos and section.caption.empty());
 
         ProgramOptions::options_description listed(section.caption);
-        ProgramOptions::options_description hidden(section.hiddenCaption);
+        ProgramOptions::options_description hidden(section.hidden_caption);
         ProgramOptions::options_description &target = under_usage ? desc : listed;
 
         if(0 == pos and with_help) {
@@ -1261,7 +1260,7 @@ void GParserBuilder::describeCLOptions_(
                 continue;
             }
             p_ptr->save_to(
-                (p_ptr->hidden_ and not section.hiddenCaption.empty()) ? hidden : target
+                (p_ptr->hidden_ and not section.hidden_caption.empty()) ? hidden : target
             );
         }
 

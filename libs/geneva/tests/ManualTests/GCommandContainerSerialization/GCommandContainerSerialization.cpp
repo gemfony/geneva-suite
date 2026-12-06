@@ -150,8 +150,8 @@ int main(int argc, char **argv) {
         Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc2(Gem::Courtier::GFrameKind::NONE);
 
         // Serialize and de-serialize the object
-        Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc1, ser_mod),
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc1, ser_mod),
             gcc2,
             ser_mod
         );
@@ -180,8 +180,8 @@ int main(int argc, char **argv) {
         Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc3(Gem::Courtier::GFrameKind::NONE);
 
         // Serialize and de-serialize the object
-        Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc2, ser_mod),
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc2, ser_mod),
             gcc3,
             ser_mod
         );
@@ -206,9 +206,9 @@ int main(int argc, char **argv) {
 
         if(print_last_work_item && i == (n_tests - 1)) {
             std::cout << "==========================================================" << '\n'
-                      << Gem::Courtier::container_to_string(gcc1, PRINTOUT_SER_MODE) << '\n'
+                      << Gem::Courtier::containerToString(gcc1, PRINTOUT_SER_MODE) << '\n'
                       << "==========================================================" << '\n'
-                      << Gem::Courtier::container_to_string(gcc3, PRINTOUT_SER_MODE) << '\n'
+                      << Gem::Courtier::containerToString(gcc3, PRINTOUT_SER_MODE) << '\n'
                       << "==========================================================" << '\n';
         }
     }

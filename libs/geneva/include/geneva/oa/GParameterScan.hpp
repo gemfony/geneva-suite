@@ -216,7 +216,7 @@ class GBaseScanParT
         GBaseScanParT<T>,
         Gem::Common::GCommonInterfaceT<GBaseScanParT<T>>> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
@@ -224,24 +224,24 @@ class GBaseScanParT
      * name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
      * The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
      * only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
-     * and needs no base_object handling. GScanParInterface is a stateless pure-virtual interface.
+     * and needs no baseObject handling. GScanParInterface is a stateless pure-virtual interface.
      */
     // The member list is written ONCE, in the static template helper below. self_type is deduced as
     // GBaseScanParT or const GBaseScanParT, so each member binds with the matching const-ness and
-    // make_member() deduces accordingly; the two localMembers() overloads are trivial forwarders.
+    // makeMember() deduces accordingly; the two localMembers() overloads are trivial forwarders.
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("data_cnt_", self.data_cnt_),
-            Gem::Common::make_member("index_", self.index_),
-            Gem::Common::make_member("step_", self.step_),
-            Gem::Common::make_member("n_steps_", self.n_steps_),
-            Gem::Common::make_member("lower_", self.lower_),
-            Gem::Common::make_member("upper_", self.upper_),
-            Gem::Common::make_member("mode_", self.mode_),
-            Gem::Common::make_member("centre_", self.centre_),
-            Gem::Common::make_member("spread_", self.spread_),
-            Gem::Common::make_member("type_description_", self.type_description_)
+            Gem::Common::makeMember("data_cnt_", self.data_cnt_),
+            Gem::Common::makeMember("index_", self.index_),
+            Gem::Common::makeMember("step_", self.step_),
+            Gem::Common::makeMember("n_steps_", self.n_steps_),
+            Gem::Common::makeMember("lower_", self.lower_),
+            Gem::Common::makeMember("upper_", self.upper_),
+            Gem::Common::makeMember("mode_", self.mode_),
+            Gem::Common::makeMember("centre_", self.centre_),
+            Gem::Common::makeMember("spread_", self.spread_),
+            Gem::Common::makeMember("type_description_", self.type_description_)
         );
     }
 
@@ -256,7 +256,7 @@ class GBaseScanParT
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -281,7 +281,7 @@ public:
      *        units, or the probability with which a boolean one is flipped
      */
     GBaseScanParT(
-        const Genome::parPropSpec<T> &pps,
+        const Genome::GParPropSpecT<T> &pps,
         ScanMode mode,
         std::string t, // type_description_
         T centre,
@@ -290,9 +290,9 @@ public:
       : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
       , step_(0)
-      , n_steps_(pps.nSteps)
-      , lower_(pps.lowerBoundary)
-      , upper_(pps.upperBoundary)
+      , n_steps_(pps.n_steps)
+      , lower_(pps.lower_boundary)
+      , upper_(pps.upper_boundary)
       , mode_(mode)
       , centre_(centre)
       , spread_(spread)
@@ -317,12 +317,12 @@ public:
      * count), so it can be rebuilt for the other scan mode.
      * @return The parameter property specification of this object
      */
-    Genome::parPropSpec<T> getSpec() const {
-        Genome::parPropSpec<T> spec;
+    Genome::GParPropSpecT<T> getSpec() const {
+        Genome::GParPropSpecT<T> spec;
         spec.index = index_;
-        spec.lowerBoundary = lower_;
-        spec.upperBoundary = upper_;
-        spec.nSteps = n_steps_;
+        spec.lower_boundary = lower_;
+        spec.upper_boundary = upper_;
+        spec.n_steps = n_steps_;
         return spec;
     }
 
@@ -421,7 +421,7 @@ protected:
     /***************************************************************************/
     // Gemfony common interface. name_(), clone_(), load_(), compare_() and serialize() give each
     // scan-parameter type its identity so the GParameterScan scan-parameter vectors can be
-    // (de)serialized, deep-copied and compared through the single-source make_cloneable_container_member()
+    // (de)serialized, deep-copied and compared through the single-source makeCloneableContainerMember()
     // route. load_()/compare_()/name_() are generated by the GReflectiveInterfaceBaseT base from the single
     // localMembers_() declaration (which ties in the container's data_cnt_); clone_() is generated by the
     // GReflectiveInterfaceT the GScanParT scaffold derives; serialize() is the disambiguating one-liner above.
@@ -604,7 +604,12 @@ public:
      * @param spread Mode AROUND_START: the standard deviation of a numeric parameter, in its own
      *        units, or the probability with which a boolean one is flipped
      */
-    GScanParT(const Genome::parPropSpec<T> &pps, ScanMode mode, T centre = T(0), double spread = 0.)
+    GScanParT(
+        const Genome::GParPropSpecT<T> &pps,
+        ScanMode mode,
+        T centre = T(0),
+        double spread = 0.
+    )
       : Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>>(
             pps,
             mode,
@@ -724,37 +729,31 @@ public:
  * @tparam T The parameter value type (bool, std::int32_t, float, double)
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct singleParameter {
+struct SingleParameter {
     T value{};          ///< The parameter value to be written into the individual
     std::size_t pos{0}; ///< The parameter's position within its value channel
 };
 
 // Convenience aliases for the value/position descriptor of a single scanned parameter
-using singleBPar = singleParameter<bool>;
-using singleInt32Par = singleParameter<std::int32_t>;
-using singleFPar = singleParameter<float>;
-using singleDPar = singleParameter<double>;
+using singleBPar = SingleParameter<bool>;
+using singleInt32Par = SingleParameter<std::int32_t>;
+using singleFPar = SingleParameter<float>;
+using singleDPar = SingleParameter<double>;
 
 /******************************************************************************/
 /**
  * This struct holds the entire data to be updated inside of an individual
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct parSet {
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleBPar> bParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleInt32Par> iParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleFPar> fParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleDPar> dParVec;
+struct ParSet {
+    std::vector<singleBPar> b_par_vec;
+    std::vector<singleInt32Par> i_par_vec;
+    std::vector<singleFPar> f_par_vec;
+    std::vector<singleDPar> d_par_vec;
 };
 
 /******************************************************************************/
-/** @brief A simple output operator for parSet object, mostly meant for debugging */
-std::ostream &operator<<(std::ostream &os, const parSet &p_s);
+/** @brief A simple output operator for ParSet object, mostly meant for debugging */
+std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
 
 /******************************************************************************/
 /**
@@ -941,7 +940,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
 class GParameterScan // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GParameterScan> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
 public:
@@ -965,25 +964,25 @@ private:
      * to false by init() at the start of each optimize() anyway, so persisting it is harmless and keeps
      * the handling uniform). The scan-parameter vectors b_cnt_ / int32_cnt_ / d_cnt_ / f_cnt_ (vectors of
      * std::shared_ptr<...ScanPar>) live here as well: their element types carry the Gemfony common
-     * interface (clone_()/load_()/compare_()), so make_cloneable_container_member() deep-clones them on
+     * interface (clone_()/load_()/compare_()), so makeCloneableContainerMember() deep-clones them on
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
      * tail is needed.
      */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as GParameterScan or const GParameterScan, so
-    // each member binds with the matching const-ness and make_member()/make_cloneable_container_member()
+    // each member binds with the matching const-ness and makeMember()/makeCloneableContainerMember()
     // deduce accordingly.
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("simple_scan_items_", self.simple_scan_items_),
-            Gem::Common::make_member("scans_performed_", self.scans_performed_),
-            Gem::Common::make_member("cycle_logic_halt_", self.cycle_logic_halt_),
-            Gem::Common::make_cloneable_container_member("b_cnt_", self.b_cnt_),
-            Gem::Common::make_cloneable_container_member("int32_cnt_", self.int32_cnt_),
-            Gem::Common::make_cloneable_container_member("d_cnt_", self.d_cnt_),
-            Gem::Common::make_cloneable_container_member("f_cnt_", self.f_cnt_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
+            Gem::Common::makeMember("scans_performed_", self.scans_performed_),
+            Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
+            Gem::Common::makeCloneableContainerMember("b_cnt_", self.b_cnt_),
+            Gem::Common::makeCloneableContainerMember("int32_cnt_", self.int32_cnt_),
+            Gem::Common::makeCloneableContainerMember("d_cnt_", self.d_cnt_),
+            Gem::Common::makeCloneableContainerMember("f_cnt_", self.f_cnt_)
         );
     }
 
@@ -1106,13 +1105,12 @@ private:
      */
     template <typename data_type>
     static void
-    addDataPoint(const singleParameter<data_type> &data_point, std::vector<data_type> &data_vec) {
+    addDataPoint(const SingleParameter<data_type> &data_point, std::vector<data_type> &data_vec) {
         // Check that we haven't exceeded the size of the data vector
         if(data_point.pos >= data_vec.size()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
-                << "Got position beyond end of data vector: " << data_point.pos << " / "
-                << data_vec.size() << '\n'
+                Gem::Common::GErrorStreamer() << "Got position beyond end of data vector: "
+                                              << data_point.pos << " / " << data_vec.size() << '\n'
             );
         }
 
@@ -1137,7 +1135,7 @@ private:
     void randomInitPopulation();
 
     /** @brief Retrieves the next available parameter set */
-    std::shared_ptr<parSet> getParameterSet();
+    std::shared_ptr<ParSet> getParameterSet();
 
     /** @brief Switches to the next parameter set */
     bool switchToNextParameterSet();

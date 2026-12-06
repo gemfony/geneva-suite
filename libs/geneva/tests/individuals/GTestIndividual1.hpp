@@ -52,7 +52,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 class GAdaptionConfig;

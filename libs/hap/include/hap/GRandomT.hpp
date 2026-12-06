@@ -284,7 +284,7 @@ private:
         while(not(p_ = grf_->getNewRandomContainer())) {
             if(grf_->finalized()) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "The random-number factory has been finalized (permanently shut down);"
                     << '\n'
                     << "no further random-number containers will be produced." << '\n'
@@ -295,7 +295,7 @@ private:
 
     /***************************************************************************/
     /** @brief Holds the container of uniform random numbers */
-    std::unique_ptr<random_container> p_;
+    std::unique_ptr<GRandomContainer> p_;
     /** @brief A local shared pointer to the global GRandomFactory */
     std::shared_ptr<Gem::Hap::GRandomFactory> grf_;
 };
@@ -443,7 +443,7 @@ private:
  * The proxy keeps two private chunk-sized halves (@f$W=@f$ @c STAGED_CHUNK_WORDS words each). It
  * serves words from the @e active half; when that half drains it switches to the @e standby half
  * (an O(1) index flip) and refills the just-drained half by claiming a fresh chunk from the
- * shared, bulk-filled Gem::Hap::Detail::GRotatingPool via @c Detail::stagedClaim(), which @b copies
+ * shared, bulk-filled Gem::Hap::Detail::GRotatingPoolT via @c Detail::stagedClaim(), which @b copies
  * the chunk out (word-by-word, aligned 64-bit). Because the proxy serves only from its own private
  * copy, it pins no shared memory and is fully race-free once a chunk is copied -- so it is safe to
  * leave dormant indefinitely. Copy/move follow the LOCAL model (each instance claims its own
@@ -451,7 +451,7 @@ private:
  *
  * @par Data structure
  * @verbatim
-   shared GRotatingPool ==stagedClaim()/copy==> private double buffer (this proxy)
+   shared GRotatingPoolT ==stagedClaim()/copy==> private double buffer (this proxy)
                                                 +-----------+-----------+
                                                 |  half 0   |  half 1   |  W words each
                                                 +-----------+-----------+
@@ -474,7 +474,7 @@ private:
  *
  * @par Concurrency
  * The cross-thread hazard is entirely inside the shared pool, not here: see
- * Gem::Hap::Detail::GRotatingPool for the lock-free ring, the background producer, and the full
+ * Gem::Hap::Detail::GRotatingPoolT for the lock-free ring, the background producer, and the full
  * benign-race analysis. STAGED takes a private snapshot, so unlike QUARANTINE it does not depend on
  * the benign race while serving -- after the copy there is no shared access at all. Proxies that claim
  * faster than the pool's producer fills receive chunks a second time, so a number can be handed out
@@ -581,14 +581,14 @@ private:
  * @brief QUARANTINE proxy: reads chunk spans in place from the shared rotating pool (no copy).
  *
  * The proxy claims a chunk-sized span (@f$W=@f$ @c QUARANTINE_CHUNK_WORDS words) from the shared
- * Gem::Hap::Detail::GRotatingPool via @c Detail::quarantineClaimSpan() and serves words @e directly
+ * Gem::Hap::Detail::GRotatingPoolT via @c Detail::quarantineClaimSpan() and serves words @e directly
  * out of that pool span -- no private copy. Skipping the copy makes it the lowest-overhead bulk
  * source (its distinction from STAGED), at the cost of depending on the pool's benign race on every
  * read. When the span is exhausted it claims the next one. Copy/move follow the LOCAL model.
  *
  * @par Data structure
  * @verbatim
-   shared GRotatingPool                          this proxy
+   shared GRotatingPoolT                          this proxy
    +----+----+----+----+                         span_ ----> points INTO a pool span
    |pool|pool|pool|pool|  <----- reads in place   pos_  ----> read index 0..W
    +----+----+----+----+                         (no private buffer; no snapshot)
@@ -608,12 +608,12 @@ private:
  * @par Concurrency -- relies on the benign race
  * Unlike STAGED, QUARANTINE does @e not snapshot: it reads pool memory directly, so each read may
  * race the background producer refilling a quarantined pool. That race is harmless under exactly
- * the conditions analysed in Gem::Hap::Detail::GRotatingPool: aligned 64-bit reads are atomic on
+ * the conditions analysed in Gem::Hap::Detail::GRotatingPoolT: aligned 64-bit reads are atomic on
  * x86-64 / AArch64 (old-or-new, never torn), and there are no locks so it is deadlock-free. A number
  * can be handed out twice: a proxy that holds its span while the producer refills that pool reads
  * numbers a later claim hands out again, and proxies that claim faster than the producer fills
  * receive chunks a second time. That is accepted for optimization; the default source QUEUE does not
- * do it. See GRotatingPool for the full derivation.
+ * do it. See GRotatingPoolT for the full derivation.
  */
 template <>
 class GRandomT<Gem::Hap::RandomSource::QUARANTINE> : public Gem::Hap::GRandomBase {

@@ -226,15 +226,15 @@ TEST_CASE("Hap quality: scalar xoshiro256++ engine contract", "[hap][quality]") 
     // Deterministic checks on the header-visible scalar engine (the SIMD engine
     // is library-private and is covered above via the proxy).
     SECTION("reproducible from a fixed seed") {
-        xoshiro256pp a(12345ULL);
-        xoshiro256pp b(12345ULL);
+        GXoshiro256pp a(12345ULL);
+        GXoshiro256pp b(12345ULL);
         for(int i = 0; i < 1000; ++i) {
             REQUIRE(a() == b());
         }
     }
     SECTION("different seeds diverge") {
-        xoshiro256pp a(1ULL);
-        xoshiro256pp b(2ULL);
+        GXoshiro256pp a(1ULL);
+        GXoshiro256pp b(2ULL);
         bool differ = false;
         for(int i = 0; i < 1000 && !differ; ++i) {
             if(a() != b()) {
@@ -244,7 +244,7 @@ TEST_CASE("Hap quality: scalar xoshiro256++ engine contract", "[hap][quality]") 
         REQUIRE(differ);
     }
     SECTION("full 64-bit range advertised") {
-        REQUIRE((xoshiro256pp::min)() == 0ULL);
-        REQUIRE((xoshiro256pp::max)() == UINT64_MAX);
+        REQUIRE((GXoshiro256pp::min)() == 0ULL);
+        REQUIRE((GXoshiro256pp::max)() == UINT64_MAX);
     }
 }

@@ -235,7 +235,7 @@ private:
         for(std::size_t i = 1; i < items.size(); ++i) {
             if(marshaller_->itemDimension(items[i]) != dim_sz) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "The GPU consumer requires a UNIFORM item geometry across a batch, but item "
                     << i << " has " << marshaller_->itemDimension(items[i])
                     << " parameters while item 0"
@@ -293,14 +293,14 @@ private:
         const int max_threads = backend_->maxThreadsPerBlock();
         if(max_threads > 0 && threads_per_item > max_threads) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The GPU marshaller asks for " << threads_per_item << " threads per item (one"
                 << " block), but a block of this kernel holds at most " << max_threads << '\n'
             );
         }
         if(shared_memory_per_block > MAX_SHARED_MEMORY_PER_BLOCK) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The GPU marshaller asks for " << shared_memory_per_block << " bytes of shared"
                 << " memory per block, more than the " << MAX_SHARED_MEMORY_PER_BLOCK
                 << " bytes a launch gets" << '\n'
@@ -354,7 +354,7 @@ private:
         BackendKind const kind = cfg_.backendKind();
         if(not backendAvailable(kind)) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The '" << Gem::Common::enumName(kind)
                 << "' backend was not compiled into this build (its"
                 << " toolkit was not found at configure time)." << '\n'

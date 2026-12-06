@@ -39,7 +39,7 @@
 
 #include "common/GExceptions.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -141,10 +141,10 @@ TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "
 /******************************************************************************/
 
 TEST_CASE(
-    "GSwarmAlgorithm_PersonalityTraits: the no-position-update flag is set and reset",
+    "GSwarmAlgorithmPersonalityTraits: the no-position-update flag is set and reset",
     "[geneva][traits]"
 ) {
-    OA::GSwarmAlgorithm_PersonalityTraits p_test;
+    OA::GSwarmAlgorithmPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.setNoPositionUpdate());
     CHECK(p_test.noPositionUpdate() == true);
@@ -159,10 +159,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GSwarmAlgorithm_PersonalityTraits: the neighborhood can be set and read",
+    "GSwarmAlgorithmPersonalityTraits: the neighborhood can be set and read",
     "[geneva][traits]"
 ) {
-    OA::GSwarmAlgorithm_PersonalityTraits p_test;
+    OA::GSwarmAlgorithmPersonalityTraits p_test;
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setNeighborhood(i));

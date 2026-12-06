@@ -405,18 +405,18 @@ TEST_CASE(
 namespace {
 
 // Redirects std::cerr into a string for the life of the object
-class CerrCapture {
+class GCerrCapture {
 public:
-    CerrCapture()
+    GCerrCapture()
       : old_(std::cerr.rdbuf(buffer_.rdbuf())) {
     }
-    ~CerrCapture() {
+    ~GCerrCapture() {
         std::cerr.rdbuf(old_);
     }
-    CerrCapture(CerrCapture const &) = delete;
-    CerrCapture &operator=(CerrCapture const &) = delete;
-    CerrCapture(CerrCapture &&) = delete;
-    CerrCapture &operator=(CerrCapture &&) = delete;
+    GCerrCapture(GCerrCapture const &) = delete;
+    GCerrCapture &operator=(GCerrCapture const &) = delete;
+    GCerrCapture(GCerrCapture &&) = delete;
+    GCerrCapture &operator=(GCerrCapture &&) = delete;
 
     [[nodiscard]] std::string text() const {
         return buffer_.str();
@@ -428,11 +428,11 @@ private:
 };
 
 // A target that logs again through GEM_LOGGER from inside log(), with the given manipulator
-class ReenteringTarget : public GBaseLogTarget {
+class GReenteringTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
-    explicit ReenteringTarget(LogType inner)
+    explicit GReenteringTarget(LogType inner)
       : inner_(inner) {
     }
     void log(std::string const &msg) const override {
@@ -448,13 +448,13 @@ private:
     LogType inner_;
 };
 
-// Logs twice through a ReenteringTarget: the outer messages reach it, the inner ones std::cerr
+// Logs twice through a GReenteringTarget: the outer messages reach it, the inner ones std::cerr
 void checkReentry(LogType inner) {
-    auto const target = std::make_shared<ReenteringTarget>(inner);
+    auto const target = std::make_shared<GReenteringTarget>(inner);
     GEM_LOGGER.addLogTarget(target);
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         GEM_LOGGER << "outer message" << '\n' << GEM_LOGGING;
         GEM_LOGGER.withSource("src") << "outer with source" << '\n' << GEM_WARNING;
         err = capture.text();
@@ -499,7 +499,7 @@ TEST_CASE(
 namespace {
 
 // A target that records the severity and the source of each message
-class SeverityTarget : public GBaseLogTarget {
+class GSeverityTarget : public GBaseLogTarget {
 public:
     struct Entry {
         LogType severity;
@@ -528,7 +528,7 @@ TEST_CASE(
     "GLogger: GEM_LOGGING and GEM_WARNING pass their severity to the targets",
     "[common][logger]"
 ) {
-    auto const target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<GSeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER << "plain" << '\n' << GEM_LOGGING;
     GEM_LOGGER << "careful" << '\n' << GEM_WARNING;
@@ -550,7 +550,7 @@ TEST_CASE(
 // A string literal names a source with withSource(), a character string a file with toFile(): the
 // literal must not be ambiguous between a std::string and a std::filesystem::path.
 TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][logger]") {
-    auto const target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<GSeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER.withSource("solver") << "from the solver" << '\n' << GEM_LOGGING;
     GEM_LOGGER.resetLogTargets();
@@ -588,16 +588,16 @@ TEST_CASE(
 
 namespace {
 
-class LogsWhenDestroyedTarget : public GBaseLogTarget {
+class GLogsWhenDestroyedTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
-    LogsWhenDestroyedTarget() = default;
-    LogsWhenDestroyedTarget(LogsWhenDestroyedTarget const &) = delete;
-    LogsWhenDestroyedTarget(LogsWhenDestroyedTarget &&) = delete;
-    LogsWhenDestroyedTarget &operator=(LogsWhenDestroyedTarget const &) = delete;
-    LogsWhenDestroyedTarget &operator=(LogsWhenDestroyedTarget &&) = delete;
-    ~LogsWhenDestroyedTarget() override {
+    GLogsWhenDestroyedTarget() = default;
+    GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget const &) = delete;
+    GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget &&) = delete;
+    GLogsWhenDestroyedTarget &operator=(GLogsWhenDestroyedTarget const &) = delete;
+    GLogsWhenDestroyedTarget &operator=(GLogsWhenDestroyedTarget &&) = delete;
+    ~GLogsWhenDestroyedTarget() override {
         GEM_LOGGER << "a target is destroyed" << '\n' << GEM_LOGGING;
     }
     void log(std::string const &) const override { /* nothing */
@@ -612,7 +612,7 @@ TEST_CASE(
     "GLogger::resetLogTargets: a target whose destructor logs does not deadlock",
     "[common][logger][release]"
 ) {
-    GEM_LOGGER.addLogTarget(std::make_shared<LogsWhenDestroyedTarget>());
+    GEM_LOGGER.addLogTarget(std::make_shared<GLogsWhenDestroyedTarget>());
     GEM_LOGGER.resetLogTargets();
     CHECK_FALSE(GEM_LOGGER.hasLogTargets());
 }
@@ -621,7 +621,7 @@ TEST_CASE(
     "GLogger::setDefaultLogTarget: a replaced default whose destructor logs does not deadlock",
     "[common][logger][release]"
 ) {
-    GEM_LOGGER.setDefaultLogTarget(std::make_shared<LogsWhenDestroyedTarget>());
+    GEM_LOGGER.setDefaultLogTarget(std::make_shared<GLogsWhenDestroyedTarget>());
     GEM_LOGGER.setDefaultLogTarget(std::make_shared<GConsoleLogger>());
     CHECK_FALSE(GEM_LOGGER.hasLogTargets());
 }
@@ -633,19 +633,19 @@ namespace {
 
 // A fresh record directory per test case; at its end the targets are reset (which closes the
 // log stream) and every other stream is closed
-class RecordScratch {
+class GRecordScratch {
 public:
-    explicit RecordScratch(std::string const &tag)
+    explicit GRecordScratch(std::string const &tag)
       : dir_(scratchPath(
             tag + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
         )) {
         Record::recorder().setDirectory(dir_);
     }
-    RecordScratch(RecordScratch const &) = delete;
-    RecordScratch(RecordScratch &&) = delete;
-    RecordScratch &operator=(RecordScratch const &) = delete;
-    RecordScratch &operator=(RecordScratch &&) = delete;
-    ~RecordScratch() {
+    GRecordScratch(GRecordScratch const &) = delete;
+    GRecordScratch(GRecordScratch &&) = delete;
+    GRecordScratch &operator=(GRecordScratch const &) = delete;
+    GRecordScratch &operator=(GRecordScratch &&) = delete;
+    ~GRecordScratch() {
         GEM_LOGGER.resetLogTargets();
         Record::recorder().closeAll();
         std::error_code ec;
@@ -694,7 +694,7 @@ TEST_CASE(
     "GRecordLogTarget: severity and source arrive in their columns",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("severity");
+    GRecordScratch const dir("severity");
     Record::recorder().addSink("log", std::make_shared<Record::GJsonLinesSink>());
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "plain message" << '\n' << GEM_LOGGING;
@@ -717,7 +717,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GRecordLogTarget: a multi-line message is one row", "[common][logger][record]") {
-    RecordScratch const dir("multiline");
+    GRecordScratch const dir("multiline");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string const message = "first line\nsecond line, with a comma\n\"quoted\"\n";
     GEM_LOGGER << message << GEM_LOGGING;
@@ -733,7 +733,7 @@ TEST_CASE(
     "GRecordLogTarget: messages from several threads stay whole",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("threads");
+    GRecordScratch const dir("threads");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     constexpr std::size_t N_THREADS = 8;
     constexpr std::size_t N_MESSAGES = 50;
@@ -774,13 +774,13 @@ TEST_CASE(
     "GRecordLogTarget: the backup warning of its own stream goes to std::cerr",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("backup");
+    GRecordScratch const dir("backup");
     std::filesystem::create_directories(dir / "");
     std::ofstream(dir / "log.csv") << "an earlier file\n";
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         GEM_LOGGER << "the first message" << '\n'
                    << GEM_LOGGING; // the sink backs up log.csv and warns
         err = capture.text();
@@ -797,13 +797,13 @@ TEST_CASE(
     "GRecordLogTarget: a message after closeAll() goes to std::cerr",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("closed");
+    GRecordScratch const dir("closed");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "before the close" << '\n' << GEM_LOGGING;
     Record::recorder().closeAll();
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         CHECK_NOTHROW(GEM_LOGGER << "after the close" << '\n' << GEM_LOGGING);
         err = capture.text();
     }
@@ -819,7 +819,7 @@ TEST_CASE(
     "GRecordLogTarget with a GTextSink: one message per line with time and severity in front",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("text");
+    GRecordScratch const dir("text");
     GEM_LOGGER.addLogTarget(
         std::make_shared<GRecordLogTarget>(
             "plain",

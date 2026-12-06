@@ -70,7 +70,7 @@ class GCommonInterfaceT
   // The problem here is that GCommonInterfaceT<g_class_type> is usually the base class of g_class_type and thus an incomplete
   // type at the time type traits are applied. Hence we use another (trivial) base class that simplifies
   // detection.
-  : private gemfony_common_interface_indicator
+  : private CommonInterfaceTag
   // The configuration facet: addConfigurationOptions(), writeConfigFile(), readConfigFile() and the
   // hook addConfigurationOptions_()
   , public GConfigurableI {
@@ -209,8 +209,8 @@ public:
         // Check that the file exists
         if(not std::filesystem::exists(p)) {
             throw GException(
-                g_error_streamer() << "Requested input file " << p.string() << '\n'
-                                   << "does not exist." << '\n'
+                GErrorStreamer() << "Requested input file " << p.string() << '\n'
+                                 << "does not exist." << '\n'
             );
         }
 
@@ -218,7 +218,7 @@ public:
 
         if(not ifstr) {
             throw GException(
-                g_error_streamer() << "Problem connecting to file " << p.string() << '\n'
+                GErrorStreamer() << "Problem connecting to file " << p.string() << '\n'
             );
         }
 
@@ -390,8 +390,7 @@ protected:
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void compare_base_t<GCommonInterfaceT<g_class_type>>(
+    friend void compareBase<GCommonInterfaceT<g_class_type>>(
         GCommonInterfaceT<g_class_type> const &,
         GCommonInterfaceT<g_class_type> const &,
         GToken &
@@ -444,7 +443,7 @@ protected:
         // do not have any local data and this is the base class. Hence
         // we throw an expectation violation for the expectation INEQUALITY.
         if(Expectation::INEQUALITY == e) {
-            throw g_expectation_violation(
+            throw GExpectationViolation(
                 "In GCommonInterfaceT<g_class_type>: instance is empty and a base class, hence the "
                 "expectation of inequality is always violated."
             );

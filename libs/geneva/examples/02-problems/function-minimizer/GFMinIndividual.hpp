@@ -99,7 +99,7 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("target_function_", self.target_function_));
+        return std::make_tuple(Gem::Common::makeMember("target_function_", self.target_function_));
     }
 
     /////////////////////////////////////////////////////////////////////////////

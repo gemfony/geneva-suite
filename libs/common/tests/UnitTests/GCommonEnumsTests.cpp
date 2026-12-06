@@ -227,8 +227,8 @@ TEST_CASE(
     "[common][enums][names][streaming]"
 ) {
     using UserProblem::Shape;
-    static_assert(named_enum<Shape>);
-    static_assert(not named_enum<std::uint8_t>);
+    static_assert(NamedEnum<Shape>);
+    static_assert(not NamedEnum<std::uint8_t>);
     checkEnumNames<Shape>({{Shape::SQUARE, "SQUARE"}, {Shape::CIRCLE, "CIRCLE"}});
     CHECK(enumNameList<Shape>() == "SQUARE or CIRCLE");
     CHECK(numericEnumValueList<Shape>() == "2 or 5");

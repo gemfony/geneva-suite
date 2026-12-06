@@ -88,8 +88,8 @@ inline std::ostream &operator<<(std::ostream &stream, const ACOSolution &sol) {
  */
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, ACOSolution &sol) {
-    Gem::Common::archive_named(ar, "parms", sol.parms);
-    Gem::Common::archive_named(ar, "fitness", sol.fitness);
+    Gem::Common::archiveNamed(ar, "parms", sol.parms);
+    Gem::Common::archiveNamed(ar, "fitness", sol.fitness);
 }
 
 /******************************************************************************/
@@ -312,7 +312,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  * <ul>
  *   <li>the solution archive is conceptually the EA's ranked parent set;
  *       ranking uses the same min-only transformed fitness helper
- *       (Gem::Geneva::minOnly_transformed_fitness) and isStrictlyBetter()/settings().max_mode
+ *       (Gem::Geneva::minOnlyTransformedFitness) and isStrictlyBetter()/settings().max_mode
  *       so that maximisation problems are handled transparently;</li>
  *   <li>the per-dimension Gaussian kernel sampling is an ES-style mutation; it
  *       reuses the algorithm's inherited random-number generator
@@ -361,8 +361,8 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("archive_", self.archive_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("archive_", self.archive_)
         );
     }
 

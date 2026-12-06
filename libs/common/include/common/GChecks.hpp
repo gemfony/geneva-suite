@@ -57,7 +57,7 @@
  * is for checks whose cost would count in a release build: a loop over all elements, a dynamic_cast
  * or a comparison on a path run for every random number or every parameter read.
  *
- * A failed check throws GException, built through g_error_streamer, so its message starts with
+ * A failed check throws GException, built through GErrorStreamer, so its message starts with
  * the time and the place of the check (file, line, function) and goes on with the message parts.
  */
 
@@ -131,7 +131,7 @@ namespace Detail {
 template <typename... part_type>
 [[noreturn, gnu::cold]] void
 failCheck(std::source_location const &place, part_type const &...message_parts) {
-    g_error_streamer message(place);
+    GErrorStreamer message(place);
     (message << ... << message_parts) << '\n';
     throw GException(message);
 }
@@ -143,7 +143,7 @@ failCheck(std::source_location const &place, part_type const &...message_parts) 
  *
  * The message parts are streamed into the message one after the other, and only when the check
  * fails, so a check that holds costs one comparison; a line break ends the message. The time and
- * the place of the check are put in front of it (g_error_streamer).
+ * the place of the check are put in front of it (GErrorStreamer).
  *
  * @tparam part_type The types of the message parts (anything that can be streamed)
  * @param condition The checked condition (a bool; the place of the call is recorded with it)

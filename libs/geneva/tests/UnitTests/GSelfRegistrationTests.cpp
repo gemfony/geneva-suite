@@ -62,7 +62,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 
 namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -130,7 +130,7 @@ namespace {
 
 using Gem::Tests::SelfRegistration::GSelfRegisteredProblem;
 using Gem::Tests::SelfRegistration::GUnregisteredProblem;
-using registry = Gem::Weft::GPolymorphicRegistry<GGenome>;
+using registry = Gem::Weft::GPolymorphicRegistryT<GGenome>;
 
 /** @brief The parameters of every individual of an algorithm, sorted @param alg The algorithm @return They */
 std::vector<std::vector<double>> sortedParameters(OA::GEvolutionaryAlgorithm const &alg) {
@@ -212,8 +212,8 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
     };
     Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
-        Courtier::container_from_string(
-            Courtier::container_to_string(work, SerializationMode::BINARY),
+        Courtier::containerFromString(
+            Courtier::containerToString(work, SerializationMode::BINARY),
             received,
             SerializationMode::BINARY
         )
@@ -254,8 +254,8 @@ TEST_CASE(
 
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = SerializationMode::BINARY,
-        .nThreads = 2,
+        .serialization_mode = SerializationMode::BINARY,
+        .n_threads = 2,
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();

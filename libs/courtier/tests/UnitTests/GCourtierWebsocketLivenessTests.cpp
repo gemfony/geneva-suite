@@ -106,16 +106,16 @@ constexpr auto SLOW_CODEC = std::chrono::seconds(3);
  * an item is unprocessed on its way out and processed on its way back.
  */
 class GSlowCodecItem final : public Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool> {
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool>>(
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool>>(
             ar,
             "GProcessingContainerT_GSlowCodecItem",
             *this
         );
-        Gem::Common::archive_named(ar, "id_", id_);
+        Gem::Common::archiveNamed(ar, "id_", id_);
         const bool back = this->is_processed();
         CodecRun run = CodecRun::NONE;
         if constexpr(Gem::Common::archive_is_saving_v<archive_type>) {
@@ -217,9 +217,9 @@ template <typename item_type>
 std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_threads) {
     auto consumer =
         std::make_shared<GWebsocketConsumerT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
-            .serializationMode = BIN,
-            .nThreads = n_threads,
-            .pingInterval = {PING_INTERVAL_S},
+            .serialization_mode = BIN,
+            .n_threads = n_threads,
+            .ping_interval = {PING_INTERVAL_S},
         });
     consumer->startServer();
     return consumer;
@@ -231,20 +231,20 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
  * after that thread, so that it goes first.
  */
 template <typename client_type>
-class ClosesAtEnd {
+class GClosesAtEndT {
 public:
     /** @brief @param client The client */
-    explicit ClosesAtEnd(std::shared_ptr<client_type> client)
+    explicit GClosesAtEndT(std::shared_ptr<client_type> client)
       : client_(std::move(client)) { /* nothing */
     }
     /** @brief Asks the client to close */
-    ~ClosesAtEnd() {
+    ~GClosesAtEndT() {
         client_->flagCloseRequested();
     }
-    ClosesAtEnd(const ClosesAtEnd &) = delete;
-    ClosesAtEnd(ClosesAtEnd &&) = delete;
-    ClosesAtEnd &operator=(const ClosesAtEnd &) = delete;
-    ClosesAtEnd &operator=(ClosesAtEnd &&) = delete;
+    GClosesAtEndT(const GClosesAtEndT &) = delete;
+    GClosesAtEndT(GClosesAtEndT &&) = delete;
+    GClosesAtEndT &operator=(const GClosesAtEndT &) = delete;
+    GClosesAtEndT &operator=(GClosesAtEndT &&) = delete;
 
 private:
     std::shared_ptr<client_type> client_; ///< The client
@@ -256,8 +256,8 @@ std::shared_ptr<GWebsocketClientT<item_type>> matchingClient(unsigned short port
     return std::make_shared<GWebsocketClientT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
         .ip = "127.0.0.1",
         .port = port,
-        .serializationMode = BIN,
-        .pingInterval = {PING_INTERVAL_S},
+        .serialization_mode = BIN,
+        .ping_interval = {PING_INTERVAL_S},
     });
 }
 
@@ -349,9 +349,9 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
-            .pingInterval = {PING_INTERVAL_S},
-            .clientFirstContactLimit = {3s},
+            .serialization_mode = BIN,
+            .ping_interval = {PING_INTERVAL_S},
+            .client_first_contact_limit = {3s},
         }
     );
     std::atomic<bool> returned{false};
@@ -461,11 +461,7 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
     boost::beast::flat_buffer buffer;
     peer.ws.read(buffer);
     GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
-    Gem::Courtier::container_from_string(
-        boost::beast::buffers_to_string(buffer.data()),
-        frame,
-        BIN
-    );
+    Gem::Courtier::containerFromString(boost::beast::buffers_to_string(buffer.data()), frame, BIN);
     return frame;
 }
 
@@ -511,7 +507,7 @@ TEST_CASE(
     REQUIRE(readFrame(peer).kind() == GFrameKind::HELLO);
     peer.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -521,7 +517,7 @@ TEST_CASE(
     REQUIRE(work.kind() == GFrameKind::WORK);
     Gem::Courtier::processWorkFrame(work, "hand-driven client");
     Gem::Courtier::makeReturnFrame(work);
-    const std::string result = Gem::Courtier::container_to_string(work, BIN);
+    const std::string result = Gem::Courtier::containerToString(work, BIN);
     peer.ws.write(boost::asio::buffer(result.substr(0, result.size() - 8))); // the payload is cut
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -552,7 +548,7 @@ TEST_CASE(
     REQUIRE(readFrame(peer).kind() == GFrameKind::HELLO);
     peer.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -596,7 +592,7 @@ TEST_CASE(
         boost::beast::flat_buffer buffer;
         peer.ws.read(buffer);
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
-        Gem::Courtier::container_from_string(
+        Gem::Courtier::containerFromString(
             boost::beast::buffers_to_string(buffer.data()),
             frame,
             BIN
@@ -605,7 +601,7 @@ TEST_CASE(
     };
 
     REQUIRE(next_frame().kind() == GFrameKind::HELLO); // the first message of the connection
-    const std::string pull = Gem::Courtier::container_to_string(
+    const std::string pull = Gem::Courtier::containerToString(
         GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
         BIN
     );
@@ -619,7 +615,7 @@ TEST_CASE(
     Gem::Courtier::GProcessingOutcome outcome;
     outcome.submission_uuid = {Gem::Courtier::Detail::lineageSalt() ^ 1U, 1};
     foreign.setOutcome(outcome);
-    peer.ws.write(boost::asio::buffer(Gem::Courtier::container_to_string(foreign, BIN)));
+    peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(foreign, BIN)));
     REQUIRE(eventually([&] { return consumer->foreignReturnCount() == 1; }));
     REQUIRE(consumer->parkedCount() == 1);
 
@@ -655,7 +651,7 @@ TEST_CASE(
     for(auto &frame : work) {
         Gem::Courtier::processWorkFrame(frame, "hand-driven client");
         Gem::Courtier::makeReturnFrame(frame);
-        peer.ws.write(boost::asio::buffer(Gem::Courtier::container_to_string(frame, BIN)));
+        peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(frame, BIN)));
     }
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -681,7 +677,7 @@ TEST_CASE(
     HandDrivenPeer dead(consumer->port());
     dead.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -932,7 +928,7 @@ TEST_CASE(
     Gem::Courtier::Tests::GTcpRelay relay(consumer->port());
     const auto client = matchingClient<GFaultyContainer>(relay.port());
     const std::jthread client_thread([client] { client->run(); });
-    const ClosesAtEnd close_at_end(client); // also when a REQUIRE below fails
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
     REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; })); // it has asked
 
     relay.freeze(); // half-open at both ends: nothing passes, nothing is closed

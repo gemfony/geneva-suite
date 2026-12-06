@@ -69,7 +69,7 @@ namespace Gem::Weft {
 /**
  * @file GArchive.hpp
  * @brief The structural core of the @c GArchive serialization family: the
- * @c nvp / @c base_object wrappers, the container/scalar type traits, and the
+ * @c nvp / @c baseObject wrappers, the container/scalar type traits, and the
  * two CRTP dispatch bases (@ref Gem::Weft::GOArchiveT saving, @ref Gem::Weft::GIArchiveT loading)
  * that walk an object's members and hand primitives to a concrete codec.
  *
@@ -86,8 +86,8 @@ namespace Gem::Weft {
  *
  * @par The two spellings of a member
  * A @c serialize body reaches an archive through two spellings:
- * @c "ar & make_nvp(name, ref)" and @c "ar & make_nvp(name, base_object<Base>(derived))"
- * (@ref Gem::Weft::make_nvp, @ref Gem::Weft::base_object), the shapes Boost.Serialization
+ * @c "ar & makeNvp(name, ref)" and @c "ar & makeNvp(name, baseObject<Base>(derived))"
+ * (@ref Gem::Weft::makeNvp, @ref Gem::Weft::baseObject), the shapes Boost.Serialization
  * uses as well.
  *
  * @par Trees, not graphs
@@ -96,7 +96,7 @@ namespace Gem::Weft {
  * carries @b no object-identity / de-duplication machinery. Polymorphic-pointer
  * dispatch is @b not part of this value-codec layer: a pointer into a hierarchy is
  * handed to @c gem_serialize_pointer, found by ADL, which @c GArchivePolymorphic.hpp
- * provides on top of @c GPolymorphicRegistry.
+ * provides on top of @c GPolymorphicRegistryT.
  */
 /******************************************************************************/
 
@@ -106,67 +106,61 @@ namespace Gem::Weft {
  * @tparam T The (possibly const) referent type.
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct nvp {
+struct Nvp {
     const char *name;
     T &value;
 };
 
-/** @brief Builds an @ref nvp. @param name The member name. @param value The member reference. */
+/** @brief Builds an @ref Nvp. @param name The member name. @param value The member reference. */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-nvp<T> make_nvp(const char *name, T &value) {
-    return nvp<T>{name, value};
+Nvp<T> makeNvp(const char *name, T &value) {
+    return Nvp<T>{name, value};
 }
 
 /**
  * @brief Wraps a derived object so that only its @p base_type slice is serialized in
- * place (the archive analogue of @c boost::serialization::base_object).
+ * place (the archive analogue of @c boost::serialization::baseObject).
  * @tparam base_type The base slice to serialize.
  * @tparam derived_type The concrete object providing that slice.
  */
 template <typename base_type, typename derived_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct base_object_t {
+struct BaseObject {
     derived_type &ref;
 };
 
-/** @brief Builds a @ref base_object_t. @param derived The derived object whose base_type slice to serialize. */
+/** @brief Builds a @ref BaseObject. @param derived The derived object whose base_type slice to serialize. */
 template <typename base_type, typename derived_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-base_object_t<base_type, derived_type> base_object(derived_type &derived) {
+BaseObject<base_type, derived_type> baseObject(derived_type &derived) {
     static_assert(
         std::is_base_of_v<base_type, derived_type>,
-        "base_object<base_type>(d): base_type must be a base of decltype(d)"
+        "baseObject<base_type>(d): base_type must be a base of decltype(d)"
     );
-    return base_object_t<base_type, derived_type>{derived};
+    return BaseObject<base_type, derived_type>{derived};
 }
 
 /**
- * @brief Like @ref base_object_t but serializes the @p base_type slice as a @b named,
+ * @brief Like @ref BaseObject but serializes the @p base_type slice as a @b named,
  * @b nested member (a sub-object under @c name) rather than inline. This mirrors
- * Boost's @c make_nvp(name, base_object<base_type>(d)) nesting -- used for a
+ * Boost's @c makeNvp(name, baseObject<base_type>(d)) nesting -- used for a
  * hierarchy's parent slice -- so base and derived members cannot collide on a
  * shared name in the self-describing (JSON) codec.
  * @tparam base_type The base slice to serialize.
  * @tparam derived_type The concrete object providing that slice.
  */
 template <typename base_type, typename derived_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct named_base_object_t {
+struct NamedBaseObject {
     const char *name;
     derived_type &ref;
 };
 
-/** @brief Builds a @ref named_base_object_t. @param name The member name for the nested base slice. @param derived The derived object. */
+/** @brief Builds a @ref NamedBaseObject. @param name The member name for the nested base slice. @param derived The derived object. */
 template <typename base_type, typename derived_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-named_base_object_t<base_type, derived_type> named_base(const char *name, derived_type &derived) {
+NamedBaseObject<base_type, derived_type> namedBase(const char *name, derived_type &derived) {
     static_assert(
         std::is_base_of_v<base_type, derived_type>,
-        "named_base<base_type>(name, d): base_type must be a base of decltype(d)"
+        "namedBase<base_type>(name, d): base_type must be a base of decltype(d)"
     );
-    return named_base_object_t<base_type, derived_type>{name, derived};
+    return NamedBaseObject<base_type, derived_type>{name, derived};
 }
 
 /**
@@ -174,52 +168,47 @@ named_base_object_t<base_type, derived_type> named_base(const char *name, derive
  * code can branch on "is this a GArchive?" (vs any other archive type) at compile time
  * via @ref is_gem_archive_v.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct gem_archive_tag {};
+struct ArchiveTag {};
 
-/** @brief Whether @p archive_type is a @c GArchive codec (derives from @ref gem_archive_tag). */
+/** @brief Whether @p archive_type is a @c GArchive codec (derives from @ref ArchiveTag). */
 template <typename archive_type>
 inline constexpr bool is_gem_archive_v =
-    std::is_base_of_v<gem_archive_tag, std::remove_cvref_t<archive_type>>;
+    std::is_base_of_v<ArchiveTag, std::remove_cvref_t<archive_type>>;
 
 /******************************************************************************/
 /**
  * @brief A caller-managed raw range of @p count contiguous @c T elements (the
- * @c GArchive analogue of @c boost::serialization::make_array). The count is
+ * @c GArchive analogue of @c boost::serialization::makeArray). The count is
  * @b not stored -- the caller serializes/recovers it separately and the buffer
  * is pre-sized on load -- so the same value count must be supplied both ways.
  * @tparam T The element type (possibly const on save).
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct array_wrapper_t {
+struct ArrayWrapper {
     T *data;
     std::size_t count;
 };
 
-/** @brief Builds an @ref array_wrapper_t. @param data Pointer to the first element. @param count The element count. */
+/** @brief Builds an @ref ArrayWrapper. @param data Pointer to the first element. @param count The element count. */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-array_wrapper_t<T> make_array(T *data, std::size_t count) {
-    return array_wrapper_t<T>{data, count};
+ArrayWrapper<T> makeArray(T *data, std::size_t count) {
+    return ArrayWrapper<T>{data, count};
 }
 
 /**
  * @brief A caller-managed raw block of @p bytes opaque bytes (the @c GArchive
- * analogue of @c boost::serialization::make_binary_object). Like @ref make_array
+ * analogue of @c boost::serialization::make_binary_object). Like @ref makeArray
  * the length is caller-managed; the block is stored verbatim (binary) or as a
  * hex string (JSON).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct binary_wrapper_t {
+struct BinaryWrapper {
     void *data;
     std::size_t bytes;
 };
 
-/** @brief Builds a @ref binary_wrapper_t. @param data The block address. @param bytes The block length. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline binary_wrapper_t make_binary(void *data, std::size_t bytes) {
-    return binary_wrapper_t{.data = data, .bytes = bytes};
+/** @brief Builds a @ref BinaryWrapper. @param data The block address. @param bytes The block length. */
+inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
+    return BinaryWrapper{.data = data, .bytes = bytes};
 }
 
 /******************************************************************************/
@@ -238,14 +227,14 @@ inline binary_wrapper_t make_binary(void *data, std::size_t bytes) {
  *    - @c std::set / @c std::multiset, @c std::unordered_set / @c std::unordered_multiset
  *    - @c std::map / @c std::multimap, @c std::unordered_map / @c std::unordered_multimap
  *    - @c std::unique_ptr / @c std::shared_ptr (polymorphic; see GArchivePolymorphic.hpp)
- *    - @c make_array / @c make_binary (caller-managed raw ranges; the two above)
+ *    - @c makeArray / @c makeBinary (caller-managed raw ranges; the two above)
  *
  *  Deliberately NOT pre-built (add on demand -- each is a trait + a process()
  *  arm of a few lines -- rather than ship untested code no consumer exercises):
  *    - @c std::wstring / @c std::u16string / @c std::u32string -- no serialized
  *      consumer; needs a fixed code-unit wire encoding first.
  *    - @c std::valarray -- semantically a @c std::vector; use that.
- *    - C-style arrays @c T[N] -- use @c std::array or @ref make_array.
+ *    - C-style arrays @c T[N] -- use @c std::array or @ref makeArray.
  *
  *  Intentionally unsupported (incompatible with the design, not an omission):
  *    - @c std::weak_ptr and Boost's shared-pointer @e tracking -- these express a
@@ -260,8 +249,7 @@ inline binary_wrapper_t make_binary(void *data, std::size_t bytes) {
  * A serializable class grants access with
  * @c "friend struct Gem::Weft::access;".
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct access {
+struct GAccess {
     /** @brief Invokes @c obj.serialize(ar, 0). @param ar The archive. @param obj The object to (de)serialize. */
     template <typename archive_type, typename T>
     static void serialize(archive_type &ar, T &obj) {
@@ -323,7 +311,7 @@ std::unique_ptr<typename T::gemfony_common_root_t> gem_registry_construct_reflec
  * @brief Whether @ref gem_registry_construct_reflective can default-construct @p T. False here,
  * in the codec base, which knows no access shim; the reflection layer, which defines the seam,
  * specializes it to whether its shim reaches @p T's default constructor (which may be private).
- * @c register_archivable asks it so that a class without any default constructor is refused at
+ * @c registerArchivable asks it so that a class without any default constructor is refused at
  * compile time with a message of its own, instead of at link time or with the compiler's own
  * "no matching constructor".
  * @tparam T The concrete type registered for archives
@@ -469,7 +457,7 @@ concept HasCommonRoot = requires { typename pointee_type::gemfony_common_root_t;
 // The class dispatch below prefers the member form and otherwise takes the free
 // form; a type offering neither trips the static_assert.
 template <typename archive_type, typename T>
-concept HasMemberSerialize = decltype(access::has_member_probe<archive_type, T>(0))::value;
+concept HasMemberSerialize = decltype(GAccess::has_member_probe<archive_type, T>(0))::value;
 
 template <typename archive_type, typename T>
 concept HasFreeSerialize = requires(archive_type &ar, T &t) { gem_archive_serialize(ar, t); };
@@ -497,7 +485,7 @@ inline constexpr bool is_set_like_v<std::unordered_multiset<T, R...>> = true;
 /**
  * @brief CRTP dispatch base for a @b saving (output) archive.
  *
- * Implements @c operator& for @ref nvp, @ref base_object_t, and arbitrary
+ * Implements @c operator& for @ref Nvp, @ref BaseObject, and arbitrary
  * values, decomposing each value into calls on the concrete codec @p derived_type.
  * @p derived_type must provide the saving hooks:
  *   - @c put_bool(bool) / @c put_scalar(Integral) / @c put_fp(FloatingPoint)
@@ -508,38 +496,38 @@ inline constexpr bool is_set_like_v<std::unordered_multiset<T, R...>> = true;
  * @tparam derived_type The concrete saving codec (CRTP).
  */
 template <typename derived_type>
-class GOArchiveT : public gem_archive_tag {
+class GOArchiveT : public ArchiveTag {
 public:
     static constexpr bool is_saving = true;
     static constexpr bool is_loading = false;
 
     /** @brief Serializes a named member. @param n The name/value pair. */
     template <typename T>
-    derived_type &operator&(const nvp<T> &n) {
+    derived_type &operator&(const Nvp<T> &n) {
         d().member(n.name);
         return process(n.value);
     }
 
     /** @brief Serializes only the @p base_type slice of a derived object, inline. @param b The base-object wrapper. */
     template <typename base_type, typename der_type>
-    derived_type &operator&(const base_object_t<base_type, der_type> &b) {
-        access::serialize(d(), base_slice<base_type>(b.ref));
+    derived_type &operator&(const BaseObject<base_type, der_type> &b) {
+        GAccess::serialize(d(), base_slice<base_type>(b.ref));
         return d();
     }
 
     /** @brief Serializes the @p base_type slice as a named, nested sub-object. @param b The named base-object wrapper. */
     template <typename base_type, typename der_type>
-    derived_type &operator&(const named_base_object_t<base_type, der_type> &b) {
+    derived_type &operator&(const NamedBaseObject<base_type, der_type> &b) {
         d().member(b.name);
         d().begin_object();
-        access::serialize(d(), base_slice<base_type>(b.ref));
+        GAccess::serialize(d(), base_slice<base_type>(b.ref));
         d().end_object();
         return d();
     }
 
     /** @brief Serializes a caller-managed raw element range (no stored count). @param a The array wrapper. */
     template <typename T>
-    derived_type &operator&(const array_wrapper_t<T> &a) {
+    derived_type &operator&(const ArrayWrapper<T> &a) {
         d().begin_raw(a.count);
         for(std::size_t i = 0; i < a.count; ++i) {
             d().begin_elem();
@@ -551,7 +539,7 @@ public:
     }
 
     /** @brief Serializes a caller-managed raw byte block. @param b The binary wrapper. */
-    derived_type &operator&(const binary_wrapper_t &b) {
+    derived_type &operator&(const BinaryWrapper &b) {
         d().put_bytes(b.data, b.bytes);
         return d();
     }
@@ -773,7 +761,7 @@ private:
             );
             d().begin_object();
             if constexpr(Detail::HasMemberSerialize<derived_type, U>) {
-                access::serialize(d(), v);
+                GAccess::serialize(d(), v);
             }
             else {
                 gem_archive_serialize(
@@ -800,38 +788,38 @@ private:
  * @tparam derived_type The concrete loading codec (CRTP).
  */
 template <typename derived_type>
-class GIArchiveT : public gem_archive_tag {
+class GIArchiveT : public ArchiveTag {
 public:
     static constexpr bool is_saving = false;
     static constexpr bool is_loading = true;
 
     /** @brief Loads a named member. @param n The name/value pair to fill. */
     template <typename T>
-    derived_type &operator&(const nvp<T> &n) {
+    derived_type &operator&(const Nvp<T> &n) {
         d().member(n.name);
         return process(n.value);
     }
 
     /** @brief Loads only the @p base_type slice of a derived object, inline. @param b The base-object wrapper. */
     template <typename base_type, typename der_type>
-    derived_type &operator&(const base_object_t<base_type, der_type> &b) {
-        access::serialize(d(), static_cast<base_type &>(b.ref));
+    derived_type &operator&(const BaseObject<base_type, der_type> &b) {
+        GAccess::serialize(d(), static_cast<base_type &>(b.ref));
         return d();
     }
 
     /** @brief Loads the @p base_type slice from a named, nested sub-object. @param b The named base-object wrapper. */
     template <typename base_type, typename der_type>
-    derived_type &operator&(const named_base_object_t<base_type, der_type> &b) {
+    derived_type &operator&(const NamedBaseObject<base_type, der_type> &b) {
         d().member(b.name);
         d().enter_object();
-        access::serialize(d(), static_cast<base_type &>(b.ref));
+        GAccess::serialize(d(), static_cast<base_type &>(b.ref));
         d().leave_object();
         return d();
     }
 
     /** @brief Loads a caller-managed raw element range into a pre-sized buffer. @param a The array wrapper. */
     template <typename T>
-    derived_type &operator&(const array_wrapper_t<T> &a) {
+    derived_type &operator&(const ArrayWrapper<T> &a) {
         d().begin_raw();
         for(std::size_t i = 0; i < a.count; ++i) {
             d().begin_elem();
@@ -843,7 +831,7 @@ public:
     }
 
     /** @brief Loads a caller-managed raw byte block into a pre-sized buffer. @param b The binary wrapper. */
-    derived_type &operator&(const binary_wrapper_t &b) {
+    derived_type &operator&(const BinaryWrapper &b) {
         d().get_bytes(b.data, b.bytes);
         return d();
     }
@@ -878,8 +866,8 @@ private:
             return;
         }
         if(found != expected) {
-            throw weft_exception(
-                weft_error_streamer()
+            throw GWeftException(
+                GWeftErrorStreamer()
                 << "In GIArchiveT: the archive holds a sequence of " << found
                 << " element(s) where a tuple or array of " << expected
                 << " is loaded. Malformed archive, or an archive of another type." << '\n'
@@ -957,18 +945,18 @@ private:
             // The characters come from the archive. std::bitset would fill or drop bits for a string
             // of another length and throw its own exception for a character that is no bit.
             if(bits.size() != v.size()) {
-                throw weft_exception(
-                    weft_error_streamer()
+                throw GWeftException(
+                    GWeftErrorStreamer()
                     << "In GIArchiveT: the archive holds a bitset of " << bits.size()
                     << " characters where a bitset of " << v.size()
                     << " bits is loaded. Malformed archive." << '\n'
                 );
             }
             if(const auto at = bits.find_first_not_of("01"); at != std::string::npos) {
-                throw weft_exception(
-                    weft_error_streamer() << "In GIArchiveT: the character '" << bits[at]
-                                          << "' of a bitset in the archive is no bit. "
-                                          << "Malformed archive." << '\n'
+                throw GWeftException(
+                    GWeftErrorStreamer() << "In GIArchiveT: the character '" << bits[at]
+                                         << "' of a bitset in the archive is no bit. "
+                                         << "Malformed archive." << '\n'
                 );
             }
             v = U{bits};
@@ -987,8 +975,8 @@ private:
             // The index comes from the stream. One past the last alternative would match none
             // below and leave the variant unchanged with its value unread.
             if(idx >= std::variant_size_v<U>) {
-                throw weft_exception(
-                    weft_error_streamer()
+                throw GWeftException(
+                    GWeftErrorStreamer()
                     << "In GIArchiveT: variant index " << idx
                     << " is out of range (the variant has "
                     << std::variant_size_v<U> << " alternatives). Malformed archive." << '\n'
@@ -1109,7 +1097,7 @@ private:
                         v.reset(new Pointee());
                     }
                     else {
-                        v.reset(access::construct_raw<Pointee>());
+                        v.reset(GAccess::construct_raw<Pointee>());
                     }
                     d().member("value");
                     process(*v);
@@ -1131,7 +1119,7 @@ private:
             );
             d().enter_object();
             if constexpr(Detail::HasMemberSerialize<derived_type, U>) {
-                access::serialize(d(), v);
+                GAccess::serialize(d(), v);
             }
             else {
                 gem_archive_serialize(
@@ -1153,4 +1141,4 @@ private:
  * @brief Serializes a named member, deducing the name from the identifier.
  * The @c GArchive analogue of @c "ar & BOOST_SERIALIZATION_NVP(x)".
  */
-#define GEM_NVP(member) ::Gem::Weft::make_nvp(#member, member)
+#define GEM_NVP(member) ::Gem::Weft::makeNvp(#member, member)

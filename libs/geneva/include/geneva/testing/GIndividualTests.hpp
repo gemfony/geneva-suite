@@ -98,7 +98,7 @@
 #include "common/testing/GStandardTests.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 
 namespace Gem::Geneva::Testing {
 
@@ -172,7 +172,7 @@ void testRegisteredForArchives() {
                      << " is not registered for checkpoints and the network. Derive it from "
                         "Genome::GGenomeT with a class_name of its own."
     );
-    CHECK(Gem::Weft::GPolymorphicRegistry<Genome::GGenome>::registered(typeid(T)));
+    CHECK(Gem::Weft::GPolymorphicRegistryT<Genome::GGenome>::registered(typeid(T)));
 }
 
 /******************************************************************************/

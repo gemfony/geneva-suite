@@ -195,7 +195,7 @@ void GNelderMead::proposeTrials() {
             evaluated = not ind->is_due_for_processing();
             if(evaluated) {
                 vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
-                vfit[v] = minOnly_transformed_fitness((*ind));
+                vfit[v] = minOnlyTransformedFitness((*ind));
             }
         }
         if(not evaluated) {
@@ -273,7 +273,7 @@ void GNelderMead::applyNelderMeadDecision() {
 
         std::vector<double> vfit(n_vert);
         for(std::size_t v = 0; v < n_vert; v++) {
-            vfit[v] = minOnly_transformed_fitness((*population().at(vertexPos(s, v))));
+            vfit[v] = minOnlyTransformedFitness((*population().at(vertexPos(s, v))));
         }
 
         const auto [b, w, sw] = rankVertices(s, vfit);
@@ -282,12 +282,11 @@ void GNelderMead::applyNelderMeadDecision() {
         const double f_worst = vfit[w];
         const double f_second = vfit[sw];
 
-        const double f_r = minOnly_transformed_fitness((*population().at(trialPos(s, NM_REFLECT))));
-        const double f_e = minOnly_transformed_fitness((*population().at(trialPos(s, NM_EXPAND))));
-        const double f_c =
-            minOnly_transformed_fitness((*population().at(trialPos(s, NM_CONTRACT))));
+        const double f_r = minOnlyTransformedFitness((*population().at(trialPos(s, NM_REFLECT))));
+        const double f_e = minOnlyTransformedFitness((*population().at(trialPos(s, NM_EXPAND))));
+        const double f_c = minOnlyTransformedFitness((*population().at(trialPos(s, NM_CONTRACT))));
         const double f_oc =
-            minOnly_transformed_fitness((*population().at(trialPos(s, NM_OUTSIDE_CONTRACT))));
+            minOnlyTransformedFitness((*population().at(trialPos(s, NM_OUTSIDE_CONTRACT))));
 
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
             population().at(vertexPos(s, w))->load(population().at(trialPos(s, trial_slot)));
@@ -567,7 +566,7 @@ bool GNelderMead::restartSimplices() {
         for(std::size_t v = 0; v < n_vert; v++) {
             auto &ind = population().at(vertexPos(s, v));
             vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
-            vfit[v] = minOnly_transformed_fitness((*ind));
+            vfit[v] = minOnlyTransformedFitness((*ind));
         }
         const std::size_t b = rankVertices(s, vfit).best;
 

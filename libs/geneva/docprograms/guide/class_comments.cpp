@@ -85,7 +85,7 @@ public:
     //! [class-comment-extra-state]
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     template <typename self_type> auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("my_extra_", self.my_extra_));
+        return std::make_tuple(Gem::Common::makeMember("my_extra_", self.my_extra_));
     }
     //! [class-comment-extra-state]
     // clang-format on

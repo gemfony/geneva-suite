@@ -53,12 +53,12 @@ namespace Gem::Common {
  * never open-coded on the happy path alone):
  *
  * @code
- * const Gem::Common::GScopeExit close_records([] { recorder().closeAll(); });
+ * const Gem::Common::GScopeExitT close_records([] { recorder().closeAll(); });
  * @endcode
  *
  * The callable runs in the destructor, so an exception it throws cannot leave: it is logged as a
  * warning (with describeException()) and the scope is left as it would have been. A clean-up that
- * must report its failure to the caller does so before the scope ends, not in a GScopeExit.
+ * must report its failure to the caller does so before the scope ends, not in a GScopeExitT.
  *
  * Move-only: a move hands the duty to run the callable to the new object, and the moved-from one
  * runs nothing.
@@ -70,13 +70,13 @@ namespace Gem::Common {
  */
 template <typename callable_type>
     requires std::invocable<callable_type &>
-class GScopeExit {
+class GScopeExitT {
 public:
     /**
      * @brief Holds @p callable to run it when this object ends
      * @param callable What to run
      */
-    explicit GScopeExit(
+    explicit GScopeExitT(
         callable_type callable
     ) noexcept(std::is_nothrow_move_constructible_v<callable_type>)
       : callable_(std::move(callable)) { /* nothing */
@@ -86,17 +86,17 @@ public:
      * @brief Takes over the duty of @p cp, which then runs nothing
      * @param cp The object whose callable this one runs
      */
-    GScopeExit(GScopeExit &&cp) noexcept(std::is_nothrow_move_constructible_v<callable_type>)
+    GScopeExitT(GScopeExitT &&cp) noexcept(std::is_nothrow_move_constructible_v<callable_type>)
       : callable_(std::move(cp.callable_))
       , armed_(std::exchange(cp.armed_, false)) { /* nothing */
     }
 
-    GScopeExit(const GScopeExit &) = delete;
-    GScopeExit &operator=(const GScopeExit &) = delete;
-    GScopeExit &operator=(GScopeExit &&) = delete;
+    GScopeExitT(const GScopeExitT &) = delete;
+    GScopeExitT &operator=(const GScopeExitT &) = delete;
+    GScopeExitT &operator=(GScopeExitT &&) = delete;
 
     /** @brief Runs the callable, unless it was released; logs what it throws */
-    ~GScopeExit() {
+    ~GScopeExitT() {
         if(armed_) {
             run_();
         }
@@ -115,7 +115,7 @@ private:
         }
         catch(...) {
             try {
-                GEM_LOGGER << "The exit action of a scope (GScopeExit) failed:" << '\n'
+                GEM_LOGGER << "The exit action of a scope (GScopeExitT) failed:" << '\n'
                            << describeException(std::current_exception()) << '\n'
                            << GEM_WARNING;
             }

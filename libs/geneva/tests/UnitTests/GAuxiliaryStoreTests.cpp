@@ -46,7 +46,7 @@
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Geneva::Genome;
@@ -151,7 +151,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The scratch rides make_wire_omitted_ptr_member: serialized by value on a checkpoint/file, but omitted
+// The scratch rides makeWireOmittedPtrMember: serialized by value on a checkpoint/file, but omitted
 // on the wire. Crucially, a wire load must leave the target's default (non-null) store in place rather
 // than nulling scratch_ -- scratch() dereferences it unguarded, so nulling it would be a latent crash.
 TEST_CASE(
@@ -298,7 +298,7 @@ TEST_CASE(
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
     using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
-    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits;
     const std::vector<AuxKey> keys{KEY, KEY + 1, KEY + 2, KEY + 3, KEY + 100};
 
     // Each case: the source's shape, then the target's (number of blocks, personality)
@@ -382,7 +382,7 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     // particle is made to register it, and no copy with the particle's personality, which would
     // deep-clone the previous personal best.
     using Gem::Geneva::Individuals::GTestIndividual3;
-    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits;
 
     GTestIndividual3 particle;
     shapeStore(particle.scratch(), 2, 3.F, false);

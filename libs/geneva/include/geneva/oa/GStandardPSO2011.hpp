@@ -234,12 +234,12 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("velocities_", self.velocities_),
-            Gem::Common::make_member("personal_bests_", self.personal_bests_),
-            Gem::Common::make_member("personal_best_fitness_", self.personal_best_fitness_),
-            Gem::Common::make_member("global_best_", self.global_best_),
-            Gem::Common::make_member("global_best_fitness_", self.global_best_fitness_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("velocities_", self.velocities_),
+            Gem::Common::makeMember("personal_bests_", self.personal_bests_),
+            Gem::Common::makeMember("personal_best_fitness_", self.personal_best_fitness_),
+            Gem::Common::makeMember("global_best_", self.global_best_),
+            Gem::Common::makeMember("global_best_fitness_", self.global_best_fitness_)
         );
     }
 

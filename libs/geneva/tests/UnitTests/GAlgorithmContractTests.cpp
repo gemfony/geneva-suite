@@ -64,12 +64,12 @@ namespace {
  * The quick start's bowl, f(x, y) = (x - 1)^2 + (y + 2)^2 on [-5, 5)^2, started at (4, 4) (f = 45).
  * Maximized, it reports -f, so the optimum is the same point.
  */
-class ContractBowl final : public Genome::GGenomeT<ContractBowl> {
+class GContractBowl final : public Genome::GGenomeT<GContractBowl> {
 public:
     using genome_only = void;
-    static constexpr std::string_view class_name = "ContractBowl";
+    static constexpr std::string_view class_name = "GContractBowl";
 
-    explicit ContractBowl(Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE)
+    explicit GContractBowl(Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE)
       : sign_(mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.) {
         Genome::GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
@@ -108,11 +108,11 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     Fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<ContractBowl>(mode));
+    go.push_back(std::make_shared<GContractBowl>(mode));
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = 200;
 
-    auto const best = go.optimize().getBestGlobalIndividual<ContractBowl>();
+    auto const best = go.optimize().getBestGlobalIndividual<GContractBowl>();
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
     auto const [x, y] = best->parameterValues<double, 2>();

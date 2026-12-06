@@ -58,8 +58,7 @@ namespace Gem::Geneva {
  * returned value is always "better". Optimization algorithms should retrieve fitness only through
  * this function.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-double minOnly_transformed_fitness(const Genome::GGenome &item, std::size_t id = 0);
+double minOnlyTransformedFitness(const Genome::GGenome &item, std::size_t id = 0);
 
 /******************************************************************************/
 /**
@@ -81,7 +80,7 @@ double minOnly_transformed_fitness(const Genome::GGenome &item, std::size_t id =
 /**
  * @brief The order of two evaluated individuals by their main fitness criterion.
  *
- * Compares minOnly_transformed_fitness() of criterion 0 with the order of the values above, so a tie is
+ * Compares minOnlyTransformedFitness() of criterion 0 with the order of the values above, so a tie is
  * neither better nor worse and NaN is worse than every number. Both individuals must be evaluated and
  * share the same MaxMode (checked).
  */

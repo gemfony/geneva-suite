@@ -71,20 +71,17 @@ struct GStreamOptions {
      * crash, also a row cut in the middle) is dropped before the first append. Empty: only a last
      * row cut by a crash is dropped
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::string resumeColumn;
+    std::string resume_column;
     /**
      * With resume and resumeColumn: the last value whose rows are kept (for a run, the iteration of
      * its checkpoint)
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    double resumeAfter = 0.;
+    double resume_after = 0.;
     /**
      * The rows are handed to the sinks every this many rows, and when the stream closes; 1 (the
      * default) loses at most the row being written when a run crashes
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::size_t flushEvery = 1;
+    std::size_t flush_every = 1;
 };
 
 class GRecorder;

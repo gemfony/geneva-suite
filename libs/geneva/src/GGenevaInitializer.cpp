@@ -1,7 +1,3 @@
-/**
- * @file MyProblem.cpp
- */
-
 /********************************************************************************
  *
  * This file is part of the Geneva library collection. The following license
@@ -31,38 +27,27 @@
  *
  ********************************************************************************/
 
-/**
- * The problem of section 6 of docs/writing-optimization-problems.md (MyProblem.hpp)
- */
+#include "geneva/GGenevaInitializer.hpp"
+#include "hap/GRandomFactory.hpp"
 
-#include "MyProblem.hpp"
+#include <tuple>
+
+namespace Gem::Geneva {
 
 /******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
 /**
- * Builds the structure of the genome: the configured number of doubles in [-10, 10), one adaption group
- *
- * @param config The values of the configuration file
- * @return The structure of the genome
+ * @brief The default constructor. Touching the factory is all that is needed: its producer threads
+ * start at the first draw. The order of start and end: the class comment.
  */
-Gem::Geneva::Genome::GGenomeData MyProblem::buildGenome(const Config &config) {
-    Gem::Geneva::Genome::GGenomeBuilder b;
-    b.addDoubles(config.n_parameters, Gem::Geneva::Genome::Bounds{.lower = -10., .upper = 10.})
-        .init(1.0);
-    return b.build();
+GGenevaInitializer::GGenevaInitializer() {
+    // Deliberately discard the handle: constructing the singleton is the point
+    std::ignore = Gem::Hap::randomFactory();
 }
 
 /******************************************************************************/
-/**
- * The sum of the squares of the parameters
- *
- * @return The one criterion
- */
-std::vector<double> MyProblem::evaluate() {
-    double sum = 0.;
-    for(double const v : this->parameterValues<double>()) {
-        sum += v * v;
-    }
-    return {sum};
-}
-
+////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
+
+} /* namespace Gem::Geneva */

@@ -66,15 +66,15 @@ GStreamCore::GStreamCore(
   : info_(std::move(info))
   , time_(time)
   , sinks_(std::move(options.sinks))
-  , flush_every_(options.flushEvery)
+  , flush_every_(options.flush_every)
   , declarer_(declarer) {
     info_.resume = options.resume;
-    info_.resumeColumn = options.resumeColumn;
-    info_.resumeAfter = options.resumeAfter;
+    info_.resume_column = options.resume_column;
+    info_.resume_after = options.resume_after;
     // A plot sink of a resumed stream reads the earlier rows from the stream's own CSV file
     for(auto const &sink : sinks_) {
         if(auto const *csv = dynamic_cast<GCsvSink const *>(sink.get())) {
-            info_.csvFile = csv->fileFor(info_);
+            info_.csv_file = csv->fileFor(info_);
             break;
         }
     }
@@ -262,8 +262,8 @@ void GStreamCore::flushLocked_() {
 void GStreamCore::refuseAfterFailedOpen_() const {
     if(sinks_begun_ > 0 && not sinks_open_) {
         throw GException(
-            g_error_streamer() << "A sink of the stream \"" << info_.name
-                               << "\" failed to open; the stream takes no further row" << '\n'
+            GErrorStreamer() << "A sink of the stream \"" << info_.name
+                             << "\" failed to open; the stream takes no further row" << '\n'
         );
     }
 }

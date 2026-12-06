@@ -58,7 +58,7 @@
 #include <mpi.h>
 
 // Geneva headers go here
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -352,7 +352,7 @@ private:
         const char *previous_what = inside_what_.load();
         inside_what_ = what;
         inside_thread_ = std::this_thread::get_id();
-        return Gem::Common::GScopeExit([this, previous_thread, previous_what] {
+        return Gem::Common::GScopeExitT([this, previous_thread, previous_what] {
             inside_thread_ = previous_thread;
             inside_what_ = previous_what;
         });

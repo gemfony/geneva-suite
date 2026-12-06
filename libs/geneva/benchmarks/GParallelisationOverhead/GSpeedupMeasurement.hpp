@@ -175,7 +175,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // The algorithm submits through the process-wide consumer. Make that the serial one, whatever
     // was asked for on the command line: the reference is the time one worker needs.
     const auto serial_consumer = Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         Gem::Geneva::consumerModules()
     );
 
@@ -269,7 +269,7 @@ inline Timings measureParallel(
             go.clear();
         }
 
-        const auto [mean, sigma] = Gem::Common::GStandardDeviation<double>(durations);
+        const auto [mean, sigma] = Gem::Common::standardDeviation<double>(durations);
         parallel_times.emplace_back(delay.count(), 0., mean, sigma);
 
         // Wait for late arrivals

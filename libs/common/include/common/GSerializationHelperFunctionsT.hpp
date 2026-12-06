@@ -75,7 +75,7 @@ inline constexpr char const *OBJECT_STRING_TAG = "object";
  * @throws GException always
  */
 [[noreturn]] inline void refuseSerializationMode(SerializationMode mode) {
-    throw GException(g_error_streamer() << "unknown serialization mode " << enumName(mode) << '\n');
+    throw GException(GErrorStreamer() << "unknown serialization mode " << enumName(mode) << '\n');
 }
 
 /******************************************************************************/
@@ -112,12 +112,12 @@ std::string archiveToString(
         using enum SerializationMode;
     case BINARY: {
         Gem::Weft::GBinaryOArchive oa{std::move(prefix)};
-        oa &Gem::Weft::make_nvp(name, value);
+        oa &Gem::Weft::makeNvp(name, value);
         return oa.take(); // moved out: the buffer is the result, not copied
     }
     case JSON: {
         Gem::Weft::GJsonOArchive oa;
-        oa &Gem::Weft::make_nvp(name, value);
+        oa &Gem::Weft::makeNvp(name, value);
         if(prefix.empty()) {
             return oa.str();
         }
@@ -139,7 +139,7 @@ std::string archiveToString(
  * @param text The text of the archive
  * @param mode The codec (BINARY or JSON) the text was written in
  * @throws GException for a serialization mode that is not one of the two
- * @throws Gem::Weft::weft_exception (or another std::exception from the value's serialize()) if
+ * @throws Gem::Weft::GWeftException (or another std::exception from the value's serialize()) if
  *         the text cannot be decoded
  */
 template <typename value_type>
@@ -153,12 +153,12 @@ void archiveFromString(
         using enum SerializationMode;
     case BINARY: {
         Gem::Weft::GBinaryIArchive ia(text);
-        ia &Gem::Weft::make_nvp(name, value);
+        ia &Gem::Weft::makeNvp(name, value);
         return;
     }
     case JSON: {
         Gem::Weft::GJsonIArchive ia(text);
-        ia &Gem::Weft::make_nvp(name, value);
+        ia &Gem::Weft::makeNvp(name, value);
         return;
     }
     }
@@ -205,7 +205,7 @@ void archiveToFile(
  * @param mode The codec (BINARY or JSON) the file was written in
  * @throws GException for a serialization mode that is not one of the two, or if the file does
  *         not exist or cannot be read
- * @throws Gem::Weft::weft_exception (or another std::exception from the value's serialize()) if
+ * @throws Gem::Weft::GWeftException (or another std::exception from the value's serialize()) if
  *         the content cannot be decoded
  */
 template <typename value_type>
@@ -245,7 +245,7 @@ sharedPtrToString(std::shared_ptr<T> const &gt_ptr, const Gem::Common::Serializa
  * @param gt_string A string representation of the object to be restored
  * @param ser_mod The corresponding serialization mode (BINARY or JSON)
  * @return A shared_ptr to the restored object (empty if the string holds an empty pointer)
- * @throws Gem::Weft::weft_exception (or another std::exception from the object's serialize()) if
+ * @throws Gem::Weft::GWeftException (or another std::exception from the object's serialize()) if
  *         the string cannot be decoded; the error reaches the caller unchanged, as with sharedPtrToString()
  * @throws GException for a serialization mode that is not one of the two
  */

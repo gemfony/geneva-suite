@@ -33,7 +33,7 @@
  *
  * Pins the error-status lifecycle: an error flagged from inside the user's process_()
  * implementation (via GProcessable::force_set_error) must survive as ERROR_FLAGGED and
- * cause process() to raise a g_processing_exception -- it must NOT be clobbered by the
+ * cause process() to raise a GProcessingException -- it must NOT be clobbered by the
  * terminal PROCESSED assignment: an unconditional `processing_status_ = PROCESSED` would
  * silently convert error-flagged items into successfully processed ones. Post-processing must be
  * skipped for an error-flagged item (a post-processor refines an already-evaluated,
@@ -67,13 +67,13 @@ namespace {
  * A minimal processing container whose process_() behaviour is selectable:
  * succeed with a fixed result, flag a user error, or throw.
  */
-class StatusProbeContainer : public GProcessingContainerT<StatusProbeContainer, double> {
+class GStatusProbeContainer : public GProcessingContainerT<GStatusProbeContainer, double> {
     ///////////////////////////////////////////////////////////////////////
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessingContainerT<StatusProbeContainer, double>>(
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GStatusProbeContainer, double>>(
             ar,
             "GProcessingContainerT_StatusProbeContainer",
             *this
@@ -88,11 +88,11 @@ public:
         THROW
     };
 
-    explicit StatusProbeContainer(Mode mode)
+    explicit GStatusProbeContainer(Mode mode)
       : mode_(mode) {
         this->mark_as_due_for_processing();
     }
-    StatusProbeContainer() = default; // deserialization only
+    GStatusProbeContainer() = default; // deserialization only
 
 private:
     void process_([[maybe_unused]] const std::vector<double> &res_vec) final {
@@ -101,10 +101,10 @@ private:
             this->registerResult(0, 42.);
             break;
         case Mode::FLAG_ERROR:
-            this->force_set_error("StatusProbeContainer: user-flagged error\n");
+            this->force_set_error("GStatusProbeContainer: user-flagged error\n");
             break;
         case Mode::THROW:
-            throw std::runtime_error("StatusProbeContainer: thrown from process_()");
+            throw std::runtime_error("GStatusProbeContainer: thrown from process_()");
         }
     }
 
@@ -113,16 +113,16 @@ private:
 
 /******************************************************************************/
 /** A post-processor that records whether it was invoked (observation only, not serialized). */
-class RecordingPostProcessor
-  : public Gem::Common::GSerializableFunctionObjectT<StatusProbeContainer> {
+class GRecordingPostProcessor
+  : public Gem::Common::GSerializableFunctionObjectT<GStatusProbeContainer> {
 public:
-    explicit RecordingPostProcessor(bool *hit)
+    explicit GRecordingPostProcessor(bool *hit)
       : hit_(hit) {
     }
-    RecordingPostProcessor() = default;
+    GRecordingPostProcessor() = default;
 
 protected:
-    bool process_([[maybe_unused]] StatusProbeContainer &p) override {
+    bool process_([[maybe_unused]] GStatusProbeContainer &p) override {
         if(hit_ != nullptr) {
             *hit_ = true;
         }
@@ -130,8 +130,8 @@ protected:
     }
 
 private:
-    [[nodiscard]] RecordingPostProcessor *clone_() const override {
-        return new RecordingPostProcessor(*this);
+    [[nodiscard]] GRecordingPostProcessor *clone_() const override {
+        return new GRecordingPostProcessor(*this);
     }
 
     bool *hit_ = nullptr;
@@ -141,7 +141,7 @@ private:
 
 /******************************************************************************/
 TEST_CASE("GProcessingContainerT::process(): clean run ends PROCESSED", "[proc][status]") {
-    StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::SUCCEED);
     REQUIRE(c.is_due_for_processing());
 
     CHECK_NOTHROW(c.process());
@@ -155,11 +155,11 @@ TEST_CASE(
     "GProcessingContainerT::process(): an error flagged inside process_ survives as ERROR_FLAGGED",
     "[proc][status]"
 ) {
-    StatusProbeContainer c(StatusProbeContainer::Mode::FLAG_ERROR);
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::FLAG_ERROR);
     REQUIRE(c.is_due_for_processing());
 
     // The user-flagged error must abort processing with a processing exception ...
-    CHECK_THROWS_AS(c.process(), g_processing_exception);
+    CHECK_THROWS_AS(c.process(), GProcessingException);
 
     // ... and must NOT have been clobbered into PROCESSED by the terminal status assignment
     CHECK(c.has_errors());
@@ -175,10 +175,10 @@ TEST_CASE(
     "GProcessingContainerT::process(): an exception from process_ surfaces as EXCEPTION_CAUGHT",
     "[proc][status]"
 ) {
-    StatusProbeContainer c(StatusProbeContainer::Mode::THROW);
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::THROW);
     REQUIRE(c.is_due_for_processing());
 
-    CHECK_THROWS_AS(c.process(), g_processing_exception);
+    CHECK_THROWS_AS(c.process(), GProcessingException);
     CHECK(c.has_errors());
     CHECK(c.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 }
@@ -190,16 +190,16 @@ TEST_CASE(
 ) {
     // Clean item: the registered post-processor is invoked
     bool hit_on_success = false;
-    StatusProbeContainer ok(StatusProbeContainer::Mode::SUCCEED);
-    ok.registerPostProcessor(std::make_shared<RecordingPostProcessor>(&hit_on_success));
+    GStatusProbeContainer ok(GStatusProbeContainer::Mode::SUCCEED);
+    ok.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_success));
     CHECK_NOTHROW(ok.process());
     CHECK(hit_on_success);
 
     // Error-flagged item: post-processing is skipped (it refines an already-evaluated, clean item)
     bool hit_on_error = false;
-    StatusProbeContainer bad(StatusProbeContainer::Mode::FLAG_ERROR);
-    bad.registerPostProcessor(std::make_shared<RecordingPostProcessor>(&hit_on_error));
-    CHECK_THROWS_AS(bad.process(), g_processing_exception);
+    GStatusProbeContainer bad(GStatusProbeContainer::Mode::FLAG_ERROR);
+    bad.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_error));
+    CHECK_THROWS_AS(bad.process(), GProcessingException);
     CHECK_FALSE(hit_on_error);
     CHECK(bad.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
 }
@@ -211,7 +211,7 @@ TEST_CASE(
     "GProcessingContainerT::markAsProcessedWith(): a result vector of the wrong size throws",
     "[proc][status]"
 ) {
-    StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::SUCCEED);
     CHECK_THROWS_AS(c.markAsProcessedWith({1., 2.}), Gem::Common::GException);
     CHECK(c.is_due_for_processing());
     CHECK_NOTHROW(c.markAsProcessedWith({3.}));
@@ -277,7 +277,7 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     std::istringstream unknown("9");
     CHECK_FALSE(static_cast<bool>(unknown >> read));
     CHECK(read == ProcessingStatus::PROCESSED);
-    const StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
+    const GStatusProbeContainer c(GStatusProbeContainer::Mode::SUCCEED);
     CHECK(c.processingStatusAsStr() == "DO_PROCESS");
 }
 

@@ -58,13 +58,13 @@ const std::size_t N_ITERATIONS = 5;
 /**
  * A simple test task that sets a flag when process() has been called
  */
-class TestTask {
+class GTestTask {
 public:
     /********************************************************************/
     /**
 	 * The default constructor
 	 */
-    TestTask() = default;
+    GTestTask() = default;
 
     /********************************************************************/
     /**
@@ -103,8 +103,8 @@ public:
 
         if(simulate_crash) {
             throw GException(
-                g_error_streamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
-                                   << "occurred, as requested ..." << '\n'
+                GErrorStreamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
+                                 << "occurred, as requested ..." << '\n'
             );
         }
     }
@@ -209,9 +209,9 @@ int main(int argc, char **argv) {
     // Start measurements
 
     // Create a number of test tasks
-    std::vector<std::shared_ptr<TestTask>> tasks(n_jobs);
+    std::vector<std::shared_ptr<GTestTask>> tasks(n_jobs);
     for(std::size_t i = 0; i < n_jobs; i++) {
-        tasks.at(i) = std::make_shared<TestTask>();
+        tasks.at(i) = std::make_shared<GTestTask>();
     }
 
     // Submit each task to the pool a number of times

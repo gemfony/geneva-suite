@@ -41,7 +41,7 @@
 // Boost header files go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named_base (named-base emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamedBase (named-base emitter)
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
@@ -152,7 +152,7 @@ template <class derived_type>
 class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
   : public GGenomeFactory {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief Serialises only the factory base; Config and the genome cache are transient.
@@ -166,7 +166,7 @@ class GIndividualFactoryT // NOLINT(cppcoreguidelines-special-member-functions)
         // Only the base is serialised. The Config is transient -- re-read from the (still known)
         // config file on the first get_() after deserialisation -- and the built-genome cache is a
         // transient optimisation that is rebuilt lazily.
-        Gem::Common::archive_named_base<GGenomeFactory>(ar, "GGenomeFactory", *this);
+        Gem::Common::archiveNamedBase<GGenomeFactory>(ar, "GGenomeFactory", *this);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -294,7 +294,7 @@ protected:
         auto *fg = dynamic_cast<GGenome *>(p.get());
         if(fg == nullptr) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The produced object is not a GGenome derivative" << '\n'
             );
         }

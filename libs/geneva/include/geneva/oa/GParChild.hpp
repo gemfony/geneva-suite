@@ -260,7 +260,7 @@ public:
         );
 
         // Does error checks on the conversion internally
-        return Gem::Common::g_ptr_conversion<Genome::GGenome, parent_type>(
+        return Gem::Common::ptrConversion<Genome::GGenome, parent_type>(
             *(population().begin() + parent_id)
         );
     }

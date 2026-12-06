@@ -184,12 +184,12 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// touch_time / loadTextDataFromFile / loadTextLinesFromFile
+// touchTime / loadTextDataFromFile / loadTextLinesFromFile
 
-TEST_CASE("touch_time: creates a file with the given content", "[common][helper-nonT][file]") {
+TEST_CASE("touchTime: creates a file with the given content", "[common][helper-nonT][file]") {
     auto const p = scratchPath("touch_create.txt");
 
-    auto const t = touch_time(p, "hello world", false);
+    auto const t = touchTime(p, "hello world", false);
     REQUIRE(std::filesystem::exists(p));
     CHECK(loadTextDataFromFile(p) == "hello world");
     (void)t; // returned timestamp is informational
@@ -198,52 +198,52 @@ TEST_CASE("touch_time: creates a file with the given content", "[common][helper-
 }
 
 TEST_CASE(
-    "touch_time: an existing file keeps its content and the new content is appended",
+    "touchTime: an existing file keeps its content and the new content is appended",
     "[common][helper-nonT][file]"
 ) {
     // Touching an existing file keeps its content, also with the default empty content (a file
     // opened in the default mode would be truncated)
     auto const p = scratchPath("touch_keeps.txt");
 
-    touch_time(p, "before", false);
+    touchTime(p, "before", false);
     REQUIRE(loadTextDataFromFile(p) == "before");
-    touch_time(p);
+    touchTime(p);
     CHECK(loadTextDataFromFile(p) == "before");
-    touch_time(p, " after", false);
+    touchTime(p, " after", false);
     CHECK(loadTextDataFromFile(p) == "before after");
 
     std::filesystem::remove(p);
 }
 
 TEST_CASE(
-    "touch_time: touching an existing file moves its time forward",
+    "touchTime: touching an existing file moves its time forward",
     "[common][helper-nonT][file]"
 ) {
     auto const p = scratchPath("touch_time_moves.txt");
-    touch_time(p, "x", false);
+    touchTime(p, "x", false);
     auto const old_time = std::filesystem::last_write_time(p) - std::chrono::hours(1);
     std::filesystem::last_write_time(p, old_time);
 
-    CHECK(touch_time(p) > old_time);
+    CHECK(touchTime(p) > old_time);
     CHECK(std::filesystem::last_write_time(p) > old_time);
 
     std::filesystem::remove(p);
 }
 
 TEST_CASE(
-    "touch_time: a file that cannot be written is a GException",
+    "touchTime: a file that cannot be written is a GException",
     "[common][helper-nonT][file]"
 ) {
-    CHECK_THROWS_AS(touch_time(scratchPath("absent-directory") / "file.txt"), GException);
+    CHECK_THROWS_AS(touchTime(scratchPath("absent-directory") / "file.txt"), GException);
 }
 
 TEST_CASE(
-    "touch_time: remove_if_not_present cleans up newly-created files",
+    "touchTime: remove_if_not_present cleans up newly-created files",
     "[common][helper-nonT][file]"
 ) {
     auto const p = scratchPath("touch_remove.txt");
 
-    touch_time(p, "x", true); // path did not exist, so this should remove it
+    touchTime(p, "x", true); // path did not exist, so this should remove it
     CHECK_FALSE(std::filesystem::exists(p));
 }
 
@@ -366,16 +366,16 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// duration_from_string
+// durationFromString
 
 TEST_CASE(
-    "duration_from_string: 'HH:MM:SS' converts to a duration<double>",
+    "durationFromString: 'HH:MM:SS' converts to a duration<double>",
     "[common][helper-nonT][duration]"
 ) {
-    auto const d = duration_from_string("00:01:30");
+    auto const d = durationFromString("00:01:30");
     CHECK(d.count() == 90.0);
 
-    auto const d2 = duration_from_string("01:00:00");
+    auto const d2 = durationFromString("01:00:00");
     CHECK(d2.count() == 3600.0);
 }
 
@@ -1010,7 +1010,7 @@ TEST_CASE(
     "Gem::Common::commandLineHasFlag finds a switch as a whole argument",
     "[common][helpers]"
 ) {
-    Gem::Common::Testing::CommandLine words({"--ignore_unknown_keys", "--update_configs=1", "x"});
+    Gem::Common::Testing::GCommandLine words({"--ignore_unknown_keys", "--update_configs=1", "x"});
     REQUIRE(words.argc() == 4);
     CHECK(Gem::Common::commandLineHasFlag(4, words.argv(), Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG));
     CHECK_FALSE(

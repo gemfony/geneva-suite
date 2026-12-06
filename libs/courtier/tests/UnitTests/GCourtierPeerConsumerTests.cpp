@@ -83,7 +83,7 @@ using Gem::Courtier::Tests::GInProcessFaults;
 using Gem::Courtier::Tests::GInProcessListener;
 using Gem::Courtier::Tests::GInProcessListenerRef;
 using Gem::Courtier::Tests::GInProcessRoute;
-using Gem::Courtier::Tests::IoThreads;
+using Gem::Courtier::Tests::GIoThreads;
 using namespace std::chrono_literals;
 
 namespace {
@@ -95,18 +95,18 @@ using Gem::Common::Testing::eventually;
 
 /******************************************************************************/
 /** @brief The shell under test, on the in-process listener */
-class Shell final : public Gem::Courtier::GPeerConsumerT<GFaultyContainer> {
+class GShell final : public Gem::Courtier::GPeerConsumerT<GFaultyContainer> {
 public:
     /**
      * @brief @param listener The in-process listener the shell owns a reference to
      * @param n_threads The session threads
      */
-    Shell(const std::shared_ptr<GInProcessListener> &listener, std::size_t n_threads)
-      : Shell(std::make_unique<GInProcessListenerRef>(listener), n_threads) { /* nothing */
+    GShell(const std::shared_ptr<GInProcessListener> &listener, std::size_t n_threads)
+      : GShell(std::make_unique<GInProcessListenerRef>(listener), n_threads) { /* nothing */
     }
 
     /** @brief @param listener The listener the shell owns @param n_threads The session threads */
-    Shell(std::unique_ptr<Gem::Courtier::Consumers::GListenerI> listener, std::size_t n_threads)
+    GShell(std::unique_ptr<Gem::Courtier::Consumers::GListenerI> listener, std::size_t n_threads)
       : Gem::Courtier::GPeerConsumerT<GFaultyContainer>(
             "Shell",
             std::move(listener),
@@ -123,14 +123,14 @@ public:
  * WORK either the RESULT of the evaluated item and a PULL for the next, or nothing (it holds the
  * item). It records what it got (the server's HELLO not counted) and how its connection ended.
  */
-class ScriptedClient : public std::enable_shared_from_this<ScriptedClient> {
+class GScriptedClient : public std::enable_shared_from_this<GScriptedClient> {
 public:
     /**
      * @brief @param n_pulls PULLs sent when the connection is open
      * @param returns Whether a WORK is evaluated and returned
      * @param foreign Whether a return claims that another server process handed its item out
      */
-    ScriptedClient(std::size_t n_pulls, bool returns, bool foreign = false)
+    GScriptedClient(std::size_t n_pulls, bool returns, bool foreign = false)
       : n_pulls_(n_pulls)
       , returns_(returns)
       , foreign_(foreign) { /* nothing */
@@ -208,7 +208,7 @@ private:
     std::shared_ptr<GPeerI> knownPeer_(std::string_view what) const {
         auto peer = this->peer_();
         if(not peer) {
-            std::cerr << "ScriptedClient::" << what
+            std::cerr << "GScriptedClient::" << what
                       << ": the client does not know its end (yet); the test is wrong" << '\n';
             std::abort();
         }
@@ -224,15 +224,16 @@ private:
         const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
-                .onOpen =
+                .on_open =
                     [self] {
                         self->open_.store(true);
                         for(std::size_t i = 0; i < self->n_pulls_; ++i) {
                             self->send_(GCommandContainerT<GFaultyContainer>{GFrameKind::PULL});
                         }
                     },
-                .onMessage = [self](std::string &&message) { self->received_(std::move(message)); },
-                .onClosed =
+                .on_message =
+                    [self](std::string &&message) { self->received_(std::move(message)); },
+                .on_closed =
                     [self](GPeerEnd end, GPeerClose how, std::string_view) {
                         self->open_.store(false);
                         const std::scoped_lock lock(self->mutex_);
@@ -257,7 +258,7 @@ private:
         }
         n_work_.fetch_add(1);
         if(returns_) {
-            Gem::Courtier::processWorkFrame(frame, "ScriptedClient");
+            Gem::Courtier::processWorkFrame(frame, "GScriptedClient");
             Gem::Courtier::makeReturnFrame(frame);
             if(foreign_) {
                 auto outcome = frame.outcome();
@@ -316,16 +317,16 @@ TEST_CASE(
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = 3s});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    std::vector<std::shared_ptr<ScriptedClient>> roles;
+    GIoThreads clients;
+    std::vector<std::shared_ptr<GScriptedClient>> roles;
     roles.reserve(N_PARKED + N_IDLE);
     {
-        Shell shell{listener, 4};
+        GShell shell{listener, 4};
         shell.startServer();
         for(std::size_t i = 0; i < N_PARKED + N_IDLE; ++i) {
             // The first ones ask for work that is not there and are parked; the others ask for
             // nothing (as a client does while it evaluates).
-            roles.push_back(std::make_shared<ScriptedClient>(i < N_PARKED ? 1 : 0, true));
+            roles.push_back(std::make_shared<GScriptedClient>(i < N_PARKED ? 1 : 0, true));
             roles.back()->connect(connector, clients.executor());
         }
         REQUIRE(eventually([&] { return shell.nActiveSessions() == N_PARKED + N_IDLE; }));
@@ -362,11 +363,11 @@ TEST_CASE(
         const auto listener =
             std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = 300ms});
         GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-        IoThreads clients;
-        auto silent = std::make_shared<ScriptedClient>(0, true);
-        const auto speaking = std::make_shared<ScriptedClient>(1, true);
+        GIoThreads clients;
+        auto silent = std::make_shared<GScriptedClient>(0, true);
+        const auto speaking = std::make_shared<GScriptedClient>(1, true);
         {
-            Shell shell{listener, 2};
+            GShell shell{listener, 2};
             shell.startServer();
             silent->connect(connector, clients.executor());
             REQUIRE(eventually([&] { return silent->open() && shell.nActiveSessions() == 1; }));
@@ -393,11 +394,11 @@ TEST_CASE(
             .stop_grace = 300ms
         });
         GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-        IoThreads clients;
-        auto dying = std::make_shared<ScriptedClient>(1, true);
-        const auto living = std::make_shared<ScriptedClient>(1, true);
+        GIoThreads clients;
+        auto dying = std::make_shared<GScriptedClient>(1, true);
+        const auto living = std::make_shared<GScriptedClient>(1, true);
         {
-            Shell shell{listener, 2};
+            GShell shell{listener, 2};
             shell.startServer();
             dying->connect(connector, clients.executor());
             REQUIRE(eventually([&] { return shell.connectedClients() == 1U; }));
@@ -425,8 +426,8 @@ TEST_CASE(
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    Shell shell{listener, 2};
+    GIoThreads clients;
+    GShell shell{listener, 2};
     shell.startServer();
 
     auto items = makeBatch(4);
@@ -438,14 +439,14 @@ TEST_CASE(
     });
 
     // The first client takes two items and holds them, then is lost.
-    auto lost = std::make_shared<ScriptedClient>(2, false);
+    auto lost = std::make_shared<GScriptedClient>(2, false);
     lost->connect(connector, clients.executor());
     REQUIRE(eventually([&] { return lost->nWork() == 2; }));
     lost->abort();
     REQUIRE(eventually([&] { return shell.nActiveSessions() == 0; }));
 
     // The second client evaluates everything there is, the two put back among it.
-    const auto worker = std::make_shared<ScriptedClient>(1, true);
+    const auto worker = std::make_shared<GScriptedClient>(1, true);
     worker->connect(connector, clients.executor());
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -468,7 +469,7 @@ TEST_CASE(
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     {
-        Shell shell{listener, 1};
+        GShell shell{listener, 1};
         shell.stopServer();
         CHECK(shell.nActiveSessions() == 0);
     }
@@ -492,7 +493,7 @@ TEST_CASE(
     const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
-        Shell shell{listener, 3};
+        GShell shell{listener, 3};
         CHECK_THROWS(shell.startServer());
         CHECK(budget.reserved() == reserved_before);
         CHECK_THROWS(shell.startServer());
@@ -563,12 +564,12 @@ struct StartHold {
  * @brief A server's end whose start() is held (StartHold); it records a close() before it.
  * It is owned by the handlers it installs on the end it wraps, as a role is (rule 4).
  */
-class HeldStartPeer final
+class GHeldStartPeer final
   : public GPeerI
-  , public std::enable_shared_from_this<HeldStartPeer> {
+  , public std::enable_shared_from_this<GHeldStartPeer> {
 public:
     /** @brief @param inner The end it wraps @param hold What it shares with the test */
-    HeldStartPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<StartHold> hold)
+    GHeldStartPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<StartHold> hold)
       : inner_(inner)
       , hold_(std::move(hold)) { /* nothing */
     }
@@ -580,11 +581,11 @@ public:
             const auto self = this->shared_from_this();
             inner->start(
                 GPeerHandlers{
-                    .onOpen = std::move(handlers.onOpen),
-                    .onMessage = [self, on_message = std::move(handlers.onMessage)](
-                                     std::string &&message
-                                 ) mutable { on_message(std::move(message)); },
-                    .onClosed = std::move(handlers.onClosed),
+                    .on_open = std::move(handlers.on_open),
+                    .on_message = [self, on_message = std::move(handlers.on_message)](
+                                      std::string &&message
+                                  ) mutable { on_message(std::move(message)); },
+                    .on_closed = std::move(handlers.on_closed),
                 }
             );
         }
@@ -621,11 +622,14 @@ private:
     std::atomic<bool> started_{false}; ///< start() has returned
 };
 
-/** @brief The in-process listener, with every server end wrapped in a HeldStartPeer */
-class HeldStartListener final : public Gem::Courtier::Consumers::GListenerI {
+/** @brief The in-process listener, with every server end wrapped in a GHeldStartPeer */
+class GHeldStartListener final : public Gem::Courtier::Consumers::GListenerI {
 public:
     /** @brief @param listener The in-process listener @param hold Shared with the ends */
-    HeldStartListener(std::shared_ptr<GInProcessListener> listener, std::shared_ptr<StartHold> hold)
+    GHeldStartListener(
+        std::shared_ptr<GInProcessListener> listener,
+        std::shared_ptr<StartHold> hold
+    )
       : listener_(std::move(listener))
       , hold_(std::move(hold)) { /* nothing */
     }
@@ -636,7 +640,7 @@ public:
             [hold = hold_, on_peer = std::move(on_peer)](
                 const std::shared_ptr<GPeerI> &peer,
                 Gem::Courtier::GWirePeerId id
-            ) mutable { on_peer(std::make_shared<HeldStartPeer>(peer, hold), id); }
+            ) mutable { on_peer(std::make_shared<GHeldStartPeer>(peer, hold), id); }
         );
     }
     /** @brief Notes the stop, and forwards */
@@ -683,11 +687,11 @@ TEST_CASE(
     auto hold = std::make_shared<StartHold>();
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    const auto role = std::make_shared<ScriptedClient>(0, true);
+    GIoThreads clients;
+    const auto role = std::make_shared<GScriptedClient>(0, true);
     {
         Gem::Courtier::GPeerConsumerT<GFaultyContainer>
-            shell{"Shell", std::make_unique<HeldStartListener>(listener, hold), 2, BIN};
+            shell{"Shell", std::make_unique<GHeldStartListener>(listener, hold), 2, BIN};
         shell.startServer();
         role->connect(connector, clients.executor());
         REQUIRE(eventually([&] { return hold->wasEntered(); }));
@@ -717,11 +721,11 @@ TEST_CASE(
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_grace = STOP_GRACE});
     // The connector goes after the threads its client ends run on (GInProcessConnector)
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    auto role = std::make_shared<ScriptedClient>(0, true);
+    GIoThreads clients;
+    auto role = std::make_shared<GScriptedClient>(0, true);
     long long stop_ms = 0;
     {
-        Shell shell{listener, 2};
+        GShell shell{listener, 2};
         shell.startServer();
         const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
         auto holding = std::make_shared<std::atomic<bool>>(false);
@@ -765,8 +769,8 @@ TEST_CASE(
     constexpr std::int64_t LEASE_MS = 2000;
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    Shell shell{listener, 2};
+    GIoThreads clients;
+    GShell shell{listener, 2};
     Gem::Courtier::GNetworkedTimeoutConfig config;
     config.reclaim_lease = std::chrono::milliseconds(LEASE_MS);
     shell.applyTimeoutConfig(config);
@@ -782,19 +786,19 @@ TEST_CASE(
             .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
     });
 
-    auto a = std::make_shared<ScriptedClient>(1, false);
+    auto a = std::make_shared<GScriptedClient>(1, false);
     a->connect(connector, clients.executor());
     const bool a_has_it = eventually([&] { return a->nWork() == 1; });
     const bool put_back = eventually(
         [&] { return shell.requeuedCount() == 1; },
         std::chrono::milliseconds(3 * LEASE_MS)
     );
-    auto b = std::make_shared<ScriptedClient>(1, false);
+    auto b = std::make_shared<GScriptedClient>(1, false);
     b->connect(connector, clients.executor());
     const bool b_has_it = eventually([&] { return b->nWork() == 1; });
     a->abort();
     const bool a_gone = eventually([&] { return shell.nActiveSessions() == 1; });
-    const auto c = std::make_shared<ScriptedClient>(1, false);
+    const auto c = std::make_shared<GScriptedClient>(1, false);
     c->connect(connector, clients.executor());
     const bool c_there = eventually([&] { return shell.nActiveSessions() == 2; });
     std::this_thread::sleep_for(200ms); // C would have its item by now
@@ -824,8 +828,8 @@ TEST_CASE(
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
-    IoThreads clients;
-    Shell shell{listener, 2};
+    GIoThreads clients;
+    GShell shell{listener, 2};
     shell.startServer();
 
     auto items = makeBatch(1);
@@ -838,12 +842,12 @@ TEST_CASE(
         shell
             .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
     });
-    const auto stranger = std::make_shared<ScriptedClient>(1, true, true);
+    const auto stranger = std::make_shared<GScriptedClient>(1, true, true);
     stranger->connect(connector, clients.executor());
     const bool dropped = eventually([&] { return shell.foreignReturnCount() == 1; });
     stranger->abort();
     const bool gone = eventually([&] { return shell.nActiveSessions() == 0; });
-    const auto worker = std::make_shared<ScriptedClient>(1, true);
+    const auto worker = std::make_shared<GScriptedClient>(1, true);
     worker->connect(connector, clients.executor());
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -870,7 +874,7 @@ TEST_CASE(
     const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
-        Shell shell{listener, 3};
+        GShell shell{listener, 3};
         shell.startServer();
         CHECK_THROWS(shell.stopServer());
         CHECK(listener->workEnded());
@@ -893,7 +897,7 @@ TEST_CASE(
     const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
-        Shell shell{listener, 3};
+        GShell shell{listener, 3};
         shell.stopServer();
         CHECK_THROWS(shell.startServer());
         CHECK(budget.reserved() == reserved_before);
@@ -916,7 +920,7 @@ TEST_CASE(
     const auto &budget = Gem::Common::Concurrency::threadBudget();
     const unsigned int reserved_before = budget.reserved();
     {
-        Shell shell{listener, 3};
+        GShell shell{listener, 3};
         shell.startServer();
         const unsigned int reserved_started = budget.reserved();
         std::string what;

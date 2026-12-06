@@ -80,7 +80,7 @@ std::string wireEncode(
     Gem::Common::SerializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    return container_to_string(container, ser_mode);
+    return containerToString(container, ser_mode);
 }
 
 /******************************************************************************/
@@ -101,7 +101,7 @@ void wireDecode(
     Gem::Common::SerializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    container_from_string(descr, container, ser_mode);
+    containerFromString(descr, container, ser_mode);
 }
 
 /******************************************************************************/
@@ -148,7 +148,7 @@ buildHello(Gem::Common::SerializationMode ser_mode, std::chrono::milliseconds ke
         keep_alive,
         std::string(GEM_VERSION_STRING)
     );
-    return container_to_string(hello, ser_mode);
+    return containerToString(hello, ser_mode);
 }
 
 /******************************************************************************/

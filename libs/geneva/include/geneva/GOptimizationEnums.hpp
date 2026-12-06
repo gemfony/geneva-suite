@@ -74,12 +74,12 @@ inline constexpr std::size_t DEFAULT_N_MONITOR_INDS = 1;
 /**
  * Which parameters of a genome a call that reads or writes values selects: all of them (the default of
  * every such call), those the algorithms adapt, or those fixed at their start value with the builder's
- * GParameterHandle::fixed().
+ * GParameterHandleT::fixed().
  */
 enum class ActivityMode : Gem::Common::ENUMBASETYPE {
     ALL = 0,     ///< every parameter
     ADAPTED = 1, ///< the parameters the algorithms adapt
-    FIXED = 2    ///< the parameters fixed with GParameterHandle::fixed()
+    FIXED = 2    ///< the parameters fixed with GParameterHandleT::fixed()
 };
 
 constexpr auto gem_enum_names(ActivityMode) {

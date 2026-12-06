@@ -46,7 +46,7 @@ struct Drawing {
     std::unique_ptr<Shape> shape;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("shape", shape);
+        ar &Gem::Weft::makeNvp("shape", shape);
     }
 };
 

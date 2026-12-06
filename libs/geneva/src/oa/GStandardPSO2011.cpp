@@ -128,7 +128,7 @@ void GStandardPSO2011::adjustPopulation_() {
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The individual exposes no floating point parameters; Standard PSO 2011" << '\n'
             << "requires a continuous (double / float) genome." << '\n'
         );
@@ -397,7 +397,7 @@ Fitness GStandardPSO2011::updateBests() {
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         const auto &ind = (*population().at(i));
-        const double fit = minOnly_transformed_fitness(ind);
+        const double fit = minOnlyTransformedFitness(ind);
 
         // Update the personal best (lower minimization fitness is always better).
         if(fit < personal_best_fitness_[i]) {

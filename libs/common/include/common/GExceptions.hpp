@@ -61,7 +61,7 @@ namespace Gem::Common {
 /**
  * General exception class to be thrown in the case of severe errors
  * in the Geneva library collection. It is raised in one way,
- * throw GException(g_error_streamer() << ...) (common/GErrorStreamer.hpp),
+ * throw GException(GErrorStreamer() << ...) (common/GErrorStreamer.hpp),
  * which puts the time and place of the throw in front of the message.
  */
 class GException : public std::runtime_error {
@@ -82,8 +82,7 @@ std::ostream &operator<<(std::ostream &o, const GException &g);
  * An exception to be thrown in case of an expectation violation. This is used
  * in the compare infrastructure, but listed here to resolve a circular dependency.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_expectation_violation : public GException {
+class GExpectationViolation : public GException {
 public:
     using GException::GException;
 };

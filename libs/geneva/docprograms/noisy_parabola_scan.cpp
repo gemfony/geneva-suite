@@ -72,9 +72,9 @@
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "dietrich/GPlotDesigner.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -243,7 +243,7 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
 
 // NOLINTNEXTLINE(readability-function-size) -- documentation program's main: a linear script of the scan and the figures it draws
 int main() {
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
 
     // ---------------------------------------------------------------------------------------
     // The problem: the Berlich noisy parabola, f(x) = (cos(|x|^2) + 2) |x|^2, in two dimensions.
@@ -354,7 +354,7 @@ int main() {
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.
     Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         consumerModules()
     );
 

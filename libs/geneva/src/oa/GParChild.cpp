@@ -505,7 +505,7 @@ void GParChild::fixAfterJobSubmission() {
     // Check that individuals do exist in the population. We cannot continue, if this is not the case
     if(this->empty()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Population holds no data" << '\n'
+            Gem::Common::GErrorStreamer() << "Population holds no data" << '\n'
         );
     }
 
@@ -521,7 +521,7 @@ void GParChild::fixAfterJobSubmission() {
     // Check that the last individual is not unprocessed. This is a severe error.
     if(population().back()->is_due_for_processing()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The last individual in the population is unprocessed" << '\n'
             << "so we cannot use it for cloning" << '\n'
         );
@@ -738,7 +738,7 @@ void GParChild::adjustPopulation_() {
     // Has the population size been set at all ?
     if(GOptimizationAlgorithmBase::configuredPopulationSize() == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The population size is 0." << '\n'
             << "Did you call GOptimizationAlgorithmBase::setParentsAndPopulationSize() ?" << '\n'
         );

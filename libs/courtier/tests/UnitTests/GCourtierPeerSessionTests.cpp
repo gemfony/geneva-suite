@@ -78,7 +78,7 @@ using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
 using Gem::Courtier::Tests::GInProcessPeer;
-using Gem::Courtier::Tests::IoThreads;
+using Gem::Courtier::Tests::GIoThreads;
 using namespace std::chrono_literals;
 
 namespace {
@@ -98,7 +98,7 @@ using Gem::Common::Testing::eventually;
  * callers as items became available, skipping one that is gone, and a session's lease puts back
  * what the session held when the session goes.
  */
-class FakeConsumer {
+class GFakeConsumer {
 public:
     /**
      * @brief Makes items available and wakes the parked sessions for them
@@ -136,9 +136,9 @@ public:
 
     /** @brief @return The hooks of one session */
     session_type::SessionHooks hooks() {
-        const auto lease = std::make_shared<Lease>(*this);
+        const auto lease = std::make_shared<GLease>(*this);
         return session_type::SessionHooks{
-            .getPayloadItem =
+            .get_payload_item =
                 [this, lease](GWakeFn wake) {
                     GCheckoutResult<GFaultyContainer> result;
                     const std::scoped_lock lock(mutex_);
@@ -160,24 +160,24 @@ public:
                     result.item->setCorrelationId(number);
                     return result;
                 },
-            .putPayloadItem =
+            .put_payload_item =
                 [this, lease](GCommandContainerT<GFaultyContainer> frame) {
                     const std::scoped_lock lock(mutex_);
                     lease->held.erase(frame.outcome().correlation_id);
                     ++n_checked_in_;
                 },
-            .failPayloadItem =
+            .fail_payload_item =
                 [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &) {
                     const std::scoped_lock lock(mutex_);
                     lease->held.erase(id);
                     ++n_failed_;
                 },
-            .checkServerStopped =
+            .check_server_stopped =
                 [this] {
                     const std::scoped_lock lock(mutex_);
                     return stopped_;
                 },
-            .serverSignOn = [this](bool on) { n_sessions_.fetch_add(on ? 1 : -1); },
+            .server_sign_on = [this](bool on) { n_sessions_.fetch_add(on ? 1 : -1); },
         };
     }
 
@@ -208,17 +208,17 @@ public:
 
 private:
     /** @brief What one session holds; put back when the session's hooks go */
-    struct Lease {
-        explicit Lease(FakeConsumer &consumer)
+    struct GLease {
+        explicit GLease(GFakeConsumer &consumer)
           : consumer_(consumer) { /* nothing */
         }
-        ~Lease() {
+        ~GLease() {
             this->giveBack();
         }
-        Lease(const Lease &) = delete;
-        Lease(Lease &&) = delete;
-        Lease &operator=(const Lease &) = delete;
-        Lease &operator=(Lease &&) = delete;
+        GLease(const GLease &) = delete;
+        GLease(GLease &&) = delete;
+        GLease &operator=(const GLease &) = delete;
+        GLease &operator=(GLease &&) = delete;
 
         /** @brief Puts back every item held */
         void giveBack() {
@@ -236,7 +236,7 @@ private:
         std::set<std::size_t> held; ///< Under the consumer's mutex
 
     private:
-        FakeConsumer &consumer_; ///< Outlives every session
+        GFakeConsumer &consumer_; ///< Outlives every session
     };
 
     /** @brief Wakes up to @p n parked sessions, skipping those that are gone @param n How many */
@@ -269,7 +269,7 @@ private:
 
 /******************************************************************************/
 /** @brief The client's end of a session's connection: sends frames, records what arrives. */
-class ClientEnd : public std::enable_shared_from_this<ClientEnd> {
+class GClientEnd : public std::enable_shared_from_this<GClientEnd> {
 public:
     /** @brief Starts @p peer for this end @param peer The client's end of the pair */
     void start(const std::shared_ptr<GPeerI> &peer) {
@@ -277,8 +277,8 @@ public:
         const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
-                .onOpen = {},
-                .onMessage =
+                .on_open = {},
+                .on_message =
                     [self](std::string &&message) {
                         const std::string bytes{std::move(message)};
                         GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
@@ -291,7 +291,7 @@ public:
                         }
                         self->kinds_.push_back(frame.kind());
                     },
-                .onClosed =
+                .on_closed =
                     [self](GPeerEnd end, GPeerClose how, std::string_view) {
                         const std::scoped_lock lock(self->mutex_);
                         self->closed_ =
@@ -388,7 +388,7 @@ private:
 /******************************************************************************/
 /** @brief One session and its client, on the given executors */
 struct Connection {
-    std::shared_ptr<ClientEnd> client = std::make_shared<ClientEnd>(); ///< The client's role
+    std::shared_ptr<GClientEnd> client = std::make_shared<GClientEnd>(); ///< The client's role
     std::shared_ptr<GPeerI> client_peer; ///< Held by the test so that it can be closed
     std::weak_ptr<GPeerI> server_peer;   ///< The session's end
 };
@@ -404,7 +404,7 @@ struct Connection {
  * @return The connection
  */
 Connection connect(
-    FakeConsumer &consumer,
+    GFakeConsumer &consumer,
     const boost::asio::any_io_executor &server_executor,
     const boost::asio::any_io_executor &client_executor,
     GWireBlobRegistry *registry = nullptr,
@@ -433,9 +433,9 @@ TEST_CASE(
     "GPeerSessionT: the requests a parked session owes are answered when it is woken",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         connection.client->send(GFrameKind::PULL);
@@ -463,12 +463,12 @@ TEST_CASE(
     "GPeerSessionT: a session woken after its connection ended passes its item on",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
+    GFakeConsumer consumer;
     // The sessions run on a context this test drives itself, so that the order of their handlers
     // is known: the close of the first connection is handled before its wake-up. The client's
     // threads are joined before that context goes.
     boost::asio::io_context server_ctx;
-    IoThreads client;
+    GIoThreads client;
     const auto first = connect(consumer, server_ctx.get_executor(), client.executor(), nullptr, 1);
     auto second = connect(consumer, server_ctx.get_executor(), client.executor(), nullptr, 2);
 
@@ -511,9 +511,9 @@ TEST_CASE(
 /******************************************************************************/
 /** A RESULT is checked in and asks for nothing: one PULL after it is answered once. */
 TEST_CASE("GPeerSessionT: a RESULT is checked in and owes nothing", "[courtier][peer][session]") {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         consumer.offer({1, 2});
@@ -539,9 +539,9 @@ TEST_CASE(
     "GPeerSessionT: at the stop a session with owed requests closes with RUN_ENDED",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         connection.client->send(GFrameKind::PULL);
@@ -567,9 +567,9 @@ TEST_CASE(
     "nothing",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         REQUIRE(eventually([&] { return consumer.nSessions() == 1; }));
@@ -588,12 +588,12 @@ TEST_CASE(
     "GPeerSessionT: a session releases the blob state of its client in its destructor",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
+    GFakeConsumer consumer;
     GWireBlobRegistry registry;
     const GWireBlobId blob{17, 4};
     constexpr GWirePeerId PEER = 5;
-    IoThreads server;
-    IoThreads client;
+    GIoThreads server;
+    GIoThreads client;
     {
         const auto connection =
             connect(consumer, server.executor(), client.executor(), &registry, PEER);
@@ -613,9 +613,9 @@ TEST_CASE(
     "GPeerSessionT: a session greets its client with HELLO first",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         consumer.offer({1});
@@ -641,11 +641,11 @@ TEST_CASE(
 ) {
     const auto mode = GENERATE(BIN, Gem::Common::SerializationMode::JSON);
     constexpr GWirePeerId PEER = 1;
-    FakeConsumer consumer;
+    GFakeConsumer consumer;
     GWireBlobRegistry registry;
     const GWireBlobId blob{17, 4};
-    IoThreads server;
-    IoThreads client;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection =
             connect(consumer, server.executor(), client.executor(), &registry, PEER, mode);
@@ -681,11 +681,11 @@ TEST_CASE(
     "[courtier][peer][session]"
 ) {
     constexpr GWirePeerId PEER = 1;
-    FakeConsumer consumer;
+    GFakeConsumer consumer;
     GWireBlobRegistry registry;
     const GWireBlobId blob{17, 4};
-    IoThreads server;
-    IoThreads client;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor(), &registry, PEER);
         consumer.offer({1});
@@ -719,9 +719,9 @@ TEST_CASE(
     "[courtier][peer][session]"
 ) {
     const auto mode = GENERATE(BIN, Gem::Common::SerializationMode::JSON);
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor(), nullptr, 1, mode);
         consumer.offer({1});
@@ -751,9 +751,9 @@ TEST_CASE(
     "GPeerSessionT: after its own close a session checks a result in and answers nothing",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto connection = connect(consumer, server.executor(), client.executor());
         consumer.offer({1, 2});
@@ -795,9 +795,9 @@ TEST_CASE(
     "GPeerSessionT: an item longer than the transport can carry fails and the connection stays",
     "[courtier][peer][session]"
 ) {
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         auto [server_end, client_end] = GInProcessPeer::makePair(
             server.executor(),
@@ -835,9 +835,9 @@ TEST_CASE(
 ) {
     auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
-    FakeConsumer consumer;
-    IoThreads server;
-    IoThreads client;
+    GFakeConsumer consumer;
+    GIoThreads server;
+    GIoThreads client;
     {
         const auto connection = connect(consumer, server.executor(), client.executor());
         GCommandContainerT<GFaultyContainer> hello{GFrameKind::NONE};

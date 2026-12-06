@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".py"
  */
-std::string MatplotlibEmitter::fileExtension() const {
+std::string GMatplotlibEmitter::fileExtension() const {
     return {".py"};
 }
 
@@ -300,7 +300,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
  * @return The complete matplotlib (Python) script as a string
  */
 // NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
-std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -310,9 +310,9 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad (one is a flat Axes, the other an mplot3d Axes).
-    validateScriptPads(gpd.plotters_cnt_, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
+    validateScriptPads(gpd.plotters_cnt_, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
     warnPadOverflow(
-        "MatplotlibEmitter::emitDocument()",
+        "GMatplotlibEmitter::emitDocument()",
         gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
@@ -359,7 +359,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
         const ScriptKind k =
-            classifyForScript(*p, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
+            classifyForScript(*p, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "ax = fig.add_subplot(" << rows << ", " << cols << ", " << pad_idx
@@ -390,7 +390,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
                           classifyForScript(
                               *sp,
                               true,
-                              "MatplotlibEmitter::emitDocument()",
+                              "GMatplotlibEmitter::emitDocument()",
                               "matplotlib"
                           ),
                           "ax",

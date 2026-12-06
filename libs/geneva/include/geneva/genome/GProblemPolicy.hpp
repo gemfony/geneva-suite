@@ -40,10 +40,10 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommonMathHelperFunctionsT.hpp" // grational_sigmoid
+#include "common/GCommonMathHelperFunctionsT.hpp" // rationalSigmoid
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
+#include "common/GMemberReflectionT.hpp" // makeMember / serializeMembers / loadMembers
 #include "common/GSettings.hpp"          // setting(), serializeSettings()
 #include "geneva/GOptimizationEnums.hpp" // MaxMode, EvaluationPolicy, the sigmoid constants
 #include "geneva/genome/GConstraint.hpp"
@@ -171,7 +171,7 @@ struct GGenomeSettings {
  */
 class GProblemPolicy {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief The single declaration of the policy's members -- the settings plus the (polymorphic,
@@ -181,8 +181,8 @@ class GProblemPolicy {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_cloneable_container_member("constraints_", self.constraints_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeCloneableContainerMember("constraints_", self.constraints_)
         );
     }
 
@@ -194,7 +194,7 @@ class GProblemPolicy {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -262,7 +262,7 @@ public:
      * @return The sigmoid-transformed fitness value
      */
     [[nodiscard]] double sigmoidTransform(double raw_value) const {
-        return Gem::Common::grational_sigmoid(raw_value, settings_.barrier, settings_.steepness);
+        return Gem::Common::rationalSigmoid(raw_value, settings_.barrier, settings_.steepness);
     }
 
     /***************************************************************************/

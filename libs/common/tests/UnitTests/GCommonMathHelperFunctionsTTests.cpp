@@ -48,106 +48,106 @@
 using Catch::Approx;
 using Gem::Weft::Testing::allocationControl;
 
-// --- grational_sigmoid ---------------------------------------------------
+// --- rationalSigmoid ---------------------------------------------------
 
 TEST_CASE(
-    "grational_sigmoid<double>: zero input yields zero output",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<double>: zero input yields zero output",
+    "[common][math][rationalSigmoid]"
 ) {
-    REQUIRE(Gem::Common::grational_sigmoid(0., 10., 1.) == Approx(0.));
-    REQUIRE(Gem::Common::grational_sigmoid(0., -5., 2.) == Approx(0.));
+    REQUIRE(Gem::Common::rationalSigmoid(0., 10., 1.) == Approx(0.));
+    REQUIRE(Gem::Common::rationalSigmoid(0., -5., 2.) == Approx(0.));
 }
 
 TEST_CASE(
-    "grational_sigmoid<float>: zero input yields zero output",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<float>: zero input yields zero output",
+    "[common][math][rationalSigmoid]"
 ) {
-    REQUIRE(Gem::Common::grational_sigmoid(0.f, 10.f, 1.f) == Approx(0.f));
+    REQUIRE(Gem::Common::rationalSigmoid(0.f, 10.f, 1.f) == Approx(0.f));
 }
 
 TEST_CASE(
-    "grational_sigmoid<double>: output is bounded by ±barrier",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<double>: output is bounded by ±barrier",
+    "[common][math][rationalSigmoid]"
 ) {
     const double barrier = 10.;
     const double steepness = 1.;
-    double const large_pos = Gem::Common::grational_sigmoid(1e6, barrier, steepness);
+    double const large_pos = Gem::Common::rationalSigmoid(1e6, barrier, steepness);
     REQUIRE(large_pos > 0.);
     REQUIRE(large_pos < barrier);
     REQUIRE(large_pos == Approx(barrier).epsilon(0.01));
 
-    double const large_neg = Gem::Common::grational_sigmoid(-1e6, barrier, steepness);
+    double const large_neg = Gem::Common::rationalSigmoid(-1e6, barrier, steepness);
     REQUIRE(large_neg < 0.);
     REQUIRE(large_neg > -barrier);
     REQUIRE(large_neg == Approx(-barrier).epsilon(0.01));
 }
 
 TEST_CASE(
-    "grational_sigmoid<float>: output is bounded by ±barrier",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<float>: output is bounded by ±barrier",
+    "[common][math][rationalSigmoid]"
 ) {
     const float barrier = 5.f;
     const float steepness = 1.f;
-    float const large_pos = Gem::Common::grational_sigmoid(1e5f, barrier, steepness);
+    float const large_pos = Gem::Common::rationalSigmoid(1e5f, barrier, steepness);
     REQUIRE(large_pos > 0.f);
     REQUIRE(large_pos < barrier);
     REQUIRE(large_pos == Approx(barrier).epsilon(0.01));
 
-    float const large_neg = Gem::Common::grational_sigmoid(-1e5f, barrier, steepness);
+    float const large_neg = Gem::Common::rationalSigmoid(-1e5f, barrier, steepness);
     REQUIRE(large_neg < 0.f);
     REQUIRE(large_neg > -barrier);
     REQUIRE(large_neg == Approx(-barrier).epsilon(0.01));
 }
 
 TEST_CASE(
-    "grational_sigmoid: an infinite input maps to its limit",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid: an infinite input maps to its limit",
+    "[common][math][rationalSigmoid]"
 ) {
     // Guards against inf / inf: a NaN as the transformed fitness of an infinite raw result
     double const inf = std::numeric_limits<double>::infinity();
-    CHECK(Gem::Common::grational_sigmoid(inf, 10., 1.) == 10.);
-    CHECK(Gem::Common::grational_sigmoid(-inf, 10., 1.) == -10.);
+    CHECK(Gem::Common::rationalSigmoid(inf, 10., 1.) == 10.);
+    CHECK(Gem::Common::rationalSigmoid(-inf, 10., 1.) == -10.);
     float const inf_f = std::numeric_limits<float>::infinity();
-    CHECK(Gem::Common::grational_sigmoid(inf_f, 5.f, 2.f) == 5.f);
-    CHECK(Gem::Common::grational_sigmoid(-inf_f, 5.f, 2.f) == -5.f);
+    CHECK(Gem::Common::rationalSigmoid(inf_f, 5.f, 2.f) == 5.f);
+    CHECK(Gem::Common::rationalSigmoid(-inf_f, 5.f, 2.f) == -5.f);
 }
 
 TEST_CASE(
-    "grational_sigmoid<double>: antisymmetry f(-x) == -f(x)",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<double>: antisymmetry f(-x) == -f(x)",
+    "[common][math][rationalSigmoid]"
 ) {
     const double barrier = 10.;
     const double steepness = 1.;
     for(double const v : {0.1, 1.0, 5.0, 100.0}) {
         REQUIRE(
-            Gem::Common::grational_sigmoid(-v, barrier, steepness) ==
-            Approx(-Gem::Common::grational_sigmoid(v, barrier, steepness))
+            Gem::Common::rationalSigmoid(-v, barrier, steepness) ==
+            Approx(-Gem::Common::rationalSigmoid(v, barrier, steepness))
         );
     }
 }
 
 TEST_CASE(
-    "grational_sigmoid<float>: antisymmetry f(-x) == -f(x)",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<float>: antisymmetry f(-x) == -f(x)",
+    "[common][math][rationalSigmoid]"
 ) {
     const float barrier = 3.f;
     const float steepness = 2.f;
     for(float const v : {0.1f, 1.0f, 5.0f}) {
         REQUIRE(
-            Gem::Common::grational_sigmoid(-v, barrier, steepness) ==
-            Approx(-Gem::Common::grational_sigmoid(v, barrier, steepness))
+            Gem::Common::rationalSigmoid(-v, barrier, steepness) ==
+            Approx(-Gem::Common::rationalSigmoid(v, barrier, steepness))
         );
     }
 }
 
 TEST_CASE(
-    "grational_sigmoid<double>: steeper curve converges faster",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<double>: steeper curve converges faster",
+    "[common][math][rationalSigmoid]"
 ) {
     const double barrier = 10.;
     const double v = 5.;
-    double const slow = Gem::Common::grational_sigmoid(v, barrier, 10.);
-    double const fast = Gem::Common::grational_sigmoid(v, barrier, 1.);
+    double const slow = Gem::Common::rationalSigmoid(v, barrier, 10.);
+    double const fast = Gem::Common::rationalSigmoid(v, barrier, 1.);
     REQUIRE(slow > 0.);
     REQUIRE(fast > 0.);
     REQUIRE(slow < barrier);
@@ -156,17 +156,17 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "grational_sigmoid<double>: known value at v==steepness",
-    "[common][math][grational_sigmoid]"
+    "rationalSigmoid<double>: known value at v==steepness",
+    "[common][math][rationalSigmoid]"
 ) {
     for(double const s : {1., 2., 5.}) {
-        REQUIRE(Gem::Common::grational_sigmoid(s, 10., s) == Approx(5.));
+        REQUIRE(Gem::Common::rationalSigmoid(s, 10., s) == Approx(5.));
     }
 }
 
-TEST_CASE("grational_sigmoid: zero steepness throws", "[common][math][grational_sigmoid]") {
-    REQUIRE_THROWS_AS(Gem::Common::grational_sigmoid(1., 10., 0.), Gem::Common::GException);
-    REQUIRE_THROWS_AS(Gem::Common::grational_sigmoid(1., 10., -1.), Gem::Common::GException);
+TEST_CASE("rationalSigmoid: zero steepness throws", "[common][math][rationalSigmoid]") {
+    REQUIRE_THROWS_AS(Gem::Common::rationalSigmoid(1., 10., 0.), Gem::Common::GException);
+    REQUIRE_THROWS_AS(Gem::Common::rationalSigmoid(1., 10., -1.), Gem::Common::GException);
 }
 
 // --- enforceRangeConstraint ----------------------------------------------
@@ -286,13 +286,13 @@ TEST_CASE("getWorstCase/getBestCase SortOrder overloads", "[common][math][worstB
 }
 
 TEST_CASE(
-    "ascendingNaNLast sorts in ascending order with NaN last",
+    "ASCENDING_NAN_LAST sorts in ascending order with NaN last",
     "[common][math][comparisons]"
 ) {
     double const nan = std::numeric_limits<double>::quiet_NaN();
     double const inf = std::numeric_limits<double>::infinity();
     std::vector<double> values{3., nan, -inf, 1., nan, inf, 2.};
-    std::ranges::sort(values, Gem::Common::ascendingNaNLast);
+    std::ranges::sort(values, Gem::Common::ASCENDING_NAN_LAST);
     CHECK(
         std::vector<double>(values.begin(), values.begin() + 5) ==
         std::vector<double>{-inf, 1., 2., 3., inf}
@@ -710,64 +710,58 @@ TEST_CASE(
 
 TEST_CASE("GMean: single element returns that element", "[common][math][GMean]") {
     std::vector<double> const v{7.5};
-    REQUIRE(Gem::Common::GMean(v) == Approx(7.5));
+    REQUIRE(Gem::Common::mean(v) == Approx(7.5));
 }
 
 TEST_CASE("GMean: known arithmetic mean", "[common][math][GMean]") {
     std::vector<double> const v{1., 2., 3., 4., 5.};
-    REQUIRE(Gem::Common::GMean(v) == Approx(3.));
+    REQUIRE(Gem::Common::mean(v) == Approx(3.));
 }
 
 TEST_CASE("GMean: constant vector returns the constant", "[common][math][GMean]") {
     std::vector<double> const v(10, 4.2);
-    REQUIRE(Gem::Common::GMean(v) == Approx(4.2));
+    REQUIRE(Gem::Common::mean(v) == Approx(4.2));
 }
 
 TEST_CASE("GMean: empty vector throws", "[common][math][GMean]") {
-    REQUIRE_THROWS_AS(Gem::Common::GMean(std::vector<double>{}), Gem::Common::GException);
+    REQUIRE_THROWS_AS(Gem::Common::mean(std::vector<double>{}), Gem::Common::GException);
 }
 
-// --- GStandardDeviation --------------------------------------------------
+// --- standardDeviation --------------------------------------------------
 
-TEST_CASE(
-    "GStandardDeviation: single element gives sigma=0",
-    "[common][math][GStandardDeviation]"
-) {
+TEST_CASE("standardDeviation: single element gives sigma=0", "[common][math][standardDeviation]") {
     std::vector<double> const v{3.7};
-    auto [mean, sigma] = Gem::Common::GStandardDeviation(v);
+    auto [mean, sigma] = Gem::Common::standardDeviation(v);
     REQUIRE(mean == Approx(3.7));
     REQUIRE(sigma == Approx(0.));
 }
 
-TEST_CASE(
-    "GStandardDeviation: constant vector gives sigma=0",
-    "[common][math][GStandardDeviation]"
-) {
+TEST_CASE("standardDeviation: constant vector gives sigma=0", "[common][math][standardDeviation]") {
     std::vector<double> const v(5, 2.0);
-    auto [mean, sigma] = Gem::Common::GStandardDeviation(v);
+    auto [mean, sigma] = Gem::Common::standardDeviation(v);
     REQUIRE(mean == Approx(2.0));
     REQUIRE(sigma == Approx(0.));
 }
 
-TEST_CASE("GStandardDeviation: known values 1 to 5", "[common][math][GStandardDeviation]") {
+TEST_CASE("standardDeviation: known values 1 to 5", "[common][math][standardDeviation]") {
     std::vector<double> const v{1., 2., 3., 4., 5.};
-    auto [mean, sigma] = Gem::Common::GStandardDeviation(v);
+    auto [mean, sigma] = Gem::Common::standardDeviation(v);
     REQUIRE(mean == Approx(3.));
     REQUIRE(sigma == Approx(std::sqrt(2.5)));
 }
 
-// --- PowSmallPosInt ------------------------------------------------------
+// --- powSmallPosInt ------------------------------------------------------
 
-TEST_CASE("PowSmallPosInt: compile-time integer powers", "[common][math][PowSmallPosInt]") {
-    static_assert(Gem::Common::PowSmallPosInt<2, 0>() == 1);
-    static_assert(Gem::Common::PowSmallPosInt<5, 0>() == 1);
-    static_assert(Gem::Common::PowSmallPosInt<7, 1>() == 7);
-    static_assert(Gem::Common::PowSmallPosInt<2, 1>() == 2);
-    static_assert(Gem::Common::PowSmallPosInt<2, 2>() == 4);
-    static_assert(Gem::Common::PowSmallPosInt<2, 8>() == 256);
-    static_assert(Gem::Common::PowSmallPosInt<3, 3>() == 27);
-    static_assert(Gem::Common::PowSmallPosInt<3, 4>() == 81);
-    static_assert(Gem::Common::PowSmallPosInt<10, 3>() == 1000);
+TEST_CASE("powSmallPosInt: compile-time integer powers", "[common][math][powSmallPosInt]") {
+    static_assert(Gem::Common::powSmallPosInt<2, 0>() == 1);
+    static_assert(Gem::Common::powSmallPosInt<5, 0>() == 1);
+    static_assert(Gem::Common::powSmallPosInt<7, 1>() == 7);
+    static_assert(Gem::Common::powSmallPosInt<2, 1>() == 2);
+    static_assert(Gem::Common::powSmallPosInt<2, 2>() == 4);
+    static_assert(Gem::Common::powSmallPosInt<2, 8>() == 256);
+    static_assert(Gem::Common::powSmallPosInt<3, 3>() == 27);
+    static_assert(Gem::Common::powSmallPosInt<3, 4>() == 81);
+    static_assert(Gem::Common::powSmallPosInt<10, 3>() == 1000);
     SUCCEED();
 }
 

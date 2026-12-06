@@ -77,7 +77,7 @@ namespace Gem::Hap {
 // giving far better cache locality in the producer thread. Any
 // std::uniform_random_bit_generator (e.g. std::mt19937_64) can be substituted
 // here; every call site is engine-agnostic.
-using G_CPU_BASE_GENERATOR = xoshiro256pp;
+using G_CPU_BASE_GENERATOR = GXoshiro256pp;
 
 /**
  * @brief Name of the compiled-in public CPU engine (G_CPU_BASE_GENERATOR).
@@ -89,7 +89,7 @@ using G_CPU_BASE_GENERATOR = xoshiro256pp;
  * @return A static string literal naming the engine ("xoshiro256++" or "unknown")
  */
 inline const char *cpuEngineName() noexcept {
-    if constexpr(std::is_same_v<G_CPU_BASE_GENERATOR, xoshiro256pp>) {
+    if constexpr(std::is_same_v<G_CPU_BASE_GENERATOR, GXoshiro256pp>) {
         return "xoshiro256++";
     }
     else {
@@ -131,8 +131,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * regenerates only the consumed prefix: @c refresh() refills @f$[0,\texttt{current\_pos\_})@f$ and
  * resets the cursor, so a returned container costs only as much as was actually used.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class random_container {
+class GRandomContainer {
     friend class
         GRandomFactory; // Needed so we can prevent construction of containers outside of the factory
 
@@ -140,17 +139,17 @@ public:
     /***************************************************************************/
     // Deleted constructors and assignment operators
 
-    random_container() = delete; ///< The default constructor -- intentionally deleted
-    random_container(const random_container &) =
+    GRandomContainer() = delete; ///< The default constructor -- intentionally deleted
+    GRandomContainer(const GRandomContainer &) =
         delete; ///< The copy constructor -- intentionally deleted
-    random_container(random_container &&) =
+    GRandomContainer(GRandomContainer &&) =
         delete; ///< The move constructor -- intentionally deleted
-    random_container &operator=(const random_container &) = delete; ///< intentionally deleted
-    random_container &operator=(random_container &&) = delete;      ///< Intentionally deleted
+    GRandomContainer &operator=(const GRandomContainer &) = delete; ///< intentionally deleted
+    GRandomContainer &operator=(GRandomContainer &&) = delete;      ///< Intentionally deleted
 
     /***************************************************************************/
     /** @brief The destructor */
-    ~random_container() = default;
+    ~GRandomContainer() = default;
 
     /***************************************************************************/
     /**
@@ -234,7 +233,7 @@ private:
 	  * @param rng A reference to an external random number generator used to fill the whole buffer
 	  */
     template <typename rng_type>
-    explicit random_container(rng_type &rng) {
+    explicit GRandomContainer(rng_type &rng) {
         // fill_from writes into the in-object std::array -- it allocates nothing, so there is
         // no bad_alloc to guard against here (the producer's `new` has its own catch-all).
         fill_from(rng, r_.size());
@@ -394,7 +393,7 @@ public:
      * warning names both numbers, and the start counts as done. If not one can be created, the call
      * throws, and the factory stays as if never started: a later call tries again.
      */
-    std::unique_ptr<random_container> getNewRandomContainer();
+    std::unique_ptr<GRandomContainer> getNewRandomContainer();
     /**
      * @brief Retrieval of a new seed for external or internal random number generators.
      *
@@ -408,7 +407,7 @@ public:
      * Returns a (possibly partially consumed) container to the factory so its
      * used entries can be refilled and the container reused.
      */
-    void returnUsedPackage(std::unique_ptr<random_container> &&p);
+    void returnUsedPackage(std::unique_ptr<GRandomContainer> &&p);
 
     /**
      * @brief The number of random-number packages the producer threads have delivered to the fresh
@@ -494,7 +493,7 @@ private:
      * The producers' reservation in the process-wide thread budget (taken when the producer
      * threads are lazily started, returned after they are joined in finalize()).
      */
-    Gem::Common::Concurrency::GThreadBudget::Reservation producer_budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation producer_budget_;
 
     Gem::Common::Concurrency::GThreadGroup
         producer_threads_; ///< A thread group that holds the raw-random-word producer threads
@@ -504,13 +503,13 @@ private:
      * FACTORY_QUEUE_BACKEND (GHapEnums.hpp).
      */
     Gem::Common::Concurrency::GMPMCQueueT<
-        std::unique_ptr<random_container>,
+        std::unique_ptr<GRandomContainer>,
         DEFAULT_FACTORY_BUFFER_SIZE,
         FACTORY_QUEUE_BACKEND>
         p_fresh_bfr_; // Note: Absolutely needs to be defined after the thread group !!!
     /** @brief A bounded buffer holding random number packages ready for recycling */
     Gem::Common::Concurrency::GMPMCQueueT<
-        std::unique_ptr<random_container>,
+        std::unique_ptr<GRandomContainer>,
         DEFAULT_FACTORY_BUFFER_SIZE,
         FACTORY_QUEUE_BACKEND>
         p_ret_bfr_;

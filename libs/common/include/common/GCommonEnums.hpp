@@ -105,8 +105,7 @@ using ENUMBASETYPE = std::uint16_t;
  * @endcode
  */
 template <typename enum_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept named_enum =
+concept NamedEnum =
     std::is_enum_v<enum_type> && requires { gem_enum_names(std::declval<enum_type>()); };
 
 namespace Detail {
@@ -115,11 +114,11 @@ namespace Detail {
  * the overload and is not read, so any value of the enum serves, also one that is none of its
  * enumerators.
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 inline constexpr auto enum_names_v = gem_enum_names(static_cast<enum_type>(0));
 
 /** @brief The values of an enum, in the order of its name table */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 inline constexpr auto enum_values_v = []<std::size_t... POS>(std::index_sequence<POS...>) {
     return std::array<enum_type, sizeof...(POS)>{enum_names_v<enum_type>.at(POS).first...};
 }(std::make_index_sequence<enum_names_v<enum_type>.size()>{});
@@ -130,7 +129,7 @@ inline constexpr auto enum_values_v = []<std::size_t... POS>(std::index_sequence
  * @tparam enum_type An enum with a name table
  * @return true if no value and no name appears twice
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 consteval bool enumNamesAreComplete() {
     auto const &names = Detail::enum_names_v<enum_type>;
     for(std::size_t pos = 0; pos < names.size(); ++pos) {
@@ -152,7 +151,7 @@ consteval bool enumNamesAreComplete() {
  * @param value The value
  * @return Its name, or "<invalid value N>" for a value without one
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] constexpr std::string enumName(enum_type value) {
     static_assert(
         enumNamesAreComplete<enum_type>(),
@@ -173,7 +172,7 @@ template <named_enum enum_type>
  * @param name A name, spelled exactly as in the table
  * @return The value, or nothing if no value has this name
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] constexpr std::optional<enum_type> enumFromName(std::string_view name) noexcept {
     static_assert(
         enumNamesAreComplete<enum_type>(),
@@ -193,7 +192,7 @@ template <named_enum enum_type>
  * @tparam enum_type The enum whose names are listed
  * @return The names in the order of the table, separated by commas and a final "or"
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] std::string enumNameList() {
     auto const &names = Detail::enum_names_v<enum_type>;
     std::string text;
@@ -224,7 +223,7 @@ template <named_enum enum_type>
  * @param x The enum value to be streamed out
  * @return A reference to the output stream
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::ostream &operator<<(std::ostream &o, enum_type const &x) {
     // The wide intermediate keeps a std::uint8_t-based enum printing as a
     // number rather than as a single character
@@ -239,7 +238,7 @@ std::ostream &operator<<(std::ostream &o, enum_type const &x) {
  * @param x The enum value to be filled from the stream (unchanged if the stream fails)
  * @return A reference to the input stream
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::istream &operator>>(std::istream &i, enum_type &x) {
     // Wide intermediate for the same reason as in operator<< (a std::uint8_t
     // would otherwise be read as a single character)
@@ -262,7 +261,7 @@ std::istream &operator>>(std::istream &i, enum_type &x) {
  * @tparam enum_type The enum whose values are listed
  * @return The numeric values, separated by commas and a final "or"
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::string numericEnumValueList() {
     auto const &values = Detail::enum_values_v<enum_type>;
     std::string text;

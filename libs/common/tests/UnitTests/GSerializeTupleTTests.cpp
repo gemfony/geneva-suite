@@ -44,10 +44,10 @@ namespace {
 template <class oarchive_type, class iarchive_type, class tuple_type>
 tuple_type roundTrip(tuple_type const &in) {
     oarchive_type oa;
-    oa &Gem::Weft::make_nvp("t", in);
+    oa &Gem::Weft::makeNvp("t", in);
     tuple_type out{};
     iarchive_type ia(oa.str());
-    ia &Gem::Weft::make_nvp("t", out);
+    ia &Gem::Weft::makeNvp("t", out);
     return out;
 }
 
@@ -140,9 +140,9 @@ TEST_CASE(
     auto in = std::make_tuple(1, std::string{"abc"});
 
     Gem::Weft::GBinaryOArchive bin_oa;
-    bin_oa &Gem::Weft::make_nvp("t", in);
+    bin_oa &Gem::Weft::makeNvp("t", in);
     Gem::Weft::GJsonOArchive json_oa;
-    json_oa &Gem::Weft::make_nvp("t", in);
+    json_oa &Gem::Weft::makeNvp("t", in);
 
     CHECK_FALSE(bin_oa.str().empty());
     CHECK_FALSE(json_oa.str().empty());

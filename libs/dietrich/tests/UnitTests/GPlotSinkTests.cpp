@@ -53,9 +53,9 @@ using namespace Gem::Dietrich;
 namespace {
 
 // A fresh directory per test case, set as the recorder's directory, and removed at its end
-class ScratchDirectory {
+class GScratchDirectory {
 public:
-    explicit ScratchDirectory(std::string const &tag)
+    explicit GScratchDirectory(std::string const &tag)
       : dir_(
             Gem::Common::Testing::processScratchPath("gem_plot_sink_tests") /
             (tag + "_" +
@@ -63,9 +63,9 @@ public:
         ) {
         recorder().setDirectory(dir_);
     }
-    ScratchDirectory(ScratchDirectory const &) = delete;
-    ScratchDirectory &operator=(ScratchDirectory const &) = delete;
-    ~ScratchDirectory() {
+    GScratchDirectory(GScratchDirectory const &) = delete;
+    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
+    ~GScratchDirectory() {
         recorder().closeAll();
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
@@ -116,7 +116,7 @@ TEST_CASE(
     "a plot sink draws its series from the stream's columns and writes at the end",
     "[dietrich][record]"
 ) {
-    ScratchDirectory const dir("plot");
+    GScratchDirectory const dir("plot");
     GDataLog layout("Progress", 1, 1);
     layout.declareSeries(curve("best", {"iteration", "fitness"}));
     layout.setAddPrintCommand(true);
@@ -145,7 +145,7 @@ TEST_CASE(
 }
 
 TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][record]") {
-    ScratchDirectory const dir("backend");
+    GScratchDirectory const dir("backend");
     GDataLog layout("Curve", 1, 1);
     layout.declareSeries(curve("c", {"x", "y"}));
     {
@@ -165,7 +165,7 @@ TEST_CASE(
     "a histogram without bins gets one per distinct value; a derived sink completes the plot",
     "[dietrich][record]"
 ) {
-    ScratchDirectory const dir("hist");
+    GScratchDirectory const dir("hist");
     GDataLog layout("Adaptions", 3, 1);
     auto const own = layout.declareSeries(curve("own", {"a", "b"}));
     GPlotSpec hist(PlotKind::HIST_2D);
@@ -216,7 +216,7 @@ TEST_CASE(
     "a plot sink refuses text columns and series that are only partly the stream's",
     "[dietrich][record]"
 ) {
-    ScratchDirectory const dir("refuse");
+    GScratchDirectory const dir("refuse");
     {
         GDataLog layout("Text", 1, 1);
         layout.declareSeries(curve("t", {"x", "name"}));
@@ -246,7 +246,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     // records x = 3. The stream's CSV is cut back to x <= 2 and then holds the new row; the plot
     // of the resumed stream reads that CSV and draws all of it: 0, 1, 2 of the earlier run and the
     // new 3 -- not the earlier 3 and 4, and not the rows after the resume only.
-    ScratchDirectory const dir("plot_resume");
+    GScratchDirectory const dir("plot_resume");
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));
     auto const declare = [&layout](bool resume, bool with_csv, bool plot_first = false) {
@@ -267,8 +267,8 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
             GStreamOptions{
                 .sinks = std::move(sinks),
                 .resume = resume,
-                .resumeColumn = "x",
-                .resumeAfter = 2.
+                .resume_column = "x",
+                .resume_after = 2.
             }
         );
     };
@@ -324,7 +324,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
 TEST_CASE("a plot added to a stream that another library declares draws it", "[dietrich][record]") {
     // As a program would draw courtier's end-of-run report, which courtier declares without
     // knowing dietrich: the plot sink is added by the stream's name beforehand.
-    ScratchDirectory const dir("added_plot");
+    GScratchDirectory const dir("added_plot");
     GDataLog layout("End of run", 1, 1);
     layout.declareSeries(curve("returns", {"requeued", "dropped_returns"}));
     recorder().addSink("report", std::make_shared<GPlotSink>(layout));

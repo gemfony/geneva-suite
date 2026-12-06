@@ -59,11 +59,11 @@ int main(int argc, char **argv) {
         std::make_shared<Gem::Courtier::GWebsocketConsumerT<Gem::Courtier::GFaultyContainer>>(
             Gem::Courtier::GWebsocketConsumerConfig{
                 .ip = "127.0.0.1",
-                .serializationMode = Gem::Common::SerializationMode::BINARY,
-                .nThreads = 2,
+                .serialization_mode = Gem::Common::SerializationMode::BINARY,
+                .n_threads = 2,
                 // No keep-alive: the test cuts at the next byte its client sends, which must be
                 // the result, not a pong
-                .pingInterval = {std::chrono::seconds(0)}
+                .ping_interval = {std::chrono::seconds(0)}
             }
         );
     consumer->startServer();

@@ -43,11 +43,11 @@
 
 // Boost headers go here
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named_base (the named base emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamedBase (the named base emitter)
 #include "common/GChecks.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GMemberReflectionT.hpp" // make_member / g_load_members / serialize_members
+#include "common/GMemberReflectionT.hpp" // makeMember / loadMembers / serializeMembers
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp" // the non-generic processing-lifecycle base
@@ -77,7 +77,7 @@ template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
 class GTypedProcessableT : public GProcessable {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief The single declaration of this class's members, from which serialize() and the copy
@@ -87,11 +87,11 @@ class GTypedProcessableT : public GProcessable {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("pre_processing_disabled_", self.pre_processing_disabled_),
-            Gem::Common::make_member("post_processing_disabled_", self.post_processing_disabled_),
-            Gem::Common::make_cloneable_member("pre_processor_ptr_", self.pre_processor_ptr_),
-            Gem::Common::make_cloneable_member("post_processor_ptr_", self.post_processor_ptr_),
-            Gem::Common::make_member("stored_results_cnt_", self.stored_results_cnt_)
+            Gem::Common::makeMember("pre_processing_disabled_", self.pre_processing_disabled_),
+            Gem::Common::makeMember("post_processing_disabled_", self.post_processing_disabled_),
+            Gem::Common::makeCloneableMember("pre_processor_ptr_", self.pre_processor_ptr_),
+            Gem::Common::makeCloneableMember("post_processor_ptr_", self.post_processor_ptr_),
+            Gem::Common::makeMember("stored_results_cnt_", self.stored_results_cnt_)
         );
     }
 
@@ -104,8 +104,8 @@ class GTypedProcessableT : public GProcessable {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessable>(ar, "GProcessable", *this);
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::archiveNamedBase<GProcessable>(ar, "GProcessable", *this);
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -122,7 +122,7 @@ public:
      */
     GTypedProcessableT(GTypedProcessableT const &cp)
       : GProcessable(cp) { // the non-generic lifecycle state (status, errors, counters, timing)
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/
@@ -136,7 +136,7 @@ public:
     GTypedProcessableT &operator=(GTypedProcessableT const &cp) {
         if(this != &cp) {
             GProcessable::operator=(cp); // the non-generic lifecycle state
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
         return *this;
     }
@@ -187,7 +187,7 @@ public:
     [[nodiscard]] processing_result_type storedResult(std::size_t id = 0) const {
         if(not this->is_processed()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Tried to" << '\n'
                 << "retrieve stored result while the PROCESSED flag was not set" << '\n'
             );
@@ -409,11 +409,11 @@ protected:
     template <typename self_type>
     auto vetoMembersForCompare_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_transient_member(
+            Gem::Common::makeTransientMember(
                 "pre_processing_disabled_",
                 self.pre_processing_disabled_
             ),
-            Gem::Common::make_transient_member(
+            Gem::Common::makeTransientMember(
                 "post_processing_disabled_",
                 self.post_processing_disabled_
             )

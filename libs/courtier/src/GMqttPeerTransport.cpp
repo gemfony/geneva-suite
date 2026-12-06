@@ -183,7 +183,7 @@ void configure(client_type &client, const GMqttOptions &options) {
     client.brokers(options.host, options.port)
         .keep_alive(
             static_cast<std::uint16_t>(std::min<std::chrono::seconds::rep>(
-                options.keepAlive.count(),
+                options.keep_alive.count(),
                 std::numeric_limits<std::uint16_t>::max()
             ))
         )
@@ -225,7 +225,7 @@ std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
 GMqttOptions checked(GMqttOptions options) {
     if(options.topic.empty() || options.topic.find_first_of("+#") != std::string::npos) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In " << options.name << ": \"" << options.topic
             << "\" cannot be the prefix of the MQTT"
             << " topics (it must not be empty and must hold no wildcard)" << '\n'
@@ -292,7 +292,7 @@ GMqttPeer::GMqttPeer(
   , id_(std::move(id))
   , in_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/up" : "/down"))
   , out_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/down" : "/up"))
-  , limit_(limitFor(options_.keepAlive))
+  , limit_(limitFor(options_.keep_alive))
   , io_(std::move(io))
   , handler_strand_(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
@@ -648,8 +648,8 @@ void GMqttPeer::started_() {
     opened_ = true;
     const auto self = this->shared_from_this();
     boost::asio::post(handler_strand_, [self] {
-        if(self->handlers_.onOpen) {
-            self->handlers_.onOpen();
+        if(self->handlers_.on_open) {
+            self->handlers_.on_open();
         }
     });
     for(auto &message : waiting_) {
@@ -663,8 +663,8 @@ void GMqttPeer::started_() {
 /******************************************************************************/
 /** On the handler strand: hands one message to the role. @param message The message */
 void GMqttPeer::deliver_(std::string &message) {
-    if(handlers_.onMessage) {
-        handlers_.onMessage(std::move(message));
+    if(handlers_.on_message) {
+        handlers_.on_message(std::move(message));
     }
 }
 
@@ -887,10 +887,10 @@ std::size_t GMqttPeer::maxMessageBytes() const {
  * @param interval The server's keep-alive interval
  */
 void GMqttPeer::setKeepAlive(std::chrono::milliseconds interval) {
-    if(interval != std::chrono::milliseconds(options_.keepAlive)) {
+    if(interval != std::chrono::milliseconds(options_.keep_alive)) {
         GEM_LOGGER << options_.name << ": the server's keep-alive is " << interval.count()
                    << " ms; this end's MQTT keep-alive stays "
-                   << std::chrono::milliseconds(options_.keepAlive).count()
+                   << std::chrono::milliseconds(options_.keep_alive).count()
                    << " ms, as it was when it connected to the broker" << '\n'
                    << GEM_LOGGING;
     }
@@ -1004,8 +1004,8 @@ void GMqttPeer::letGo_(GLetGo let_go) {
 void GMqttPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
     GPeerHandlers handlers = std::move(handlers_);
     handlers_ = GPeerHandlers{};
-    if(handlers.onClosed) {
-        handlers.onClosed(end, how, detail);
+    if(handlers.on_closed) {
+        handlers.on_closed(end, how, detail);
     }
     owner_work_ = {};
 }
@@ -1099,7 +1099,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     }
     if(why.empty()) {
         boost::asio::post(strand_, [this] { this->connect_(); });
-        const auto limit = limitFor(options_.keepAlive);
+        const auto limit = limitFor(options_.keep_alive);
         if(joins_->answered.wait_for(limit)) {
             why = joins_->why; // written on the strand before the latch was counted down
         }
@@ -1119,7 +1119,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     on_peer_ = nullptr;
     handler_executor_ = boost::asio::any_io_executor{};
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
+        Gem::Common::GErrorStreamer()
         << "In " << name_ << ": no MQTT broker could be reached at " << options_.host << ":"
         << options_.port << ": " << why << '\n'
     );
@@ -1400,7 +1400,7 @@ std::chrono::milliseconds GMqttListener::stopGrace() const {
 /******************************************************************************/
 /** @return The MQTT keep-alive of the server's ends, named to their clients in the HELLO */
 std::chrono::milliseconds GMqttListener::keepAlive() const {
-    return options_.keepAlive;
+    return options_.keep_alive;
 }
 
 /******************************************************************************/

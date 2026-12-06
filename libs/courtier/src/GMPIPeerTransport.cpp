@@ -112,7 +112,7 @@ GMPIPeer::GMPIPeer(
   , executor_(strand_)
   , rank_(rank)
   , opening_(opening)
-  , max_message_bytes_(std::min(options.maxMessageBytes, static_cast<std::size_t>(INT_MAX)))
+  , max_message_bytes_(std::min(options.max_message_bytes, static_cast<std::size_t>(INT_MAX)))
   , name_(options.name) { /* nothing */
 }
 
@@ -298,8 +298,8 @@ void GMPIPeer::started_(GPeerHandlers handlers) {
     if(state_ == GState::ENDED) {
         GPeerHandlers ended = std::move(handlers_);
         handlers_ = GPeerHandlers{};
-        if(ended.onClosed && unreported_) {
-            ended.onClosed(unreported_->end, unreported_->how, unreported_->detail);
+        if(ended.on_closed && unreported_) {
+            ended.on_closed(unreported_->end, unreported_->how, unreported_->detail);
         }
         unreported_.reset();
         return;
@@ -319,8 +319,8 @@ void GMPIPeer::open_() {
     state_ = GState::OPEN;
     if(not close_requested_.load()) {
         role_open_ = true;
-        if(handlers_.onOpen) {
-            handlers_.onOpen();
+        if(handlers_.on_open) {
+            handlers_.on_open();
         }
     }
 }
@@ -375,8 +375,8 @@ void GMPIPeer::handle_(int tag, std::string &&bytes) {
 
     case TAG_PEER_MESSAGE:
         // Delivered until this end's close has been sent (it then ends), also after close() (rule 6)
-        if(state_ == GState::OPEN && role_open_ && handlers_.onMessage) {
-            handlers_.onMessage(std::move(bytes));
+        if(state_ == GState::OPEN && role_open_ && handlers_.on_message) {
+            handlers_.on_message(std::move(bytes));
         }
         else if(state_ == GState::WAITING) {
             GEM_LOGGER << name_ << ": a message from rank " << rank_
@@ -494,8 +494,8 @@ void GMPIPeer::finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
     }
     GPeerHandlers handlers = std::move(handlers_);
     handlers_ = GPeerHandlers{};
-    if(handlers.onClosed) {
-        handlers.onClosed(end, how, detail);
+    if(handlers.on_closed) {
+        handlers.on_closed(end, how, detail);
     }
 }
 
@@ -515,7 +515,7 @@ GMPIListener::GMPIListener(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions op
   , options_(std::move(options)) {
     if(not calls_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "No calls to MPI were given" << '\n'
+            Gem::Common::GErrorStreamer() << "No calls to MPI were given" << '\n'
         );
     }
 }
@@ -557,13 +557,13 @@ GMPIListener::~GMPIListener() {
 void GMPIListener::start(boost::asio::any_io_executor executor, on_peer_type on_peer) {
     if(core_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "In " << options_.name << ": Error!" << '\n'
-                                            << "The listener has been started before" << '\n'
+            Gem::Common::GErrorStreamer() << "In " << options_.name << ": Error!" << '\n'
+                                          << "The listener has been started before" << '\n'
         );
     }
     if(calls_->size() < 2) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In " << options_.name << ": Error!" << '\n'
             << "The MPI consumer has no client rank: its communicator holds this rank only, "
                "which submits the work. The work is evaluated on the other ranks of the job, and "
@@ -717,7 +717,7 @@ void GMPIListener::endWork() {
     this->tellEnds_();
     if(core_) {
         // The closes just sent, and what else is under way, get the drain grace to arrive
-        std::ignore = core_->drainSends(options_.poll.drainGrace);
+        std::ignore = core_->drainSends(options_.poll.drain_grace);
         std::ignore = core_->shutdown();
     }
     poll_context_.shutdown();
@@ -736,7 +736,7 @@ std::chrono::milliseconds GMPIListener::stopGrace() const {
 /******************************************************************************/
 /** @return The keep-alive interval of the poll, which the sessions name to their clients */
 std::chrono::milliseconds GMPIListener::keepAlive() const {
-    return options_.poll.keepAlive;
+    return options_.poll.keep_alive;
 }
 
 /******************************************************************************/
@@ -764,7 +764,7 @@ void GMPIListener::announceEndWithoutStart() {
 
     const auto ended = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(peers.size());
     for(const auto &peer : peers) {
-        peer->start(GPeerHandlers{.onClosed = [ended](GPeerEnd, GPeerClose, std::string_view) {
+        peer->start(GPeerHandlers{.on_closed = [ended](GPeerEnd, GPeerClose, std::string_view) {
             ended->count_down();
         }});
         peer->close(GPeerClose::RUN_ENDED);
@@ -776,7 +776,7 @@ void GMPIListener::announceEndWithoutStart() {
     }
     this->joinPoll_();
     // The closes just sent get the drain grace to arrive (a rank that never receives is given up)
-    std::ignore = core->drainSends(options_.poll.drainGrace);
+    std::ignore = core->drainSends(options_.poll.drain_grace);
     std::ignore = core->shutdown();
     poll_context_.shutdown();
 }
@@ -822,7 +822,7 @@ GMPIConnector::GMPIConnector(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions 
   , options_(std::move(options)) {
     if(not calls_ || calls_->rank() == RANK_MASTER_NODE) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << (calls_ ? "The submitter's rank has no connector" : "No calls to MPI were given")
             << '\n'
         );

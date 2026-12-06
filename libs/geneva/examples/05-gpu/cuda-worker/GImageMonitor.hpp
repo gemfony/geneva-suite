@@ -154,12 +154,12 @@ namespace Gem::Geneva {
  * out of proportion. Revisit if a second caller ever wants the same shape; the note is here so
  * the exception is visible rather than assumed.
  */
-class AsyncImageWriter {
+class GAsyncImageWriter {
 public:
-    AsyncImageWriter() = default;
-    AsyncImageWriter(const AsyncImageWriter &) = delete;
-    AsyncImageWriter &operator=(const AsyncImageWriter &) = delete;
-    ~AsyncImageWriter() {
+    GAsyncImageWriter() = default;
+    GAsyncImageWriter(const GAsyncImageWriter &) = delete;
+    GAsyncImageWriter &operator=(const GAsyncImageWriter &) = delete;
+    ~GAsyncImageWriter() {
         waitAll();
     }
 
@@ -220,20 +220,20 @@ class GImageMonitor final : public OA::GMonitorBase {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("result_image_directory_", self.result_image_directory_),
-            Gem::Common::make_member("emit_best_only_", self.emit_best_only_),
-            Gem::Common::make_member("start_population_file_", self.start_population_file_)
+            Gem::Common::makeMember("result_image_directory_", self.result_image_directory_),
+            Gem::Common::makeMember("emit_best_only_", self.emit_best_only_),
+            Gem::Common::makeMember("start_population_file_", self.start_population_file_)
         );
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         // The member list is derived from the single localMembers() declaration
         // so serialize()/load_()/compare_() stay in sync (no silently-dropped member).
-        Gem::Common::archive_named_base<OA::GMonitorBase>(ar, "GMonitorBase", *this);
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::archiveNamedBase<OA::GMonitorBase>(ar, "GMonitorBase", *this);
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -297,18 +297,17 @@ protected:
     /** @brief Loads the data of another object */
     void load_(const OA::GMonitorBase *cp) override {
         // Check that we are dealing with a GImageMonitor reference independent of this object
-        const GImageMonitor *p_load = Gem::Common::g_convert_and_compare(cp, this);
+        const GImageMonitor *p_load = Gem::Common::convertAndCompare(cp, this);
 
         // Load the parent classes' data ...
         OA::GMonitorBase::load_(cp);
 
         // ... and then our local data
-        Gem::Common::g_load_members(this->localMembers_(), p_load->localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), p_load->localMembers_());
     }
 
     /** @brief Allow access to this classes compare_ function */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void Gem::Common::compare_base_t<GImageMonitor>(
+    friend void Gem::Common::compareBase<GImageMonitor>(
         GImageMonitor const &,
         GImageMonitor const &,
         Gem::Common::GToken &
@@ -323,15 +322,15 @@ protected:
         using namespace Gem::Common;
 
         // Check that we are dealing with a GImageMonitor reference independent of this object
-        const GImageMonitor *p_load = Gem::Common::g_convert_and_compare(cp, this);
+        const GImageMonitor *p_load = Gem::Common::convertAndCompare(cp, this);
 
         GToken token("GImageMonitor", e, limit);
 
         // Compare our parent data ...
-        Gem::Common::compare_base_t<OA::GMonitorBase>(*this, *p_load, token);
+        Gem::Common::compareBase<OA::GMonitorBase>(*this, *p_load, token);
 
         // ... and then our local data
-        g_compare_members(this->localMembers_(), p_load->localMembers_(), token);
+        compareMembers(this->localMembers_(), p_load->localMembers_(), token);
 
         // React on deviations from the expectation
         token.evaluate();
@@ -369,7 +368,7 @@ private:
             if(not std::filesystem::exists(dir)) {
                 if(not std::filesystem::create_directories(dir)) {
                     throw Gem::Common::GException(
-                        Gem::Common::g_error_streamer()
+                        Gem::Common::GErrorStreamer()
                         << "GImageMonitor: could not create directory " << result_image_directory_
                         << '\n'
                     );
@@ -377,7 +376,7 @@ private:
             }
             else if(not std::filesystem::is_directory(dir)) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "GImageMonitor: " << result_image_directory_ << " is not a directory" << '\n'
                 );
             }
@@ -425,7 +424,7 @@ private:
                                                  std::to_string(fitness) + "_bestIndividual.png";
 
             if(not writer_) {
-                writer_ = std::make_unique<AsyncImageWriter>();
+                writer_ = std::make_unique<GAsyncImageWriter>();
             }
             // Hand the rasterise + PNG write to a background thread; the optimizer continues at once.
             // The task is self-contained: par_vec is moved in, the rest are copied by value, and it
@@ -493,7 +492,7 @@ private:
      * persist). Sole ownership: the copy constructor above deliberately does not carry the
      * writer over, so no second owner of one writer ever exists.
      */
-    std::unique_ptr<AsyncImageWriter> writer_;
+    std::unique_ptr<GAsyncImageWriter> writer_;
 };
 
 /******************************************************************************/

@@ -110,6 +110,6 @@ int main(int argc, char **argv) {
 
     // Crash the applicaton if requested
     if(do_crash) {
-        throw GException(g_error_streamer() << "A crash was requested. Crashing ..." << '\n');
+        throw GException(GErrorStreamer() << "A crash was requested. Crashing ..." << '\n');
     }
 }

@@ -319,8 +319,8 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("n_fp_parms_first_", self.n_fp_parms_first_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_)
         );
     }
 

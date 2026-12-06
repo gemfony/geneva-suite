@@ -38,7 +38,7 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GArchiveNamed.hpp" // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 
@@ -53,10 +53,9 @@ namespace Gem::Geneva::Genome {
  * criterion. It is a small value type (two doubles plus a flag) and is the processing_result_type of the
  * courtier processing machinery.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class individual_processing_result {
+class GIndividualProcessingResult {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief Serializes this object to/from a GArchive codec
@@ -66,55 +65,55 @@ class individual_processing_result {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named(ar, "raw_fitness_", raw_fitness_);
-        Gem::Common::archive_named(ar, "transformed_fitness_", transformed_fitness_);
-        Gem::Common::archive_named(ar, "transformed_fitness_set_", transformed_fitness_set_);
+        Gem::Common::archiveNamed(ar, "raw_fitness_", raw_fitness_);
+        Gem::Common::archiveNamed(ar, "transformed_fitness_", transformed_fitness_);
+        Gem::Common::archiveNamed(ar, "transformed_fitness_set_", transformed_fitness_set_);
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
     /** @brief The default constuctor */
-    individual_processing_result() = default;
+    GIndividualProcessingResult() = default;
 
     /**
      * @brief Initialization with a raw fitness
      */
-    explicit individual_processing_result(double raw_fitness);
+    explicit GIndividualProcessingResult(double raw_fitness);
 
     /**
      * @brief Initialization with a raw and transformed fitness
      */
-    individual_processing_result(double raw_fitness, double transformed_fitness);
+    GIndividualProcessingResult(double raw_fitness, double transformed_fitness);
 
     /**
      * @brief Initialization with a raw fitness and recalculation of the transformed fitness
      */
-    individual_processing_result(double raw_fitness, const std::function<double(double)> &f);
+    GIndividualProcessingResult(double raw_fitness, const std::function<double(double)> &f);
 
     /**
      * @brief Copy construction
      */
-    individual_processing_result(individual_processing_result const &) = default;
+    GIndividualProcessingResult(GIndividualProcessingResult const &) = default;
 
     /**
      * @brief Move construction
      */
-    individual_processing_result(individual_processing_result &&) = default;
+    GIndividualProcessingResult(GIndividualProcessingResult &&) = default;
 
     /** @brief Destructor */
-    ~individual_processing_result() = default;
+    ~GIndividualProcessingResult() = default;
 
     /**
      * @brief Assignment
      * @return A reference to this object
      */
-    individual_processing_result &operator=(individual_processing_result const &) = default;
+    GIndividualProcessingResult &operator=(GIndividualProcessingResult const &) = default;
 
     /**
      * @brief Move assignment
      * @return A reference to this object
      */
-    individual_processing_result &operator=(individual_processing_result &&) = default;
+    GIndividualProcessingResult &operator=(GIndividualProcessingResult &&) = default;
 
     /**
      * @brief Access to the raw fitness

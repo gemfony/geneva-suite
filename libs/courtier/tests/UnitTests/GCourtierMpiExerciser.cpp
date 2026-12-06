@@ -381,7 +381,7 @@ int runClient(
     Courtier::Consumers::MPIConsumerConfig config{};
 
     if(scenario == "client-limits" && rank == 1) {
-        config.clientPrefetchDepth = 1;
+        config.client_prefetch_depth = 1;
         const auto client = std::make_shared<client_type>(environment, config);
         client->setProcessMax(5);
         client->run();
@@ -694,7 +694,7 @@ int main(int argc, char **argv) {
     // The keep-alive of the scenarios of a lost rank is short, so that the loss is found at once
     Courtier::Consumers::MPIConsumerConfig consumer_config{};
     if(scenario == "client-stops" || scenario == "submitter-stops") {
-        consumer_config.pingInterval.value = std::chrono::seconds(1);
+        consumer_config.ping_interval.value = std::chrono::seconds(1);
     }
     auto consumer = std::make_shared<consumer_type>(environment, consumer_config);
 

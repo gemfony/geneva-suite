@@ -151,7 +151,7 @@ bool GGenomeFixedSizePriorityQueue::isSameEntry(
 	 * @return The min-only transformed fitness of the item (its primary evaluation criterion)
 	 */
 double GGenomeFixedSizePriorityQueue::evaluation(const std::unique_ptr<GGenome> &item_ptr) const {
-    return minOnly_transformed_fitness(*item_ptr);
+    return minOnlyTransformedFitness(*item_ptr);
 }
 
 /******************************************************************************/

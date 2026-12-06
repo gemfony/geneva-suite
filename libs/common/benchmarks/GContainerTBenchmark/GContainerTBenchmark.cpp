@@ -71,7 +71,7 @@ namespace {
 /******************************************************************************/
 // Minimal cloneable type for SharedPtrStorage benchmarks
 
-struct BenchObj : Gem::Common::gemfony_common_interface_indicator {
+struct BenchObj : Gem::Common::CommonInterfaceTag {
     double data = 0.0;
 
     BenchObj() = default;
@@ -99,13 +99,13 @@ struct BenchObj : Gem::Common::gemfony_common_interface_indicator {
         if(e == Expectation::EQUALITY || e == Expectation::FP_SIMILARITY) {
             double const diff = (data > cp.data) ? (data - cp.data) : (cp.data - data);
             if(diff > limit) {
-                throw g_expectation_violation("BenchObj::compare: values differ");
+                throw GExpectationViolation("BenchObj::compare: values differ");
             }
         }
         else if(e == Expectation::INEQUALITY) {
             double const diff = (data > cp.data) ? (data - cp.data) : (cp.data - data);
             if(diff <= limit) {
-                throw g_expectation_violation("BenchObj::compare: values are equal");
+                throw GExpectationViolation("BenchObj::compare: values are equal");
             }
         }
     }
@@ -114,23 +114,23 @@ struct BenchObj : Gem::Common::gemfony_common_interface_indicator {
 /******************************************************************************/
 // Concrete GContainerT subclasses
 
-class ValueVecBench : public Gem::Common::GValueContainerT<double> {
+class GValueVecBench : public Gem::Common::GValueContainerT<double> {
 public:
-    ValueVecBench() = default;
-    ~ValueVecBench() override = default;
+    GValueVecBench() = default;
+    ~GValueVecBench() override = default;
 };
 
-class ValueDeqBench
+class GValueDeqBench
   : public Gem::Common::GContainerT<double, Gem::Common::ValueStorage<double, std::deque<double>>> {
 public:
-    ValueDeqBench() = default;
-    ~ValueDeqBench() override = default;
+    GValueDeqBench() = default;
+    ~GValueDeqBench() override = default;
 };
 
-class PtrVecBench : public Gem::Common::GPtrContainerT<BenchObj> {
+class GPtrVecBench : public Gem::Common::GPtrContainerT<BenchObj> {
 public:
-    PtrVecBench() = default;
-    ~PtrVecBench() override = default;
+    GPtrVecBench() = default;
+    ~GPtrVecBench() override = default;
 };
 
 /******************************************************************************/
@@ -169,7 +169,7 @@ void printRow(const BenchResult &r) {
 
 BenchResult benchValueVector(std::size_t n) {
     // Warm up
-    ValueVecBench warm;
+    GValueVecBench warm;
     warm.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         warm.push_back(static_cast<double>(i));
@@ -178,7 +178,7 @@ BenchResult benchValueVector(std::size_t n) {
     auto const t0 = Clock::now();
     std::size_t iterations = 0;
 
-    ValueVecBench c;
+    GValueVecBench c;
     c.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         c.push_back(static_cast<double>(i));
@@ -264,7 +264,7 @@ BenchResult benchValueDeque(std::size_t n) {
     auto const t0 = Clock::now();
     std::size_t iterations = 0;
 
-    ValueDeqBench c;
+    GValueDeqBench c;
     for(std::size_t i = 0; i < n; ++i) {
         c.push_back(static_cast<double>(i));
     }
@@ -341,7 +341,7 @@ BenchResult benchPtrVector(std::size_t n) {
     auto const t0 = Clock::now();
     std::size_t iterations = 0;
 
-    PtrVecBench c;
+    GPtrVecBench c;
     c.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         c.push_back_clone(std::make_shared<BenchObj>(static_cast<double>(i)));
@@ -357,7 +357,7 @@ BenchResult benchPtrVector(std::size_t n) {
     iterations += n;
 
     // crossOver at midpoint
-    PtrVecBench c2;
+    GPtrVecBench c2;
     c2.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
         c2.push_back_clone(std::make_shared<BenchObj>(static_cast<double>(n - i)));
@@ -434,9 +434,9 @@ void runFuzz(std::size_t n, int duration_secs, std::uint64_t seed) {
     std::uniform_int_distribution<int> op_dist(0, 5);
     std::uniform_real_distribution<double> val_dist(0.0, 1.0);
 
-    ValueVecBench by_value;
+    GValueVecBench by_value;
     by_value.reserve(n);
-    PtrVecBench ptr;
+    GPtrVecBench ptr;
     ptr.reserve(n / 10);
 
     // Seed with initial data

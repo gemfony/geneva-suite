@@ -49,7 +49,7 @@
 // Geneva headers go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
 
@@ -102,7 +102,7 @@ thread_local bool building = false; // NOLINT(cppcoreguidelines-avoid-non-const-
 void refuseWhileBuilding(const char *where) {
     if(building) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In " << where << ": Error!" << '\n'
             << where << " was called while the MPI environment is being built on this thread, "
             << "from the callable of mpiEnvironmentOn() (for a cascade: its configuration "
@@ -123,7 +123,7 @@ std::shared_ptr<environment_type> obtainLocked(const std::function<MPI_Comm()> &
     if(not current) {
         // This thread builds the environment until the end of the block, however it ends
         building = true;
-        const Gem::Common::GScopeExit marked([] { building = false; });
+        const Gem::Common::GScopeExitT marked([] { building = false; });
         current = std::make_shared<environment_type>(nullptr, nullptr, make_base);
         environment = current;
         anchor = current;
@@ -165,7 +165,7 @@ mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base) {
     const std::scoped_lock lock(environment_mutex);
     if(not environment.expired()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "An MPI environment exists already; mpiEnvironmentOn() must be the first call "
             << "that builds it" << '\n'
         );

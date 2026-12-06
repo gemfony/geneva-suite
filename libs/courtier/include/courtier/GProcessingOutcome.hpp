@@ -36,7 +36,7 @@
 #include <string>
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named
+#include "common/GArchiveNamed.hpp" // archiveNamed
 #include "courtier/GCourtierEnums.hpp"
 
 namespace Gem::Courtier {
@@ -58,7 +58,7 @@ namespace Gem::Courtier {
  */
 struct GProcessingOutcome {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises the outcome. Written in the head of WORK and RESULT frames (see
@@ -69,15 +69,15 @@ struct GProcessingOutcome {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        archive_named(ar, "status", status);
-        archive_named(ar, "error_descriptions", error_descriptions);
-        archive_named(ar, "pre_processing_time", pre_processing_time);
-        archive_named(ar, "processing_time", processing_time);
-        archive_named(ar, "post_processing_time", post_processing_time);
-        archive_named(ar, "correlation_id", correlation_id);
-        archive_named(ar, "submission_uuid_hi", submission_uuid[0]);
-        archive_named(ar, "submission_uuid_lo", submission_uuid[1]);
+        using Gem::Common::archiveNamed;
+        archiveNamed(ar, "status", status);
+        archiveNamed(ar, "error_descriptions", error_descriptions);
+        archiveNamed(ar, "pre_processing_time", pre_processing_time);
+        archiveNamed(ar, "processing_time", processing_time);
+        archiveNamed(ar, "post_processing_time", post_processing_time);
+        archiveNamed(ar, "correlation_id", correlation_id);
+        archiveNamed(ar, "submission_uuid_hi", submission_uuid[0]);
+        archiveNamed(ar, "submission_uuid_lo", submission_uuid[1]);
     }
     ///////////////////////////////////////////////////////////////////////
 

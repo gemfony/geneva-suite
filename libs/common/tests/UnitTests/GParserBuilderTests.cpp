@@ -69,23 +69,23 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-using Gem::Common::Testing::CommandLine;
+using Gem::Common::Testing::GCommandLine;
 using Gem::Common::Testing::GScopedEnvironmentVariable;
 using Gem::Common::Testing::scratchPath;
 
 /** Collects what std::cout receives while it lives */
-class CoutCapture {
+class GCoutCapture {
 public:
-    CoutCapture()
+    GCoutCapture()
       : old_(std::cout.rdbuf(captured_.rdbuf())) {
     }
-    ~CoutCapture() {
+    ~GCoutCapture() {
         std::cout.rdbuf(old_);
     }
-    CoutCapture(CoutCapture const &) = delete;
-    CoutCapture(CoutCapture &&) = delete;
-    CoutCapture &operator=(CoutCapture const &) = delete;
-    CoutCapture &operator=(CoutCapture &&) = delete;
+    GCoutCapture(GCoutCapture const &) = delete;
+    GCoutCapture(GCoutCapture &&) = delete;
+    GCoutCapture &operator=(GCoutCapture const &) = delete;
+    GCoutCapture &operator=(GCoutCapture &&) = delete;
     [[nodiscard]] std::string text() const {
         return captured_.str();
     }
@@ -504,7 +504,7 @@ TEST_CASE("GParserBuilder::registerCLParameter + parseCommandLine", "[common][pa
 
     // parseCommandLine returns GCL_HELP_REQUESTED (true) only when --help is
     // present; success returns GCL_NO_HELP_REQUESTED (false).
-    CommandLine both({"--intopt=42", "--dblopt=7.25"});
+    GCommandLine both({"--intopt=42", "--dblopt=7.25"});
     CHECK_FALSE(gpb.parseCommandLine(both.argc(), both.argv(), /*verbose*/ false));
 
     CHECK(intval == 42);
@@ -518,7 +518,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = -1;
     gpb.registerCLParameter<int>("k", v, 999);
-    CommandLine none({});
+    GCommandLine none({});
     CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), false));
     CHECK(v == 999);
 }
@@ -531,7 +531,7 @@ TEST_CASE(
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 1);
 
-    CommandLine help({"--help"});
+    GCommandLine help({"--help"});
     CHECK(gpb.parseCommandLine(help.argc(), help.argv(), false));
 }
 
@@ -807,7 +807,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 7);
-    CommandLine none({});
+    GCommandLine none({});
     CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), /*verbose*/ true));
     CHECK(v == 7);
 }
@@ -1673,7 +1673,7 @@ TEST_CASE(
     int count = 0;
     gpb.registerCLParameter<int>("count", count, 3, "how many");
 
-    CommandLine unknown({"--count=4", "--nonsense"});
+    GCommandLine unknown({"--count=4", "--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1685,9 +1685,9 @@ TEST_CASE(
         CHECK_THAT(e.usage(), ContainsSubstring("how many"));
     }
 
-    CommandLine bad_value({"--count=many"});
+    GCommandLine bad_value({"--count=many"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
-    CommandLine no_value({"--count"});
+    GCommandLine no_value({"--count"});
     CHECK_THROWS_AS(gpb.parseCommandLine(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -1705,15 +1705,15 @@ TEST_CASE(
     gpb.registerCLParameter<std::int8_t>("small", small, 7, "a signed byte");
     gpb.registerCLParameter<std::uint8_t>("tiny", tiny, 9, "an unsigned byte");
 
-    CommandLine given({"--small=-7", "--tiny=200"});
+    GCommandLine given({"--small=-7", "--tiny=200"});
     CHECK_FALSE(gpb.parseCommandLine(given.argc(), given.argv()));
     CHECK(small == -7);
     CHECK(tiny == 200);
-    CommandLine digit({"--small=7"});
+    GCommandLine digit({"--small=7"});
     CHECK_FALSE(gpb.parseCommandLine(digit.argc(), digit.argv()));
     CHECK(small == 7);
 
-    CommandLine out_of_range({"--small=200"});
+    GCommandLine out_of_range({"--small=200"});
     try {
         gpb.parseCommandLine(out_of_range.argc(), out_of_range.argv());
         FAIL("an std::int8_t option took 200");
@@ -1773,21 +1773,21 @@ TEST_CASE(
     goptimizer_help << selected << '\n';
 
     {
-        CoutCapture const capture;
-        CommandLine help({"--help"});
+        GCoutCapture const capture;
+        GCommandLine help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
         CHECK_THAT(capture.text(), !ContainsSubstring("hidden_limit"));
     }
     {
-        CoutCapture const capture;
-        CommandLine show_all({"--show_all"});
+        GCoutCapture const capture;
+        GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_all.str());
     }
 
     // A hidden option is read like any other
-    CommandLine given({"--hidden_limit=7", "-n", "3"});
+    GCommandLine given({"--hidden_limit=7", "-n", "3"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(max_iterations == 7);
     CHECK(items == 3);
@@ -1806,8 +1806,8 @@ TEST_CASE(
 
     std::string help_text;
     {
-        CoutCapture const capture;
-        CommandLine help({"-h"});
+        GCoutCapture const capture;
+        GCommandLine help({"-h"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         help_text = capture.text();
     }
@@ -1818,8 +1818,8 @@ TEST_CASE(
 
     std::string all_text;
     {
-        CoutCapture const capture;
-        CommandLine show_all({"--show_all"});
+        GCoutCapture const capture;
+        GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         all_text = capture.text();
     }
@@ -1827,7 +1827,7 @@ TEST_CASE(
     CHECK_THAT(all_text, ContainsSubstring("not for everybody"));
 
     // The help text of an error leaves the hidden option out, as --help does
-    CommandLine unknown({"--nonsense"});
+    GCommandLine unknown({"--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1845,20 +1845,20 @@ TEST_CASE(
     bool client = true; // not the default: a parse without the flag sets it to false
     gpb.registerCLFlag("client,c", client, "run as a client");
 
-    CommandLine absent({});
+    GCommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(client);
 
-    CommandLine given({"--client"});
+    GCommandLine given({"--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    CommandLine short_form({"-c"});
+    GCommandLine short_form({"-c"});
     client = false;
     CHECK(gpb.parseCommandLine(short_form.argc(), short_form.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    CommandLine with_value({"--client=true"});
+    GCommandLine with_value({"--client=true"});
     CHECK_THROWS_AS(gpb.parseCommandLine(with_value.argc(), with_value.argv()), GCommandLineError);
 }
 
@@ -1872,19 +1872,19 @@ TEST_CASE(
     gpb.registerCLRepeatableParameter("module,m", modules, "a module to load (repeatable)");
     gpb.registerCLRepeatableParameter("rank", ranks, "a rank (repeatable)");
 
-    CommandLine given(
+    GCommandLine given(
         {"--module", "a.so", "-m", "b.so", "--rank=2", "--module=c.so", "--rank", "0"}
     );
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules == std::vector<std::string>{"a.so", "b.so", "c.so"});
     CHECK(ranks == std::vector<int>{2, 0});
 
-    CommandLine absent({});
+    GCommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules.empty());
     CHECK(ranks.empty());
 
-    CommandLine bad_value({"--rank=first"});
+    GCommandLine bad_value({"--rank=first"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
 }
 
@@ -2118,7 +2118,7 @@ TEST_CASE(
     CHECK_FALSE(gpb.givenExplicitly("count")); // before any parse
 
     // Given with the value of its default: given all the same
-    CommandLine given({"-n", "3", "--client"});
+    GCommandLine given({"-n", "3", "--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(gpb.givenExplicitly("count"));
     CHECK(gpb.givenExplicitly("count,n"));
@@ -2128,7 +2128,7 @@ TEST_CASE(
     CHECK(port == 10000);
 
     // Each parse replaces what the last one found
-    CommandLine other({"--port=1", "--module", "a.so"});
+    GCommandLine other({"--port=1", "--module", "a.so"});
     CHECK(gpb.parseCommandLine(other.argc(), other.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(gpb.givenExplicitly("count"));
     CHECK_FALSE(gpb.givenExplicitly("client"));
@@ -2149,7 +2149,7 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("individual,i", individual, "", "an individual module");
 
     // Options registered later (--consumer with its value, --port), --help: ignored, no output
-    CommandLine args(
+    GCommandLine args(
         {"--consumer",
          "mpi",
          "-m",
@@ -2161,7 +2161,7 @@ TEST_CASE(
          "--module=b.so"}
     );
     {
-        CoutCapture const capture;
+        GCoutCapture const capture;
         REQUIRE_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
         CHECK(capture.text().empty());
     }
@@ -2176,10 +2176,10 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("consumer", consumer, "stc", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
-        CoutCapture const capture;
+        GCoutCapture const capture;
         CHECK(gpb.parseCommandLine(args.argc(), args.argv()) == GCL_HELP_REQUESTED);
     }
-    CommandLine without_help(
+    GCommandLine without_help(
         {"--consumer", "mpi", "-m", "a.so", "--port=3", "--individual", "x.so"}
     );
     CHECK(gpb.parseCommandLine(without_help.argc(), without_help.argv()) == GCL_NO_HELP_REQUESTED);
@@ -2188,13 +2188,13 @@ TEST_CASE(
     CHECK(modules == std::vector<std::string>{"a.so"});
 
     // An option nobody registered is an error only for the full parse
-    CommandLine stray({"--module=c.so", "--stray"});
+    GCommandLine stray({"--module=c.so", "--stray"});
     REQUIRE_NOTHROW(gpb.parseKnownOptions(stray.argc(), stray.argv()));
     CHECK(modules == std::vector<std::string>{"c.so"});
     CHECK_THROWS_AS(gpb.parseCommandLine(stray.argc(), stray.argv()), GCommandLineError);
 
     // A known option without its value is malformed for the early parse too
-    CommandLine no_value({"--consumer", "mpi", "--individual"});
+    GCommandLine no_value({"--consumer", "mpi", "--individual"});
     CHECK_THROWS_AS(gpb.parseKnownOptions(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -2457,19 +2457,19 @@ TEST_CASE(
     SerializationMode mode = SerializationMode::JSON;
     gpb.registerCLParameter<SerializationMode>("mode", mode, SerializationMode::JSON, "the mode");
 
-    CommandLine by_name({"--mode=BINARY"});
+    GCommandLine by_name({"--mode=BINARY"});
     gpb.parseCommandLine(by_name.argc(), by_name.argv());
     CHECK(mode == SerializationMode::BINARY);
-    CommandLine by_number({"--mode", "4"});
+    GCommandLine by_number({"--mode", "4"});
     gpb.parseCommandLine(by_number.argc(), by_number.argv());
     CHECK(mode == SerializationMode::JSON);
-    CommandLine defaulted({});
+    GCommandLine defaulted({});
     gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
     CHECK(mode == SerializationMode::JSON);
 
     for(std::string const bad : {"JSN", "2", "PICKLE"}) {
         CAPTURE(bad);
-        CommandLine wrong({"--mode=" + bad});
+        GCommandLine wrong({"--mode=" + bad});
         try {
             gpb.parseCommandLine(wrong.argc(), wrong.argv());
             FAIL("a value that is no name was accepted");

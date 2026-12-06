@@ -53,7 +53,7 @@
 
 #include "GArchiveRoundTrip.hpp"
 
-using Gem::Weft::base_object;
+using Gem::Weft::baseObject;
 using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
@@ -68,28 +68,28 @@ struct Point {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("x", x);
-        ar &Gem::Weft::make_nvp("y", y);
-        ar &Gem::Weft::make_nvp("name", name);
+        ar &Gem::Weft::makeNvp("x", x);
+        ar &Gem::Weft::makeNvp("y", y);
+        ar &Gem::Weft::makeNvp("name", name);
     }
     bool operator==(const Point &) const = default;
 };
 
-class Secret {
+class GSecret {
 public:
-    Secret() = default;
-    Secret(int a, std::string b)
+    GSecret() = default;
+    GSecret(int a, std::string b)
       : a_(a)
       , b_(std::move(b)) {
     }
-    bool operator==(const Secret &) const = default;
+    bool operator==(const GSecret &) const = default;
 
 private:
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("a", a_);
-        ar &Gem::Weft::make_nvp("b", b_);
+        ar &Gem::Weft::makeNvp("a", a_);
+        ar &Gem::Weft::makeNvp("b", b_);
     }
     int a_ = 0;
     std::string b_;
@@ -99,7 +99,7 @@ struct Base {
     int b = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("b", b);
+        ar &Gem::Weft::makeNvp("b", b);
     }
     bool operator==(const Base &) const = default;
 };
@@ -108,8 +108,8 @@ struct Derived : Base {
     int d = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &base_object<Base>(*this);
-        ar &Gem::Weft::make_nvp("d", d);
+        ar &baseObject<Base>(*this);
+        ar &Gem::Weft::makeNvp("d", d);
     }
     bool operator==(const Derived &) const = default;
 };
@@ -120,7 +120,7 @@ struct Node {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("children", children);
+        ar &Gem::Weft::makeNvp("children", children);
     }
     bool operator==(const Node &) const = default;
 };
@@ -367,13 +367,13 @@ TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive
 // Serializable classes.
 
 TEST_CASE(
-    "GJsonArchive: classes (public / private-via-access / base_object) round-trip",
+    "GJsonArchive: classes (public / private-via-access / baseObject) round-trip",
     "[common][archive][json]"
 ) {
     Point p{42, 3.5, "origin"};
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(p) == p);
 
-    Secret sec{99, "classified"};
+    GSecret sec{99, "classified"};
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(sec) == sec);
 
     Derived d;
@@ -423,7 +423,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// A malformed archive is reported as weft_exception, with the path in the tree and the reason --
+// A malformed archive is reported as GWeftException, with the path in the tree and the reason --
 // not as an exception of Boost.JSON or of the standard library.
 
 namespace {
@@ -435,14 +435,14 @@ struct Holder {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("point", point);
-        ar &Gem::Weft::make_nvp("three", three);
-        ar &Gem::Weft::make_nvp("values", values);
+        ar &Gem::Weft::makeNvp("point", point);
+        ar &Gem::Weft::makeNvp("three", three);
+        ar &Gem::Weft::makeNvp("values", values);
     }
 };
 
 /**
- * @brief The message of the weft_exception that loading @p text throws; fails if it throws
+ * @brief The message of the GWeftException that loading @p text throws; fails if it throws
  * anything else or nothing
  */
 std::string malformedMessage(const std::string &text) {
@@ -451,7 +451,7 @@ std::string malformedMessage(const std::string &text) {
         Holder h;
         ia & h;
     }
-    catch(const Gem::Weft::weft_exception &e) {
+    catch(const Gem::Weft::GWeftException &e) {
         return e.what();
     }
     catch(const std::exception &e) {
@@ -468,7 +468,7 @@ bool holds(const std::string &text, const std::string &part) {
 } // namespace
 
 TEST_CASE(
-    "GJsonArchive: a malformed archive throws weft_exception with path and reason",
+    "GJsonArchive: a malformed archive throws GWeftException with path and reason",
     "[common][archive][json]"
 ) {
     const std::string good =
@@ -591,7 +591,7 @@ struct FpInner {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("v", v);
+        ar &Gem::Weft::makeNvp("v", v);
     }
 };
 
@@ -604,10 +604,10 @@ struct FpSet {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("doubles", doubles);
-        ar &Gem::Weft::make_nvp("floats", floats);
-        ar &Gem::Weft::make_nvp("aNestedObjectWithALongKey", a_nested_object_with_a_long_key);
-        ar &Gem::Weft::make_nvp("aNestedArrayWithALongKey", a_nested_array_with_a_long_key);
+        ar &Gem::Weft::makeNvp("doubles", doubles);
+        ar &Gem::Weft::makeNvp("floats", floats);
+        ar &Gem::Weft::makeNvp("aNestedObjectWithALongKey", a_nested_object_with_a_long_key);
+        ar &Gem::Weft::makeNvp("aNestedArrayWithALongKey", a_nested_array_with_a_long_key);
     }
 };
 
@@ -617,7 +617,7 @@ struct IntInner {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("v", v);
+        ar &Gem::Weft::makeNvp("v", v);
     }
 };
 
@@ -722,7 +722,7 @@ struct ShortKeyInner {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("v", v);
+        ar &Gem::Weft::makeNvp("v", v);
     }
 };
 
@@ -732,7 +732,7 @@ struct LongKeyInner {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("aMemberNameLongerThanTheSmallStringBuffer", v);
+        ar &Gem::Weft::makeNvp("aMemberNameLongerThanTheSmallStringBuffer", v);
     }
 };
 

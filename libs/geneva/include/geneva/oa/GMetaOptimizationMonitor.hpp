@@ -70,8 +70,8 @@ class GMetaOptimizationMonitor // NOLINT(cppcoreguidelines-special-member-functi
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_best_", self.n_best_),
-            Gem::Common::make_member("stream_name_", self.stream_name_)
+            Gem::Common::makeMember("n_best_", self.n_best_),
+            Gem::Common::makeMember("stream_name_", self.stream_name_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

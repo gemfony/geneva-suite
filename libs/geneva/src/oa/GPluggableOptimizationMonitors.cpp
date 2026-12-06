@@ -237,7 +237,7 @@ void GFitnessMonitor::observe_(InfoMode when, OA::GOptimizationAlgorithmBase con
  */
 GCollectiveMonitor::GCollectiveMonitor(const GCollectiveMonitor &cp)
   : Gem::Common::GReflectiveInterfaceT<GCollectiveMonitor, OA::GMonitorBase>(cp) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_()); // monitors deep-cloned
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_()); // monitors deep-cloned
 }
 
 /******************************************************************************/
@@ -282,7 +282,7 @@ void GCollectiveMonitor::registerMonitor(const std::shared_ptr<OA::GMonitorBase>
     }
     else {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Got empty pointer to pluggable optimization monitor." << '\n'
         );
     }
@@ -829,7 +829,7 @@ std::tuple<std::uint32_t, std::uint32_t> GProcessingTimesMonitor::canvasDimensio
 void GProcessingTimesMonitor::setNBinsX(std::size_t n_bins_x) {
     if(n_bins_x == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "n_bins_x is set to 0" << '\n'
+            Gem::Common::GErrorStreamer() << "n_bins_x is set to 0" << '\n'
         );
     }
     n_bins_x_ = n_bins_x;
@@ -854,7 +854,7 @@ std::size_t GProcessingTimesMonitor::nBinsX() const {
 void GProcessingTimesMonitor::setNBinsY(std::size_t n_bins_y) {
     if(n_bins_y == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "n_bins_y is set to 0" << '\n'
+            Gem::Common::GErrorStreamer() << "n_bins_y is set to 0" << '\n'
         );
     }
     n_bins_y_ = n_bins_y;

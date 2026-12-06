@@ -200,7 +200,7 @@ bool parseCommandLine(
     gpb.registerCLParameter<Gem::Common::GNumberOrAuto>(
         "sigma_sigma",
         sigma_sigma,
-        Gem::Common::automatic,
+        Gem::Common::AUTOMATIC,
         "The adaption rate of sigma: a number, or \"auto\" (chosen by the algorithm)"
     );
 
@@ -381,12 +381,12 @@ int main(int argc, char **argv) {
         switch(parallelization_mode) {
         case PM_SERIAL: // Serial (single-threaded) execution
             std::cout << "Using serial execution." << '\n';
-            config.nThreads = 1;
+            config.n_threads = 1;
             break;
 
         case PM_MULTITHREADED: // Multi-threaded local execution
             std::cout << "Using plain multi-threaded execution." << '\n';
-            config.nThreads = static_cast<unsigned int>(n_evaluation_threads);
+            config.n_threads = static_cast<unsigned int>(n_evaluation_threads);
             break;
 
         default: // parseCommandLine() accepts no other mode

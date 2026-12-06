@@ -42,11 +42,11 @@
 #include "common/GModuleManifest.hpp"           // GemModuleManifest
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp"  // Gem::Geneva::individualManifest<>
-#include "MyProblem.hpp"
+#include "GMyProblem.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<GMyProblem>>();
 }
 //! [guide-module-glue]
 // clang-format on

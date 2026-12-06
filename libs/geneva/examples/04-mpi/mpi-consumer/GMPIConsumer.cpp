@@ -80,8 +80,8 @@
 #include "courtier/GBaseClientT.hpp"
 #include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/GLauncherT.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
@@ -180,7 +180,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Initialization of Geneva
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
 
     /****************************************************************************/
     // --update_configs: materialize the one config this example owns (the GFunctionIndividual factory's)

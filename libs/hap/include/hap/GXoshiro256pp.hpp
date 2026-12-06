@@ -78,13 +78,12 @@ inline std::uint64_t splitmix64(std::uint64_t &x) noexcept {
  * Drop-in for std::mt19937_64 (same result_type, min()/max(), operator(),
  * seedable from a single 64-bit value, default-constructible).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class xoshiro256pp {
+class GXoshiro256pp {
 public:
     using result_type = std::uint64_t;
 
     /** @brief Default construction uses a fixed non-zero seed (default_seed). */
-    xoshiro256pp() noexcept {
+    GXoshiro256pp() noexcept {
         seed(default_seed);
     }
 
@@ -93,7 +92,7 @@ public:
      *
      * @param s The 64-bit seed value used to initialise the 256-bit state
      */
-    explicit xoshiro256pp(result_type s) noexcept {
+    explicit GXoshiro256pp(result_type s) noexcept {
         seed(s);
     }
 

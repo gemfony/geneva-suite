@@ -102,7 +102,7 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Make sure p is processed
     if(not p.is_processed()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Provided base_type has dirty flag set." << '\n'
+            Gem::Common::GErrorStreamer() << "Provided base_type has dirty flag set." << '\n'
         );
     }
 

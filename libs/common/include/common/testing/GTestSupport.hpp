@@ -141,14 +141,14 @@ inline std::vector<std::string> linesOf(std::filesystem::path const &file) {
  * The program name "prog" comes first; argv() ends with a null pointer. The pointers point into
  * the object's own strings, so it is neither copied nor moved.
  */
-class CommandLine {
+class GCommandLine {
 public:
     /**
      * @brief Builds the command line from its arguments
      *
      * @param args The words after the program name
      */
-    explicit CommandLine(std::vector<std::string> args)
+    explicit GCommandLine(std::vector<std::string> args)
       : args_(std::move(args)) {
         args_.insert(args_.begin(), "prog");
         pointers_.reserve(args_.size() + 1);
@@ -157,11 +157,11 @@ public:
         }
         pointers_.push_back(nullptr);
     }
-    CommandLine(CommandLine const &) = delete;
-    CommandLine(CommandLine &&) = delete;
-    CommandLine &operator=(CommandLine const &) = delete;
-    CommandLine &operator=(CommandLine &&) = delete;
-    ~CommandLine() = default;
+    GCommandLine(GCommandLine const &) = delete;
+    GCommandLine(GCommandLine &&) = delete;
+    GCommandLine &operator=(GCommandLine const &) = delete;
+    GCommandLine &operator=(GCommandLine &&) = delete;
+    ~GCommandLine() = default;
 
     /** @brief The number of words, the program name included */
     [[nodiscard]] int argc() const {

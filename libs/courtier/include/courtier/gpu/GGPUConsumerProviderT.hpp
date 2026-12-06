@@ -117,7 +117,7 @@ public:
         const auto provider = marshaller_();
         if(not provider) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << missingPrerequisite() << '\n'
+                Gem::Common::GErrorStreamer() << missingPrerequisite() << '\n'
             );
         }
         const auto handle = provider->provide();
@@ -153,7 +153,7 @@ private:
         const auto marshaller = typed_<scalar_type>(handle);
         if(not marshaller) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The registered GPU marshaller is not one for the item type "
                 << Gem::Common::typeName<processable_type>() << '\n'
             );

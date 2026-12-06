@@ -158,7 +158,7 @@ private:
     void checkSize(std::size_t n) const {
         if(n < rows_ * cols_) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Individual has " << n << " FP values, but the " << rows_ << "x" << cols_
                 << " grid needs " << (rows_ * cols_) << '\n'
             );

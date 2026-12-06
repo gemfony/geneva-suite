@@ -124,7 +124,7 @@ public:
         const auto config = configOf<GNeedyConsumerConfig>(spec);
         lastNeedyConfig() = config;
         return std::make_shared<GStdThreadConsumerT<processable_type>>(
-            GStdThreadConsumerConfig{.nThreads = config.n_threads}
+            GStdThreadConsumerConfig{.n_threads = config.n_threads}
         );
     }
     [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &) const override {

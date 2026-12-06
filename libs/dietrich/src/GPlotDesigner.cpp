@@ -61,36 +61,36 @@
 #include <utility>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<short>)                        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<std::int32_t>)                 // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<std::uint32_t>)                // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<float>)                        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<double>)                       // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<double>)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<double>)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1D)                          // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1I)                          // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram2D)                          // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2D)                              // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2ED)                             // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph3D)                              // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph4D)                              // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter1D)                    // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter2D)                    // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GPlotDesigner)                         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<short>)                      // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::int32_t>)               // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::uint32_t>)              // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<float>)                      // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<double>)                     // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2D<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3D<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1D)                         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1I)                         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram2D)                         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2D)                             // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph2ED)                            // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph3D)                             // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GGraph4D)                             // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter1D)                   // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GFunctionPlotter2D)                   // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GPlotDesigner)                        // NOLINT
 
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -113,7 +113,7 @@ using namespace Gem::Common;
 GBasePlotter::GBasePlotter(const GBasePlotter &cp)
   : Gem::Common::
         GReflectiveInterfaceBaseT<GBasePlotter, Gem::Common::GCommonInterfaceT<GBasePlotter>>(cp) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -127,7 +127,7 @@ GBasePlotter::GBasePlotter(const GBasePlotter &cp)
 GBasePlotter &GBasePlotter::operator=(GBasePlotter const &cp) {
     if(this != &cp) {
         GCommonInterfaceT<GBasePlotter>::operator=(cp);
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
     return *this;
 }
@@ -466,7 +466,7 @@ std::vector<GPlotColumn> GBasePlotter::dataColumns() const {
  */
 void GBasePlotter::appendRow([[maybe_unused]] std::span<const double> row) {
     throw GException(
-        g_error_streamer() << plotterName() << " does not support generic row append." << '\n'
+        GErrorStreamer() << plotterName() << " does not support generic row append." << '\n'
     );
 }
 
@@ -539,7 +539,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
         else {
             throw GException(
-                g_error_streamer()
+                GErrorStreamer()
                 << "an integer histogram (kind \"" << Gem::Common::enumName(spec.kind)
                 << "\") without a fixed value range cannot be reconstructed from a "
                 << "GPlotSpec -- an integer histogram has no auto-range form." << '\n'
@@ -553,10 +553,10 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         if(spec.function.empty() or not spec.range_x.has_value() or
            (two_d and not spec.range_y.has_value())) {
             throw GException(
-                g_error_streamer()
-                << "a function plotter (kind \"" << Gem::Common::enumName(spec.kind)
-                << "\") cannot be reconstructed from a GPlotSpec without its "
-                << "formula and the range it is drawn over." << '\n'
+                GErrorStreamer() << "a function plotter (kind \""
+                                 << Gem::Common::enumName(spec.kind)
+                                 << "\") cannot be reconstructed from a GPlotSpec without its "
+                                 << "formula and the range it is drawn over." << '\n'
             );
         }
         if(two_d) {
@@ -630,7 +630,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
         else {
             throw GException(
-                g_error_streamer()
+                GErrorStreamer()
                 << "a surface projection was requested for a plot of kind \""
                 << Gem::Common::enumName(spec.kind)
                 << "\" -- only a 3-d graph (GRAPH_3D) can be drawn as a projected surface." << '\n'
@@ -643,10 +643,10 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         auto *g3d = dynamic_cast<GGraph3D *>(p.get());
         if(g3d == nullptr) {
             throw GException(
-                g_error_streamer()
-                << R"("surface" or "floor_shadow" was given for a plot of kind ")"
-                << Gem::Common::enumName(spec.kind)
-                << "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor." << '\n'
+                GErrorStreamer() << R"("surface" or "floor_shadow" was given for a plot of kind ")"
+                                 << Gem::Common::enumName(spec.kind)
+                                 << "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor."
+                                 << '\n'
             );
         }
         g3d->setDrawSurface(spec.surface.value_or(true));
@@ -690,14 +690,14 @@ std::string GBasePlotter::dsMarker() const {
 void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> &sp) {
     // Check that the secondary plot isn't empty
     if(not sp) {
-        throw GException(g_error_streamer() << "Got empty secondary plot" << '\n');
+        throw GException(GErrorStreamer() << "Got empty secondary plot" << '\n');
     }
 
     // Check that the secondary plotter is compatible with us
     if(not this->isCompatible(sp)) {
         throw GException(
-            g_error_streamer() << "Received incompatible secondary plotter" << '\n'
-                               << sp->plotterName() << " in plotter " << this->plotterName() << '\n'
+            GErrorStreamer() << "Received incompatible secondary plotter" << '\n'
+                             << sp->plotterName() << " in plotter " << this->plotterName() << '\n'
         );
     }
 
@@ -823,7 +823,7 @@ GPlotDesigner::GPlotDesigner(
  * The copy constructor. The members are copied through localMembers_() (the plotters are deep-cloned).
  * The backend selection (emitter_) is no serialized member, but it is the user's choice: the copy shares
  * the source's emitter, which is safe because an emitter is a const strategy object with no state of its
- * own (IPlotEmitter::emitDocument() is const).
+ * own (GPlotEmitterI::emitDocument() is const).
  *
  * @param cp A constant reference to another GPlotDesigner object to copy from
  */
@@ -831,7 +831,7 @@ GPlotDesigner::GPlotDesigner(const GPlotDesigner &cp)
   : Gem::Common::
         GReflectiveInterfaceT<GPlotDesigner, Gem::Common::GCommonInterfaceT<GPlotDesigner>>(cp)
   , emitter_(cp.emitter_) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -890,16 +890,16 @@ void GPlotDesigner::setPlotBackend(PlotBackend backend) {
  * @param backend The plotting backend (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE, or DATA as CSV)
  * @return A new emitter of that backend
  */
-std::shared_ptr<IPlotEmitter> makeEmitter(PlotBackend backend) {
+std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend) {
     switch(backend) {
     case PlotBackend::ROOT:
         return std::make_shared<GRootEmitter>();
     case PlotBackend::GNUPLOT:
-        return std::make_shared<GnuplotEmitter>();
+        return std::make_shared<GGnuplotEmitter>();
     case PlotBackend::MATPLOTLIB:
-        return std::make_shared<MatplotlibEmitter>();
+        return std::make_shared<GMatplotlibEmitter>();
     case PlotBackend::OCTAVE:
-        return std::make_shared<OctaveEmitter>();
+        return std::make_shared<GOctaveEmitter>();
     case PlotBackend::DATA:
         return std::make_shared<GDataEmitter>();
     }
@@ -925,9 +925,9 @@ void GPlotDesigner::setDataFormat(DataFormat format) {
  *
  * @param emitter The emitter to install (must not be empty)
  */
-void GPlotDesigner::setEmitter(std::shared_ptr<IPlotEmitter> emitter) {
+void GPlotDesigner::setEmitter(std::shared_ptr<GPlotEmitterI> emitter) {
     if(not emitter) {
-        throw GException(g_error_streamer() << "Got empty emitter" << '\n');
+        throw GException(GErrorStreamer() << "Got empty emitter" << '\n');
     }
     emitter_ = std::move(emitter);
 }
@@ -1024,8 +1024,8 @@ void GPlotDesigner::registerPlotter(const std::shared_ptr<GBasePlotter> &plotter
     }
     else {
         throw GException(
-            g_error_streamer() << "GPlotDesigner::registerPlotter(): Error!" << '\n'
-                               << "Got empty plotter" << '\n'
+            GErrorStreamer() << "GPlotDesigner::registerPlotter(): Error!" << '\n'
+                             << "Got empty plotter" << '\n'
         );
     }
 }

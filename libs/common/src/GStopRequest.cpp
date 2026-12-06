@@ -88,7 +88,7 @@ void installStopHandlers() {
 #endif
     if(not installed) {
         throw GException(
-            g_error_streamer() << "A handler of a stop request could not be installed" << '\n'
+            GErrorStreamer() << "A handler of a stop request could not be installed" << '\n'
         );
     }
 }

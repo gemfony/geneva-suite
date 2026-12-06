@@ -48,11 +48,11 @@
 
 using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
-class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
+class GMyProblem : public Genome::GGenomeT<GMyProblem> {    // CRTP: pass yourself
 public:
     static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
-    MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
+    GMyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
 protected:
     std::vector<double> evaluate() override {
@@ -82,12 +82,12 @@ private:
 /**
  * The genome of section 2: each kind of parameter the builder adds
  */
-class BuilderTour : public Genome::GGenomeT<BuilderTour> {
+class GBuilderTour : public Genome::GGenomeT<GBuilderTour> {
 public:
     static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "BuilderTour";
 
-    BuilderTour() {
+    GBuilderTour() {
         // The guide's short form of a range, as in section 1
         // NOLINTBEGIN(modernize-use-designated-initializers)
         // clang-format off
@@ -117,7 +117,7 @@ protected:
  * @return The configuration
  */
 OA::GAdaptionConfig authorAdaption() {
-    using MyProblem = BuilderTour; // the structure section 3 reads is the one section 2 built
+    using MyProblem = GBuilderTour; // the structure section 3 reads is the one section 2 built
     // clang-format off
     //! [guide-adaption]
     MyProblem const proto;                                             // a prototype: the structure of section 2
@@ -135,7 +135,7 @@ OA::GAdaptionConfig authorAdaption() {
  * Section 4: a genome adapted outside an algorithm
  */
 void adaptStandalone() {
-    MyProblem genome;
+    GMyProblem genome;
     auto const cfg = OA::defaultAdaptionConfig(genome);
     // clang-format off
     //! [guide-standalone]
@@ -150,7 +150,7 @@ void adaptStandalone() {
  * @param go The optimizer
  * @param proto A prototype of the problem
  */
-void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, MyProblem const &proto) {
+void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, GMyProblem const &proto) {
     // clang-format off
     //! [guide-defaults]
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
@@ -161,8 +161,8 @@ void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, MyProblem const &proto) {
 }
 
 int main() {
-    MyProblem const proto;
-    BuilderTour const tour;
+    GMyProblem const proto;
+    GBuilderTour const tour;
     auto const cfg = authorAdaption();
     adaptStandalone();
     Gem::Geneva::GOptimizer go;

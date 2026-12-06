@@ -137,7 +137,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // in the parent class.
     if(settings_.n_parents == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Number of parents is set to 0"
+            Gem::Common::GErrorStreamer() << "Number of parents is set to 0"
         );
     }
 
@@ -146,7 +146,7 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     std::size_t const pop_size = this->size();
     if(pop_size < 2 * settings_.n_parents) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Requested size of population is too small :" << pop_size << " "
             << settings_.n_parents << '\n'
             << "Simulated annealing needs at least as many children as parents." << '\n'
@@ -244,8 +244,8 @@ void GSimulatedAnnealing::sortSAMode() {
     // Check for each parent whether it should be replaced by the corresponding child
     for(std::size_t np = 0; np < settings_.n_parents; np++) {
         double const p_pass = saProb(
-            minOnly_transformed_fitness((*population().at(np))),
-            minOnly_transformed_fitness((*population().at(settings_.n_parents + np)))
+            minOnlyTransformedFitness((*population().at(np))),
+            minOnlyTransformedFitness((*population().at(settings_.n_parents + np)))
         );
         if(p_pass >= 1.) {
             population().at(np)->load(population().at(settings_.n_parents + np));

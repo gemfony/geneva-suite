@@ -115,7 +115,7 @@ void GAntColonyOptimization::resetToOptimizationStart_() {
 void GAntColonyOptimization::adjustPopulation_() {
     if(settings_.n_ants > settings_.archive_size) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The number of ants (" << settings_.n_ants << ") exceeds the archive size ("
             << settings_.archive_size << ")." << '\n'
         );
@@ -141,7 +141,7 @@ void GAntColonyOptimization::init() {
 
     if(n_fp_parms_ == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The individual exposes no floating point parameters; Ant Colony Optimization"
             << '\n'
             << "(continuous) requires a continuous (double / float) genome." << '\n'
@@ -206,7 +206,7 @@ ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
 
     ACOSolution sol;
     sol.parms = ind.internalFpValues(ActivityMode::ADAPTED);
-    sol.fitness = minOnly_transformed_fitness(ind);
+    sol.fitness = minOnlyTransformedFitness(ind);
     return sol;
 }
 

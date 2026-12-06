@@ -50,9 +50,9 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
@@ -330,7 +330,7 @@ private:
     void takeCommandLineChain_();
     /***************************************************************************/
     // Initialization code for the Geneva library
-    GenevaInitializer gi_;
+    GGenevaInitializer gi_;
 
     /**
      * @brief The individuals of the run: the seeds before it, the hand-over between the

@@ -42,7 +42,7 @@ geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --clie
    #include "geneva/genome/GIndividualFactoryT.hpp"
    #include "geneva/genome/GIndividualModule.hpp"
    #include "weft/GArchivePolymorphic.hpp"
-   #include "MyProblem.hpp"
+   #include "GMyProblem.hpp"
 
    GEM_REGISTER_ARCHIVABLE(MyProblem)                                // wire / checkpoint tag
 

@@ -47,8 +47,8 @@
 
 using Gem::Common::DEFAULT_BUFFER_SIZE;
 using Gem::Common::Concurrency::GBlockingMPMCQueueT;
+using Gem::Common::Tests::GTracked;
 using Gem::Common::Tests::MoveOnly;
-using Gem::Common::Tests::Tracked;
 using namespace std::chrono_literals;
 
 /******************************************************************************/
@@ -467,10 +467,10 @@ TEST_CASE("GBlockingMPMCQueueT high-volume FIFO integrity", "[GBlockingMPMCQueue
 // Copy-vs-move semantics: lvalue push copies, rvalue push moves, pop moves out
 
 TEST_CASE("GBlockingMPMCQueueT copy vs. move semantics", "[GBlockingMPMCQueueT]") {
-    GBlockingMPMCQueueT<Tracked, 8> q;
+    GBlockingMPMCQueueT<GTracked, 8> q;
 
     SECTION("lvalue push -> copy into the queue; pop -> move out") {
-        Tracked const t(5);
+        GTracked const t(5);
         REQUIRE(q.try_push(t)); // lvalue: must be copied into the queue
         REQUIRE(t.v == 5);      // source untouched by a copy
 
@@ -482,7 +482,7 @@ TEST_CASE("GBlockingMPMCQueueT copy vs. move semantics", "[GBlockingMPMCQueueT]"
     }
 
     SECTION("rvalue push -> move into the queue; source is moved-from") {
-        Tracked t(6);
+        GTracked t(6);
         bool const pushed = q.try_push(std::move(t)); // rvalue: must be moved into the queue
         REQUIRE(pushed);
         // The moved-from source is what is tested

@@ -39,12 +39,12 @@
 
 using namespace Gem::Geneva::Genome;
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "Problem";
 
-    explicit Problem(double bound) {
+    explicit GProblem(double bound) {
         GGenomeBuilder b;
         b.addDouble(Bounds{-bound, bound});
         this->setGenome(b.build());
@@ -56,10 +56,10 @@ public:
 private:
 #ifdef GEM_COMPILE_FAIL_CONTROL
     friend struct Gem::Common::GReflectiveInterfaceAccess;
-    Problem() = default;
+    GProblem() = default;
 #endif
 };
 
 int main() {
-    Problem const problem{1.};
+    GProblem const problem{1.};
 }

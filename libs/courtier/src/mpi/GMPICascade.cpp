@@ -326,20 +326,20 @@ void GMPICascade::lead(GMPIGroupLifecycleI &lifecycle) {
     const std::scoped_lock lock(round_mutex_);
     if(released_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The group was released (release()); lead() comes before the first round" << '\n'
         );
     }
     if(announced_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "A round was announced already; lead() comes before the first round, so that "
             << "its setUp() pairs with the members' setUp()" << '\n'
         );
     }
     if(lifecycle_ != nullptr) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "lead() was called before; a group is set up once" << '\n'
         );
     }
@@ -397,8 +397,8 @@ void GMPICascade::leaveTogether_() noexcept {
     this->waitStarted_(
         MPI_Ibarrier(status_, &request),
         request,
-        config_.pauseMin,
-        config_.pauseMax,
+        config_.pause_min,
+        config_.pause_max,
         "the end of the group's rounds"
     );
 }
@@ -441,7 +441,7 @@ void GMPICascade::requireConfirmedRole_(std::string_view where) {
 void GMPICascade::requireRole(ProcessRole consumer_role) {
     if(role_ == ProcessRole::BYSTANDER) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "This process (base rank " << base_rank_ << ") is a member of the cascade; a member "
             << "has no consumer, it calls serve()" << '\n'
         );
@@ -456,7 +456,7 @@ void GMPICascade::requireRole(ProcessRole consumer_role) {
             : "Start every lead with --client and a networked consumer (for example --consumer "
               "beast), and the job without the MPI consumer.";
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
+        Gem::Common::GErrorStreamer()
         << "Base rank " << base_rank_ << " of a cascade laid out "
         << Gem::Common::enumName(config_.layout) << ": the consumer gave this process the role of "
         << roleName(consumer_role) << ", the cascade the role of " << roleName(role_) << '\n'
@@ -533,10 +533,10 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
             const GMPICascadeConfig provided = config_on_rank0();
             packed = {
                 CONFIG_PROVIDED,
-                provided.groupSize,
+                provided.group_size,
                 static_cast<std::int64_t>(provided.layout),
-                provided.pauseMin.count(),
-                provided.pauseMax.count()
+                provided.pause_min.count(),
+                provided.pause_max.count()
             };
         }
         catch(...) {
@@ -582,23 +582,23 @@ MPI_Comm GMPICascade::split_(const std::function<GMPICascadeConfig()> &config_on
             std::rethrow_exception(failure);
         }
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Rank 0 of the base communicator could not provide the cascade's configuration: "
             << std::string_view(reason.data(), length) << '\n'
         );
     }
-    config_.groupSize = Gem::Common::narrow<std::uint16_t>(packed[1]);
+    config_.group_size = Gem::Common::narrow<std::uint16_t>(packed[1]);
     // An unknown value is kept as it is, so that check() refuses it with its number.
     config_.layout =
         static_cast<GMPICascadeLayout>(Gem::Common::narrow<Gem::Common::ENUMBASETYPE>(packed[2]));
-    config_.pauseMin = std::chrono::microseconds(packed[3]);
-    config_.pauseMax = std::chrono::microseconds(packed[4]);
+    config_.pause_min = std::chrono::microseconds(packed[3]);
+    config_.pause_max = std::chrono::microseconds(packed[4]);
     config_.check(); // on every rank alike, after the broadcast
 
     // The layout: groups start after the submitter (SUBMITTER_AND_GROUPS) or at rank 0. Both
     // splits are made by every rank in both layouts (they are collective); the layout only
     // colours differently.
-    const int g = config_.groupSize;
+    const int g = config_.group_size;
     const int first = config_.layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS ? 1 : 0;
     const bool submitter = base_rank_ < first;
     const bool lead = not submitter && (base_rank_ - first) % g == 0;
@@ -696,7 +696,7 @@ void GMPICascade::announceRound_() {
     this->requireConfirmedRole_("round()");
     if(released_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The group was released (release()); no round follows the stop" << '\n'
         );
     }
@@ -717,8 +717,8 @@ void GMPICascade::announce_(int command) {
         1,
         MPI_INT,
         status_,
-        config_.pauseMin,
-        config_.pauseMax,
+        config_.pause_min,
+        config_.pause_max,
         "the announcement of a command to the group"
     );
 }
@@ -856,8 +856,8 @@ bool GMPICascade::waitForRound_() {
         1,
         MPI_INT,
         status_,
-        config_.pauseMin,
-        config_.pauseMax,
+        config_.pause_min,
+        config_.pause_max,
         "the wait for a command of the lead"
     );
     stop_received_ = (command != ROUND_GO);
@@ -873,7 +873,7 @@ bool GMPICascade::waitForRound_() {
 void GMPICascade::requireMpi_(std::string_view where) const {
     if(not environment_) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In GMPICascade::" << where << ": Error!" << '\n'
             << "The cascade makes no MPI call while the configuration files are emitted "
             << "(--update_configs), so " << where << " cannot be used" << '\n'
@@ -891,7 +891,7 @@ void GMPICascade::requireMpi_(std::string_view where) const {
 void GMPICascade::requireCascadeRole_(ProcessRole needed, std::string_view where) const {
     if(role_ != needed) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In GMPICascade::" << where << ": Error!" << '\n'
             << where << " is called on " << roleName(needed) << " of the cascade, but this "
             << "process (base rank " << base_rank_ << ") is " << roleName(role_) << "; "

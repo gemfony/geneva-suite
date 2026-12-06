@@ -51,19 +51,19 @@ protected:
 };
 
 /** @brief Makes the decimal-comma locale the global one for its lifetime */
-class GlobalDecimalComma {
+class GGlobalDecimalComma {
 public:
-    GlobalDecimalComma()
+    GGlobalDecimalComma()
       // std::locale takes the facet and deletes it with its last copy
       : previous_(std::locale::global(std::locale(std::locale::classic(), new DecimalComma))) {
     }
-    ~GlobalDecimalComma() {
+    ~GGlobalDecimalComma() {
         std::locale::global(previous_);
     }
-    GlobalDecimalComma(const GlobalDecimalComma &) = delete;
-    GlobalDecimalComma(GlobalDecimalComma &&) = delete;
-    GlobalDecimalComma &operator=(const GlobalDecimalComma &) = delete;
-    GlobalDecimalComma &operator=(GlobalDecimalComma &&) = delete;
+    GGlobalDecimalComma(const GGlobalDecimalComma &) = delete;
+    GGlobalDecimalComma(GGlobalDecimalComma &&) = delete;
+    GGlobalDecimalComma &operator=(const GGlobalDecimalComma &) = delete;
+    GGlobalDecimalComma &operator=(GGlobalDecimalComma &&) = delete;
 
 private:
     std::locale previous_; ///< The global locale before
@@ -76,7 +76,7 @@ TEST_CASE(
     "GClassicStream: a decimal point under a global decimal-comma locale",
     "[common][classic-stream]"
 ) {
-    const GlobalDecimalComma comma;
+    const GGlobalDecimalComma comma;
 
     std::ostringstream plain; // a plain stream follows the global locale: the reason for the class
     plain << 12.5;

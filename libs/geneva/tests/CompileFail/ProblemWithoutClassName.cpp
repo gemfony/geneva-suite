@@ -37,10 +37,10 @@
 
 using namespace Gem::Geneva::Genome;
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
     using genome_only = void;
-    Problem() {
+    GProblem() {
         GGenomeBuilder b;
         b.addDouble(Bounds{-1., 1.});
         this->setGenome(b.build());
@@ -54,5 +54,5 @@ public:
 };
 
 int main() {
-    Problem const problem;
+    GProblem const problem;
 }

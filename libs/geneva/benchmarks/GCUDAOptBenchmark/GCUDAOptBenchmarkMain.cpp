@@ -58,7 +58,7 @@
 #include "common/GParserBuilder.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/gpu/GGPUConsumer.hpp"
-#include "geneva/GenevaInitializer.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Benchmarks;
@@ -121,7 +121,7 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
 
     if(algo_tags.size() != algo_mnemonics.size() || algo_tags.size() != algo_config_files.size()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The algo_tags (" << algo_tags.size() << "), algo_mnemonics ("
             << algo_mnemonics.size() << ") and algo_config_files (" << algo_config_files.size()
             << ") vectors must all have the same length." << '\n'
@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
     // program-options parser, which would otherwise reject the unregistered switch.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Gem::Geneva::GenevaInitializer const gi;
+        Gem::Geneva::GGenevaInitializer const gi;
         BenchmarkConfig const cfg = loadConfig(config_file);
         GAlgorithmBenchmarkRunner(cfg).emitConfigs();
         auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
               << '\n';
 
     // Initialize Geneva — must outlive the runner and all optimization.
-    Gem::Geneva::GenevaInitializer const gi;
+    Gem::Geneva::GGenevaInitializer const gi;
 
     // Build the unified GPU consumer (the SAME GGPUConsumerT example cuda-worker uses) and register
     // it as the process consumer. The whole population is scored in one bulk, runtime-compiled

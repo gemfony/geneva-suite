@@ -82,10 +82,10 @@ using Gem::Courtier::Consumers::GMPIListener;
 using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerI;
-using Gem::Courtier::Tests::ExecutorHold;
+using Gem::Courtier::Tests::GExecutorHold;
 using Gem::Courtier::Tests::GMPIFakeWorld;
+using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
-using Gem::Courtier::Tests::Role;
 
 using namespace std::chrono_literals;
 
@@ -101,7 +101,7 @@ using Gem::Common::Testing::eventually;
  */
 GMPIPeerOptions optionsWith() {
     GMPIPeerOptions options{.name = "test"};
-    options.poll.drainGrace = 300ms;
+    options.poll.drain_grace = 300ms;
     return options;
 }
 
@@ -118,22 +118,22 @@ bool flushed(const boost::asio::any_io_executor &executor) {
 
 /******************************************************************************/
 /** @brief An io context with threads of its own, which can be stopped, joined and shut down */
-class Pool {
+class GPool {
 public:
     /** @brief @param n_threads How many threads run the context */
-    explicit Pool(std::size_t n_threads) {
+    explicit GPool(std::size_t n_threads) {
         for(std::size_t i = 0; i < n_threads; ++i) {
             threads_.create_thread([this] { ctx_.run(); });
         }
     }
     /** @brief Stops and joins, if that has not been done */
-    ~Pool() {
+    ~GPool() {
         this->join();
     }
-    Pool(const Pool &) = delete;
-    Pool(Pool &&) = delete;
-    Pool &operator=(const Pool &) = delete;
-    Pool &operator=(Pool &&) = delete;
+    GPool(const GPool &) = delete;
+    GPool(GPool &&) = delete;
+    GPool &operator=(const GPool &) = delete;
+    GPool &operator=(GPool &&) = delete;
 
     /** @brief @return The executor of the context */
     boost::asio::any_io_executor executor() {
@@ -159,10 +159,10 @@ private:
  * on; every peer is given a Role. At the end the pool is joined, then the listener ends its work,
  * then the pool's context goes, then the listener (GPeerI.hpp, rule 7).
  */
-class Master {
+class GMaster {
 public:
     /** @brief @param world The communicator @param options How the ends are set up */
-    explicit Master(
+    explicit GMaster(
         const std::shared_ptr<GMPIFakeWorld> &world,
         GMPIPeerOptions options = optionsWith(),
         std::size_t n_threads = 4
@@ -170,22 +170,22 @@ public:
       : listener_(std::make_unique<GMPIListener>(world->calls(0), std::move(options)))
       , pool_(n_threads) { /* nothing */
     }
-    ~Master() {
+    ~GMaster() {
         pool_.join();
         if(started_) {
             listener_->endWork();
         }
     }
-    Master(const Master &) = delete;
-    Master(Master &&) = delete;
-    Master &operator=(const Master &) = delete;
-    Master &operator=(Master &&) = delete;
+    GMaster(const GMaster &) = delete;
+    GMaster(GMaster &&) = delete;
+    GMaster &operator=(const GMaster &) = delete;
+    GMaster &operator=(GMaster &&) = delete;
 
     /**
      * @brief Starts the listener; every peer gets a role that @p prepare may set up
      * @param prepare Called for every new role, with the rank, before its peer is started
      */
-    void start(std::function<void(Role &, GWirePeerId)> prepare = {}) {
+    void start(std::function<void(GRole &, GWirePeerId)> prepare = {}) {
         listener_->start(
             pool_.executor(),
             [this,
@@ -205,7 +205,7 @@ public:
     }
 
     /** @brief @param id A rank @return Its role, once it has been made */
-    std::shared_ptr<Role> role(GWirePeerId id) const {
+    std::shared_ptr<GRole> role(GWirePeerId id) const {
         const std::scoped_lock lock(mutex_);
         for(const auto &[rank, role] : roles_) {
             if(rank == id) {
@@ -237,17 +237,17 @@ public:
     GMPIListener &listener() {
         return *listener_;
     }
-    Pool &pool() {
+    GPool &pool() {
         return pool_;
     }
 
 private:
     std::unique_ptr<GMPIListener> listener_; ///< Destroyed after the pool's context
-    Pool pool_;                              ///< Where the peers' handlers run
+    GPool pool_;                             ///< Where the peers' handlers run
     bool started_ = false;                   ///< start() was called
     mutable std::mutex mutex_;               ///< Guards roles_
     /// The roles made (their peers hold them too, until they let go)
-    std::vector<std::pair<GWirePeerId, std::shared_ptr<Role>>> roles_;
+    std::vector<std::pair<GWirePeerId, std::shared_ptr<GRole>>> roles_;
 };
 
 /******************************************************************************/
@@ -256,13 +256,13 @@ private:
  * connector makes is started for a Role. At the end the thread is joined, then the connector goes
  * (it ends the poll), then the context (GPeerI.hpp, rule 7).
  */
-class Client {
+class GClient {
 public:
     /**
      * @brief @param world The communicator @param rank This client's rank
      * @param options How the end is set up
      */
-    Client(
+    GClient(
         const std::shared_ptr<GMPIFakeWorld> &world,
         int rank,
         GMPIPeerOptions options = optionsWith()
@@ -277,17 +277,17 @@ public:
             }
         );
     }
-    ~Client() {
+    ~GClient() {
         pool_.join();
         connector_.reset();
     }
-    Client(const Client &) = delete;
-    Client(Client &&) = delete;
-    Client &operator=(const Client &) = delete;
-    Client &operator=(Client &&) = delete;
+    GClient(const GClient &) = delete;
+    GClient(GClient &&) = delete;
+    GClient &operator=(const GClient &) = delete;
+    GClient &operator=(GClient &&) = delete;
 
     /** @brief @return The role of this client's end */
-    Role &role() {
+    GRole &role() {
         return *role_;
     }
     /** @brief @return The connector */
@@ -300,9 +300,9 @@ public:
     }
 
 private:
-    std::shared_ptr<Role> role_ = makeRole();  ///< The role of the end
+    std::shared_ptr<GRole> role_ = makeRole(); ///< The role of the end
     std::unique_ptr<GMPIConnector> connector_; ///< Destroyed after the thread is joined
-    Pool pool_{1};                             ///< The client's io thread
+    GPool pool_{1};                            ///< The client's io thread
 };
 
 } /* anonymous namespace */
@@ -318,10 +318,10 @@ TEST_CASE(
     "[courtier][mpi]"
 ) {
     auto world = std::make_shared<GMPIFakeWorld>(4);
-    Master master(world);
-    Client one(world, 1);
-    Client two(world, 2);
-    Client three(world, 3);
+    GMaster master(world);
+    GClient one(world, 1);
+    GClient two(world, 2);
+    GClient three(world, 3);
 
     // The clients' polls have looked a number of times and found no greeting: nothing is opened
     REQUIRE(eventually([&] {
@@ -360,8 +360,8 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: a close before the greeting", "[courtier][mpi]") {
     auto world = std::make_shared<GMPIFakeWorld>(2);
-    Master master(world, optionsWith());
-    Client client(world, 1, optionsWith());
+    GMaster master(world, optionsWith());
+    GClient client(world, 1, optionsWith());
     REQUIRE(eventually([&] { return world->counts(1).probes > 0; })); // the poll runs
     client.role().close(GPeerClose::NORMAL);
     REQUIRE(eventually([&] { return client.role().nClosed() == 1; })); // at once, without a master
@@ -383,11 +383,11 @@ TEST_CASE("MPI transport: a close before the greeting", "[courtier][mpi]") {
 TEST_CASE("MPI transport: a message longer than the limit", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(2);
     GMPIPeerOptions options = optionsWith();
-    options.maxMessageBytes = 8;
-    Master master(world, options);
-    Client client(world, 1, options);
-    master.start([](Role &role, GWirePeerId) {
-        role.when_open = [](Role &self) { self.send("123456789"); }; // nine bytes
+    options.max_message_bytes = 8;
+    GMaster master(world, options);
+    GClient client(world, 1, options);
+    master.start([](GRole &role, GWirePeerId) {
+        role.when_open = [](GRole &self) { self.send("123456789"); }; // nine bytes
     });
     REQUIRE(eventually([&] { return master.role(1) != nullptr; }));
     const auto role = master.role(1);
@@ -408,9 +408,9 @@ TEST_CASE("MPI transport: a message longer than the limit", "[courtier][mpi]") {
 TEST_CASE("MPI transport: a failed poll ends every end", "[courtier][mpi]") {
     const bool before_start = GENERATE(true, false);
     const auto world = std::make_shared<GMPIFakeWorld>(3);
-    Master master(world);
-    Client client_one(world, 1);
-    Client client_two(world, 2);
+    GMaster master(world);
+    GClient client_one(world, 1);
+    GClient client_two(world, 2);
     if(before_start) {
         world->throwOnce(0, GMPIFakeWorld::GFault::PROBE);
     }
@@ -448,13 +448,13 @@ TEST_CASE("MPI transport: a failed poll ends every end", "[courtier][mpi]") {
 TEST_CASE("MPI transport: the end of the listener's work tells the clients", "[courtier][mpi]") {
     constexpr auto SERVER_START_HOLD = 500ms;
     const auto world = std::make_shared<GMPIFakeWorld>(3);
-    Master master(world);
-    Client client_one(world, 1);
-    Client client_two(world, 2);
+    GMaster master(world);
+    GClient client_one(world, 1);
+    GClient client_two(world, 2);
     // The clients' ends open on the greeting, which goes out before the listener hands the peers
     // over; the server's end of rank 1 is started only after the hold (its open handler is then
     // posted to the pool), long after the clients are open.
-    master.start([&](Role &, GWirePeerId rank) {
+    master.start([&](GRole &, GWirePeerId rank) {
         if(rank == 1) {
             std::this_thread::sleep_for(SERVER_START_HOLD);
         }
@@ -496,10 +496,10 @@ TEST_CASE(
     // the poll's context while rank 1's call still runs
     constexpr auto ON_PEER_HOLD = 2s;
     const auto world = std::make_shared<GMPIFakeWorld>(3);
-    Master master(world);
-    Client client_one(world, 1);
-    Client client_two(world, 2);
-    master.start([&](Role &, GWirePeerId rank) {
+    GMaster master(world);
+    GClient client_one(world, 1);
+    GClient client_two(world, 2);
+    master.start([&](GRole &, GWirePeerId rank) {
         if(rank == 1) {
             std::this_thread::sleep_for(ON_PEER_HOLD);
         }
@@ -523,10 +523,10 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: a rank whose session cannot be made is told", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(3);
-    Master master(world);
-    Client client_one(world, 1);
-    Client client_two(world, 2);
-    master.start([](Role &, GWirePeerId rank) {
+    GMaster master(world);
+    GClient client_one(world, 1);
+    GClient client_two(world, 2);
+    master.start([](GRole &, GWirePeerId rank) {
         if(rank == 1) {
             throw std::runtime_error("the test cannot make this session");
         }
@@ -548,8 +548,8 @@ TEST_CASE("MPI transport: a rank whose session cannot be made is told", "[courti
 TEST_CASE("MPI transport: the listener's stop and end", "[courtier][mpi]") {
     constexpr int N_RANKS = 9;
     const auto world = std::make_shared<GMPIFakeWorld>(N_RANKS);
-    Master master(world);
-    master.start([](Role &, GWirePeerId) { std::this_thread::sleep_for(20ms); });
+    GMaster master(world);
+    master.start([](GRole &, GWirePeerId) { std::this_thread::sleep_for(20ms); });
     master.listener().stop();
     CHECK(master.ranks().size() == static_cast<std::size_t>(N_RANKS - 1));
 
@@ -581,10 +581,10 @@ TEST_CASE(
     "[courtier][mpi]"
 ) {
     const auto world = std::make_shared<GMPIFakeWorld>(4);
-    Master master(world, optionsWith(), 1);
-    Client one(world, 1);
-    const Client two(world, 2);
-    const Client three(world, 3);
+    GMaster master(world, optionsWith(), 1);
+    GClient one(world, 1);
+    const GClient two(world, 2);
+    const GClient three(world, 3);
     std::atomic<bool> holding{false};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(master.pool().executor(), [&holding, release] {
@@ -611,7 +611,7 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: the connector", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(2);
-    Pool pool(1);
+    GPool pool(1);
     auto connector = std::make_unique<GMPIConnector>(world->calls(1), optionsWith());
     CHECK_FALSE(connector->reconnectable());
 
@@ -666,18 +666,18 @@ TEST_CASE("MPI transport: a slow session does not hold up the poll", "[courtier]
     // thread of its own, so rank 2's message is received meanwhile, and rank 1's close arrives.
     auto world = std::make_shared<GMPIFakeWorld>(3);
     GMPIPeerOptions options = optionsWith();
-    Master master(world, options, 1);
-    Client one(world, 1, options);
-    Client two(world, 2, options);
-    one.role().when_open = [](Role &role) {
+    GMaster master(world, options, 1);
+    GClient one(world, 1, options);
+    GClient two(world, 2, options);
+    one.role().when_open = [](GRole &role) {
         role.send("M");
         role.close(GPeerClose::NORMAL);
     };
     std::atomic<bool> holding{false};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    master.start([&holding, release](Role &role, GWirePeerId rank) {
+    master.start([&holding, release](GRole &role, GWirePeerId rank) {
         if(rank == 1) {
-            role.when_message = [&holding, release](Role &, const std::string &) {
+            role.when_message = [&holding, release](GRole &, const std::string &) {
                 holding.store(true);
                 std::ignore = release->wait_for(3 * PATIENCE); // longer than the check waits
             };
@@ -711,17 +711,17 @@ TEST_CASE(
     "[courtier][mpi]"
 ) {
     const auto world = std::make_shared<GMPIFakeWorld>(2);
-    Master master(world);
+    GMaster master(world);
     master.start();
 
     GIoContext ctx; // no work guard
     auto connector = std::make_unique<GMPIConnector>(world->calls(1), optionsWith());
     auto role = makeRole();
-    const std::weak_ptr<Role> weak_role = role;
+    const std::weak_ptr<GRole> weak_role = role;
     connector->connect(
         ctx.get_executor(),
         [role](const std::shared_ptr<GPeerI> &peer, std::string_view) {
-            role->when_open = [](Role &self) { self.close(GPeerClose::NORMAL); };
+            role->when_open = [](GRole &self) { self.close(GPeerClose::NORMAL); };
             role->start(peer);
         }
     );
@@ -752,10 +752,10 @@ TEST_CASE("MPI transport: a listener that never starts announces the end", "[cou
     const bool all_there = GENERATE(true, false);
     auto world = std::make_shared<GMPIFakeWorld>(3);
     auto listener = std::make_unique<GMPIListener>(world->calls(0), optionsWith());
-    Client one(world, 1);
-    std::unique_ptr<Client> two;
+    GClient one(world, 1);
+    std::unique_ptr<GClient> two;
     if(all_there) {
-        two = std::make_unique<Client>(world, 2);
+        two = std::make_unique<GClient>(world, 2);
     }
     REQUIRE(eventually([&] { return world->counts(1).probes > 0; })); // waits for the greeting
 
@@ -797,7 +797,7 @@ TEST_CASE(
     shell.startServer();
 
     GMPIPeerOptions limited_options = optionsWith();
-    limited_options.maxMessageBytes = 2000;
+    limited_options.max_message_bytes = 2000;
     auto limited = std::make_shared<client_type>(
         std::make_unique<GMPIConnector>(world->calls(1), limited_options),
         GPeerClientOptions{.name = "limited"}
@@ -846,7 +846,7 @@ TEST_CASE(
     const auto make_client = [&world] {
         return std::make_shared<client_type>(
             std::make_unique<GMPIConnector>(world->calls(1), optionsWith()),
-            GPeerClientOptions{.name = "greeting test", .firstContactLimit = 1s}
+            GPeerClientOptions{.name = "greeting test", .first_contact_limit = 1s}
         );
     };
 
@@ -911,7 +911,7 @@ TEST_CASE("MPI transport: a communicator of one rank is refused at the start", "
 
     SECTION("the listener") {
         GMPIListener listener(world->calls(0), optionsWith());
-        Pool pool(1);
+        GPool pool(1);
         const std::string what = refusal([&] {
             listener.start(pool.executor(), [](const std::shared_ptr<GPeerI> &, GWirePeerId) {});
         });
@@ -948,9 +948,9 @@ TEST_CASE("MPI transport: the end of a rank that falls silent ends as SILENT", "
     constexpr auto MARGIN = 300ms;
     const auto world = std::make_shared<GMPIFakeWorld>(2);
     GMPIPeerOptions options = optionsWith();
-    options.poll.keepAlive = INTERVAL;
-    Master master(world, options);
-    Client client(world, 1); // without an interval of its own: it sends nothing by itself
+    options.poll.keep_alive = INTERVAL;
+    GMaster master(world, options);
+    GClient client(world, 1); // without an interval of its own: it sends nothing by itself
     master.start();
     REQUIRE(eventually([&] {
         const auto role = master.role(1);
@@ -961,7 +961,7 @@ TEST_CASE("MPI transport: the end of a rank that falls silent ends as SILENT", "
     // The client's role says one thing and then nothing; then its rank does not run at all
     const auto spoke_at = std::chrono::steady_clock::now();
     boost::asio::post(client.executor(), [&client] { client.role().send("a last word"); });
-    ExecutorHold stopped(client.executor());
+    GExecutorHold stopped(client.executor());
     REQUIRE(eventually([&] { return role->nClosed() == 1; }));
     const auto silent_after = std::chrono::steady_clock::now() - spoke_at;
     CHECK(
@@ -986,7 +986,7 @@ TEST_CASE("MPI transport: the listener names the keep-alive interval", "[courtie
     const GMPIListener without(world->calls(0), optionsWith());
     CHECK(without.keepAlive() == 0ms);
     GMPIPeerOptions options = optionsWith();
-    options.poll.keepAlive = 1500ms;
+    options.poll.keep_alive = 1500ms;
     const GMPIListener with(world->calls(0), options);
     CHECK(with.keepAlive() == 1500ms);
 }

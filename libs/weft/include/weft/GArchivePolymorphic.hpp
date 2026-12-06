@@ -47,7 +47,7 @@
 #include "weft/GArchive.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 #include "weft/GWeftError.hpp"
 // NOTE: deliberately does NOT include GReflectiveInterfaceT.hpp. The private-ctor construction seam
 // is reached through the forward-declared Weft::gem_registry_construct_reflective and the trait
@@ -55,7 +55,7 @@
 // GReflectiveInterfaceT.hpp), so this header stays free of the reflection
 // layer -- otherwise GArchivePolymorphic -> GReflectiveInterfaceT -> GCommonInterfaceT would be a
 // cycle, blocking the codec/dispatch layer from being pulled into GCommonInterfaceT (the toStream
-// codec arm). Registration sites instantiate register_archivable and include the type's header
+// codec arm). Registration sites instantiate registerArchivable and include the type's header
 // (hence the seam's definition).
 
 namespace Gem::Weft {
@@ -78,8 +78,8 @@ namespace Gem::Weft {
  * @c GEM_REGISTER_ARCHIVABLE sites and the serialization choke points do).
  *
  * @par Mechanism (registry-thunk model)
- * Identity is the codec-agnostic @c GPolymorphicRegistry (tag <-> factory).
- * Dispatch is @ref Gem::Weft::GArchivePointerDispatch, a per-hierarchy table mapping a tag
+ * Identity is the codec-agnostic @c GPolymorphicRegistryT (tag <-> factory).
+ * Dispatch is @ref Gem::Weft::GArchivePointerDispatchT, a per-hierarchy table mapping a tag
  * to four function-pointer thunks (one per concrete archive type) that each call
  * the concrete type's @c serialize through @c Weft::access. A single
  * mechanism -- the registry -- carries identity; this table carries the typed
@@ -138,10 +138,9 @@ inline void registerRootCheck(root_check_fn fn) {
  * @tparam root_type The category root of the hierarchy.
  */
 template <typename root_type>
-class GArchivePointerDispatch {
+class GArchivePointerDispatchT {
 public:
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    struct entry_t {
+    struct Entry {
         void (*bin_o)(root_type &, GBinaryOArchive &);
         void (*bin_i)(root_type &, GBinaryIArchive &);
         void (*json_o)(root_type &, GJsonOArchive &);
@@ -160,20 +159,20 @@ public:
     static void add(std::string_view tag) {
         static_assert(
             std::is_base_of_v<root_type, derived_type>,
-            "GArchivePointerDispatch::add<derived_type>: derived_type must derive from root_type"
+            "GArchivePointerDispatchT::add<derived_type>: derived_type must derive from root_type"
         );
-        entry_t e{
+        Entry e{
             +[](root_type &r, GBinaryOArchive &ar) {
-                access::serialize(ar, static_cast<derived_type &>(r));
+                GAccess::serialize(ar, static_cast<derived_type &>(r));
             },
             +[](root_type &r, GBinaryIArchive &ar) {
-                access::serialize(ar, static_cast<derived_type &>(r));
+                GAccess::serialize(ar, static_cast<derived_type &>(r));
             },
             +[](root_type &r, GJsonOArchive &ar) {
-                access::serialize(ar, static_cast<derived_type &>(r));
+                GAccess::serialize(ar, static_cast<derived_type &>(r));
             },
             +[](root_type &r, GJsonIArchive &ar) {
-                access::serialize(ar, static_cast<derived_type &>(r));
+                GAccess::serialize(ar, static_cast<derived_type &>(r));
             },
         };
         const std::scoped_lock lock{instance().mutex_};
@@ -187,11 +186,11 @@ public:
      * @param tag The wire tag identifying the dynamic type.
      * @param r The object, upcast to @p root_type.
      * @param ar The archive.
-     * @throws weft_exception if @p tag has no dispatch entry.
+     * @throws GWeftException if @p tag has no dispatch entry.
      */
     template <typename archive_type>
     static void invoke(std::string_view tag, root_type &r, archive_type &ar) {
-        const entry_t &e = lookup(tag);
+        const Entry &e = lookup(tag);
         if constexpr(std::is_same_v<archive_type, GBinaryOArchive>) {
             e.bin_o(r, ar);
         }
@@ -207,7 +206,7 @@ public:
         else {
             static_assert(
                 sizeof(archive_type) == 0,
-                "GArchivePointerDispatch::invoke: unknown archive type"
+                "GArchivePointerDispatchT::invoke: unknown archive type"
             );
         }
     }
@@ -220,14 +219,14 @@ public:
 
     /**
      * @brief The completeness checker for this hierarchy: appends to @p gaps every
-     * tag that the identity @c GPolymorphicRegistry<root_type> holds but this dispatch
+     * tag that the identity @c GPolymorphicRegistryT<root_type> holds but this dispatch
      * table lacks -- i.e. a type registered identity-only (@c GEM_REGISTER_TYPE)
      * where @c GEM_REGISTER_ARCHIVABLE was needed. Registered once per root_type (see
      * @ref instance) so @ref archiveRegistrationGaps can reach it.
      * @param gaps The accumulator to which this hierarchy's gaps are appended.
      */
     static void collectGaps(std::vector<std::string> &gaps) {
-        for(const auto &tag : GPolymorphicRegistry<root_type>::tags()) {
+        for(const auto &tag : GPolymorphicRegistryT<root_type>::tags()) {
             if(!contains(tag)) {
                 gaps.push_back(
                     "wire tag \"" + tag +
@@ -242,13 +241,13 @@ public:
 private:
     // The entry is returned by reference and used after the lock is released: an entry is never
     // erased or changed once in the table, and keeps its address when the map rehashes
-    static const entry_t &lookup(std::string_view tag) {
+    static const Entry &lookup(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
         const auto it = instance().map_.find(tag);
         if(it == instance().map_.end()) {
-            throw weft_exception(
-                weft_error_streamer()
-                << "In GArchivePointerDispatch::lookup(): no serialize thunk is registered under "
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GArchivePointerDispatchT::lookup(): no serialize thunk is registered under "
                    "tag \""
                 << tag
                 << "\" (its type is in the identity registry but was not registered for archive "
@@ -259,15 +258,15 @@ private:
         return it->second;
     }
 
-    GArchivePointerDispatch() = default;
+    GArchivePointerDispatchT() = default;
 
-    static GArchivePointerDispatch &instance() {
-        // Leaked by design (see GPolymorphicRegistry). The first time this root_type's table is
+    static GArchivePointerDispatchT &instance() {
+        // Leaked by design (see GPolymorphicRegistryT). The first time this root_type's table is
         // created, register its completeness checker so the boot-time self-check can reach it.
         // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
-        static GArchivePointerDispatch *const inst = [] {
-            auto *p = new GArchivePointerDispatch();
-            Detail::registerRootCheck(&GArchivePointerDispatch::collectGaps);
+        static GArchivePointerDispatchT *const inst = [] {
+            auto *p = new GArchivePointerDispatchT();
+            Detail::registerRootCheck(&GArchivePointerDispatchT::collectGaps);
             return p;
         }();
         return *inst;
@@ -278,7 +277,7 @@ private:
      * static-initialization-safe registry, as @ref Detail::rootCheckMutex().
      */
     std::mutex mutex_;
-    Detail::tag_map_t<entry_t> map_;
+    Detail::tag_map_t<Entry> map_;
 };
 
 /******************************************************************************/
@@ -321,12 +320,12 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
             // A view into the registry, valid for the life of the process (see tagOf()); it is
             // written through the hook that `ar & std::string` calls, the same bytes without a copy
             const std::string_view tag =
-                GPolymorphicRegistry<Root>::tagOf(static_cast<const Root &>(*p));
+                GPolymorphicRegistryT<Root>::tagOf(static_cast<const Root &>(*p));
             ar.member("tag");
             ar.put_string(tag);
             ar.member("data");
             ar.begin_object();
-            GArchivePointerDispatch<Root>::invoke(tag, static_cast<Root &>(*p), ar);
+            GArchivePointerDispatchT<Root>::invoke(tag, static_cast<Root &>(*p), ar);
             ar.end_object();
         }
         ar.end_object();
@@ -344,18 +343,18 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
         std::string tag;
         ar.member("tag");
         ar & tag;
-        std::unique_ptr<Root> obj = GPolymorphicRegistry<Root>::create(tag);
+        std::unique_ptr<Root> obj = GPolymorphicRegistryT<Root>::create(tag);
         ar.member("data");
         ar.enter_object();
-        GArchivePointerDispatch<Root>::invoke(tag, *obj, ar);
+        GArchivePointerDispatchT<Root>::invoke(tag, *obj, ar);
         ar.leave_object();
         ar.leave_object();
         // The tag comes from the archive and may name any type of the hierarchy: check that the
         // constructed object is a T before it is adopted into the requested smart-pointer flavour.
         T *raw = dynamic_cast<T *>(obj.get());
         if(raw == nullptr) {
-            throw weft_exception(
-                weft_error_streamer()
+            throw GWeftException(
+                GWeftErrorStreamer()
                 << "In gem_serialize_pointer(): the archive holds an object with the tag \"" << tag
                 << "\" where a pointer to another type of its hierarchy is loaded. "
                 << "Archive of another program, or malformed archive." << '\n'
@@ -369,7 +368,7 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
 /******************************************************************************/
 /**
  * @brief Registers concrete type @p T for @b both identity (the tag<->factory
- * @c GPolymorphicRegistry) and @c GArchive dispatch (the serialize thunks), the
+ * @c GPolymorphicRegistryT) and @c GArchive dispatch (the serialize thunks), the
  * full-registration counterpart of a @c BOOST_CLASS_EXPORT_IMPLEMENT. Prefer this
  * over the identity-only @c GEM_REGISTER_TYPE for any type that travels through a
  * @c GArchive as a polymorphic pointer.
@@ -380,19 +379,18 @@ void gem_serialize_pointer(archive_type &ar, smart_ptr_type &p) {
  * @return @c true (a value to seed a namespace-scope registration variable).
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline bool register_archivable(std::string_view tag) {
+inline bool registerArchivable(std::string_view tag) {
     using Root = T::gemfony_common_root_t;
     if constexpr(std::is_default_constructible_v<T>) {
         // Public default constructor: the registry's own std::make_unique factory reaches it.
-        GPolymorphicRegistry<Root>::template reg<T>(tag);
+        GPolymorphicRegistryT<Root>::template reg<T>(tag);
     }
     else if constexpr(GReflectiveConstructible<T>::value) {
         // Private default constructor (constructed only on load, through a friend, exactly as
         // Boost does): route the factory through GReflectiveInterfaceAccess -- the shim every
         // mixin-managed class befriends -- so the reconstruction has ctor access the (non-friend)
         // registration site lacks.
-        GPolymorphicRegistry<Root>::reg(
+        GPolymorphicRegistryT<Root>::reg(
             tag,
             std::type_index(typeid(T)),
             +[] -> std::unique_ptr<Root> { return gem_registry_construct_reflective<T>(); }
@@ -401,13 +399,13 @@ inline bool register_archivable(std::string_view tag) {
     else {
         static_assert(
             GReflectiveConstructible<T>::value,
-            "register_archivable<T> (GEM_REGISTER_ARCHIVABLE, a problem class): a class registered "
+            "registerArchivable<T> (GEM_REGISTER_ARCHIVABLE, a problem class): a class registered "
             "for archives needs a default constructor, as a load constructs the object before it "
             "reads its members; it may be private if the class befriends "
             "Gem::Common::GReflectiveInterfaceAccess"
         );
     }
-    GArchivePointerDispatch<Root>::template add<T>(tag);
+    GArchivePointerDispatchT<Root>::template add<T>(tag);
     return true;
 }
 
@@ -419,13 +417,13 @@ inline bool register_archivable(std::string_view tag) {
  * is fully archive-dispatchable).
  *
  * This is the enumerable counterpart of Boost.Serialization's compiler-invisible
- * @c void_cast graph: because registration is explicit (@ref GPolymorphicRegistry
- * for identity, @ref GArchivePointerDispatch for dispatch), the two sides can be
+ * @c void_cast graph: because registration is explicit (@ref GPolymorphicRegistryT
+ * for identity, @ref GArchivePointerDispatchT for dispatch), the two sides can be
  * compared directly. It reaches every hierarchy through the per-Root checkers that
- * each @ref GArchivePointerDispatch registers on first use -- so it sees exactly
+ * each @ref GArchivePointerDispatchT registers on first use -- so it sees exactly
  * the roots that have at least one archivable type (a hierarchy registered
  * @e entirely identity-only would have no dispatch table and would instead fail
- * loudly at the first deserialization, per @c GArchivePointerDispatch::lookup).
+ * loudly at the first deserialization, per @c GArchivePointerDispatchT::lookup).
  *
  * @return A (possibly empty) list of human-readable gap descriptions.
  */
@@ -454,7 +452,7 @@ inline std::size_t archiveRegisteredHierarchyCount() {
  * tag" at the first deserialization into a loud failure at startup. Cheap (a set
  * comparison per hierarchy) and idempotent, so it is safe to call once at process
  * or consumer init.
- * @throws weft_exception listing every gap, if @ref archiveRegistrationGaps is non-empty.
+ * @throws GWeftException listing every gap, if @ref archiveRegistrationGaps is non-empty.
  */
 inline void verifyArchiveRegistrations() {
     const auto gaps = archiveRegistrationGaps();
@@ -465,12 +463,12 @@ inline void verifyArchiveRegistrations() {
     for(const auto &g : gaps) {
         detail_msg += "  - " + g + "\n";
     }
-    throw weft_exception(
-        weft_error_streamer() << "In verifyArchiveRegistrations(): the GArchive polymorphic "
-                                 "registration is incomplete -- "
-                              << gaps.size()
-                              << " type(s) are identity-registered but not archive-dispatchable:\n"
-                              << detail_msg
+    throw GWeftException(
+        GWeftErrorStreamer() << "In verifyArchiveRegistrations(): the GArchive polymorphic "
+                                "registration is incomplete -- "
+                             << gaps.size()
+                             << " type(s) are identity-registered but not archive-dispatchable:\n"
+                             << detail_msg
     );
 }
 
@@ -500,7 +498,7 @@ constexpr std::string_view macroTag(std::string_view spelled) {
 
 /**
  * @brief Registers a concrete polymorphic type for identity + @c GArchive
- * dispatch (see @ref Gem::Weft::register_archivable). Place exactly
+ * dispatch (see @ref Gem::Weft::registerArchivable). Place exactly
  * one at namespace scope in a single translation unit per type. Variadic so a
  * template instantiation with comma-separated arguments passes through intact.
  * The tag is the type as spelled here, unless the type names its own tag
@@ -513,7 +511,7 @@ constexpr std::string_view macroTag(std::string_view spelled) {
 #define GEM_REGISTER_ARCHIVABLE(...)                                                               \
     namespace {                                                                                    \
     const bool GEM_REGISTRY_CAT(gem_archivable_tag_, __COUNTER__) =                                \
-        ::Gem::Weft::register_archivable<__VA_ARGS__>(                                             \
+        ::Gem::Weft::registerArchivable<__VA_ARGS__>(                                              \
             ::Gem::Weft::Detail::macroTag<__VA_ARGS__>(#__VA_ARGS__)                               \
         );                                                                                         \
     }

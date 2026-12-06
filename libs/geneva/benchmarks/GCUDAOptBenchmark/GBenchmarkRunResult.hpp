@@ -95,7 +95,7 @@ struct GBenchmarkRunResult {
  * @brief Aggregated results for one algorithm tag over N runs.
  *
  * Computed by GAlgorithmBenchmarkRunner::aggregate() from a
- * vector<GBenchmarkRunResult> using GStandardDeviation<double>.
+ * vector<GBenchmarkRunResult> using standardDeviation<double>.
  *
  * "sigma" fields hold the sample standard deviation (not the standard error
  * of the mean), so that the spread across runs is visible even for small N.

@@ -47,8 +47,8 @@
 // Boost headers
 
 // Geneva headers
-#include "common/GArchiveNamed.hpp"  // archive_named (named-member emitter)
-#include "common/GErrorStreamer.hpp" // g_error_streamer
+#include "common/GArchiveNamed.hpp"  // archiveNamed (named-member emitter)
+#include "common/GErrorStreamer.hpp" // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
@@ -174,8 +174,7 @@ class GBaseConsumerT;
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
 // throw and catch the SAME type.
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_processing_exception : public Gem::Common::GException {
+class GProcessingException : public Gem::Common::GException {
     using Gem::Common::GException::GException;
 };
 
@@ -207,7 +206,7 @@ class g_processing_exception : public Gem::Common::GException {
  */
 class GProcessable {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     /**
      * The consumer's reconciliation (GBaseConsumerT::processBatch()) sets and clears the mark of a
      * substitute; nothing else may.
@@ -227,17 +226,17 @@ class GProcessable {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
+        using Gem::Common::archiveNamed;
         // The stable lineage id travels by value (its two 64-bit halves) so a wire / checkpoint round-trip
         // PRESERVES it -- see Detail::LineageId for why this preserves while clone() mints fresh.
-        archive_named(ar, "submission_uuid_hi", submission_uuid_.value[0]);
-        archive_named(ar, "submission_uuid_lo", submission_uuid_.value[1]);
-        archive_named(ar, "correlation_id_", correlation_id_);
-        archive_named(ar, "pre_processing_time_", pre_processing_time_);
-        archive_named(ar, "processing_time_", processing_time_);
-        archive_named(ar, "post_processing_time_", post_processing_time_);
-        archive_named(ar, "stored_error_descriptions_", stored_error_descriptions_);
-        archive_named(ar, "processing_status_", processing_status_);
+        archiveNamed(ar, "submission_uuid_hi", submission_uuid_.value[0]);
+        archiveNamed(ar, "submission_uuid_lo", submission_uuid_.value[1]);
+        archiveNamed(ar, "correlation_id_", correlation_id_);
+        archiveNamed(ar, "pre_processing_time_", pre_processing_time_);
+        archiveNamed(ar, "processing_time_", processing_time_);
+        archiveNamed(ar, "post_processing_time_", post_processing_time_);
+        archiveNamed(ar, "stored_error_descriptions_", stored_error_descriptions_);
+        archiveNamed(ar, "processing_status_", processing_status_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -310,7 +309,7 @@ public:
         // We do not accept setting a target state of PROCESSED via this function
         if(target_ps == ProcessingStatus::PROCESSED) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "An attempt was made to set the processing state to PROCESSED" << '\n'
                 << "which is not allowed through this function." << '\n'
             );
@@ -336,7 +335,7 @@ public:
 
         if(not allowed) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Got invalid target processing status " << Gem::Common::enumName(target_ps)
                 << '\n'
                 << "for the current state of " << Gem::Common::enumName(processing_status_) << '\n'
@@ -379,7 +378,7 @@ public:
      * that derives GTypedProcessableT; the completion lives there because it takes that class's typed
      * results).
      * @throws GException if the item is not due for processing (the item is left untouched)
-     * @throws g_processing_exception if the pre-processing fails; the failure is recorded on the
+     * @throws GProcessingException if the pre-processing fails; the failure is recorded on the
      *         item (EXCEPTION_CAUGHT), as a full processing records it
      */
     void beginProcessing() {
@@ -506,7 +505,7 @@ public:
      * @brief Grafts the retained state of @p original back onto this work item.
      *
      * A work item may hold state that deliberately does not travel on the wire: it stays with the
-     * submitter and is written only to a checkpoint or file (see ser_wire_omitted_ptr). A work item
+     * submitter and is written only to a checkpoint or file (see SerWireOmittedPtr). A work item
      * that has made a networked round-trip therefore comes back WITHOUT it. When a networked
      * consumer reconciles such a return against the originally-submitted item it still holds, it
      * calls this to take that state back from the original, so the submitter's item keeps it across
@@ -612,7 +611,7 @@ protected:
      * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
      * error/result reset, the timed pre -> core -> (guarded) post sequence, exception funneling
      * into EXCEPTION_CAUGHT, and the error epilogue that zeroes the timings, clears the results and
-     * raises g_processing_exception. The pre-processing step is the preProcess_() hook
+     * raises GProcessingException. The pre-processing step is the preProcess_() hook
      * (beginProcessing() on this class needs it); the other two class-specific steps arrive as
      * callables: @p core the actual evaluation/processing, @p post the post-processing step. The
      * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
@@ -647,7 +646,7 @@ protected:
     ) {
         if(results_given && processing_begun_.begun) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Results were given to an item whose processing was"
                 << " begun with beginProcessing()." << '\n'
                 << "Complete it with completeProcessing() instead; process() would run the"
@@ -680,7 +679,7 @@ protected:
         // We only accept items that are due for processing
         if(ProcessingStatus::DO_PROCESS != processing_status_) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Function called while processing_status_ was set to "
                 << processing_status_ << '\n'
                 << "Expected " << ProcessingStatus::DO_PROCESS << '\n'
@@ -701,7 +700,7 @@ protected:
             // of the status means the pre-processing step took the item out of processing.
             if(ProcessingStatus::DO_PROCESS != processing_status_ && not this->has_errors()) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "The pre-processing step changed the processing status to "
                     << processing_status_ << "; expected " << ProcessingStatus::DO_PROCESS << '\n'
                 );
@@ -733,7 +732,7 @@ protected:
     ) {
         if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Processing was completed without having been begun"
                 << " (processing_status_ is " << processing_status_ << ")" << '\n'
             );
@@ -772,8 +771,8 @@ protected:
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "In " << context << ": Error!" << '\n'
-                                                << "No results were given" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                              << "No results were given" << '\n'
             );
         }
     }
@@ -783,7 +782,7 @@ protected:
      * @brief Runs one step of the processing lifecycle with its exception funneling and error
      * epilogue: an exception out of @p step sets EXCEPTION_CAUGHT; if the item then has an error
      * (a caught exception or one the user flagged), the timings are zeroed, the results cleared,
-     * the error descriptions stored and g_processing_exception raised.
+     * the error descriptions stored and GProcessingException raised.
      *
      * @param context The calling function's identity, used in the error texts
      * @param step The step to run
@@ -822,8 +821,8 @@ protected:
                 stored_error_descriptions_ += exception_description;
             }
 
-            throw g_processing_exception( // A specific exception type flagging errors during processing
-                Gem::Common::g_error_streamer() << stored_error_descriptions_
+            throw GProcessingException( // A specific exception type flagging errors during processing
+                Gem::Common::GErrorStreamer() << stored_error_descriptions_
             );
         }
     }
@@ -901,7 +900,7 @@ protected:
     void force_set_error(const std::string &error_info) {
         if(error_info.empty()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "Error info is empty" << '\n'
+                Gem::Common::GErrorStreamer() << "Error info is empty" << '\n'
             );
         }
         // There may already be information stored in this variable. Hence we attach via +=

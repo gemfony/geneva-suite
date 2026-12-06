@@ -158,8 +158,8 @@ public:
       , listener_(std::move(listener)) {
         if(not listener_) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "In " << consumer_name_ << ": Error!" << '\n'
-                                                << "The listener must not be empty" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": Error!" << '\n'
+                                              << "The listener must not be empty" << '\n'
             );
         }
     }
@@ -252,7 +252,7 @@ public:
                 why = "the listener could not be started before";
             }
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In " << consumer_name_ << "::startServer(): Error!" << '\n'
                 << "The consumer cannot be started: " << why << '\n'
             );
@@ -414,7 +414,7 @@ private:
         const auto spoke = std::make_shared<bool>(false);
         const auto session = std::make_shared<session_type>(
             typename session_type::SessionHooks{
-                .getPayloadItem =
+                .get_payload_item =
                     [this, lease](Gem::Courtier::GWakeFn wake) {
                         auto result = this->checkoutOrPark(std::move(wake));
                         // Only a failing allocation makes this throw; it ends the program through
@@ -425,7 +425,7 @@ private:
                 // Only a failing allocation makes checkin() throw (see getPayloadItem): a result
                 // that cannot be applied fails its slot, and a late one (its batch has ended) that
                 // cannot be applied to its retained original is dropped and counted.
-                .putPayloadItem =
+                .put_payload_item =
                     [this, lease](Gem::Courtier::GCommandContainerT<processable_type> &&frame) {
                         // Only a result of this server's item ends the lease's hold: a foreign
                         // one whose id happens to match an item held here is dropped by
@@ -435,17 +435,17 @@ private:
                         }
                         this->checkin(std::move(frame));
                     },
-                .failPayloadItem =
+                .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {
                         // Only a failing allocation makes failInFlight() throw (see getPayloadItem)
                         if(auto checkout = lease->remove(id)) {
                             this->failInFlight(id, *checkout, what);
                         }
                     },
-                .checkServerStopped = [this] -> bool { return this->stopped(); },
+                .check_server_stopped = [this] -> bool { return this->stopped(); },
                 // A session that signs off no longer counts as a connected client
                 // (connectedClients()), if its client had spoken.
-                .serverSignOn =
+                .server_sign_on =
                     [this, peer_id, weak_peer, spoke](bool sign_on) {
                         if(sign_on) {
                             peers_.set(peer_id, weak_peer);
@@ -457,7 +457,7 @@ private:
                             }
                         }
                     },
-                .clientSpoke =
+                .client_spoke =
                     [this, spoke] {
                         *spoke = true;
                         n_connected_.fetch_add(1);
@@ -503,7 +503,7 @@ private:
      * The session threads' reservation in the process-wide thread budget (held from
      * startServer() until the threads are joined in stopServer())
      */
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
 
     /** @brief Where the consumer is in its life (startServer(), stopServer()) */

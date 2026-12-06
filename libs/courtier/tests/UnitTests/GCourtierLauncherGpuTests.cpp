@@ -61,7 +61,7 @@ namespace {
 
 /** @brief A marshaller for the item type @p item_type that is never used on a device */
 template <typename item_type>
-class GIdleMarshaller final
+class GIdleMarshallerT final
   : public GGPUEvaluableIT<item_type, double>
   , public GGPUMarshallerHandle {
     using item_ptr = GGPUEvaluableIT<item_type, double>::item_ptr;
@@ -81,12 +81,12 @@ public:
     }
 };
 
-/** @brief Hands out a GIdleMarshaller of @p item_type */
+/** @brief Hands out a GIdleMarshallerT of @p item_type */
 template <typename item_type>
-class GIdleMarshallerProvider final : public GGPUMarshallerProviderBase {
+class GIdleMarshallerProviderT final : public GGPUMarshallerProviderBase {
 public:
     std::shared_ptr<GGPUMarshallerHandle> provide() override {
-        return std::make_shared<GIdleMarshaller<item_type>>();
+        return std::make_shared<GIdleMarshallerT<item_type>>();
     }
     [[nodiscard]] std::string mnemonic() const override {
         return "cuda";
@@ -104,7 +104,7 @@ private:
 
 /** @brief Runs --consumer gpu up to prepare() @return What it throws; empty if nothing */
 std::string runGpu(bool &prepared) {
-    Gem::Common::Testing::CommandLine cl({"--consumer", "gpu"});
+    Gem::Common::Testing::GCommandLine cl({"--consumer", "gpu"});
     GLauncherT<GSimpleContainer> launcher(cl.argc(), cl.argv());
     launcher.setConsumerModules(
         GConsumerModules{
@@ -137,14 +137,14 @@ TEST_CASE("Launcher: the GPU consumer needs a marshaller for the item type", "[l
     CHECK_FALSE(prepared);
 
     // One for another item type
-    REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProvider<GFaultyContainer>>()));
+    REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProviderT<GFaultyContainer>>()));
     msg = runGpu(prepared);
     CHECK(msg.contains("is not one for the item type Gem::Courtier::GSimpleContainer"));
     CHECK_FALSE(prepared);
 
     // One for the item type: the program starts
     store->remove("cuda");
-    REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProvider<GSimpleContainer>>()));
+    REQUIRE(store->setOnce("cuda", std::make_shared<GIdleMarshallerProviderT<GSimpleContainer>>()));
     msg = runGpu(prepared);
     CHECK(msg.empty());
     CHECK(prepared);

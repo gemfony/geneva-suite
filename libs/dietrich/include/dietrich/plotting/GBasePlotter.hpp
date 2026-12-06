@@ -72,24 +72,24 @@ class GBasePlotter
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("drawing_arguments_", self.drawing_arguments_),
-            Gem::Common::make_member("x_axis_label_", self.x_axis_label_),
-            Gem::Common::make_member("y_axis_label_", self.y_axis_label_),
-            Gem::Common::make_member("z_axis_label_", self.z_axis_label_),
-            Gem::Common::make_member("x_axis_logarithmic_", self.x_axis_logarithmic_),
-            Gem::Common::make_member("y_axis_logarithmic_", self.y_axis_logarithmic_),
-            Gem::Common::make_member("plot_label_", self.plot_label_),
-            Gem::Common::make_member("ds_marker_", self.ds_marker_),
-            Gem::Common::make_member("pad_title_", self.pad_title_),
-            Gem::Common::make_member("legend_position_", self.legend_position_),
-            Gem::Common::make_member("legend_room_", self.legend_room_),
-            Gem::Common::make_member("line_width_", self.line_width_),
-            Gem::Common::make_member("line_style_", self.line_style_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeMember("drawing_arguments_", self.drawing_arguments_),
+            Gem::Common::makeMember("x_axis_label_", self.x_axis_label_),
+            Gem::Common::makeMember("y_axis_label_", self.y_axis_label_),
+            Gem::Common::makeMember("z_axis_label_", self.z_axis_label_),
+            Gem::Common::makeMember("x_axis_logarithmic_", self.x_axis_logarithmic_),
+            Gem::Common::makeMember("y_axis_logarithmic_", self.y_axis_logarithmic_),
+            Gem::Common::makeMember("plot_label_", self.plot_label_),
+            Gem::Common::makeMember("ds_marker_", self.ds_marker_),
+            Gem::Common::makeMember("pad_title_", self.pad_title_),
+            Gem::Common::makeMember("legend_position_", self.legend_position_),
+            Gem::Common::makeMember("legend_room_", self.legend_room_),
+            Gem::Common::makeMember("line_width_", self.line_width_),
+            Gem::Common::makeMember("line_style_", self.line_style_),
+            Gem::Common::makeCloneableContainerMember(
                 "secondary_plotter_",
                 self.secondary_plotter_
             ),
-            Gem::Common::make_member("id_", self.id_)
+            Gem::Common::makeMember("id_", self.id_)
         );
     }
 

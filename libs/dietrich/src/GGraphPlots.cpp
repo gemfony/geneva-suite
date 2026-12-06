@@ -62,7 +62,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -359,8 +359,7 @@ GPlotSpec GGraph3D::plotSpec() const {
 void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
     if(min_marker_size < 0.) {
         throw GException(
-            g_error_streamer() << "Received invalid minimum marker size: " << min_marker_size
-                               << '\n'
+            GErrorStreamer() << "Received invalid minimum marker size: " << min_marker_size << '\n'
         );
     }
 
@@ -377,9 +376,9 @@ void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
 void GGraph4D::setMaxMarkerSize(const double &max_marker_size) {
     if(max_marker_size < 0. || max_marker_size < min_marker_size_) {
         throw GException(
-            g_error_streamer() << "Received invalid maximum marker size: " << min_marker_size_
-                               << " " << max_marker_size << "." << '\n'
-                               << "Always set the lower boundary first." << '\n'
+            GErrorStreamer() << "Received invalid maximum marker size: " << min_marker_size_ << " "
+                             << max_marker_size << "." << '\n'
+                             << "Always set the lower boundary first." << '\n'
         );
     }
 

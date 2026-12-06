@@ -57,14 +57,14 @@
 
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp"
-#include "common/GCommonHelperFunctions.hpp" // duration_from_string()
+#include "common/GCommonHelperFunctions.hpp" // durationFromString()
 #include "common/GConfigEmission.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
 #include "common/record/GRecorder.hpp" // --record_dir, closeAll() at the end of run()
@@ -137,7 +137,7 @@ void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
 /** @brief An error of the free functions @param what Why @return The exception to throw */
 inline Gem::Common::GException consumerError(const std::string &what) {
     // NOLINTNEXTLINE(modernize-return-braced-init-list): GException's constructor is explicit
-    return Gem::Common::GException(Gem::Common::g_error_streamer() << what << '\n');
+    return Gem::Common::GException(Gem::Common::GErrorStreamer() << what << '\n');
 }
 
 } // namespace Detail
@@ -510,7 +510,7 @@ private:
     [[nodiscard]] std::string listing_(const GProducerDescriptionI &description) const;
     /** @brief A refusal of the launcher @param what Why @return The exception to throw */
     static Gem::Common::GException refusal_(const std::string &what) {
-        return Gem::Common::GException(Gem::Common::g_error_streamer() << what << '\n');
+        return Gem::Common::GException(Gem::Common::GErrorStreamer() << what << '\n');
     }
 
     int argc_;                          ///< The command line
@@ -558,7 +558,9 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     ran_ = true;
     // The streams of the recorder are closed when run() ends, however it ends: normally, by an
     // exception, or after a stop request
-    const Gem::Common::GScopeExit close_records([] { Gem::Common::Record::recorder().closeAll(); });
+    const Gem::Common::GScopeExitT close_records([] {
+        Gem::Common::Record::recorder().closeAll();
+    });
     Gem::Common::installStopHandlers();
 
     // Step 1
@@ -855,9 +857,9 @@ int GLauncherT<processable_type>::runSubmitter_(
     // Released also if produce() throws, and only if the program did not replace it
     // and then records the consumer's end-of-run report (not under --update_configs, which runs
     // nothing of its own)
-    class Release {
+    class GRelease {
     public:
-        Release(
+        GRelease(
             GConsumerRegistryT<processable_type> &registry,
             consumer_ptr consumer,
             std::string mnemonic,
@@ -868,11 +870,11 @@ int GLauncherT<processable_type>::runSubmitter_(
           , mnemonic_(std::move(mnemonic))
           , report_(report) {
         }
-        Release(const Release &) = delete;
-        Release &operator=(const Release &) = delete;
-        Release(Release &&) = delete;
-        Release &operator=(Release &&) = delete;
-        ~Release() {
+        GRelease(const GRelease &) = delete;
+        GRelease &operator=(const GRelease &) = delete;
+        GRelease(GRelease &&) = delete;
+        GRelease &operator=(GRelease &&) = delete;
+        ~GRelease() {
             if(report_) {
                 try {
                     consumer_->recordEndOfRun(mnemonic_);
@@ -895,7 +897,7 @@ int GLauncherT<processable_type>::runSubmitter_(
         std::string mnemonic_;
         bool report_;
     };
-    const Release release(registry, consumer, mnemonic_, not refresh_);
+    const GRelease release(registry, consumer, mnemonic_, not refresh_);
     // A stop at the gate ends the program: produce() would submit work the missing clients cannot
     // take, and a run halts only after an iteration, so it would not end at once
     if(not refresh_ && not waitForClients_(*consumer)) {

@@ -486,7 +486,7 @@ public:
     [[nodiscard]] auto getMinMaxElements() const {
         if(this->currentSize() == 0) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Cannot determine the data range of an empty collector." << '\n'
             );
         }
@@ -546,7 +546,7 @@ public:
         if constexpr(((std::is_same_v<Ts, double> || std::is_same_v<Ts, std::int32_t>) && ...)) {
             if(row.size() != N_AXES) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "row size " << row.size() << " != axis count " << N_AXES << '\n'
                 );
             }
@@ -604,7 +604,7 @@ protected:
     template <typename self_type, std::size_t... INDICES>
     static auto localMembersImpl_(self_type &self, std::index_sequence<INDICES...>) {
         return std::make_tuple(
-            make_member(columnName_<INDICES>(), std::get<INDICES>(self.columns_))...
+            makeMember(columnName_<INDICES>(), std::get<INDICES>(self.columns_))...
         );
     }
 

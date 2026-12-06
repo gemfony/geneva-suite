@@ -54,7 +54,7 @@ std::string currentTimeAsString();
 /**
  * Returns a "Recorded on <time> / in File <file> at line <line> (<function>)"
  * string describing the call site via C++20 std::source_location. The defaulted
- * source_location captures the caller. g_error_streamer puts it in front of every
+ * source_location captures the caller. GErrorStreamer puts it in front of every
  * error message, so a message names its place without a hand-typed prefix.
  *
  * @param loc The call-site source location (defaulted to std::source_location::current(), i.e. the caller)
@@ -73,7 +73,7 @@ timeAndPlace(std::source_location const &loc = std::source_location::current()) 
 /**
  * The one way to raise an error in the collection:
  *
- *     throw GException(g_error_streamer() << "What went wrong" << '\n');
+ *     throw GException(GErrorStreamer() << "What went wrong" << '\n');
  *
  * A simple wrapper around a std::ostringstream that records where it was made. Its conversion
  * to a string, done when the exception is built, puts the time and the place of the throw
@@ -82,8 +82,7 @@ timeAndPlace(std::source_location const &loc = std::source_location::current()) 
  * error that ends the program (common/GFatalReport.hpp), GEM_ERROR (common/GLogger.hpp) where an
  * error ends a task -- so an error that a caller catches and handles prints nothing.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_error_streamer {
+class GErrorStreamer {
 public:
     /**************************************************************************/
     /**
@@ -92,7 +91,7 @@ public:
 	  * @param loc The place of the throw (defaulted to the caller's location)
 	  */
     //! [coding-empty-body]
-    explicit g_error_streamer(std::source_location const &loc = std::source_location::current())
+    explicit GErrorStreamer(std::source_location const &loc = std::source_location::current())
       : where_and_when_(Gem::Common::timeAndPlace(loc)) { /* nothing */
     }
     //! [coding-empty-body]
@@ -100,12 +99,12 @@ public:
     /*************************************************************************/
     // Deleted or defaulted constructors, destructor and assignment operators
 
-    g_error_streamer(const g_error_streamer &) = delete;
-    g_error_streamer &operator=(const g_error_streamer &) = delete;
-    g_error_streamer(g_error_streamer &&) = delete;
-    g_error_streamer &operator=(g_error_streamer &&) = delete;
+    GErrorStreamer(const GErrorStreamer &) = delete;
+    GErrorStreamer &operator=(const GErrorStreamer &) = delete;
+    GErrorStreamer(GErrorStreamer &&) = delete;
+    GErrorStreamer &operator=(GErrorStreamer &&) = delete;
 
-    ~g_error_streamer() = default;
+    ~GErrorStreamer() = default;
 
     /**************************************************************************/
     /**
@@ -119,7 +118,7 @@ public:
 	  * @return A reference to this object (to allow chaining)
 	  */
     template <typename value_type>
-    g_error_streamer &operator<<(const value_type &val) {
+    GErrorStreamer &operator<<(const value_type &val) {
         ostream_ << val;
         return *this;
     }
@@ -133,7 +132,7 @@ public:
 	  * @param val A std::ostream manipulator function to be applied to the wrapped stream
 	  * @return A reference to this object (to allow chaining)
 	  */
-    g_error_streamer &operator<<(std::ostream &(*val)(std::ostream &)) {
+    GErrorStreamer &operator<<(std::ostream &(*val)(std::ostream &)) {
         ostream_ << val;
         return *this;
     }
@@ -147,7 +146,7 @@ public:
 	  * @param val A std::ios manipulator function to be applied to the wrapped stream
 	  * @return A reference to this object (to allow chaining)
 	  */
-    g_error_streamer &operator<<(std::ios &(*val)(std::ios &)) {
+    GErrorStreamer &operator<<(std::ios &(*val)(std::ios &)) {
         ostream_ << val;
         return *this;
     }
@@ -161,7 +160,7 @@ public:
 	  * @param val A std::ios_base manipulator function to be applied to the wrapped stream
 	  * @return A reference to this object (to allow chaining)
 	  */
-    g_error_streamer &operator<<(std::ios_base &(*val)(std::ios_base &)) {
+    GErrorStreamer &operator<<(std::ios_base &(*val)(std::ios_base &)) {
         ostream_ << val;
         return *this;
     }

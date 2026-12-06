@@ -71,51 +71,50 @@ struct GWebsocketConsumerConfig {
      * two processes and have to agree on a port without being told
      */
     unsigned short port = 0;
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /**
      * Server: the IP address it listens on, IPv4 or IPv6, not a host name: "0.0.0.0" (the
      * default) every IPv4 interface, "::" every IPv6 interface (on Linux usually IPv4 as well),
      * "127.0.0.1" this host only (clients that come through an ssh tunnel), or the address of one
      * interface (a cluster's internal network)
      */
-    std::string listenAddress = "0.0.0.0";
+    std::string listen_address = "0.0.0.0";
     /// Both: the serialization of work items on the wire
-    Gem::Common::SerializationMode serializationMode = CONSUMER_SERIALIZATION_MODE;
+    Gem::Common::SerializationMode serialization_mode = CONSUMER_SERIALIZATION_MODE;
     /**
      * Server: the number of io threads, and of the threads the sessions run on (they encode and
      * decode the messages); 0: as many as the hardware threads assigned to the process
      */
-    std::size_t nThreads = CONSUMER_LISTENER_THREADS;
+    std::size_t n_threads = CONSUMER_LISTENER_THREADS;
     /**
      * Both: the silence after which a ping is sent; the connection is closed after twice that
      * time without inbound data (0: off). The server names its value to its clients; on a client
      * the value holds until its server has named its own in the HELLO.
      */
-    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
+    Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Both: whether ping, pong and close frames are announced in the log
-    bool verboseControlFrames = false;
+    bool verbose_control_frames = false;
     /**
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
      * current one (1: it asks for the next item when it returns the current one). How many it
      * evaluates at the same time is clientParallelEvaluations.
      */
-    std::size_t clientPrefetchDepth = 1;
+    std::size_t client_prefetch_depth = 1;
     /**
      * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
      * time; 1 by default, whatever the depth; from 1 to clientPrefetchDepth
      */
-    std::size_t clientParallelEvaluations = 1;
+    std::size_t client_parallel_evaluations = 1;
     /**
      * Client: how long it tries to reach the server before its first contact with it (0: for as
      * long as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
+    Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: how long it tries to reach the server again after it has lost its connection (0:
      * for as long as it runs)
      */
-    Gem::Common::GHmsDuration clientReconnectLimit{CLIENT_RECONNECT_LIMIT};
+    Gem::Common::GHmsDuration client_reconnect_limit{CLIENT_RECONNECT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -133,27 +132,27 @@ struct GWebsocketConsumerConfig {
                 .commandLineDefault(CONSUMER_DEFAULT_PORT),
             setting(
                 "beast_listen_address",
-                &config_type::listenAddress,
+                &config_type::listen_address,
                 "[beast] The IP address the server listens on, IPv4 or IPv6, not a host name "
                 "(0.0.0.0: every IPv4 interface; \"::\": every IPv6 interface; 127.0.0.1: this "
                 "host only, for clients that come through an ssh tunnel)"
             ),
             setting(
                 "beast_serialization_mode",
-                &config_type::serializationMode,
+                &config_type::serialization_mode,
                 "[beast] The serialization of the items"
             )
                 .hidden(),
             setting(
                 "beast_n_listener_threads",
-                &config_type::nThreads,
+                &config_type::n_threads,
                 "[beast] The number of io threads of the server, and of the threads its "
                 "sessions run on (0 == as many as the hardware threads assigned to the process)"
             )
                 .hidden(),
             setting(
                 "beast_ping_interval",
-                &config_type::pingInterval,
+                &config_type::ping_interval,
                 "[beast] Keep-alive, for server and client: the silence after which "
                 "a ping is sent; the connection is closed after twice that time without any "
                 "inbound data (0 == off). The server names its value to its clients; on a "
@@ -162,13 +161,13 @@ struct GWebsocketConsumerConfig {
                 .hidden(),
             setting(
                 "beast_verbose_control_frames",
-                &config_type::verboseControlFrames,
+                &config_type::verbose_control_frames,
                 "[beast] Announce ping/pong/close frames"
             )
                 .hidden(),
             setting(
                 "beast_prefetch_depth",
-                &config_type::clientPrefetchDepth,
+                &config_type::client_prefetch_depth,
                 "[beast] n: how many work items a client holds at once -- the one(s) being "
                 "evaluated and those fetched ahead, so that the transfer of the next item "
                 "overlaps the evaluation of the current one (how many it evaluates at once: "
@@ -177,21 +176,21 @@ struct GWebsocketConsumerConfig {
                 .hidden(),
             setting(
                 "beast_parallel_evaluations",
-                &config_type::clientParallelEvaluations,
+                &config_type::client_parallel_evaluations,
                 "[beast] m: how many of the items a client holds (--beast_prefetch_depth) it "
                 "evaluates at the same time; from 1 to the prefetch depth"
             )
                 .hidden(),
             setting(
                 "beast_first_contact_limit",
-                &config_type::clientFirstContactLimit,
+                &config_type::client_first_contact_limit,
                 "[beast] How long a client tries to reach its server before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden(),
             setting(
                 "beast_reconnect_limit",
-                &config_type::clientReconnectLimit,
+                &config_type::client_reconnect_limit,
                 "[beast] How long a client that has lost its connection tries to reach its "
                 "server again (0 == for as long as it runs)"
             )

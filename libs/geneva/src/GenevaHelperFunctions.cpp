@@ -54,7 +54,7 @@ namespace Gem::Geneva {
  * @param id The id of the fitness criterion (individuals may have more than one)
  * @return The fitness expressed as a quantity to be minimized
  */
-double minOnly_transformed_fitness(
+double minOnlyTransformedFitness(
     const Genome::GGenome &item,
     const std::size_t id // NOLINT(misc-unused-parameters)
 ) {
@@ -131,7 +131,7 @@ bool isWorseOrEqual(const double x, const double y, const MaxMode m) {
 /**
  * @brief Checks whether the first individual is strictly better than the second.
  *
- * The comparison uses the first (main) fitness criterion via minOnly_transformed_fitness(), so a
+ * The comparison uses the first (main) fitness criterion via minOnlyTransformedFitness(), so a
  * larger fitness is better under MAXIMIZE. Both items are checked to share the same MaxMode.
  *
  * @param x The individual tested for being the better one
@@ -147,8 +147,8 @@ bool isStrictlyBetter(const Genome::GGenome &x, const Genome::GGenome &y) {
         y.settings().max_mode
     );
     return Gem::Common::isStrictlyBetter(
-        minOnly_transformed_fitness(x),
-        minOnly_transformed_fitness(y),
+        minOnlyTransformedFitness(x),
+        minOnlyTransformedFitness(y),
         Gem::Common::SortOrder::LOWER_IS_BETTER
     );
 }

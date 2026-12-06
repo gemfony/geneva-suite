@@ -65,22 +65,22 @@ constexpr auto PATIENCE = 30s;
  * through its custom halt condition, and counts how often it has been told to halt since: a count
  * of 1 says that the client has seen the halt and has begun to wind up (its halt timer then stops).
  */
-class HaltingClient final : public Gem::Courtier::Consumers::GPeerClientT<GFaultyContainer> {
+class GHaltingClient final : public Gem::Courtier::Consumers::GPeerClientT<GFaultyContainer> {
 public:
     /** @brief A client of the server @p config names @param config The server's configuration */
-    explicit HaltingClient(const Gem::Courtier::GWebsocketConsumerConfig &config)
+    explicit GHaltingClient(const Gem::Courtier::GWebsocketConsumerConfig &config)
       : Gem::Courtier::Consumers::GPeerClientT<GFaultyContainer>(
             std::make_unique<Gem::Courtier::Consumers::GWebsocketConnector>(
                 config.ip,
                 config.port,
                 Gem::Courtier::Consumers::GWebsocketPeer::GOptions{
                     .name = "halting client",
-                    .mode = config.serializationMode
+                    .mode = config.serialization_mode
                 }
             ),
             Gem::Courtier::Consumers::GPeerClientOptions{
                 .name = "halting client",
-                .mode = config.serializationMode
+                .mode = config.serialization_mode
             }
         ) { /* nothing */
     }
@@ -118,13 +118,13 @@ TEST_CASE(
 ) {
     Gem::Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = Gem::Common::SerializationMode::BINARY,
-        .nThreads = 2,
+        .serialization_mode = Gem::Common::SerializationMode::BINARY,
+        .n_threads = 2,
     };
     auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
     config.port = consumer->port();
-    auto client = std::make_shared<HaltingClient>(config);
+    auto client = std::make_shared<GHaltingClient>(config);
     // Shared with the processor, which may run after this test has left (see GCompletionLatch)
     const auto arrived = std::make_shared<GCompletionLatch>(1); // the evaluation has begun
     const auto gate = std::make_shared<GCompletionLatch>(1);    // the test lets it end

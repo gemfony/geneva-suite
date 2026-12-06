@@ -677,7 +677,7 @@ TEST_CASE(
     meta_type::addContent(in_process, OA::GEvolutionaryAlgorithm::tunableManifest());
     auto const knobs = in_process.knobs();
     REQUIRE(knobs.size() == OA::GEvolutionaryAlgorithm::tunableManifest().size());
-    CHECK(knobs.front() == std::pair<std::string, double>{OA::ea_tunable::n_parents, 1.});
+    CHECK(knobs.front() == std::pair<std::string, double>{OA::EaTunable::N_PARENTS, 1.});
 }
 
 /******************************************************************************/

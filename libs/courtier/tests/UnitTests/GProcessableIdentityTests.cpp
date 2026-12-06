@@ -51,13 +51,13 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /** @brief A work item with two results, set by its processing. */
-class TwoResultItem final : public GProcessingContainerT<TwoResultItem, double> {
+class GTwoResultItem final : public GProcessingContainerT<GTwoResultItem, double> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessingContainerT<TwoResultItem, double>>(
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GTwoResultItem, double>>(
             ar,
             "GProcessingContainerT_TwoResultItem",
             *this
@@ -67,8 +67,8 @@ class TwoResultItem final : public GProcessingContainerT<TwoResultItem, double> 
 
 public:
     /** @brief Two result slots; due for processing */
-    TwoResultItem()
-      : GProcessingContainerT<TwoResultItem, double>(2) {
+    GTwoResultItem()
+      : GProcessingContainerT<GTwoResultItem, double>(2) {
         this->mark_as_due_for_processing();
     }
 
@@ -81,16 +81,16 @@ private:
 
 /******************************************************************************/
 /** @brief A post-processor that does nothing; it exists to travel with the item. */
-class IdlePostProcessor final
+class GIdlePostProcessor final
   : public Gem::Common::GReflectiveInterfaceT<
-        IdlePostProcessor,
-        Gem::Common::GSerializableFunctionObjectT<TwoResultItem>> {
+        GIdlePostProcessor,
+        Gem::Common::GSerializableFunctionObjectT<GTwoResultItem>> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
 public:
     /** @brief The class name, consumed by the generated name_() and compare token. */
-    static constexpr std::string_view class_name = "IdlePostProcessor";
-    IdlePostProcessor() = default;
+    static constexpr std::string_view class_name = "GIdlePostProcessor";
+    GIdlePostProcessor() = default;
 
 protected:
     /** @brief No members of its own @return An empty tuple */
@@ -99,14 +99,14 @@ protected:
         return std::make_tuple();
     }
 
-    bool process_(TwoResultItem & /*p*/) override {
+    bool process_(GTwoResultItem & /*p*/) override {
         return true;
     }
 };
 
 } // namespace Gem::Tests
 
-GEM_REGISTER_ARCHIVABLE(Gem::Tests::IdlePostProcessor) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Tests::GIdlePostProcessor) // NOLINT
 
 namespace {
 
@@ -170,14 +170,14 @@ TEST_CASE(
     std::string blob;
     {
         Gem::Weft::GBinaryOArchive oa;
-        oa &Gem::Weft::make_nvp("item", a);
+        oa &Gem::Weft::makeNvp("item", a);
         blob = oa.str();
     }
     GSimpleContainer restored(0);
     REQUIRE(restored.submissionUuid() != a.submissionUuid()); // distinct before the load
     {
         Gem::Weft::GBinaryIArchive ia(blob);
-        ia &Gem::Weft::make_nvp("item", restored);
+        ia &Gem::Weft::makeNvp("item", restored);
     }
     CHECK(restored.submissionUuid() == a.submissionUuid());
 
@@ -227,13 +227,13 @@ TEST_CASE(
     std::string blob;
     {
         Gem::Weft::GBinaryOArchive oa;
-        oa &Gem::Weft::make_nvp("item", a);
+        oa &Gem::Weft::makeNvp("item", a);
         blob = oa.str();
     }
     GSimpleContainer restored(0);
     {
         Gem::Weft::GBinaryIArchive ia(blob);
-        ia &Gem::Weft::make_nvp("item", restored);
+        ia &Gem::Weft::makeNvp("item", restored);
     }
     CHECK(restored.isSubstitutable());
 
@@ -252,18 +252,18 @@ TEST_CASE(
     "GTypedProcessableT: the results and vetoes and the post-processor survive both codecs",
     "[proc][serialize]"
 ) {
-    using Gem::Tests::IdlePostProcessor;
-    using Gem::Tests::TwoResultItem;
+    using Gem::Tests::GIdlePostProcessor;
+    using Gem::Tests::GTwoResultItem;
 
-    TwoResultItem a;
-    a.registerPostProcessor(std::make_shared<IdlePostProcessor>());
+    GTwoResultItem a;
+    a.registerPostProcessor(std::make_shared<GIdlePostProcessor>());
     a.vetoPostProcessing(true);
     (void)a.process();
     REQUIRE(a.is_processed());
     REQUIRE(a.storedResult(0) == 1.5);
     REQUIRE(a.storedResult(1) == -2.25);
 
-    const auto check = [&a](const TwoResultItem &restored) {
+    const auto check = [&a](const GTwoResultItem &restored) {
         CHECK(restored.is_processed());
         CHECK(restored.numberOfResults() == 2);
         CHECK(restored.storedResult(0) == a.storedResult(0));
@@ -276,20 +276,20 @@ TEST_CASE(
 
     SECTION("binary") {
         Gem::Weft::GBinaryOArchive oa;
-        oa &Gem::Weft::make_nvp("item", a);
-        TwoResultItem restored;
+        oa &Gem::Weft::makeNvp("item", a);
+        GTwoResultItem restored;
         Gem::Weft::GBinaryIArchive ia(oa.str());
-        ia &Gem::Weft::make_nvp("item", restored);
+        ia &Gem::Weft::makeNvp("item", restored);
         check(restored);
     }
 
     SECTION("JSON") {
         Gem::Weft::GJsonOArchive oa;
-        oa &Gem::Weft::make_nvp("item", a);
+        oa &Gem::Weft::makeNvp("item", a);
         const std::string text = oa.str();
-        TwoResultItem restored;
+        GTwoResultItem restored;
         Gem::Weft::GJsonIArchive ia(text);
-        ia &Gem::Weft::make_nvp("item", restored);
+        ia &Gem::Weft::makeNvp("item", restored);
         check(restored);
 
         // The nesting: the item's base tag holds the typed half, which holds the lifecycle base and

@@ -699,7 +699,7 @@ enum class ScriptKind : std::uint8_t {
  *
  * @param p The plotter to classify
  * @param with_histograms Whether the backend supports the histogram kinds (false for gnuplot)
- * @param where The backend function reported in the error text (e.g. "MatplotlibEmitter::emitDocument()")
+ * @param where The backend function reported in the error text (e.g. "GMatplotlibEmitter::emitDocument()")
  * @param backend_name The backend noun reported in the error text (e.g. "matplotlib")
  * @return The backend-level kind of the plotter
  */
@@ -737,10 +737,9 @@ inline ScriptKind classifyForScript(
         break;
     }
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
-        << "In " << where << ": Error!" << '\n'
-        << "the " << backend_name << " backend does not support " << p.plotterName()
-        << "; use the ROOT backend for it" << '\n'
+        Gem::Common::GErrorStreamer() << "In " << where << ": Error!" << '\n'
+                                      << "the " << backend_name << " backend does not support "
+                                      << p.plotterName() << "; use the ROOT backend for it" << '\n'
     );
 }
 
@@ -774,7 +773,7 @@ inline void validateScriptPads(
             if(sp->plotSpec().projection.value_or(SurfaceProjection::NONE) !=
                SurfaceProjection::NONE) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "In " << where << ": Error!" << '\n'
                     << "an overlay (" << sp->plotterName() << ") requests a surface projection -- "
                     << "only the primary plot of a pad can be drawn as a projected surface" << '\n'
@@ -782,7 +781,7 @@ inline void validateScriptPads(
             }
             if(isThreeDimensionalScript(k) != isThreeDimensionalScript(sk)) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "In " << where << ": Error!" << '\n'
                     << "a 2-d and a 3-d graph cannot share a single " << backend_name << " pad ("
                     << p->plotterName() << " vs. " << sp->plotterName() << ")" << '\n'

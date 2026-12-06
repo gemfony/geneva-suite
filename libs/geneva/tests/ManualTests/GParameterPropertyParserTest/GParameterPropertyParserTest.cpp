@@ -51,11 +51,11 @@ int main() {
 
     // Retrieve double parameters
     std::tuple<
-        std::vector<Genome::parPropSpec<double>>::const_iterator,
-        std::vector<Genome::parPropSpec<double>>::const_iterator>
+        std::vector<Genome::GParPropSpecT<double>>::const_iterator,
+        std::vector<Genome::GParPropSpecT<double>>::const_iterator>
         t_d = p.iterators<double>();
     auto d_cit = std::get<0>(t_d);
-    std::vector<Genome::parPropSpec<double>>::const_iterator const d_end = std::get<1>(t_d);
+    std::vector<Genome::GParPropSpecT<double>>::const_iterator const d_end = std::get<1>(t_d);
     for(; d_cit != d_end;
         ++d_cit) { // Note: d_cit is already set to the begin of the double parameter arrays
         std::cout << *d_cit << '\n' << '\n';
@@ -63,11 +63,11 @@ int main() {
 
     // Retrieve float parameters
     std::tuple<
-        std::vector<Genome::parPropSpec<float>>::const_iterator,
-        std::vector<Genome::parPropSpec<float>>::const_iterator>
+        std::vector<Genome::GParPropSpecT<float>>::const_iterator,
+        std::vector<Genome::GParPropSpecT<float>>::const_iterator>
         t_f = p.iterators<float>();
     auto f_cit = std::get<0>(t_f);
-    std::vector<Genome::parPropSpec<float>>::const_iterator const f_end = std::get<1>(t_f);
+    std::vector<Genome::GParPropSpecT<float>>::const_iterator const f_end = std::get<1>(t_f);
     for(; f_cit != f_end;
         ++f_cit) { // Note: f_cit is already set to the begin of the float parameter arrays
         std::cout << *f_cit << '\n' << '\n';
@@ -75,11 +75,11 @@ int main() {
 
     // Retrieve integer parameters
     std::tuple<
-        std::vector<Genome::parPropSpec<std::int32_t>>::const_iterator,
-        std::vector<Genome::parPropSpec<std::int32_t>>::const_iterator>
+        std::vector<Genome::GParPropSpecT<std::int32_t>>::const_iterator,
+        std::vector<Genome::GParPropSpecT<std::int32_t>>::const_iterator>
         t_i = p.iterators<std::int32_t>();
     auto i_cit = std::get<0>(t_i);
-    std::vector<Genome::parPropSpec<std::int32_t>>::const_iterator const i_end = std::get<1>(t_i);
+    std::vector<Genome::GParPropSpecT<std::int32_t>>::const_iterator const i_end = std::get<1>(t_i);
     for(; i_cit != i_end;
         ++i_cit) { // Note: i_cit is already set to the begin of the integer (int32_t) parameter arrays
         std::cout << *i_cit << '\n' << '\n';
@@ -87,11 +87,11 @@ int main() {
 
     // Retrieve boolean parameters
     std::tuple<
-        std::vector<Genome::parPropSpec<bool>>::const_iterator,
-        std::vector<Genome::parPropSpec<bool>>::const_iterator>
+        std::vector<Genome::GParPropSpecT<bool>>::const_iterator,
+        std::vector<Genome::GParPropSpecT<bool>>::const_iterator>
         t_b = p.iterators<bool>();
     auto b_cit = std::get<0>(t_b);
-    std::vector<Genome::parPropSpec<bool>>::const_iterator const b_end = std::get<1>(t_b);
+    std::vector<Genome::GParPropSpecT<bool>>::const_iterator const b_end = std::get<1>(t_b);
     for(; b_cit != b_end;
         ++b_cit) { // Note: b_cit is already set to the begin of the boolean parameter arrays
         std::cout << *b_cit << '\n' << '\n';

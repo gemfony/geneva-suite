@@ -103,7 +103,7 @@ template <typename config_type>
         return *config;
     }
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
+        Gem::Common::GErrorStreamer()
         << "The consumer \"" << spec.mnemonic << "\" is configured with a "
         << Gem::Common::typeName<config_type>() << "," << '\n'
         << "but its specification carries a " << Gem::Common::typeName(spec.config.type()) << "."

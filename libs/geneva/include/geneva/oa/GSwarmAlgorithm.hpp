@@ -45,7 +45,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -208,7 +208,7 @@ public:
      * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
      * of this algorithm.
      */
-    using personality_traits_type = GSwarmAlgorithm_PersonalityTraits;
+    using personality_traits_type = GSwarmAlgorithmPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////
@@ -232,13 +232,13 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member(
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember(
                 "n_neighborhood_members_cnt_",
                 self.n_neighborhood_members_cnt_
             ),
-            Gem::Common::make_cloneable_member("global_best_ptr_", self.global_best_ptr_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeCloneableMember("global_best_ptr_", self.global_best_ptr_),
+            Gem::Common::makeCloneableContainerMember(
                 "neighborhood_bests_cnt_",
                 self.neighborhood_bests_cnt_
             )

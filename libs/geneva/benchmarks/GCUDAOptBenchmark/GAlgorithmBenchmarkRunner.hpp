@@ -43,7 +43,7 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GLogger.hpp"
-#include "geneva/GenevaInitializer.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -53,7 +53,7 @@
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 // Local headers
 #include "GBenchmarkRunResult.hpp"
@@ -95,10 +95,10 @@ struct BenchmarkConfig {
 class GBenchmarkTerminationMonitor final : public OA::GMonitorBase {
     ///////////////////////////////////////////////////////////////////////
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<OA::GMonitorBase>(ar, "GMonitorBase", *this);
+        Gem::Common::archiveNamedBase<OA::GMonitorBase>(ar, "GMonitorBase", *this);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -167,7 +167,7 @@ private:
  * @brief Runs sequential multi-algorithm benchmarks using a pre-enrolled consumer.
  *
  * The caller is responsible for:
- *   1. Creating a GenevaInitializer (must outlive this runner).
+ *   1. Creating a GGenevaInitializer (must outlive this runner).
  *   2. Registering the process consumer (GConsumerRegistryT::setConsumer) before calling run().
  *
  * The GPU consumer (Gem::Courtier::GPU::GGPUConsumerT, the same one example cuda-worker uses) is

@@ -427,7 +427,7 @@ TEST_CASE("octave backend emits a .m script for a GGraph2D", "[plotting]") {
     CHECK(s.contains("a''b"));
     CHECK(s.contains("the x axis"));
     // The emitter advertises the .m extension.
-    CHECK(OctaveEmitter{}.fileExtension() == std::string(".m"));
+    CHECK(GOctaveEmitter{}.fileExtension() == std::string(".m"));
 }
 
 /******************************************************************************/
@@ -1326,8 +1326,8 @@ std::shared_ptr<GPlotDesigner> makeTestObject<GPlotDesigner>() {
     );
 }
 template <>
-std::shared_ptr<GMarker<double>> makeTestObject<GMarker<double>>() {
-    return std::make_shared<GMarker<double>>(
+std::shared_ptr<GMarkerT<double>> makeTestObject<GMarkerT<double>>() {
+    return std::make_shared<GMarkerT<double>>(
         std::tuple<double, double>(0.0, 0.0),
         Marker::CLOSED_CIRCLE,
         Color::BLACK,
@@ -1352,8 +1352,8 @@ TEMPLATE_TEST_CASE(
     GFunctionPlotter1D,
     GFunctionPlotter2D,
     GPlotDesigner,
-    GMarker<double>,
-    GDecoratorContainer_2D<double>
+    GMarkerT<double>,
+    GDecoratorContainer2D<double>
 ) {
     STATIC_REQUIRE(Gem::Common::Testing::ModifiableForTest<TestType>);
     Gem::Common::Testing::checkRoundTrips<TestType>();
@@ -1374,8 +1374,8 @@ TEMPLATE_TEST_CASE(
     GFunctionPlotter1D,
     GFunctionPlotter2D,
     GPlotDesigner,
-    GMarker<double>,
-    GDecoratorContainer_2D<double>
+    GMarkerT<double>,
+    GDecoratorContainer2D<double>
 ) {
     Gem::Common::Testing::checkMisuse<TestType>();
 }
@@ -1388,7 +1388,7 @@ TEST_CASE(
     "GMarker clips to the plot boundaries (in-range drawn and out-of-range empty)",
     "[plotting][decorators]"
 ) {
-    const GMarker<double>
+    const GMarkerT<double>
         marker(std::tuple<double, double>(0.5, 0.5), Marker::CLOSED_CIRCLE, Color::BLACK, 0.05);
 
     const std::tuple<double, double> x_range(0.0, 1.0);

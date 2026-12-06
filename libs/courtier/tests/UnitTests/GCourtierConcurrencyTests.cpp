@@ -35,7 +35,7 @@
  * to EXACTLY its own batch's slot (no cross-batch corruption), which the (batch_id, slot) correlation
  * token guarantees.
  *
- * The networked consumer is exercised deterministically through a SimNetConsumer (no real socket): N
+ * The networked consumer is exercised deterministically through a GSimNetConsumer (no real socket): N
  * driver threads play the shared client pool (checkout / process / checkin) against M concurrent
  * processBatch() submitters. The local thread-pool consumer is exercised directly (concurrent
  * processBatch() onto one shared pool).
@@ -85,7 +85,7 @@ std::size_t tag(std::size_t batch, std::size_t slot) {
  * @brief A GNetworkedConsumerT with no real transport: exposes checkout/checkin so a pool of test
  * driver threads can play "the shared client pool" against many concurrent dispatch_ submitters.
  */
-class SimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
+class GSimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
 public:
     using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkout;
     using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkin;
@@ -105,8 +105,8 @@ using Gem::Common::Testing::eventually;
  * ends instead of hanging. After a batch has completed it does nothing of interest.
  */
 struct GStopAtEnd {
-    SimNetConsumer &consumer;
-    explicit GStopAtEnd(SimNetConsumer &to_stop)
+    GSimNetConsumer &consumer;
+    explicit GStopAtEnd(GSimNetConsumer &to_stop)
       : consumer(to_stop) {
     }
     ~GStopAtEnd() {
@@ -117,14 +117,14 @@ struct GStopAtEnd {
 };
 
 /** @brief Evaluates a checked-out item and hands it back, as a client would. */
-void evaluateAndReturn(SimNetConsumer &consumer, item_ptr item) {
+void evaluateAndReturn(GSimNetConsumer &consumer, item_ptr item) {
     item->process();
     consumer.checkin(std::move(item));
 }
 
 /** @brief Runs @p batch through @p consumer on a thread of its own and says when it is done. */
 std::jthread
-submit(SimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool> &done) {
+submit(GSimNetConsumer &consumer, std::vector<item_ptr> &batch, std::atomic<bool> &done) {
     return std::jthread([&] {
         consumer.processBatch(
             std::span<item_ptr>(batch.data(), batch.size()),
@@ -147,7 +147,7 @@ TEST_CASE(
     constexpr std::size_t N = 25; // items per batch
     constexpr std::size_t CLIENTS = 4;
 
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
 
     // Each submitter owns a batch (the span borrows it, so it must outlive processBatch()).
     std::vector<std::vector<item_ptr>> batches;
@@ -223,7 +223,7 @@ TEST_CASE(
     constexpr std::size_t M = 5;
     constexpr std::size_t N = 20;
 
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
 
     std::vector<std::vector<item_ptr>> batches;
     batches.reserve(M);
@@ -292,7 +292,7 @@ TEST_CASE(
     constexpr std::size_t N = 30;
 
     auto consumer = std::make_shared<Courtier::GStdThreadConsumerT<GFaultyContainer>>(
-        Courtier::GStdThreadConsumerConfig{.nThreads = 4}
+        Courtier::GStdThreadConsumerConfig{.n_threads = 4}
     );
 
     std::vector<std::vector<item_ptr>> batches;
@@ -333,7 +333,7 @@ TEST_CASE(
 ) {
     constexpr std::size_t CALLERS = 10;
     constexpr std::size_t ITEMS = 3;
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
 
     std::vector<std::atomic<int>> woken(CALLERS);
     for(auto &count : woken) {
@@ -385,7 +385,7 @@ TEST_CASE("courtier(park): a caller that is gone does not use up a wake-up", "[c
     constexpr int GONE = 5;
     constexpr int LIVE = 3;
     constexpr std::size_t ITEMS = 2;
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
 
     std::atomic<int> gone_called{0};
     std::atomic<int> live_woken{0};
@@ -429,7 +429,7 @@ TEST_CASE(
     "courtier(park): a stop wakes every parked caller and parks nobody afterwards",
     "[courtier][park]"
 ) {
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
     std::atomic<int> woken{0};
     for(int i = 0; i < 5; ++i) {
         const auto result = consumer.checkoutOrPark([&woken] {
@@ -457,7 +457,7 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[courtier][park]") {
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
     auto batch = makeBatch(1, tag(0, 0));
     std::atomic<bool> done{false};
     auto submitter = submit(consumer, batch, done);
@@ -518,7 +518,7 @@ TEST_CASE(
     "courtier(park): a batch completed during the lease sweep's announcement ends at once",
     "[courtier][park]"
 ) {
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
     // Long enough for the caller to park and to complete Y before the item of X is due
     Courtier::GNetworkedTimeoutConfig limits;
     limits.reclaim_lease = 500ms;
@@ -572,7 +572,7 @@ TEST_CASE(
 // A session checks a result in first and asks for work second. A late result must reach the late
 // buffer also when the caller is parked right afterwards.
 TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[courtier][park]") {
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
     Courtier::GNetworkedTimeoutConfig limits;
     limits.reclaim_lease = 20ms;
@@ -631,7 +631,7 @@ TEST_CASE(
     constexpr std::size_t ROUNDS = 25;
     constexpr std::size_t ITEMS = 12;
 
-    SimNetConsumer consumer;
+    GSimNetConsumer consumer;
     std::atomic<std::size_t> n_evaluated{0};
     std::atomic<std::size_t> n_never_woken{0};
 

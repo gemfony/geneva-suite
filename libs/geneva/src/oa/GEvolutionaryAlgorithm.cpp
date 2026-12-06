@@ -42,7 +42,7 @@
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -172,7 +172,7 @@ void GType::extractCurrentParetoIndividuals(
 
 /******************************************************************************/
 
-Gem::Courtier::submission_status_t
+Gem::Courtier::SubmissionStatus
 GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
         // As a consumer does, only the individuals that are due are evaluated. process() throws
@@ -184,7 +184,7 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
                 population().at(i)->process();
             }
         }
-        return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = false};
+        return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = false};
     }
     return this->workOnPopulation(start, end);
 }
@@ -192,12 +192,12 @@ GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
 /******************************************************************************/
 
 std::vector<TunableParam> GType::tunableManifest() {
-    namespace Knob = ea_tunable;
+    namespace Knob = EaTunable;
     // The keys of amalgamation and of the two start positions predate the knobs' names
     return {
         // The upper bound of the parents does not exceed the lower bound of the children, so that
         // every point of the search space fits a comma selection (2 * n_parents <= population)
-        {.name = Knob::n_parents,
+        {.name = Knob::N_PARENTS,
          .is_integer = true,
          .init = 1.,
          .lower = 1.,
@@ -205,7 +205,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "number of parents",
          .config_key = "",
          .fixed_range = false},
-        {.name = Knob::n_children,
+        {.name = Knob::N_CHILDREN,
          .is_integer = true,
          .init = 100.,
          .lower = 5.,
@@ -213,7 +213,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "number of children",
          .config_key = "",
          .fixed_range = false},
-        {.name = Knob::amalgamation,
+        {.name = Knob::AMALGAMATION,
          .is_integer = false,
          .init = 0.,
          .lower = 0.,
@@ -221,7 +221,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "likelihood that a child is created by cross-over",
          .config_key = "amalgamation_probability",
          .fixed_range = false},
-        {.name = Knob::min_ad_prob,
+        {.name = Knob::MIN_AD_PROB,
          .is_integer = false,
          .init = 0.,
          .lower = 0.,
@@ -229,7 +229,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "lower bound of the adaption probability",
          .config_key = "min_adaption_probability",
          .fixed_range = false},
-        {.name = Knob::ad_prob_range,
+        {.name = Knob::AD_PROB_RANGE,
          .is_integer = false,
          .init = 0.9,
          .lower = 0.1,
@@ -237,7 +237,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "range of the adaption probability above its lower bound",
          .config_key = "adaption_probability_range",
          .fixed_range = false},
-        {.name = Knob::ad_prob_start_pct,
+        {.name = Knob::AD_PROB_START_PCT,
          .is_integer = false,
          .init = 1.,
          .lower = 0.,
@@ -245,7 +245,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "start of the adaption probability within its range",
          .config_key = "adaption_probability_start_percentage",
          .fixed_range = true},
-        {.name = Knob::adapt_ad_prob,
+        {.name = Knob::ADAPT_AD_PROB,
          .is_integer = false,
          .init = 0.1,
          .lower = 0.,
@@ -253,7 +253,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "strength of the adaption probability's self-adaption",
          .config_key = "adapt_adaption_probability",
          .fixed_range = false},
-        {.name = Knob::min_sigma,
+        {.name = Knob::MIN_SIGMA,
          .is_integer = false,
          .init = 0.001,
          .lower = 0.001,
@@ -261,7 +261,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "lower bound of sigma",
          .config_key = "",
          .fixed_range = false},
-        {.name = Knob::sigma_range,
+        {.name = Knob::SIGMA_RANGE,
          .is_integer = false,
          .init = 0.2,
          .lower = 0.1,
@@ -269,7 +269,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "range of sigma above its lower bound",
          .config_key = "",
          .fixed_range = false},
-        {.name = Knob::sigma_range_pct,
+        {.name = Knob::SIGMA_RANGE_PCT,
          .is_integer = false,
          .init = 1.,
          .lower = 0.,
@@ -277,7 +277,7 @@ std::vector<TunableParam> GType::tunableManifest() {
          .description = "start of sigma within its range",
          .config_key = "sigma_range_percentage",
          .fixed_range = true},
-        {.name = Knob::sigma_sigma,
+        {.name = Knob::SIGMA_SIGMA,
          .is_integer = false,
          .init = 0.1,
          .lower = 0.,
@@ -343,7 +343,7 @@ void addParetoFront(
         members.push_back(&held);
     }
     best_individuals.setMaxSize(0);
-    Gem::Common::GScopeExit const restore_size{[&best_individuals, max_size] {
+    Gem::Common::GScopeExitT const restore_size{[&best_individuals, max_size] {
         best_individuals.setMaxSize(max_size);
     }};
     best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);

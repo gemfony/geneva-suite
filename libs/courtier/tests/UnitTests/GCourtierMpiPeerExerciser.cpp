@@ -81,8 +81,8 @@ using Gem::Courtier::Consumers::GMPIEnvironment;
 using Gem::Courtier::Consumers::GMPIListener;
 using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
-using Gem::Courtier::Tests::Role;
 using namespace std::chrono_literals;
 
 namespace {
@@ -90,20 +90,20 @@ namespace {
 constexpr auto PATIENCE = 20s; // how long a rank waits for what is due
 
 /** @brief An io context with threads of its own, which can be stopped and joined */
-class Pool {
+class GPool {
 public:
-    explicit Pool(std::size_t n_threads) {
+    explicit GPool(std::size_t n_threads) {
         for(std::size_t i = 0; i < n_threads; ++i) {
             threads_.create_thread([this] { ctx_.run(); });
         }
     }
-    ~Pool() {
+    ~GPool() {
         this->join();
     }
-    Pool(const Pool &) = delete;
-    Pool(Pool &&) = delete;
-    Pool &operator=(const Pool &) = delete;
-    Pool &operator=(Pool &&) = delete;
+    GPool(const GPool &) = delete;
+    GPool(GPool &&) = delete;
+    GPool &operator=(const GPool &) = delete;
+    GPool &operator=(GPool &&) = delete;
     boost::asio::any_io_executor executor() {
         return ctx_.get_executor();
     }
@@ -134,10 +134,10 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
         GMPIPeerOptions{.name = "exerciser"}
     );
     std::mutex mutex;
-    std::vector<std::shared_ptr<Role>> roles;
+    std::vector<std::shared_ptr<GRole>> roles;
     bool ok = true;
     {
-        Pool pool(2);
+        GPool pool(2);
         listener->start(pool.executor(), [&](const std::shared_ptr<GPeerI> &peer, GWirePeerId id) {
             if(session_fails && id == 1) {
                 throw std::runtime_error("the exerciser cannot make this session");
@@ -173,9 +173,9 @@ int submitter(const std::shared_ptr<GMPIEnvironment> &environment, bool session_
 int client(const std::shared_ptr<GMPIEnvironment> &environment, bool session_fails) {
     const int rank = environment->rank();
     const auto role = makeRole();
-    role->when_open = [](Role &self) { self.send("hello"); };
+    role->when_open = [](GRole &self) { self.send("hello"); };
     {
-        Pool pool(1);
+        GPool pool(1);
         auto connector = std::make_unique<GMPIConnector>(
             std::make_shared<GMPICalls>(environment),
             GMPIPeerOptions{.name = "exerciser client"}

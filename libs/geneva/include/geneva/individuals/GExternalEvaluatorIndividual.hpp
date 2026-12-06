@@ -116,12 +116,12 @@ class GExternalEvaluatorIndividual : public Genome::GGenomeT<GExternalEvaluatorI
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("program_name_", self.program_name_),
-            Gem::Common::make_member("custom_options_", self.custom_options_),
-            Gem::Common::make_member("parameter_file_base_name_", self.parameter_file_base_name_),
-            Gem::Common::make_member("run_id_", self.run_id_),
-            Gem::Common::make_member("remove_exec_temporaries_", self.remove_exec_temporaries_),
-            Gem::Common::make_member("evaluation_time_limit_", self.evaluation_time_limit_)
+            Gem::Common::makeMember("program_name_", self.program_name_),
+            Gem::Common::makeMember("custom_options_", self.custom_options_),
+            Gem::Common::makeMember("parameter_file_base_name_", self.parameter_file_base_name_),
+            Gem::Common::makeMember("run_id_", self.run_id_),
+            Gem::Common::makeMember("remove_exec_temporaries_", self.remove_exec_temporaries_),
+            Gem::Common::makeMember("evaluation_time_limit_", self.evaluation_time_limit_)
         );
     }
 

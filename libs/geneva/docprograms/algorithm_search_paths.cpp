@@ -71,9 +71,9 @@
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "dietrich/GPlotDesigner.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -504,11 +504,11 @@ bool runShowcase(Showcase const &s) {
 /******************************************************************************/
 
 int main() {
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
 
     // One consumer per process (Invariant 5); a single thread is plenty for these small runs.
     Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         consumerModules()
     );
 

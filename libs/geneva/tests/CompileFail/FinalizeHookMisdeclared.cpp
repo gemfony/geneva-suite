@@ -42,7 +42,7 @@
 
 using namespace Gem::Geneva::Genome;
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "CompileFailFinalizeProblem";
@@ -77,5 +77,5 @@ protected:
 };
 
 int main() {
-    GIndividualFactoryT<Problem> const factory("./config/CompileFailFinalizeProblem.json");
+    GIndividualFactoryT<GProblem> const factory("./config/CompileFailFinalizeProblem.json");
 }

@@ -41,7 +41,7 @@
 #include <string>
 #include <type_traits>
 
-#include "common/GArchiveNamed.hpp"     // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp"     // archiveNamed (named-member emitter)
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "common/GCommonEnums.hpp"
@@ -62,10 +62,10 @@ using Gem::Weft::Testing::allocationControl;
 
 namespace {
 
-class TestObj : public GCommonInterfaceT<TestObj> {
+class GTestObj : public GCommonInterfaceT<GTestObj> {
 public:
-    TestObj() = default;
-    explicit TestObj(int v)
+    GTestObj() = default;
+    explicit GTestObj(int v)
       : v_(v) {
     }
 
@@ -80,28 +80,28 @@ public:
     static inline bool throw_while_saving = false;
 
 protected:
-    void load_(TestObj const *cp) override {
+    void load_(GTestObj const *cp) override {
         if(cp) {
             v_ = cp->v_;
         }
     }
 
-    void compare_(TestObj const &cp, Expectation const &e, double const &limit) const override {
+    void compare_(GTestObj const &cp, Expectation const &e, double const &limit) const override {
         GToken token("TestObj", e, limit);
-        compare_base_t<GCommonInterfaceT<TestObj>>(*this, cp, token);
-        compare_t(Gem::Common::getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
+        compareBase<GCommonInterfaceT<GTestObj>>(*this, cp, token);
+        compareIdentity(Gem::Common::getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] TestObj *clone_() const override {
-        return new TestObj(*this);
+    [[nodiscard]] GTestObj *clone_() const override {
+        return new GTestObj(*this);
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        Gem::Common::archive_named(ar, "v_", v_);
+        Gem::Common::archiveNamed(ar, "v_", v_);
         if constexpr(archive_type::is_saving) {
             if(throw_while_saving) {
                 throw std::runtime_error("TestObj: a write that fails midway");
@@ -114,18 +114,18 @@ private:
 
 } // namespace
 
-GEM_REGISTER_ARCHIVABLE(TestObj) // polymorphic-root dispatch for the BINARY / JSON toString path
+GEM_REGISTER_ARCHIVABLE(GTestObj) // polymorphic-root dispatch for the BINARY / JSON toString path
 
 // ---------------------------------------------------------------------------
-// gemfony_common_interface_indicator: the interface should be detectable.
+// CommonInterfaceTag: the interface should be detectable.
 
-TEST_CASE("GCommonInterfaceT: TestObj satisfies gemfony_common_interface", "[common][interface]") {
-    STATIC_REQUIRE(gemfony_common_interface<TestObj>);
+TEST_CASE("GCommonInterfaceT: TestObj satisfies CommonInterface", "[common][interface]") {
+    STATIC_REQUIRE(CommonInterface<GTestObj>);
 }
 
 TEST_CASE("GCommonInterfaceT: TestObj has the configuration facet", "[common][interface]") {
     // writeConfigFile(), readConfigFile() and the hook come from the one class that holds them
-    STATIC_REQUIRE(std::derived_from<TestObj, GConfigurableI>);
+    STATIC_REQUIRE(std::derived_from<GTestObj, GConfigurableI>);
 }
 
 // ---------------------------------------------------------------------------
@@ -135,7 +135,7 @@ TEST_CASE(
     "GCommonInterfaceT::clone: returns a deep copy as shared_ptr<Self>",
     "[common][interface][clone]"
 ) {
-    TestObj src(42);
+    GTestObj src(42);
     auto cp = src.clone();
     REQUIRE(cp);
     CHECK(cp.get() != &src);
@@ -151,8 +151,8 @@ TEST_CASE(
     "[common][interface][clone]"
 ) {
     // clone<Self>() also works -- the clone is converted with a checked dynamic_cast.
-    TestObj const src(11);
-    auto cp = src.clone<TestObj>();
+    GTestObj const src(11);
+    auto cp = src.clone<GTestObj>();
     REQUIRE(cp);
     CHECK(cp->v() == 11);
 }
@@ -166,7 +166,7 @@ TEST_CASE(
     "GCommonInterfaceT::clone<T>: a conversion that succeeds allocates no more than the clone",
     "[common][interface][clone]"
 ) {
-    TestObj const src(5);
+    GTestObj const src(5);
 
     std::size_t before = allocationControl().counted;
     allocationControl().counting = true;
@@ -176,7 +176,7 @@ TEST_CASE(
 
     before = allocationControl().counted;
     allocationControl().counting = true;
-    auto converted = src.clone<TestObj>();
+    auto converted = src.clone<GTestObj>();
     allocationControl().counting = false;
     const std::size_t of_converting_clone = allocationControl().counted - before;
 
@@ -190,15 +190,15 @@ TEST_CASE(
 // load(shared_ptr) / load(reference)
 
 TEST_CASE("GCommonInterfaceT::load(shared_ptr): copies remote state", "[common][interface][load]") {
-    TestObj a(1);
-    auto const b = std::make_shared<TestObj>(99);
+    GTestObj a(1);
+    auto const b = std::make_shared<GTestObj>(99);
     a.load(b);
     CHECK(a.v() == 99);
 }
 
 TEST_CASE("GCommonInterfaceT::load(reference): copies remote state", "[common][interface][load]") {
-    TestObj a(1);
-    TestObj const b(77);
+    GTestObj a(1);
+    GTestObj const b(77);
     a.load(b);
     CHECK(a.v() == 77);
 }
@@ -210,8 +210,8 @@ TEST_CASE(
     "GCommonInterfaceT::compare: EQUALITY on equal objects does not throw",
     "[common][interface][compare]"
 ) {
-    TestObj const a(5);
-    TestObj const b(5);
+    GTestObj const a(5);
+    GTestObj const b(5);
     CHECK_NOTHROW(a.compare(b, Expectation::EQUALITY, 0.));
 }
 
@@ -219,8 +219,8 @@ TEST_CASE(
     "GCommonInterfaceT::compare: INEQUALITY on different objects does not throw",
     "[common][interface][compare]"
 ) {
-    TestObj const a(5);
-    TestObj const b(6);
+    GTestObj const a(5);
+    GTestObj const b(6);
     CHECK_NOTHROW(a.compare(b, Expectation::INEQUALITY, 0.));
 }
 
@@ -228,9 +228,9 @@ TEST_CASE(
     "GCommonInterfaceT::compare: EQUALITY on different objects throws",
     "[common][interface][compare]"
 ) {
-    TestObj const a(5);
-    TestObj const b(6);
-    CHECK_THROWS_AS(a.compare(b, Expectation::EQUALITY, 0.), g_expectation_violation);
+    GTestObj const a(5);
+    GTestObj const b(6);
+    CHECK_THROWS_AS(a.compare(b, Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -240,10 +240,10 @@ TEST_CASE(
     "GCommonInterfaceT::name: defaults to the templated form when not overridden",
     "[common][interface][name]"
 ) {
-    TestObj const a;
+    GTestObj const a;
     // Default name_() returns "GCommonInterfaceT<g_class_type>" — the base
-    // does not see TestObj's type via the virtual dispatch (we do not
-    // override name_ in TestObj), but the call must succeed non-empty.
+    // does not see GTestObj's type via the virtual dispatch (we do not
+    // override name_ in GTestObj), but the call must succeed non-empty.
     CHECK_FALSE(a.name().empty());
 }
 
@@ -251,17 +251,17 @@ TEST_CASE(
 // toString / fromString round-trip in each archive mode
 
 // The GArchive (Weft) codec modes are the only serialization modes: the toString/fromString path is
-// driven through the polymorphic root dispatch (GEM_REGISTER_ARCHIVABLE(TestObj)). BINARY is the
+// driven through the polymorphic root dispatch (GEM_REGISTER_ARCHIVABLE(GTestObj)). BINARY is the
 // networked-wire default, JSON the checkpoint default.
 TEST_CASE(
     "GCommonInterfaceT: toString/fromString round-trip in BINARY mode",
     "[common][interface][serialize]"
 ) {
-    TestObj const src(456);
+    GTestObj const src(456);
     std::string const s = src.toString(SerializationMode::BINARY);
     REQUIRE_FALSE(s.empty());
 
-    TestObj dst(0);
+    GTestObj dst(0);
     dst.fromString(s, SerializationMode::BINARY);
     CHECK(dst.v() == 456);
 }
@@ -270,11 +270,11 @@ TEST_CASE(
     "GCommonInterfaceT: toString/fromString round-trip in JSON mode",
     "[common][interface][serialize]"
 ) {
-    TestObj const src(-789);
+    GTestObj const src(-789);
     std::string const s = src.toString(SerializationMode::JSON);
     REQUIRE_FALSE(s.empty());
 
-    TestObj dst(0);
+    GTestObj dst(0);
     dst.fromString(s, SerializationMode::JSON);
     CHECK(dst.v() == -789);
 }
@@ -286,16 +286,16 @@ TEST_CASE(
     "[common][interface][serialize]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        TestObj const src(123);
-        auto const restored = sharedPtrFromString<TestObj>(src.toString(mode), mode);
+        GTestObj const src(123);
+        auto const restored = sharedPtrFromString<GTestObj>(src.toString(mode), mode);
         REQUIRE(restored);
         CHECK(restored->v() == 123);
 
-        TestObj dst(0);
-        dst.fromString(sharedPtrToString(std::make_shared<TestObj>(321), mode), mode);
+        GTestObj dst(0);
+        dst.fromString(sharedPtrToString(std::make_shared<GTestObj>(321), mode), mode);
         CHECK(dst.v() == 321);
 
-        CHECK(src.toString(mode) == sharedPtrToString(std::make_shared<TestObj>(123), mode));
+        CHECK(src.toString(mode) == sharedPtrToString(std::make_shared<GTestObj>(123), mode));
     }
 }
 
@@ -306,8 +306,8 @@ TEST_CASE(
     "[common][interface][serialize]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        std::string const empty = sharedPtrToString(std::shared_ptr<TestObj>{}, mode);
-        TestObj dst(5);
+        std::string const empty = sharedPtrToString(std::shared_ptr<GTestObj>{}, mode);
+        GTestObj dst(5);
         CHECK_THROWS_AS(dst.fromString(empty, mode), GException);
         CHECK(dst.v() == 5);
     }
@@ -321,12 +321,12 @@ TEST_CASE(
     "[common][interface][serialize]"
 ) {
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        TestObj const src(271);
+        GTestObj const src(271);
         std::stringstream stream;
         src.toStream(stream, mode);
         CHECK(stream.str() == src.toString(mode));
 
-        TestObj dst(0);
+        GTestObj dst(0);
         dst.fromStream(stream, mode);
         CHECK(dst.v() == 271);
     }
@@ -344,11 +344,11 @@ TEST_CASE(
     auto const path = base / "obj.json";
     std::filesystem::remove(path);
 
-    TestObj const src(314);
+    GTestObj const src(314);
     src.toFile(path, SerializationMode::JSON);
     REQUIRE(std::filesystem::exists(path));
 
-    TestObj dst(0);
+    GTestObj dst(0);
     dst.fromFile(path, SerializationMode::JSON);
     CHECK(dst.v() == 314);
     std::filesystem::remove(path);
@@ -366,15 +366,15 @@ TEST_CASE(
     std::filesystem::create_directories(base);
     auto const path = base / "obj.json";
 
-    TestObj const before(1);
+    GTestObj const before(1);
     before.toFile(path, SerializationMode::JSON);
 
-    TestObj const after(2);
-    TestObj::throw_while_saving = true;
+    GTestObj const after(2);
+    GTestObj::throw_while_saving = true;
     CHECK_THROWS(after.toFile(path, SerializationMode::JSON));
-    TestObj::throw_while_saving = false;
+    GTestObj::throw_while_saving = false;
 
-    TestObj dst(0);
+    GTestObj dst(0);
     REQUIRE_NOTHROW(dst.fromFile(path, SerializationMode::JSON));
     CHECK(dst.v() == 1);
     // Only the file itself is left in the directory: the temporary file was removed
@@ -388,7 +388,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GCommonInterfaceT::fromFile: missing file throws", "[common][interface][serialize]") {
-    TestObj dst(0);
+    GTestObj dst(0);
     CHECK_THROWS_AS(
         dst.fromFile(std::filesystem::path("/no/such/file/gem_xyz"), SerializationMode::JSON),
         GException
@@ -399,7 +399,7 @@ TEST_CASE("GCommonInterfaceT::fromFile: missing file throws", "[common][interfac
 // report(): non-empty JSON.
 
 TEST_CASE("GCommonInterfaceT::report: returns non-empty JSON", "[common][interface][report]") {
-    TestObj const a(5);
+    GTestObj const a(5);
     auto const r = a.report();
     CHECK_FALSE(r.empty());
     CHECK(r.contains("v_"));

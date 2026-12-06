@@ -134,7 +134,7 @@ protected:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("use_raw_evaluation_", self.use_raw_evaluation_)
+            Gem::Common::makeMember("use_raw_evaluation_", self.use_raw_evaluation_)
         );
     }
 

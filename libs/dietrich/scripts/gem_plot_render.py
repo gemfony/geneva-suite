@@ -167,13 +167,13 @@ def load(path):
 
 # ---------------------------------------------------------------------------
 # Rendering: lay the pads out on a grid and draw each series per its kind.
-# Mirrors the C++ MatplotlibEmitter (markers, errorbar, 3-d scatter, hist).
+# Mirrors the C++ GMatplotlibEmitter (markers, errorbar, 3-d scatter, hist).
 # ---------------------------------------------------------------------------
 
 _THREE_D = {"GRAPH_3D", "GRAPH_4D"}
 
 
-# matplotlib's line style of each LineStyle name, as the C++ MatplotlibEmitter draws it.
+# matplotlib's line style of each LineStyle name, as the C++ GMatplotlibEmitter draws it.
 _LINE_STYLES = {
     "STRAIGHT": "-",
     "SHORT_DASHED": "--",

@@ -50,7 +50,6 @@ namespace Gem::Courtier::GPU {
  * provider recovers the typed one.
  */
 enum class GPUScalarKind {
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     FLOAT,
     DOUBLE
     // NOLINTEND(readability-identifier-naming)

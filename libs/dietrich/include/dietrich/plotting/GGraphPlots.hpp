@@ -53,8 +53,8 @@ class GGraph2D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("p_m_", self.p_m_),
-            make_member("draw_arrows_", self.draw_arrows_)
+            makeMember("p_m_", self.p_m_),
+            makeMember("draw_arrows_", self.draw_arrows_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -143,7 +143,7 @@ class GGraph2ED
 	 */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("p_m_", self.p_m_));
+        return std::make_tuple(makeMember("p_m_", self.p_m_));
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -223,12 +223,12 @@ class GGraph3D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("draw_lines_", self.draw_lines_),
-            make_member("projection_", self.projection_),
-            make_member("draw_surface_", self.draw_surface_),
-            make_member("floor_shadow_", self.floor_shadow_),
-            make_member("surface_n_x_", self.surface_n_x_),
-            make_member("surface_n_y_", self.surface_n_y_)
+            makeMember("draw_lines_", self.draw_lines_),
+            makeMember("projection_", self.projection_),
+            makeMember("draw_surface_", self.draw_surface_),
+            makeMember("floor_shadow_", self.floor_shadow_),
+            makeMember("surface_n_x_", self.surface_n_x_),
+            makeMember("surface_n_y_", self.surface_n_y_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -366,10 +366,10 @@ class GGraph4D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("min_marker_size_", self.min_marker_size_),
-            make_member("max_marker_size_", self.max_marker_size_),
-            make_member("small_w_large_marker_", self.small_w_large_marker_),
-            make_member("n_best_", self.n_best_)
+            makeMember("min_marker_size_", self.min_marker_size_),
+            makeMember("max_marker_size_", self.max_marker_size_),
+            makeMember("small_w_large_marker_", self.small_w_large_marker_),
+            makeMember("n_best_", self.n_best_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -480,9 +480,9 @@ class GFunctionPlotter1D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("function_description_", self.function_description_),
-            make_member("x_extremes_", self.x_extremes_),
-            make_member("n_samples_x_", self.n_samples_x_)
+            makeMember("function_description_", self.function_description_),
+            makeMember("x_extremes_", self.x_extremes_),
+            makeMember("n_samples_x_", self.n_samples_x_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -555,11 +555,11 @@ class GFunctionPlotter2D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("function_description_", self.function_description_),
-            make_member("x_extremes_", self.x_extremes_),
-            make_member("y_extremes_", self.y_extremes_),
-            make_member("n_samples_x_", self.n_samples_x_),
-            make_member("n_samples_y_", self.n_samples_y_)
+            makeMember("function_description_", self.function_description_),
+            makeMember("x_extremes_", self.x_extremes_),
+            makeMember("y_extremes_", self.y_extremes_),
+            makeMember("n_samples_x_", self.n_samples_x_),
+            makeMember("n_samples_y_", self.n_samples_y_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

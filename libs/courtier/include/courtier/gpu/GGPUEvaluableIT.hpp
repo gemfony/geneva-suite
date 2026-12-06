@@ -67,7 +67,7 @@ namespace Gem::Courtier::GPU {
  *    post-processor). It does not write results back through process(results): that would run the
  *    pre-processor a second time, and process() refuses an item whose processing was begun.
  *  - An item whose processing fails (beginProcessing() or completeProcessing() throws
- *    g_processing_exception) keeps the failure recorded on it and fails alone; the others of the
+ *    GProcessingException) keeps the failure recorded on it and fails alone; the others of the
  *    batch are completed, and the consumer's reconciliation applies the submission policy.
  * A base class for a family of item types may implement both for its derived marshallers to
  * delegate to (a user such as Geneva's GBaseGPUMarshallerT does).

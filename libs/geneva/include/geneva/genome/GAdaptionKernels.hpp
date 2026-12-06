@@ -112,7 +112,7 @@ struct GaussState {
  * @note Shared implementation behind the public adaptGaussGroup() function. @p vs_delta supplies
  *       the per-value gaussian step, drawn inline from the shared @c normal object; self-adaption
  *       and the gates also draw inline from @p gr.
- * @tparam value_delta_type A callable (g_normal_distribution<T>&, GRandomBase&, T sigma) -> T.
+ * @tparam value_delta_type A callable (GNormalDistributionT<T>&, GRandomBase&, T sigma) -> T.
  */
 template <typename T, typename value_delta_type>
 // NOLINTNEXTLINE(readability-function-size) -- one coherent numeric kernel: ad_prob self-adaption, sigma self-adaption + trigger, and the value step share the same GaussState via closures, mirroring GAdaptorT::adapt()'s stages; splitting would scatter tightly coupled mutation math
@@ -124,10 +124,10 @@ std::size_t adaptGaussGroupImpl(
     value_delta_type vs_delta
 ) {
     // Distribution objects hoisted out of the per-value loop (creating them per value is measurably slower).
-    Gem::Hap::g_normal_distribution<T> normal;
-    Gem::Hap::g_bernoulli_distribution bernoulli;
-    using n_param = Gem::Hap::g_normal_distribution<T>::param_type;
-    using b_param = Gem::Hap::g_bernoulli_distribution::param_type;
+    Gem::Hap::GNormalDistributionT<T> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
 
     // 1) Self-adapt the adaption probability once for the whole group (if requested).
     if(cfg.adapt_ad_prob > T(0.)) {
@@ -226,13 +226,13 @@ std::size_t adaptGaussGroup(
     std::span<T> values,
     Gem::Hap::GRandomBase &gr
 ) {
-    using n_param = Gem::Hap::g_normal_distribution<T>::param_type;
+    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
     return adaptGaussGroupImpl<T>(
         cfg,
         st,
         values,
         gr,
-        [](Gem::Hap::g_normal_distribution<T> &normal, Gem::Hap::GRandomBase &g, T sigma) {
+        [](Gem::Hap::GNormalDistributionT<T> &normal, Gem::Hap::GRandomBase &g, T sigma) {
             return normal(g, n_param(T(0.), sigma));
         }
     );
@@ -284,10 +284,10 @@ inline std::size_t adaptGaussIntGroup(
     std::int64_t range,
     Gem::Hap::GRandomBase &gr
 ) {
-    Gem::Hap::g_normal_distribution<double> normal;
-    Gem::Hap::g_bernoulli_distribution bernoulli;
-    using n_param = Gem::Hap::g_normal_distribution<double>::param_type;
-    using b_param = Gem::Hap::g_bernoulli_distribution::param_type;
+    Gem::Hap::GNormalDistributionT<double> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    using n_param = Gem::Hap::GNormalDistributionT<double>::param_type;
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
 
     // 1) Self-adapt the adaption probability once for the whole group (if requested).
     if(cfg.adapt_ad_prob > 0.) {
@@ -413,9 +413,9 @@ struct FlipState {
  */
 inline void selfAdaptFlipAdProb(const FlipConfig &cfg, FlipState &st, Gem::Hap::GRandomBase &gr) {
     if(cfg.adapt_ad_prob > 0.) {
-        Gem::Hap::g_normal_distribution<double> normal;
+        Gem::Hap::GNormalDistributionT<double> normal;
         st.ad_prob *= std::exp(
-            normal(gr, Gem::Hap::g_normal_distribution<double>::param_type(0., cfg.adapt_ad_prob))
+            normal(gr, Gem::Hap::GNormalDistributionT<double>::param_type(0., cfg.adapt_ad_prob))
         );
         Gem::Common::enforceRangeConstraint<double>(
             st.ad_prob,
@@ -442,8 +442,8 @@ inline std::size_t adaptFlipIntGroup(
     std::span<std::int32_t> values,
     Gem::Hap::GRandomBase &gr
 ) {
-    Gem::Hap::g_bernoulli_distribution bernoulli;
-    using b_param = Gem::Hap::g_bernoulli_distribution::param_type;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
 
     selfAdaptFlipAdProb(cfg, st, gr);
 
@@ -488,8 +488,8 @@ inline std::size_t adaptFlipBoolGroup(
     std::span<std::uint8_t> values,
     Gem::Hap::GRandomBase &gr
 ) {
-    Gem::Hap::g_bernoulli_distribution bernoulli;
-    using b_param = Gem::Hap::g_bernoulli_distribution::param_type;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
 
     selfAdaptFlipAdProb(cfg, st, gr);
 
@@ -586,12 +586,12 @@ std::size_t adaptBiGaussGroup(
     std::span<T> values,
     Gem::Hap::GRandomBase &gr
 ) {
-    Gem::Hap::g_normal_distribution<T> normal;
-    Gem::Hap::g_bernoulli_distribution bernoulli;
-    Gem::Hap::bi_normal_distribution<T> bi_normal;
-    using n_param = Gem::Hap::g_normal_distribution<T>::param_type;
-    using b_param = Gem::Hap::g_bernoulli_distribution::param_type;
-    using bn_param = Gem::Hap::bi_normal_distribution<T>::param_type;
+    Gem::Hap::GNormalDistributionT<T> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    Gem::Hap::GBiNormalDistributionT<T> bi_normal;
+    using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
+    using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
+    using bn_param = Gem::Hap::GBiNormalDistributionT<T>::param_type;
 
     // 1) Self-adapt the adaption probability once for the whole group (if requested).
     if(cfg.adapt_ad_prob > T(0.)) {

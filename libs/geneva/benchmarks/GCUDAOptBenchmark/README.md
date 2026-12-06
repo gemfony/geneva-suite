@@ -21,10 +21,10 @@ For each configured algorithm entry and each repetition the benchmark:
 4. A pluggable monitor (`GBenchmarkTerminationMonitor`) records the final fitness,
    iteration count, wall-clock time, and termination reason at the end of each run.
 5. After all repetitions of one algorithm tag, mean and standard deviation are computed
-   with `Gem::Common::GStandardDeviation`.
+   with `Gem::Common::standardDeviation`.
 6. Results are written to CSV files (see [Output](#output)).
 
-The consumer and the `GenevaInitializer` are set up once in `main()` and
+The consumer and the `GGenevaInitializer` are set up once in `main()` and
 shared across all algorithm runs, avoiding the repeated consumer-teardown problem that
 would arise if each run used its own `GOptimizer` instance.
 
@@ -220,7 +220,7 @@ A human-readable summary table is also printed to stdout at the end of the run.
 
 ```
 GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
-  main() — parses config, creates GenevaInitializer, builds a
+  main() — parses config, creates GGenevaInitializer, builds a
            Gem::Courtier::GPU::GGPUConsumerT<GGenome> + GBenchmarkGPUMarshaller
            and registers it as the process consumer (GConsumerRegistry)
            (the SAME unified GPU consumer example cuda-worker uses), runs
@@ -245,7 +245,7 @@ GAlgorithmBenchmarkRunner.hpp/.cpp   (C++23, CUDA-agnostic)
            termination reason, final fitness, and iteration count at END.
   GAlgorithmBenchmarkRunner — drives the nested run loop; creates algorithms
            via Geneva factories (not GOptimizer, to avoid repeated consumer teardown);
-           parses the benchmark-function name (or id) and calls GStandardDeviation
+           parses the benchmark-function name (or id) and calls standardDeviation
            for aggregation.
 
 GBenchmarkResultWriter.hpp/.cpp
@@ -259,7 +259,7 @@ GBenchmarkRunResult.hpp
 
 ### Consumer lifecycle
 
-`GenevaInitializer` is constructed once in `main()` and lives for the duration of
+`GGenevaInitializer` is constructed once in `main()` and lives for the duration of
 the process. The `GGPUConsumerT` is registered as the single process consumer
 (`GConsumerRegistry`) once, before any optimization starts. Algorithm instances are
 created per-run via Geneva factories (`GOptimizationAlgorithmFactoryT<…>`) and

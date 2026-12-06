@@ -158,7 +158,7 @@ constexpr auto gem_enum_names(DistType) {
          {DistType::EXPGAUSS16, "EXPGAUSS16"}}
     );
 }
-// The operator is found from inside g_error_streamer's template, which the check does not count as a use
+// The operator is found from inside GErrorStreamer's template, which the check does not count as a use
 using Gem::Common::operator<<; // NOLINT(misc-unused-using-decls)
 
 /************************************************************************************************/
@@ -174,7 +174,7 @@ void createRandomVector(
     std::size_t i = 0;
 
     std::normal_distribution<double> normal_distribution(-3., 1.);
-    Gem::Hap::bi_normal_distribution<double> bi_normal_distribution(-3, 0.5, 0.5, 3.);
+    Gem::Hap::GBiNormalDistributionT<double> bi_normal_distribution(-3, 0.5, 0.5, 3.);
     std::uniform_real_distribution<double> uniform_real_distribution_01;
     std::uniform_int_distribution<std::int32_t> uniform_int_distribution;
 
@@ -290,7 +290,7 @@ void createRandomVector(
         break;
 
     default: {
-        throw GException(g_error_streamer() << "Received invalid distType " << d_type << '\n');
+        throw GException(GErrorStreamer() << "Received invalid distType " << d_type << '\n');
     } break;
     }
 }
@@ -312,8 +312,7 @@ std::shared_ptr<Gem::Hap::GRandomBase> newRandomProxy(std::uint16_t rnr_producti
 
     default:
         throw GException(
-            g_error_streamer() << "Received invalid rnrProductionMode " << rnr_production_mode
-                               << '\n'
+            GErrorStreamer() << "Received invalid rnrProductionMode " << rnr_production_mode << '\n'
         );
     }
 }

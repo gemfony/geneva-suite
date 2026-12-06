@@ -72,15 +72,14 @@ struct GMqttConsumerConfig {
      * one broker use different ones
      */
     std::string topic = "gem";
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of work items on the wire
-    Gem::Common::SerializationMode serializationMode = CONSUMER_SERIALIZATION_MODE;
+    Gem::Common::SerializationMode serialization_mode = CONSUMER_SERIALIZATION_MODE;
     /**
      * Server: the number of threads the sessions run on (they encode and decode the messages); 0:
      * as many as the hardware threads assigned to the process. The transport moves the bytes on one
      * thread of its own.
      */
-    std::size_t nThreads = CONSUMER_LISTENER_THREADS;
+    std::size_t n_threads = CONSUMER_LISTENER_THREADS;
     /**
      * Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
      * has not heard from within one and a half intervals, which ends the other end. The server
@@ -89,21 +88,21 @@ struct GMqttConsumerConfig {
      * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
      * at most both, about a minute at the defaults (see GMqttClientT).
      */
-    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
+    Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
-    std::size_t clientPrefetchDepth = 1;
+    std::size_t client_prefetch_depth = 1;
     /// Client: m, how many of them it evaluates at the same time; from 1 to clientPrefetchDepth
-    std::size_t clientParallelEvaluations = 1;
+    std::size_t client_parallel_evaluations = 1;
     /**
      * Client: seconds it tries to reach a server before its first contact with one (0: for as
      * long as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
+    Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: seconds it tries to reach a server again after it has lost its connection (0: for
      * as long as it runs)
      */
-    Gem::Common::GHmsDuration clientReconnectLimit{CLIENT_RECONNECT_LIMIT};
+    Gem::Common::GHmsDuration client_reconnect_limit{CLIENT_RECONNECT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -125,13 +124,13 @@ struct GMqttConsumerConfig {
             ),
             setting(
                 "mqtt_serialization_mode",
-                &config_type::serializationMode,
+                &config_type::serialization_mode,
                 "[mqtt] The serialization of the items"
             )
                 .hidden(),
             setting(
                 "mqtt_ping_interval",
-                &config_type::pingInterval,
+                &config_type::ping_interval,
                 "[mqtt] The MQTT keep-alive (hh:mm:ss, mm:ss or seconds), for server and client (0 "
                 "== off): "
                 "the broker publishes the will of a process it has not heard from within one "
@@ -144,28 +143,28 @@ struct GMqttConsumerConfig {
                 .hidden(),
             setting(
                 "mqtt_prefetch_depth",
-                &config_type::clientPrefetchDepth,
+                &config_type::client_prefetch_depth,
                 "[mqtt] n: how many work items a client holds at once (see "
                 "--beast_prefetch_depth)"
             )
                 .hidden(),
             setting(
                 "mqtt_parallel_evaluations",
-                &config_type::clientParallelEvaluations,
+                &config_type::client_parallel_evaluations,
                 "[mqtt] m: how many of the items a client holds it evaluates at the same "
                 "time; from 1 to the prefetch depth"
             )
                 .hidden(),
             setting(
                 "mqtt_first_contact_limit",
-                &config_type::clientFirstContactLimit,
+                &config_type::client_first_contact_limit,
                 "[mqtt] How long a client tries to reach its server before it gives up "
                 "(0 == for as long as it runs)"
             )
                 .hidden(),
             setting(
                 "mqtt_reconnect_limit",
-                &config_type::clientReconnectLimit,
+                &config_type::client_reconnect_limit,
                 "[mqtt] How long a client that has lost its connection tries to reach its "
                 "server again (0 == for as long as it runs)"
             )

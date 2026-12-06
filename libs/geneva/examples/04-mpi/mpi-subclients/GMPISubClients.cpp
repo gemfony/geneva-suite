@@ -141,14 +141,14 @@ int main(int argc, char **argv) {
         return config;
     });
     if(cascade.role() == ProcessRole::BYSTANDER) { // a member, which runs no Geneva code
-        member.setPauses(cascade.config().pauseMin, cascade.config().pauseMax);
+        member.setPauses(cascade.config().pause_min, cascade.config().pause_max);
         return cascade.serve(member);
     }
 
     // A lead: its client of the MPI consumer evaluates every item in a round of its group;
     // process() keeps the item's lifecycle (status, timing; an exception flags the item)
-    const auto pause_min = cascade.config().pauseMin;
-    const auto pause_max = cascade.config().pauseMax;
+    const auto pause_min = cascade.config().pause_min;
+    const auto pause_max = cascade.config().pause_max;
     launcher.registerItemProcessor([&cascade, pause_min, pause_max](Genome::GGenome &item) {
         std::ignore = item.process([&](const Genome::GGenome &candidate) -> std::vector<double> {
             auto const parameters = candidate.parameterValues<double>();

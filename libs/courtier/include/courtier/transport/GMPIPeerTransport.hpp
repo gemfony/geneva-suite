@@ -135,8 +135,7 @@ struct GMPIPeerOptions {
     /// Who the transport works for, for the log and the thread budget
     std::string name = "GMPIPeer";
     /// The longest message the peer sends; MPI counts in int
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::size_t maxMessageBytes = static_cast<std::size_t>(INT_MAX);
+    std::size_t max_message_bytes = static_cast<std::size_t>(INT_MAX);
     /// How the poll paces itself
     GMPIPollTiming poll{};
 };
@@ -376,7 +375,7 @@ private:
     std::vector<std::weak_ptr<GMPIPeer>> peers_;
 
     /// The poll thread's reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup thread_; ///< The poll's thread
     std::atomic<bool> running_{false};              ///< The poll's thread runs
     std::atomic<bool> stopped_{false};              ///< stop() was called

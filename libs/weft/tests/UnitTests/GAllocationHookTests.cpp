@@ -45,7 +45,7 @@ using Gem::Weft::Testing::setAllocationObserver;
 
 namespace {
 /// Remembers the last allocation and release of the thread that created it
-class LastAllocation final : public GAllocationObserver {
+class GLastAllocation final : public GAllocationObserver {
 public:
     void allocated(void *p, std::size_t size) noexcept override {
         if(mine()) {
@@ -58,18 +58,18 @@ public:
             last_released = p;
         }
     }
-    LastAllocation() noexcept {
+    GLastAllocation() noexcept {
         mine() = true;
         setAllocationObserver(this);
     }
-    ~LastAllocation() {
+    ~GLastAllocation() {
         setAllocationObserver(nullptr);
         mine() = false;
     }
-    LastAllocation(const LastAllocation &) = delete;
-    LastAllocation(LastAllocation &&) = delete;
-    LastAllocation &operator=(const LastAllocation &) = delete;
-    LastAllocation &operator=(LastAllocation &&) = delete;
+    GLastAllocation(const GLastAllocation &) = delete;
+    GLastAllocation(GLastAllocation &&) = delete;
+    GLastAllocation &operator=(const GLastAllocation &) = delete;
+    GLastAllocation &operator=(GLastAllocation &&) = delete;
 
     void *last_allocated = nullptr; ///< The last allocation seen
     std::size_t last_size = 0;      ///< Its size
@@ -99,7 +99,7 @@ void checkPair(std::size_t alignment, allocate_type allocate, release_type relea
     void *released = nullptr;
     {
         // NOLINTNEXTLINE(misc-const-correctness): the hook changes it through the observer
-        LastAllocation seen;
+        GLastAllocation seen;
         allocationControl() = GAllocationControl{.counting = true};
         p = allocate();
         counted = allocationControl().counted;

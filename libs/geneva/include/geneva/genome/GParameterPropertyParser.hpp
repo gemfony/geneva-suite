@@ -41,7 +41,7 @@
 #include <vector>
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -71,19 +71,18 @@ inline constexpr std::size_t GPP_DEFAULT_N_STEPS = 100;
  * @tparam par_type The parameter type described by this spec (e.g. float, double, std::int32_t or bool)
  */
 template <typename par_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class parPropSpec // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GCommonInterfaceT<parPropSpec<par_type>> {
+class GParPropSpecT // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::GCommonInterfaceT<GParPropSpecT<par_type>> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        archive_named(ar, "index", index);
-        archive_named(ar, "lowerBoundary", lowerBoundary);
-        archive_named(ar, "upperBoundary", upperBoundary);
-        archive_named(ar, "nSteps", nSteps);
+        using Gem::Common::archiveNamed;
+        archiveNamed(ar, "index", index);
+        archiveNamed(ar, "lowerBoundary", lower_boundary);
+        archiveNamed(ar, "upperBoundary", upper_boundary);
+        archiveNamed(ar, "nSteps", n_steps);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -93,53 +92,50 @@ public:
 	  * @brief The (trivial) default constructor. Class members are initialized in the
 	  * class body.
 	  */
-    parPropSpec() = default;
+    GParPropSpecT() = default;
 
     /***************************************************************************/
     /**
 	  * @brief The copy constructor
 	  *
-	  * @param cp Another parPropSpec object whose contents are copied into this one
+	  * @param cp Another GParPropSpecT object whose contents are copied into this one
 	  */
-    parPropSpec(const parPropSpec<par_type> &cp) = default;
+    GParPropSpecT(const GParPropSpecT<par_type> &cp) = default;
 
     /***************************************************************************/
     /**
 	  * @brief The standard destructor
 	  * */
-    ~parPropSpec() override = default;
+    ~GParPropSpecT() override = default;
 
     /***************************************************************************/
     /**
-	  * @brief Swaps the contents of this object with another parPropSpec
+	  * @brief Swaps the contents of this object with another GParPropSpecT
 	  *
-	  * @param b The other parPropSpec whose data members are exchanged with this object's
+	  * @param b The other GParPropSpecT whose data members are exchanged with this object's
 	  */
-    void swap(parPropSpec<par_type> &b) noexcept {
+    void swap(GParPropSpecT<par_type> &b) noexcept {
         std::size_t index_c = b.index;
         b.index = this->index;
         this->index = index_c;
-        par_type lower_boundary_c = b.lowerBoundary;
-        b.lowerBoundary = this->lowerBoundary;
-        this->lowerBoundary = lower_boundary_c;
-        par_type upper_boundary_c = b.upperBoundary;
-        b.upperBoundary = this->upperBoundary;
-        this->upperBoundary = upper_boundary_c;
-        std::size_t n_steps_c = b.nSteps;
-        b.nSteps = this->nSteps;
-        this->nSteps = n_steps_c;
+        par_type lower_boundary_c = b.lower_boundary;
+        b.lower_boundary = this->lower_boundary;
+        this->lower_boundary = lower_boundary_c;
+        par_type upper_boundary_c = b.upper_boundary;
+        b.upper_boundary = this->upper_boundary;
+        this->upper_boundary = upper_boundary_c;
+        std::size_t n_steps_c = b.n_steps;
+        b.n_steps = this->n_steps;
+        this->n_steps = n_steps_c;
     }
 
     /***************************************************************************/
     // Data ...
 
     std::size_t index = 0; ///< The position of the parameter in the value channel of its type
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    par_type lowerBoundary = par_type(0); ///< The lower boundary for the parameter scan
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    par_type upperBoundary = par_type(1); ///< The upper boundary for the parameter scan
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::size_t nSteps =
+    par_type lower_boundary = par_type(0); ///< The lower boundary for the parameter scan
+    par_type upper_boundary = par_type(1); ///< The upper boundary for the parameter scan
+    std::size_t n_steps =
         10; ///< The number of steps from the lower boundary to the upper boundary (or possibly the number of random values from this parameter range, depending on the scan mode and parameter type)
 
 protected:
@@ -153,10 +149,10 @@ protected:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("index", self.index),
-            Gem::Common::make_member("lowerBoundary", self.lowerBoundary),
-            Gem::Common::make_member("upperBoundary", self.upperBoundary),
-            Gem::Common::make_member("nSteps", self.nSteps)
+            Gem::Common::makeMember("index", self.index),
+            Gem::Common::makeMember("lowerBoundary", self.lower_boundary),
+            Gem::Common::makeMember("upperBoundary", self.upper_boundary),
+            Gem::Common::makeMember("nSteps", self.n_steps)
         );
     }
 
@@ -164,24 +160,23 @@ protected:
     /**
 	  * @brief Loads the data of another object into this one
 	  *
-	  * @param cp A pointer to another parPropSpec<par_type> object whose data is copied into this one
+	  * @param cp A pointer to another GParPropSpecT<par_type> object whose data is copied into this one
 	  */
-    void load_(const parPropSpec<par_type> *cp) override {
-        // Check that we are dealing with a parPropSpec<T> reference independent of this object and convert the pointer
-        const parPropSpec<par_type> *p_load = Gem::Common::g_convert_and_compare(cp, this);
+    void load_(const GParPropSpecT<par_type> *cp) override {
+        // Check that we are dealing with a GParPropSpecT<T> reference independent of this object and convert the pointer
+        const GParPropSpecT<par_type> *p_load = Gem::Common::convertAndCompare(cp, this);
 
         // No parent class with loadable data
 
         // Load local data, derived from the single localMembers() declaration
-        Gem::Common::g_load_members(this->localMembers_(), p_load->localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), p_load->localMembers_());
     }
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void Gem::Common::compare_base_t<parPropSpec<par_type>>(
-        parPropSpec<par_type> const &,
-        parPropSpec<par_type> const &,
+    friend void Gem::Common::compareBase<GParPropSpecT<par_type>>(
+        GParPropSpecT<par_type> const &,
+        GParPropSpecT<par_type> const &,
         Gem::Common::GToken &
     );
 
@@ -191,12 +186,12 @@ protected:
      * of the same type. This function ensures the well-formedness of the
      * compare hierarchy in derived classes.
      *
-     * @param cp A constant reference to another parPropSpec object to compare against
+     * @param cp A constant reference to another GParPropSpecT object to compare against
      * @param e The expected outcome of the comparison (e.g. equality or inequality)
      * @param limit The maximum allowed deviation for floating point comparisons
      */
     void compare_(
-        const parPropSpec<par_type> &cp // the other object
+        const GParPropSpecT<par_type> &cp // the other object
         ,
         const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
@@ -204,20 +199,16 @@ protected:
     ) const override {
         using namespace Gem::Common;
 
-        // Check that we are dealing with a parPropSpec reference independent of this object and convert the pointer
-        const parPropSpec<par_type> *p_load = Gem::Common::g_convert_and_compare(cp, this);
+        // Check that we are dealing with a GParPropSpecT reference independent of this object and convert the pointer
+        const GParPropSpecT<par_type> *p_load = Gem::Common::convertAndCompare(cp, this);
 
         Gem::Common::GToken token("parPropSpec<T>", e, limit);
 
         // Compare our parent data ...
-        Gem::Common::compare_base_t<GCommonInterfaceT<parPropSpec<par_type>>>(
-            *this,
-            *p_load,
-            token
-        );
+        Gem::Common::compareBase<GCommonInterfaceT<GParPropSpecT<par_type>>>(*this, *p_load, token);
 
         // ... and then the local data, derived from the single localMembers() declaration
-        Gem::Common::g_compare_members(this->localMembers_(), p_load->localMembers_(), token);
+        Gem::Common::compareMembers(this->localMembers_(), p_load->localMembers_(), token);
 
         // React on deviations from the expectation
         token.evaluate();
@@ -231,7 +222,7 @@ private:
     /**
 	  * @brief Emits a name for this class / object
 	  *
-	  * @return The string identifier of this class ("parPropSpec<T>")
+	  * @return The string identifier of this class ("GParPropSpecT<T>")
 	  */
     [[nodiscard]] std::string name_() const override {
         return std::string{"parPropSpec<T>"};
@@ -243,8 +234,8 @@ private:
 	  *
 	  * @return A pointer to a newly allocated, independent copy of this object (caller takes ownership)
 	  */
-    [[nodiscard]] parPropSpec<par_type> *clone_() const override {
-        return new parPropSpec<par_type>(*this);
+    [[nodiscard]] GParPropSpecT<par_type> *clone_() const override {
+        return new GParPropSpecT<par_type>(*this);
     }
 };
 
@@ -254,27 +245,25 @@ private:
  * parameter scans, where all variables are varied randomly. Currently the only
  * data component is the number of items to be scanned.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct simpleScanSpec {
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::size_t nItems;
+struct SimpleScanSpec {
+    std::size_t n_items;
 };
 
 /******************************************************************************/
 /**
  * @brief A simple output operator, mostly for debugging purposes
  *
- * @tparam par_type The parameter type of the parPropSpec being emitted
+ * @tparam par_type The parameter type of the GParPropSpecT being emitted
  * @param o A reference to the output stream the object is written to
- * @param s The parPropSpec object to be emitted
+ * @param s The GParPropSpecT object to be emitted
  * @return A reference to the (modified) output stream o, to allow chaining
  */
 template <typename par_type>
-std::ostream &operator<<(std::ostream &o, const parPropSpec<par_type> &s) {
+std::ostream &operator<<(std::ostream &o, const GParPropSpecT<par_type> &s) {
     o << "index         = " << s.index << '\n'
-      << "lowerBoundary = " << s.lowerBoundary << '\n'
-      << "upperBoundary = " << s.upperBoundary << '\n'
-      << "nSteps        = " << s.nSteps << '\n';
+      << "lowerBoundary = " << s.lower_boundary << '\n'
+      << "upperBoundary = " << s.upper_boundary << '\n'
+      << "nSteps        = " << s.n_steps << '\n';
 
     return o;
 }
@@ -356,13 +345,13 @@ public:
 	  */
     template <typename par_type>
     [[nodiscard]] std::tuple<
-        typename std::vector<parPropSpec<par_type>>::const_iterator,
-        typename std::vector<parPropSpec<par_type>>::const_iterator>
+        typename std::vector<GParPropSpecT<par_type>>::const_iterator,
+        typename std::vector<GParPropSpecT<par_type>>::const_iterator>
     iterators() const {
         // Make sure parsing has happened.
         if(not parsed_) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Tried to retrieve iterators when parsing hasn't happened yet" << '\n'
             );
         }
@@ -397,14 +386,14 @@ private:
     std::string raw_; ///< Holds the "raw" parameter description
     bool parsed_;     ///< Indicates whether the raw_ string has already been parsed
 
-    std::vector<simpleScanSpec> s_spec_vec_; ///< Holds parameter specifications for simple scans
-    std::vector<parPropSpec<double>>
+    std::vector<SimpleScanSpec> s_spec_vec_; ///< Holds parameter specifications for simple scans
+    std::vector<GParPropSpecT<double>>
         d_spec_vec_; ///< Holds parameter specifications for double values
-    std::vector<parPropSpec<float>>
+    std::vector<GParPropSpecT<float>>
         f_spec_vec_; ///< Holds parameter specifications for float values
-    std::vector<parPropSpec<std::int32_t>>
+    std::vector<GParPropSpecT<std::int32_t>>
         i_spec_vec_; ///< Holds parameter specifications for integer values
-    std::vector<parPropSpec<bool>>
+    std::vector<GParPropSpecT<bool>>
         b_spec_vec_; ///< Holds parameter specifications for boolean values
 };
 

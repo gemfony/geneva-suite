@@ -57,9 +57,9 @@ class GHistogram1D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -166,9 +166,9 @@ class GHistogram1I
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -272,13 +272,13 @@ class GHistogram2D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("n_bins_y_", self.n_bins_y_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_),
-            make_member("min_y_", self.min_y_),
-            make_member("max_y_", self.max_y_),
-            make_member("dropt_", self.dropt_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("n_bins_y_", self.n_bins_y_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_),
+            makeMember("min_y_", self.min_y_),
+            makeMember("max_y_", self.max_y_),
+            makeMember("dropt_", self.dropt_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

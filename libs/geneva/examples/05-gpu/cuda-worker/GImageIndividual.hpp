@@ -105,12 +105,12 @@ class GImageIndividual final : public Genome::GGenomeT<GImageIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("width_", self.width_),
-            Gem::Common::make_member("height_", self.height_),
-            Gem::Common::make_member("n_triangles_", self.n_triangles_),
-            Gem::Common::make_member("alpha_sort_", self.alpha_sort_),
-            Gem::Common::make_member("change_bg_color_", self.change_bg_color_),
-            Gem::Common::make_member("mutate_alpha_channel_", self.mutate_alpha_channel_)
+            Gem::Common::makeMember("width_", self.width_),
+            Gem::Common::makeMember("height_", self.height_),
+            Gem::Common::makeMember("n_triangles_", self.n_triangles_),
+            Gem::Common::makeMember("alpha_sort_", self.alpha_sort_),
+            Gem::Common::makeMember("change_bg_color_", self.change_bg_color_),
+            Gem::Common::makeMember("mutate_alpha_channel_", self.mutate_alpha_channel_)
         );
     }
 

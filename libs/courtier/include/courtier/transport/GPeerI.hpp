@@ -182,17 +182,16 @@ constexpr auto gem_enum_names(GPeerClose) {
  * called on the peer's executor, one at a time, and never from inside a call of GPeerI (rule 3).
  */
 struct GPeerHandlers {
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The connection is usable: messages may be sent.
-    std::move_only_function<void()> onOpen;
+    std::move_only_function<void()> on_open;
     /// One complete message has arrived. The role may take the string.
-    std::move_only_function<void(std::string &&)> onMessage;
+    std::move_only_function<void(std::string &&)> on_message;
     /**
      * The connection is over. Called at most once, and exactly once while the executor runs
      * (rule 5). The second argument is what the other end's close said, if one arrived; NORMAL
      * if none arrived. The third is a description for the log.
      */
-    std::move_only_function<void(GPeerEnd, GPeerClose, std::string_view)> onClosed;
+    std::move_only_function<void(GPeerEnd, GPeerClose, std::string_view)> on_closed;
     // NOLINTEND(readability-identifier-naming)
 };
 

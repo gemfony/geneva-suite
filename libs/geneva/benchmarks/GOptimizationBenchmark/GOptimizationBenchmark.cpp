@@ -166,8 +166,8 @@ int main(int argc, char **argv) {
                 }
 
                 // Post process the vector, extracting mean and sigma
-                std::tuple<double, double> result_y = GStandardDeviation<double>(best_result);
-                std::tuple<double, double> timing2 = GStandardDeviation<double>(time_consumed);
+                std::tuple<double, double> result_y = standardDeviation<double>(best_result);
+                std::tuple<double, double> timing2 = standardDeviation<double>(time_consumed);
 
                 std::cout << '\n'
                           << "best result = " << std::get<0>(result_y) << " +/- "

@@ -74,12 +74,12 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /** A sphere over two doubles in [-5, 5), started at (1, 1). */
-class FailedEvaluationSphere : public GGenomeT<FailedEvaluationSphere> {
+class GFailedEvaluationSphere : public GGenomeT<GFailedEvaluationSphere> {
 public:
     using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "FailedEvaluationSphere";
+    static constexpr std::string_view class_name = "GFailedEvaluationSphere";
 
-    FailedEvaluationSphere() {
+    GFailedEvaluationSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-5., 5.}).init(1.0);
         this->setGenome(b.build());
@@ -99,10 +99,10 @@ protected:
 
 /******************************************************************************/
 /** Fails one evaluation: the first one, or the first of an item that may not be substituted. */
-class FailOnce : public GFaultInjector {
+class GFailOnce : public GFaultInjector {
 public:
     /** @param parents_only Whether only an item that may not be substituted is failed */
-    explicit FailOnce(bool parents_only)
+    explicit GFailOnce(bool parents_only)
       : parents_only_(parents_only) {
     }
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
@@ -123,7 +123,7 @@ private:
 
 /******************************************************************************/
 /** Fails every evaluation the same way, as one mistake in evaluate() does. */
-class FailAlways : public GFaultInjector {
+class GFailAlways : public GFaultInjector {
 public:
     Fault evaluate(const GGenome & /*item*/, Gem::Hap::GRandomBase & /*gr*/) override {
         return Fault::THROW;
@@ -132,9 +132,9 @@ public:
 
 } // namespace Gem::Tests
 
-using Gem::Tests::FailAlways;
-using Gem::Tests::FailedEvaluationSphere;
-using Gem::Tests::FailOnce;
+using Gem::Tests::GFailAlways;
+using Gem::Tests::GFailedEvaluationSphere;
+using Gem::Tests::GFailOnce;
 
 /******************************************************************************/
 /**
@@ -166,7 +166,7 @@ makeAlgorithm(const std::string &algorithm, std::size_t retries) {
         auto ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
-        auto cfg = OA::makeAdaptionConfig(FailedEvaluationSphere());
+        auto cfg = OA::makeAdaptionConfig(GFailedEvaluationSphere());
         cfg.groupDouble(0).gauss(
             {.sigma = 0.5,
              .sigma_sigma = 0.8,
@@ -210,15 +210,15 @@ int main(int argc, char **argv) {
     algo->settings().max_stall_iterations = 0;
     algo->settings().report_interval = 100000;
     algo->settings().emit_termination_reason = false;
-    algo->push_back(FailedEvaluationSphere().clone());
+    algo->push_back(GFailedEvaluationSphere().clone());
 
     if(algorithm == "ea-all") {
-        GFaultInjectorRegistry::set(std::make_unique<FailAlways>());
+        GFaultInjectorRegistry::set(std::make_unique<GFailAlways>());
         algo->optimize(); // ends the process through the consumer's fatal exit
         return 1;
     }
-    auto injector = std::make_unique<FailOnce>(algorithm == "ea-parent");
-    const FailOnce *const watch = injector.get();
+    auto injector = std::make_unique<GFailOnce>(algorithm == "ea-parent");
+    const GFailOnce *const watch = injector.get();
     GFaultInjectorRegistry::set(std::move(injector));
     algo->optimize();
     const bool failed = watch->failed(); // read before clearing: the registry owns the injector

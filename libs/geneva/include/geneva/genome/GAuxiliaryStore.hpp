@@ -46,10 +46,10 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named / archive_named_binary (named member / base emitters)
+#include "common/GArchiveNamed.hpp" // archiveNamed / archiveNamedBinary (named member / base emitters)
 #include "common/GChecks.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
+#include "common/GMemberReflectionT.hpp" // makeMember / serializeMembers / loadMembers
 #include "geneva/GPersonalityTraits.hpp"
 
 namespace Gem::Geneva::Genome {
@@ -60,9 +60,7 @@ using AuxKey = std::uint32_t;
 
 /** @brief Whether an auxiliary POD block holds one record per genome group or one per individual */
 enum class AuxScope : std::uint8_t {
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     PER_INDIVIDUAL,
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
     PER_GROUP
 };
 
@@ -94,20 +92,20 @@ struct AuxBlock {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
+        using Gem::Common::archiveNamed;
         auto scope_u = std::to_underlying(scope);
-        archive_named(ar, "scope", scope_u);
+        archiveNamed(ar, "scope", scope_u);
         scope = static_cast<AuxScope>(scope_u);
 
-        archive_named(ar, "stride", stride);
+        archiveNamed(ar, "stride", stride);
 
         std::size_t n_bytes = bytes.size();
-        archive_named(ar, "n_bytes", n_bytes);
+        archiveNamed(ar, "n_bytes", n_bytes);
         if(n_bytes != bytes.size()) {
             bytes.resize(n_bytes); // on load
         }
         if(n_bytes > 0) {
-            Gem::Common::archive_named_binary(ar, "bytes", bytes.data(), n_bytes);
+            Gem::Common::archiveNamedBinary(ar, "bytes", bytes.data(), n_bytes);
         }
     }
 };
@@ -164,9 +162,9 @@ class GAuxiliaryStore {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_member("personality_", self.personality_),
-            Gem::Common::make_member("pods_", self.pods_),
-            Gem::Common::make_member("n_adaptions_", self.n_adaptions_)
+            Gem::Common::makeCloneableMember("personality_", self.personality_),
+            Gem::Common::makeMember("pods_", self.pods_),
+            Gem::Common::makeMember("n_adaptions_", self.n_adaptions_)
         );
     }
 
@@ -181,7 +179,7 @@ public:
      * @param cp A constant reference to another GAuxiliaryStore object to be copied
      */
     GAuxiliaryStore(const GAuxiliaryStore &cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /** @brief The move constructor */
@@ -200,7 +198,7 @@ public:
      */
     GAuxiliaryStore &operator=(const GAuxiliaryStore &cp) {
         if(this != &cp) {
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
         return *this;
     }
@@ -353,7 +351,7 @@ private:
     // bare individuals), so this always runs in the "checkpoint" form. The genome carries the
     // optimization forward; this lets a resumed algorithm keep its evolved scratch (sigma, swarm
     // velocity / personal-best, conjugate-gradient memory, personality) instead of restarting it.
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief Full-state (de)serialization of the personality object and the opaque POD blocks
@@ -364,7 +362,7 @@ private:
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
 
     /***************************************************************************/

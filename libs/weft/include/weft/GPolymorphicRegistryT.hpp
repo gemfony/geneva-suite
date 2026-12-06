@@ -89,10 +89,10 @@ using tag_map_t = std::unordered_map<std::string, value_type, GTagHash, std::equ
  * @par One registry per category root
  * The template parameter @p root_type is the category root of a hierarchy (the type a
  * class passes to @c GCommonInterfaceT, recoverable from any derivative as
- * @c gemfony_common_root_t). Each @c GPolymorphicRegistry<root_type> is an
+ * @c gemfony_common_root_t). Each @c GPolymorphicRegistryT<root_type> is an
  * independent map, so tags need only be unique @e within a hierarchy, and the
  * factory can hand back a @c std::unique_ptr<root_type>. The @ref GEM_REGISTER_TYPE
- * macro auto-routes a concrete type @c T to @c GPolymorphicRegistry<T::gemfony_common_root_t>.
+ * macro auto-routes a concrete type @c T to @c GPolymorphicRegistryT<T::gemfony_common_root_t>.
  *
  * @par The tag is chosen by the registration site
  * The tag is supplied by the registration site: the fully-qualified, stringized
@@ -135,14 +135,14 @@ using tag_map_t = std::unordered_map<std::string, value_type, GTagHash, std::equ
  *     singleton's guard/state symbols are interposable weak symbols rather than
  *     module-private ones.
  * This is the same interposition Boost.Serialization's own singleton relies on. If a future
- * build ever adopts hidden visibility, this singleton (and @c GArchivePointerDispatch's) must
+ * build ever adopts hidden visibility, this singleton (and @c GArchivePointerDispatchT's) must
  * be marked default-visible (as Boost marks its registry @c BOOST_SYMBOL_VISIBLE), or a
  * module's registrations would land in a per-module copy and fail as "unknown tag" at the read.
  *
  * @tparam root_type The category root of the hierarchy this registry serves.
  */
 template <typename root_type>
-class GPolymorphicRegistry {
+class GPolymorphicRegistryT {
 public:
     /** @brief A capture-less factory reconstructing a default @p root_type derivative on the heap. */
     using factory_t = std::unique_ptr<root_type> (*)();
@@ -161,7 +161,7 @@ public:
      * Registration is @b idempotent for an identical (type, tag) pair -- so an
      * accidental placement of @ref GEM_REGISTER_TYPE in a header, re-run by every
      * including TU, is harmless rather than a static-init crash. It throws a
-     * @c weft_exception if @p tag is already bound to a @e different type
+     * @c GWeftException if @p tag is already bound to a @e different type
      * (a tag collision), or if @p derived_type was already registered under a
      * @e different tag (a type must have one stable tag).
      *
@@ -173,11 +173,11 @@ public:
     static bool reg(std::string_view tag) {
         static_assert(
             std::is_base_of_v<root_type, derived_type>,
-            "GPolymorphicRegistry::reg<derived_type>: derived_type must derive from root_type"
+            "GPolymorphicRegistryT::reg<derived_type>: derived_type must derive from root_type"
         );
         static_assert(
             std::is_default_constructible_v<derived_type>,
-            "GPolymorphicRegistry::reg<derived_type>: derived_type needs an accessible default "
+            "GPolymorphicRegistryT::reg<derived_type>: derived_type needs an accessible default "
             "constructor; "
             "for a private-ctor type register via the explicit (tag, type_index, factory) overload"
         );
@@ -212,18 +212,18 @@ public:
             if(it->second.type == ti) {
                 return false; // identical (type, tag) -- idempotent
             }
-            throw weft_exception(
-                weft_error_streamer()
-                << "In GPolymorphicRegistry::reg(): the classes "
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT::reg(): the classes "
                 << boost::core::demangle(it->second.type.name()) << " and "
                 << boost::core::demangle(ti.name()) << " are both registered under the tag \""
                 << tag << "\". Two classes of one hierarchy need two tags." << '\n'
             );
         }
         if(const auto rit = type_to_tag.find(ti); rit != type_to_tag.end()) {
-            throw weft_exception(
-                weft_error_streamer()
-                << "In GPolymorphicRegistry::reg(): the type being registered under tag \"" << tag
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT::reg(): the type being registered under tag \"" << tag
                 << "\" is already registered under a different tag \"" << rit->second
                 << "\". A type must have exactly one stable wire tag." << '\n'
             );
@@ -238,16 +238,16 @@ public:
      * @brief Reconstructs a default instance of the type registered under @p tag.
      * @param tag The wire tag read from the archive.
      * @return An owning pointer to a freshly default-constructed @p root_type derivative.
-     * @throws weft_exception if no type is registered under @p tag.
+     * @throws GWeftException if no type is registered under @p tag.
      */
     static std::unique_ptr<root_type> create(std::string_view tag) {
         const std::scoped_lock lock{instance().mutex_};
         auto &tag_to_entry = instance().tag_to_entry_;
         const auto it = tag_to_entry.find(tag);
         if(it == tag_to_entry.end()) {
-            throw weft_exception(
-                weft_error_streamer()
-                << "In GPolymorphicRegistry::create(): no type is registered under tag \"" << tag
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT::create(): no type is registered under tag \"" << tag
                 << "\". "
                 << "The archive references a type that was never registered (missing "
                    "GEM_REGISTER_ARCHIVABLE(<the class>) in the program that reads it?)."
@@ -268,7 +268,7 @@ public:
      *
      * @param obj A live object whose most-derived type's tag is wanted.
      * @return The registered tag, a view that stays valid for the life of the process.
-     * @throws weft_exception if the dynamic type of @p obj was never registered.
+     * @throws GWeftException if the dynamic type of @p obj was never registered.
      */
     static std::string_view tagOf(const root_type &obj) {
         const std::type_index ti{typeid(obj)};
@@ -276,9 +276,9 @@ public:
         auto &type_to_tag = instance().type_to_tag_;
         const auto it = type_to_tag.find(ti);
         if(it == type_to_tag.end()) {
-            throw weft_exception(
-                weft_error_streamer()
-                << "In GPolymorphicRegistry::tagOf(): the class "
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GPolymorphicRegistryT::tagOf(): the class "
                 << boost::core::demangle(ti.name())
                 << " was never registered. A class that is checkpointed or sent to another "
                    "process needs one line at namespace scope in one of its source files: "
@@ -331,7 +331,7 @@ private:
         std::type_index type;
     };
 
-    GPolymorphicRegistry() = default;
+    GPolymorphicRegistryT() = default;
 
     /**
      * @brief The process-wide, deliberately-leaked singleton for this @p root_type.
@@ -341,9 +341,9 @@ private:
      * registration. A function-local @c static pointer gives the standard
      * thread-safe first-use initialisation.
      */
-    static GPolymorphicRegistry &instance() {
+    static GPolymorphicRegistryT &instance() {
         // NOLINTNEXTLINE(readability-identifier-naming) -- changed behind a const pointer: a variable
-        static auto *const inst = new GPolymorphicRegistry();
+        static auto *const inst = new GPolymorphicRegistryT();
         return *inst;
     }
 
@@ -365,7 +365,7 @@ private:
 
 /**
  * @brief Registers a concrete polymorphic type with its hierarchy's
- * @ref Gem::Weft::GPolymorphicRegistry, keyed by its fully-qualified,
+ * @ref Gem::Weft::GPolymorphicRegistryT, keyed by its fully-qualified,
  * stringized type name.
  *
  * Place exactly one @c GEM_REGISTER_TYPE(FullyQualifiedType) at namespace scope
@@ -379,7 +379,7 @@ private:
  * The hierarchy root is deduced from the type itself
  * (@c Type::gemfony_common_root_t), so only the concrete type is named. The
  * default constructor must be accessible here; for a private-ctor type call
- * @c GPolymorphicRegistry<Root>::reg(tag, type_index, factory) directly with an
+ * @c GPolymorphicRegistryT<Root>::reg(tag, type_index, factory) directly with an
  * access-bearing factory instead.
  *
  * @param ... The fully-qualified concrete type to register.
@@ -387,7 +387,7 @@ private:
 #define GEM_REGISTER_TYPE(...)                                                                     \
     namespace {                                                                                    \
     const bool                                                                                     \
-        GEM_REGISTRY_CAT(gem_registry_tag_, __COUNTER__) = ::Gem::Weft::GPolymorphicRegistry<      \
+        GEM_REGISTRY_CAT(gem_registry_tag_, __COUNTER__) = ::Gem::Weft::GPolymorphicRegistryT<     \
             __VA_ARGS__::gemfony_common_root_t>::template reg<__VA_ARGS__>(#__VA_ARGS__);          \
     }
 

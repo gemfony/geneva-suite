@@ -49,7 +49,7 @@ namespace Gem::Common {
  * static, a launcher that closes the streams): it is never destroyed, like the logger.
  */
 template <>
-struct gsingleton_never_destroy<Record::GRecorder> : std::true_type {};
+struct SingletonNeverDestroy<Record::GRecorder> : std::true_type {};
 
 } /* namespace Gem::Common */
 
@@ -76,7 +76,7 @@ std::string place(std::source_location const &where) {
  */
 [[noreturn]] void refuse(std::string const &name, std::string const &reason) {
     throw GException(
-        g_error_streamer() << "The stream \"" << name << "\" cannot be declared: " << reason << '\n'
+        GErrorStreamer() << "The stream \"" << name << "\" cannot be declared: " << reason << '\n'
     );
 }
 
@@ -128,17 +128,17 @@ GStream GRecorder::stream(
             );
         }
     }
-    if(options.flushEvery == 0) {
+    if(options.flush_every == 0) {
         refuse(name, "flushEvery must be at least 1");
     }
-    if(not options.resumeColumn.empty()) {
-        const auto it = std::ranges::find(columns, options.resumeColumn, &GColumn::name);
+    if(not options.resume_column.empty()) {
+        const auto it = std::ranges::find(columns, options.resume_column, &GColumn::name);
         if(it == columns.end() ||
            (it->type != ColumnType::INTEGER && it->type != ColumnType::UNSIGNED &&
             it->type != ColumnType::FLOATING)) {
             refuse(
                 name,
-                "the column \"" + options.resumeColumn +
+                "the column \"" + options.resume_column +
                     "\" by which a resumed file is cut back is no numeric column of the stream"
             );
         }
@@ -229,7 +229,7 @@ void GRecorder::addSink(std::string const &name, std::shared_ptr<GSink> sink) {
     const std::scoped_lock lk(mutex_);
     if(const auto it = streams_.find(name); it != streams_.end()) {
         throw GException(
-            g_error_streamer()
+            GErrorStreamer()
             << "The stream \"" << name << "\" is open already (declared at "
             << place(it->second->declarer())
             << "): a sink is added before the stream is declared, so that it gets every row" << '\n'

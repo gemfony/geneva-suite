@@ -54,7 +54,7 @@ void claimItemType(const std::type_info &item_type) {
         record->getOrCompute([&] { return std::string(item_type.name()); });
     if(claimed != item_type.name()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "A launcher for the item type " << Gem::Common::typeName(item_type)
             << " was built in a process whose items are of the type "
             << Gem::Common::typeName(claimed.c_str()) << "." << '\n'

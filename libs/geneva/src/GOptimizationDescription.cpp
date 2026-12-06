@@ -167,7 +167,7 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
     for(const std::string &text : texts) {
         const auto refuse = [&](const std::string &why) {
             return Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << source << " \"" << value << "\": the entry \""
                 << Gem::Common::trimWhitespace(text) << "\" " << why << '\n'
             );
@@ -350,7 +350,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         };
         if(not taken_.individual or not same(named.front(), taken_.individual_module)) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "'" << named.front().string()
                 << "' was given as the optimization problem (--individual), but the module"
                 << " carries no individual." << '\n'

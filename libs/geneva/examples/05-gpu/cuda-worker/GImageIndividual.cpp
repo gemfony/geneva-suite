@@ -135,13 +135,13 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder bld;
 
     // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
-    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandle<float> {
+    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandleT<float> {
         return bld.addFloat(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
     // "loc" (centre x/y) -- so the config can author the matching adaptor onto them by label.
-    auto main_gauss = [](Genome::GParameterHandle<gimage_fp_t> &h) { h.label("main"); };
+    auto main_gauss = [](Genome::GParameterHandleT<gimage_fp_t> &h) { h.label("main"); };
 
     // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label
     auto const add_unit = [&](const char *label) {

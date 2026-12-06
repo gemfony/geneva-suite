@@ -93,19 +93,19 @@ public:
             CONSUMER_NAME,
             std::make_unique<Consumers::GWebsocketListener>(
                 CONSUMER_NAME,
-                config.listenAddress,
+                config.listen_address,
                 config.port,
                 Consumers::GWebsocketPeer::GOptions{
                     .name = "GWebsocketConsumerT<> session",
-                    .mode = config.serializationMode,
-                    .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = config.pingInterval.value
+                    .mode = config.serialization_mode,
+                    .verbose_control_frames = config.verbose_control_frames,
+                    .ping_interval = config.ping_interval.value
                 },
-                config.nThreads,
+                config.n_threads,
                 stop_grace
             ),
-            config.nThreads,
-            config.serializationMode
+            config.n_threads,
+            config.serialization_mode
         ) { /* nothing */
     }
 

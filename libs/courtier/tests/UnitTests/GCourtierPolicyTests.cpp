@@ -75,7 +75,7 @@ struct LocalFixtureT {
     explicit LocalFixtureT(unsigned int n_threads = 0)
       : consumer(
             std::make_shared<consumer_type>(
-                typename consumer_type::config_type{.nThreads = n_threads}
+                typename consumer_type::config_type{.n_threads = n_threads}
             )
         ) {
     }
@@ -211,12 +211,12 @@ namespace {
  * @brief A concrete, copy-constructible base item with a virtual clone() and a kind() that names
  * the dynamic type. Built to fail, its process_() throws.
  */
-class ShapeItem : public GProcessingContainerT<ShapeItem, bool> {
+class GShapeItem : public GProcessingContainerT<GShapeItem, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessingContainerT<ShapeItem, bool>>(
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GShapeItem, bool>>(
             ar,
             "GProcessingContainerT_ShapeItem",
             *this
@@ -229,21 +229,21 @@ public:
      * @brief An item due for processing
      * @param fail Whether process_() is to throw
      */
-    explicit ShapeItem(bool fail)
+    explicit GShapeItem(bool fail)
       : fail_(fail) {
         this->mark_as_due_for_processing();
     }
     /** @brief For deserialization only */
-    ShapeItem() = default;
-    ShapeItem(const ShapeItem &) = default;
-    ShapeItem &operator=(const ShapeItem &) = default;
-    ShapeItem(ShapeItem &&) noexcept = default;
-    ShapeItem &operator=(ShapeItem &&) noexcept = default;
-    ~ShapeItem() override = default;
+    GShapeItem() = default;
+    GShapeItem(const GShapeItem &) = default;
+    GShapeItem &operator=(const GShapeItem &) = default;
+    GShapeItem(GShapeItem &&) noexcept = default;
+    GShapeItem &operator=(GShapeItem &&) noexcept = default;
+    ~GShapeItem() override = default;
 
     /** @brief A deep copy of this item, of its dynamic type @return The copy */
-    [[nodiscard]] virtual std::unique_ptr<ShapeItem> clone() const {
-        return std::make_unique<ShapeItem>(*this);
+    [[nodiscard]] virtual std::unique_ptr<GShapeItem> clone() const {
+        return std::make_unique<GShapeItem>(*this);
     }
     /** @brief The dynamic type of this item @return "base" */
     [[nodiscard]] virtual std::string kind() const {
@@ -263,13 +263,13 @@ private:
 };
 
 /** @brief A derived item: its clone() keeps the dynamic type. */
-class RoundItem final : public ShapeItem {
+class GRoundItem final : public GShapeItem {
 public:
-    using ShapeItem::ShapeItem;
+    using GShapeItem::GShapeItem;
 
     /** @brief A deep copy of this item, of its dynamic type @return The copy */
-    [[nodiscard]] std::unique_ptr<ShapeItem> clone() const override {
-        return std::make_unique<RoundItem>(*this);
+    [[nodiscard]] std::unique_ptr<GShapeItem> clone() const override {
+        return std::make_unique<GRoundItem>(*this);
     }
     /** @brief The dynamic type of this item @return "round" */
     [[nodiscard]] std::string kind() const override {
@@ -277,14 +277,14 @@ public:
     }
 };
 
-using shape_ptr = std::unique_ptr<ShapeItem>;
+using shape_ptr = std::unique_ptr<GShapeItem>;
 
 /** @brief Four round items, the last built to fail @return The batch */
 std::vector<shape_ptr> roundBatch() {
     std::vector<shape_ptr> batch;
     batch.reserve(4);
     for(std::size_t i = 0; i < 4; ++i) {
-        batch.push_back(std::make_unique<RoundItem>(/*fail=*/i == 3));
+        batch.push_back(std::make_unique<GRoundItem>(/*fail=*/i == 3));
     }
     return batch;
 }
@@ -297,7 +297,7 @@ TEST_CASE(
     "courtier: a work item with clone() is cloned through it and not copy-constructed",
     "[courtier][policy][clone]"
 ) {
-    const auto consumer = std::make_shared<GStdThreadConsumerT<ShapeItem>>();
+    const auto consumer = std::make_shared<GStdThreadConsumerT<GShapeItem>>();
     auto batch = roundBatch();
 
     SECTION("the refill has the dynamic type of its source") {
@@ -308,12 +308,12 @@ TEST_CASE(
         REQUIRE(batch[3]);
         CHECK(batch[3]->is_processed());
         CHECK(batch[3]->kind() == "round");
-        CHECK(dynamic_cast<const RoundItem *>(batch[3].get()) != nullptr);
+        CHECK(dynamic_cast<const GRoundItem *>(batch[3].get()) != nullptr);
     }
 
     SECTION("a function that was set comes first") {
         consumer->setCloneFunction([](const shape_ptr &src) -> shape_ptr {
-            return std::make_unique<ShapeItem>(*src);
+            return std::make_unique<GShapeItem>(*src);
         });
         consumer->processBatch(
             std::span<shape_ptr>(batch.data(), batch.size()),
@@ -358,18 +358,18 @@ namespace {
  * @brief An item that fails its first @p failures evaluations and succeeds afterwards. A local
  * consumer evaluates it in place, so the count survives a failed evaluation.
  */
-class FlakyItem : public GProcessingContainerT<FlakyItem, bool> {
+class GFlakyItem : public GProcessingContainerT<GFlakyItem, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessingContainerT<FlakyItem, bool>>(
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GFlakyItem, bool>>(
             ar,
             "GProcessingContainerT_FlakyItem",
             *this
         );
-        Gem::Common::archive_named(ar, "id_", id_);
-        Gem::Common::archive_named(ar, "failures_left_", failures_left_);
+        Gem::Common::archiveNamed(ar, "id_", id_);
+        Gem::Common::archiveNamed(ar, "failures_left_", failures_left_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -379,13 +379,13 @@ public:
      * @param id Identifies the item
      * @param failures How many of its evaluations are to fail
      */
-    FlakyItem(std::size_t id, std::size_t failures)
+    GFlakyItem(std::size_t id, std::size_t failures)
       : id_(id)
       , failures_left_(failures) {
         this->mark_as_due_for_processing();
     }
     /** @brief For deserialization only */
-    FlakyItem() = default;
+    GFlakyItem() = default;
 
     /** @brief @return The id given at construction */
     [[nodiscard]] std::size_t id() const {
@@ -406,7 +406,7 @@ private:
     std::size_t failures_left_ = 0; ///< How many evaluations are still to fail
 };
 
-using flaky_ptr = std::unique_ptr<FlakyItem>;
+using flaky_ptr = std::unique_ptr<GFlakyItem>;
 
 } // anonymous namespace
 
@@ -416,14 +416,14 @@ TEST_CASE(
     "courtier: an item that may not be substituted is evaluated again and not substituted",
     "[courtier][policy][substitute]"
 ) {
-    const auto consumer = std::make_shared<GStdThreadConsumerT<FlakyItem>>();
+    const auto consumer = std::make_shared<GStdThreadConsumerT<GFlakyItem>>();
     std::vector<flaky_ptr> batch;
-    batch.push_back(std::make_unique<FlakyItem>(0, 0));
-    batch.push_back(std::make_unique<FlakyItem>(1, 1));   // fails once, may not be substituted
-    batch.push_back(std::make_unique<FlakyItem>(2, 100)); // keeps failing, may be substituted
-    batch.push_back(std::make_unique<FlakyItem>(3, 0));
+    batch.push_back(std::make_unique<GFlakyItem>(0, 0));
+    batch.push_back(std::make_unique<GFlakyItem>(1, 1));   // fails once, may not be substituted
+    batch.push_back(std::make_unique<GFlakyItem>(2, 100)); // keeps failing, may be substituted
+    batch.push_back(std::make_unique<GFlakyItem>(3, 0));
     batch[1]->setSubstitutable(false);
-    const FlakyItem *const kept = batch[1].get();
+    const GFlakyItem *const kept = batch[1].get();
 
     auto policy = GSubmissionPolicy::clone_on_partial_return();
     policy.max_failed_retries = 1;
@@ -448,23 +448,23 @@ namespace {
  * @brief An item that counts its evaluations. A local consumer evaluates it in place, so the
  * count is the number of times a consumer processed this very object.
  */
-class CountingItem : public GProcessingContainerT<CountingItem, bool> {
+class GCountingItem : public GProcessingContainerT<GCountingItem, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<GProcessingContainerT<CountingItem, bool>>(
+        Gem::Common::archiveNamedBase<GProcessingContainerT<GCountingItem, bool>>(
             ar,
             "GProcessingContainerT_CountingItem",
             *this
         );
-        Gem::Common::archive_named(ar, "evaluations_", evaluations_);
+        Gem::Common::archiveNamed(ar, "evaluations_", evaluations_);
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
     /** @brief A new item, due for processing by construction */
-    CountingItem() = default;
+    GCountingItem() = default;
 
     /** @brief @return How often a consumer processed this item */
     [[nodiscard]] std::size_t evaluations() const {
@@ -481,18 +481,18 @@ private:
     std::size_t evaluations_ = 0; ///< How often the item was processed
 };
 
-using counting_ptr = std::unique_ptr<CountingItem>;
+using counting_ptr = std::unique_ptr<GCountingItem>;
 
 std::vector<counting_ptr> makeCountingBatch(std::size_t n) {
     std::vector<counting_ptr> v;
     v.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        v.push_back(std::make_unique<CountingItem>());
+        v.push_back(std::make_unique<GCountingItem>());
     }
     return v;
 }
 
-void submitCounting(GBaseConsumerT<CountingItem> &consumer, std::vector<counting_ptr> &batch) {
+void submitCounting(GBaseConsumerT<GCountingItem> &consumer, std::vector<counting_ptr> &batch) {
     consumer.processBatch(
         std::span<counting_ptr>(batch.data(), batch.size()),
         GSubmissionPolicy::full_success_or_fatal()
@@ -508,7 +508,7 @@ TEST_CASE(
     "[courtier][policy][due]"
 ) {
     // Guards against every slot of a submitted range being evaluated, changed or not.
-    GStdThreadConsumerT<CountingItem> consumer;
+    GStdThreadConsumerT<GCountingItem> consumer;
     auto batch = makeCountingBatch(6);
     CHECK(std::ranges::all_of(batch, [](const counting_ptr &p) {
         return p->is_due_for_processing(); // a new item is due
@@ -523,7 +523,7 @@ TEST_CASE(
     // Only the items marked due again are evaluated again; the others keep their result.
     batch[1]->mark_as_due_for_processing();
     batch[4]->mark_as_due_for_processing();
-    const std::vector<const CountingItem *> addresses = {batch[0].get(), batch[2].get()};
+    const std::vector<const GCountingItem *> addresses = {batch[0].get(), batch[2].get()};
     submitCounting(consumer, batch);
     for(std::size_t i = 0; i < batch.size(); ++i) {
         CHECK(batch[i]->is_processed());
@@ -544,7 +544,7 @@ TEST_CASE(
     "courtier: a batch with an item that is neither due nor processed is refused untouched",
     "[courtier][policy][due]"
 ) {
-    GStdThreadConsumerT<CountingItem> consumer;
+    GStdThreadConsumerT<GCountingItem> consumer;
     auto batch = makeCountingBatch(3);
     batch[1]->mark_as_ignorable(); // taken out of processing: no result, not due
 

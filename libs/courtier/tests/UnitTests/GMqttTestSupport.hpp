@@ -29,7 +29,7 @@
 
 #pragma once
 
-// Catch2 (OwnBroker checks what it starts)
+// Catch2 (GOwnBroker checks what it starts)
 #include <catch2/catch_test_macros.hpp>
 
 // Standard headers go here
@@ -52,7 +52,7 @@
 #include <utility>
 #include <vector>
 
-// POSIX: kill() (OwnBroker::pause())
+// POSIX: kill() (GOwnBroker::pause())
 #include <sys/types.h>
 
 // Boost headers go here
@@ -110,7 +110,7 @@ mqttTestOptions(std::chrono::seconds keep_alive = std::chrono::seconds(15)) {
         .host = "127.0.0.1",
         .port = mqttBrokerPort(),
         .topic = "courtier-test-" + std::to_string(salt),
-        .keepAlive = keep_alive
+        .keep_alive = keep_alive
     };
 }
 
@@ -121,10 +121,10 @@ mqttTestOptions(std::chrono::seconds keep_alive = std::chrono::seconds(15)) {
  * out of work first, at most five seconds: an MQTT client's operations must complete, not be
  * destroyed with the context (see GMqttListener::endWork()).
  */
-class JoinableIo {
+class GJoinableIo {
 public:
     /** @brief @param n_threads How many threads run the context */
-    explicit JoinableIo(std::size_t n_threads = 4)
+    explicit GJoinableIo(std::size_t n_threads = 4)
       : idle_(std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(n_threads)) {
         for(std::size_t i = 0; i < n_threads; ++i) {
             threads_.emplace_back([this, idle = idle_] {
@@ -134,13 +134,13 @@ public:
         }
     }
     /** @brief Joins the threads if join() has not */
-    ~JoinableIo() {
+    ~GJoinableIo() {
         this->join();
     }
-    JoinableIo(const JoinableIo &) = delete;
-    JoinableIo(JoinableIo &&) = delete;
-    JoinableIo &operator=(const JoinableIo &) = delete;
-    JoinableIo &operator=(JoinableIo &&) = delete;
+    GJoinableIo(const GJoinableIo &) = delete;
+    GJoinableIo(GJoinableIo &&) = delete;
+    GJoinableIo &operator=(const GJoinableIo &) = delete;
+    GJoinableIo &operator=(GJoinableIo &&) = delete;
 
     /** @brief @return The executor of the context */
     boost::asio::any_io_executor executor() {
@@ -173,12 +173,12 @@ private:
  * goes it keeps the order of a shell (GPeerI.hpp, rule 7): the listener stops, the handlers'
  * threads are joined, the listener's work ends, the handlers' context goes, the listener last.
  */
-class MqttServer {
+class GMqttServer {
 public:
     using peer_ptr = std::shared_ptr<Gem::Courtier::Consumers::GPeerI>;
 
     /** @brief Starts the listener @param options Broker, prefix, keep-alive */
-    explicit MqttServer(const Gem::Courtier::Consumers::GMqttOptions &options)
+    explicit GMqttServer(const Gem::Courtier::Consumers::GMqttOptions &options)
       : listener_(
             std::make_unique<Gem::Courtier::Consumers::GMqttListener>("MQTT test listener", options)
         ) {
@@ -191,7 +191,7 @@ public:
      * @brief Stops the listener, lets go of the ends, joins the handlers' threads and ends the
      * listener's work
      */
-    ~MqttServer() {
+    ~GMqttServer() {
         listener_->stop();
         {
             const std::scoped_lock lock(mutex_);
@@ -200,10 +200,10 @@ public:
         handlers_.join();
         listener_->endWork();
     }
-    MqttServer(const MqttServer &) = delete;
-    MqttServer(MqttServer &&) = delete;
-    MqttServer &operator=(const MqttServer &) = delete;
-    MqttServer &operator=(MqttServer &&) = delete;
+    GMqttServer(const GMqttServer &) = delete;
+    GMqttServer(GMqttServer &&) = delete;
+    GMqttServer &operator=(const GMqttServer &) = delete;
+    GMqttServer &operator=(GMqttServer &&) = delete;
 
     /** @brief @return How many ends the listener has handed out */
     [[nodiscard]] std::size_t nPeers() const {
@@ -222,7 +222,7 @@ public:
 
 private:
     std::unique_ptr<Gem::Courtier::Consumers::GMqttListener> listener_; ///< Goes last
-    JoinableIo handlers_;         ///< Where the ends' handlers run
+    GJoinableIo handlers_;        ///< Where the ends' handlers run
     mutable std::mutex mutex_;    ///< Guards peers_
     std::vector<peer_ptr> peers_; ///< The ends handed out, in order
 };
@@ -260,9 +260,9 @@ inline std::pair<std::shared_ptr<Gem::Courtier::Consumers::GPeerI>, std::string>
  * broker is ended when this goes (resumed first if it was paused), and its files and directory are
  * removed then.
  */
-class OwnBroker {
+class GOwnBroker {
 public:
-    OwnBroker() {
+    GOwnBroker() {
         std::error_code ignored;
         std::filesystem::create_directories(GCOURTIER_MQTT_OWN_BROKER_DIR, ignored);
         std::string pattern = std::string(GCOURTIER_MQTT_OWN_BROKER_DIR) + "/broker-XXXXXX";
@@ -274,7 +274,7 @@ public:
         REQUIRE(static_cast<bool>(file >> port));
         port_ = static_cast<unsigned short>(port);
     }
-    ~OwnBroker() {
+    ~GOwnBroker() {
         if(paused_) {
             std::ignore = this->signal_(SIGCONT);
         }
@@ -286,10 +286,10 @@ public:
             std::filesystem::remove(dir_, ignored); // only if it is empty
         }
     }
-    OwnBroker(const OwnBroker &) = delete;
-    OwnBroker(OwnBroker &&) = delete;
-    OwnBroker &operator=(const OwnBroker &) = delete;
-    OwnBroker &operator=(OwnBroker &&) = delete;
+    GOwnBroker(const GOwnBroker &) = delete;
+    GOwnBroker(GOwnBroker &&) = delete;
+    GOwnBroker &operator=(const GOwnBroker &) = delete;
+    GOwnBroker &operator=(GOwnBroker &&) = delete;
 
     /** @brief @return Its port */
     [[nodiscard]] unsigned short port() const {

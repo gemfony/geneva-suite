@@ -144,8 +144,7 @@ public:
     using ContainerType = storage_policy_type::ContainerType;
 
     /** @brief True when items are held by value (ValueStorage), false for the pointer policies. */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    static constexpr bool holds_values = std::same_as<StoredType, ValueType>;
+    static constexpr bool HOLDS_VALUES = std::same_as<StoredType, ValueType>;
 
     /**
      * @brief The iterator of the pointer policies: it walks the stored handles and hands out the
@@ -156,14 +155,14 @@ public:
      * object, so they cannot outlive the temporary view that begin() would have to make. A
      * forward iterator; an item is reached by its rank through at().
      */
-    class ItemIterator {
+    class GItemIterator {
     public:
         using value_type = ValueType;
         using reference = ValueType const &;
         using difference_type = std::ptrdiff_t;
         using iterator_category = std::forward_iterator_tag;
 
-        ItemIterator() = default;
+        GItemIterator() = default;
 
         /** @brief The item at the current position, read-only @return A reference to the item */
         reference operator*() const {
@@ -174,23 +173,23 @@ public:
             return std::addressof(itemOf_(*it_));
         }
         /** @brief Moves to the next item @return This iterator */
-        ItemIterator &operator++() {
+        GItemIterator &operator++() {
             ++it_;
             return *this;
         }
         /** @brief Moves to the next item @return The iterator before the move */
-        ItemIterator operator++(int) {
-            ItemIterator const previous = *this;
+        GItemIterator operator++(int) {
+            GItemIterator const previous = *this;
             ++it_;
             return previous;
         }
         /** @brief Two iterators are equal at the same position */
-        bool operator==(ItemIterator const &) const = default;
+        bool operator==(GItemIterator const &) const = default;
 
     private:
         friend class GFixedSizePriorityQueueT;
 
-        explicit ItemIterator(ContainerType::const_iterator it) noexcept
+        explicit GItemIterator(ContainerType::const_iterator it) noexcept
           : it_(it) {
             /* nothing */
         }
@@ -200,10 +199,10 @@ public:
 
     /**
      * @brief Read-only traversal of the items, best first: the container's own for value
-     * storage, ItemIterator for the pointer policies
+     * storage, GItemIterator for the pointer policies
      */
     using const_iterator =
-        std::conditional_t<holds_values, typename ContainerType::const_iterator, ItemIterator>;
+        std::conditional_t<HOLDS_VALUES, typename ContainerType::const_iterator, GItemIterator>;
 
 private:
     /***************************************************************************/
@@ -219,18 +218,18 @@ private:
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return std::make_tuple(
-                Gem::Common::make_member("max_size_", self.max_size_),
-                Gem::Common::make_member("sort_order_", self.sort_order_),
-                Gem::Common::make_member("data_cnt_", self.data_cnt_)
+                Gem::Common::makeMember("max_size_", self.max_size_),
+                Gem::Common::makeMember("sort_order_", self.sort_order_),
+                Gem::Common::makeMember("data_cnt_", self.data_cnt_)
             );
         }
         else {
             return std::make_tuple(
-                Gem::Common::make_member("max_size_", self.max_size_),
-                Gem::Common::make_member("sort_order_", self.sort_order_),
-                Gem::Common::make_cloneable_container_member("data_cnt_", self.data_cnt_)
+                Gem::Common::makeMember("max_size_", self.max_size_),
+                Gem::Common::makeMember("sort_order_", self.sort_order_),
+                Gem::Common::makeCloneableContainerMember("data_cnt_", self.data_cnt_)
             );
         }
     }
@@ -276,7 +275,7 @@ public:
      * @param cp A constant reference to another object of the same type that is copied
      */
     GFixedSizePriorityQueueT(GFixedSizePriorityQueueT const &cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/
@@ -312,7 +311,7 @@ public:
      */
     GFixedSizePriorityQueueT &operator=(GFixedSizePriorityQueueT const &cp) {
         if(this != &cp) {
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
         return *this;
     }
@@ -436,7 +435,7 @@ public:
      * @throw GException if not one item of a non-empty range is admissible
      */
     void addClone(const_iterator begin, const_iterator end, bool replace)
-        requires (not holds_values)
+        requires (not HOLDS_VALUES)
     {
         merge_(bulkCandidates_(begin.it_, end.it_), replace, cloneStored_);
     }
@@ -714,7 +713,7 @@ protected:
      * @return A boolean indicating whether the item may be added
      */
     [[nodiscard]] virtual bool isValid(StoredType const &item) const {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return true;
         }
         else {
@@ -738,7 +737,7 @@ protected:
      * @return A boolean indicating whether item is the same entry as kept and is dropped
      */
     [[nodiscard]] virtual bool isSameEntry(StoredType const &kept, StoredType const &item) const {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return false;
         }
         else {
@@ -772,7 +771,7 @@ private:
      * @return The value itself (value storage) or the pointee (the pointer policies)
      */
     static ValueType const &itemOf_(StoredType const &item) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return item;
         }
         else {
@@ -790,7 +789,7 @@ private:
      * @return A fresh handle owning a deep copy (a plain value copy for value storage)
      */
     static StoredType cloneStored_(StoredType const &item) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return item;
         }
         else {

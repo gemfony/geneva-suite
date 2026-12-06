@@ -38,7 +38,7 @@
 #! [guide-declare-individual]
 GENEVA_DECLARE_MODULE(MyProblem
     MODE    both                       # load | compile | both
-    SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
+    SOURCES GMyProblem.cpp              # the individual (class + its archive tag); into both targets
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 #! [guide-declare-individual]
 

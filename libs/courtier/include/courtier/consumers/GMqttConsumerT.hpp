@@ -93,12 +93,12 @@ public:
                     .host = config.ip,
                     .port = config.port,
                     .topic = config.topic,
-                    .keepAlive = config.pingInterval.value
+                    .keep_alive = config.ping_interval.value
                 },
                 stop_grace
             ),
-            config.nThreads,
-            config.serializationMode
+            config.n_threads,
+            config.serialization_mode
         ) { /* nothing */
     }
 

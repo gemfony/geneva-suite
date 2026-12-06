@@ -82,7 +82,7 @@ TEST_CASE(
     const unsigned int base = budget.reserved();
 
     auto r = budget.reserve("test:move", 5, ThreadElasticity::ELASTIC);
-    GThreadBudget::Reservation moved = std::move(r);
+    GThreadBudget::GReservation moved = std::move(r);
     CHECK(moved.granted() == 5);
     CHECK(budget.reserved() == base + 5);
 
@@ -131,7 +131,7 @@ TEST_CASE(
     auto &budget = threadBudget();
     const unsigned int base = budget.reserved();
 
-    GThreadBudget::Reservation empty;
+    GThreadBudget::GReservation empty;
     CHECK(empty.granted() == 0);
     auto a = budget.reserve("test:assign-a", 2, ThreadElasticity::FIXED);
     auto b = budget.reserve("test:assign-b", 3, ThreadElasticity::ELASTIC);

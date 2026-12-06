@@ -110,7 +110,7 @@ class GParetoBenchmarkIndividual : public Genome::GGenomeT<GParetoBenchmarkIndiv
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("problem_", self.problem_));
+        return std::make_tuple(Gem::Common::makeMember("problem_", self.problem_));
     }
     ///////////////////////////////////////////////////////////////////////
 

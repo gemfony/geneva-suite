@@ -204,7 +204,7 @@ namespace Gem::Common {
  * @param remove_if_not_present Indicates whether the file should be removed after having been touched (default false)
  * @return The time of the last write to the file (usable as a filesystem-based time marker)
  */
-std::filesystem::file_time_type touch_time(
+std::filesystem::file_time_type touchTime(
     std::filesystem::path const &path,
     std::string const &content,
     bool remove_if_not_present
@@ -215,7 +215,7 @@ std::filesystem::file_time_type touch_time(
         std::ofstream ofs(path, std::ios::app);
         ofs << content;
         ofs.close(); // the content is on disk before the time is set and read
-        checkThat(not ofs.fail(), "touch_time(): could not write to ", path.string());
+        checkThat(not ofs.fail(), "touchTime(): could not write to ", path.string());
     }
     // Opening for appending, and appending nothing, moves no time: set it, as touch does
     std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now());
@@ -290,8 +290,8 @@ std::string loadTextDataFromFile(std::filesystem::path const &p) {
     // Check that the file exists
     if(not std::filesystem::exists(p)) {
         throw GException(
-            g_error_streamer() << "Tried to load data from file " << p.string() << '\n'
-                               << "which does not exist" << '\n'
+            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
+                             << "which does not exist" << '\n'
         );
     }
 
@@ -299,8 +299,8 @@ std::string loadTextDataFromFile(std::filesystem::path const &p) {
 
     if(not source_file_stream) {
         throw GException(
-            g_error_streamer() << "Stream from file " << p.string() << '\n'
-                               << "is not valid" << '\n'
+            GErrorStreamer() << "Stream from file " << p.string() << '\n'
+                             << "is not valid" << '\n'
         );
     }
 
@@ -323,8 +323,8 @@ std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
     // Check that the file exists
     if(not std::filesystem::exists(p)) {
         throw GException(
-            g_error_streamer() << "Tried to load data from file " << p.string() << '\n'
-                               << "which does not exist" << '\n'
+            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
+                             << "which does not exist" << '\n'
         );
     }
 
@@ -332,8 +332,8 @@ std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
 
     if(not source_file_stream) {
         throw GException(
-            g_error_streamer() << "Stream from file " << p.string() << '\n'
-                               << "is not valid" << '\n'
+            GErrorStreamer() << "Stream from file " << p.string() << '\n'
+                             << "is not valid" << '\n'
         );
     }
 
@@ -418,9 +418,9 @@ GProgramResult runExternalCommand(
                                                : Process::environment::find_executable(program);
     if(executable.empty()) {
         throw GException(
-            g_error_streamer() << "In runExternalCommand(): program " << program.string()
-                               << " was not found in PATH" << '\n'
-                               << "Command: " << result.command << '\n'
+            GErrorStreamer() << "In runExternalCommand(): program " << program.string()
+                             << " was not found in PATH" << '\n'
+                             << "Command: " << result.command << '\n'
         );
     }
 
@@ -431,10 +431,10 @@ GProgramResult runExternalCommand(
         if(not output_file) {
             int const open_error = errno;
             throw GException(
-                g_error_streamer() << "In runExternalCommand(): cannot open the output file "
-                                   << command_output_file_name.string() << ": "
-                                   << std::generic_category().message(open_error) << '\n'
-                                   << "Command: " << result.command << '\n'
+                GErrorStreamer() << "In runExternalCommand(): cannot open the output file "
+                                 << command_output_file_name.string() << ": "
+                                 << std::generic_category().message(open_error) << '\n'
+                                 << "Command: " << result.command << '\n'
             );
         }
     }
@@ -530,9 +530,9 @@ GProgramResult runExternalCommand(
     result.duration = time_limit.elapsed();
     if(ec) {
         throw GException(
-            g_error_streamer() << "In runExternalCommand(): the program could not be run: "
-                               << ec.message() << '\n'
-                               << "Command: " << result.command << '\n'
+            GErrorStreamer() << "In runExternalCommand(): the program could not be run: "
+                             << ec.message() << '\n'
+                             << "Command: " << result.command << '\n'
         );
     }
 
@@ -738,9 +738,9 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
     };
     auto throw_fail = [&] {
         throw GException(
-            g_error_streamer() << "the text \"" << raw
-                               << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
-                               << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
+            GErrorStreamer() << "the text \"" << raw
+                             << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
+                             << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
         );
     };
     auto const expect = [&](char c) {
@@ -796,7 +796,7 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
  * @param duration_string A "hours:minutes:seconds" style string (1, 2 or 3 colon-separated fields)
  * @return The corresponding duration as a std::chrono::duration<double>
  */
-std::chrono::duration<double> duration_from_string(std::string const &duration_string) {
+std::chrono::duration<double> durationFromString(std::string const &duration_string) {
     std::vector<unsigned int> timings = stringToUIntVec(duration_string, ':');
 
     switch(timings.size()) {
@@ -814,8 +814,8 @@ std::chrono::duration<double> duration_from_string(std::string const &duration_s
 
     default:
         throw GException(
-            g_error_streamer() << "Invalid number of fields present in \"" << duration_string
-                               << "\": " << timings.size() << '\n'
+            GErrorStreamer() << "Invalid number of fields present in \"" << duration_string
+                             << "\": " << timings.size() << '\n'
         );
     }
 }
@@ -884,9 +884,9 @@ bool backupExistingFile(const std::string &file_name, std::string_view context) 
     std::filesystem::rename(file_name, new_file_name, ec);
     if(ec) {
         throw GException(
-            g_error_streamer() << "In " << context << '\n'
-                               << "Could not rename the existing file " << file_name << " to "
-                               << new_file_name << ": " << ec.message() << '\n'
+            GErrorStreamer() << "In " << context << '\n'
+                             << "Could not rename the existing file " << file_name << " to "
+                             << new_file_name << ": " << ec.message() << '\n'
         );
     }
 
@@ -921,9 +921,9 @@ void replaceFileAtomically(
         std::filesystem::create_directories(target.parent_path(), ec);
         if(ec) {
             throw GException(
-                g_error_streamer() << "In " << context << ": Error!" << '\n'
-                                   << "Could not create the directory "
-                                   << target.parent_path().string() << ": " << ec.message() << '\n'
+                GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                 << "Could not create the directory "
+                                 << target.parent_path().string() << ": " << ec.message() << '\n'
             );
         }
     }
@@ -938,8 +938,8 @@ void replaceFileAtomically(
         std::error_code ignore;
         std::filesystem::remove(tmp_path, ignore);
         throw GException(
-            g_error_streamer() << "In " << context << ": Error!" << '\n'
-                               << what << '\n'
+            GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                             << what << '\n'
         );
     };
 
@@ -953,9 +953,9 @@ void replaceFileAtomically(
         if(not ofs) {
             // Not fail(): removing the name could remove a file that is not ours
             throw GException(
-                g_error_streamer()
-                << "In " << context << ": Error!" << '\n'
-                << "Could not create the temporary file " << tmp_path.string() << '\n'
+                GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                 << "Could not create the temporary file " << tmp_path.string()
+                                 << '\n'
             );
         }
         try {

@@ -87,7 +87,7 @@ public:
         if(pause_min.count() <= 0 || pause_max < pause_min) {
             using micro = std::chrono::duration<double, std::micro>; // the text says microseconds
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The pauses of a backoff must satisfy 0 < pause_min <= pause_max, but "
                 << "pause_min is " << micro(pause_min).count() << " us and pause_max is "
                 << micro(pause_max).count() << " us" << '\n'

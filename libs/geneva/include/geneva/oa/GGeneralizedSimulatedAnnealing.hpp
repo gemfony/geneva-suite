@@ -268,7 +268,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * process consumer via workOnPopulation(), mirroring the other from-scratch
  * flat-genome optimizers (e.g. GSepCmaEvolutionStrategy, GStandardPSO2011,
  * GAntColonyOptimization). Ranking uses the min-only transformed fitness helper
- * (Gem::Geneva::minOnly_transformed_fitness) together with isStrictlyBetter()/settings().max_mode
+ * (Gem::Geneva::minOnlyTransformedFitness) together with isStrictlyBetter()/settings().max_mode
  * so that maximisation problems are handled transparently. All randomness is drawn
  * from the algorithm's inherited generator (gr_) and inherited
  * uniform_real_distribution_, exactly as the sibling strategies draw theirs.
@@ -311,10 +311,10 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("chain_step_", self.chain_step_),
-            Gem::Common::make_member("chain_best_energy_", self.chain_best_energy_),
-            Gem::Common::make_member("chain_stall_", self.chain_stall_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("chain_step_", self.chain_step_),
+            Gem::Common::makeMember("chain_best_energy_", self.chain_best_energy_),
+            Gem::Common::makeMember("chain_stall_", self.chain_stall_)
         );
     }
 

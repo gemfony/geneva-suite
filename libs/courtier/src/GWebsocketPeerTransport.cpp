@@ -130,7 +130,7 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         error_code ignored;
         std::ignore = acceptor_.close(ignored);
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In " << name_ << ": " << what << ": " << ec.message() << '\n'
         );
     };
@@ -191,7 +191,7 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         on_peer_ = nullptr;
         handler_executor_ = boost::asio::any_io_executor{};
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In " << name_ << ": could not start the I/O threads: " << why << '\n'
         );
     }
@@ -352,7 +352,7 @@ std::chrono::milliseconds GWebsocketListener::stopGrace() const {
 /******************************************************************************/
 /** @return The ping interval of the server's ends, named to their clients in the HELLO */
 std::chrono::milliseconds GWebsocketListener::keepAlive() const {
-    return options_.pingInterval;
+    return options_.ping_interval;
 }
 
 /******************************************************************************/

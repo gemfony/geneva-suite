@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".gp"
  */
-std::string GnuplotEmitter::fileExtension() const {
+std::string GGnuplotEmitter::fileExtension() const {
     return {".gp"};
 }
 
@@ -281,7 +281,7 @@ void emitDatablocks(
                 << "$D" << db_idx << " << EOD" << '\n'
                 << datasetRows(
                        *dp,
-                       classifyForScript(*dp, false, "GnuplotEmitter::emitDocument()", "gnuplot"),
+                       classifyForScript(*dp, false, "GGnuplotEmitter::emitDocument()", "gnuplot"),
                        ""
                    )
                 << "EOD" << '\n';
@@ -353,7 +353,7 @@ void emitMultiplot(
         }
 
         const ScriptKind k =
-            classifyForScript(*p, false, "GnuplotEmitter::emitDocument()", "gnuplot");
+            classifyForScript(*p, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
         const bool three_d = isThreeDimensionalScript(k);
 
         // Per-pad axis labels and title.
@@ -448,7 +448,7 @@ void emitMultiplot(
                               classifyForScript(
                                   *pad[i],
                                   false,
-                                  "GnuplotEmitter::emitDocument()",
+                                  "GGnuplotEmitter::emitDocument()",
                                   "gnuplot"
                               ),
                               keyClause(entries, i)
@@ -491,7 +491,7 @@ void emitMultiplot(
  * @param gpd The designer holding the graph plotters and canvas configuration
  * @return The complete gnuplot script as a string
  */
-std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GGnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -501,9 +501,9 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type (the gnuplot backend supports only
     // the graph plotters); a 2-d and a 3-d graph cannot share one pad.
-    validateScriptPads(gpd.plotters_cnt_, false, "GnuplotEmitter::emitDocument()", "gnuplot");
+    validateScriptPads(gpd.plotters_cnt_, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
     warnPadOverflow(
-        "GnuplotEmitter::emitDocument()",
+        "GGnuplotEmitter::emitDocument()",
         gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots

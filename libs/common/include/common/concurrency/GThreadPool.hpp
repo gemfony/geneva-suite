@@ -197,7 +197,7 @@ public:
             // the future rather than losing it silently.
             promise_ptr->set_exception(
                 std::make_exception_ptr(
-                    GException(g_error_streamer() << "submission after the pool was closed" << '\n')
+                    GException(GErrorStreamer() << "submission after the pool was closed" << '\n')
                 )
             );
         }
@@ -349,7 +349,7 @@ private:
      * constructor). Declared FIRST so it is destroyed LAST -- the reservation must only be
      * returned to the budget after the workers below have been joined.
      */
-    GThreadBudget::Reservation budget_reservation_;
+    GThreadBudget::GReservation budget_reservation_;
 
     /**
      * The reservation's source name and elasticity, retained from the budgeted constructor so

@@ -241,24 +241,24 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("lambda_", self.lambda_),
-            Gem::Common::make_member("mu_", self.mu_),
-            Gem::Common::make_member("n_", self.n_),
-            Gem::Common::make_member("sigma_", self.sigma_),
-            Gem::Common::make_member("m_", self.m_),
-            Gem::Common::make_member("C_", self.c_diag_),
-            Gem::Common::make_member("p_sigma_", self.p_sigma_),
-            Gem::Common::make_member("p_c_", self.p_c_),
-            Gem::Common::make_member("state_initialized_", self.state_initialized_),
-            Gem::Common::make_member("mu_eff_", self.mu_eff_),
-            Gem::Common::make_member("c_sigma_", self.c_sigma_),
-            Gem::Common::make_member("d_sigma_", self.d_sigma_),
-            Gem::Common::make_member("c_c_", self.c_c_),
-            Gem::Common::make_member("c_1_", self.c_1_),
-            Gem::Common::make_member("c_mu_", self.c_mu_),
-            Gem::Common::make_member("chi_n_", self.chi_n_),
-            Gem::Common::make_member("weights_", self.weights_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("lambda_", self.lambda_),
+            Gem::Common::makeMember("mu_", self.mu_),
+            Gem::Common::makeMember("n_", self.n_),
+            Gem::Common::makeMember("sigma_", self.sigma_),
+            Gem::Common::makeMember("m_", self.m_),
+            Gem::Common::makeMember("C_", self.c_diag_),
+            Gem::Common::makeMember("p_sigma_", self.p_sigma_),
+            Gem::Common::makeMember("p_c_", self.p_c_),
+            Gem::Common::makeMember("state_initialized_", self.state_initialized_),
+            Gem::Common::makeMember("mu_eff_", self.mu_eff_),
+            Gem::Common::makeMember("c_sigma_", self.c_sigma_),
+            Gem::Common::makeMember("d_sigma_", self.d_sigma_),
+            Gem::Common::makeMember("c_c_", self.c_c_),
+            Gem::Common::makeMember("c_1_", self.c_1_),
+            Gem::Common::makeMember("c_mu_", self.c_mu_),
+            Gem::Common::makeMember("chi_n_", self.chi_n_),
+            Gem::Common::makeMember("weights_", self.weights_)
         );
     }
 

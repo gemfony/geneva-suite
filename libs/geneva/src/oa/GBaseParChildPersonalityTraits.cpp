@@ -118,7 +118,7 @@ std::size_t GBaseParChildPersonalityTraits::parentId() const {
     if(parent_id_) {
         return *parent_id_;
     }
-    throw Gem::Common::GException(Gem::Common::g_error_streamer() << "parent_id_ is unset" << '\n');
+    throw Gem::Common::GException(Gem::Common::GErrorStreamer() << "parent_id_ is unset" << '\n');
 }
 
 /* ----------------------------------------------------------------------------------

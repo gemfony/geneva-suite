@@ -36,7 +36,7 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ArchivableWithoutDefaultConstructor
 	EXPECT "static assertion failed[^\n]*a class registered for archives needs a default constructor")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-BaseObjectOfNonBase SOURCE BaseObjectOfNonBase.cpp
 	LIBRARIES ${WEFT_LIBNAME}
-	EXPECT "base_object<base_type>\\(d\\): base_type must be a base of decltype\\(d\\)")
+	EXPECT "baseObject<base_type>\\(d\\): base_type must be a base of decltype\\(d\\)")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PointerOutsideHierarchy SOURCE PointerOutsideHierarchy.cpp
 	LIBRARIES ${WEFT_LIBNAME}
 	EXPECT "GOArchiveT: type is neither a supported primitive/container/pointer")

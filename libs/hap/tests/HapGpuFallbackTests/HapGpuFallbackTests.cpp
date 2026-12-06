@@ -89,7 +89,7 @@ bool drawUntil(pred_type done, std::chrono::seconds limit = std::chrono::seconds
  * Checks that the factory still delivers random words: a fresh container holds varying values.
  */
 void requireRandomWords() {
-    std::unique_ptr<random_container> p;
+    std::unique_ptr<GRandomContainer> p;
     REQUIRE(drawUntil([&p]() {
         return static_cast<bool>(p = randomFactory()->getNewRandomContainer());
     }));
@@ -97,7 +97,7 @@ void requireRandomWords() {
     while(not p->empty()) {
         values.insert(p->next());
     }
-    REQUIRE(values.size() > random_container::size() / 2);
+    REQUIRE(values.size() > GRandomContainer::size() / 2);
 }
 
 /**

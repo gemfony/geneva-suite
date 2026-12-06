@@ -36,8 +36,8 @@
  * the producer/refill path (random_container fill), where throughput — not
  * per-call latency — matters.
  *
- *   - AVX2 (x86_64): 4 parallel streams in __m256i   -> xoshiro256pp_simd
- *   - NEON (AArch64): 2 parallel streams in uint64x2_t-> xoshiro256pp_simd
+ *   - AVX2 (x86_64): 4 parallel streams in __m256i   -> GXoshiro256ppSimd
+ *   - NEON (AArch64): 2 parallel streams in uint64x2_t-> GXoshiro256ppSimd
  *
  * Which (if any) variant is compiled is decided at BUILD time by the CMake
  * probes HAP_HAS_AVX2 / HAP_HAS_NEON (-> HAP_AVX2_BACKEND / HAP_NEON_BACKEND
@@ -80,21 +80,20 @@ namespace Gem::Hap {
  * Drop-in for the scalar engine (result_type, min/max, operator(), seedable,
  * default-constructible) plus a bulk generate() that the refill path uses.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class xoshiro256pp_simd {
+class GXoshiro256ppSimd {
 public:
     static constexpr int LANES = 4;
     using result_type = std::uint64_t;
 
     /** @brief Default construction uses a fixed non-zero seed (default_seed). */
-    xoshiro256pp_simd() noexcept {
+    GXoshiro256ppSimd() noexcept {
         seed(default_seed);
     }
     /**
      * @brief Construction from a single 64-bit seed (expanded via splitmix64).
      * @param s The 64-bit seed value used to initialise all LANES streams
      */
-    explicit xoshiro256pp_simd(result_type s) noexcept {
+    explicit GXoshiro256ppSimd(result_type s) noexcept {
         seed(s);
     }
 
@@ -227,21 +226,20 @@ private:
 /**
  * NEON variant: 2 independent xoshiro256++ streams in uint64x2_t lanes.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class xoshiro256pp_simd {
+class GXoshiro256ppSimd {
 public:
     static constexpr int LANES = 2;
     using result_type = std::uint64_t;
 
     /** @brief Default construction uses a fixed non-zero seed (default_seed). */
-    xoshiro256pp_simd() noexcept {
+    GXoshiro256ppSimd() noexcept {
         seed(default_seed);
     }
     /**
      * @brief Construction from a single 64-bit seed (expanded via splitmix64).
      * @param s The 64-bit seed value used to initialise all LANES streams
      */
-    explicit xoshiro256pp_simd(result_type s) noexcept {
+    explicit GXoshiro256ppSimd(result_type s) noexcept {
         seed(s);
     }
 

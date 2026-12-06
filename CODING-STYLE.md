@@ -230,7 +230,7 @@ An empty body — common for an intentionally empty constructor — is marked as
 the emptiness reads as deliberate:
 
 ```cpp
-explicit g_error_streamer(std::source_location const &loc = std::source_location::current())
+explicit GErrorStreamer(std::source_location const &loc = std::source_location::current())
     : where_and_when_(Gem::Common::timeAndPlace(loc)) { /* nothing */ }
 ```
 
@@ -314,7 +314,7 @@ private:
 (rare: §6) is `snake_case`, with a `g_` or `t_` prefix allowed but not required (`t_worker_pool`); a private
 static data member is named as a private member (`update_in_place_`). Two kinds of `const` object are
 variables too: an object kept only for what its constructor does at start-up (`g_ea_registrant`), and an
-object changed behind a `const` pointer (`static GPolymorphicRegistry *const inst`, never destroyed on
+object changed behind a `const` pointer (`static GPolymorphicRegistryT *const inst`, never destroyed on
 purpose). clang-tidy cannot tell the second kind from a constant, so its declaration carries a
 `NOLINT(readability-identifier-naming)` that says so.
 
@@ -327,7 +327,7 @@ members a class supplies to a Geneva concept (`class_name`, `genome_only`, `oa_m
 `oa_algorithm_name`), the traits of an archive (`is_saving`, `is_loading`), and the `is_...` traits,
 `..._v` variable templates, the free functions `to_string` and `from_string` and the `default_seed` of a
 random engine. A class that merely resembles a standard or third-party class is named by the rules
-(`GNormalDistributionT`, not `g_normal_distribution`); the names of a library the collection no longer
+(`GNormalDistributionT`, not `GNormalDistributionT`); the names of a library the collection no longer
 uses are no contract (weft: `Nvp`, `makeNvp`, `GAccess`); an old project or company name goes
 (`CommonInterface`). A free function found by a name fixed outside C++ name lookup -- the C-ABI entry point
 of a module, an archive hook or an enumeration's name table found by ADL -- carries the prefix

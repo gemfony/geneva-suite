@@ -527,7 +527,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
         );
         bests.push_back(bestFitnessOf(result.result.value(), result.directory)); // checked above
     }
-    return {std::get<0>(Gem::Common::GStandardDeviation(bests))};
+    return {std::get<0>(Gem::Common::standardDeviation(bests))};
 }
 
 /******************************************************************************/

@@ -34,7 +34,7 @@
 #include "courtier/gpu/GGPUDeviceBackendIT.hpp"
 
 #ifdef GPUGEN_HAVE_CUDA
-#include "courtier/gpu/GCUDABackend.hpp"
+#include "courtier/gpu/GCUDABackendT.hpp"
 #endif
 
 namespace Gem::Courtier::GPU {
@@ -86,13 +86,13 @@ std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> makeBackend(BackendKind kind) 
     switch(kind) {
     case BackendKind::CUDA:
 #ifdef GPUGEN_HAVE_CUDA
-        return std::make_unique<GCUDABackend<scalar_type>>();
+        return std::make_unique<GCUDABackendT<scalar_type>>();
 #else
         break;
 #endif
     }
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
+        Gem::Common::GErrorStreamer()
         << "Gem::Courtier::GPU::makeBackend(): backend '" << Gem::Common::enumName(kind)
         << "' was not compiled into this build (its toolkit was not found at configure time)."
         << '\n'

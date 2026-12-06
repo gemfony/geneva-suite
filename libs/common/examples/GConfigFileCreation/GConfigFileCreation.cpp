@@ -55,9 +55,9 @@ using namespace Gem::Common;
 const int SOME_GLOBAL_INT_DEFAULT = 1;
 
 // The same can be done with a function object
-class TwoVariableFunctionObject {
+class GTwoVariableFunctionObject {
 public:
-    TwoVariableFunctionObject() = default;
+    GTwoVariableFunctionObject() = default;
     void operator()(int i, double d) {
         i_ = i;
         d_ = d;
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
     // only make sense when set together. Example: Lower and upper boundaries
     // of a random number generator.
 
-    TwoVariableFunctionObject const tvfo;
+    GTwoVariableFunctionObject const tvfo;
 
     const int i3_default = 3;
     const double d3_default = 3.;
@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
             std::tuple<int, double>{i3_default, d3_default},
             tvfo
         ) << "A comment concerning the first option"
-          << nextComment() // commentLevel(1) would be another option
+          << GNextComment() // GCommentLevel(1) would be another option
           << "A comment concerning the second option\nwith a second line";
     }
     else {

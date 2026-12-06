@@ -602,7 +602,7 @@ protected:
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("demo_function_", self.demo_function_));
+        return std::make_tuple(Gem::Common::makeMember("demo_function_", self.demo_function_));
     }
 
     /**
@@ -664,7 +664,7 @@ class GDoubleSumConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("c_", self.c_));
+        return std::make_tuple(Gem::Common::makeMember("c_", self.c_));
     }
     ///////////////////////////////////////////////////////////////////////
 //! [constraints:declaration#1]
@@ -731,8 +731,8 @@ class GDoubleSumGapConstraint // NOLINT(cppcoreguidelines-special-member-functio
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("c_", self.c_),
-            Gem::Common::make_member("gap_", self.gap_)
+            Gem::Common::makeMember("c_", self.c_),
+            Gem::Common::makeMember("gap_", self.gap_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -791,7 +791,7 @@ class GSphereConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("diameter_", self.diameter_));
+        return std::make_tuple(Gem::Common::makeMember("diameter_", self.diameter_));
     }
     ///////////////////////////////////////////////////////////////////////
 public:

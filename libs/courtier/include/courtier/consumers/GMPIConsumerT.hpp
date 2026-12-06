@@ -139,11 +139,11 @@ public:
                 std::make_shared<Consumers::GMPICalls>(requireSubmitter_(environment)),
                 Consumers::GMPIPeerOptions{
                     .name = CONSUMER_NAME,
-                    .poll = {.keepAlive = config.pingInterval.value}
+                    .poll = {.keep_alive = config.ping_interval.value}
                 }
             ),
-            config.nHandlerThreads,
-            config.serializationMode
+            config.n_handler_threads,
+            config.serialization_mode
         ) {
         // Built completely: the destructor runs and tells the clients
         environment->noteConsumer();
@@ -173,12 +173,12 @@ private:
     requireSubmitter_(std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> environment) {
         if(not environment) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
+                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
             );
         }
         if(environment->role() != Gem::Courtier::ProcessRole::SUBMITTER) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The MPI consumer is built on the submitter only; this process has the role "
                 << Gem::Common::enumName(environment->role())
                 << ". A client builds a GMPIConsumerWorkerNodeT instead." << '\n'

@@ -80,8 +80,8 @@ TEST_CASE("GByteOrder: a table of values against their bytes", "[weft][byteorder
 TEST_CASE("GByteOrder: a read takes the first bytes and refuses too few", "[weft][byteorder]") {
     using namespace std::string_view_literals;
     CHECK(readLittleEndian<std::uint16_t>("\x34\x12\x99"sv) == 0x1234);
-    CHECK_THROWS_AS(readLittleEndian<std::uint32_t>("\x01\x02\x03"sv), Gem::Weft::weft_exception);
-    CHECK_THROWS_AS(readLittleEndian<double>(std::string_view{}), Gem::Weft::weft_exception);
+    CHECK_THROWS_AS(readLittleEndian<std::uint32_t>("\x01\x02\x03"sv), Gem::Weft::GWeftException);
+    CHECK_THROWS_AS(readLittleEndian<double>(std::string_view{}), Gem::Weft::GWeftException);
 }
 
 /******************************************************************************/

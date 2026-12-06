@@ -45,7 +45,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -92,8 +92,7 @@ GDataLog::SeriesId GDataLog::declareSeries(GPlotSpec spec) {
 GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
     if(primary >= series_.size() || series_[primary].primary.has_value()) {
         throw GException(
-            g_error_streamer() << "primary id " << primary << " is not a valid primary series"
-                               << '\n'
+            GErrorStreamer() << "primary id " << primary << " is not a valid primary series" << '\n'
         );
     }
     series_.push_back(Series{.spec = std::move(spec), .rows = {}, .primary = primary});
@@ -109,7 +108,7 @@ GDataLog::SeriesId GDataLog::overlaySeries(SeriesId primary, GPlotSpec spec) {
  */
 void GDataLog::append(SeriesId id, std::span<const double> row) {
     if(id >= series_.size()) {
-        throw GException(g_error_streamer() << "series id " << id << " is out of range" << '\n');
+        throw GException(GErrorStreamer() << "series id " << id << " is out of range" << '\n');
     }
     series_[id].rows.emplace_back(row.begin(), row.end());
 }
@@ -166,7 +165,7 @@ void GDataLog::setCanvasDimensions(std::uint32_t x_dim, std::uint32_t y_dim) {
  */
 void GDataLog::sortByFirstColumn(SeriesId id) {
     if(id >= series_.size()) {
-        throw GException(g_error_streamer() << "series id " << id << " is out of range" << '\n');
+        throw GException(GErrorStreamer() << "series id " << id << " is out of range" << '\n');
     }
     series_[id].sort_first_column = true;
 }

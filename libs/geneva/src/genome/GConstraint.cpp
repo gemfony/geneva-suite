@@ -113,7 +113,7 @@ double combineConstraints(
             break;
         default:
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "Got invalid combiner policy: " << policy << '\n'
+                Gem::Common::GErrorStreamer() << "Got invalid combiner policy: " << policy << '\n'
             );
         }
     }

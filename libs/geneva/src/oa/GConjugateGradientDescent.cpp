@@ -259,7 +259,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             " is unprocessed or has errors"
         );
 
-        const double parent_fitness = minOnly_transformed_fitness((*population().at(i)));
+        const double parent_fitness = minOnlyTransformedFitness((*population().at(i)));
 
         // The conjugate-gradient memory for this starting point lives on its central individual's slot
         // scratch (position i); ensureGradientScratch_() installs any blocks a freshly spliced-in slot
@@ -423,9 +423,9 @@ std::vector<double> GConjugateGradientDescent::computeProxyGradient_(
         }
         const std::size_t fwd =
             settings_.n_starting_points + (starting_point * children_per_sp) + (j * n_probes);
-        const double f_fwd = minOnly_transformed_fitness((*population().at(fwd)));
+        const double f_fwd = minOnlyTransformedFitness((*population().at(fwd)));
         if(settings_.central_differences) {
-            const double f_bwd = minOnly_transformed_fitness((*population().at(fwd + 1)));
+            const double f_bwd = minOnlyTransformedFitness((*population().at(fwd + 1)));
             gradient[j] = (f_fwd - f_bwd) / (2. * h);
         }
         else {
@@ -688,7 +688,7 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
     std::vector<double> values;
     values.reserve(probes.size());
     for(auto const &probe : probes) {
-        values.push_back(minOnly_transformed_fitness(*probe));
+        values.push_back(minOnlyTransformedFitness(*probe));
     }
     return values;
 }
@@ -886,9 +886,9 @@ void GConjugateGradientDescent::finalize() {
        not this->empty()) {
         // Pick the best starting point (the lowest min-only fitness).
         std::size_t best = 0;
-        double best_fitness = minOnly_transformed_fitness((*population().at(0)));
+        double best_fitness = minOnlyTransformedFitness((*population().at(0)));
         for(std::size_t i = 1; i < settings_.n_starting_points && i < this->size(); ++i) {
-            const double f = minOnly_transformed_fitness((*population().at(i)));
+            const double f = minOnlyTransformedFitness((*population().at(i)));
             if(f < best_fitness) {
                 best_fitness = f;
                 best = i;

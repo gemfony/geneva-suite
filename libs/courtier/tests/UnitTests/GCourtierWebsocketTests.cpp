@@ -80,9 +80,9 @@ void runOverSockets(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
-        .clientPrefetchDepth = prefetch_depth,
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = prefetch_depth,
     };
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
@@ -244,16 +244,16 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     const Courtier::GWebsocketConsumerConfig defaults;
-    CHECK(defaults.clientParallelEvaluations == 1);
+    CHECK(defaults.client_parallel_evaluations == 1);
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
-        .clientPrefetchDepth = 3,
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = 3,
     };
     CHECK(mostAtOnce(config) == 1);
 
-    config.clientParallelEvaluations = 2;
+    config.client_parallel_evaluations = 2;
     CHECK(mostAtOnce(config) == 2);
 }
 
@@ -269,8 +269,8 @@ TEST_CASE(
     constexpr std::size_t ITEMS = 8;
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
+        .serialization_mode = BIN,
+        .n_threads = 2,
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
@@ -365,8 +365,8 @@ TEST_CASE(
         Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
-            .clientReconnectLimit = {std::chrono::seconds(2)}
+            .serialization_mode = BIN,
+            .client_reconnect_limit = {std::chrono::seconds(2)}
         }
     );
     std::atomic<bool> returned{false};
@@ -406,8 +406,8 @@ TEST_CASE(
     using boost::asio::ip::tcp;
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2
+        .serialization_mode = BIN,
+        .n_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
@@ -458,9 +458,9 @@ TEST_CASE(
     for(const std::size_t prefetch_depth : {std::size_t{1}, std::size_t{3}}) {
         Courtier::GWebsocketConsumerConfig config{
             .ip = "127.0.0.1",
-            .serializationMode = BIN,
-            .nThreads = 2,
-            .clientPrefetchDepth = prefetch_depth,
+            .serialization_mode = BIN,
+            .n_threads = 2,
+            .client_prefetch_depth = prefetch_depth,
         };
         auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
         consumer->startServer();
@@ -577,7 +577,7 @@ TEST_CASE(
         Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = acceptor.local_endpoint().port(),
-            .serializationMode = BIN
+            .serialization_mode = BIN
         }
     );
     std::atomic<bool> returned{false};
@@ -603,8 +603,8 @@ TEST_CASE(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2
+        .serialization_mode = BIN,
+        .n_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();

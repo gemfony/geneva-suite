@@ -339,7 +339,7 @@ Genome::GGenomeData GFunctionIndividual::buildGenome(const Config &c) {
 
     default: {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Found invalid parameter_type: " << c.p_t << '\n'
+            Gem::Common::GErrorStreamer() << "Found invalid parameter_type: " << c.p_t << '\n'
         );
     }
     }
@@ -367,7 +367,7 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
     if(ind.getParameterSize() < 2 && (c.demo_function == SolverFunction::ROSENBROCK ||
                                       c.demo_function == SolverFunction::ACKLEY)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "function " << Gem::Common::enumName(c.demo_function)
             << " requires at least 2 dimensions, but the genome has only " << ind.getParameterSize()
             << '\n'

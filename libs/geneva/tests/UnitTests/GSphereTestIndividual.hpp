@@ -56,13 +56,13 @@ namespace Gem::Geneva::Tests {
  * (optimum: the origin, f = 0).
  */
 template <std::size_t N_DIM>
-class FlatSphere : public Genome::GGenomeT<FlatSphere<N_DIM>> {
+class GFlatSphereT : public Genome::GGenomeT<GFlatSphereT<N_DIM>> {
 public:
     using genome_only = void; ///< A flat leaf: no members of its own beyond the genome
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"FlatSphere", N_DIM>();
 
-    FlatSphere() {
+    GFlatSphereT() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());

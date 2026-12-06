@@ -153,7 +153,7 @@ public:
 	  */
     template <typename target_type = oa_type>
     std::unique_ptr<target_type> get() {
-        return Gem::Common::g_ptr_conversion<oa_type, target_type>(
+        return Gem::Common::ptrConversion<oa_type, target_type>(
             Gem::Common::GFactoryT<oa_type>::get()
         );
     }
@@ -170,7 +170,7 @@ public:
         }
         else {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Tried to register empty pluggable optimization monitor" << '\n'
             );
         }
@@ -363,7 +363,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_member("pluggable_om_", self.pluggable_om_)
+            Gem::Common::makeCloneableMember("pluggable_om_", self.pluggable_om_)
         );
     }
 
@@ -373,7 +373,7 @@ private:
      * @param cp The factory to copy from
      */
     void copyMembers_(const GOAFactoryT<oa_type> &cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/

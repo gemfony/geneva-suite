@@ -29,7 +29,7 @@
 
 // Integration test: a class's *generated* serialize (from GReflectiveInterfaceT
 // + localMembers_) round-trips through both GArchive codecs. This validates the policy
-// functions (archive_named / archive_named_base) and the mixin's archive-generic
+// functions (archiveNamed / archiveNamedBase) and the mixin's archive-generic
 // parent-slice serialization, over a real two-level hierarchy (so the "gemfonyParent"
 // parent slice is exercised).
 
@@ -50,20 +50,20 @@ using namespace Gem::Common;
 namespace {
 
 // Hierarchy root (its own gemfony_common_root_t): parent is GCommonInterfaceT<PRoot>.
-class PRoot : public GReflectiveInterfaceT<PRoot, GCommonInterfaceT<PRoot>> {
+class GPRoot : public GReflectiveInterfaceT<GPRoot, GCommonInterfaceT<GPRoot>> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("root_i_", self.root_i),
-            make_member("root_s_", self.root_s)
+            makeMember("root_i_", self.root_i),
+            makeMember("root_s_", self.root_s)
         );
     }
 
 public:
     static constexpr std::string_view class_name = "PRoot";
-    PRoot() = default;
+    GPRoot() = default;
 
     int root_i = 0;
     std::string root_s;
@@ -73,25 +73,25 @@ protected:
 
 // Derived: parent is PRoot (another mixin class) -> exercises the gemfonyParent
 // parent-slice path. Also carries a container member and a load-only member.
-class PDerived : public GReflectiveInterfaceT<PDerived, PRoot> {
+class GPDerived : public GReflectiveInterfaceT<GPDerived, GPRoot> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("d_d_", self.d_d),
-            make_member("d_v_", self.d_v),
-            make_load_only_member("d_loadonly_", self.d_loadonly)
+            makeMember("d_d_", self.d_d),
+            makeMember("d_v_", self.d_v),
+            makeLoadOnlyMember("d_loadonly_", self.d_loadonly)
         );
     }
 
 public:
     static constexpr std::string_view class_name = "PDerived";
-    PDerived() = default;
+    GPDerived() = default;
 
     double d_d = 0.0;
     std::vector<int> d_v;
-    int d_loadonly = 0; ///< loaded/compared but NOT serialized (make_load_only_member)
+    int d_loadonly = 0; ///< loaded/compared but NOT serialized (makeLoadOnlyMember)
 
 protected:
 };
@@ -116,19 +116,19 @@ TEST_CASE(
     "GArchive integration: generated serialize round-trips a single-level mixin class",
     "[common][archive][integration]"
 ) {
-    PRoot a;
+    GPRoot a;
     a.root_i = 7;
     a.root_s = "root";
 
     SECTION("binary") {
         using namespace Gem::Weft;
-        PRoot b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
+        GPRoot b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
         CHECK(b.root_i == 7);
         CHECK(b.root_s == "root");
     }
     SECTION("json") {
         using namespace Gem::Weft;
-        PRoot b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
+        GPRoot b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
         CHECK(b.root_i == 7);
         CHECK(b.root_s == "root");
     }
@@ -138,7 +138,7 @@ TEST_CASE(
     "GArchive integration: generated serialize round-trips the parent slice of a two-level class",
     "[common][archive][integration]"
 ) {
-    PDerived a;
+    GPDerived a;
     a.root_i = 5; // inherited from PRoot -> travels via the gemfonyParent slice
     a.root_s = "inherited";
     a.d_d = 2.5;
@@ -147,7 +147,7 @@ TEST_CASE(
 
     SECTION("binary") {
         using namespace Gem::Weft;
-        PDerived b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
+        GPDerived b = gem_roundtrip<GBinaryOArchive, GBinaryIArchive>(a);
         CHECK(b.root_i == 5); // parent slice survived
         CHECK(b.root_s == "inherited");
         CHECK(b.d_d == 2.5);
@@ -156,7 +156,7 @@ TEST_CASE(
     }
     SECTION("json") {
         using namespace Gem::Weft;
-        PDerived b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
+        GPDerived b = gem_roundtrip<GJsonOArchive, GJsonIArchive>(a);
         CHECK(b.root_i == 5);
         CHECK(b.root_s == "inherited");
         CHECK(b.d_d == 2.5);
@@ -170,7 +170,7 @@ TEST_CASE(
     "[common][archive][integration]"
 ) {
     using namespace Gem::Weft;
-    PDerived a;
+    GPDerived a;
     a.root_i = 5;
     a.d_d = 2.5;
 

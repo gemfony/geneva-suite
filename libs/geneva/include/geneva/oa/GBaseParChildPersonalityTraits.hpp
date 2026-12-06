@@ -73,8 +73,8 @@ class GBaseParChildPersonalityTraits // NOLINT(cppcoreguidelines-special-member-
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("is_parent_", self.is_parent_),
-            Gem::Common::make_member("parent_id_", self.parent_id_)
+            Gem::Common::makeMember("is_parent_", self.is_parent_),
+            Gem::Common::makeMember("parent_id_", self.parent_id_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

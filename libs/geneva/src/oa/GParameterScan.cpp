@@ -157,24 +157,24 @@ std::vector<double> fillWithData<double>(std::size_t n_steps, double lower, doub
 
 /******************************************************************************/
 /**
- * @brief A simple output operator for parSet objects, mostly meant for debugging.
+ * @brief A simple output operator for ParSet objects, mostly meant for debugging.
  *
  * @param os The output stream to write the human-readable representation to
- * @param p_s The parSet object whose boolean, integer, float and double parameters are printed
+ * @param p_s The ParSet object whose boolean, integer, float and double parameters are printed
  * @return A reference to the output stream os, to allow chaining
  */
-std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
+std::ostream &operator<<(std::ostream &os, const ParSet &p_s) {
     os << "###########################################################" << '\n'
        << "# New parSet object:" << '\n';
 
     // Each entry is printed as "position:value".
 
     // Boolean data
-    if(not p_s.bParVec.empty()) {
+    if(not p_s.b_par_vec.empty()) {
         os << "# Boolean data" << '\n';
-        for(auto cit = p_s.bParVec.begin(); cit != p_s.bParVec.end(); ++cit) {
+        for(auto cit = p_s.b_par_vec.begin(); cit != p_s.b_par_vec.end(); ++cit) {
             os << cit->pos << ":" << (cit->value ? "true" : "false");
-            if(cit + 1 != p_s.bParVec.end()) {
+            if(cit + 1 != p_s.b_par_vec.end()) {
                 os << ", ";
             }
         }
@@ -182,11 +182,11 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
     }
 
     // std::int32_t data
-    if(not p_s.iParVec.empty()) {
+    if(not p_s.i_par_vec.empty()) {
         os << "# std::int32_t data" << '\n';
-        for(auto cit = p_s.iParVec.begin(); cit != p_s.iParVec.end(); ++cit) {
+        for(auto cit = p_s.i_par_vec.begin(); cit != p_s.i_par_vec.end(); ++cit) {
             os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.iParVec.end()) {
+            if(cit + 1 != p_s.i_par_vec.end()) {
                 os << ", ";
             }
         }
@@ -194,11 +194,11 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
     }
 
     // float data
-    if(not p_s.fParVec.empty()) {
+    if(not p_s.f_par_vec.empty()) {
         os << "# float data" << '\n';
-        for(auto cit = p_s.fParVec.begin(); cit != p_s.fParVec.end(); ++cit) {
+        for(auto cit = p_s.f_par_vec.begin(); cit != p_s.f_par_vec.end(); ++cit) {
             os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.fParVec.end()) {
+            if(cit + 1 != p_s.f_par_vec.end()) {
                 os << ", ";
             }
         }
@@ -206,11 +206,11 @@ std::ostream &operator<<(std::ostream &os, const parSet &p_s) {
     }
 
     // double data
-    if(not p_s.dParVec.empty()) {
+    if(not p_s.d_par_vec.empty()) {
         os << "# double data" << '\n';
-        for(auto cit = p_s.dParVec.begin(); cit != p_s.dParVec.end(); ++cit) {
+        for(auto cit = p_s.d_par_vec.begin(); cit != p_s.d_par_vec.end(); ++cit) {
             os << cit->pos << ":" << cit->value;
-            if(cit + 1 != p_s.dParVec.end()) {
+            if(cit + 1 != p_s.d_par_vec.end()) {
                 os << ", ";
             }
         }
@@ -250,7 +250,7 @@ std::size_t GParameterScan::configuredPopulationSize_() const {
 GParameterScan::GParameterScan(const GParameterScan &cp)
   : GOptimizationAlgorithmT<GParameterScan>(cp) {
     // The members are copied through localMembers_(); the scan parameters are deep-cloned.
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -337,14 +337,14 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * may resize the population and set the default population size, if there
  * is no sufficient number of data sets to be evaluated left.
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent per-item scan-population procedure: for each individual, fill the four typed parameter channels (bool/int32/float/double) from the parSet, snap floating-point grid endpoints into the genome's half-open bounds, write back, then advance/terminate the scan loop; the channels and the loop-continuation logic are tightly coupled around the same work item
+// NOLINTNEXTLINE(readability-function-size) -- single coherent per-item scan-population procedure: for each individual, fill the four typed parameter channels (bool/int32/float/double) from the ParSet, snap floating-point grid endpoints into the genome's half-open bounds, write back, then advance/terminate the scan loop; the channels and the loop-continuation logic are tightly coupled around the same work item
 void GParameterScan::updateSelectedParameters() {
     std::size_t ind_pos = 0;
 
     while(true) {
         //------------------------------------------------------------------------
         // Retrieve a work item (all parameters are addressed positionally)
-        std::shared_ptr<parSet> const p_s = getParameterSet();
+        std::shared_ptr<ParSet> const p_s = getParameterSet();
 
         {
             // Fill the parameter set data into the current individual.
@@ -360,25 +360,25 @@ void GParameterScan::updateSelectedParameters() {
             auto f_data = values(std::type_identity<float>{});
             auto d_data = values(std::type_identity<double>{});
 
-            // Add the data items from the parSet object to the vectors
+            // Add the data items from the ParSet object to the vectors
 
             // 1) For boolean data
-            for(const auto &b_par : p_s->bParVec) {
+            for(const auto &b_par : p_s->b_par_vec) {
                 GParameterScan::addDataPoint<bool>(b_par, b_data);
             }
 
             // 2) For std::int32_t data
-            for(const auto &i_par : p_s->iParVec) {
+            for(const auto &i_par : p_s->i_par_vec) {
                 GParameterScan::addDataPoint<std::int32_t>(i_par, i_data);
             }
 
             // 3) For float values
-            for(const auto &f_par : p_s->fParVec) {
+            for(const auto &f_par : p_s->f_par_vec) {
                 GParameterScan::addDataPoint<float>(f_par, f_data);
             }
 
             // 4) For double values
-            for(const auto &d_par : p_s->dParVec) {
+            for(const auto &d_par : p_s->d_par_vec) {
                 GParameterScan::addDataPoint<double>(d_par, d_data);
             }
 
@@ -506,13 +506,13 @@ void GParameterScan::resetParameterObjects() {
 /******************************************************************************/
 /**
  * @brief Retrieves a parameter set by filling the current parameter combinations
- * into a parSet object.
+ * into a ParSet object.
  *
- * @return A shared pointer to a freshly filled parSet object holding the current parameter values
+ * @return A shared pointer to a freshly filled ParSet object holding the current parameter values
  */
-std::shared_ptr<parSet> GParameterScan::getParameterSet() {
-    // Create a new parSet object
-    auto result = std::make_shared<parSet>();
+std::shared_ptr<ParSet> GParameterScan::getParameterSet() {
+    // Create a new ParSet object
+    auto result = std::make_shared<ParSet>();
 
     const auto append = [this](const auto &scan_par_cnt, auto &target_vec) {
         using single_t = std::remove_reference_t<decltype(target_vec)>::value_type;
@@ -525,10 +525,10 @@ std::shared_ptr<parSet> GParameterScan::getParameterSet() {
             );
         }
     };
-    append(b_cnt_, result->bParVec);
-    append(int32_cnt_, result->iParVec);
-    append(f_cnt_, result->fParVec);
-    append(d_cnt_, result->dParVec);
+    append(b_cnt_, result->b_par_vec);
+    append(int32_cnt_, result->i_par_vec);
+    append(f_cnt_, result->f_par_vec);
+    append(d_cnt_, result->d_par_vec);
 
     return result;
 }
@@ -695,32 +695,32 @@ namespace {
  * @return One specification per scanned parameter, addressed by its position in the channel
  */
 template <typename T>
-std::vector<Genome::parPropSpec<T>> specsFromBounds(Genome::ChannelLayout<T> const &ch) {
-    std::vector<Genome::parPropSpec<T>> specs;
+std::vector<Genome::GParPropSpecT<T>> specsFromBounds(Genome::ChannelLayout<T> const &ch) {
+    std::vector<Genome::GParPropSpecT<T>> specs;
     for(std::size_t k = 0; k < ch.size(); ++k) {
         if(0 == ch.active[k]) {
             continue;
         }
-        Genome::parPropSpec<T> spec;
+        Genome::GParPropSpecT<T> spec;
         spec.index = k;
-        spec.nSteps = Genome::GPP_DEFAULT_N_STEPS;
+        spec.n_steps = Genome::GPP_DEFAULT_N_STEPS;
         if constexpr(std::is_same_v<T, bool>) {
-            spec.lowerBoundary = false;
-            spec.upperBoundary = true;
-            spec.nSteps = 2;
+            spec.lower_boundary = false;
+            spec.upper_boundary = true;
+            spec.n_steps = 2;
         }
         else {
             T const one_end = ch.fold[k] ? ch.lower[k] : ch.init_lower[k];
             T const other_end = ch.fold[k] ? ch.upper[k] : ch.init_upper[k];
-            spec.lowerBoundary = std::min(one_end, other_end);
-            spec.upperBoundary = std::max(one_end, other_end);
+            spec.lower_boundary = std::min(one_end, other_end);
+            spec.upper_boundary = std::max(one_end, other_end);
             if constexpr(std::is_integral_v<T>) {
-                auto const n_values = static_cast<std::int64_t>(spec.upperBoundary) -
-                                      static_cast<std::int64_t>(spec.lowerBoundary) + 1;
+                auto const n_values = static_cast<std::int64_t>(spec.upper_boundary) -
+                                      static_cast<std::int64_t>(spec.lower_boundary) + 1;
                 if(n_values < 2) {
                     continue;
                 }
-                spec.nSteps = static_cast<std::size_t>(n_values);
+                spec.n_steps = static_cast<std::size_t>(n_values);
             }
         }
         specs.push_back(spec);
@@ -754,7 +754,7 @@ std::vector<T> startValues(Genome::GGenome const &ind) {
 template <typename scan_par_type, typename T>
 void appendScanParameters(
     std::vector<std::shared_ptr<scan_par_type>> &cnt,
-    std::vector<Genome::parPropSpec<T>> const &specs,
+    std::vector<Genome::GParPropSpecT<T>> const &specs,
     GParameterScanSettings const &settings,
     std::vector<T> const &start,
     std::vector<std::uint8_t> const &reflected
@@ -777,13 +777,13 @@ void appendScanParameters(
         }
         else {
             double const range =
-                static_cast<double>(spec.upperBoundary) - static_cast<double>(spec.lowerBoundary);
+                static_cast<double>(spec.upper_boundary) - static_cast<double>(spec.lower_boundary);
             double const sigma = settings.scan_sigma * (settings.scan_sigma_absolute ? 1. : range);
             double const spread = std::is_integral_v<T> ? std::max(sigma, 0.5) : sigma;
             auto drawn = spec;
             if(not reflected.empty() && 0 == reflected.at(spec.index)) {
-                drawn.lowerBoundary = std::numeric_limits<T>::lowest();
-                drawn.upperBoundary = std::numeric_limits<T>::max();
+                drawn.lower_boundary = std::numeric_limits<T>::lowest();
+                drawn.upper_boundary = std::numeric_limits<T>::max();
             }
             cnt.push_back(
                 std::make_shared<scan_par_type>(drawn, ScanMode::AROUND_START, centre, spread)
@@ -798,7 +798,7 @@ void appendScanParameters(
  * @return Its specifications of type T
  */
 template <typename T>
-std::vector<Genome::parPropSpec<T>> specsOf(Genome::GParameterPropertyParser const &ppp) {
+std::vector<Genome::GParPropSpecT<T>> specsOf(Genome::GParameterPropertyParser const &ppp) {
     auto const [begin, end] = ppp.iterators<T>();
     return {begin, end};
 }
@@ -813,7 +813,7 @@ std::vector<Genome::parPropSpec<T>> specsOf(Genome::GParameterPropertyParser con
  */
 template <typename T>
 void checkSpecsFit(
-    std::vector<Genome::parPropSpec<T>> const &specs,
+    std::vector<Genome::GParPropSpecT<T>> const &specs,
     Genome::ChannelLayout<T> const &ch
 ) {
     for(auto const &spec : specs) {
@@ -826,7 +826,7 @@ void checkSpecsFit(
         );
         if constexpr(not std::is_same_v<T, bool>) {
             std::size_t const k = spec.index;
-            auto const [low, high] = std::minmax(spec.lowerBoundary, spec.upperBoundary);
+            auto const [low, high] = std::minmax(spec.lower_boundary, spec.upper_boundary);
             Gem::Common::checkThat(
                 0 == ch.fold[k] || (low >= ch.lower[k] && high <= ch.upper[k]),
                 "The parameter scan's range [",
@@ -857,7 +857,7 @@ void checkSpecsFit(
 template <typename scan_par_type, typename T>
 void appendCheckedScanParameters(
     std::vector<std::shared_ptr<scan_par_type>> &cnt,
-    std::vector<Genome::parPropSpec<T>> const &specs,
+    std::vector<Genome::GParPropSpecT<T>> const &specs,
     Genome::ChannelLayout<T> const &ch,
     GParameterScanSettings const &settings,
     std::vector<T> const &start
@@ -945,7 +945,7 @@ void GParameterScan::buildScanParametersFromBounds_() {
         std::size_t first_n_steps = DEFAULT_PAR_SCAN_POINTS;
         const auto set_draws = [&first_n_steps](auto &specs) {
             for(auto &spec : specs) {
-                spec.nSteps = std::exchange(first_n_steps, 1);
+                spec.n_steps = std::exchange(first_n_steps, 1);
             }
         };
         set_draws(d_specs);

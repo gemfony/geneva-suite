@@ -27,27 +27,25 @@
  *
  ********************************************************************************/
 
-#include "geneva/GenevaInitializer.hpp"
-#include "hap/GRandomFactory.hpp"
+#pragma once
 
-#include <tuple>
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
 
-namespace Gem::Geneva {
+namespace Gem::Courtier {
 
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief The default constructor. Touching the factory is all that is needed: its producer threads
- * start at the first draw. The order of start and end: the class comment.
+ * Status information returned by the submission entry point (workOn) and its
+ * helper functions: whether a complete set of current items was obtained and
+ * whether any of them carried processing errors.
  */
-GenevaInitializer::GenevaInitializer() {
-    // Deliberately discard the handle: constructing the singleton is the point
-    std::ignore = Gem::Hap::randomFactory();
-}
+struct SubmissionStatus {
+    bool is_complete = false; ///< Indicates whether a complete set of current items was obtained
+    bool has_errors =
+        false; ///< Indicates whether there were errors during processing of current items
+};
 
 /******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
 
-} /* namespace Gem::Geneva */
+} /* namespace Gem::Courtier */

@@ -40,7 +40,7 @@
 
 // Geneva header files go here
 #include "common/GCommonHelperFunctionsT.hpp" // parseWhole(), to_string()
-#include "weft/GArchive.hpp"                  // Gem::Weft::make_nvp
+#include "weft/GArchive.hpp"                  // Gem::Weft::makeNvp
 
 namespace Gem::Common {
 
@@ -92,7 +92,7 @@ public:
      */
     template <typename archive_type>
     friend void gem_archive_serialize(archive_type &ar, GNumberOrAuto &value) {
-        ar &Gem::Weft::make_nvp("number", value.number_);
+        ar &Gem::Weft::makeNvp("number", value.number_);
     }
 
 private:
@@ -100,8 +100,7 @@ private:
 };
 
 /** @brief The automatic value, written in place of a number ("auto" in a file) */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline constexpr GNumberOrAuto automatic{};
+inline constexpr GNumberOrAuto AUTOMATIC{};
 
 /******************************************************************************/
 /**
@@ -130,7 +129,7 @@ inline std::istream &operator>>(std::istream &stream, GNumberOrAuto &value) {
         return stream;
     }
     if(text == GNumberOrAuto::AUTO_TEXT) {
-        value = automatic;
+        value = AUTOMATIC;
     }
     else if(const auto number = Gem::Common::parseWhole<double>(text)) {
         value = *number;

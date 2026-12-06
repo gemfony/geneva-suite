@@ -60,9 +60,9 @@
 
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
@@ -177,7 +177,7 @@ RunResult runOnce(Problem const &p, Trim const &t, std::size_t archive_size) {
         std::vector<double> f;
         f.reserve(ind->numberOfResults());
         for(std::size_t c = 0; c < ind->numberOfResults(); ++c) {
-            f.push_back(minOnly_transformed_fitness(*ind, c));
+            f.push_back(minOnlyTransformedFitness(*ind, c));
         }
         points.push_back(std::move(f));
     }
@@ -273,10 +273,10 @@ int main(int argc, char *const *argv) {
     auto const dtlz_iterations = static_cast<std::uint32_t>(argOr(argc, argv, 3, 500));
     std::size_t const archive_size = argOr(argc, argv, 4, 20);
 
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
     // One consumer per process; the evaluations are cheap, so one thread serves them
     Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         consumerModules()
     );
 

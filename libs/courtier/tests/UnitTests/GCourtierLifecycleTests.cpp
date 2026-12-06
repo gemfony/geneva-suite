@@ -71,7 +71,7 @@ constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 /** @brief Builds a started server on a port the system chooses. */
 std::shared_ptr<WebsocketConsumer> startedServer() {
     auto consumer = std::make_shared<WebsocketConsumer>(
-        Gem::Courtier::GWebsocketConsumerConfig{.serializationMode = BIN, .nThreads = 2}
+        Gem::Courtier::GWebsocketConsumerConfig{.serialization_mode = BIN, .n_threads = 2}
     );
     consumer->startServer();
     return consumer;
@@ -83,7 +83,7 @@ std::shared_ptr<GBaseClientT<GFaultyContainer>> matchingClient(unsigned short po
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
+            .serialization_mode = BIN,
         }
     );
 }
@@ -124,9 +124,9 @@ TEST_CASE(
 ) {
     WebsocketConsumer local(
         Gem::Courtier::GWebsocketConsumerConfig{
-            .listenAddress = "127.0.0.1",
-            .serializationMode = BIN,
-            .nThreads = 2
+            .listen_address = "127.0.0.1",
+            .serialization_mode = BIN,
+            .n_threads = 2
         }
     );
     local.startServer();
@@ -135,9 +135,9 @@ TEST_CASE(
 
     WebsocketConsumer named(
         Gem::Courtier::GWebsocketConsumerConfig{
-            .listenAddress = "localhost",
-            .serializationMode = BIN,
-            .nThreads = 2
+            .listen_address = "localhost",
+            .serialization_mode = BIN,
+            .n_threads = 2
         }
     );
     std::string message;

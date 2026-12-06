@@ -185,7 +185,7 @@ void GToken::registerErrorMessage(std::string const &m) {
  *
  * @param g The expectation-violation exception whose description should be stored
  */
-void GToken::registerErrorMessage(g_expectation_violation const &g) {
+void GToken::registerErrorMessage(GExpectationViolation const &g) {
     error_messages_.emplace_back(g.what());
 }
 
@@ -241,7 +241,7 @@ std::string GToken::toString() const {
  */
 void GToken::evaluate() const {
     if(not this->expectationMet()) {
-        throw(g_expectation_violation(this->toString()));
+        throw(GExpectationViolation(this->toString()));
     }
 }
 

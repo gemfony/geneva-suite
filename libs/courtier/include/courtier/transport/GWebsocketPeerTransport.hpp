@@ -161,7 +161,7 @@ private:
     GWirePeerId next_peer_id_ = 1; ///< Accept strand only
 
     /// The I/O threads' reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O threads
     std::atomic<bool> running_{false};               ///< The I/O threads run
     std::atomic<bool> stopped_{false};               ///< stop() was called

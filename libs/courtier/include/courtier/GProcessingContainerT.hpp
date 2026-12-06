@@ -40,7 +40,7 @@
 
 // Boost headers go here
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named_base (the named base emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamedBase (the named base emitter)
 #include "courtier/GProcessable.hpp"
 #include "courtier/GTypedProcessableT.hpp" // the typed half: result store and pre-/post-processors
 
@@ -73,7 +73,7 @@ template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
 class GProcessingContainerT : public GTypedProcessableT<processable_type, processing_result_type> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /** @brief The typed half this class derives */
     using typed_base = GTypedProcessableT<processable_type, processing_result_type>;
@@ -86,7 +86,7 @@ class GProcessingContainerT : public GTypedProcessableT<processable_type, proces
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<typed_base>(ar, "GTypedProcessableT", *this);
+        Gem::Common::archiveNamedBase<typed_base>(ar, "GTypedProcessableT", *this);
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -156,7 +156,7 @@ public:
      * @return The first result after processing
      * @throws GException if @p res_vec is empty or the processing was not begun (the item is
      *         left untouched)
-     * @throws g_processing_exception as process() does
+     * @throws GProcessingException as process() does
      */
     processing_result_type completeProcessing(
         const std::vector<processing_result_type> &res_vec,

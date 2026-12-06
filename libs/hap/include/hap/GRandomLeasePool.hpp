@@ -75,24 +75,24 @@ public:
     /**
      * @brief An RAII handle to a leased proxy; returns it to the pool on destruction.
      */
-    class Lease {
+    class GLease {
     public:
-        Lease(GRandomLeasePool &pool, std::unique_ptr<GRandom> proxy) noexcept
+        GLease(GRandomLeasePool &pool, std::unique_ptr<GRandom> proxy) noexcept
           : pool_(&pool)
           , proxy_(std::move(proxy)) { /* nothing */
         }
 
-        Lease(Lease &&other) noexcept
+        GLease(GLease &&other) noexcept
           : pool_(other.pool_)
           , proxy_(std::move(other.proxy_)) {
             other.pool_ = nullptr;
         }
 
-        Lease(const Lease &) = delete;
-        Lease &operator=(const Lease &) = delete;
-        Lease &operator=(Lease &&) = delete;
+        GLease(const GLease &) = delete;
+        GLease &operator=(const GLease &) = delete;
+        GLease &operator=(GLease &&) = delete;
 
-        ~Lease() {
+        ~GLease() {
             if(pool_ != nullptr && proxy_) {
                 pool_->release(std::move(proxy_));
             }
@@ -122,7 +122,7 @@ public:
      * @brief Leases a proxy: a recycled one if free, otherwise a freshly constructed one (never blocks).
      * @return A Lease that returns the proxy to the pool when it goes out of scope
      */
-    [[nodiscard]] Lease acquire() {
+    [[nodiscard]] GLease acquire() {
         if(auto recycled = free_.try_pop()) {
             return {*this, std::move(*recycled)};
         }

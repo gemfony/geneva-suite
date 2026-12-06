@@ -111,8 +111,8 @@ std::shared_ptr<T> makeTestObject() {
     }
     catch(...) {
         throw GException(
-            g_error_streamer() << "The test object could not be created:" << '\n'
-                               << describeException(std::current_exception()) << '\n'
+            GErrorStreamer() << "The test object could not be created:" << '\n'
+                             << describeException(std::current_exception()) << '\n'
         );
     }
 
@@ -155,13 +155,13 @@ public:
      * @return A boolean indicating whether both parameters are equal
      */
     template <typename gem_type>
-        requires Gem::Common::gemfony_common_interface<gem_type>
+        requires Gem::Common::CommonInterface<gem_type>
     [[nodiscard]] bool isEqual(const gem_type &x, const gem_type &y) const {
         try {
             x.compare(y, Gem::Common::Expectation::EQUALITY, limit_);
             return true;
         }
-        catch(g_expectation_violation &g) {
+        catch(GExpectationViolation &g) {
             this->report(g);
             return false;
         }
@@ -197,13 +197,13 @@ public:
      * @return A boolean indicating whether both parameters are similar
      */
     template <typename gem_type>
-        requires Gem::Common::gemfony_common_interface<gem_type>
+        requires Gem::Common::CommonInterface<gem_type>
     [[nodiscard]] bool isSimilar(const gem_type &x, const gem_type &y) const {
         try {
             x.compare(y, Gem::Common::Expectation::FP_SIMILARITY, limit_);
             return true;
         }
-        catch(g_expectation_violation &g) {
+        catch(GExpectationViolation &g) {
             this->report(g);
             return false;
         }
@@ -251,7 +251,7 @@ private:
             Gem::Common::compare(x_values, y, "container", "vector", e, limit_);
             return true;
         }
-        catch(g_expectation_violation &g) {
+        catch(GExpectationViolation &g) {
             this->report(g);
             return false;
         }
@@ -261,7 +261,7 @@ private:
      * @brief Prints a violated expectation, if messages were asked for
      * @param g The violated expectation
      */
-    void report(g_expectation_violation const &g) const {
+    void report(GExpectationViolation const &g) const {
         if(emit_messages_) {
             std::cout << "\n=========================================\n"
                       << caller_ << ":\n"

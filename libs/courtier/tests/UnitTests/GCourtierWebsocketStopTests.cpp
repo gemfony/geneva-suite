@@ -81,9 +81,9 @@ serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::sec
     return GWebsocketConsumerConfig{
         .ip = "127.0.0.1",
         .port = 0,
-        .serializationMode = BIN,
-        .nThreads = n_threads,
-        .pingInterval = {ping},
+        .serialization_mode = BIN,
+        .n_threads = n_threads,
+        .ping_interval = {ping},
     };
 }
 
@@ -99,13 +99,13 @@ startedServer(const GWebsocketConsumerConfig &config, std::chrono::milliseconds 
 }
 
 /** @brief Clients that run in threads of their own, against one server */
-class Clients {
+class GClients {
 public:
     /**
      * @brief Starts @p n clients of the server on @p port; each evaluation takes @p duration
      * @param port The server's port @param n How many @param duration An evaluation
      */
-    Clients(unsigned short port, std::size_t n, std::chrono::milliseconds duration) {
+    GClients(unsigned short port, std::size_t n, std::chrono::milliseconds duration) {
         GWebsocketConsumerConfig config = serverConfig(1);
         config.port = port;
         for(std::size_t c = 0; c < n; ++c) {
@@ -125,13 +125,13 @@ public:
         }
     }
     /** @brief Joins the clients' threads */
-    ~Clients() {
+    ~GClients() {
         threads_.clear();
     }
-    Clients(const Clients &) = delete;
-    Clients(Clients &&) = delete;
-    Clients &operator=(const Clients &) = delete;
-    Clients &operator=(Clients &&) = delete;
+    GClients(const GClients &) = delete;
+    GClients(GClients &&) = delete;
+    GClients &operator=(const GClients &) = delete;
+    GClients &operator=(GClients &&) = delete;
 
     /** @brief @return Whether every client's run() has returned */
     [[nodiscard]] bool done() const {
@@ -196,7 +196,7 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0));
     {
         // The evaluation outlasts the grace: only the announcement reaches the client in time.
-        Clients clients(consumer->port(), 1, 3000ms);
+        GClients clients(consumer->port(), 1, 3000ms);
         auto batch = submit(*consumer, items);
         REQUIRE(eventually([&] { return clients.nEvaluating() == 1; }));
         consumer->stopServer();
@@ -215,7 +215,7 @@ TEST_CASE(
     constexpr std::size_t N = 40;
     auto consumer = startedServer(serverConfig(1), 5s);
     {
-        Clients clients(consumer->port(), N, 10ms);
+        GClients clients(consumer->port(), N, 10ms);
         REQUIRE(eventually([&] { return consumer->nActiveSessions() == N; }));
         std::this_thread::sleep_for(200ms); // every client has asked and waits
         consumer->stopServer();
@@ -235,7 +235,7 @@ TEST_CASE(
     constexpr auto GRACE = 10s;
     auto consumer = startedServer(serverConfig(2), GRACE);
     {
-        Clients clients(consumer->port(), N, 10ms);
+        GClients clients(consumer->port(), N, 10ms);
         REQUIRE(eventually([&] { return consumer->nActiveSessions() == N; }));
         const auto took = timed([&] { consumer->stopServer(); });
         CHECK(took < 3s);
@@ -270,10 +270,10 @@ namespace {
  * A GWebsocketListener whose calls of on_peer are held until 200 ms after its stop() has begun:
  * a client whose session is on its way when the server stops.
  */
-class HeldOnPeerListener final : public Gem::Courtier::Consumers::GListenerI {
+class GHeldOnPeerListener final : public Gem::Courtier::Consumers::GListenerI {
 public:
     /** @brief @param listener The websocket listener */
-    explicit HeldOnPeerListener(
+    explicit GHeldOnPeerListener(
         std::unique_ptr<Gem::Courtier::Consumers::GWebsocketListener> listener
     )
       : listener_(std::move(listener)) { /* nothing */
@@ -342,7 +342,7 @@ TEST_CASE(
     "[courtier][websocket][stop]"
 ) {
     constexpr auto GRACE = 5s;
-    auto held = std::make_unique<HeldOnPeerListener>(
+    auto held = std::make_unique<GHeldOnPeerListener>(
         std::make_unique<Gem::Courtier::Consumers::GWebsocketListener>(
             "held listener",
             "0.0.0.0",
@@ -350,7 +350,7 @@ TEST_CASE(
             Gem::Courtier::Consumers::GWebsocketPeer::GOptions{
                 .name = "held listener",
                 .mode = BIN,
-                .pingInterval = 1s
+                .ping_interval = 1s
             },
             1,
             GRACE
@@ -360,7 +360,7 @@ TEST_CASE(
     Gem::Courtier::GPeerConsumerT<GFaultyContainer> shell{"Shell", std::move(held), 2, BIN};
     shell.startServer();
     {
-        Clients clients(listener.port(), 1, 10ms);
+        GClients clients(listener.port(), 1, 10ms);
         REQUIRE(eventually([&] { return listener.entered(); }));
         const auto took = timed([&] { shell.stopServer(); });
         CHECK(took < GRACE);

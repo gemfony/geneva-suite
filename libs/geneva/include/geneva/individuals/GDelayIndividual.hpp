@@ -69,8 +69,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * An exception to be thrown by the fitness function in order to simulate crashes
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class fitnessException : public std::exception {
+class GFitnessException : public std::exception {
 public:
     using std::exception::exception;
 };
@@ -99,11 +98,11 @@ class GDelayIndividual : public Genome::GGenomeT<GDelayIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("fixed_sleep_time_", self.fixed_sleep_time_),
-            Gem::Common::make_member("may_crash_", self.may_crash_),
-            Gem::Common::make_member("throw_likelihood_", self.throw_likelihood_),
-            Gem::Common::make_member("sleep_randomly_", self.sleep_randomly_),
-            Gem::Common::make_member("rand_sleep_boundaries_", self.rand_sleep_boundaries_)
+            Gem::Common::makeMember("fixed_sleep_time_", self.fixed_sleep_time_),
+            Gem::Common::makeMember("may_crash_", self.may_crash_),
+            Gem::Common::makeMember("throw_likelihood_", self.throw_likelihood_),
+            Gem::Common::makeMember("sleep_randomly_", self.sleep_randomly_),
+            Gem::Common::makeMember("rand_sleep_boundaries_", self.rand_sleep_boundaries_)
         );
     }
 

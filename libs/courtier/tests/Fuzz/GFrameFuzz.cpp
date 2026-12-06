@@ -28,7 +28,7 @@
  ********************************************************************************/
 
 // The libFuzzer target of the reader of a message of the networked transports: the length of the
-// head, the head (GFrameHead) and the payload, read by container_from_string() as a binary and as a
+// head, the head (GFrameHead) and the payload, read by containerFromString() as a binary and as a
 // JSON message. It refuses what it cannot read with a GException; a crash, a read past the end,
 // undefined behaviour or a hang ends the run and keeps the input. A message it can read must write
 // and read again to the same message.
@@ -64,15 +64,15 @@ using frame_type = Gem::Courtier::GCommandContainerT<Gem::Courtier::GSimpleConta
 void check(std::string_view input, serializationMode mode) {
     frame_type first;
     try {
-        Gem::Courtier::container_from_string(input, first, mode);
+        Gem::Courtier::containerFromString(input, first, mode);
     }
     catch(const Gem::Common::GException &) {
         return; // refused
     }
-    const std::string once = Gem::Courtier::container_to_string(first, mode);
+    const std::string once = Gem::Courtier::containerToString(first, mode);
     frame_type second;
-    Gem::Courtier::container_from_string(once, second, mode);
-    if(Gem::Courtier::container_to_string(second, mode) != once) {
+    Gem::Courtier::containerFromString(once, second, mode);
+    if(Gem::Courtier::containerToString(second, mode) != once) {
         std::abort(); // a read and a write that do not agree
     }
 }
@@ -92,11 +92,11 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
             const std::string suffix = mode == SerializationMode::BINARY ? ".bin" : ".json";
             const std::filesystem::path dir(seeds);
             std::ofstream(dir / ("work" + suffix), std::ios::binary)
-                << Gem::Courtier::container_to_string(work, mode);
+                << Gem::Courtier::containerToString(work, mode);
             std::ofstream(dir / ("hello" + suffix), std::ios::binary)
-                << Gem::Courtier::container_to_string(hello, mode);
+                << Gem::Courtier::containerToString(hello, mode);
             std::ofstream(dir / ("pull" + suffix), std::ios::binary)
-                << Gem::Courtier::container_to_string(frame_type{GFrameKind::PULL}, mode);
+                << Gem::Courtier::containerToString(frame_type{GFrameKind::PULL}, mode);
         }
         std::exit(0); // NOLINT(concurrency-mt-unsafe): no other thread runs yet
     }

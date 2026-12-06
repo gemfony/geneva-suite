@@ -72,7 +72,7 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace {
 
 /******************************************************************************/
-/** @brief Thrown by GSetupProbe when the setup of a run is complete. */
+/** @brief Thrown by GSetupProbeT when the setup of a run is complete. */
 struct SetupDone {};
 
 /**
@@ -82,7 +82,7 @@ struct SetupDone {};
  * @tparam oa_type The algorithm under test
  */
 template <typename oa_type>
-class GSetupProbe final : public oa_type {
+class GSetupProbeT final : public oa_type {
 public:
     std::optional<oa_type> after_setup; ///< The algorithm as its setup left it
 
@@ -102,7 +102,7 @@ private:
  * @return The algorithm as its setup left it
  */
 template <typename oa_type>
-oa_type setupOf(GSetupProbe<oa_type> &probe, std::uint32_t offset) {
+oa_type setupOf(GSetupProbeT<oa_type> &probe, std::uint32_t offset) {
     probe.settings().report_interval = 0;
     REQUIRE_THROWS_AS(probe.optimize(offset), SetupDone);
     REQUIRE(probe.after_setup);
@@ -260,7 +260,7 @@ oa_type resumedSetupOf(
     Fs::path const &cp,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure = [](oa_type &) {}
 ) {
-    GSetupProbe<oa_type> probe;
+    GSetupProbeT<oa_type> probe;
     probe.loadCheckpoint(cp);
     configure(probe);
     return setupOf(probe, probe.iteration() + 1);
@@ -297,7 +297,7 @@ oa_type newSetupOf(
     oa_type const &earlier,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure = [](oa_type &) {}
 ) {
-    GSetupProbe<oa_type> probe;
+    GSetupProbeT<oa_type> probe;
     probe.load(earlier);
     configure(probe);
     return setupOf(probe, 0);
@@ -395,7 +395,7 @@ constexpr double UNSET = std::numeric_limits<double>::max();
  * @tparam oa_type The algorithm it extends
  */
 template <typename oa_type>
-class GRunStateCounter final : public oa_type {
+class GRunStateCounterT final : public oa_type {
 public:
     std::size_t fresh_starts = 0; ///< How often the setup built the run state
 
@@ -693,7 +693,7 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
 
 TEST_CASE("The setup builds the run state of a new run and not of a resumed one", "[oa][resume]") {
     // A new run builds it (the counting algorithm writes no checkpoint: its type is not registered)
-    GRunStateCounter<OA::GStandardPSO2011> fresh;
+    GRunStateCounterT<OA::GStandardPSO2011> fresh;
     fresh.settings().swarm_size = 5;
     fresh.push_back(lineFit().clone());
     fresh.settings().max_iterations = 2;
@@ -706,7 +706,7 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     OA::GStandardPSO2011 run;
     run.settings().swarm_size = 5;
     auto const cp = runToCheckpoint(run);
-    GRunStateCounter<OA::GStandardPSO2011> resumed;
+    GRunStateCounterT<OA::GStandardPSO2011> resumed;
     resumed.loadCheckpoint(cp);
     Fs::remove_all(cp.parent_path());
     resumed.settings().checkpoint_interval = 0;

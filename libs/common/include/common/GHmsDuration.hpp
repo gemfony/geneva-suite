@@ -42,10 +42,10 @@
 #include <string>
 
 // Geneva header files go here
-#include "common/GCommonHelperFunctions.hpp"  // duration_from_string()
+#include "common/GCommonHelperFunctions.hpp"  // durationFromString()
 #include "common/GCommonHelperFunctionsT.hpp" // Detail::isTimeLimit()
 #include "common/GExceptions.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::make_nvp
+#include "weft/GArchive.hpp" // Gem::Weft::makeNvp
 
 namespace Gem::Common {
 
@@ -54,7 +54,7 @@ namespace Gem::Common {
  * @brief A time limit written as text, "hh:mm:ss": the form of settings such as an algorithm's
  * maximum duration ("00:00:00", the default of many, means none). It reads one, two or three
  * fields of whole numbers ("90" seconds, "1:30" minutes and seconds, "01:00:00"), through
- * duration_from_string(), and writes three fields, the hours as many digits as they need. A value
+ * durationFromString(), and writes three fields, the hours as many digits as they need. A value
  * that is no time limit (Gem::Common::checkedDuration()) is refused when it is read.
  *
  * In a configuration file it is a JSON string, on the command line the same text; the parser reads
@@ -94,9 +94,8 @@ inline std::istream &operator>>(std::istream &stream, GHmsDuration &duration) {
         return stream;
     }
     try {
-        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
-            Gem::Common::duration_from_string(text)
-        );
+        const auto seconds =
+            std::chrono::duration_cast<std::chrono::seconds>(Gem::Common::durationFromString(text));
         if(Detail::isTimeLimit<std::chrono::seconds>(seconds.count())) {
             duration.value = seconds;
             return stream;
@@ -119,7 +118,7 @@ inline std::istream &operator>>(std::istream &stream, GHmsDuration &duration) {
  */
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, GHmsDuration &duration) {
-    ar &Gem::Weft::make_nvp("value", duration.value);
+    ar &Gem::Weft::makeNvp("value", duration.value);
 }
 
 /******************************************************************************/

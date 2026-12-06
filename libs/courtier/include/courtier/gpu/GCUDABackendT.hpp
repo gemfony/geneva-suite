@@ -51,15 +51,15 @@ namespace Gem::Courtier::GPU {
  * @tparam scalar_type The flat-buffer element type for parameters and results (double for full parity, float for FP32 device speed); defaults to double
  */
 template <typename scalar_type = double>
-class GCUDABackend final : public GGPUDeviceBackendIT<scalar_type> {
+class GCUDABackendT final : public GGPUDeviceBackendIT<scalar_type> {
 public:
     /** @brief Default constructor; creates the pimpl. The CUDA context/module are built in initialize(). */
-    GCUDABackend();
+    GCUDABackendT();
     /** @brief Destructor; releases the CUDA context/module held by the pimpl. */
-    ~GCUDABackend() override;
+    ~GCUDABackendT() override;
 
-    GCUDABackend(const GCUDABackend &) = delete;
-    GCUDABackend &operator=(const GCUDABackend &) = delete;
+    GCUDABackendT(const GCUDABackendT &) = delete;
+    GCUDABackendT &operator=(const GCUDABackendT &) = delete;
 
     /**
      * @brief Acquires the kernel described by @p spec (NVRTC-compile a .cu source, or load a prebuilt .ptx/.cubin) and prepares the CUDA context for launches.

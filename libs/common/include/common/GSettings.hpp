@@ -48,7 +48,7 @@
 #include "common/GCommonEnums.hpp" // VAR_IS_ESSENTIAL
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::make_nvp (serializeSettings())
+#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
 
 /******************************************************************************/
 /**
@@ -388,7 +388,7 @@ private:
      */
     template <typename archive_type, typename target_type>
     void serialize(archive_type &ar, target_type &settings) const {
-        ar &Gem::Weft::make_nvp(key_.c_str(), settings.*member_);
+        ar &Gem::Weft::makeNvp(key_.c_str(), settings.*member_);
     }
 
     std::string key_;                      ///< The key

@@ -45,12 +45,12 @@
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 #include "weft/GWeftError.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
-using Gem::Weft::GPolymorphicRegistry;
-using Gem::Weft::weft_exception; // the registry throws Weft's own dependency-free exception type
+using Gem::Weft::GPolymorphicRegistryT;
+using Gem::Weft::GWeftException; // the registry throws Weft's own dependency-free exception type
 using Gem::Weft::Testing::allocationControl;
 
 // ---------------------------------------------------------------------------
@@ -88,70 +88,70 @@ struct DerB : RootT<tag_type> {
 // ---------------------------------------------------------------------------
 // Basic round trip: register, create-by-tag, tag-of-object.
 
-TEST_CASE("GPolymorphicRegistry: register / create / tagOf round trip", "[common][polyregistry]") {
+TEST_CASE("GPolymorphicRegistryT: register / create / tagOf round trip", "[common][polyregistry]") {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
     using B = DerB<Tag>;
 
-    CHECK(GPolymorphicRegistry<Root>::size() == 0);
+    CHECK(GPolymorphicRegistryT<Root>::size() == 0);
 
-    CHECK(GPolymorphicRegistry<Root>::template reg<A>("A"));
-    CHECK(GPolymorphicRegistry<Root>::template reg<B>("B"));
-    CHECK(GPolymorphicRegistry<Root>::size() == 2);
+    CHECK(GPolymorphicRegistryT<Root>::template reg<A>("A"));
+    CHECK(GPolymorphicRegistryT<Root>::template reg<B>("B"));
+    CHECK(GPolymorphicRegistryT<Root>::size() == 2);
 
-    CHECK(GPolymorphicRegistry<Root>::contains("A"));
-    CHECK(GPolymorphicRegistry<Root>::contains("B"));
-    CHECK_FALSE(GPolymorphicRegistry<Root>::contains("C"));
-    CHECK(GPolymorphicRegistry<Root>::registered(std::type_index(typeid(A))));
+    CHECK(GPolymorphicRegistryT<Root>::contains("A"));
+    CHECK(GPolymorphicRegistryT<Root>::contains("B"));
+    CHECK_FALSE(GPolymorphicRegistryT<Root>::contains("C"));
+    CHECK(GPolymorphicRegistryT<Root>::registered(std::type_index(typeid(A))));
 
-    std::unique_ptr<Root> a = GPolymorphicRegistry<Root>::create("A");
-    std::unique_ptr<Root> b = GPolymorphicRegistry<Root>::create("B");
+    std::unique_ptr<Root> a = GPolymorphicRegistryT<Root>::create("A");
+    std::unique_ptr<Root> b = GPolymorphicRegistryT<Root>::create("B");
     REQUIRE(a);
     REQUIRE(b);
     CHECK(a->kind() == 1);
     CHECK(b->kind() == 2);
 
-    CHECK(GPolymorphicRegistry<Root>::tagOf(*a) == "A");
-    CHECK(GPolymorphicRegistry<Root>::tagOf(*b) == "B");
+    CHECK(GPolymorphicRegistryT<Root>::tagOf(*a) == "A");
+    CHECK(GPolymorphicRegistryT<Root>::tagOf(*b) == "B");
 }
 
 // ---------------------------------------------------------------------------
 // tagOf resolves the DYNAMIC type (this is how a polymorphic pointer is written).
 
 TEST_CASE(
-    "GPolymorphicRegistry: tagOf uses the dynamic type through a base reference",
+    "GPolymorphicRegistryT: tagOf uses the dynamic type through a base reference",
     "[common][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    GPolymorphicRegistry<Root>::template reg<A>("A");
+    GPolymorphicRegistryT<Root>::template reg<A>("A");
 
     const A concrete;
     const Root &as_base = concrete; // static type Root, dynamic type A
-    CHECK(GPolymorphicRegistry<Root>::tagOf(as_base) == "A");
+    CHECK(GPolymorphicRegistryT<Root>::tagOf(as_base) == "A");
 }
 
 // ---------------------------------------------------------------------------
 // Idempotency and collision rules.
 
 TEST_CASE(
-    "GPolymorphicRegistry: identical (type and tag) re-registration is idempotent",
+    "GPolymorphicRegistryT: identical (type and tag) re-registration is idempotent",
     "[common][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    CHECK(GPolymorphicRegistry<Root>::template reg<A>("A"));       // first: true
-    CHECK_FALSE(GPolymorphicRegistry<Root>::template reg<A>("A")); // repeat: false, no throw
-    CHECK(GPolymorphicRegistry<Root>::size() == 1);
+    CHECK(GPolymorphicRegistryT<Root>::template reg<A>("A"));       // first: true
+    CHECK_FALSE(GPolymorphicRegistryT<Root>::template reg<A>("A")); // repeat: false, no throw
+    CHECK(GPolymorphicRegistryT<Root>::size() == 1);
 }
 
 TEST_CASE(
-    "GPolymorphicRegistry: a tag bound to a different type throws",
+    "GPolymorphicRegistryT: a tag bound to a different type throws",
     "[common][polyregistry]"
 ) {
     struct Tag {};
@@ -159,58 +159,58 @@ TEST_CASE(
     using A = DerA<Tag>;
     using B = DerB<Tag>;
 
-    GPolymorphicRegistry<Root>::template reg<A>("shared");
-    CHECK_THROWS_AS(GPolymorphicRegistry<Root>::template reg<B>("shared"), weft_exception);
+    GPolymorphicRegistryT<Root>::template reg<A>("shared");
+    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::template reg<B>("shared"), GWeftException);
 }
 
 TEST_CASE(
-    "GPolymorphicRegistry: a type re-registered under a different tag throws",
+    "GPolymorphicRegistryT: a type re-registered under a different tag throws",
     "[common][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
 
-    GPolymorphicRegistry<Root>::template reg<A>("first");
-    CHECK_THROWS_AS(GPolymorphicRegistry<Root>::template reg<A>("second"), weft_exception);
+    GPolymorphicRegistryT<Root>::template reg<A>("first");
+    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::template reg<A>("second"), GWeftException);
 }
 
 // ---------------------------------------------------------------------------
 // Failure modes on read.
 
-TEST_CASE("GPolymorphicRegistry: create() on an unknown tag throws", "[common][polyregistry]") {
+TEST_CASE("GPolymorphicRegistryT: create() on an unknown tag throws", "[common][polyregistry]") {
     struct Tag {};
     using Root = RootT<Tag>;
-    CHECK_THROWS_AS(GPolymorphicRegistry<Root>::create("nope"), weft_exception);
+    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::create("nope"), GWeftException);
 }
 
 TEST_CASE(
-    "GPolymorphicRegistry: tagOf() on an unregistered dynamic type throws",
+    "GPolymorphicRegistryT: tagOf() on an unregistered dynamic type throws",
     "[common][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
     using A = DerA<Tag>;
     const A concrete; // never registered
-    CHECK_THROWS_AS(GPolymorphicRegistry<Root>::tagOf(concrete), weft_exception);
+    CHECK_THROWS_AS(GPolymorphicRegistryT<Root>::tagOf(concrete), GWeftException);
 }
 
 // The message named the identity-only macro and the mangled type ("1P"): it names the macro a
 // user writes for a class that is checkpointed or sent, and the type as it is written in C++.
 TEST_CASE(
-    "GPolymorphicRegistry: tagOf() names the registration macro and the readable type",
+    "GPolymorphicRegistryT: tagOf() names the registration macro and the readable type",
     "[common][polyregistry]"
 ) {
     struct Tag {};
     using Root = RootT<Tag>;
     const DerA<Tag> concrete; // never registered
     CHECK_THROWS_WITH(
-        GPolymorphicRegistry<Root>::tagOf(concrete),
+        GPolymorphicRegistryT<Root>::tagOf(concrete),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE") &&
             Catch::Matchers::ContainsSubstring("DerA<")
     );
     CHECK_THROWS_WITH(
-        GPolymorphicRegistry<Root>::create("nope"),
+        GPolymorphicRegistryT<Root>::create("nope"),
         Catch::Matchers::ContainsSubstring("GEM_REGISTER_ARCHIVABLE")
     );
 }
@@ -219,7 +219,7 @@ TEST_CASE(
 // tags() is a sorted enumeration (basis for the boot-time completeness check).
 
 TEST_CASE(
-    "GPolymorphicRegistry: tags() returns every tag in sorted order",
+    "GPolymorphicRegistryT: tags() returns every tag in sorted order",
     "[common][polyregistry]"
 ) {
     struct Tag {};
@@ -227,10 +227,10 @@ TEST_CASE(
     using A = DerA<Tag>;
     using B = DerB<Tag>;
 
-    GPolymorphicRegistry<Root>::template reg<B>("zeta");
-    GPolymorphicRegistry<Root>::template reg<A>("alpha");
+    GPolymorphicRegistryT<Root>::template reg<B>("zeta");
+    GPolymorphicRegistryT<Root>::template reg<A>("alpha");
 
-    std::vector<std::string> tags = GPolymorphicRegistry<Root>::tags();
+    std::vector<std::string> tags = GPolymorphicRegistryT<Root>::tags();
     REQUIRE(tags.size() == 2);
     CHECK(tags[0] == "alpha");
     CHECK(tags[1] == "zeta");
@@ -240,7 +240,7 @@ TEST_CASE(
 // Distinct Roots have independent registries.
 
 TEST_CASE(
-    "GPolymorphicRegistry: registries are isolated per hierarchy root",
+    "GPolymorphicRegistryT: registries are isolated per hierarchy root",
     "[common][polyregistry]"
 ) {
     struct TagX {};
@@ -248,13 +248,13 @@ TEST_CASE(
     using RootX = RootT<TagX>;
     using RootY = RootT<TagY>;
 
-    GPolymorphicRegistry<RootX>::template reg<DerA<TagX>>("A");
+    GPolymorphicRegistryT<RootX>::template reg<DerA<TagX>>("A");
 
     // RootY's registry is untouched by RootX's registration.
-    CHECK(GPolymorphicRegistry<RootX>::size() == 1);
-    CHECK(GPolymorphicRegistry<RootY>::size() == 0);
-    CHECK(GPolymorphicRegistry<RootX>::contains("A"));
-    CHECK_FALSE(GPolymorphicRegistry<RootY>::contains("A"));
+    CHECK(GPolymorphicRegistryT<RootX>::size() == 1);
+    CHECK(GPolymorphicRegistryT<RootY>::size() == 0);
+    CHECK(GPolymorphicRegistryT<RootX>::contains("A"));
+    CHECK_FALSE(GPolymorphicRegistryT<RootY>::contains("A"));
 }
 
 // ---------------------------------------------------------------------------
@@ -269,43 +269,43 @@ struct PrivRoot {
     [[nodiscard]] virtual int kind() const = 0;
 };
 
-class PrivDer : public PrivRoot {
+class GPrivDer : public PrivRoot {
 public:
     [[nodiscard]] int kind() const override {
         return 42;
     }
     // A public maker that reaches the private ctor from inside the class.
     static std::unique_ptr<PrivRoot> make() {
-        // The test needs PrivDer's constructor private, so make_unique cannot reach it.
+        // The test needs GPrivDer's constructor private, so make_unique cannot reach it.
         // NOLINTNEXTLINE(modernize-make-unique)
-        return std::unique_ptr<PrivRoot>(new PrivDer());
+        return std::unique_ptr<PrivRoot>(new GPrivDer());
     }
 
 private:
-    PrivDer() = default;
+    GPrivDer() = default;
 };
 
 } // namespace
 
 TEST_CASE(
-    "GPolymorphicRegistry: explicit-factory overload constructs a private-ctor type",
+    "GPolymorphicRegistryT: explicit-factory overload constructs a private-ctor type",
     "[common][polyregistry]"
 ) {
     static_assert(
-        not std::is_default_constructible_v<PrivDer>,
+        not std::is_default_constructible_v<GPrivDer>,
         "PrivDer's default ctor must be inaccessible for this test to exercise the seam"
     );
 
-    GPolymorphicRegistry<PrivRoot>::reg(
+    GPolymorphicRegistryT<PrivRoot>::reg(
         "PrivDer",
-        std::type_index(typeid(PrivDer)),
-        +[] -> std::unique_ptr<PrivRoot> { return PrivDer::make(); }
+        std::type_index(typeid(GPrivDer)),
+        +[] -> std::unique_ptr<PrivRoot> { return GPrivDer::make(); }
     );
 
-    std::unique_ptr<PrivRoot> p = GPolymorphicRegistry<PrivRoot>::create("PrivDer");
+    std::unique_ptr<PrivRoot> p = GPolymorphicRegistryT<PrivRoot>::create("PrivDer");
     REQUIRE(p);
     CHECK(p->kind() == 42);
-    CHECK(GPolymorphicRegistry<PrivRoot>::tagOf(*p) == "PrivDer");
+    CHECK(GPolymorphicRegistryT<PrivRoot>::tagOf(*p) == "PrivDer");
 }
 
 // ---------------------------------------------------------------------------
@@ -339,16 +339,16 @@ GEM_REGISTER_TYPE(MacroA)
 GEM_REGISTER_TYPE(MacroB)
 
 TEST_CASE(
-    "GPolymorphicRegistry: GEM_REGISTER_TYPE populated the registry at startup",
+    "GPolymorphicRegistryT: GEM_REGISTER_TYPE populated the registry at startup",
     "[common][polyregistry]"
 ) {
-    CHECK(GPolymorphicRegistry<MacroRoot>::contains("MacroA"));
-    CHECK(GPolymorphicRegistry<MacroRoot>::contains("MacroB"));
+    CHECK(GPolymorphicRegistryT<MacroRoot>::contains("MacroA"));
+    CHECK(GPolymorphicRegistryT<MacroRoot>::contains("MacroB"));
 
-    std::unique_ptr<MacroRoot> a = GPolymorphicRegistry<MacroRoot>::create("MacroA");
+    std::unique_ptr<MacroRoot> a = GPolymorphicRegistryT<MacroRoot>::create("MacroA");
     REQUIRE(a);
     CHECK(a->kind() == 1);
-    CHECK(GPolymorphicRegistry<MacroRoot>::tagOf(*a) == "MacroA");
+    CHECK(GPolymorphicRegistryT<MacroRoot>::tagOf(*a) == "MacroA");
 }
 
 // ---------------------------------------------------------------------------
@@ -378,7 +378,7 @@ struct ArchivedCircleWithALongTag : ArchivedShapeRoot {
     }
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("radius", radius);
+        ar &Gem::Weft::makeNvp("radius", radius);
     }
 };
 
@@ -392,7 +392,7 @@ struct ArchivedSquareWithALongTag : ArchivedShapeRoot {
     }
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("side", side);
+        ar &Gem::Weft::makeNvp("side", side);
     }
 };
 
@@ -524,7 +524,7 @@ struct ConcurrentLateLeaf : ConcurrentLateRoot {
     int value = 0; ///< The one member
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("value", value);
+        ar &Gem::Weft::makeNvp("value", value);
     }
 };
 
@@ -536,7 +536,7 @@ struct ConcurrentLeaf : ConcurrentRoot {
     }
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("value", value);
+        ar &Gem::Weft::makeNvp("value", value);
     }
 };
 
@@ -555,8 +555,7 @@ std::string leafTag(int kind) {
  */
 template <int FIRST, int... OFFSETS>
 void registerLeaves(std::integer_sequence<int, OFFSETS...> /*offsets*/) {
-    (Gem::Weft::register_archivable<ConcurrentLeaf<FIRST + OFFSETS>>(leafTag(FIRST + OFFSETS)),
-     ...);
+    (Gem::Weft::registerArchivable<ConcurrentLeaf<FIRST + OFFSETS>>(leafTag(FIRST + OFFSETS)), ...);
 }
 
 /// Registers the leaves of writer @p WRITER (kinds 1 + WRITER * LEAVES_PER_WRITER on)
@@ -581,11 +580,11 @@ std::shared_ptr<ConcurrentRoot> binaryRoundTrip(const std::shared_ptr<Concurrent
 } // namespace
 
 TEST_CASE(
-    "GPolymorphicRegistry: types register on several threads while others serialize",
+    "GPolymorphicRegistryT: types register on several threads while others serialize",
     "[weft][polyregistry][concurrency]"
 ) {
-    using Registry = GPolymorphicRegistry<ConcurrentRoot>;
-    Gem::Weft::register_archivable<ConcurrentLeaf<0>>(leafTag(0));
+    using Registry = GPolymorphicRegistryT<ConcurrentRoot>;
+    Gem::Weft::registerArchivable<ConcurrentLeaf<0>>(leafTag(0));
 
     std::atomic<int> writers_running{N_WRITERS};
     std::atomic<bool> reader_failed{false};
@@ -612,7 +611,7 @@ TEST_CASE(
     threads.emplace_back(write, [] { registerWriterLeaves<1>(); });
     threads.emplace_back(write, [] {
         registerWriterLeaves<2>();
-        Gem::Weft::register_archivable<ConcurrentLateLeaf>("late-leaf");
+        Gem::Weft::registerArchivable<ConcurrentLateLeaf>("late-leaf");
     });
     threads.emplace_back(write, [] { registerWriterLeaves<3>(); });
     for(auto &t : threads) {
@@ -623,14 +622,14 @@ TEST_CASE(
     CHECK(Registry::size() == 1 + N_WRITERS * LEAVES_PER_WRITER);
     for(int kind = 0; kind <= N_WRITERS * LEAVES_PER_WRITER; ++kind) {
         INFO("kind " << kind);
-        REQUIRE(Gem::Weft::GArchivePointerDispatch<ConcurrentRoot>::contains(leafTag(kind)));
+        REQUIRE(Gem::Weft::GArchivePointerDispatchT<ConcurrentRoot>::contains(leafTag(kind)));
         const auto made = Registry::create(leafTag(kind));
         REQUIRE(made);
         CHECK(made->kind() == kind);
     }
     std::vector<std::string> gaps;
-    Gem::Weft::GArchivePointerDispatch<ConcurrentRoot>::collectGaps(gaps);
-    Gem::Weft::GArchivePointerDispatch<ConcurrentLateRoot>::collectGaps(gaps);
+    Gem::Weft::GArchivePointerDispatchT<ConcurrentRoot>::collectGaps(gaps);
+    Gem::Weft::GArchivePointerDispatchT<ConcurrentLateRoot>::collectGaps(gaps);
     CHECK(gaps.empty());
-    CHECK(GPolymorphicRegistry<ConcurrentLateRoot>::contains("late-leaf"));
+    CHECK(GPolymorphicRegistryT<ConcurrentLateRoot>::contains("late-leaf"));
 }

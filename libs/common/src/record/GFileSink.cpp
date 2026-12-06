@@ -62,9 +62,9 @@ void GFileSink::open(GStreamInfo const &info) {
         std::filesystem::create_directories(info.directory, ec);
         if(ec) {
             throw GException(
-                g_error_streamer()
-                << "The directory " << info.directory.string() << " of the stream \"" << info.name
-                << "\" could not be created: " << ec.message() << '\n'
+                GErrorStreamer() << "The directory " << info.directory.string()
+                                 << " of the stream \"" << info.name
+                                 << "\" could not be created: " << ec.message() << '\n'
             );
         }
     }
@@ -84,8 +84,8 @@ void GFileSink::open(GStreamInfo const &info) {
     out_.open(path_, append ? std::ios::app : std::ios::trunc);
     if(not out_) {
         throw GException(
-            g_error_streamer() << "The file " << path_.string() << " of the stream \"" << info.name
-                               << "\" could not be opened" << '\n'
+            GErrorStreamer() << "The file " << path_.string() << " of the stream \"" << info.name
+                             << "\" could not be opened" << '\n'
         );
     }
     if(not append) {
@@ -107,19 +107,19 @@ void GFileSink::open(GStreamInfo const &info) {
  * @param info The stream, with its resume column and value
  */
 void GFileSink::cutBack_(GStreamInfo const &info) const {
-    const auto at = std::ranges::find(stream_columns_, info.resumeColumn, &GColumn::name);
+    const auto at = std::ranges::find(stream_columns_, info.resume_column, &GColumn::name);
     const auto column = static_cast<std::size_t>(at - stream_columns_.begin());
     std::vector<std::string> kept;
     std::string line;
     {
         std::ifstream in(path_);
         for(std::size_t n = 0; this->readRecord_(in, line); ++n) {
-            if(n < this->startLines_() || info.resumeColumn.empty()) {
+            if(n < this->startLines_() || info.resume_column.empty()) {
                 kept.push_back(line);
                 continue;
             }
             const std::optional<double> value = this->numberIn_(line, column);
-            if(value && *value <= info.resumeAfter) {
+            if(value && *value <= info.resume_after) {
                 kept.push_back(line);
             }
         }
@@ -131,7 +131,7 @@ void GFileSink::cutBack_(GStreamInfo const &info) const {
                    << line << '\n'
                    << GEM_WARNING;
     }
-    else if(info.resumeColumn.empty()) {
+    else if(info.resume_column.empty()) {
         return;
     }
     Gem::Common::replaceFileAtomically(
@@ -171,9 +171,7 @@ void GFileSink::write(std::span<GRow const> rows) {
     }
     out_.flush();
     if(not out_) {
-        throw GException(
-            g_error_streamer() << "Writing to " << path_.string() << " failed" << '\n'
-        );
+        throw GException(GErrorStreamer() << "Writing to " << path_.string() << " failed" << '\n');
     }
 }
 

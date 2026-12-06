@@ -37,23 +37,23 @@
 #include "weft/GWeft.hpp"
 #include "weft/GWeftError.hpp"
 
-using Gem::Weft::weft_error_streamer;
-using Gem::Weft::weft_exception;
+using Gem::Weft::GWeftErrorStreamer;
+using Gem::Weft::GWeftException;
 
 TEST_CASE("GWeftError: an exception carries the message it is built from", "[weft][error]") {
-    const weft_exception from_literal("from a literal");
+    const GWeftException from_literal("from a literal");
     CHECK(std::string(from_literal.what()) == "from a literal");
-    const weft_exception from_string(std::string("from a string"));
+    const GWeftException from_string(std::string("from a string"));
     CHECK(std::string(from_string.what()) == "from a string");
-    CHECK_THROWS_AS(throw weft_exception("x"), std::runtime_error);
+    CHECK_THROWS_AS(throw GWeftException("x"), std::runtime_error);
 }
 
 TEST_CASE("GWeftError: the streamer joins what is streamed into it", "[weft][error]") {
-    weft_error_streamer s;
+    GWeftErrorStreamer s;
     s << "a " << 1 << ' ' << 2.5;
     CHECK(s.str() == "a 1 2.5");
     CHECK(static_cast<std::string>(s) == "a 1 2.5");
-    CHECK(std::string(weft_exception(s).what()) == "a 1 2.5");
+    CHECK(std::string(GWeftException(s).what()) == "a 1 2.5");
 }
 
 TEST_CASE("GWeft: the library names its version", "[weft][version]") {

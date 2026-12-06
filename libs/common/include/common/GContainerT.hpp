@@ -49,7 +49,7 @@
 // Boost header files go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GErrorStreamer.hpp"
@@ -168,12 +168,12 @@ struct ValueStorage {
  * via the clone()/load() protocol required by the Gemfony common interface.
  *
  * @tparam T         The element type. Must expose the Gemfony common interface
- *                   (the concept gemfony_common_interface<T>).
+ *                   (the concept CommonInterface<T>).
  * @tparam container_type The underlying sequence container. Defaults to
  *                   std::vector<std::shared_ptr<T>>.
  */
 template <typename T, typename container_type = std::vector<std::shared_ptr<T>>>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 struct SharedPtrStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
@@ -209,7 +209,7 @@ struct SharedPtrStorage {
  * @tparam container_type The underlying sequence container; defaults to std::vector<std::unique_ptr<T>>.
  */
 template <typename T, typename container_type = std::vector<std::unique_ptr<T>>>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 struct UniquePtrStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
@@ -261,7 +261,7 @@ struct UniquePtrStorage {
 template <typename T, typename storage_policy_type = ValueStorage<T>>
 class GContainerT {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises the underlying data container through a GArchive codec.
@@ -273,7 +273,7 @@ class GContainerT {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named(ar, "data_cnt_", data_cnt_);
+        Gem::Common::archiveNamed(ar, "data_cnt_", data_cnt_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -1523,18 +1523,18 @@ public:
     /**
      * @brief Compares this container against @p cp according to expectation @p e.
      *
-     * Uses the GToken / compare_t infrastructure so that results
+     * Uses the GToken / compareIdentity infrastructure so that results
      * participate in the standard reporting chain.
      *
      * @param cp    The container to compare against.
      * @param e     The expected outcome (EQUALITY, FP_SIMILARITY, INEQUALITY).
      * @param limit The tolerance used for floating-point similarity checks.
-     * @throws g_expectation_violation when the comparison result violates @p e.
+     * @throws GExpectationViolation when the comparison result violates @p e.
      */
     virtual void
     compare_base(const GContainerT &cp, Gem::Common::Expectation e, double limit) const {
         Gem::Common::GToken token("GContainerT", e, limit);
-        Gem::Common::compare_t(
+        Gem::Common::compareIdentity(
             Gem::Common::getIdentity(
                 this->data_cnt_,
                 cp.data_cnt_,

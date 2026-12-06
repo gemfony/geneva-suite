@@ -98,7 +98,7 @@ double sustained(unsigned n_proxies, std::uint64_t total, Mode mode, double &wal
             GRandom gr;
             std::uniform_real_distribution<double> ud(0., 1.);
             std::normal_distribution<double> nd;
-            Gem::Hap::bi_normal_distribution<double> bd;
+            Gem::Hap::GBiNormalDistributionT<double> bd;
             volatile std::uint64_t isink = 0;
             volatile double dsink = 0.;
             for(std::uint64_t k = 0; k < per; ++k) {

@@ -124,7 +124,7 @@ private:
 constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 
 // A minimal class with the common interface (clone, load, compare), for the helpers that take one
-struct TCommon : Gem::Common::gemfony_common_interface_indicator {
+struct TCommon : Gem::Common::CommonInterfaceTag {
     int val = 0;
 
     TCommon() = default;
@@ -149,7 +149,7 @@ struct TCommon : Gem::Common::gemfony_common_interface_indicator {
     compare(const TCommon &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
         const bool equal = val == cp.val;
         if(e == Gem::Common::Expectation::INEQUALITY ? equal : not equal) {
-            throw Gem::Common::g_expectation_violation(
+            throw Gem::Common::GExpectationViolation(
                 "TCommon::compare: the expectation does not hold"
             );
         }
@@ -199,39 +199,36 @@ TEST_CASE(
     REQUIRE_NOTHROW(Gem::Common::ptrDifferenceCheck(p1, p2));
 }
 
-// --- g_ptr_conversion ----------------------------------------------------
+// --- ptrConversion ----------------------------------------------------
 
-TEST_CASE(
-    "g_ptr_conversion raw: valid downcast returns non-null",
-    "[common][helper][g_ptr_conversion]"
-) {
+TEST_CASE("ptrConversion raw: valid downcast returns non-null", "[common][helper][ptrConversion]") {
     TDerived d;
     const TBase *base_ptr = &d;
-    const TDerived *derived_ptr = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
+    const TDerived *derived_ptr = Gem::Common::ptrConversion<TBase, TDerived>(base_ptr);
     REQUIRE(derived_ptr != nullptr);
     REQUIRE(derived_ptr == &d);
 }
 
-TEST_CASE("g_ptr_conversion raw: null input returns null", "[common][helper][g_ptr_conversion]") {
+TEST_CASE("ptrConversion raw: null input returns null", "[common][helper][ptrConversion]") {
     const TDerived *p =
-        Gem::Common::g_ptr_conversion<TBase, TDerived>(static_cast<const TBase *>(nullptr));
+        Gem::Common::ptrConversion<TBase, TDerived>(static_cast<const TBase *>(nullptr));
     REQUIRE(p == nullptr);
 }
 
 #ifndef NDEBUG // the dynamic type is checked by GEM_DEBUG_CHECK
 TEST_CASE(
-    "g_ptr_conversion raw: wrong dynamic type throws without NDEBUG",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion raw: wrong dynamic type throws without NDEBUG",
+    "[common][helper][ptrConversion]"
 ) {
     TOther other;
     const TBase *base_ptr = &other;
     REQUIRE_THROWS_AS(
-        (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr)),
+        (Gem::Common::ptrConversion<TBase, TDerived>(base_ptr)),
         Gem::Common::GException
     );
     // The message names both types (built only now that the check fails)
     CHECK_THROWS_WITH(
-        (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr)),
+        (Gem::Common::ptrConversion<TBase, TDerived>(base_ptr)),
         Catch::Matchers::ContainsSubstring("invalid conversion from ") &&
             Catch::Matchers::ContainsSubstring("TBase to ") &&
             Catch::Matchers::ContainsSubstring("TDerived")
@@ -239,14 +236,14 @@ TEST_CASE(
 }
 #endif
 
-// The check of g_ptr_conversion() (without NDEBUG) runs on every conversion, e.g. per
+// The check of ptrConversion() (without NDEBUG) runs on every conversion, e.g. per
 // personalityTraits<>() of an individual. The two type names of its message are built only when
 // it fails: before, both were demangled into std::strings on every call. The allocations are
 // counted by replacing the global allocation functions in this executable.
 
 TEST_CASE(
-    "g_ptr_conversion: a conversion that holds allocates nothing",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion: a conversion that holds allocates nothing",
+    "[common][helper][ptrConversion]"
 ) {
     auto const shared = std::make_shared<TDerived>();
     const std::shared_ptr<TBase> shared_base = shared;
@@ -257,10 +254,10 @@ TEST_CASE(
 
     const std::size_t before = allocationControl().counted;
     allocationControl().counting = true;
-    TDerived *raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
-    const TDerived *const_raw = Gem::Common::g_ptr_conversion<TBase, TDerived>(const_base_ptr);
-    auto const shared_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(shared_base);
-    auto unique_derived = Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(unique_base));
+    TDerived *raw = Gem::Common::ptrConversion<TBase, TDerived>(base_ptr);
+    const TDerived *const_raw = Gem::Common::ptrConversion<TBase, TDerived>(const_base_ptr);
+    auto const shared_derived = Gem::Common::ptrConversion<TBase, TDerived>(shared_base);
+    auto unique_derived = Gem::Common::ptrConversion<TBase, TDerived>(std::move(unique_base));
     allocationControl().counting = false;
 
     CHECK(allocationControl().counted - before == 0);
@@ -271,127 +268,120 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "g_ptr_conversion shared_ptr: valid downcast returns non-null",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion shared_ptr: valid downcast returns non-null",
+    "[common][helper][ptrConversion]"
 ) {
     auto const sp = std::make_shared<TDerived>();
     auto const base_sp = std::static_pointer_cast<TBase>(sp);
-    auto derived_sp = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_sp);
+    auto derived_sp = Gem::Common::ptrConversion<TBase, TDerived>(base_sp);
     REQUIRE(derived_sp != nullptr);
     REQUIRE(derived_sp.get() == sp.get());
 }
 
-TEST_CASE(
-    "g_ptr_conversion shared_ptr: null input returns null",
-    "[common][helper][g_ptr_conversion]"
-) {
+TEST_CASE("ptrConversion shared_ptr: null input returns null", "[common][helper][ptrConversion]") {
     std::shared_ptr<TBase> const null_sp;
-    auto result = Gem::Common::g_ptr_conversion<TBase, TDerived>(null_sp);
+    auto result = Gem::Common::ptrConversion<TBase, TDerived>(null_sp);
     REQUIRE(result == nullptr);
 }
 
 #ifndef NDEBUG // the dynamic type is checked by GEM_DEBUG_CHECK
 TEST_CASE(
-    "g_ptr_conversion shared_ptr: wrong dynamic type throws without NDEBUG",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion shared_ptr: wrong dynamic type throws without NDEBUG",
+    "[common][helper][ptrConversion]"
 ) {
     auto const sp = std::make_shared<TOther>();
     auto const base_sp = std::static_pointer_cast<TBase>(sp);
     REQUIRE_THROWS_AS(
-        (Gem::Common::g_ptr_conversion<TBase, TDerived>(base_sp)),
+        (Gem::Common::ptrConversion<TBase, TDerived>(base_sp)),
         Gem::Common::GException
     );
 }
 #endif
 
 TEST_CASE(
-    "g_ptr_conversion non-const raw: the object can be changed through the result",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion non-const raw: the object can be changed through the result",
+    "[common][helper][ptrConversion]"
 ) {
     TDerived d;
     TBase *base_ptr = &d;
-    TDerived *derived_ptr = Gem::Common::g_ptr_conversion<TBase, TDerived>(base_ptr);
+    TDerived *derived_ptr = Gem::Common::ptrConversion<TBase, TDerived>(base_ptr);
     REQUIRE(derived_ptr == &d);
     derived_ptr->derived_val = 7;
     CHECK(d.derived_val == 7);
-    CHECK(Gem::Common::g_ptr_conversion<TBase, TDerived>(static_cast<TBase *>(nullptr)) == nullptr);
+    CHECK(Gem::Common::ptrConversion<TBase, TDerived>(static_cast<TBase *>(nullptr)) == nullptr);
 }
 
 TEST_CASE(
-    "g_ptr_conversion unique_ptr: the ownership passes to the converted pointer",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion unique_ptr: the ownership passes to the converted pointer",
+    "[common][helper][ptrConversion]"
 ) {
     std::unique_ptr<TBase> base_up = std::make_unique<TDerived>();
     TBase const *const object = base_up.get();
     std::unique_ptr<TDerived> derived_up =
-        Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(base_up));
+        Gem::Common::ptrConversion<TBase, TDerived>(std::move(base_up));
     REQUIRE(derived_up != nullptr);
     CHECK(derived_up.get() == object);
     CHECK(derived_up->derived_val == 42);
     CHECK(base_up == nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
-    CHECK(Gem::Common::g_ptr_conversion<TBase, TDerived>(std::unique_ptr<TBase>{}) == nullptr);
+    CHECK(Gem::Common::ptrConversion<TBase, TDerived>(std::unique_ptr<TBase>{}) == nullptr);
 }
 
 #ifndef NDEBUG // the dynamic type is checked by GEM_DEBUG_CHECK
 TEST_CASE(
-    "g_ptr_conversion unique_ptr: wrong dynamic type throws without NDEBUG and keeps the object",
-    "[common][helper][g_ptr_conversion]"
+    "ptrConversion unique_ptr: wrong dynamic type throws without NDEBUG and keeps the object",
+    "[common][helper][ptrConversion]"
 ) {
     std::unique_ptr<TBase> base_up = std::make_unique<TOther>();
     REQUIRE_THROWS_AS(
-        (Gem::Common::g_ptr_conversion<TBase, TDerived>(std::move(base_up))),
+        (Gem::Common::ptrConversion<TBase, TDerived>(std::move(base_up))),
         Gem::Common::GException
     );
     CHECK(base_up != nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 #endif
 
-// --- g_convert_and_compare -----------------------------------------------
+// --- convertAndCompare -----------------------------------------------
 
 TEST_CASE(
-    "g_convert_and_compare: converts and refuses an alias of the compared object",
-    "[common][helper][g_convert_and_compare]"
+    "convertAndCompare: converts and refuses an alias of the compared object",
+    "[common][helper][convertAndCompare]"
 ) {
     auto const derived = std::make_shared<TDerived>();
     auto const other = std::make_shared<TDerived>();
     const std::shared_ptr<TBase> base = derived;
 
     // shared_ptr overload
-    CHECK(Gem::Common::g_convert_and_compare<TBase, TDerived>(base, other).get() == derived.get());
+    CHECK(Gem::Common::convertAndCompare<TBase, TDerived>(base, other).get() == derived.get());
     CHECK_THROWS_AS(
-        (Gem::Common::g_convert_and_compare<TBase, TDerived>(base, derived)),
+        (Gem::Common::convertAndCompare<TBase, TDerived>(base, derived)),
         Gem::Common::GException
     );
 
     // raw-pointer overload
     const TBase *base_raw = derived.get();
-    CHECK(
-        Gem::Common::g_convert_and_compare<TBase, TDerived>(base_raw, other.get()) == derived.get()
-    );
+    CHECK(Gem::Common::convertAndCompare<TBase, TDerived>(base_raw, other.get()) == derived.get());
     CHECK_THROWS_AS(
-        (Gem::Common::g_convert_and_compare<TBase, TDerived>(base_raw, derived.get())),
+        (Gem::Common::convertAndCompare<TBase, TDerived>(base_raw, derived.get())),
         Gem::Common::GException
     );
 
     // reference overload
     const TBase &base_ref = *derived;
-    CHECK(
-        Gem::Common::g_convert_and_compare<TBase, TDerived>(base_ref, other.get()) == derived.get()
-    );
+    CHECK(Gem::Common::convertAndCompare<TBase, TDerived>(base_ref, other.get()) == derived.get());
     CHECK_THROWS_AS(
-        (Gem::Common::g_convert_and_compare<TBase, TDerived>(base_ref, derived.get())),
+        (Gem::Common::convertAndCompare<TBase, TDerived>(base_ref, derived.get())),
         Gem::Common::GException
     );
 }
 
-// --- generate_uuid_v4 ----------------------------------------------------
+// --- generateUuidV4 ----------------------------------------------------
 
 TEST_CASE(
-    "generate_uuid_v4: the canonical form of a version-4 UUID",
-    "[common][helper][generate_uuid_v4]"
+    "generateUuidV4: the canonical form of a version-4 UUID",
+    "[common][helper][generateUuidV4]"
 ) {
-    const std::string first = Gem::Common::generate_uuid_v4();
+    const std::string first = Gem::Common::generateUuidV4();
     REQUIRE(first.size() == 36);
     for(const std::size_t dash : {8UZ, 13UZ, 18UZ, 23UZ}) {
         CHECK(first[dash] == '-');
@@ -403,12 +393,12 @@ TEST_CASE(
     }
     CHECK(first[14] == '4');                             // the version
     CHECK(std::string_view("89ab").contains(first[19])); // the variant
-    CHECK(Gem::Common::generate_uuid_v4() != first);
+    CHECK(Gem::Common::generateUuidV4() != first);
 }
 
 TEST_CASE(
-    "generate_uuid_v4: the UUIDs of eight threads all differ and keep their form",
-    "[common][helper][generate_uuid_v4]"
+    "generateUuidV4: the UUIDs of eight threads all differ and keep their form",
+    "[common][helper][generateUuidV4]"
 ) {
     constexpr std::size_t N_THREADS = 8;
     constexpr std::size_t N_UUIDS = 10000;
@@ -419,7 +409,7 @@ TEST_CASE(
         for(auto &mine : uuids) {
             threads.emplace_back([&mine] {
                 for(std::size_t i = 0; i < N_UUIDS; ++i) {
-                    mine.push_back(Gem::Common::generate_uuid_v4());
+                    mine.push_back(Gem::Common::generateUuidV4());
                 }
             });
         }
@@ -1031,7 +1021,7 @@ TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helpe
 // result is always that of a plain copy.
 
 TEST_CASE(
-    "load_assign: a map of equal keys keeps its nodes; any map ends equal to the source",
+    "LoadAssign: a map of equal keys keeps its nodes; any map ends equal to the source",
     "[common][load]"
 ) {
     using map_t = std::map<int, std::vector<int>>;
@@ -1041,7 +1031,7 @@ TEST_CASE(
     map_t same_keys{{1, {9, 9, 9}}, {4, {9}}, {7, {9, 9}}};
     const auto *const node_value = &same_keys.at(1);
     const auto *const value_storage = same_keys.at(1).data();
-    Gem::Common::load_assign::load(same_keys, src);
+    Gem::Common::LoadAssign::load(same_keys, src);
     CHECK(same_keys == src);
     CHECK(&same_keys.at(1) == node_value);
     CHECK(same_keys.at(1).data() == value_storage);
@@ -1052,13 +1042,13 @@ TEST_CASE(
          map_t{{1, {}}},
          map_t{},
          map_t{{0, {}}, {1, {}}, {4, {}}, {7, {}}}}) {
-        Gem::Common::load_assign::load(dst, src);
+        Gem::Common::LoadAssign::load(dst, src);
         CHECK(dst == src);
     }
 }
 
 namespace {
-/** @brief A plain value type for load_copy_ptr, and one derived from it */
+/** @brief A plain value type for LoadCopyPtr, and one derived from it */
 struct CopyPtrValue {
     CopyPtrValue() = default;
     explicit CopyPtrValue(int v)
@@ -1073,7 +1063,7 @@ struct DerivedCopyPtrValue : CopyPtrValue {};
 } // namespace
 
 TEST_CASE(
-    "load_copy_ptr: a unique_ptr of the element type is assigned in place and otherwise copied "
+    "LoadCopyPtr: a unique_ptr of the element type is assigned in place and otherwise copied "
     "anew",
     "[common][load]"
 ) {
@@ -1082,28 +1072,28 @@ TEST_CASE(
     // An object of the element type: assigned in place
     auto dst = std::make_unique<CopyPtrValue>(1);
     const auto *const before = dst.get();
-    Gem::Common::load_copy_ptr::load(dst, src);
+    Gem::Common::LoadCopyPtr::load(dst, src);
     CHECK(dst.get() == before);
     CHECK(dst->value == 5);
 
     // An object of a derived type: replaced by a copy of the element type, as before
     std::unique_ptr<CopyPtrValue> derived = std::make_unique<DerivedCopyPtrValue>();
-    Gem::Common::load_copy_ptr::load(derived, src);
+    Gem::Common::LoadCopyPtr::load(derived, src);
     CHECK(typeid(*derived) == typeid(CopyPtrValue));
     CHECK(derived->value == 5);
 
     // No object: a fresh copy; an empty source empties the target
     std::unique_ptr<CopyPtrValue> empty;
-    Gem::Common::load_copy_ptr::load(empty, src);
+    Gem::Common::LoadCopyPtr::load(empty, src);
     REQUIRE(empty);
     CHECK(empty->value == 5);
-    Gem::Common::load_copy_ptr::load(empty, std::unique_ptr<CopyPtrValue>{});
+    Gem::Common::LoadCopyPtr::load(empty, std::unique_ptr<CopyPtrValue>{});
     CHECK_FALSE(empty);
 
     // A shared_ptr: its pointee may be shared, so it gets a fresh one and the old one stays unchanged
     auto shared = std::make_shared<CopyPtrValue>(1);
     const auto other_owner = shared;
-    Gem::Common::load_copy_ptr::load(shared, src);
+    Gem::Common::LoadCopyPtr::load(shared, src);
     CHECK(shared != other_owner);
     CHECK(shared->value == 5);
     CHECK(other_owner->value == 1);

@@ -45,7 +45,7 @@
 
 // Geneva headers go here
 #include "common/GChecks.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp" // ascendingNaNLast
+#include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
 #include "geneva/GenevaHelperFunctions.hpp"       // GBestFirst
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GParetoTools.hpp"
@@ -142,7 +142,7 @@ inline std::vector<std::size_t> handOverRank(const std::vector<const Genome::GGe
         return std::ranges::lexicographical_compare(
             members[a]->transformedFitnesses(),
             members[b]->transformedFitnesses(),
-            Gem::Common::ascendingNaNLast
+            Gem::Common::ASCENDING_NAN_LAST
         );
     };
     order.clear();

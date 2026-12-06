@@ -41,7 +41,7 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GExpectationChecksT.hpp" // GToken / expectation / compare_base_t
+#include "common/GExpectationChecksT.hpp" // GToken / expectation / compareBase
 #include "courtier/GCourtierEnums.hpp"    // GSubmissionPolicy
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -126,7 +126,7 @@ class GRandomSearch // NOLINT(cppcoreguidelines-special-member-functions)
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("settings_", self.settings_));
+        return std::make_tuple(Gem::Common::makeMember("settings_", self.settings_));
     }
     ///////////////////////////////////////////////////////////////////////
 

@@ -85,10 +85,10 @@ enum class DataFormat {
  * concrete emitter turns a fully-populated GPlotDesigner into a backend-specific
  * script (a ROOT macro, a gnuplot script, ...).
  */
-class IPlotEmitter {
+class GPlotEmitterI {
 public:
     /** @brief The (defaulted) virtual destructor */
-    virtual ~IPlotEmitter() = default;
+    virtual ~GPlotEmitterI() = default;
 
     /**
      * @brief Emits the complete backend document for a populated designer
@@ -112,7 +112,7 @@ public:
  * GPlotSpec, its data columns and its draw style (GBasePlotter::plotSpec(), dataColumns(),
  * drawStyle()) -- and supports every plot kind.
  */
-class GRootEmitter : public IPlotEmitter {
+class GRootEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete ROOT macro for a populated designer
@@ -140,7 +140,7 @@ public:
  * arguments is drawn as points (gnuplot's pm3d needs gridded data, which a projection gives), and a
  * projected surface or map shows gnuplot's own pm3d sample.
  */
-class GnuplotEmitter : public IPlotEmitter {
+class GGnuplotEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete gnuplot script for a populated designer
@@ -168,7 +168,7 @@ public:
  * it (scriptStyle()): a 1-d histogram always as bars and a 2-d histogram always as a colour map,
  * whatever ROOT draw option it carries.
  */
-class MatplotlibEmitter : public IPlotEmitter {
+class GMatplotlibEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete matplotlib (Python) script for a populated designer
@@ -198,7 +198,7 @@ public:
  * legend's samples are line objects without data, which the gnuplot toolkit keys (a patch without
  * data it does not; other toolkits were not tried); the plotted objects carry no name.
  */
-class OctaveEmitter : public IPlotEmitter {
+class GOctaveEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete Octave / MATLAB (.m) script for a populated designer
@@ -229,7 +229,7 @@ public:
  *     numpy.load(). emitDocument() returns the raw bytes as a std::string; the file
  *     MUST be written in binary (GPlotDesigner::writeToFile keys off fileExtension()).
  */
-class GDataEmitter : public IPlotEmitter {
+class GDataEmitter : public GPlotEmitterI {
 public:
     /** @brief The default constructor selects CSV mode */
     GDataEmitter() = default;
@@ -260,10 +260,10 @@ private:
 /******************************************************************************/
 /**
  * @brief The standard emitter of a backend: what GPlotDesigner::setPlotBackend() installs, and
- * what tells a writer the extension of the backend's files (IPlotEmitter::fileExtension()); the
+ * what tells a writer the extension of the backend's files (GPlotEmitterI::fileExtension()); the
  * DATA backend in its default format, CSV
  */
-[[nodiscard]] std::shared_ptr<IPlotEmitter> makeEmitter(PlotBackend backend);
+[[nodiscard]] std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend);
 
 /******************************************************************************/
 

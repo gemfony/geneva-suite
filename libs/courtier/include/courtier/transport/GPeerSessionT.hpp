@@ -120,30 +120,29 @@ public:
      * checks for a stopped server, and signs itself on/off.
      */
     struct SessionHooks {
-        // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
         /// Checks an item out or parks the session; the argument is how a parked session is woken
-        std::move_only_function<GCheckoutResult<processable_type>(GWakeFn)> getPayloadItem;
+        std::move_only_function<GCheckoutResult<processable_type>(GWakeFn)> get_payload_item;
         /// Checks a returned frame in
-        std::move_only_function<void(GCommandContainerT<processable_type> &&)> putPayloadItem;
+        std::move_only_function<void(GCommandContainerT<processable_type> &&)> put_payload_item;
         /**
          * Ends an item that getPayloadItem handed out as failed (its answer could not be encoded,
          * or its RESULT could not be read): its correlation id, and why
          */
         std::move_only_function<void(Gem::Courtier::CORRELATION_ID_TYPE, const std::string &)>
-            failPayloadItem;
+            fail_payload_item;
         /// Whether the server has been stopped
-        std::move_only_function<bool()> checkServerStopped;
+        std::move_only_function<bool()> check_server_stopped;
         /**
          * Called with true by start(), after the peer has been started, and with false by the
          * destructor of a session that signed on
          */
-        std::move_only_function<void(bool)> serverSignOn;
+        std::move_only_function<void(bool)> server_sign_on;
         /**
          * Called once, when the first message of the client has been read (may be empty): the
          * shell counts the clients that are connected, until the session signs off (on the
          * session's executor)
          */
-        std::move_only_function<void()> clientSpoke;
+        std::move_only_function<void()> client_spoke;
         // NOLINTEND(readability-identifier-naming)
     };
 
@@ -185,7 +184,7 @@ public:
     ~GPeerSessionT() {
         this->forgetBlobs_(); // the shared blob store is left intact for the other peers
         if(signed_on_) {
-            hooks_.serverSignOn(false);
+            hooks_.server_sign_on(false);
         }
     }
 
@@ -203,17 +202,17 @@ public:
         max_message_bytes_ = peer->maxMessageBytes();
         peer->start(
             GPeerHandlers{
-                .onOpen = [self] { self->when_open_(); },
-                .onMessage =
+                .on_open = [self] { self->when_open_(); },
+                .on_message =
                     [self](std::string &&message) { self->when_message_(std::move(message)); },
-                .onClosed =
+                .on_closed =
                     [self](GPeerEnd end, GPeerClose how, std::string_view detail) {
                         self->when_closed_(end, how, detail);
                     }
             }
         );
         // Only now may anyone who learns of this session close its peer.
-        hooks_.serverSignOn(true);
+        hooks_.server_sign_on(true);
         signed_on_ = true;
     }
 
@@ -252,8 +251,8 @@ private:
         }
         if(not spoke_) {
             spoke_ = true;
-            if(hooks_.clientSpoke) {
-                hooks_.clientSpoke();
+            if(hooks_.client_spoke) {
+                hooks_.client_spoke();
             }
         }
         command_container_.reset();
@@ -317,13 +316,13 @@ private:
                 " could not be read: " + Gem::Common::describeException(std::current_exception());
             GEM_LOGGER << "GPeerSessionT<processable_type>: " << what << '\n' << GEM_LOGGING;
             this->forgetBlobs_();
-            hooks_.failPayloadItem(id, what);
+            hooks_.fail_payload_item(id, what);
             return;
         }
         if(command_container_.payloadEmpty()) {
             this->forgetBlobs_(); // the client returned no result; it may lack a blob
         }
-        hooks_.putPayloadItem(std::move(command_container_));
+        hooks_.put_payload_item(std::move(command_container_));
     }
 
     //-------------------------------------------------------------------------
@@ -370,7 +369,7 @@ private:
      */
     void serve_(GPeerI &peer) {
         while(owed_replies_ > 0 && not parked_ && not stopping_ &&
-              not hooks_.checkServerStopped()) {
+              not hooks_.check_server_stopped()) {
             if(auto answer = this->answer_pull_()) {
                 --owed_replies_;
                 peer.send(makeMessage(std::move(*answer)));
@@ -379,7 +378,7 @@ private:
         // The stop may have come while the loop ran (the consumer then hands out neither an item
         // nor a promise, see answer_pull_()); a session that was not parked then is not woken
         // for it.
-        if(not closed_with_error_ && (stopping_ || hooks_.checkServerStopped())) {
+        if(not closed_with_error_ && (stopping_ || hooks_.check_server_stopped())) {
             peer.close(GPeerClose::RUN_ENDED);
             stopping_ = true;
         }
@@ -426,7 +425,7 @@ private:
      */
     void when_closed_(GPeerEnd end, [[maybe_unused]] GPeerClose how, std::string_view detail) {
         if(end != GPeerEnd::CLOSED_HERE && end != GPeerEnd::CLOSED_THERE &&
-           not hooks_.checkServerStopped()) {
+           not hooks_.check_server_stopped()) {
             GEM_LOGGER << "GPeerSessionT<processable_type>: the connection to client " << peer_id_
                        << " has ended: " << detail << '\n'
                        << GEM_LOGGING;
@@ -442,7 +441,7 @@ private:
      * if the item could not be encoded (it has then ended as failed, and the request is still owed)
      */
     std::optional<std::string> answer_pull_() {
-        auto result = hooks_.getPayloadItem(this->wake_function_());
+        auto result = hooks_.get_payload_item(this->wake_function_());
         if(result.parked) {
             parked_ = true;
             return std::nullopt;
@@ -466,7 +465,7 @@ private:
             // it would end the connection, and the next client would meet it again.
             if(bytes.size() > max_message_bytes_) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "the message of " << bytes.size()
                     << " bytes is longer than the transport can carry (" << max_message_bytes_
                     << " bytes)" << '\n'
@@ -480,7 +479,7 @@ private:
                                      Gem::Common::describeException(std::current_exception());
             command_container_.reset();
             this->forgetBlobs_(); // the failed encoding may have counted a blob as sent
-            hooks_.failPayloadItem(id, what);
+            hooks_.fail_payload_item(id, what);
         }
         return std::nullopt;
     }

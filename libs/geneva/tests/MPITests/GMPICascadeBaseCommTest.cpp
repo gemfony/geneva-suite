@@ -181,7 +181,7 @@ int runTest(int argc, char **argv) {
         Gem::Courtier::GMPICascade cascade(
             [] {
                 return Gem::Courtier::GMPICascadeConfig{
-                    .groupSize = 2,
+                    .group_size = 2,
                     .layout = Gem::Courtier::GMPICascadeLayout::SUBMITTER_AND_GROUPS
                 };
             },

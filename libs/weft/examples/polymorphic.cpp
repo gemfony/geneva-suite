@@ -69,10 +69,10 @@ struct Shape {
     [[nodiscard]] virtual double area() const = 0;
 };
 
-class Circle : public Shape {
+class GCircle : public Shape {
 public:
-    Circle() = default; // public default ctor: the registry factory reconstructs through it
-    explicit Circle(double radius)
+    GCircle() = default; // public default ctor: the registry factory reconstructs through it
+    explicit GCircle(double radius)
       : radius_(radius) {
     }
     [[nodiscard]] double area() const override {
@@ -81,18 +81,18 @@ public:
 
 private:
     // Encapsulated serialize, reached only through the befriended access shim.
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("radius", radius_);
+        ar &Gem::Weft::makeNvp("radius", radius_);
     }
     double radius_ = 0.0;
 };
 
-class Rectangle : public Shape {
+class GRectangle : public Shape {
 public:
-    Rectangle() = default;
-    Rectangle(double w, double h)
+    GRectangle() = default;
+    GRectangle(double w, double h)
       : w_(w)
       , h_(h) {
     }
@@ -101,11 +101,11 @@ public:
     }
 
 private:
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("w", w_);
-        ar &Gem::Weft::make_nvp("h", h_);
+        ar &Gem::Weft::makeNvp("w", w_);
+        ar &Gem::Weft::makeNvp("h", h_);
     }
     double w_ = 0.0, h_ = 0.0;
 };
@@ -114,8 +114,8 @@ private:
 
 // One line per concrete type, at namespace scope. The wire tag is the stringized
 // fully-qualified type name, exactly as BOOST_CLASS_EXPORT_IMPLEMENT's GUID.
-GEM_REGISTER_ARCHIVABLE(Shapes::Circle)
-GEM_REGISTER_ARCHIVABLE(Shapes::Rectangle)
+GEM_REGISTER_ARCHIVABLE(Shapes::GCircle)
+GEM_REGISTER_ARCHIVABLE(Shapes::GRectangle)
 
 namespace {
 
@@ -149,8 +149,8 @@ std::shared_ptr<Shapes::Shape> roundtrip(const std::shared_ptr<Shapes::Shape> &p
 int main() {
     using namespace Gem::Weft;
 
-    const std::shared_ptr<Shapes::Shape> circle = std::make_shared<Shapes::Circle>(2.0);
-    const std::shared_ptr<Shapes::Shape> rect = std::make_shared<Shapes::Rectangle>(3.0, 4.0);
+    const std::shared_ptr<Shapes::Shape> circle = std::make_shared<Shapes::GCircle>(2.0);
+    const std::shared_ptr<Shapes::Shape> rect = std::make_shared<Shapes::GRectangle>(3.0, 4.0);
 
     // Binary: the dynamic type is reconstructed and its area matches.
     const auto c_bin = roundtrip<GBinaryOArchive, GBinaryIArchive>(circle);

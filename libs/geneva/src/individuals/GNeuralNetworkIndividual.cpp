@@ -60,7 +60,7 @@
 #include <utility>
 #include <vector>
 
-// The nested value structs trainingSet / networkData are NOT wire-polymorphic (no
+// The nested value structs trainingSet / GNetworkData are NOT wire-polymorphic (no
 // gemfony_common_root_t; they travel by value in the saveToDisk training-data path,
 // off the individual's wire serialize), so only the individual itself is registered
 // for GArchive polymorphic dispatch.
@@ -78,11 +78,11 @@ namespace Gem::Geneva::Individuals {
  * @param n_input The number of input nodes (size of the Input vector)
  * @param n_output The number of output nodes (size of the Output vector)
  */
-trainingSet::trainingSet(const std::size_t &n_input, const std::size_t &n_output)
-  : nInputNodes(n_input)
-  , nOutputNodes(n_output)
-  , Input(n_input, 0.)
-  , Output(n_output, 0.) { /* nothing */
+TrainingSet::TrainingSet(const std::size_t &n_input, const std::size_t &n_output)
+  : n_input_nodes(n_input)
+  , n_output_nodes(n_output)
+  , input(n_input, 0.)
+  , output(n_output, 0.) { /* nothing */
 }
 
 /******************************************************************************/
@@ -94,8 +94,8 @@ trainingSet::trainingSet(const std::size_t &n_input, const std::size_t &n_output
  * @param e The expected outcome of the comparison
  * @param limit The maximum allowed deviation of two floating point values under FP_SIMILARITY
  */
-void trainingSet::compare(
-    const trainingSet &cp,
+void TrainingSet::compare(
+    const TrainingSet &cp,
     const Gem::Common::Expectation &e,
     const double &limit
 ) const {
@@ -104,19 +104,27 @@ void trainingSet::compare(
     Gem::Common::GToken token("trainingSet", e, limit);
 
     // Compare our local data
-    Gem::Common::compare_t(
-        Gem::Common::getIdentity(nInputNodes, cp.nInputNodes, "nInputNodes", "cp.nInputNodes"),
+    Gem::Common::compareIdentity(
+        Gem::Common::getIdentity(n_input_nodes, cp.n_input_nodes, "nInputNodes", "cp.nInputNodes"),
         token
     );
-    Gem::Common::compare_t(
-        Gem::Common::getIdentity(nOutputNodes, cp.nOutputNodes, "nOutputNodes", "cp.nOutputNodes"),
+    Gem::Common::compareIdentity(
+        Gem::Common::getIdentity(
+            n_output_nodes,
+            cp.n_output_nodes,
+            "nOutputNodes",
+            "cp.nOutputNodes"
+        ),
         token
     );
 
     // As whole vectors, so that sets of different sizes differ instead of being read past their end
-    Gem::Common::compare_t(Gem::Common::getIdentity(Input, cp.Input, "Input", "cp.Input"), token);
-    Gem::Common::compare_t(
-        Gem::Common::getIdentity(Output, cp.Output, "Output", "cp.Output"),
+    Gem::Common::compareIdentity(
+        Gem::Common::getIdentity(input, cp.input, "Input", "cp.Input"),
+        token
+    );
+    Gem::Common::compareIdentity(
+        Gem::Common::getIdentity(output, cp.output, "Output", "cp.Output"),
         token
     );
 
@@ -131,7 +139,7 @@ void trainingSet::compare(
  * The default constructor. Private, as it is only needed for (de-)serialization
  * purposes.
  */
-networkData::networkData() = default;
+GNetworkData::GNetworkData() = default;
 
 /******************************************************************************/
 /**
@@ -139,7 +147,7 @@ networkData::networkData() = default;
  *
  * @param array_size The desired number of training-set slots (initially empty pointers)
  */
-networkData::networkData(const std::size_t &array_size)
+GNetworkData::GNetworkData(const std::size_t &array_size)
   : data_(array_size) { /* nothing */
 }
 
@@ -149,34 +157,34 @@ networkData::networkData(const std::size_t &array_size)
  *
  * @param network_data_file The name of a file holding the (serialized) training data to load
  */
-networkData::networkData(const std::string &network_data_file) {
+GNetworkData::GNetworkData(const std::string &network_data_file) {
     this->loadFromDisk(network_data_file);
 }
 
 /******************************************************************************/
 /**
- * @brief Deep-copies the training sets of another networkData object (an empty slot stays empty).
+ * @brief Deep-copies the training sets of another GNetworkData object (an empty slot stays empty).
  *
  * @param cp The source object
  * @return The deep copy of cp's training-set slots
  */
-std::vector<std::shared_ptr<trainingSet>>
-networkData::deepCopyOfTrainingSets(const networkData &cp) {
-    std::vector<std::shared_ptr<trainingSet>> copy;
+std::vector<std::shared_ptr<TrainingSet>>
+GNetworkData::deepCopyOfTrainingSets(const GNetworkData &cp) {
+    std::vector<std::shared_ptr<TrainingSet>> copy;
     copy.reserve(cp.data_.size());
     for(const auto &t_s : cp.data_) {
-        copy.push_back(t_s ? std::make_shared<trainingSet>(*t_s) : std::shared_ptr<trainingSet>{});
+        copy.push_back(t_s ? std::make_shared<TrainingSet>(*t_s) : std::shared_ptr<TrainingSet>{});
     }
     return copy;
 }
 
 /******************************************************************************/
 /**
- * @brief Initializes with data from another networkData object
+ * @brief Initializes with data from another GNetworkData object
  *
- * @param cp A constant reference to another networkData object whose data is deep-copied
+ * @param cp A constant reference to another GNetworkData object whose data is deep-copied
  */
-networkData::networkData(const networkData &cp)
+GNetworkData::GNetworkData(const GNetworkData &cp)
   : Gem::Common::GValueContainerT<std::size_t>(cp)
   , data_(deepCopyOfTrainingSets(cp))
   , init_range_(cp.init_range_) { /* nothing */
@@ -186,19 +194,19 @@ networkData::networkData(const networkData &cp)
 /**
  * A standard destructor.
  */
-networkData::~networkData() = default;
+GNetworkData::~GNetworkData() = default;
 
 /******************************************************************************/
 /**
- * @brief Copies the data of another networkData object into this object.
+ * @brief Copies the data of another GNetworkData object into this object.
  *
  * Every member is assigned, init_range_ included (it is serialized and copied by the copy constructor
  * as well).
  *
- * @param cp A constant reference to another networkData object whose data is deep-copied
+ * @param cp A constant reference to another GNetworkData object whose data is deep-copied
  * @return A reference to this object
  */
-networkData &networkData::operator=(const networkData &cp) {
+GNetworkData &GNetworkData::operator=(const GNetworkData &cp) {
     if(this != &cp) {
         Gem::Common::GValueContainerT<std::size_t>::operator=(cp);
         data_ = deepCopyOfTrainingSets(cp);
@@ -212,24 +220,24 @@ networkData &networkData::operator=(const networkData &cp) {
  * @brief Searches for compliance with expectations with respect to another object
  * of the same type
  *
- * @param cp A constant reference to another networkData object to compare against
+ * @param cp A constant reference to another GNetworkData object to compare against
  * @param e The expected outcome of the comparison
  * @param limit The maximum allowed deviation of two floating point values under FP_SIMILARITY
  */
-void networkData::compare(
-    const networkData &cp,
+void GNetworkData::compare(
+    const GNetworkData &cp,
     const Gem::Common::Expectation &e,
     const double &limit
 ) const {
     Gem::Common::GToken token("networkData", e, limit);
 
     // The entry localMembers_() leaves out of the comparison: the geometry ...
-    Gem::Common::compare_t(
+    Gem::Common::compareIdentity(
         Gem::Common::getIdentity(this->data_cnt_, cp.data_cnt_, "this->data_cnt_", "cp.data_cnt_"),
         token
     );
     // ... and the members it compares, the training sets by their contents
-    Gem::Common::g_compare_members(localMembers_(), cp.localMembers_(), token);
+    Gem::Common::compareMembers(localMembers_(), cp.localMembers_(), token);
 
     // React on deviations from the expectation
     token.evaluate();
@@ -241,7 +249,7 @@ void networkData::compare(
  *
  * @param network_data_file The name of the file the data should be saved to (GArchive JSON)
  */
-void networkData::saveToDisk(const std::string &network_data_file) const {
+void GNetworkData::saveToDisk(const std::string &network_data_file) const {
     // The GArchive JSON codec: self-describing, readable on disk
     using enum Gem::Common::SerializationMode;
     Gem::Common::archiveToFile(network_data_file, "networkData", *this, JSON);
@@ -253,18 +261,18 @@ void networkData::saveToDisk(const std::string &network_data_file) const {
  *
  * @param network_data_file The name of the file from which the data should be loaded (GArchive JSON)
  */
-void networkData::loadFromDisk(const std::string &network_data_file) {
+void GNetworkData::loadFromDisk(const std::string &network_data_file) {
     // A file that is missing or cannot be decoded (a truncated file, or -- most commonly -- a
     // training-data file written by an incompatible Geneva version) otherwise escapes as an
     // uncaught exception; catch it and bail out with an actionable diagnostic instead.
-    networkData loaded(0);
+    GNetworkData loaded(0);
     try {
         using enum Gem::Common::SerializationMode;
         Gem::Common::archiveFromFile(network_data_file, "networkData", loaded, JSON);
     }
     catch(const std::exception &e) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Failed to read the training-data file" << '\n'
             << "  " << network_data_file << '\n'
             << "as a GArchive JSON archive. Reason:" << '\n'
@@ -288,10 +296,10 @@ void networkData::loadFromDisk(const std::string &network_data_file) {
  * @param t_s A std::shared_ptr<trainingSet> object, pointing to the training set to store (shared, not cloned)
  * @param pos The position in the internal array in which the data set should be stored (must be < array size)
  */
-void networkData::addTrainingSet(std::shared_ptr<trainingSet> t_s, const std::size_t &pos) {
+void GNetworkData::addTrainingSet(std::shared_ptr<TrainingSet> t_s, const std::size_t &pos) {
     if(pos >= data_.size()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "pos = " << pos << " exceeds end of array (size = " << data_.size() << ")" << '\n'
         );
     }
@@ -306,8 +314,8 @@ void networkData::addTrainingSet(std::shared_ptr<trainingSet> t_s, const std::si
  * @param pos The position from which an item should be retrieved
  * @return The training set at the requested position, or std::nullopt if pos is out of range
  */
-std::optional<std::shared_ptr<trainingSet>>
-networkData::getTrainingSet(const std::size_t &pos) const {
+std::optional<std::shared_ptr<TrainingSet>>
+GNetworkData::trainingSet(const std::size_t &pos) const {
     if(pos >= data_.size()) {
         return std::nullopt;
     }
@@ -320,7 +328,7 @@ networkData::getTrainingSet(const std::size_t &pos) const {
  *
  * @return The number of input nodes (the first stored layer size)
  */
-std::size_t networkData::nInputNodes() const {
+std::size_t GNetworkData::nInputNodes() const {
     return this->front();
 }
 
@@ -330,7 +338,7 @@ std::size_t networkData::nInputNodes() const {
  *
  * @return The number of output nodes (the last stored layer size)
  */
-std::size_t networkData::nOutputNodes() const {
+std::size_t GNetworkData::nOutputNodes() const {
     return this->back();
 }
 
@@ -344,7 +352,7 @@ std::size_t networkData::nOutputNodes() const {
  *
  * @return The figure, to be written through any dietrich backend
  */
-Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
+Gem::Dietrich::GPlotDesigner GNetworkData::trainingDataPlot() const {
     Gem::Common::checkThat(
         nInputNodes() == 2 and nOutputNodes() == 1,
         "The figure of the training data needs two input nodes and one output node; got ",
@@ -356,7 +364,7 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
     std::array<std::vector<std::tuple<double, double>>, 2> points; // output < 0.5, output >= 0.5
     for(const auto &t_s : data_) {
         if(t_s) { // a slot that holds no training set has nothing to show
-            points.at(t_s->Output[0] < 0.5 ? 0 : 1).emplace_back(t_s->Input[0], t_s->Input[1]);
+            points.at(t_s->output[0] < 0.5 ? 0 : 1).emplace_back(t_s->input[0], t_s->input[1]);
         }
     }
 
@@ -397,7 +405,7 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
  *
  * @param output_file The name of the file the ROOT macro is written to
  */
-void networkData::toROOT(const std::string &output_file) const {
+void GNetworkData::toROOT(const std::string &output_file) const {
     if(nInputNodes() != 2 || nOutputNodes() != 1) {
         GEM_LOGGER << "Got inappropriate number of input and/or output nodes: " << nInputNodes()
                    << "/" << nOutputNodes() << '\n'
@@ -417,7 +425,7 @@ void networkData::toROOT(const std::string &output_file) const {
  *
  * @return true if an initialization range has been registered, false otherwise
  */
-bool networkData::initRangeSet() const {
+bool GNetworkData::initRangeSet() const {
     return not init_range_.empty();
 }
 
@@ -427,7 +435,7 @@ bool networkData::initRangeSet() const {
  *
  * @param init_range A vector of (lower, upper) tuples, one per input dimension, defining the init range
  */
-void networkData::setInitRange(const std::vector<std::tuple<double, double>> &init_range) {
+void GNetworkData::setInitRange(const std::vector<std::tuple<double, double>> &init_range) {
     init_range_ = init_range;
 }
 
@@ -437,7 +445,7 @@ void networkData::setInitRange(const std::vector<std::tuple<double, double>> &in
  *
  * @return A vector of (lower, upper) tuples, one per input dimension (empty if none was set)
  */
-std::vector<std::tuple<double, double>> networkData::getInitRange() const {
+std::vector<std::tuple<double, double>> GNetworkData::getInitRange() const {
     return init_range_;
 }
 
@@ -447,7 +455,7 @@ std::vector<std::tuple<double, double>> networkData::getInitRange() const {
  *
  * @return A dash-separated string of the per-layer node counts (e.g. "2-4-4-1")
  */
-std::string networkData::getNetworkGeometryString() const {
+std::string GNetworkData::getNetworkGeometryString() const {
     std::ostringstream result;
 
     for(std::size_t i = 0; i < this->size() - 1; i++) {
@@ -461,12 +469,12 @@ std::string networkData::getNetworkGeometryString() const {
 /**
  * @brief Creates a deep clone of this object
  *
- * @return A std::shared_ptr to a newly allocated deep copy of this networkData object
+ * @return A std::shared_ptr to a newly allocated deep copy of this GNetworkData object
  */
-std::shared_ptr<networkData> networkData::clone() const {
+std::shared_ptr<GNetworkData> GNetworkData::clone() const {
     // Lock access to this function
     std::scoped_lock<std::mutex> const lock(m_);
-    auto result = std::make_shared<networkData>(*this);
+    auto result = std::make_shared<GNetworkData>(*this);
     return result;
 }
 
@@ -554,7 +562,7 @@ TransferFunction GNeuralNetworkIndividual::transferFunction() const {
  * over the range of the training data, drawn as a surface whose colour map is projected onto the
  * floor of the plot box. Every dietrich backend can draw it.
  *
- * The range is the one the training data report (networkData::getInitRange()), [0, 1] in both
+ * The range is the one the training data report (GNetworkData::getInitRange()), [0, 1] in both
  * dimensions if they report none. A network without two input nodes has no such figure and is
  * refused.
  *
@@ -813,14 +821,14 @@ void GNeuralNetworkIndividual::writeTrainedNetwork(const std::string &header_fil
 /******************************************************************************/
 /**
  * @brief Builds the shared, immutable semantic architecture for a given network geometry (DM §4). The layer
- * sizes are read from the networkData; the architecture then exposes per-layer weight offsets into the
+ * sizes are read from the GNetworkData; the architecture then exposes per-layer weight offsets into the
  * flat genome, layout-agnostically.
  *
  * @param n_d The network data describing the per-layer node counts (the network geometry)
  * @return A std::shared_ptr to a newly built, immutable GNeuralNetworkArchitecture for that geometry
  */
 std::shared_ptr<const GNeuralNetworkArchitecture>
-GNeuralNetworkIndividual::makeArchitecture(const networkData &n_d) {
+GNeuralNetworkIndividual::makeArchitecture(const GNetworkData &n_d) {
     return std::make_shared<const GNeuralNetworkArchitecture>(
         n_d | std::ranges::to<std::vector<std::size_t>>()
     );
@@ -830,7 +838,7 @@ GNeuralNetworkIndividual::makeArchitecture(const networkData &n_d) {
 /**
  * @brief Lazily (re)builds and returns the cached semantic architecture. The cache is transient (not
  * serialised, not copied), so it is rebuilt on first use after construction, copy or deserialisation;
- * the network geometry always comes from the (singleton-backed) networkData.
+ * the network geometry always comes from the (singleton-backed) GNetworkData.
  *
  * @return A constant reference to the cached semantic architecture for this individual's geometry
  */
@@ -875,15 +883,15 @@ std::vector<double> GNeuralNetworkIndividual::evaluate() {
 
     // Now loop over all data sets
     std::size_t current_pos = 0;
-    std::optional<std::shared_ptr<trainingSet>> o;
-    while((o = n_d_->getTrainingSet(current_pos++))) {
+    std::optional<std::shared_ptr<TrainingSet>> o;
+    while((o = n_d_->trainingSet(current_pos++))) {
         // Retrieve a constant reference to the training data set for faster access
-        const trainingSet &t_s = **o;
+        const TrainingSet &t_s = **o;
 
         // Calculate the error made and add it to the result
-        const std::vector<double> outputs = this->networkOutput(w, t_s.Input);
+        const std::vector<double> outputs = this->networkOutput(w, t_s.input);
         for(std::size_t node_counter = 0; node_counter < outputs.size(); node_counter++) {
-            result += Gem::Common::gsquared(outputs[node_counter] - t_s.Output[node_counter]);
+            result += Gem::Common::gsquared(outputs[node_counter] - t_s.output[node_counter]);
         }
     }
 
@@ -977,7 +985,7 @@ double GNeuralNetworkIndividual::transfer(const double &value) const {
 
     default: {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Got invalid tranfer function " << t_f_ << '\n'
+            Gem::Common::GErrorStreamer() << "Got invalid tranfer function " << t_f_ << '\n'
         );
     } break;
     }
@@ -1007,7 +1015,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     const std::size_t n_layers = n_d->size();
     if(n_layers < 2) { // Two layers are required at the minimum (3 and 4 layers are useful)
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Invalid number of layers supplied (" << n_layers << ")." << '\n'
             << "Did you set up the network architecture ?" << '\n'
         );
@@ -1022,7 +1030,7 @@ Genome::GGenomeData GNeuralNetworkIndividual::buildGenome(const Config &c) {
     for(const auto &layer_n_nodes : *n_d) {
         if(layer_n_nodes == 0) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Found invalid number of nodes in layer: " << layer_n_nodes << '\n'
                 << "Did you set up the network architecture ?" << '\n'
             );
@@ -1069,20 +1077,20 @@ namespace Gem::Common {
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief A factory function for networkData objects, used by GSingletonT. It
+ * @brief A factory function for GNetworkData objects, used by GSingletonT. It
  * queries a global options store for the name of the network data file
  *
- * @return A std::shared_ptr to a newly created networkData object (loaded from the configured
+ * @return A std::shared_ptr to a newly created GNetworkData object (loaded from the configured
  *         training-data file, or from the default data file if none is configured)
  */
 template <>
-std::shared_ptr<Gem::Geneva::Individuals::networkData> TFactory_GSingletonT() {
+std::shared_ptr<Gem::Geneva::Individuals::GNetworkData> singletonFactory() {
     if(neuralNetworkOptions()->contains("training_data_file")) {
-        return std::make_shared<Gem::Geneva::Individuals::networkData>(
+        return std::make_shared<Gem::Geneva::Individuals::GNetworkData>(
             neuralNetworkOptions()->at("training_data_file")
         );
     }
-    return std::make_shared<Gem::Geneva::Individuals::networkData>("./DataSets/hyper_cube.dat");
+    return std::make_shared<Gem::Geneva::Individuals::GNetworkData>("./DataSets/hyper_cube.dat");
 }
 
 } /* namespace Gem::Common */

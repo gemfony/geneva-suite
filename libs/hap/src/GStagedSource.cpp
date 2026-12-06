@@ -28,7 +28,7 @@
  ********************************************************************************/
 
 #include "hap/GStagedSource.hpp"
-#include "GRotatingPool.hpp" // the shared lock-free rotating-block pool
+#include "GRotatingPoolT.hpp" // the shared lock-free rotating-block pool
 
 #include <cstddef>
 #include <cstdint>
@@ -41,7 +41,7 @@ namespace Gem::Hap::Detail {
  *
  * The pool is a function-local static, constructed on the first claim (after the
  * random factory exists) and shared by every STAGED proxy. It is the same
- * lock-free Gem::Hap::Detail::GRotatingPool the QUARANTINE source uses (see there for the
+ * lock-free Gem::Hap::Detail::GRotatingPoolT the QUARANTINE source uses (see there for the
  * ring, the producer, and the benign-race analysis), but STAGED copies the
  * claimed chunk out (word-by-word, each an aligned 64-bit atomic load) into the
  * caller's private double buffer: after the copy the proxy serves from its own
@@ -52,7 +52,7 @@ namespace Gem::Hap::Detail {
  * @param n   Number of 64-bit words to copy out (must equal STAGED_CHUNK_WORDS)
  */
 void stagedClaim(std::uint64_t *dst, [[maybe_unused]] std::size_t n) {
-    static GRotatingPool<STAGED_CHUNK_WORDS> pool; // thread-safe init (C++ magic statics)
+    static GRotatingPoolT<STAGED_CHUNK_WORDS> pool; // thread-safe init (C++ magic statics)
     pool.copyChunkInto(dst);
 }
 

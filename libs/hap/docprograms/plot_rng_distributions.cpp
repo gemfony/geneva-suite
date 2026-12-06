@@ -239,7 +239,7 @@ int main() {
     GRandomT<RandomSource::QUEUE> gr;
 
     std::normal_distribution<double> gauss(0., 0.5);
-    bi_normal_distribution<double>
+    GBiNormalDistributionT<double>
         dgauss(0. /*mean*/, 0.5 /*sigma1*/, 0.5 /*sigma2*/, 2. /*distance*/);
     std::uniform_real_distribution<double> even(0., 1.);
     std::uniform_real_distribution<double> evenwb(-3., 2.);

@@ -166,8 +166,8 @@ class GFitnessMonitor // NOLINT(cppcoreguidelines-special-member-functions)
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_monitor_inds_", self.n_monitor_inds_),
-            Gem::Common::make_member("stream_name_", self.stream_name_)
+            Gem::Common::makeMember("n_monitor_inds_", self.n_monitor_inds_),
+            Gem::Common::makeMember("stream_name_", self.stream_name_)
         );
     }
 
@@ -246,13 +246,13 @@ class GCollectiveMonitor // NOLINT(cppcoreguidelines-special-member-functions)
      * Single declaration of this class'es only local data member,
      * pluggable_monitors_ (a container of cloneable monitor pointers). It drives
      * the GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place
-     * via make_cloneable_container_member -- the same shape GBasePlotter uses for
+     * via makeCloneableContainerMember -- the same shape GBasePlotter uses for
      * its secondary_plotter_.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeCloneableContainerMember(
                 "pluggable_monitors_",
                 self.pluggable_monitors_
             )
@@ -398,23 +398,23 @@ class GProgressPlotMonitorT // NOLINT(cppcoreguidelines-special-member-functions
     /**
      * Single declaration of this class'es local data members, driving the
      * GReflectiveInterfaceT-generated serialize(), load_() and compare_() from one place. These are
-     * all plain CONFIG members (make_member) plus fp_prof_var_vec_ (a
-     * std::vector<parPropSpec<fp_type>> of by-value Gemfony objects, handled uniformly
-     * through make_member); the stream and its plot are transient and NOT serialized.
+     * all plain CONFIG members (makeMember) plus fp_prof_var_vec_ (a
+     * std::vector<GParPropSpecT<fp_type>> of by-value Gemfony objects, handled uniformly
+     * through makeMember); the stream and its plot are transient and NOT serialized.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("fp_prof_var_vec_", self.fp_prof_var_vec_),
-            Gem::Common::make_member("canvas_label_", self.canvas_label_),
-            Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("canvas_dimensions_", self.canvas_dimensions_),
-            Gem::Common::make_member("monitor_best_only_", self.monitor_best_only_),
-            Gem::Common::make_member("monitor_valid_only_", self.monitor_valid_only_),
-            Gem::Common::make_member("observe_boundaries_", self.observe_boundaries_),
-            Gem::Common::make_member("add_print_command_", self.add_print_command_),
-            Gem::Common::make_member("variable_names_", self.variable_names_),
-            Gem::Common::make_member("landscape_resolution_", self.landscape_resolution_)
+            Gem::Common::makeMember("fp_prof_var_vec_", self.fp_prof_var_vec_),
+            Gem::Common::makeMember("canvas_label_", self.canvas_label_),
+            Gem::Common::makeMember("stream_name_", self.stream_name_),
+            Gem::Common::makeMember("canvas_dimensions_", self.canvas_dimensions_),
+            Gem::Common::makeMember("monitor_best_only_", self.monitor_best_only_),
+            Gem::Common::makeMember("monitor_valid_only_", self.monitor_valid_only_),
+            Gem::Common::makeMember("observe_boundaries_", self.observe_boundaries_),
+            Gem::Common::makeMember("add_print_command_", self.add_print_command_),
+            Gem::Common::makeMember("variable_names_", self.variable_names_),
+            Gem::Common::makeMember("landscape_resolution_", self.landscape_resolution_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -456,7 +456,7 @@ public:
 	  */
     GProgressPlotMonitorT(const GProgressPlotMonitorT<fp_type> &cp)
       : Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase>(cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/
@@ -472,7 +472,7 @@ public:
         if(this != &cp) {
             Gem::Common::GReflectiveInterfaceT<GProgressPlotMonitorT<fp_type>, OA::GMonitorBase>::
             operator=(cp);
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
         return *this;
     }
@@ -495,7 +495,7 @@ public:
         // Check that the parameter string isn't empty
         if(par_str.empty()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Parameter string " << par_str << " is empty" << '\n'
             );
         }
@@ -733,12 +733,12 @@ public:
 
     /***************************************************************************/
     /**
-	  * @brief Determines a suitable label for a given parPropSpec value
+	  * @brief Determines a suitable label for a given GParPropSpecT value
 	  *
 	  * @param s A parameter-property specification whose variable descriptor is turned into a label
 	  * @return A human-readable label string for the given variable
 	  */
-    [[nodiscard]] std::string getLabel(const Genome::parPropSpec<fp_type> &s) const {
+    [[nodiscard]] std::string getLabel(const Genome::GParPropSpecT<fp_type> &s) const {
         // A name set with setVariableNames() wins; otherwise the variable is labelled by its
         // position.
         for(std::size_t i = 0; i < fp_prof_var_vec_.size() && i < variable_names_.size(); ++i) {
@@ -964,8 +964,8 @@ private:
         const auto narrowed = [&](std::size_t i, auto const &var) {
             const auto &b = bounds.at(i); // without bounds the profiled range stays as it is
             return std::pair{
-                b ? std::max<double>(var.lowerBoundary, b->lower) : var.lowerBoundary,
-                b ? std::min<double>(var.upperBoundary, b->upper) : var.upperBoundary
+                b ? std::max<double>(var.lower_boundary, b->lower) : var.lower_boundary,
+                b ? std::min<double>(var.upper_boundary, b->upper) : var.upper_boundary
             };
         };
         const auto [x_lo, x_hi] = narrowed(ix, fp_prof_var_vec_[0]);
@@ -1009,7 +1009,7 @@ private:
         const auto values = ind.GGenome::template parameterValues<fp_type>(); // once per individual
         for(auto const &spec : fp_prof_var_vec_) {
             const auto v = values.at(spec.index);
-            if(observe_boundaries_ && (v < spec.lowerBoundary || v > spec.upperBoundary)) {
+            if(observe_boundaries_ && (v < spec.lower_boundary || v > spec.upper_boundary)) {
                 return;
             }
             row.emplace_back(static_cast<double>(v));
@@ -1022,7 +1022,7 @@ private:
 
     /************************************************************************/
 
-    std::vector<Genome::parPropSpec<fp_type>>
+    std::vector<Genome::GParPropSpecT<fp_type>>
         fp_prof_var_vec_; ///< Holds information about variables to be profiled
 
     std::string canvas_label_ = std::string("Progress information"); ///< The title of the plot
@@ -1088,12 +1088,12 @@ class GAllSolutionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("fitness_thresholds_", self.fitness_thresholds_),
-            Gem::Common::make_member("use_raw_fitness_", self.use_raw_fitness_),
-            Gem::Common::make_member("show_validity_", self.show_validity_),
-            Gem::Common::make_member("record_initial_", self.record_initial_),
-            Gem::Common::make_member("fitness_only_", self.fitness_only_)
+            Gem::Common::makeMember("stream_name_", self.stream_name_),
+            Gem::Common::makeMember("fitness_thresholds_", self.fitness_thresholds_),
+            Gem::Common::makeMember("use_raw_fitness_", self.use_raw_fitness_),
+            Gem::Common::makeMember("show_validity_", self.show_validity_),
+            Gem::Common::makeMember("record_initial_", self.record_initial_),
+            Gem::Common::makeMember("fitness_only_", self.fitness_only_)
         );
     }
 
@@ -1248,10 +1248,10 @@ class GNAdaptionsMonitor // NOLINT(cppcoreguidelines-special-member-functions)
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("canvas_dimensions_", self.canvas_dimensions_),
-            Gem::Common::make_member("monitor_best_only_", self.monitor_best_only_),
-            Gem::Common::make_member("add_print_command_", self.add_print_command_)
+            Gem::Common::makeMember("stream_name_", self.stream_name_),
+            Gem::Common::makeMember("canvas_dimensions_", self.canvas_dimensions_),
+            Gem::Common::makeMember("monitor_best_only_", self.monitor_best_only_),
+            Gem::Common::makeMember("add_print_command_", self.add_print_command_)
         );
     }
 
@@ -1380,12 +1380,12 @@ class GAdaptorPropertyMonitorT // NOLINT(cppcoreguidelines-special-member-functi
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("adaptor_name_", self.adaptor_name_),
-            Gem::Common::make_member("property_", self.property_),
-            Gem::Common::make_member("canvas_dimensions_", self.canvas_dimensions_),
-            Gem::Common::make_member("monitor_best_only_", self.monitor_best_only_),
-            Gem::Common::make_member("add_print_command_", self.add_print_command_)
+            Gem::Common::makeMember("stream_name_", self.stream_name_),
+            Gem::Common::makeMember("adaptor_name_", self.adaptor_name_),
+            Gem::Common::makeMember("property_", self.property_),
+            Gem::Common::makeMember("canvas_dimensions_", self.canvas_dimensions_),
+            Gem::Common::makeMember("monitor_best_only_", self.monitor_best_only_),
+            Gem::Common::makeMember("add_print_command_", self.add_print_command_)
         );
     }
 
@@ -1726,10 +1726,10 @@ class GProcessingTimesMonitor // NOLINT(cppcoreguidelines-special-member-functio
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("stream_name_", self.stream_name_),
-            Gem::Common::make_member("canvas_dimensions_", self.canvas_dimensions_),
-            Gem::Common::make_member("n_bins_x_", self.n_bins_x_),
-            Gem::Common::make_member("n_bins_y_", self.n_bins_y_)
+            Gem::Common::makeMember("stream_name_", self.stream_name_),
+            Gem::Common::makeMember("canvas_dimensions_", self.canvas_dimensions_),
+            Gem::Common::makeMember("n_bins_x_", self.n_bins_x_),
+            Gem::Common::makeMember("n_bins_y_", self.n_bins_y_)
         );
     }
 

@@ -219,7 +219,7 @@ public:
         for(auto &&[pos, item] : std::views::enumerate(items)) {
             if(item && not item->is_due_for_processing() && not item->is_processed()) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "processBatch(): the work item in slot " << pos << " is neither due for "
                     << "processing nor processed (" << item->processingStatusAsStr() << ")." << '\n'
                     << "Mark an item due (mark_as_due_for_processing()) before submitting it."

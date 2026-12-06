@@ -170,7 +170,7 @@ public:
       , implicit_allowed_(implicit_allowed)
       , impl_val_(std::move(impl_val)) {
         static_assert(
-            not std::is_enum_v<parameter_type> || named_enum<parameter_type>,
+            not std::is_enum_v<parameter_type> || NamedEnum<parameter_type>,
             "An enumeration on the command line is read by name: give it a name table "
             "(gem_enum_names(), see common/GCommonEnums.hpp)"
         );
@@ -196,7 +196,7 @@ private:
 	  * @return The comment, for an enumeration followed by "(one of A, B or C)"
 	  */
     static std::string withNames(std::string const &comment) {
-        if constexpr(named_enum<parameter_type>) {
+        if constexpr(NamedEnum<parameter_type>) {
             return comment + " (one of " + enumNameList<parameter_type>() + ")";
         }
         else {
@@ -210,7 +210,7 @@ private:
      * enumeration as its number, a duration not at all and an 8-bit integer as a character
      */
     static constexpr bool HAS_VALUE_TEXT =
-        named_enum<parameter_type> || IntegralDuration<parameter_type> ||
+        NamedEnum<parameter_type> || IntegralDuration<parameter_type> ||
         std::is_same_v<parameter_type, std::int8_t> || std::is_same_v<parameter_type, std::uint8_t>;
 
     /***************************************************************************/
@@ -222,7 +222,7 @@ private:
 	  * @return The name of an enumeration's value, the count of a duration, the number
 	  */
     static std::string valueText(parameter_type const &value) {
-        if constexpr(named_enum<parameter_type>) {
+        if constexpr(NamedEnum<parameter_type>) {
             return enumName(value);
         }
         else if constexpr(IntegralDuration<parameter_type>) {
@@ -344,7 +344,7 @@ namespace Detail {
  */
 template <typename value_type>
 std::string clValueText(value_type const &value) {
-    if constexpr(named_enum<value_type>) {
+    if constexpr(NamedEnum<value_type>) {
         return enumName(value);
     }
     else if constexpr(IntegralDuration<value_type>) {
@@ -515,7 +515,7 @@ GCLParsableI &GParserBuilder::registerCLParameter(
                 if(not parameter) {
                     return std::string("(not given)");
                 }
-                if constexpr(named_enum<parameter_type>) {
+                if constexpr(NamedEnum<parameter_type>) {
                     return enumName(*parameter);
                 }
                 else if constexpr(IntegralDuration<parameter_type>) {
@@ -548,7 +548,7 @@ namespace boost {
  * @throws boost::program_options::error_with_option_name if the text is neither a name nor the
  *         number of a value; the text lists the names and proposes the nearest one, if one is close
  */
-template <Gem::Common::named_enum enum_type>
+template <Gem::Common::NamedEnum enum_type>
 // NOLINTNEXTLINE(readability-identifier-naming): the name Boost.ProgramOptions looks for
 void validate(
     boost::any &v,

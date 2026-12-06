@@ -46,14 +46,14 @@
 // Boost headers go here
 
 // Gemfony headers go here
-#include "common/GArchiveNamed.hpp" // archive_named / archive_named_base (the named member / base emitters)
+#include "common/GArchiveNamed.hpp" // archiveNamed / archiveNamedBase (the named member / base emitters)
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "weft/GArchive.hpp"
 
 namespace Gem::Common {
 
 /******************************************************************************/
-// archive_named / archive_named_base -- the named-member and named-base emitters for
+// archiveNamed / archiveNamedBase -- the named-member and named-base emitters for
 // a plain member / a base slice -- live in the low-dependency GArchiveNamed.hpp
 // (re-exported here via the include above) so hand-written serialize sites can pull
 // them in without this whole reflection header.
@@ -65,40 +65,39 @@ namespace Gem::Common {
  * A class declares its local members exactly once through a localMembers() pair
  * (const + non-const) that returns a tuple of descriptors (a name plus a reference
  * to the member). serialize(), load_() and compare_() then all derive their
- * behaviour from that single declaration -- via serialize_members(),
- * g_load_members() and g_compare_members() -- instead of each function enumerating
+ * behaviour from that single declaration -- via serializeMembers(),
+ * loadMembers() and compareMembers() -- instead of each function enumerating
  * the members separately. This removes the "added a member but forgot to update
  * load_()/compare_()" class of bugs.
  *
  * How a member participates is factored into THREE INDEPENDENT AXES, each chosen by
  * a small policy:
  *
- *  - serialize : ser_emit (through the archive by NVP) | ser_skip (omit);
- *  - load      : load_assign (plain =) | load_clone_ptr | load_clone_container
- *                (deep clone) | load_atomic (.store(.load()));
- *  - compare   : cmp_value (compare_t / getIdentity) | cmp_atomic (compare the
- *                loaded value) | cmp_skip (not part of comparable identity).
+ *  - serialize : SerEmit (through the archive by NVP) | SerSkip (omit);
+ *  - load      : LoadAssign (plain =) | LoadClonePtr | LoadCloneContainer
+ *                (deep clone) | LoadAtomic (.store(.load()));
+ *  - compare   : CmpValue (compareIdentity / getIdentity) | CmpAtomic (compare the
+ *                loaded value) | CmpSkip (not part of comparable identity).
  *
- * A descriptor (member_desc) composes one policy per axis; the make_* factories
+ * A descriptor (MemberDesc) composes one policy per axis; the make_* factories
  * name the combinations actually in use (member_t, cloneable_member_t, atomic_member_t,
  * load_only_member_t, transient_member_t). Because the axes are orthogonal, a new
  * participation pattern is a new factory line -- NOT a new descriptor type carrying
- * a fresh set of g_serialize_one / g_load_one / g_compare_one overloads. The three
+ * a fresh set of serializeOne / loadOne / compareOne overloads. The three
  * g_*_one dispatchers are each written once and forward to the relevant policy.
  *
  * This header holds the descriptors, the serialize and load policies (whose
  * dependencies live here) and the serialize/load derivations. The compare
  * derivation lives in GExpectationChecksT.hpp (it depends on the comparison DSL);
  * the compare axis is represented here by opaque tag types only, on which
- * g_compare_one() there dispatches.
+ * compareOne() there dispatches.
  */
 
 /******************************************************************************/
 // --- serialize axis -------------------------------------------------------
 
 /** @brief Serialize policy: emit the member through the archive under its NVP name. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct ser_emit {
+struct SerEmit {
     /**
      * @brief Serializes the member by NVP.
      * @tparam archive_type The GArchive codec type
@@ -109,13 +108,12 @@ struct ser_emit {
      */
     template <typename archive_type, typename T>
     static void serialize(archive_type &ar, const char *name, T &ref) {
-        Gem::Common::archive_named(ar, name, ref);
+        Gem::Common::archiveNamed(ar, name, ref);
     }
 };
 
 /** @brief Serialize policy: skip the member (not part of the on-wire / on-disk form). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct ser_skip {
+struct SerSkip {
     /**
      * @brief Emits nothing: the member is excluded from the folded serialize().
      * @tparam archive_type The GArchive codec type
@@ -130,14 +128,13 @@ struct ser_skip {
  * @brief Serialize policy for a *base subobject*: emit its slice as a named, nested sub-object.
  *
  * Unlike the other serialize policies, the descriptor's referenced value is the *derived* object itself
- * (not a data member), and archive_named_base<base_type>(derived) serialises its base_type slice.
+ * (not a data member), and archiveNamedBase<base_type>(derived) serialises its base_type slice.
  * Use it for a stateful, non-container base that cannot be tied in through a single data member.
  *
  * @tparam base_type The base class whose slice is serialised
  */
 template <typename base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct ser_base_object {
+struct SerBaseObject {
     /**
      * @brief Serialises the base_type slice of @p derived under @p name.
      * @tparam archive_type The GArchive codec type
@@ -148,7 +145,7 @@ struct ser_base_object {
      */
     template <typename archive_type, typename derived_type>
     static void serialize(archive_type &ar, const char *name, derived_type &derived) {
-        Gem::Common::archive_named_base<base_type>(ar, name, derived);
+        Gem::Common::archiveNamedBase<base_type>(ar, name, derived);
     }
 };
 
@@ -156,8 +153,7 @@ struct ser_base_object {
 // --- load axis ------------------------------------------------------------
 
 /** @brief Load policy: plain assignment (copies a scalar; SHARES a std::shared_ptr, not deep-cloned). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_assign {
+struct LoadAssign {
     /**
      * @brief Assigns @p src to @p dst.
      *
@@ -193,8 +189,7 @@ struct load_assign {
 };
 
 /** @brief Load policy: deep clone of a single std::shared_ptr<Cloneable> (no pointer aliasing). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_clone_ptr {
+struct LoadClonePtr {
     /**
      * @brief Deep-clones the pointee of @p src into @p dst.
      * @tparam dst_type The destination std::shared_ptr<Cloneable> type
@@ -209,8 +204,7 @@ struct load_clone_ptr {
 };
 
 /** @brief Load policy: deep clone of every element of a container of std::shared_ptr<Cloneable>. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_clone_container {
+struct LoadCloneContainer {
     /**
      * @brief Deep-clones each element of @p src into @p dst.
      * @tparam dst_type The destination pointer-container type
@@ -225,8 +219,7 @@ struct load_clone_container {
 };
 
 /** @brief Load policy: atomic load/store (a std::atomic is not copy-assignable). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_atomic {
+struct LoadAtomic {
     /**
      * @brief Loads the source atomic's value and stores it into the destination atomic.
      * @tparam dst_type The destination std::atomic<...> type
@@ -241,13 +234,12 @@ struct load_atomic {
 };
 
 /** @brief Load policy: deep copy of a smart-pointer pointee via its COPY CONSTRUCTOR (not clone()). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_copy_ptr {
+struct LoadCopyPtr {
     /**
      * @brief Copies the pointee of @p src into @p dst (empty source -> empty destination).
      *
      * For a pointer to a plain value type that is copy-constructible but does NOT carry the Gemfony
-     * clone()/load() interface (so load_clone_ptr does not apply). Works for unique_ptr and shared_ptr.
+     * clone()/load() interface (so LoadClonePtr does not apply). Works for unique_ptr and shared_ptr.
      * A unique_ptr that already holds an object of exactly the element type is copy-assigned in place, so
      * the object keeps its storage; otherwise, and always for a shared_ptr (whose pointee others may
      * share), a fresh pointee of the element type is copy-constructed.
@@ -278,8 +270,7 @@ struct load_copy_ptr {
 
 /** @brief Load policy for a *base subobject*: copy-assign the base_type slice (its own operator=). */
 template <typename base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct load_base_slice {
+struct LoadBaseSlice {
     /**
      * @brief Copy-assigns the base_type slice of @p src onto @p dst (base_type::operator=).
      *
@@ -299,20 +290,17 @@ struct load_base_slice {
 
 /******************************************************************************/
 // --- compare axis (behaviour lives in GExpectationChecksT.hpp) -------------
-// The compare operation depends on the comparison DSL (compare_t / getIdentity /
+// The compare operation depends on the comparison DSL (compareIdentity / getIdentity /
 // GToken), declared in GExpectationChecksT.hpp -- a header that includes THIS one,
 // not the reverse. So the compare axis is represented here by opaque tag types
-// only; g_compare_one() there dispatches on the tag via if constexpr.
+// only; compareOne() there dispatches on the tag via if constexpr.
 
-/** @brief Compare policy tag: compare the member's value via compare_t / getIdentity. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct cmp_value {};
+/** @brief Compare policy tag: compare the member's value via compareIdentity / getIdentity. */
+struct CmpValue {};
 /** @brief Compare policy tag: compare the LOADED value of a std::atomic member. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct cmp_atomic {};
+struct CmpAtomic {};
 /** @brief Compare policy tag: skip the member (not part of comparable identity). */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct cmp_skip {};
+struct CmpSkip {};
 
 /******************************************************************************/
 /**
@@ -321,43 +309,42 @@ struct cmp_skip {};
  * Carries the member's name (used as the serialization NVP tag) and a reference to
  * it, plus one policy per axis fixing how it is serialized, loaded and compared.
  * The name is a compile-time string literal (const char*) with static storage
- * duration, so the pointer handed to make_nvp is always valid.
+ * duration, so the pointer handed to makeNvp is always valid.
  *
  * @tparam T    The type of the referenced member (const-qualified in a const context)
- * @tparam ser_type  The serialize policy (ser_emit / ser_skip)
- * @tparam load_type The load policy (load_assign / load_clone_ptr / load_clone_container / load_atomic)
- * @tparam cmp_type  The compare policy tag (cmp_value / cmp_atomic / cmp_skip)
+ * @tparam ser_type  The serialize policy (SerEmit / SerSkip)
+ * @tparam load_type The load policy (LoadAssign / LoadClonePtr / LoadCloneContainer / LoadAtomic)
+ * @tparam cmp_type  The compare policy tag (CmpValue / CmpAtomic / CmpSkip)
  */
 template <typename T, typename ser_type, typename load_type, typename cmp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct member_desc {
+struct MemberDesc {
     const char *name;
     T &ref; // T& in a non-const context, T const& in a const context
 };
 
 /******************************************************************************/
 // Named descriptor kinds, each a fixed policy composition. These aliases are the
-// vocabulary the factories and call sites speak; member_desc keeps the three-axis
+// vocabulary the factories and call sites speak; MemberDesc keeps the three-axis
 // behaviour explicit and total behind them.
 
 /** @brief A plain member: serialized, plain-assigned on load, value-compared. */
 template <typename T>
-using member_t = member_desc<T, ser_emit, load_assign, cmp_value>;
+using member_t = MemberDesc<T, SerEmit, LoadAssign, CmpValue>;
 /** @brief A single std::shared_ptr<Cloneable>: serialized, deep-cloned on load, value-compared. */
 template <typename T>
-using cloneable_member_t = member_desc<T, ser_emit, load_clone_ptr, cmp_value>;
+using cloneable_member_t = MemberDesc<T, SerEmit, LoadClonePtr, CmpValue>;
 /** @brief A container of std::shared_ptr<Cloneable>: serialized, element-wise deep-cloned on load, value-compared. */
 template <typename T>
-using cloneable_container_member_t = member_desc<T, ser_emit, load_clone_container, cmp_value>;
+using cloneable_container_member_t = MemberDesc<T, SerEmit, LoadCloneContainer, CmpValue>;
 /** @brief A std::atomic member: serialized via the free atomic serialization, load/store on load, compared by its loaded value. */
 template <typename T>
-using atomic_member_t = member_desc<T, ser_emit, load_atomic, cmp_atomic>;
+using atomic_member_t = MemberDesc<T, SerEmit, LoadAtomic, CmpAtomic>;
 /** @brief A load-only member: skipped by BOTH serialize and compare, plain-assigned on load only. */
 template <typename T>
-using load_only_member_t = member_desc<T, ser_skip, load_assign, cmp_skip>;
+using load_only_member_t = MemberDesc<T, SerSkip, LoadAssign, CmpSkip>;
 /** @brief A transient member: skipped by serialize, plain-assigned on load, yet STILL value-compared. */
 template <typename T>
-using transient_member_t = member_desc<T, ser_skip, load_assign, cmp_value>;
+using transient_member_t = MemberDesc<T, SerSkip, LoadAssign, CmpValue>;
 
 /******************************************************************************/
 // Factories. Each names one policy composition; a class lists ALL of its members
@@ -372,8 +359,7 @@ using transient_member_t = member_desc<T, ser_skip, load_assign, cmp_value>;
  * @return A member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-member_t<T> make_member(const char *name, T &ref) {
+member_t<T> makeMember(const char *name, T &ref) {
     return member_t<T>{name, ref};
 }
 
@@ -389,8 +375,7 @@ member_t<T> make_member(const char *name, T &ref) {
  * @return A cloneable_member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-cloneable_member_t<T> make_cloneable_member(const char *name, T &ref) {
+cloneable_member_t<T> makeCloneableMember(const char *name, T &ref) {
     return cloneable_member_t<T>{name, ref};
 }
 
@@ -405,8 +390,7 @@ cloneable_member_t<T> make_cloneable_member(const char *name, T &ref) {
  * @return A cloneable_container_member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-cloneable_container_member_t<T> make_cloneable_container_member(const char *name, T &ref) {
+cloneable_container_member_t<T> makeCloneableContainerMember(const char *name, T &ref) {
     return cloneable_container_member_t<T>{name, ref};
 }
 
@@ -423,8 +407,7 @@ cloneable_container_member_t<T> make_cloneable_container_member(const char *name
  * @return An atomic_member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-atomic_member_t<T> make_atomic_member(const char *name, T &ref) {
+atomic_member_t<T> makeAtomicMember(const char *name, T &ref) {
     return atomic_member_t<T>{name, ref};
 }
 
@@ -432,7 +415,7 @@ atomic_member_t<T> make_atomic_member(const char *name, T &ref) {
  * @brief Builds one named load-only member for a localMembers() tuple.
  *
  * The member is plain-assigned on load (sharing a std::shared_ptr, copying a scalar) but skipped by
- * BOTH serialize_members() and g_compare_members(). Use it for a member that is copied when one object
+ * BOTH serializeMembers() and compareMembers(). Use it for a member that is copied when one object
  * is loaded from another, yet is neither part of the object's comparable identity nor emitted through
  * the folded serialize():
  *
@@ -449,8 +432,7 @@ atomic_member_t<T> make_atomic_member(const char *name, T &ref) {
  * @return A load_only_member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-load_only_member_t<T> make_load_only_member(const char *name, T &ref) {
+load_only_member_t<T> makeLoadOnlyMember(const char *name, T &ref) {
     return load_only_member_t<T>{name, ref};
 }
 
@@ -473,8 +455,7 @@ load_only_member_t<T> make_load_only_member(const char *name, T &ref) {
  * @return A transient_member_t pairing @p name with @p ref
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-transient_member_t<T> make_transient_member(const char *name, T &ref) {
+transient_member_t<T> makeTransientMember(const char *name, T &ref) {
     return transient_member_t<T>{name, ref};
 }
 
@@ -483,61 +464,58 @@ transient_member_t<T> make_transient_member(const char *name, T &ref) {
  *
  * For state that travels on the wire / to disk and is copied when one object is loaded from another, yet
  * is deliberately NOT part of the object's comparable identity (e.g. a shared 1:N configuration pointer,
- * or a result store). It is serialized (ser_emit), plain-assigned on load (sharing a shared_ptr), and
+ * or a result store). It is serialized (SerEmit), plain-assigned on load (sharing a shared_ptr), and
  * skipped by compare.
  *
  * @tparam T The (deduced) type of the referenced member
  * @param name The member's serialization NVP tag
  * @param ref A reference to the data member
- * @return A member_desc composing ser_emit / load_assign / cmp_skip
+ * @return A MemberDesc composing SerEmit / LoadAssign / CmpSkip
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-member_desc<T, ser_emit, load_assign, cmp_skip> make_uncompared_member(const char *name, T &ref) {
-    return member_desc<T, ser_emit, load_assign, cmp_skip>{name, ref};
+MemberDesc<T, SerEmit, LoadAssign, CmpSkip> makeUncomparedMember(const char *name, T &ref) {
+    return MemberDesc<T, SerEmit, LoadAssign, CmpSkip>{name, ref};
 }
 
 /**
  * @brief Builds a serialized-but-not-compared, deep-cloned single-pointer member.
  *
- * As make_uncompared_member, but the std::shared_ptr<Cloneable> pointee is deep-cloned on load (via
+ * As makeUncomparedMember, but the std::shared_ptr<Cloneable> pointee is deep-cloned on load (via
  * copyCloneableSmartPointer) rather than shared.
  *
  * @tparam T The (deduced) type of the referenced std::shared_ptr<Cloneable> member
  * @param name The member's serialization NVP tag
  * @param ref A reference to the data member
- * @return A member_desc composing ser_emit / load_clone_ptr / cmp_skip
+ * @return A MemberDesc composing SerEmit / LoadClonePtr / CmpSkip
  */
 template <typename T>
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-member_desc<T, ser_emit, load_clone_ptr, cmp_skip>
-make_uncompared_cloneable_member(const char *name, T &ref) {
+MemberDesc<T, SerEmit, LoadClonePtr, CmpSkip>
+makeUncomparedCloneableMember(const char *name, T &ref) {
     // NOLINTEND(readability-identifier-naming)
-    return member_desc<T, ser_emit, load_clone_ptr, cmp_skip>{name, ref};
+    return MemberDesc<T, SerEmit, LoadClonePtr, CmpSkip>{name, ref};
 }
 
 /**
  * @brief Builds a descriptor for a stateful, non-container BASE subobject.
  *
- * The base is serialised as a named, nested sub-object (archive_named_base<base_type>),
+ * The base is serialised as a named, nested sub-object (archiveNamedBase<base_type>),
  * copy-assigned on load via base_type::operator= (its own value semantics), and excluded from comparison
  * (compare the base's state separately if it is part of identity). The referenced value is the
  * derived object itself, so pass `self`. This is the general tool for a stateful base that cannot
  * be tied in through a single data member (unlike a container base, whose lone data_cnt_ is tied in
- * with make_cloneable_container_member instead).
+ * with makeCloneableContainerMember instead).
  *
  * @tparam base_type The base class whose slice is carried
  * @tparam self_type The (deduced) derived (const or non-const) type of *this
  * @param name The base's serialization NVP tag
  * @param self A reference to the derived object (*this)
- * @return A member_desc composing ser_base_object<base_type> / load_base_slice<base_type> / cmp_skip
+ * @return A MemberDesc composing SerBaseObject<base_type> / LoadBaseSlice<base_type> / CmpSkip
  */
 template <typename base_type, typename self_type>
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-member_desc<self_type, ser_base_object<base_type>, load_base_slice<base_type>, cmp_skip>
-make_base_object_member(const char *name, self_type &self) {
+MemberDesc<self_type, SerBaseObject<base_type>, LoadBaseSlice<base_type>, CmpSkip>
+makeBaseObjectMember(const char *name, self_type &self) {
     // NOLINTEND(readability-identifier-naming)
-    return member_desc<self_type, ser_base_object<base_type>, load_base_slice<base_type>, cmp_skip>{
+    return MemberDesc<self_type, SerBaseObject<base_type>, LoadBaseSlice<base_type>, CmpSkip>{
         name,
         self
     };
@@ -566,10 +544,9 @@ template <
     typename ser_type,
     typename load_type,
     typename cmp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_load_one(
-    member_desc<dst_type, ser_type, load_type, cmp_type> &dst,
-    const member_desc<src_type, ser_type, load_type, cmp_type> &src
+void loadOne(
+    MemberDesc<dst_type, ser_type, load_type, cmp_type> &dst,
+    const MemberDesc<src_type, ser_type, load_type, cmp_type> &src
 ) {
     load_type::load(dst.ref, src.ref);
 }
@@ -584,13 +561,12 @@ void g_load_one(
  * @param seq Index sequence used to expand the pack; its value is unused
  */
 template <typename dst_tuple_type, typename src_tuple_type, std::size_t... I>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_load_members_impl(
+void loadMembersImpl(
     dst_tuple_type &dst,
     const src_tuple_type &src,
     [[maybe_unused]] std::index_sequence<I...> seq
 ) {
-    (g_load_one(std::get<I>(dst), std::get<I>(src)), ...);
+    (loadOne(std::get<I>(dst), std::get<I>(src)), ...);
 }
 
 /**
@@ -601,20 +577,19 @@ void g_load_members_impl(
  * @param src The source member tuple (taken by value; its references read through)
  */
 template <typename dst_tuple_type, typename src_tuple_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_load_members(dst_tuple_type dst, src_tuple_type src) {
+void loadMembers(dst_tuple_type dst, src_tuple_type src) {
     static_assert(
         std::tuple_size_v<dst_tuple_type> == std::tuple_size_v<src_tuple_type>,
-        "g_load_members: localMembers() arity mismatch"
+        "loadMembers: localMembers() arity mismatch"
     );
-    g_load_members_impl(dst, src, std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
+    loadMembersImpl(dst, src, std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
 }
 
 /******************************************************************************/
 /**
  * @brief Serializes one member descriptor by applying its serialize policy.
  *
- * ser_emit puts the member through the archive under its name; ser_skip emits nothing. This lets a
+ * SerEmit puts the member through the archive under its name; SerSkip emits nothing. This lets a
  * class's serialize() derive its member list from the same single localMembers() declaration that
  * load_() and compare_() use.
  *
@@ -632,8 +607,7 @@ template <
     typename ser_type,
     typename load_type,
     typename cmp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_serialize_one(archive_type &ar, member_desc<T, ser_type, load_type, cmp_type> &m) {
+void serializeOne(archive_type &ar, MemberDesc<T, ser_type, load_type, cmp_type> &m) {
     ser_type::serialize(ar, m.name, m.ref);
 }
 
@@ -647,13 +621,12 @@ void g_serialize_one(archive_type &ar, member_desc<T, ser_type, load_type, cmp_t
  * @param seq Index sequence used to expand the pack; its value is unused
  */
 template <typename archive_type, typename tuple_type, std::size_t... I>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void serialize_members_impl(
+void serializeMembersImpl(
     archive_type &ar,
     tuple_type &members,
     [[maybe_unused]] std::index_sequence<I...> seq
 ) {
-    (g_serialize_one(ar, std::get<I>(members)), ...);
+    (serializeOne(ar, std::get<I>(members)), ...);
 }
 
 /**
@@ -664,9 +637,8 @@ void serialize_members_impl(
  * @param members The localMembers() tuple whose entries are serialized (taken by value)
  */
 template <typename archive_type, typename tuple_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void serialize_members(archive_type &ar, tuple_type members) {
-    serialize_members_impl(ar, members, std::make_index_sequence<std::tuple_size_v<tuple_type>>{});
+void serializeMembers(archive_type &ar, tuple_type members) {
+    serializeMembersImpl(ar, members, std::make_index_sequence<std::tuple_size_v<tuple_type>>{});
 }
 
 /******************************************************************************/

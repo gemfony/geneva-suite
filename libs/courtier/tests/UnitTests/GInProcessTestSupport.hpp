@@ -57,24 +57,24 @@ namespace Gem::Courtier::Tests {
 
 /******************************************************************************/
 /** @brief An io context with a few threads; stops and joins them when it goes */
-class IoThreads {
+class GIoThreads {
 public:
     /** @brief @param n_threads How many threads run the context */
-    explicit IoThreads(std::size_t n_threads = 4) {
+    explicit GIoThreads(std::size_t n_threads = 4) {
         for(std::size_t i = 0; i < n_threads; ++i) {
             threads_.emplace_back([this] { ctx_.run(); });
         }
     }
     /** @brief Stops the context and joins its threads */
-    ~IoThreads() {
+    ~GIoThreads() {
         guard_.reset();
         ctx_.stop();
         threads_.clear(); // joins
     }
-    IoThreads(const IoThreads &) = delete;
-    IoThreads(IoThreads &&) = delete;
-    IoThreads &operator=(const IoThreads &) = delete;
-    IoThreads &operator=(IoThreads &&) = delete;
+    GIoThreads(const GIoThreads &) = delete;
+    GIoThreads(GIoThreads &&) = delete;
+    GIoThreads &operator=(const GIoThreads &) = delete;
+    GIoThreads &operator=(GIoThreads &&) = delete;
 
     /** @brief @return The executor of the context */
     boost::asio::any_io_executor executor() {
@@ -93,10 +93,10 @@ private:
  * @brief Holds the thread of an executor with one thread (a process that does not run) from its
  * construction until release() or its destruction: a handler posted there waits.
  */
-class ExecutorHold {
+class GExecutorHold {
 public:
     /** @brief Returns when the thread is held @param executor The executor (one thread) */
-    explicit ExecutorHold(const boost::asio::any_io_executor &executor) {
+    explicit GExecutorHold(const boost::asio::any_io_executor &executor) {
         boost::asio::post(executor, [held = held_, released = released_] {
             held->count_down();
             released->wait();
@@ -105,13 +105,13 @@ public:
     }
     /** @brief Releases the thread, if release() has not */
     // NOLINTNEXTLINE(bugprone-exception-escape): release() counts the latch down once only, so its check cannot fail
-    ~ExecutorHold() {
+    ~GExecutorHold() {
         this->release();
     }
-    ExecutorHold(const ExecutorHold &) = delete;
-    ExecutorHold(ExecutorHold &&) = delete;
-    ExecutorHold &operator=(const ExecutorHold &) = delete;
-    ExecutorHold &operator=(ExecutorHold &&) = delete;
+    GExecutorHold(const GExecutorHold &) = delete;
+    GExecutorHold(GExecutorHold &&) = delete;
+    GExecutorHold &operator=(const GExecutorHold &) = delete;
+    GExecutorHold &operator=(GExecutorHold &&) = delete;
 
     /** @brief Lets the thread go on; once */
     void release() {

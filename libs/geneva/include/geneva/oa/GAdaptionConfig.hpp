@@ -83,7 +83,7 @@ using Gem::Common::GNumberOrAuto;
  * gauss(), biGauss() or int32Gauss(): the adapting algorithm chooses the rate when it adopts the
  * configuration. A configuration file writes it "auto".
  */
-using Gem::Common::automatic;
+using Gem::Common::AUTOMATIC;
 
 /******************************************************************************/
 /**
@@ -214,7 +214,7 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
  */
 struct GaussSettings {
     double sigma = 0.025;                  ///< the start sigma, a fraction of the parameter's range
-    GNumberOrAuto sigma_sigma = automatic; ///< the self-adaption rate of sigma, or automatic
+    GNumberOrAuto sigma_sigma = AUTOMATIC; ///< the self-adaption rate of sigma, or automatic
     double min_sigma = 0.001;              ///< the lower bound of sigma (fraction of the range)
     double max_sigma = 1;                  ///< the upper bound of sigma (fraction of the range)
     double adaption_probability = 1.0;     ///< the probability that a value is changed
@@ -293,15 +293,15 @@ using Int32GaussSettings = GaussSettings;
  */
 struct BiGaussSettings {
     double sigma1 = 0.025;                  ///< the start sigma of the first Gaussian
-    GNumberOrAuto sigma_sigma1 = automatic; ///< the self-adaption rate of sigma1, or automatic
+    GNumberOrAuto sigma_sigma1 = AUTOMATIC; ///< the self-adaption rate of sigma1, or automatic
     double min_sigma1 = 0.001;              ///< the lower bound of sigma1
     double max_sigma1 = 1;                  ///< the upper bound of sigma1
     double sigma2 = 0.025;                  ///< the start sigma of the second Gaussian
-    GNumberOrAuto sigma_sigma2 = automatic; ///< the self-adaption rate of sigma2, or automatic
+    GNumberOrAuto sigma_sigma2 = AUTOMATIC; ///< the self-adaption rate of sigma2, or automatic
     double min_sigma2 = 0.001;              ///< the lower bound of sigma2
     double max_sigma2 = 1;                  ///< the upper bound of sigma2
     double delta = 0.5;                     ///< the start distance of the two peaks
-    GNumberOrAuto sigma_delta = automatic;  ///< the self-adaption rate of delta, or automatic
+    GNumberOrAuto sigma_delta = AUTOMATIC;  ///< the self-adaption rate of delta, or automatic
     double min_delta = 0.;                  ///< the lower bound of delta
     double max_delta = 1;                   ///< the upper bound of delta
     double adaption_probability = 1.0;      ///< the probability that a value is changed
@@ -449,7 +449,7 @@ struct FlipSettings {
  * @tparam T The channel's parameter type (double, float, std::int32_t or bool)
  */
 template <typename T>
-class GGroupConfigHandle {
+class GGroupConfigHandleT {
     // Only the configuration hands out handles (groupDouble() etc., forLabel())
     friend class GAdaptionConfig;
 
@@ -461,7 +461,7 @@ class GGroupConfigHandle {
      *
      * @param groups Non-owning pointers to the GroupSpec objects this handle will configure (must outlive the handle)
      */
-    explicit GGroupConfigHandle(std::vector<GroupSpec<T> *> groups)
+    explicit GGroupConfigHandleT(std::vector<GroupSpec<T> *> groups)
       : groups_(std::move(groups)) {
         /* nothing */
     }
@@ -473,7 +473,7 @@ public:
      * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &gauss(const GaussSettings &g) {
+    GGroupConfigHandleT &gauss(const GaussSettings &g) {
         static_assert(
             std::is_floating_point_v<T>,
             "gauss() is only available for floating point groups"
@@ -488,7 +488,7 @@ public:
      * @param b The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &biGauss(const BiGaussSettings &b) {
+    GGroupConfigHandleT &biGauss(const BiGaussSettings &b) {
         static_assert(
             std::is_floating_point_v<T>,
             "biGauss() is only available for floating point groups"
@@ -525,7 +525,7 @@ public:
      * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &int32Gauss(const Int32GaussSettings &g) {
+    GGroupConfigHandleT &int32Gauss(const Int32GaussSettings &g) {
         static_assert(
             std::is_same_v<T, std::int32_t>,
             "int32Gauss() is only available for int32 groups"
@@ -541,7 +541,7 @@ public:
      * @param f The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &flip(const FlipSettings &f) {
+    GGroupConfigHandleT &flip(const FlipSettings &f) {
         static_assert(
             std::is_integral_v<T>,
             "flip() is only available for integer / boolean groups"
@@ -564,7 +564,7 @@ public:
      * @param mode The adaption mode to apply to every adaptor kind of the spanned groups
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
+    GGroupConfigHandleT &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         for(GroupSpec<T> *g : groups_) {
             g->gauss.mode = mode;
             g->bigauss.mode = mode;
@@ -639,10 +639,10 @@ class GLabelConfigHandle {
      * @param b The handle spanning the labelled bool groups
      */
     GLabelConfigHandle(
-        GGroupConfigHandle<double> d,
-        GGroupConfigHandle<float> f,
-        GGroupConfigHandle<std::int32_t> i,
-        GGroupConfigHandle<bool> b
+        GGroupConfigHandleT<double> d,
+        GGroupConfigHandleT<float> f,
+        GGroupConfigHandleT<std::int32_t> i,
+        GGroupConfigHandleT<bool> b
     )
       : d_(std::move(d))
       , f_(std::move(f))
@@ -706,10 +706,10 @@ public:
     }
 
 private:
-    GGroupConfigHandle<double> d_;
-    GGroupConfigHandle<float> f_;
-    GGroupConfigHandle<std::int32_t> i_;
-    GGroupConfigHandle<bool> b_;
+    GGroupConfigHandleT<double> d_;
+    GGroupConfigHandleT<float> f_;
+    GGroupConfigHandleT<std::int32_t> i_;
+    GGroupConfigHandleT<bool> b_;
 };
 
 /******************************************************************************/
@@ -776,7 +776,7 @@ public:
      * @param index The position of the target group within the double channel
      * @return A handle spanning that single double group (throws if index is out of range)
      */
-    GGroupConfigHandle<double> groupDouble(std::size_t index) {
+    GGroupConfigHandleT<double> groupDouble(std::size_t index) {
         return oneHandle(d_, index, "double");
     }
     /**
@@ -785,7 +785,7 @@ public:
      * @param index The position of the target group within the float channel
      * @return A handle spanning that single float group (throws if index is out of range)
      */
-    GGroupConfigHandle<float> groupFloat(std::size_t index) {
+    GGroupConfigHandleT<float> groupFloat(std::size_t index) {
         return oneHandle(f_, index, "float");
     }
     /**
@@ -794,7 +794,7 @@ public:
      * @param index The position of the target group within the int32 channel
      * @return A handle spanning that single int32 group (throws if index is out of range)
      */
-    GGroupConfigHandle<std::int32_t> groupInt32(std::size_t index) {
+    GGroupConfigHandleT<std::int32_t> groupInt32(std::size_t index) {
         return oneHandle(i_, index, "int32");
     }
     /**
@@ -803,7 +803,7 @@ public:
      * @param index The position of the target group within the bool channel
      * @return A handle spanning that single bool group (throws if index is out of range)
      */
-    GGroupConfigHandle<bool> groupBool(std::size_t index) {
+    GGroupConfigHandleT<bool> groupBool(std::size_t index) {
         return oneHandle(b_, index, "bool");
     }
 
@@ -817,7 +817,7 @@ public:
         const std::int32_t id = labelId(name);
         if(id < 0) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Label \"" << name << "\" is not present in the genome." << '\n'
             );
         }
@@ -826,7 +826,7 @@ public:
         if(d_labelEmpty(id) && f_labelEmpty(id) && i_labelEmpty(id) && b_labelEmpty(id)) {
             // Defensive: a registered label string with no group carrying its id (should not happen).
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Label \"" << name << "\" resolves to no group." << '\n'
             );
         }
@@ -1068,17 +1068,17 @@ private:
      * @return A handle spanning the one selected group
      */
     template <typename T>
-    static GGroupConfigHandle<T>
+    static GGroupConfigHandleT<T>
     oneHandle(std::vector<GroupSpec<T>> &groups, std::size_t index, const char *channel) {
         if(index >= groups.size()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In GAdaptionConfig::group" << channel << "(): Error!" << '\n'
                 << "Group index " << index << " is out of range (" << groups.size() << " groups)."
                 << '\n'
             );
         }
-        return GGroupConfigHandle<T>(std::vector<GroupSpec<T> *>{&groups[index]});
+        return GGroupConfigHandleT<T>(std::vector<GroupSpec<T> *>{&groups[index]});
     }
 
     /**
@@ -1090,14 +1090,14 @@ private:
      * @return A handle spanning all matching groups (possibly empty)
      */
     template <typename T>
-    static GGroupConfigHandle<T> labelHandle(std::vector<GroupSpec<T>> &groups, std::int32_t id) {
+    static GGroupConfigHandleT<T> labelHandle(std::vector<GroupSpec<T>> &groups, std::int32_t id) {
         std::vector<GroupSpec<T> *> targets;
         for(GroupSpec<T> &g : groups) {
             if(g.label_id == id) {
                 targets.push_back(&g);
             }
         }
-        return GGroupConfigHandle<T>(std::move(targets));
+        return GGroupConfigHandleT<T>(std::move(targets));
     }
 
     /**
@@ -1141,7 +1141,7 @@ private:
     ) {
         if(cfg.size() != layout.size()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Group count mismatch on the " << channel << " channel: config has "
                 << cfg.size() << ", genome has " << layout.size() << '\n'
             );
@@ -1149,7 +1149,7 @@ private:
         for(auto const &[gi, c, l] : std::views::zip(std::views::iota(0uz), cfg, layout)) {
             if(c.start != l.start || c.len != l.len || c.label_id != l.label_id) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "Structural mismatch on the " << channel << " channel, group " << gi << '\n'
                 );
             }

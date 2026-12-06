@@ -76,7 +76,7 @@ constexpr std::size_t N_ITEMS = 8;
 std::size_t serializedSizeOfOneItem() {
     GRandomNumberContainer probe(DOUBLES_PER_ITEM);
     Gem::Weft::GBinaryOArchive oa;
-    oa &Gem::Weft::make_nvp("item", probe);
+    oa &Gem::Weft::makeNvp("item", probe);
     return oa.str().size();
 }
 

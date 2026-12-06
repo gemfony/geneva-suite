@@ -130,7 +130,7 @@ int main() {
 
             default:
                 throw GException(
-                    g_error_streamer()
+                    GErrorStreamer()
                     << "Error in main(): Incorrect object type requested: " << o << '\n'
                 );
                 break;

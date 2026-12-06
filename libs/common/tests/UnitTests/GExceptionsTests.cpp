@@ -53,26 +53,26 @@ TEST_CASE("GException: stream-out operator prints what()", "[common][exceptions]
     CHECK(oss.str() == "payload-text");
 }
 
-TEST_CASE("g_expectation_violation: derives from GException", "[common][exceptions]") {
-    static_assert(std::is_base_of_v<Gem::Common::GException, Gem::Common::g_expectation_violation>);
+TEST_CASE("GExpectationViolation: derives from GException", "[common][exceptions]") {
+    static_assert(std::is_base_of_v<Gem::Common::GException, Gem::Common::GExpectationViolation>);
 
     // Can be caught as GException, as runtime_error, and as exception.
     try {
-        throw Gem::Common::g_expectation_violation("mismatch");
+        throw Gem::Common::GExpectationViolation("mismatch");
     }
     catch(const Gem::Common::GException &g) {
         CHECK(std::string{g.what()} == "mismatch");
     }
 
     try {
-        throw Gem::Common::g_expectation_violation("mismatch-2");
+        throw Gem::Common::GExpectationViolation("mismatch-2");
     }
     catch(const std::runtime_error &r) {
         CHECK(std::string{r.what()} == "mismatch-2");
     }
 
     try {
-        throw Gem::Common::g_expectation_violation("mismatch-3");
+        throw Gem::Common::GExpectationViolation("mismatch-3");
     }
     catch(const std::exception &e) {
         CHECK(std::string{e.what()} == "mismatch-3");
@@ -80,14 +80,14 @@ TEST_CASE("g_expectation_violation: derives from GException", "[common][exceptio
 }
 
 TEST_CASE(
-    "throw GException(g_error_streamer() << ...): the message names the place of the throw",
+    "throw GException(GErrorStreamer() << ...): the message names the place of the throw",
     "[common][exceptions][raise]"
 ) {
     bool caught = false;
     std::string what;
     try {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "a=" << 42 << " b=" << 3.14 << " c=" << std::string{"foo"}
         );
     }

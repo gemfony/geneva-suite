@@ -159,7 +159,7 @@ public:
         MPI_Finalized(&finalized);
         if(finalized != 0) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "MPI has been finalized in this process and cannot be used again." << '\n'
             );
         }
@@ -179,7 +179,7 @@ public:
                 MPI_Finalize(); // nobody else will: the destructor does not run for this object
             }
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "courtier's MPI transport requires MPI with the thread level "
                 << "MPI_THREAD_MULTIPLE (a.k.a. " << MPI_THREAD_MULTIPLE << "), but "
                 << (i_initialized_mpi_ ? "the runtime environment only supports level "
@@ -336,7 +336,7 @@ private:
     void requireCommunicator_(const char *what) const {
         if(communicator_ == MPI_COMM_NULL) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "In GMPIEnvironment::" << what << ": Error!" << '\n'
                 << "This process takes no part in courtier's MPI protocol and has no "
                 << "communicator." << '\n'

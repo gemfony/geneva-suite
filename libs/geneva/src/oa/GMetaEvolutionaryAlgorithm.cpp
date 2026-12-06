@@ -64,7 +64,7 @@ struct GIterationInterrupted {};
  */
 void throwSubRunInterrupted(std::string_view umbrella) {
     throw Gem::Common::GException(
-        Gem::Common::g_error_streamer()
+        Gem::Common::GErrorStreamer()
         << std::string(umbrella)
         << ": a sub-run was interrupted by a stop request, so the candidate has no result" << '\n'
     );
@@ -98,7 +98,7 @@ GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgori
 
 /******************************************************************************/
 
-Gem::Courtier::submission_status_t
+Gem::Courtier::SubmissionStatus
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
     // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
@@ -169,7 +169,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
                        << failure << GEM_WARNING;
         }
     }
-    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = n_failed > 0};
+    return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = n_failed > 0};
 }
 
 /******************************************************************************/

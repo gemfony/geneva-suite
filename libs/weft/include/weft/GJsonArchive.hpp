@@ -98,7 +98,7 @@ namespace Gem::Weft {
  * per-level cursor.
  *
  * @par A malformed archive
- * The loading codec reports every flaw of the document as @c weft_exception, with
+ * The loading codec reports every flaw of the document as @c GWeftException, with
  * the path of the value in the tree (e.g. @c /point/x, @c /values/3) and the reason:
  * text that is no JSON, a value of the wrong type, a missing key, an array of the
  * wrong length (a fixed-size array, a tuple or a raw range must have exactly its
@@ -190,8 +190,8 @@ public:
     void end_elem() {
     }
 
-    // Raw caller-managed range framing: an array of elements (make_array) or a
-    // hex string (make_binary). The count is implicit in the JSON structure.
+    // Raw caller-managed range framing: an array of elements (makeArray) or a
+    // hex string (makeBinary). The count is implicit in the JSON structure.
     void begin_raw(std::size_t /*n*/) {
         open(boost::json::value(boost::json::array{}));
     }
@@ -297,11 +297,11 @@ public:
      * @brief This archive reports an array of the wrong length itself, with its path (slot() and
      * leave_array()), so GIArchiveT does not check the count of a tuple or std::array.
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
+    // NOLINTNEXTLINE(readability-identifier-naming): an archive trait named like is_saving: the archive concepts read it by this name
     static constexpr bool reports_sequence_length = true;
 
     /**
-     * @brief Parses @p text as JSON to read from; text that is no JSON throws weft_exception.
+     * @brief Parses @p text as JSON to read from; text that is no JSON throws GWeftException.
      * @param text The JSON document.
      */
     explicit GJsonIArchive(std::string_view text)
@@ -404,7 +404,7 @@ public:
     void end_elem() {
     }
 
-    // Raw caller-managed range framing (make_array / make_binary).
+    // Raw caller-managed range framing (makeArray / makeBinary).
     void begin_raw() {
         const boost::json::value &s = slot();
         if(not s.is_array()) {
@@ -460,20 +460,20 @@ private:
         boost::system::error_code ec;
         boost::json::value v = boost::json::parse(text, ec, {}, opts);
         if(ec) {
-            throw weft_exception(
-                weft_error_streamer()
+            throw GWeftException(
+                GWeftErrorStreamer()
                 << "In GJsonIArchive: the archive is no JSON: " << ec.message() << '\n'
             );
         }
         return v;
     }
 
-    // Throws the weft_exception of a malformed archive, naming the path of the value last taken
+    // Throws the GWeftException of a malformed archive, naming the path of the value last taken
     [[noreturn]] void fail(const std::string &reason) const {
-        throw weft_exception(
-            weft_error_streamer() << "In GJsonIArchive: the archive is malformed at "
-                                  << (where_.empty() ? std::string("/") : where_) << ": " << reason
-                                  << '\n'
+        throw GWeftException(
+            GWeftErrorStreamer() << "In GJsonIArchive: the archive is malformed at "
+                                 << (where_.empty() ? std::string("/") : where_) << ": " << reason
+                                 << '\n'
         );
     }
 

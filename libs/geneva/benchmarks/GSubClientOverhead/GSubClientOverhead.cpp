@@ -243,10 +243,10 @@ Gem::Courtier::GMPICascadeConfig cascadeConfig(unsigned int group, GMPICascadeLa
         SubClientOverhead::GSLEEPGROUPINDIVIDUAL_CONFIG_FILE
     );
     return Gem::Courtier::GMPICascadeConfig{
-        .groupSize = static_cast<std::uint16_t>(group),
+        .group_size = static_cast<std::uint16_t>(group),
         .layout = layout,
-        .pauseMin = config.poll_pause_min,
-        .pauseMax = config.poll_pause_max
+        .pause_min = config.poll_pause_min,
+        .pause_max = config.poll_pause_max
     };
 }
 
@@ -307,8 +307,8 @@ int runGroupProcess(
     Gem::Courtier::GMPICascade cascade([&role, layout] {
         return cascadeConfig(role.group, layout);
     });
-    const auto pause_min = cascade.config().pauseMin;
-    const auto pause_max = cascade.config().pauseMax;
+    const auto pause_min = cascade.config().pause_min;
+    const auto pause_max = cascade.config().pause_max;
 
     if(cascade.role() == ProcessRole::BYSTANDER) {
         member.setPauses(pause_min, pause_max);

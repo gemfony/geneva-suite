@@ -145,7 +145,7 @@ void GSepCmaEvolutionStrategy::determineDimension() {
 
     if(n_ == 0) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The individual exposes no floating point parameters; sep-CMA-ES" << '\n'
             << "requires a continuous (double / float) genome." << '\n'
         );

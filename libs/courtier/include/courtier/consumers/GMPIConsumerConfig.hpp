@@ -62,38 +62,37 @@ struct MPIConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "mpi";
 
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// Both: the serialization of the messages between the submitter and its clients
-    Gem::Common::SerializationMode serializationMode{Gem::Common::SerializationMode::BINARY};
+    Gem::Common::SerializationMode serialization_mode{Gem::Common::SerializationMode::BINARY};
     /**
      * Server: the number of threads the sessions run on (they encode and decode the messages);
      * 0: as many as the hardware threads assigned to the process. The poll that receives for every
      * session runs on a thread of its own besides them.
      */
-    std::uint32_t nHandlerThreads{2};
+    std::uint32_t n_handler_threads{2};
     /**
      * Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
      * often; a rank not heard from for more than twice that long is lost, and the job is ended
      * where MPI would be finalized. The clients take it from the HELLO.
      */
-    Gem::Common::GHmsDuration pingInterval{CONSUMER_PING_INTERVAL};
+    Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /**
      * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
      * current one (1: it asks for the next item when it returns the current one). How many items
      * it evaluates at the same time is clientParallelEvaluations.
      */
-    std::size_t clientPrefetchDepth = 2;
+    std::size_t client_prefetch_depth = 2;
     /**
      * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
      * time; 1 by default; from 1 to clientPrefetchDepth
      */
-    std::size_t clientParallelEvaluations = 1;
+    std::size_t client_parallel_evaluations = 1;
     /**
      * Client: seconds it waits for the submitter's greeting before it gives up (0: for as long
      * as it runs)
      */
-    Gem::Common::GHmsDuration clientFirstContactLimit{CLIENT_FIRST_CONTACT_LIMIT};
+    Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
     // NOLINTEND(readability-identifier-naming)
 
     /**
@@ -107,13 +106,13 @@ struct MPIConsumerConfig {
         return std::make_tuple(
             setting(
                 "mpi_n_handler_threads",
-                &config_type::nHandlerThreads,
+                &config_type::n_handler_threads,
                 "[mpi] The number of threads the submitter's sessions run on (0 == as many as the "
                 "hardware threads assigned to the process); one more thread polls for every client"
             ),
             setting(
                 "mpi_prefetch_depth",
-                &config_type::clientPrefetchDepth,
+                &config_type::client_prefetch_depth,
                 "[mpi] n: how many work items a client holds at once -- the one(s) being "
                 "evaluated and the next one, fetched while the current one is evaluated (1: "
                 "none is fetched ahead; how many it evaluates at once: "
@@ -125,20 +124,20 @@ struct MPIConsumerConfig {
             ),
             setting(
                 "mpi_serialization_mode",
-                &config_type::serializationMode,
+                &config_type::serialization_mode,
                 "[mpi] The serialization of the items"
             )
                 .hidden(),
             setting(
                 "mpi_parallel_evaluations",
-                &config_type::clientParallelEvaluations,
+                &config_type::client_parallel_evaluations,
                 "[mpi] m: how many of the items a client holds (--mpi_prefetch_depth) it "
                 "evaluates at the same time; from 1 to the prefetch depth"
             )
                 .hidden(),
             setting(
                 "mpi_ping_interval",
-                &config_type::pingInterval,
+                &config_type::ping_interval,
                 "[mpi] Keep-alive of the submitter: every rank is sent a sign of life this "
                 "often (hh:mm:ss, mm:ss or seconds); a rank not heard from for more than twice "
                 "that time is "
@@ -148,7 +147,7 @@ struct MPIConsumerConfig {
                 .hidden(),
             setting(
                 "mpi_first_contact_limit",
-                &config_type::clientFirstContactLimit,
+                &config_type::client_first_contact_limit,
                 "[mpi] How long a client waits for the submitter's greeting before it gives up "
                 "(0 == for as long as it runs)"
             )

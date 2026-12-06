@@ -47,9 +47,9 @@ struct Weights { // neither a type the archive knows nor one with a serialize() 
 };
 #endif
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
-    Problem() {
+    GProblem() {
         GGenomeBuilder b;
         b.addDouble(Bounds{-1., 1.});
         this->setGenome(b.build());
@@ -63,11 +63,11 @@ private:
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("weights_", self.weights_));
+        return std::make_tuple(Gem::Common::makeMember("weights_", self.weights_));
     }
     Weights weights_;
 };
 
 int main() {
-    Problem const problem;
+    GProblem const problem;
 }

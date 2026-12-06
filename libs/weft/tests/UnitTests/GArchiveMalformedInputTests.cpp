@@ -29,7 +29,7 @@
 
 // What a reader does with an archive that is not what it expects: a message cut off anywhere, a
 // wrong length, an unknown or wrong type tag, an archive of the other format, a nested object cut
-// off or of the wrong shape, a damaged byte anywhere. Each is refused with a weft_exception that
+// off or of the wrong shape, a damaged byte anywhere. Each is refused with a GWeftException that
 // names the problem; nothing else leaves the reader, and nothing is read past the end of the input.
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -60,7 +60,7 @@
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 #include "weft/GWeftError.hpp"
 
 using namespace Gem::Weft;
@@ -78,7 +78,7 @@ struct Cat : Animal {
     std::string name;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("name", name);
+        ar &makeNvp("name", name);
     }
 };
 
@@ -86,7 +86,7 @@ struct Dog : Animal {
     std::int32_t age = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("age", age);
+        ar &makeNvp("age", age);
     }
 };
 
@@ -100,7 +100,7 @@ struct ChainLink : Link {
     std::unique_ptr<Link> next;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("next", next);
+        ar &makeNvp("next", next);
     }
 };
 
@@ -129,8 +129,8 @@ struct Inner {
     std::optional<double> maybe;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("words", words);
-        ar &make_nvp("maybe", maybe);
+        ar &makeNvp("words", words);
+        ar &makeNvp("maybe", maybe);
     }
 };
 
@@ -197,9 +197,9 @@ struct Record {
         ar &GEM_NVP(animals);
         ar &GEM_NVP(cat);
         ar.member("raw");
-        ar &make_binary(raw.data(), raw.size());
+        ar &makeBinary(raw.data(), raw.size());
         ar.member("samples");
-        ar &make_array(samples, 2);
+        ar &makeArray(samples, 2);
     }
 };
 
@@ -218,7 +218,7 @@ template <typename F>
 std::string savedRecord() {
     typename F::oarchive oa;
     const Record r;
-    oa &make_nvp("record", r);
+    oa &makeNvp("record", r);
     return oa.str();
 }
 
@@ -227,7 +227,7 @@ template <typename F>
 void loadRecord(std::string_view bytes) {
     typename F::iarchive ia(bytes);
     Record r;
-    ia &make_nvp("record", r);
+    ia &makeNvp("record", r);
 }
 
 /// Reads a value of type T from @p text with format @p F
@@ -239,7 +239,7 @@ void load(std::string_view text) {
 }
 
 /**
- * What happened when a damaged archive was read: it was read, refused (weft_exception), or
+ * What happened when a damaged archive was read: it was read, refused (GWeftException), or
  * something else left the reader (its message)
  */
 struct Outcome {
@@ -253,7 +253,7 @@ Outcome tryLoad(std::string_view bytes) {
     try {
         loadRecord<F>(bytes);
     }
-    catch(const weft_exception &) {
+    catch(const GWeftException &) {
         o.refused = true;
     }
     catch(const std::exception &e) {
@@ -283,7 +283,7 @@ TEMPLATE_TEST_CASE(
     r.animals.clear();
     r.cat.reset();
     r.text.clear();
-    ia &make_nvp("record", r);
+    ia &makeNvp("record", r);
     CHECK(r.text == "text");
     REQUIRE(r.animals.size() == 2);
     CHECK(dynamic_cast<Dog *>(r.animals[1].get()) != nullptr);
@@ -306,7 +306,7 @@ TEMPLATE_TEST_CASE(
     const std::string saved = savedRecord<TestType>();
     for(std::size_t n = 0; n < saved.size(); ++n) {
         INFO("the first " << n << " of " << saved.size() << " bytes");
-        CHECK_THROWS_AS(loadRecord<TestType>(std::string_view(saved).substr(0, n)), weft_exception);
+        CHECK_THROWS_AS(loadRecord<TestType>(std::string_view(saved).substr(0, n)), GWeftException);
     }
 }
 
@@ -434,7 +434,7 @@ TEST_CASE(
 ) {
     // Weft's archives carry no format tag: the binary reader takes the text of a JSON archive as
     // lengths and counts that do not fit, and the JSON reader finds bytes that are no JSON
-    CHECK_THROWS_AS(loadRecord<BinaryFormat>(savedRecord<JsonFormat>()), weft_exception);
+    CHECK_THROWS_AS(loadRecord<BinaryFormat>(savedRecord<JsonFormat>()), GWeftException);
     CHECK_THROWS_WITH(
         loadRecord<JsonFormat>(savedRecord<BinaryFormat>()),
         ContainsSubstring("the archive is no JSON")
@@ -462,7 +462,7 @@ TEST_CASE(
         GJsonIArchive ia(text);
         ia.enter_object();
         ia.member("raw");
-        ia &make_binary(two.data(), two.size());
+        ia &makeBinary(two.data(), two.size());
     };
     CHECK_THROWS_WITH(
         load_raw(R"({"raw":"abc"})"),
@@ -476,7 +476,7 @@ TEST_CASE(
     std::array<double, 2> values{};
     const auto load_array = [&](std::string_view text) {
         GJsonIArchive ia(text);
-        ia &make_array(values.data(), values.size());
+        ia &makeArray(values.data(), values.size());
     };
     CHECK_THROWS_WITH(load_array(R"({"0":"1"})"), ContainsSubstring("an array was expected"));
     CHECK_THROWS_WITH(load_array(R"(["1"])"), ContainsSubstring("more were expected"));

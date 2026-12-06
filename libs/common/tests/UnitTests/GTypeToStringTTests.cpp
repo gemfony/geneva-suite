@@ -110,7 +110,7 @@ enum class GChoice : int {
 
 TEST_CASE("templateClassName(): one class_name per instantiation", "[common][type-to-string]") {
     using Gem::Common::templateClassName;
-    STATIC_CHECK(templateClassName<"HighDimSphere", 10>() == "HighDimSphere<10>");
+    STATIC_CHECK(templateClassName<"GHighDimSphereT", 10>() == "GHighDimSphereT<10>");
     STATIC_CHECK(templateClassName<"Shifted", -305>() == "Shifted<-305>");
     STATIC_CHECK(templateClassName<"Zero", 0U>() == "Zero<0>");
     STATIC_CHECK(templateClassName<"Pair", 2, 30>() == "Pair<2, 30>");

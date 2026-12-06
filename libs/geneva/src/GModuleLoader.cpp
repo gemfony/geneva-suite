@@ -109,7 +109,7 @@ std::vector<GContributionHandler> genevaContributionHandlers(LoadedModule &taken
                  *seen = context.path;
                  if(taken.individual or twice) {
                      throw Gem::Common::GException(
-                         Gem::Common::g_error_streamer()
+                         Gem::Common::GErrorStreamer()
                          << "The module " << context.description
                          << " contributes a second individual;"
                          << " a program has one optimization problem." << '\n'

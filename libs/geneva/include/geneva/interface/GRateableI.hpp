@@ -74,8 +74,8 @@ inline std::ostream &operator<<(std::ostream &stream, const Fitness &f) {
  */
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, Fitness &f) {
-    ar &Gem::Weft::make_nvp("raw", f.raw);
-    ar &Gem::Weft::make_nvp("transformed", f.transformed);
+    ar &Gem::Weft::makeNvp("raw", f.raw);
+    ar &Gem::Weft::makeNvp("transformed", f.transformed);
 }
 } /* namespace Gem::Geneva */
 

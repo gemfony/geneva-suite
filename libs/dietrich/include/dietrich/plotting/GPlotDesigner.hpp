@@ -65,9 +65,9 @@ class GPlotDesigner
     // The pluggable backend emitters read the designer's plotters, canvas
     // dimensions / divisions and label to compose their backend document.
     friend class GRootEmitter;
-    friend class GnuplotEmitter;
-    friend class MatplotlibEmitter;
-    friend class OctaveEmitter;
+    friend class GGnuplotEmitter;
+    friend class GMatplotlibEmitter;
+    friend class GOctaveEmitter;
     friend class GDataEmitter;
 
     /**
@@ -79,15 +79,15 @@ class GPlotDesigner
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_container_member("plotters_cnt_", self.plotters_cnt_),
-            Gem::Common::make_member("c_x_div_", self.c_x_div_),
-            Gem::Common::make_member("c_y_div_", self.c_y_div_),
-            Gem::Common::make_member("c_x_dim_", self.c_x_dim_),
-            Gem::Common::make_member("c_y_dim_", self.c_y_dim_),
-            Gem::Common::make_member("canvas_label_", self.canvas_label_),
-            Gem::Common::make_member("add_print_command_", self.add_print_command_),
-            Gem::Common::make_member("show_canvas_label_", self.show_canvas_label_),
-            Gem::Common::make_member("n_indention_spaces_", self.n_indention_spaces_)
+            Gem::Common::makeCloneableContainerMember("plotters_cnt_", self.plotters_cnt_),
+            Gem::Common::makeMember("c_x_div_", self.c_x_div_),
+            Gem::Common::makeMember("c_y_div_", self.c_y_div_),
+            Gem::Common::makeMember("c_x_dim_", self.c_x_dim_),
+            Gem::Common::makeMember("c_y_dim_", self.c_y_dim_),
+            Gem::Common::makeMember("canvas_label_", self.canvas_label_),
+            Gem::Common::makeMember("add_print_command_", self.add_print_command_),
+            Gem::Common::makeMember("show_canvas_label_", self.show_canvas_label_),
+            Gem::Common::makeMember("n_indention_spaces_", self.n_indention_spaces_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -149,7 +149,7 @@ public:
      * Overrides the backend selected via setPlotBackend() with a caller-supplied
      * emitter. plot() delegates to it.
      */
-    void setEmitter(std::shared_ptr<IPlotEmitter> emitter);
+    void setEmitter(std::shared_ptr<GPlotEmitterI> emitter);
 
     /**
      * @brief Selects the DATA backend in the requested export format
@@ -272,7 +272,7 @@ private:
      * @brief transient: the emitter plot() delegates to, a choice of the running program (lazily
      * defaulted to a GRootEmitter by the const plot(), hence mutable)
      */
-    mutable std::shared_ptr<IPlotEmitter> emitter_;
+    mutable std::shared_ptr<GPlotEmitterI> emitter_;
     /**
      * @brief transient: the plot name threaded from plot() to the emitter for the print command,
      * valid during one plot()

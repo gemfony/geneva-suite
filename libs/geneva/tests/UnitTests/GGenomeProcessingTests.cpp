@@ -62,7 +62,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "courtier/GWireSerializationContext.hpp" // the worker-side wire scope
-#include "geneva/GenevaHelperFunctions.hpp"       // minOnly_transformed_fitness
+#include "geneva/GenevaHelperFunctions.hpp"       // minOnlyTransformedFitness
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -89,16 +89,16 @@ namespace Gem::Tests {
  * and bool channels so the parameter-count cache can be exercised across channels. Adds no data members,
  * so clone/load/compare come from the CRTP base + GGenome.
  */
-class NewSphere : public GGenomeT<NewSphere> {
+class GNewSphere : public GGenomeT<GNewSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NewSphere";
 
-    NewSphere() {
+    GNewSphere() {
         buildGenome(3, 2, 4);
     }
-    NewSphere(std::size_t nd, std::size_t ni, std::size_t nb) {
+    GNewSphere(std::size_t nd, std::size_t ni, std::size_t nb) {
         buildGenome(nd, ni, nb);
     }
 
@@ -134,23 +134,23 @@ private:
 
 } // namespace Gem::Tests
 
-using Gem::Tests::NewSphere;
+using Gem::Tests::GNewSphere;
 
 namespace Gem::Tests {
 
 /******************************************************************************/
 /**
- * A single-criterion flat individual carrying the free evaluator: a static evaluate(const SeamSphere&)
+ * A single-criterion flat individual carrying the free evaluator: a static evaluate(const GSeamSphere&)
  * returning a one-element raw-fitness vector, with evaluate() delegating to it (single-sourced).
  * Used to prove the free-evaluator dispatch path produces byte-identical results to the virtual path.
  */
-class SeamSphere : public GGenomeT<SeamSphere> {
+class GSeamSphere : public GGenomeT<GSeamSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "SeamSphere";
 
-    SeamSphere() {
+    GSeamSphere() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
@@ -175,13 +175,13 @@ protected:
  * writes the secondary results via setResult(), so the virtual and free-evaluator paths are single-sourced.
  * Used to prove the dispatch's secondary-result handling matches the res_vec / virtual paths.
  */
-class SeamMulti : public GGenomeT<SeamMulti> {
+class GSeamMulti : public GGenomeT<GSeamMulti> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "SeamMulti";
 
-    SeamMulti() {
+    GSeamMulti() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
@@ -205,12 +205,12 @@ protected:
 
 } // namespace Gem::Tests
 
-using Gem::Tests::SeamMulti;
-using Gem::Tests::SeamSphere;
+using Gem::Tests::GSeamMulti;
+using Gem::Tests::GSeamSphere;
 
 /******************************************************************************/
 TEST_CASE("GGenome: a fresh flat individual evaluates and reaches PROCESSED", "[candidate]") {
-    NewSphere ind(3, 0, 0); // 3 doubles, all initialised to 1.0
+    GNewSphere ind(3, 0, 0); // 3 doubles, all initialised to 1.0
 
     // setGenome() marks the item due for processing.
     REQUIRE(ind.is_due_for_processing());
@@ -264,7 +264,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("GGenome: parameterValues / setParameterValues round-trip", "[candidate]") {
-    NewSphere ind(4, 0, 0);
+    GNewSphere ind(4, 0, 0);
 
     auto const before = ind.parameterValues<double>();
     REQUIRE(before.size() == 4);
@@ -283,12 +283,12 @@ TEST_CASE("GGenome: parameterValues / setParameterValues round-trip", "[candidat
 
 /******************************************************************************/
 TEST_CASE("GGenome: an external evaluation result is accepted verbatim", "[candidate][external]") {
-    NewSphere ind(3, 0, 0);
+    GNewSphere ind(3, 0, 0);
     REQUIRE(ind.is_due_for_processing());
 
     // Inject a pre-computed raw result instead of letting evaluate() run.
     const double injected = 42.5;
-    ind.process(std::vector<individual_processing_result>{individual_processing_result(injected)});
+    ind.process(std::vector<GIndividualProcessingResult>{GIndividualProcessingResult(injected)});
 
     CHECK(ind.is_processed());
     CHECK(ind.rawFitness(0) == Approx(injected));
@@ -304,11 +304,11 @@ TEST_CASE(
 ) {
     using Gem::Common::SerializationMode;
 
-    NewSphere ind(5, 2, 3);
+    GNewSphere ind(5, 2, 3);
     ind.process(); // give it results to carry across the wire
 
     const auto check_format = [&](SerializationMode mode) {
-        NewSphere restored;
+        GNewSphere restored;
         restored.fromString(ind.toString(mode), mode);
         // Structure preserved
         CHECK(restored.layout()->layoutId() == ind.layout()->layoutId());
@@ -333,10 +333,10 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("GGenome: clone is independent of the original", "[candidate]") {
-    NewSphere ind(4, 0, 0);
+    GNewSphere ind(4, 0, 0);
     ind.process();
 
-    auto clone = ind.clone<NewSphere>();
+    auto clone = ind.clone<GNewSphere>();
     REQUIRE(clone);
 
     // Mutating the clone must not touch the original.
@@ -355,7 +355,7 @@ TEST_CASE(
     "GGenome: countParameters is cached and re-keyed on layout change",
     "[candidate][cache]"
 ) {
-    NewSphere ind(3, 2, 4); // 3 doubles, 2 int32, 4 bool, 0 float
+    GNewSphere ind(3, 2, 4); // 3 doubles, 2 int32, 4 bool, 0 float
 
     SECTION("counts are correct and stable across repeated queries (cache hit)") {
         for(int rep = 0; rep < 3; ++rep) {
@@ -388,13 +388,13 @@ TEST_CASE(
     }
 
     SECTION("the cache survives a load_()-based copy") {
-        NewSphere const other(1, 1, 1);
+        GNewSphere const other(1, 1, 1);
         // Prime both caches with their own structures.
         REQUIRE(other.countParameters<double>() == 1u);
         REQUIRE(ind.countParameters<double>() == 3u);
 
         // load_() (clone path) copies ind's layout into other -- its cache must re-key.
-        auto loaded = ind.clone<NewSphere>();
+        auto loaded = ind.clone<GNewSphere>();
         CHECK(loaded->countParameters<double>() == 3u);
         CHECK(loaded->countParameters<std::int32_t>() == 2u);
         CHECK(loaded->countParameters<bool>() == 4u);
@@ -411,11 +411,11 @@ TEST_CASE(
     "GGenome: a single-criterion individual evaluates via evaluate()",
     "[candidate][evaluator]"
 ) {
-    SeamSphere a;
+    GSeamSphere a;
     a.setParameterValues<double>(std::vector<double>{2.0, -3.0, 4.0}); // sum of squares == 29
     CHECK(a.process().rawFitness() == Approx(29.0));
 
-    NewSphere b(3, 0, 0); // three doubles initialised to 1.0 -> sum of squares == 3
+    GNewSphere b(3, 0, 0); // three doubles initialised to 1.0 -> sum of squares == 3
     CHECK(b.process().rawFitness() == Approx(3.0));
 }
 
@@ -428,7 +428,7 @@ TEST_CASE(
     "GGenome: member evaluate() populates all criteria (multi-criterion)",
     "[candidate][evaluator]"
 ) {
-    SeamMulti ind;
+    GSeamMulti ind;
     ind.setParameterValues<double>(
         std::vector<double>{2.0, 3.0, 4.0}
     ); // criteria: {4, 2*9=18, 3*16=48}
@@ -447,10 +447,10 @@ TEST_CASE(
  * intrinsic to the type.
  */
 TEST_CASE("GGenome: a cloned individual evaluates via the vtable", "[candidate][evaluator]") {
-    SeamSphere parent;
+    GSeamSphere parent;
     parent.setParameterValues<double>(std::vector<double>{1.0, 2.0, 2.0}); // 1+4+4 == 9
 
-    auto child = parent.clone<SeamSphere>();
+    auto child = parent.clone<GSeamSphere>();
     REQUIRE(child);
     CHECK(child->process().rawFitness() == Approx(9.0));
 }
@@ -491,13 +491,13 @@ TEST_CASE("GProblemStoreT: loads once and reads immutably", "[candidate][store]"
  */
 namespace Gem::Tests {
 
-class ErrorFlaggingSphere : public GGenomeT<ErrorFlaggingSphere> {
+class GErrorFlaggingSphere : public GGenomeT<GErrorFlaggingSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "ErrorFlaggingSphere";
+    static constexpr std::string_view class_name = "GErrorFlaggingSphere";
 
-    ErrorFlaggingSphere() {
+    GErrorFlaggingSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
@@ -506,7 +506,7 @@ public:
 protected:
     /** @brief Flags a user error mid-evaluation, as a real fitness function would on invalid input. */
     std::vector<double> evaluate() override {
-        this->force_set_error("ErrorFlaggingSphere: user-flagged evaluation error\n");
+        this->force_set_error("GErrorFlaggingSphere: user-flagged evaluation error\n");
         return {0.};
     }
 };
@@ -519,11 +519,11 @@ TEST_CASE(
 ) {
     using Gem::Courtier::ProcessingStatus;
 
-    Gem::Tests::ErrorFlaggingSphere ind;
+    Gem::Tests::GErrorFlaggingSphere ind;
     REQUIRE(ind.is_due_for_processing());
 
     // The flagged error must abort processing with a processing exception ...
-    CHECK_THROWS_AS(ind.process(), Gem::Courtier::g_processing_exception);
+    CHECK_THROWS_AS(ind.process(), Gem::Courtier::GProcessingException);
 
     // ... and must NOT be clobbered into PROCESSED by the terminal status assignment
     CHECK(ind.has_errors());
@@ -539,13 +539,13 @@ TEST_CASE(
  */
 namespace Gem::Tests {
 
-class NaNSphere : public GGenomeT<NaNSphere> {
+class GNaNSphere : public GGenomeT<GNaNSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "NaNSphere";
 
-    NaNSphere() {
+    GNaNSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
@@ -561,22 +561,22 @@ protected:
 } // namespace Gem::Tests
 
 TEST_CASE("GGenome: a result that is not a number is an evaluation error", "[candidate][status]") {
-    Gem::Tests::NaNSphere ind;
+    Gem::Tests::GNaNSphere ind;
     REQUIRE(ind.is_due_for_processing());
 
-    CHECK_THROWS_AS(ind.process(), Gem::Courtier::g_processing_exception);
+    CHECK_THROWS_AS(ind.process(), Gem::Courtier::GProcessingException);
     CHECK(ind.has_errors());
     CHECK_FALSE(ind.is_processed());
     // The NaN is not readable as a result: an individual that is not processed has none
     CHECK_THROWS(ind.rawFitness(0));
 
     // The same holds for a result computed elsewhere and handed in
-    Gem::Tests::NaNSphere external;
+    Gem::Tests::GNaNSphere external;
     CHECK_THROWS_AS(
         external.process([](const Gem::Geneva::Genome::GGenome &) {
             return std::vector<double>{std::numeric_limits<double>::quiet_NaN()};
         }),
-        Gem::Courtier::g_processing_exception
+        Gem::Courtier::GProcessingException
     );
     CHECK(external.has_errors());
 }
@@ -595,7 +595,7 @@ TEST_CASE(
          EvaluationPolicy::SIGMOID}) {
         for(auto const m : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
             for(double const raw : {inf, -inf}) {
-                NewSphere ind(2, 0, 0);
+                GNewSphere ind(2, 0, 0);
                 ind.settings().eval_policy = policy;
                 ind.settings().max_mode = m;
                 REQUIRE_NOTHROW(ind.process([raw](const Gem::Geneva::Genome::GGenome &) {
@@ -606,7 +606,7 @@ TEST_CASE(
                                           ? std::copysign(ind.settings().barrier, raw)
                                           : raw;
                 CHECK(ind.transformedFitness(0) == expected);
-                CHECK_FALSE(std::isnan(minOnly_transformed_fitness(ind)));
+                CHECK_FALSE(std::isnan(minOnlyTransformedFitness(ind)));
             }
         }
     }
@@ -620,13 +620,13 @@ TEST_CASE(
  */
 namespace Gem::Tests {
 
-class OneBoolSphere : public GGenomeT<OneBoolSphere> {
+class GOneBoolSphere : public GGenomeT<GOneBoolSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "OneBoolSphere";
+    static constexpr std::string_view class_name = "GOneBoolSphere";
 
-    OneBoolSphere() {
+    GOneBoolSphere() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0);
         b.addBool().init(true);
@@ -643,8 +643,8 @@ protected:
 } // namespace Gem::Tests
 
 TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") {
-    Gem::Tests::OneBoolSphere const a;
-    Gem::Tests::OneBoolSphere b;
+    Gem::Tests::GOneBoolSphere const a;
+    Gem::Tests::GOneBoolSphere b;
     b.setParameterValues<double>(std::vector<double>{2., 2., 2.});
     b.setParameterValues<bool>(std::vector<bool>{false});
 
@@ -671,7 +671,7 @@ TEST_CASE("GGenome: cross-over with a single value of one type", "[candidate]") 
 namespace Gem::Tests {
 
 /**
- * @brief What the cases of process(evaluation) observe: the calls of CountingSphere::evaluate()
+ * @brief What the cases of process(evaluation) observe: the calls of GCountingSphere::evaluate()
  * and the order in which the pre-processor and the supplied evaluation ran.
  */
 struct SuppliedEvaluationLog {
@@ -686,12 +686,12 @@ SuppliedEvaluationLog supplied_evaluation_log;
  * A single-criterion flat individual (three doubles, all 1.0) whose evaluate() counts its calls in
  * suppliedEvaluationLog, so a case can prove that process(evaluation) did not call it.
  */
-class CountingSphere : public GGenomeT<CountingSphere> {
+class GCountingSphere : public GGenomeT<GCountingSphere> {
 public:
     using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "CountingSphere";
+    static constexpr std::string_view class_name = "GCountingSphere";
 
-    CountingSphere() {
+    GCountingSphere() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(1.0); // structure only
         this->setGenome(b.build());
@@ -711,9 +711,9 @@ protected:
 };
 
 /** @brief A pre-processor that assigns 2.0 to every double parameter and logs "pre". */
-class ParameterSettingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GParameterSettingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    ParameterSettingPreProcessor() = default;
+    GParameterSettingPreProcessor() = default;
 
 protected:
     bool process_(GGenome &p) override {
@@ -725,7 +725,7 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new ParameterSettingPreProcessor(*this);
+        return new GParameterSettingPreProcessor(*this);
     }
 };
 
@@ -736,15 +736,15 @@ TEST_CASE(
     "GGenome: process(evaluation) calls the supplied evaluation inside the processing lifecycle",
     "[candidate][evaluation]"
 ) {
-    using Gem::Courtier::g_processing_exception;
+    using Gem::Courtier::GProcessingException;
     using Gem::Courtier::ProcessingStatus;
-    using Gem::Tests::CountingSphere;
+    using Gem::Tests::GCountingSphere;
     using Gem::Tests::supplied_evaluation_log;
 
     supplied_evaluation_log = {};
     std::size_t evaluation_calls = 0;
 
-    CountingSphere ind;
+    GCountingSphere ind;
     ind.set_processing_status(ProcessingStatus::DO_PROCESS);
     REQUIRE(ind.is_due_for_processing());
 
@@ -760,7 +760,7 @@ TEST_CASE(
     }
 
     SECTION("pre-processing comes first") {
-        ind.registerPreProcessor(std::make_shared<Gem::Tests::ParameterSettingPreProcessor>());
+        ind.registerPreProcessor(std::make_shared<Gem::Tests::GParameterSettingPreProcessor>());
         std::vector<double> seen;
         ind.process([&seen](const GGenome &candidate) {
             supplied_evaluation_log.order.emplace_back("evaluation");
@@ -796,7 +796,7 @@ TEST_CASE(
             ind.process([](const GGenome &) -> std::vector<double> {
                 throw std::runtime_error("injected");
             }),
-            g_processing_exception
+            GProcessingException
         );
         CHECK(ind.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
         CHECK(ind.storedErrorDescriptions().contains("injected"));
@@ -805,7 +805,7 @@ TEST_CASE(
     SECTION("a wrong number of results") {
         CHECK_THROWS_AS(
             ind.process([](const GGenome &) { return std::vector<double>{1., 2.}; }),
-            g_processing_exception
+            GProcessingException
         );
         CHECK(ind.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     }
@@ -837,7 +837,7 @@ namespace Gem::Tests {
  * @brief A host stand-in for a device backend: the fitness of an item is the sum of squares of its
  * row. It logs "device" and stays inside evaluate() for 20 ms.
  */
-class SumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
+class GSumOfSquaresBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
 public:
     void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
     }
@@ -876,9 +876,9 @@ public:
 };
 
 /** @brief A post-processor that logs "post" and whether the item was already processed. */
-class LoggingPostProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GLoggingPostProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    LoggingPostProcessor() = default;
+    GLoggingPostProcessor() = default;
 
 protected:
     bool process_(GGenome &p) override {
@@ -889,12 +889,12 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new LoggingPostProcessor(*this);
+        return new GLoggingPostProcessor(*this);
     }
 };
 
 /** @brief A backend whose device fails: evaluate() throws. */
-class FailingBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
+class GFailingBackend final : public Gem::Courtier::GPU::GGPUDeviceBackendIT<double> {
 public:
     void initialize(const Gem::Courtier::GPU::KernelSpec & /*spec*/) override { /* nothing */
     }
@@ -918,9 +918,9 @@ public:
 };
 
 /** @brief A post-processor that stays inside for 200 ms. */
-class SlowPostProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GSlowPostProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    SlowPostProcessor() = default;
+    GSlowPostProcessor() = default;
 
 protected:
     bool process_(GGenome & /*p*/) override {
@@ -931,14 +931,14 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new SlowPostProcessor(*this);
+        return new GSlowPostProcessor(*this);
     }
 };
 
 /** @brief A pre-processor that installs a genome with one more parameter. */
-class GrowingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GGrowingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    GrowingPreProcessor() = default;
+    GGrowingPreProcessor() = default;
 
 protected:
     bool process_(GGenome &p) override {
@@ -951,14 +951,14 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new GrowingPreProcessor(*this);
+        return new GGrowingPreProcessor(*this);
     }
 };
 
 /** @brief A pre-processor that takes its item out of processing. */
-class UnsubmittingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GUnsubmittingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    UnsubmittingPreProcessor() = default;
+    GUnsubmittingPreProcessor() = default;
 
 protected:
     bool process_(GGenome &p) override {
@@ -969,7 +969,7 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new UnsubmittingPreProcessor(*this);
+        return new GUnsubmittingPreProcessor(*this);
     }
 };
 
@@ -977,7 +977,7 @@ private:
  * @brief A marshaller that writes the device results back through process(result), as the GPU
  * interface once advised.
  */
-class ProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
+class GProcessWritingMarshaller final : public Gem::Geneva::GBaseGPUMarshallerT<double> {
 public:
     void scatter(
         std::span<const item_ptr> items,
@@ -986,16 +986,16 @@ public:
     ) const override {
         for(auto const &[item, fit] : std::views::zip(items, fitness)) {
             item->process(
-                std::vector<individual_processing_result>{individual_processing_result(fit)}
+                std::vector<GIndividualProcessingResult>{GIndividualProcessingResult(fit)}
             );
         }
     }
 };
 
 /** @brief A pre- or post-processor that throws. */
-class ThrowingProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GThrowingProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    ThrowingProcessor() = default;
+    GThrowingProcessor() = default;
 
 protected:
     bool process_(GGenome & /*p*/) override {
@@ -1005,15 +1005,15 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new ThrowingProcessor(*this);
+        return new GThrowingProcessor(*this);
     }
 };
 
 /** @brief A log target that counts the error reports (GEM_ERROR) that contain a text */
-class ErrorReportCounter : public Gem::Common::GBaseLogTarget {
+class GErrorReportCounter : public Gem::Common::GBaseLogTarget {
 public:
     using Gem::Common::GBaseLogTarget::logWithSource;
-    explicit ErrorReportCounter(std::string text)
+    explicit GErrorReportCounter(std::string text)
       : text_(std::move(text)) {
     }
     void log(std::string const &message) const override {
@@ -1042,14 +1042,14 @@ TEST_CASE(
     "[candidate][gpu]"
 ) {
     using Gem::Courtier::ProcessingStatus;
-    using Gem::Tests::CountingSphere;
+    using Gem::Tests::GCountingSphere;
     using Gem::Tests::supplied_evaluation_log;
 
     supplied_evaluation_log = {};
     std::vector<std::unique_ptr<GGenome>> batch;
     batch.reserve(3);
     for(int i = 0; i < 3; ++i) {
-        batch.push_back(std::make_unique<CountingSphere>());
+        batch.push_back(std::make_unique<GCountingSphere>());
     }
 
     // The sections that run the consumer need its backend factory, which courtier contains only
@@ -1058,16 +1058,16 @@ TEST_CASE(
     using Gem::Courtier::GSubmissionPolicy;
     using Gem::Courtier::GPU::GGPUConsumerT;
     GGPUConsumerT<GGenome, double> consumer(
-        std::make_unique<Gem::Tests::SumOfSquaresBackend>(),
+        std::make_unique<Gem::Tests::GSumOfSquaresBackend>(),
         std::make_shared<GBaseGPUMarshallerT<double>>()
     );
 
     SECTION("the pre-processor runs before the device, the post-processor after it") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::ParameterSettingPreProcessor>()
+                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
             );
-            item->registerPostProcessor(std::make_shared<Gem::Tests::LoggingPostProcessor>());
+            item->registerPostProcessor(std::make_shared<Gem::Tests::GLoggingPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
 
@@ -1087,7 +1087,7 @@ TEST_CASE(
         // Each post-processor takes 200 ms; a window per item from its own pre- to its own
         // post-processing would count the post-processors of the items before it (0.2 s, 0.4 s).
         for(auto &item : batch) {
-            item->registerPostProcessor(std::make_shared<Gem::Tests::SlowPostProcessor>());
+            item->registerPostProcessor(std::make_shared<Gem::Tests::GSlowPostProcessor>());
         }
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
         for(const auto &item : batch) {
@@ -1100,7 +1100,7 @@ TEST_CASE(
 #endif /* GEM_BUILD_WITH_GPU_CONSUMER */
 
     SECTION("a pre-processor that changes the dimension is refused before the buffer is written") {
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
+        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
@@ -1115,11 +1115,11 @@ TEST_CASE(
     SECTION("results written back through process() are refused on a begun item") {
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::ParameterSettingPreProcessor>()
+                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
             );
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
-        const Gem::Tests::ProcessWritingMarshaller marshaller;
+        const Gem::Tests::GProcessWritingMarshaller marshaller;
         std::vector<double> params;
         marshaller.flatten(batch, params);
         CHECK_THROWS_AS(
@@ -1130,18 +1130,18 @@ TEST_CASE(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre"}
         ); // not run a second time
         CHECK(batch[0]->processingStatus() == ProcessingStatus::DO_PROCESS);
-        CHECK_NOTHROW(batch[0]->completeProcessing({individual_processing_result(12.)}));
+        CHECK_NOTHROW(batch[0]->completeProcessing({GIndividualProcessingResult(12.)}));
     }
 
 #ifdef GEM_BUILD_WITH_GPU_CONSUMER
     SECTION("a failing device reaches the submitter; the items are begun again when resubmitted") {
         GGPUConsumerT<GGenome, double> failing(
-            std::make_unique<Gem::Tests::FailingBackend>(),
+            std::make_unique<Gem::Tests::GFailingBackend>(),
             std::make_shared<GBaseGPUMarshallerT<double>>()
         );
         for(auto &item : batch) {
             item->registerPreProcessor(
-                std::make_shared<Gem::Tests::ParameterSettingPreProcessor>()
+                std::make_shared<Gem::Tests::GParameterSettingPreProcessor>()
             );
         }
         CHECK_THROWS_WITH(
@@ -1156,7 +1156,7 @@ TEST_CASE(
         batch[0]->set_processing_status(ProcessingStatus::UNPROCESSED);
         batch[0]->set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(
-            batch[0]->completeProcessing({individual_processing_result(3.)}),
+            batch[0]->completeProcessing({GIndividualProcessingResult(3.)}),
             Gem::Common::GException
         );
 
@@ -1175,15 +1175,15 @@ TEST_CASE(
     SECTION("an item whose pre- or post-processor throws fails alone") {
         // On the marshaller directly: under a submission policy the consumer would end the run
         // (fatal) or refill the failed slot with a clone, and the failure would not be visible.
-        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::ThrowingProcessor>());
-        batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::ThrowingProcessor>());
+        batch[0]->registerPreProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
+        batch[1]->registerPostProcessor(std::make_shared<Gem::Tests::GThrowingProcessor>());
         for(auto &item : batch) {
             item->set_processing_status(ProcessingStatus::DO_PROCESS);
         }
         const GBaseGPUMarshallerT<double> marshaller;
         std::vector<double> params;
         // Each failure ends its item's task in the marshaller, which reports it once
-        const auto reports = std::make_shared<Gem::Tests::ErrorReportCounter>("processor failed");
+        const auto reports = std::make_shared<Gem::Tests::GErrorReportCounter>("processor failed");
         GEM_LOGGER.addLogTarget(reports);
         CHECK_NOTHROW(marshaller.flatten(batch, params));
         CHECK(params == std::vector<double>(9, 1.));
@@ -1202,7 +1202,7 @@ TEST_CASE(
     SECTION("a completion needs a beginning and results") {
         GGenome &item = *batch[0];
         item.set_processing_status(ProcessingStatus::DO_PROCESS);
-        const std::vector<individual_processing_result> res{individual_processing_result(3.)};
+        const std::vector<GIndividualProcessingResult> res{GIndividualProcessingResult(3.)};
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_THROWS_AS(item.completeProcessing({}), Gem::Common::GException);
@@ -1264,15 +1264,15 @@ namespace Gem::Tests {
  * @brief A flat individual with @p n bounded double and @p n + 1 bounded float parameters, whose
  * external values are range-folded when they are gathered.
  */
-class MixedGenome : public GGenomeT<MixedGenome> {
+class GMixedGenome : public GGenomeT<GMixedGenome> {
 public:
     using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "MixedGenome";
 
-    MixedGenome()
-      : MixedGenome(1) {
+    GMixedGenome()
+      : GMixedGenome(1) {
     }
-    explicit MixedGenome(const std::size_t n) {
+    explicit GMixedGenome(const std::size_t n) {
         GGenomeBuilder b;
         b.addDoubles(n, Genome::Bounds{-10., 10.});
         b.addFloats(n + 1, Genome::Bounds{-5.f, 5.f});
@@ -1292,9 +1292,9 @@ struct PreProcessingThreads {
 };
 
 /** @brief A pre-processor that records the thread it runs on and changes nothing. */
-class ThreadRecordingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
+class GThreadRecordingPreProcessor : public Gem::Common::GSerializableFunctionObjectT<GGenome> {
 public:
-    explicit ThreadRecordingPreProcessor(std::shared_ptr<PreProcessingThreads> threads)
+    explicit GThreadRecordingPreProcessor(std::shared_ptr<PreProcessingThreads> threads)
       : threads_(std::move(threads)) {
     }
 
@@ -1308,17 +1308,17 @@ protected:
 private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GGenome> *clone_() const override {
         // The raw return is the clone_() contract.
-        return new ThreadRecordingPreProcessor(*this);
+        return new GThreadRecordingPreProcessor(*this);
     }
 
     std::shared_ptr<PreProcessingThreads> threads_;
 };
 
-/** @brief A due batch of @p n_items randomly initialized MixedGenome items with @p n doubles each */
+/** @brief A due batch of @p n_items randomly initialized GMixedGenome items with @p n doubles each */
 inline std::vector<std::unique_ptr<GGenome>> mixedBatch(std::size_t n_items, std::size_t n) {
     std::vector<std::unique_ptr<GGenome>> batch;
     for(std::size_t i = 0; i < n_items; ++i) {
-        auto item = std::make_unique<MixedGenome>(n);
+        auto item = std::make_unique<GMixedGenome>(n);
         item->randomInit(ActivityMode::ALL);
         item->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         batch.push_back(std::move(item));
@@ -1340,7 +1340,7 @@ void checkParallelGatherEqualsSerialGather() {
         auto batch = mixedBatch(n_items, N);
         const auto threads = std::make_shared<PreProcessingThreads>();
         for(auto &item : batch) {
-            item->registerPreProcessor(std::make_shared<ThreadRecordingPreProcessor>(threads));
+            item->registerPreProcessor(std::make_shared<GThreadRecordingPreProcessor>(threads));
         }
         std::vector<std::unique_ptr<GGenome>> singles;
         singles.reserve(batch.size());
@@ -1392,8 +1392,8 @@ TEST_CASE(
     // Two items in different parts of the batch change their dimension in their pre-processors.
     // The flatten() call returns (no part is left running) and throws the failure of the first.
     auto batch = Gem::Tests::mixedBatch(333, 1000);
-    batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
-    batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GrowingPreProcessor>());
+    batch[50]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
+    batch[300]->registerPreProcessor(std::make_shared<Gem::Tests::GGrowingPreProcessor>());
     const GBaseGPUMarshallerT<double> marshaller;
     std::vector<double> params;
     CHECK_THROWS_WITH(
@@ -1414,10 +1414,10 @@ TEST_CASE(
     // The processing of an item that is no longer due must not go on to PROCESSED; like any other
     // failing step, it is recorded on the item.
     using Gem::Courtier::ProcessingStatus;
-    Gem::Tests::CountingSphere item;
-    item.registerPreProcessor(std::make_shared<Gem::Tests::UnsubmittingPreProcessor>());
+    Gem::Tests::GCountingSphere item;
+    item.registerPreProcessor(std::make_shared<Gem::Tests::GUnsubmittingPreProcessor>());
     item.set_processing_status(ProcessingStatus::DO_PROCESS);
-    CHECK_THROWS_AS(item.process(), Gem::Courtier::g_processing_exception);
+    CHECK_THROWS_AS(item.process(), Gem::Courtier::GProcessingException);
     CHECK(item.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     CHECK(item.storedErrorDescriptions().contains("changed the processing status"));
 }
@@ -1431,12 +1431,12 @@ TEST_CASE(
 namespace Gem::Tests {
 
 /** @brief A genome with a channel of every kind, each with more than one value. */
-class AllChannels : public GGenomeT<AllChannels> {
+class GAllChannels : public GGenomeT<GAllChannels> {
 public:
     using genome_only = void; // genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "AllChannels";
 
-    AllChannels() {
+    GAllChannels() {
         GGenomeBuilder b;
         b.addDoubles(6, Genome::Bounds{-10., 10.}).init(1.);
         b.addFloats(5, Genome::Unbounded{.init_range = {-1.F, 1.F}}).init(0.5F);
@@ -1510,11 +1510,11 @@ void checkSplice(const GGenome &child, const GGenome &head, const GGenome &tail,
 } // namespace Gem::Tests
 
 TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[candidate]") {
-    using Gem::Tests::AllChannels;
     using Gem::Tests::checkSplice;
+    using Gem::Tests::GAllChannels;
     using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
 
-    AllChannels best;
+    GAllChannels best;
     best.fill(1);
     auto const parent_traits = std::make_shared<ParChild>();
     parent_traits->setParentId(3);
@@ -1524,12 +1524,12 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
     REQUIRE_FALSE(best.is_due_for_processing());
 
     // The parents of one population share their layout; the other parent here is a copy of the best
-    auto other = best.clone<AllChannels>();
+    auto other = best.clone<GAllChannels>();
     other->fill(2);
     other->resetPersonality();
 
-    for(int round = 0; round < 20; ++round) {     // positions are drawn at random: several rounds
-        auto child = other->clone<AllChannels>(); // a child slot that held something else
+    for(int round = 0; round < 20; ++round) {      // positions are drawn at random: several rounds
+        auto child = other->clone<GAllChannels>(); // a child slot that held something else
         child->load(best);
         child->crossOverInPlace(*other);
 
@@ -1553,10 +1553,10 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
 
     // Parents with layouts of their own (equal, not shared): the other parent's values arrive through
     // their external values, as before
-    AllChannels foreign;
+    GAllChannels foreign;
     foreign.fill(4);
     for(int round = 0; round < 20; ++round) {
-        auto child = best.clone<AllChannels>();
+        auto child = best.clone<GAllChannels>();
         child->crossOverInPlace(foreign);
         checkSplice<double>(*child, best, foreign, false);
         checkSplice<float>(*child, best, foreign, false);

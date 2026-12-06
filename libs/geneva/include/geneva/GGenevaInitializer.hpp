@@ -95,18 +95,18 @@ namespace Gem::Geneva {
  * this order. The test GLifetimeOrderTest runs this start and end once, in a process of its own,
  * and checks that the factory was destroyed and every reserved thread joined.
  */
-class GenevaInitializer { // NOLINT(cppcoreguidelines-special-member-functions)
+class GGenevaInitializer { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
     /** @brief Makes sure the random-number factory exists (see the class comment) */
-    GenevaInitializer();
+    GGenevaInitializer();
 
     /**
      * @brief Does nothing; it does not finalize the factory: every GOptimizer holds a
-     * GenevaInitializer, and a short-lived one would otherwise end the factory for every later draw
-     * (the regression test "destroying a GenevaInitializer keeps the process RNG alive"). hap's
+     * GGenevaInitializer, and a short-lived one would otherwise end the factory for every later draw
+     * (the regression test "destroying a GGenevaInitializer keeps the process RNG alive"). hap's
      * lifecycle guard finalizes it at the end of the process (the class comment).
      */
-    ~GenevaInitializer() = default;
+    ~GGenevaInitializer() = default;
 };
 
 /******************************************************************************/

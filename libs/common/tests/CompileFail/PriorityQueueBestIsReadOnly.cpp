@@ -37,7 +37,7 @@
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GFixedSizePriorityQueueT.hpp"
 
-class Item : public Gem::Common::GCommonInterfaceT<Item> {
+class GItem : public Gem::Common::GCommonInterfaceT<GItem> {
 public:
     [[nodiscard]] double value() const {
         return value_;
@@ -47,19 +47,19 @@ public:
     }
 
 protected:
-    void load_(Item const *cp) override {
+    void load_(GItem const *cp) override {
         value_ = cp->value_;
     }
     void compare_(
-        Item const & /* cp */,
+        GItem const & /* cp */,
         Gem::Common::Expectation const & /* e */,
         double const & /* limit */
     ) const override { /* nothing */
     }
 
 private:
-    [[nodiscard]] Item *clone_() const override {
-        return new Item(*this); // NOLINT(cppcoreguidelines-owning-memory)
+    [[nodiscard]] GItem *clone_() const override {
+        return new GItem(*this); // NOLINT(cppcoreguidelines-owning-memory)
     }
 
     double value_{0.0};
@@ -76,7 +76,7 @@ decltype(auto) itemOf(stored_type const &stored) {
     }
 }
 
-double use(Gem::Common::GUniquePtrFixedSizePriorityQueueT<Item> const &q) {
+double use(Gem::Common::GUniquePtrFixedSizePriorityQueueT<GItem> const &q) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
     return itemOf(q.best()).value();
 #else

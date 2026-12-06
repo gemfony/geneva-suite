@@ -329,9 +329,9 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("global_sigma_", self.global_sigma_),
-            Gem::Common::make_member("p_sigma_", self.p_sigma_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("global_sigma_", self.global_sigma_),
+            Gem::Common::makeMember("p_sigma_", self.p_sigma_)
         );
     }
 
@@ -451,7 +451,7 @@ private:
     void evaluatePopulation_() override;
 
     /** @brief Evaluates the population's [start, end) range and returns the executor status. */
-    virtual Gem::Courtier::submission_status_t
+    virtual Gem::Courtier::SubmissionStatus
     evaluatePopulationRange_(std::size_t start, std::size_t end);
 
     /** @brief Retrieve a personality-traits object belonging to this algorithm. */

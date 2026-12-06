@@ -38,7 +38,7 @@
  *
  * The client is a real GPeerClientT that evaluates one item at a time, so its returns arrive in the
  * order the items were handed out: within the first iteration the n-th return is the one of slot n.
- * Which return is lost is decided by its number (LossScript), never by a time.
+ * Which return is lost is decided by its number (GLossScript), never by a time.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -97,18 +97,18 @@ constexpr std::size_t POPULATION = 6;
 constexpr std::size_t PARENTS = 2;
 
 /******************************************************************************/
-/// The parameter values of every evaluation of a LostReturnSphere in this process
+/// The parameter values of every evaluation of a GLostReturnSphere in this process
 std::mutex evaluated_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 std::vector<std::vector<double>>
     evaluated; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 /** A sphere over three doubles that records the values of every evaluation */
-class LostReturnSphere final : public Genome::GGenomeT<LostReturnSphere> {
+class GLostReturnSphere final : public Genome::GGenomeT<GLostReturnSphere> {
 public:
     using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "LostReturnSphere";
+    static constexpr std::string_view class_name = "GLostReturnSphere";
 
-    LostReturnSphere() {
+    GLostReturnSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-10., 10.}).init(2.);
         this->setGenome(b.build());
@@ -140,7 +140,7 @@ enum class Fate {
  * ends: the n-th return of the run is lost or kept back if the script says so. All ends of the
  * server share one script; the tests have one client, so the numbers are those of its returns.
  */
-class LossScript {
+class GLossScript {
 public:
     /** @brief The n-th return (from 0) is lost @param n Its number */
     void lose(std::size_t n) {
@@ -223,16 +223,16 @@ GFrameKind kindOf(const std::string &bytes) {
 }
 
 /**
- * A server's end that hands every return to the LossScript before the session sees it; anything
+ * A server's end that hands every return to the GLossScript before the session sees it; anything
  * else passes unchanged. It is owned by the handlers it installs on the end it wraps and refers to
  * that end weakly, as a role does (GPeerI.hpp, rule 4).
  */
-class LossyPeer final
+class GLossyPeer final
   : public GPeerI
-  , public std::enable_shared_from_this<LossyPeer> {
+  , public std::enable_shared_from_this<GLossyPeer> {
 public:
     /** @brief @param inner The end it wraps @param script What happens to the returns */
-    LossyPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<LossScript> script)
+    GLossyPeer(const std::shared_ptr<GPeerI> &inner, std::shared_ptr<GLossScript> script)
       : inner_(inner)
       , executor_(inner->executor())
       , script_(std::move(script)) { /* nothing */
@@ -246,10 +246,10 @@ public:
         }
         inner->start(
             GPeerHandlers{
-                .onOpen = std::move(handlers.onOpen),
-                .onMessage =
+                .on_open = std::move(handlers.on_open),
+                .on_message =
                     [self = this->shared_from_this(),
-                     on_message = std::move(handlers.onMessage)](std::string &&message) mutable {
+                     on_message = std::move(handlers.on_message)](std::string &&message) mutable {
                         if(kindOf(message) == GFrameKind::RESULT) {
                             self->script_->arrived(std::move(message), on_message);
                         }
@@ -257,7 +257,7 @@ public:
                             on_message(std::move(message));
                         }
                     },
-                .onClosed = std::move(handlers.onClosed),
+                .on_closed = std::move(handlers.on_closed),
             }
         );
     }
@@ -290,14 +290,17 @@ public:
 private:
     std::weak_ptr<GPeerI> inner_;           ///< The wrapped end
     boost::asio::any_io_executor executor_; ///< The wrapped end's executor, kept
-    std::shared_ptr<LossScript> script_;    ///< What happens to the returns
+    std::shared_ptr<GLossScript> script_;   ///< What happens to the returns
 };
 
-/** @brief A listener that wraps every server end in a LossyPeer; otherwise the in-process one */
-class LossyListener final : public Gem::Courtier::Consumers::GListenerI {
+/** @brief A listener that wraps every server end in a GLossyPeer; otherwise the in-process one */
+class GLossyListener final : public Gem::Courtier::Consumers::GListenerI {
 public:
     /** @brief @param listener The in-process listener @param script What happens to the returns */
-    LossyListener(std::shared_ptr<GInProcessListener> listener, std::shared_ptr<LossScript> script)
+    GLossyListener(
+        std::shared_ptr<GInProcessListener> listener,
+        std::shared_ptr<GLossScript> script
+    )
       : listener_(std::move(listener))
       , script_(std::move(script)) { /* nothing */
     }
@@ -308,7 +311,7 @@ public:
             [script = script_, on_peer = std::move(on_peer)](
                 const std::shared_ptr<GPeerI> &peer,
                 Gem::Courtier::GWirePeerId id
-            ) mutable { on_peer(std::make_shared<LossyPeer>(peer, script), id); }
+            ) mutable { on_peer(std::make_shared<GLossyPeer>(peer, script), id); }
         );
     }
     /** @brief Forwards */
@@ -334,7 +337,7 @@ public:
 
 private:
     std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
-    std::shared_ptr<LossScript> script_;           ///< What happens to the returns
+    std::shared_ptr<GLossScript> script_;          ///< What happens to the returns
 };
 
 /******************************************************************************/
@@ -343,18 +346,18 @@ private:
  * client in a thread of its own that evaluates one item at a time. The destructor stops the server
  * (the client hears that the run has ended and returns) and takes the consumer out of the registry.
  */
-class LossyNetwork {
+class GLossyNetwork {
 public:
     /** @brief @param script What happens to the returns @param limits The user's time limits */
-    LossyNetwork(
-        std::shared_ptr<LossScript> script,
+    GLossyNetwork(
+        std::shared_ptr<GLossScript> script,
         Gem::Courtier::GNetworkedTimeoutConfig const &limits
     )
       : listener_(std::make_shared<GInProcessListener>(GInProcessListener::Options{}))
       , shell_(
             std::make_shared<Gem::Courtier::GPeerConsumerT<Genome::GGenome>>(
                 "LossyShell",
-                std::make_unique<LossyListener>(listener_, std::move(script)),
+                std::make_unique<GLossyListener>(listener_, std::move(script)),
                 2,
                 BIN
             )
@@ -370,15 +373,15 @@ public:
     }
 
     /** @brief Stops the server, joins the client, and empties the registry */
-    ~LossyNetwork() {
+    ~GLossyNetwork() {
         shell_->stopServer();
         client_thread_ = std::jthread{}; // joins
         Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
     }
-    LossyNetwork(LossyNetwork const &) = delete;
-    LossyNetwork(LossyNetwork &&) = delete;
-    LossyNetwork &operator=(LossyNetwork const &) = delete;
-    LossyNetwork &operator=(LossyNetwork &&) = delete;
+    GLossyNetwork(GLossyNetwork const &) = delete;
+    GLossyNetwork(GLossyNetwork &&) = delete;
+    GLossyNetwork &operator=(GLossyNetwork const &) = delete;
+    GLossyNetwork &operator=(GLossyNetwork &&) = delete;
 
     /** @brief @return The figure @p name of the shell's end-of-run figures @param name Its name */
     [[nodiscard]] std::uint64_t figure(std::string_view name) const {
@@ -406,7 +409,7 @@ Fs::path checkpointDirectory(std::string const &name) {
 }
 
 /**
- * @brief An EA of POPULATION individuals and PARENTS parents on a LostReturnSphere, with a
+ * @brief An EA of POPULATION individuals and PARENTS parents on a GLostReturnSphere, with a
  * checkpoint after every iteration, kept.
  * @param iterations How many iterations it runs
  * @param cp_dir Where its checkpoints go
@@ -424,7 +427,7 @@ checkpointingEA(std::uint32_t iterations, Fs::path const &cp_dir) {
     ea->settings().checkpoint_overwrite = false;
     ea->settings().checkpoint_directory = cp_dir.string();
     ea->settings().checkpoint_base_name = "lost.cp";
-    ea->push_back(LostReturnSphere().clone());
+    ea->push_back(GLostReturnSphere().clone());
     return ea;
 }
 
@@ -496,11 +499,11 @@ void reportCheckpointsAtExit() {
 TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the reclaim lease hands the
     // item out again and its second return arrives
-    auto const script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<GLossScript>();
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("lease");
     {
-        LossyNetwork const network(script, {.reclaim_lease = 300ms});
+        GLossyNetwork const network(script, {.reclaim_lease = 300ms});
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
         CHECK(network.figure("requeued") >= 1);
@@ -513,11 +516,11 @@ TEST_CASE("an EA whose lost return the reclaim lease repairs", "[oa][lostreturn]
 TEST_CASE("an EA whose child's return is given up takes a substitute", "[oa][lostreturn]") {
     // The return of slot 3 (a child) of the first iteration is lost; the give-up window ends the
     // batch, and the EA's tolerant policy (no resubmission) fills the slot with a substitute
-    auto const script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<GLossScript>();
     script->lose(3);
     Fs::path const cp_dir = checkpointDirectory("substitute");
     {
-        LossyNetwork const network(script, {.give_up_window = 300ms});
+        GLossyNetwork const network(script, {.give_up_window = 300ms});
         checkpointingEA(2, cp_dir)->optimize();
         CHECK(script->nLost() == 1);
     }
@@ -531,11 +534,11 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
     // the batch with a substitute. It arrives before the first return of the second iteration
     // (number POPULATION: the first iteration has POPULATION returns, the kept one among them),
     // the consumer parks it, and the EA takes it at the end of that iteration.
-    auto const script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<GLossScript>();
     script->hold(3, POPULATION);
     Fs::path const cp_dir = checkpointDirectory("late");
     {
-        LossyNetwork const network(script, {.give_up_window = 300ms});
+        GLossyNetwork const network(script, {.give_up_window = 300ms});
         checkpointingEA(3, cp_dir)->optimize();
         CHECK(script->nReleased() == 1);
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken, not dropped
@@ -549,10 +552,10 @@ TEST_CASE("an EA takes a return that arrives after its iteration", "[oa][lostret
 TEST_CASE("an EA refuses an individual taken out of processing", "[oa][lostreturn]") {
     // A seed marked ignorable is neither due nor processed: the consumer refuses the batch before
     // anything is sent, and the run ends before its first checkpoint
-    auto const script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<GLossScript>();
     Fs::path const cp_dir = checkpointDirectory("ignorable");
     {
-        LossyNetwork const network(script, {});
+        GLossyNetwork const network(script, {});
         auto const ea = checkpointingEA(2, cp_dir);
         populationOf(*ea).at(0)->mark_as_ignorable();
         CHECK_THROWS_WITH(
@@ -573,11 +576,11 @@ TEST_CASE(
 ) {
     // The return of slot 0 (a parent, which may not be substituted) of the first iteration is
     // lost and given up: the run ends, and no checkpoint has been written
-    auto const script = std::make_shared<LossScript>();
+    auto const script = std::make_shared<GLossScript>();
     script->lose(0);
     ending_case_directory = checkpointDirectory("parent");
     REQUIRE(std::atexit(reportCheckpointsAtExit) == 0);
-    LossyNetwork const network(script, {.give_up_window = 300ms});
+    GLossyNetwork const network(script, {.give_up_window = 300ms});
     checkpointingEA(2, ending_case_directory)->optimize();
     FAIL("the run went on after the return of a parent was given up");
 }

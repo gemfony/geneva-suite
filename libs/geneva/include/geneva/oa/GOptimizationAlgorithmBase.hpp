@@ -63,8 +63,8 @@
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GCourtierEnums.hpp"     // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
-#include "courtier/GSubmissionStatusT.hpp" // submission_status_t (workOn's return type)
+#include "courtier/GCourtierEnums.hpp"    // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
+#include "courtier/GSubmissionStatus.hpp" // SubmissionStatus (workOn's return type)
 // --- Submission goes through the one process-wide consumer (GConsumerRegistry): the algorithm is
 //     transport-agnostic, it just reads that consumer and calls processBatch(), see workOn ---
 #include "courtier/GBaseConsumerT.hpp"
@@ -369,7 +369,7 @@ class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-func
   , public Interface::GOptimizerIT<GOptimizationAlgorithmBase> {
 private:
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // The test-access point: the unit tests pin the boundaries of the halt criteria and of the stall
     // action on a hand-set run state, and the calls of the run loop; no public function reaches them.
@@ -381,18 +381,18 @@ private:
     /**
      * Single declaration of this class'es local data members. This drives the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one
-     * place. Plain members use make_member(); the cloneable pointer container
-     * pluggable_monitors_cnt_ uses make_cloneable_container_member() (deep-cloned on load);
-     * the atomic halted_ uses make_atomic_member() (loaded via .store(.load()), compared via
+     * place. Plain members use makeMember(); the cloneable pointer container
+     * pluggable_monitors_cnt_ uses makeCloneableContainerMember() (deep-cloned on load);
+     * the atomic halted_ uses makeAtomicMember() (loaded via .store(.load()), compared via
      * its loaded value, serialised through the std::atomic<bool> free serialization).
      *
      * The two members that are NOT plain-and-serialized are expressed through their own
      * descriptor kinds, so the whole class still derives from this one list:
-     *  - the population population_ uses make_cloneable_container_member() (deep-cloned on load,
+     *  - the population population_ uses makeCloneableContainerMember() (deep-cloned on load,
      *    element-wise compared);
      *  - best_iteration_individuals_pq_ is transient (per iteration) and must never be
      *    persisted, yet two live algorithms are only equal if they agree on it, so it uses
-     *    make_transient_member() (skipped by serialize, copied on load, still compared).
+     *    makeTransientMember() (skipped by serialize, copied on load, still compared).
      *
      * The settings are not in this list: the most derived class holds them (settings()) and
      * lists them as one member of its own.
@@ -402,33 +402,33 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_container_member("population_", self.population_),
-            Gem::Common::make_member("iteration_", self.iteration_),
-            Gem::Common::make_member("offset_", self.offset_),
-            Gem::Common::make_member("chain_offset_", self.chain_offset_),
-            Gem::Common::make_member("n_evaluations_", self.n_evaluations_),
-            Gem::Common::make_member(
+            Gem::Common::makeCloneableContainerMember("population_", self.population_),
+            Gem::Common::makeMember("iteration_", self.iteration_),
+            Gem::Common::makeMember("offset_", self.offset_),
+            Gem::Common::makeMember("chain_offset_", self.chain_offset_),
+            Gem::Common::makeMember("n_evaluations_", self.n_evaluations_),
+            Gem::Common::makeMember(
                 "best_global_individuals_pq_",
                 self.best_global_individuals_pq_
             ),
-            Gem::Common::make_member("default_population_size_", self.default_population_size_),
-            Gem::Common::make_member(
+            Gem::Common::makeMember("default_population_size_", self.default_population_size_),
+            Gem::Common::makeMember(
                 "best_known_primary_fitness_",
                 self.best_known_primary_fitness_
             ),
-            Gem::Common::make_member(
+            Gem::Common::makeMember(
                 "best_current_primary_fitness_",
                 self.best_current_primary_fitness_
             ),
-            Gem::Common::make_member("stall_counter_", self.stall_counter_),
-            Gem::Common::make_member("cp_last_", self.cp_last_),
-            Gem::Common::make_atomic_member("halted_", self.halted_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeMember("stall_counter_", self.stall_counter_),
+            Gem::Common::makeMember("cp_last_", self.cp_last_),
+            Gem::Common::makeAtomicMember("halted_", self.halted_),
+            Gem::Common::makeCloneableContainerMember(
                 "pluggable_monitors_cnt_",
                 self.pluggable_monitors_cnt_
             ),
             // Transient per-iteration best set: not persisted, but part of comparable identity (see above).
-            Gem::Common::make_transient_member(
+            Gem::Common::makeTransientMember(
                 "best_iteration_individuals_pq_",
                 self.best_iteration_individuals_pq_
             )
@@ -488,7 +488,7 @@ private:
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
         if constexpr(not archive_type::is_saving) {
             // The transient iteration archive is not in the archive: it takes the loaded capacity
             best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.maxSize());
@@ -739,7 +739,7 @@ public:
             this->size()
         );
         const Genome::GGenome *const individual = population_.at(pos).get();
-        return *Gem::Common::g_ptr_conversion<Genome::GGenome, T>(individual);
+        return *Gem::Common::ptrConversion<Genome::GGenome, T>(individual);
     }
 
     /***************************************************************************/
@@ -853,7 +853,7 @@ protected:
      *  every change of an individual marks it due -- and reconciles the span in place; an unchanged
      *  individual keeps its result and is not counted as an evaluation.
      */
-    Gem::Courtier::submission_status_t workOn(
+    Gem::Courtier::SubmissionStatus workOn(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end
@@ -865,7 +865,7 @@ protected:
      * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
      * move-back, the scratch rides along on each individual untouched.
      */
-    Gem::Courtier::submission_status_t workOnPopulation(std::size_t start, std::size_t end);
+    Gem::Courtier::SubmissionStatus workOnPopulation(std::size_t start, std::size_t end);
 
     /**
      * @brief Erases the individuals an evaluation outside courtier left unusable (still due for
@@ -875,7 +875,7 @@ protected:
      * substitute marked as such. An algorithm that evaluates on its own (the meta-EA runs its
      * individuals on a pool of its own) reports what it got in @p status.
      */
-    void discardUnusableItems_(const Gem::Courtier::submission_status_t &status);
+    void discardUnusableItems_(const Gem::Courtier::SubmissionStatus &status);
 
     /**
      * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE
@@ -1353,7 +1353,7 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
-    Gem::Courtier::submission_status_t workOnViaConsumer_(
+    Gem::Courtier::SubmissionStatus workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end

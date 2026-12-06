@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".m"
  */
-std::string OctaveEmitter::fileExtension() const {
+std::string GOctaveEmitter::fileExtension() const {
     return {".m"};
 }
 
@@ -148,9 +148,10 @@ std::string_view octaveLineStyle(LineStyle line_style) {
         return style;
     }
     throw GException(
-        g_error_streamer()
-        << "OctaveEmitter: Octave has no line style \"" << Gem::Common::enumName(line_style)
-        << "\" (its styles are straight, SHORT_DASHED, dotted and SHORT_DASH_DOT)" << '\n'
+        GErrorStreamer() << "GOctaveEmitter: Octave has no line style \""
+                         << Gem::Common::enumName(line_style)
+                         << "\" (its styles are straight, SHORT_DASHED, dotted and SHORT_DASH_DOT)"
+                         << '\n'
     );
 }
 
@@ -318,7 +319,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
  * @return The complete Octave / MATLAB script as a string
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
-std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -328,9 +329,9 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad.
-    validateScriptPads(gpd.plotters_cnt_, true, "OctaveEmitter::emitDocument()", "Octave");
+    validateScriptPads(gpd.plotters_cnt_, true, "GOctaveEmitter::emitDocument()", "Octave");
     warnPadOverflow(
-        "OctaveEmitter::emitDocument()",
+        "GOctaveEmitter::emitDocument()",
         gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
@@ -349,7 +350,8 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         gpd.plotters_cnt_ | std::views::enumerate | std::views::take(max_plots)) {
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
-        const ScriptKind k = classifyForScript(*p, true, "OctaveEmitter::emitDocument()", "Octave");
+        const ScriptKind k =
+            classifyForScript(*p, true, "GOctaveEmitter::emitDocument()", "Octave");
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "subplot(" << rows << ", " << cols << ", " << pad_idx << "); hold on;" << '\n';
@@ -374,7 +376,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         for(const auto &sp : p->secondaryPlotters()) {
             result << octPlotCall(
                           *sp,
-                          classifyForScript(*sp, true, "OctaveEmitter::emitDocument()", "Octave")
+                          classifyForScript(*sp, true, "GOctaveEmitter::emitDocument()", "Octave")
                       )
                    << "cs_{end + 1} = c_;" << '\n';
         }

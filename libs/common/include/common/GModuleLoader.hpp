@@ -174,8 +174,8 @@ template <typename ptr_type>
     void *raw = contribution.make_factory();
     if(raw == nullptr) {
         throw GException(
-            g_error_streamer() << "The module " << context.description << " produced a null "
-                               << noun << " (contribution " << context.index << ")." << '\n'
+            GErrorStreamer() << "The module " << context.description << " produced a null " << noun
+                             << " (contribution " << context.index << ")." << '\n'
         );
     }
     // Adopt the heap-allocated holder into RAII immediately (Invariant 21), then move its payload
@@ -184,8 +184,8 @@ template <typename ptr_type>
     ptr_type result = std::move(*holder);
     if(not result) {
         throw GException(
-            g_error_streamer() << "The module " << context.description << " returned an empty "
-                               << noun << " (contribution " << context.index << ")." << '\n'
+            GErrorStreamer() << "The module " << context.description << " returned an empty "
+                             << noun << " (contribution " << context.index << ")." << '\n'
         );
     }
     return result;

@@ -73,20 +73,20 @@ using namespace Gem::Common;
 namespace {
 
 /** @brief Runs the test in a working directory of its own, where GEM-EXCEPTION.log is written */
-class ScratchDirectory {
+class GScratchDirectory {
 public:
-    explicit ScratchDirectory(std::string const &tag)
+    explicit GScratchDirectory(std::string const &tag)
       : previous_(std::filesystem::current_path())
       , path_(Gem::Common::Testing::processScratchPath("gem_error_report_" + tag)) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
         std::filesystem::current_path(path_);
     }
-    ScratchDirectory(ScratchDirectory const &) = delete;
-    ScratchDirectory(ScratchDirectory &&) = delete;
-    ScratchDirectory &operator=(ScratchDirectory const &) = delete;
-    ScratchDirectory &operator=(ScratchDirectory &&) = delete;
-    ~ScratchDirectory() {
+    GScratchDirectory(GScratchDirectory const &) = delete;
+    GScratchDirectory(GScratchDirectory &&) = delete;
+    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
+    GScratchDirectory &operator=(GScratchDirectory &&) = delete;
+    ~GScratchDirectory() {
         std::error_code ec;
         std::filesystem::current_path(previous_, ec);
         std::filesystem::remove_all(path_, ec);
@@ -98,16 +98,16 @@ private:
 };
 
 /** @brief Captures what GEM_LOGGER hands to its targets while the object lives */
-class CapturedLog {
+class Q {
 public:
-    CapturedLog() {
+    Q() {
         GEM_LOGGER.addLogTarget(target_);
     }
-    CapturedLog(CapturedLog const &) = delete;
-    CapturedLog(CapturedLog &&) = delete;
-    CapturedLog &operator=(CapturedLog const &) = delete;
-    CapturedLog &operator=(CapturedLog &&) = delete;
-    ~CapturedLog() {
+    Q(Q const &) = delete;
+    Q(Q &&) = delete;
+    Q &operator=(Q const &) = delete;
+    Q &operator=(Q &&) = delete;
+    ~Q() {
         GEM_LOGGER.resetLogTargets();
     }
     [[nodiscard]] std::vector<std::string> messages() const {
@@ -139,7 +139,7 @@ constexpr std::string_view EXCEPTION_LOG = "GEM-EXCEPTION.log";
 
 /** @brief Throws an error whose message is to name this function */
 [[noreturn]] void throwingFunction() {
-    throw GException(g_error_streamer() << "the reason" << '\n');
+    throw GException(GErrorStreamer() << "the reason" << '\n');
 }
 
 } // namespace
@@ -148,12 +148,12 @@ TEST_CASE(
     "An error thrown and caught by a caller produces no error output",
     "[common][error-report]"
 ) {
-    ScratchDirectory const directory("caught");
-    CapturedLog const log;
+    GScratchDirectory const directory("caught");
+    Q const log;
 
     bool handled = false;
     try {
-        throw GException(g_error_streamer() << "a caught and handled error" << '\n');
+        throw GException(GErrorStreamer() << "a caught and handled error" << '\n');
     }
     catch(GException const &e) {
         handled = std::string(e.what()).contains("a caught and handled error");
@@ -185,7 +185,7 @@ TEST_CASE(
     "An error that ends the program is written once to stderr and once to GEM-EXCEPTION.log",
     "[common][error-report]"
 ) {
-    ScratchDirectory const directory("fatal");
+    GScratchDirectory const directory("fatal");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -199,10 +199,10 @@ TEST_CASE(
         installFatalReport();
         std::thread([] {
             try {
-                throw GException(g_error_streamer() << "the inner cause" << '\n');
+                throw GException(GErrorStreamer() << "the inner cause" << '\n');
             }
             catch(GException const &e) {
-                throw GException(g_error_streamer() << "the outer context" << '\n' << e.what());
+                throw GException(GErrorStreamer() << "the outer context" << '\n' << e.what());
             }
         }).join();
         std::_Exit(99); // not reached
@@ -226,8 +226,8 @@ TEST_CASE(
     "GEM_ERROR reports an error once to the log and once to GEM-EXCEPTION.log without a throw",
     "[common][error-report]"
 ) {
-    ScratchDirectory const directory("gerror");
-    CapturedLog const log;
+    GScratchDirectory const directory("gerror");
+    Q const log;
 
     CHECK_NOTHROW(GEM_LOGGER << "a task ended" << '\n' << GEM_ERROR);
 
@@ -242,14 +242,14 @@ TEST_CASE(
     "A task of the thread pool that ends with an error is reported once where it ends",
     "[common][error-report]"
 ) {
-    ScratchDirectory const directory("pool");
-    CapturedLog const log;
+    GScratchDirectory const directory("pool");
+    Q const log;
 
     Concurrency::GThreadPool pool(2);
     std::vector<int> items{0, 1, 2, 3};
     pool.blocking_for_each(std::span<int>(items), [](int &item) {
         if(item == 2) {
-            throw GException(g_error_streamer() << "item two failed" << '\n');
+            throw GException(GErrorStreamer() << "item two failed" << '\n');
         }
         item += 10;
     });
@@ -265,7 +265,7 @@ TEST_CASE(
     "recordError() appends the place and the error to GEM-EXCEPTION.log",
     "[common][error-report][record-error]"
 ) {
-    ScratchDirectory const directory("record");
+    GScratchDirectory const directory("record");
 
     recordError("the place of the handler", "the first cause");
     recordError("", "the second cause");
@@ -281,7 +281,7 @@ TEST_CASE(
     "recordError() writes to std::cerr if GEM-EXCEPTION.log cannot be opened",
     "[common][error-report][record-error]"
 ) {
-    ScratchDirectory const directory("record_fallback");
+    GScratchDirectory const directory("record_fallback");
     // A directory of that name: the file cannot be opened for appending
     std::filesystem::create_directory(std::filesystem::path(EXCEPTION_LOG));
 
@@ -298,7 +298,7 @@ TEST_CASE(
     "GEM_TERMINATION writes the error to GEM-TERMINATION.log and to stderr and aborts",
     "[common][error-report][termination]"
 ) {
-    ScratchDirectory const directory("termination");
+    GScratchDirectory const directory("termination");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -330,7 +330,7 @@ TEST_CASE(
     "GLogger::terminateApplication() prints the error and aborts",
     "[common][error-report][termination]"
 ) {
-    ScratchDirectory const directory("terminate_application");
+    GScratchDirectory const directory("terminate_application");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -362,7 +362,7 @@ TEST_CASE(
 namespace {
 
 /** @brief A log target that appends each message with its severity to a file */
-class FileTarget : public GBaseLogTarget {
+class GFileTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
@@ -397,7 +397,7 @@ TEST_CASE(
     "GEM_LOGEXIT logs the message with its severity and exits cleanly with the return code",
     "[common][error-report][exit]"
 ) {
-    ScratchDirectory const directory("logexit");
+    GScratchDirectory const directory("logexit");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -405,7 +405,7 @@ TEST_CASE(
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
-        GEM_LOGGER.addLogTarget(std::make_shared<FileTarget>());
+        GEM_LOGGER.addLogTarget(std::make_shared<GFileTarget>());
         if(std::atexit(markCleanExit) != 0) {
             std::_Exit(97);
         }
@@ -429,7 +429,7 @@ TEST_CASE(
     "GLogger::exitApplication() prints the message and exits with the return code",
     "[common][error-report][exit]"
 ) {
-    ScratchDirectory const directory("exit_application");
+    GScratchDirectory const directory("exit_application");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);

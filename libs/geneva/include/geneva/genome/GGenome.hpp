@@ -116,11 +116,11 @@ namespace Gem::Geneva::Genome {
  * steps of an optimization (feasibility, the evaluation policy, multi-criterion fitness).
  */
 class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>
+  : public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
   , public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
   , public Interface::GRateableI {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     /**
      * The wire-protocol seam (GGenomeWireProtocol.hpp) writes a returned evaluation onto a live
@@ -129,24 +129,24 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
 
     /** @brief The typed half this class derives (result store and pre-/post-processors) */
-    using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>;
+    using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>;
 
     /**
      * @brief Single declaration of ALL this class's data, feeding the GReflectiveInterfaceBaseT-generated
      * name_()/load_()/compare_() as well as save()/load() below.
      *
      * - the typed base (GTypedProcessableT: the GProcessable lifecycle, the result store and the
-     *   pre-/post-processors with their vetoes) rides make_base_object_member<>: serialized and loaded
+     *   pre-/post-processors with their vetoes) rides makeBaseObjectMember<>: serialized and loaded
      *   as a whole, not compared;
      * - the two vetoes are object state and are compared: the base lists them as compare-only
      *   descriptors (vetoMembersForCompare_()), which it serializes and loads itself;
-     * - the two plain feasibility members are ordinary make_member (serialized + loaded + compared);
+     * - the two plain feasibility members are ordinary makeMember (serialized + loaded + compared);
      * - the shared 1:N policy is state but not per-individual identity (serialized + loaded, not
      *   compared);
      * - the OA scratch is copy-loaded and not compared, and its wire form (serialized on a checkpoint,
-     *   omitted on the wire) rides make_wire_omitted_ptr_member;
+     *   omitted on the wire) rides makeWireOmittedPtrMember;
      * - the four value channels are plain members;
-     * - the shared structural layout_ is a load-only member (make_load_only_member): plain-assigned on
+     * - the shared structural layout_ is a load-only member (makeLoadOnlyMember): plain-assigned on
      *   load (it is SHARED, not value-copied) and excluded from compare_() (it is problem metadata, not
      *   per-individual identity) and from the folded serialize() -- save()/load() below emit it through
      *   the bespoke send-once wire protocol.
@@ -158,19 +158,19 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     auto localMembers_(this self_type &self) {
         return std::tuple_cat(
             std::make_tuple(
-                Gem::Common::make_base_object_member<typed_base>("GTypedProcessableT", self)
+                Gem::Common::makeBaseObjectMember<typed_base>("GTypedProcessableT", self)
             ),
             self.vetoMembersForCompare_(),
             std::make_tuple(
-                Gem::Common::make_member("assigned_iteration_", self.assigned_iteration_),
-                Gem::Common::make_member("validity_level_", self.validity_level_),
-                Gem::Common::make_uncompared_member("policy_", self.policy_),
-                Gem::Courtier::make_wire_omitted_ptr_member("scratch_", self.scratch_),
-                Gem::Common::make_member("dv_", self.dv_),
-                Gem::Common::make_member("fv_", self.fv_),
-                Gem::Common::make_member("iv_", self.iv_),
-                Gem::Common::make_member("bv_", self.bv_),
-                Gem::Common::make_load_only_member("layout_", self.layout_)
+                Gem::Common::makeMember("assigned_iteration_", self.assigned_iteration_),
+                Gem::Common::makeMember("validity_level_", self.validity_level_),
+                Gem::Common::makeUncomparedMember("policy_", self.policy_),
+                Gem::Courtier::makeWireOmittedPtrMember("scratch_", self.scratch_),
+                Gem::Common::makeMember("dv_", self.dv_),
+                Gem::Common::makeMember("fv_", self.fv_),
+                Gem::Common::makeMember("iv_", self.iv_),
+                Gem::Common::makeMember("bv_", self.bv_),
+                Gem::Common::makeLoadOnlyMember("layout_", self.layout_)
             )
         );
     }
@@ -196,8 +196,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      */
     template <typename archive_type>
     void save(archive_type &ar, [[maybe_unused]] const unsigned int version) const {
-        using Gem::Common::archive_named;
-        Gem::Common::serialize_members(ar, localMembers_());
+        using Gem::Common::archiveNamed;
+        Gem::Common::serializeMembers(ar, localMembers_());
 
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
 
@@ -207,23 +207,23 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         // peer only the first time the id is seen). A leading `layout_interned` tag is self-describing.
         bool interned = (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs &&
                         (ctx->registry != nullptr) && (layout_ != nullptr);
-        archive_named(ar, "layout_interned", interned);
+        archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
             GGenomeLayout layout_copy = layout_ ? *layout_ : GGenomeLayout{};
-            archive_named(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", layout_copy);
             return;
         }
 
         Gem::Courtier::GWireBlobId wid = layout_->layoutId();
-        archive_named(ar, "blob_id_hi", wid.hi);
-        archive_named(ar, "blob_id_lo", wid.lo);
+        archiveNamed(ar, "blob_id_hi", wid.hi);
+        archiveNamed(ar, "blob_id_lo", wid.lo);
         // Cached if new, the peer marked as holding it, and whether it is sent: one step
         bool layout_present =
             ctx->registry->internFor(ctx->peer, wid, [this] { return layoutToWireBlob(*layout_); });
-        archive_named(ar, "layout_present", layout_present);
+        archiveNamed(ar, "layout_present", layout_present);
         if(layout_present) {
             GGenomeLayout layout_copy = *layout_;
-            archive_named(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", layout_copy);
         }
     }
 
@@ -238,28 +238,28 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     template <typename archive_type>
     // NOLINTNEXTLINE(readability-function-size) -- one coherent serialization sweep: the self-describing wire-format tag dispatch (by-value / interned-by-id) must stay in lockstep with save()'s tag order; splitting would scatter tightly coupled archive-decode branches
     void load(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        Gem::Common::serialize_members(ar, localMembers_());
+        using Gem::Common::archiveNamed;
+        Gem::Common::serializeMembers(ar, localMembers_());
 
         bool interned = false;
-        archive_named(ar, "layout_interned", interned);
+        archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
             auto fresh = std::make_shared<GGenomeLayout>();
-            archive_named(ar, "layout_", *fresh);
+            archiveNamed(ar, "layout_", *fresh);
             this->setLayout(std::move(fresh));
             return;
         }
 
         Gem::Courtier::GWireBlobId wid{};
-        archive_named(ar, "blob_id_hi", wid.hi);
-        archive_named(ar, "blob_id_lo", wid.lo);
+        archiveNamed(ar, "blob_id_hi", wid.hi);
+        archiveNamed(ar, "blob_id_lo", wid.lo);
         bool layout_present = false;
-        archive_named(ar, "layout_present", layout_present);
+        archiveNamed(ar, "layout_present", layout_present);
 
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
         if(layout_present) {
             const auto fresh = std::make_shared<GGenomeLayout>();
-            archive_named(ar, "layout_", *fresh);
+            archiveNamed(ar, "layout_", *fresh);
             this->setLayout(fresh);
             if(ctx != nullptr && ctx->registry != nullptr && not ctx->registry->contains(wid)) {
                 ctx->registry->set(wid, layoutToWireBlob(*fresh));
@@ -274,7 +274,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             (ctx != nullptr) && (ctx->registry != nullptr) && ctx->registry->get(wid, blob);
         if(not have || blob.empty()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "An id-only layout reference could not be resolved: the layout is not held here."
                 << '\n'
             );
@@ -596,7 +596,7 @@ private:
             const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "External value " << x << " is outside the "
                     << (allow_upper_bound ? "range [" : "half-open range [") << ch.lower[k] << ", "
                     << ch.upper[k] << (allow_upper_bound ? "]" : ")") << " of bounded parameter "
@@ -962,9 +962,9 @@ public:
      * beginProcessing() and completes it with completeProcessing(), and process(res_vec) refuses
      * an item so begun (GException, the candidate is left untouched).
      */
-    individual_processing_result process(
-        const std::vector<individual_processing_result> &res_vec =
-            std::vector<individual_processing_result>()
+    GIndividualProcessingResult process(
+        const std::vector<GIndividualProcessingResult> &res_vec =
+            std::vector<GIndividualProcessingResult>()
     );
 
     /**
@@ -975,10 +975,10 @@ public:
      * adoption.
      * @throws GException if @p res_vec is empty or the processing was not begun (the
      *         candidate is left untouched)
-     * @throws g_processing_exception as process() does
+     * @throws GProcessingException as process() does
      */
-    individual_processing_result completeProcessing(
-        const std::vector<individual_processing_result> &res_vec,
+    GIndividualProcessingResult completeProcessing(
+        const std::vector<GIndividualProcessingResult> &res_vec,
         double evaluation_time = 0.
     );
 
@@ -1001,7 +1001,7 @@ public:
      * differently (a process group, a device) stays inside the lifecycle.
      * @throws GException if @p evaluation is empty (the candidate is left untouched)
      */
-    individual_processing_result process(evaluation_function evaluation);
+    GIndividualProcessingResult process(evaluation_function evaluation);
 
     /***************************************************************************/
     // Fitness accessors / multi-criterion support.
@@ -1160,7 +1160,7 @@ public:
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
     personality_type &personalityTraits() {
-        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
+        return *Gem::Common::ptrConversion<GPersonalityTraits, personality_type>(
             &personalityTraits()
         );
     }
@@ -1175,7 +1175,7 @@ public:
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
     [[nodiscard]] const personality_type &personalityTraits() const {
-        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
+        return *Gem::Common::ptrConversion<GPersonalityTraits, personality_type>(
             &personalityTraits()
         );
     }
@@ -1215,7 +1215,7 @@ public:
     void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "Empty personality pointer passed" << '\n'
+                Gem::Common::GErrorStreamer() << "Empty personality pointer passed" << '\n'
             );
         }
         scratch_->personalityRef() = std::move(gpt);
@@ -1308,7 +1308,7 @@ public:
 
     /**
      * @brief The external values of the parameters of type par_type whose group carries a label
-     * (GParameterHandle::label()), in the order of the parameters in the genome.
+     * (GParameterHandleT::label()), in the order of the parameters in the genome.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param label The label
      * @param am The activity mode controlling which parameters are included
@@ -1659,8 +1659,8 @@ private:
     // Evaluation internals.
 
     /** @brief The body of both process() overloads. */
-    individual_processing_result processWith_(
-        const std::vector<individual_processing_result> &res_vec,
+    GIndividualProcessingResult processWith_(
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1669,7 +1669,7 @@ private:
      * runEvaluation_(). Shared by process() and completeProcessing().
      */
     void processingCore_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1678,7 +1678,7 @@ private:
      * adoption + the evaluation-policy transform.
      */
     void runEvaluation_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1687,7 +1687,7 @@ private:
      * transform (or worst-case the surface if the user flagged an error).
      */
     void finalizeFeasibleEvaluation_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1698,7 +1698,7 @@ private:
      * Worst-cases the whole surface and rethrows on any failure. Extracted from runEvaluation_().
      */
     double adoptRawResults_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 

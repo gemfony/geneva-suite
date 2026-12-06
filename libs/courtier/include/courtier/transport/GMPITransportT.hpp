@@ -99,10 +99,10 @@ public:
             ),
             GPeerClientOptions{
                 .name = "GMPIConsumerWorkerNodeT<processable_type>",
-                .mode = config.serializationMode,
-                .prefetchDepth = config.clientPrefetchDepth,
-                .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit.value
+                .mode = config.serialization_mode,
+                .prefetch_depth = config.client_prefetch_depth,
+                .parallel_evaluations = config.client_parallel_evaluations,
+                .first_contact_limit = config.client_first_contact_limit.value
             }
         ) { /* nothing */
     }
@@ -132,12 +132,12 @@ private:
     requireClient_(std::shared_ptr<GMPIEnvironment> environment) {
         if(not environment) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
+                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
             );
         }
         if(environment->role() != Gem::Courtier::ProcessRole::CLIENT) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "The MPI client is built on a process whose role is CLIENT only; this process "
                 << "has the role " << Gem::Common::enumName(environment->role()) << '\n'
             );

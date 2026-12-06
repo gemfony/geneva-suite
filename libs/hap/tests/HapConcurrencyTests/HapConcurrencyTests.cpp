@@ -78,7 +78,7 @@ TEST_CASE("Hap concurrency: 16 proxies draw distributions", "[hap][concurrency]"
             GRandom rng;
             std::uniform_real_distribution<double> u(0., 1.);
             std::normal_distribution<double> n;
-            bi_normal_distribution<double> bn(1., 2., 1., 3.);
+            GBiNormalDistributionT<double> bn(1., 2., 1., 3.);
             for(std::uint64_t i = 0; i < 200'000; ++i) {
                 double const a = u(rng);
                 if(a < 0. || a >= 1.) {
@@ -99,7 +99,7 @@ TEST_CASE("Hap concurrency: 16 proxies draw distributions", "[hap][concurrency]"
 
 TEST_CASE("Hap concurrency: 16 STAGED proxies draw raw values", "[hap][concurrency][staged]") {
     // The STAGED source funnels every proxy through one shared, lock-free
-    // rotating pool (GRotatingPool). Under -fsanitize=thread this is the race gate for that pool
+    // rotating pool (GRotatingPoolT). Under -fsanitize=thread this is the race gate for that pool
     // (each proxy copies its chunk out word-by-word and then serves from a private buffer).
     std::atomic<std::uint64_t> checksum{0};
     std::vector<std::thread> threads;
@@ -171,7 +171,7 @@ TEST_CASE(
     // QUARANTINE proxies read spans in place from the shared rotating pools while a
     // background producer refills them. Under -fsanitize=thread the producer's
     // refill races a stale reader by design (benign, aligned-64-bit) -- the pool
-    // storage is marked with AnnotateBenignRaceSized in GRotatingPool.hpp, so a clean TSan run here
+    // storage is marked with AnnotateBenignRaceSized in GRotatingPoolT.hpp, so a clean TSan run here
     // confirms no OTHER, unintended race crept in. As a normal ctest it catches
     // crashes/hangs and out-of-range values.
     std::atomic<std::uint64_t> out_of_range{0};

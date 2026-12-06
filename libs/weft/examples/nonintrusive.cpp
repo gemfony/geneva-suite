@@ -64,15 +64,15 @@ struct Trajectory {
 // types. They never touch the class definitions.
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, Vec3 &v) {
-    ar &Gem::Weft::make_nvp("x", v.x);
-    ar &Gem::Weft::make_nvp("y", v.y);
-    ar &Gem::Weft::make_nvp("z", v.z);
+    ar &Gem::Weft::makeNvp("x", v.x);
+    ar &Gem::Weft::makeNvp("y", v.y);
+    ar &Gem::Weft::makeNvp("z", v.z);
 }
 
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, Trajectory &t) {
-    ar &Gem::Weft::make_nvp("name", t.name);
-    ar &Gem::Weft::make_nvp("points", t.points); // std::vector<Vec3> composes automatically
+    ar &Gem::Weft::makeNvp("name", t.name);
+    ar &Gem::Weft::makeNvp("points", t.points); // std::vector<Vec3> composes automatically
 }
 
 } // namespace Vendor

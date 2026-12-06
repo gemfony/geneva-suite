@@ -211,7 +211,7 @@ std::string GExternalEvaluatorIndividual::customOptions() const {
 void GExternalEvaluatorIndividual::setExchangeBaseName(const std::string &parameter_file) {
     if(parameter_file.empty() || parameter_file == "empty") {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Invalid file name \"" << parameter_file << "\"" << '\n'
         );
     }
@@ -239,7 +239,7 @@ std::string GExternalEvaluatorIndividual::exchangeBaseName() const {
 void GExternalEvaluatorIndividual::setNExpectedResults(const std::size_t &n_results) {
     if(0 == n_results) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Got invalid number of expected results: " << n_results << '\n'
         );
     }
@@ -305,7 +305,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
     }
     if(not run.result) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << failureOf(
+            Gem::Common::GErrorStreamer() << failureOf(
                 "In GExternalEvaluatorIndividual::evaluate(): the external program exited with 0 "
                 "but wrote no result file " +
                     std::string(RESULT_FILE),
@@ -345,7 +345,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
         const auto n_external_individuals = root.at("n_individuals").to_number<std::size_t>();
         if(1 != n_external_individuals) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Number of result individuals != 1: " << n_external_individuals << '\n'
             );
         }
@@ -356,7 +356,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
         const auto external_n_results = result_individual.at("n_results").to_number<std::size_t>();
         if(external_n_results != n_results) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Result file provides n_results = " << external_n_results << '\n'
                 << "while we expected " << n_results << '\n'
             );
@@ -390,9 +390,8 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
     }
     catch(const std::exception &e) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
-            << "Error reading the result file of " << command << '\n'
-            << "with message " << e.what() << '\n'
+            Gem::Common::GErrorStreamer() << "Error reading the result file of " << command << '\n'
+                                          << "with message " << e.what() << '\n'
         );
     }
     return results;
@@ -407,7 +406,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
 void GExternalEvaluatorIndividual::setRunId(const std::string &run_id) {
     if(run_id.empty()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Attempt to set an invalid run id: \"" << run_id << "\"" << '\n'
         );
     }
@@ -485,7 +484,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     if(auto const run = runStep(c.program_name, c.custom_options.value_or(std::string()), "--init");
        not succeeded(run)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The external program " << Gem::Common::howItEnded(run, {}) << " in its --init step."
             << '\n'
             << "Command: " << run.command << '\n'
@@ -505,7 +504,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
     if(not succeeded(run.program)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << failureOf(
+            Gem::Common::GErrorStreamer() << failureOf(
                 "The external program " + Gem::Common::howItEnded(run.program, {}) +
                     " in its --setup step.",
                 run
@@ -514,7 +513,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
     }
     if(not run.result) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << failureOf(
+            Gem::Common::GErrorStreamer() << failureOf(
                 "The external program exited with 0 but wrote no setup file " +
                     std::string(SETUP_FILE),
                 run
@@ -526,8 +525,7 @@ static boost::json::value queryExternalSetup(const GExternalEvaluatorIndividual:
         Gem::Common::parseJsonString(*run.result, "the setup file of " + run.program.command);
     if(not setup_doc.is_object()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
-            << "Setup document is empty or not a JSON object." << '\n'
+            Gem::Common::GErrorStreamer() << "Setup document is empty or not a JSON object." << '\n'
         );
     }
 
@@ -555,7 +553,7 @@ static bool randomStartOf(const boost::json::array &vars, const std::string &ini
     }
     if(n_random != 0 and n_random != vars.size()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The setup asks for a random start of " << n_random << " of its " << vars.size()
             << " variables; only all or none are supported" << '\n'
         );
@@ -589,7 +587,7 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
         const auto n_individuals = root.at("n_individuals").to_number<std::size_t>();
         if(1 != n_individuals) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "Received invalid number of setup-individuals: " << n_individuals << '\n'
             );
         }
@@ -602,14 +600,13 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
         Json::array const &var_set_node = setup_individual.at("vars").as_array();
         if(var_set_node.empty()) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer() << "No variables were specified" << '\n'
+                Gem::Common::GErrorStreamer() << "No variables were specified" << '\n'
             );
         }
         if(var_set_node.size() != n_var) {
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
-                << "The setup gives nVars " << n_var << " but lists " << var_set_node.size()
-                << " variables" << '\n'
+                Gem::Common::GErrorStreamer() << "The setup gives nVars " << n_var << " but lists "
+                                              << var_set_node.size() << " variables" << '\n'
             );
         }
 
@@ -641,7 +638,7 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
             }
             else {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "The setup document names the type \"" << var_type << "\" for a variable."
                     << '\n'
                     << "The only type is a floating-point parameter: write \"double\"." << '\n'
@@ -654,7 +651,7 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
     }
     catch(...) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "The setup of the external evaluator cannot be read: "
             << Gem::Common::describeException(std::current_exception()) << '\n'
         );
@@ -679,12 +676,12 @@ static Genome::GGenomeData authorFlatGenomeFromSetup(
 Genome::GGenomeData GExternalEvaluatorIndividual::buildGenome(Config &c) {
     if(c.program_name.empty()) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Program name was empty" << '\n'
+            Gem::Common::GErrorStreamer() << "Program name was empty" << '\n'
         );
     }
     if(not std::filesystem::exists(c.program_name)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "External program " << c.program_name << " does not seem to exist" << '\n'
         );
     }
@@ -785,7 +782,7 @@ void GExternalEvaluatorIndividual::archive(
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
     if(not succeeded(run.program)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << failureOf(
+            Gem::Common::GErrorStreamer() << failureOf(
                 "The external program " + Gem::Common::howItEnded(run.program, {}) +
                     " in its --archive step.",
                 run

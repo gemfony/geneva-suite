@@ -155,26 +155,26 @@ TEST_CASE(
     // embedded normal distribution, as reset() does for the standard distributions, and the class
     // is assignable. A standard engine is used here (not hap): a copy of it repeats its draws, so
     // that two draws can be compared.
-    using Gem::Hap::bi_normal_distribution;
-    bi_normal_distribution<double> used(1., 2., 1., 3.);
+    using Gem::Hap::GBiNormalDistributionT;
+    GBiNormalDistributionT<double> used(1., 2., 1., 3.);
     std::mt19937_64 engine(std::random_device{}());
     std::ignore = used(engine); // the normal distribution keeps the second value of its pair
     auto engine_copy = engine;
     used.reset();
-    bi_normal_distribution<double> fresh(1., 2., 1., 3.);
+    GBiNormalDistributionT<double> fresh(1., 2., 1., 3.);
     CHECK(used(engine) == fresh(engine_copy)); // nothing cached is used after reset()
 
     // reset() keeps the parameters; restoreParams() returns to those of the construction
-    used.param(bi_normal_distribution<double>::param_type(0., 1., 1., 1.));
+    used.param(GBiNormalDistributionT<double>::param_type(0., 1., 1., 1.));
     used.reset();
     CHECK(used.mean() == 0.);
     used.restoreParams();
     CHECK(used.mean() == 1.);
     CHECK(used.distance() == 3.);
 
-    CHECK(std::is_copy_assignable_v<bi_normal_distribution<double>>);
-    if constexpr(std::is_copy_assignable_v<bi_normal_distribution<double>>) {
-        bi_normal_distribution<double> assigned;
+    CHECK(std::is_copy_assignable_v<GBiNormalDistributionT<double>>);
+    if constexpr(std::is_copy_assignable_v<GBiNormalDistributionT<double>>) {
+        GBiNormalDistributionT<double> assigned;
         assigned = fresh;
         CHECK(assigned == fresh);
     }

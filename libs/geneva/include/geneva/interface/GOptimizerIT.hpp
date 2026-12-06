@@ -300,7 +300,7 @@ private:
             return std::unique_ptr<individual_type>(converted);
         }
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "In GOptimizerIT<>::" << accessor << "(): Error!" << '\n'
             << "The best individual is not of the requested individual_type." << '\n'
         );

@@ -146,7 +146,7 @@ MPI_Status probePolled(
     );
     if(result != MPI_SUCCESS) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "MPI_Iprobe failed with the error code " << result << '\n'
         );
     }

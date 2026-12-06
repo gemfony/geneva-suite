@@ -93,7 +93,7 @@ std::filesystem::path firstPartOf(std::filesystem::path const &p) {
  * @throws GException or std::filesystem::filesystem_error if the directory cannot be created
  */
 GRunDirectory::GRunDirectory(std::filesystem::path const &parent, std::string const &prefix)
-  : path_(std::filesystem::absolute(parent / (prefix + "-" + generate_uuid_v4()))) {
+  : path_(std::filesystem::absolute(parent / (prefix + "-" + generateUuidV4()))) {
     std::filesystem::create_directories(parent);
     checkThat(
         std::filesystem::create_directory(path_),

@@ -144,7 +144,7 @@ struct GTemplateClassNameStore {
 /**
  * @brief The class_name of an instantiation of a class template, built from its arguments at
  * compile time, so that every instantiation has a name of its own:
- * templateClassName<"HighDimSphere", N>() is "HighDimSphere<10>" for N = 10, and
+ * templateClassName<"GHighDimSphereT", N>() is "GHighDimSphereT<10>" for N = 10, and
  * templateClassName<"GWrapperT", &ind_type::class_name>() names the class_name of ind_type.
  *
  * @tparam NAME The name of the template

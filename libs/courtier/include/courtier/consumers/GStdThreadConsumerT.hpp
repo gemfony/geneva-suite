@@ -74,7 +74,7 @@ public:
     explicit GStdThreadConsumerT(const config_type &config = {})
       : pool_(
             "consumer:stc",
-            config.nThreads,
+            config.n_threads,
             Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         ) {
         instances_constructed().fetch_add(1, std::memory_order_relaxed);
@@ -122,7 +122,7 @@ protected:
                 }
                 // processBatch() reports equal messages of a batch once, with their count
                 // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
-                catch(const Gem::Courtier::g_processing_exception &) {
+                catch(const Gem::Courtier::GProcessingException &) {
                 }
             }
         });

@@ -55,15 +55,15 @@ namespace Detail {
  * @brief Copies one chunk of fresh random words out of the shared rotating pool.
  *
  * STAGED's claim seam. It claims a chunk from the lock-free, bulk-filled
- * Gem::Hap::Detail::GRotatingPool (shared with QUARANTINE) and copies it -- word-by-word, each an
+ * Gem::Hap::Detail::GRotatingPoolT (shared with QUARANTINE) and copies it -- word-by-word, each an
  * aligned 64-bit atomic load -- into the caller's private buffer @f$dst@f$:
  * @f[
  *   dst[i] \;\leftarrow\; \texttt{pool.claimSpan}()[i], \qquad i = 0,\dots,n-1 .
  * @f]
  * After the copy the proxy serves from its own memory and touches the pool no further, so a
- * dormant STAGED proxy pins no shared memory. See GRotatingPool for the ring, the producer, and
+ * dormant STAGED proxy pins no shared memory. See GRotatingPoolT for the ring, the producer, and
  * the (benign, aligned-64-bit) race analysis. A number can be handed out twice when the proxies claim
- * faster than the producer fills (see GRotatingPool); the default source QUEUE does not do that. The
+ * faster than the producer fills (see GRotatingPoolT); the default source QUEUE does not do that. The
  * implementation lives in GStagedSource.cpp.
  */
 void stagedClaim(std::uint64_t *dst, std::size_t n);

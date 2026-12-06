@@ -117,7 +117,7 @@ inline GRangeCaller rangeCaller(std::string_view caller) {
  * @return true if val lies in the range
  * @throw GException if lower <= upper does not hold
  */
-template <arithmetic num_type>
+template <Arithmetic num_type>
 bool inRange(
     num_type val,
     num_type lower,
@@ -196,7 +196,7 @@ fp_type enforceRangeConstraint(
  * @return true if lower <= val <= upper, false otherwise
  * @throw GException if lower <= upper does not hold
  */
-template <arithmetic num_type>
+template <Arithmetic num_type>
 bool checkRangeCompliance(
     const num_type &val,
     const num_type &lower,
@@ -315,8 +315,7 @@ inline bool isWorseOrEqual(double x, double y, Gem::Common::SortOrder sort_order
  * LOWER_IS_BETTER, a strict weak order for all doubles (std::ranges::less is none once a NaN is among
  * the values). On minimisation values, such as Geneva's min-only fitness, it sorts best first.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline constexpr auto ascendingNaNLast = [](double x, double y) static {
+inline constexpr auto ASCENDING_NAN_LAST = [](double x, double y) static {
     return isStrictlyBetter(x, y, Gem::Common::SortOrder::LOWER_IS_BETTER);
 };
 
@@ -348,7 +347,7 @@ inline constexpr bool FP_NO_WARNING = false;
  * @throw GException if val lies outside of the range (and warn_only is false, or val is NaN), or
  *        if min <= max does not hold
  */
-template <arithmetic num_type>
+template <Arithmetic num_type>
 num_type checkValueRange(
     num_type val,
     num_type min,
@@ -458,8 +457,7 @@ auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
  * @return The arithmetic mean of the values stored in par_vec
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-T GMean(const std::vector<T> &par_vec) {
+T mean(const std::vector<T> &par_vec) {
     checkThat(not par_vec.empty(), "par_vec has size 0");
 
     T mean = T(0);
@@ -481,10 +479,9 @@ T GMean(const std::vector<T> &par_vec) {
  * @return A std::tuple {mean, sigma} holding the mean value and the standard deviation of par_vec
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-auto GStandardDeviation(const std::vector<T> &par_vec) {
-    // GMean throws if par_vec is empty
-    T mean = GMean(par_vec);
+auto standardDeviation(const std::vector<T> &par_vec) {
+    // mean() throws if par_vec is empty
+    T mean_value = mean(par_vec);
     T sigma = T(0);
 
     // It is easy if the size is 1
@@ -493,13 +490,13 @@ auto GStandardDeviation(const std::vector<T> &par_vec) {
     }
 
     for(const auto &v : par_vec) {
-        const auto d = v - mean;
+        const auto d = v - mean_value;
         sigma += d * d;
     }
     sigma /= T(par_vec.size() - 1);
     sigma = std::sqrt(sigma);
 
-    return std::tuple<T, T>{mean, sigma};
+    return std::tuple<T, T>{mean_value, sigma};
 }
 
 /******************************************************************************/
@@ -511,8 +508,7 @@ auto GStandardDeviation(const std::vector<T> &par_vec) {
  * @return The value of B raised to the power E, computed at compile time
  */
 template <std::size_t B, std::size_t E>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-constexpr std::size_t PowSmallPosInt() {
+constexpr std::size_t powSmallPosInt() {
     std::size_t result = 1uz;
     for(std::size_t i = 0; i < E; ++i) {
         result *= B;
@@ -836,8 +832,7 @@ bool isClose(fp_type val, fp_type target = 0, fp_type margin = static_cast<fp_ty
  * @return The softsign value, strictly inside (-barrier, +barrier) for a finite input
  */
 template <std::floating_point fp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
+fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
     checkThat(steepness > fp_type(0), "steepness must be > 0, got ", steepness);
     if(std::isinf(var)) {
         return std::copysign(barrier, var); // the formula would divide infinity by infinity
@@ -866,7 +861,7 @@ fp_type grational_sigmoid(fp_type var, fp_type barrier, fp_type steepness) {
  * @return The n values, from lower to upper
  * @throws GException if n < 2
  */
-template <arithmetic num_type>
+template <Arithmetic num_type>
     requires (not std::same_as<num_type, bool>)
 std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper) {
     checkThat(

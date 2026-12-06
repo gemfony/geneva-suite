@@ -48,10 +48,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * This class adds variables and functions to GPositionPersonalityTraits that are specific
  * to swarm optimization.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
+class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
-        GReflectiveInterfaceT<GSwarmAlgorithm_PersonalityTraits, GPositionPersonalityTraits> {
+        GReflectiveInterfaceT<GSwarmAlgorithmPersonalityTraits, GPositionPersonalityTraits> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the base reach localMembers_() for the generated
@@ -63,42 +62,42 @@ class GSwarmAlgorithm_PersonalityTraits // NOLINT(cppcoreguidelines-special-memb
      * Single declaration of this class'es local data members. It drives the
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place.
      * personal_best_ (a std::shared_ptr<Genome::GGenome>) is a deep-cloned
-     * pointer with no post-load transform, so make_cloneable_member handles it
+     * pointer with no post-load transform, so makeCloneableMember handles it
      * (deep clone on load, deep compare).
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("neighborhood_", self.neighborhood_),
-            Gem::Common::make_member("no_position_update_", self.no_position_update_),
-            Gem::Common::make_member("personal_best_quality_", self.personal_best_quality_),
-            Gem::Common::make_cloneable_member("personal_best_", self.personal_best_)
+            Gem::Common::makeMember("neighborhood_", self.neighborhood_),
+            Gem::Common::makeMember("no_position_update_", self.no_position_update_),
+            Gem::Common::makeMember("personal_best_quality_", self.personal_best_quality_),
+            Gem::Common::makeCloneableMember("personal_best_", self.personal_best_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
     /** @brief The class name, consumed by the GReflectiveInterfaceT-generated name_() / compare token. */
-    static constexpr std::string_view class_name = "GSwarmAlgorithm_PersonalityTraits";
+    static constexpr std::string_view class_name = "GSwarmAlgorithmPersonalityTraits";
 
     /** @brief The default constructor */
-    GSwarmAlgorithm_PersonalityTraits() = default;
+    GSwarmAlgorithmPersonalityTraits() = default;
     /**
      * @brief The copy constructor
      */
-    GSwarmAlgorithm_PersonalityTraits(const GSwarmAlgorithm_PersonalityTraits &cp);
+    GSwarmAlgorithmPersonalityTraits(const GSwarmAlgorithmPersonalityTraits &cp);
     /** @brief The move constructor */
-    GSwarmAlgorithm_PersonalityTraits(GSwarmAlgorithm_PersonalityTraits &&) noexcept = default;
+    GSwarmAlgorithmPersonalityTraits(GSwarmAlgorithmPersonalityTraits &&) noexcept = default;
     /** @brief The standard destructor */
-    ~GSwarmAlgorithm_PersonalityTraits() override = default;
+    ~GSwarmAlgorithmPersonalityTraits() override = default;
 
     /**
      * @brief The copy assignment: as deep as the copy constructor
      */
-    GSwarmAlgorithm_PersonalityTraits &operator=(const GSwarmAlgorithm_PersonalityTraits &cp);
+    GSwarmAlgorithmPersonalityTraits &operator=(const GSwarmAlgorithmPersonalityTraits &cp);
     /** @brief The move assignment @return A reference to this object */
-    GSwarmAlgorithm_PersonalityTraits &
-    operator=(GSwarmAlgorithm_PersonalityTraits &&) noexcept = default;
+    GSwarmAlgorithmPersonalityTraits &
+    operator=(GSwarmAlgorithmPersonalityTraits &&) noexcept = default;
 
     /**
      * @brief Specifies in which neighborhood the individual is at present

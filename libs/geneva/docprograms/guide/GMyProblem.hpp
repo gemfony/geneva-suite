@@ -1,5 +1,5 @@
 /**
- * @file MyProblem.hpp
+ * @file GMyProblem.hpp
  */
 
 /********************************************************************************
@@ -51,7 +51,7 @@
 /**
  * A sum of squares over a configured number of doubles
  */
-class MyProblem : public Gem::Geneva::Genome::GGenomeT<MyProblem> {
+class GMyProblem : public Gem::Geneva::Genome::GGenomeT<GMyProblem> {
 public:
     /** @brief No data members beyond the genome */
     static constexpr bool genome_only = true;

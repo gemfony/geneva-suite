@@ -69,7 +69,7 @@ using namespace Gem::Geneva;
  */
 OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
-    const std::int32_t n_parents = cfg.labelId(OA::ea_tunable::n_parents);
+    const std::int32_t n_parents = cfg.labelId(OA::EaTunable::N_PARENTS);
     for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
         if(n_parents >= 0 and cfg.int32Groups()[i].label_id == n_parents) {
             cfg.groupInt32(i).flip({.adaption_probability = 1.});

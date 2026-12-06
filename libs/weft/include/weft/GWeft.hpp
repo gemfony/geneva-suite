@@ -53,9 +53,9 @@
  *   - numbers in little-endian byte order for any binary format
  *     (@ref Gem::Weft::appendLittleEndian, @ref Gem::Weft::readLittleEndian);
  *   - polymorphic-pointer support through a content-addressed type registry
- *     (@ref Gem::Weft::GPolymorphicRegistry) and a registry-thunk dispatch
+ *     (@ref Gem::Weft::GPolymorphicRegistryT) and a registry-thunk dispatch
  *     (@ref GEM_REGISTER_ARCHIVABLE);
- *   - its own tiny error facility (@ref Gem::Weft::weft_exception).
+ *   - its own tiny error facility (@ref Gem::Weft::GWeftException).
  *
  * Weft depends on nothing beyond the C++23 standard library and — for the JSON
  * codec only — Boost.JSON, so it can be reused outside Geneva. This umbrella
@@ -68,7 +68,7 @@
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GByteOrder.hpp"
 #include "weft/GJsonArchive.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {

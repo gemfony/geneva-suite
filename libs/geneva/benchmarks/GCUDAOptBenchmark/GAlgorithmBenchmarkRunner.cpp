@@ -102,7 +102,7 @@ GAlgorithmBenchmarkRunner::GAlgorithmBenchmarkRunner(BenchmarkConfig cfg)
 /**
  * @brief Runs the full benchmark over all algorithm entries.
  *
- * Assumes GenevaInitializer has been created and a consumer has been enrolled
+ * Assumes GGenevaInitializer has been created and a consumer has been enrolled
  * with GConsumerRegistryT::setConsumer() by the caller before this is invoked.
  */
 std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
@@ -258,7 +258,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
 
 /******************************************************************************/
 /**
- * @brief Aggregates per-run results using GStandardDeviation<double>.
+ * @brief Aggregates per-run results using standardDeviation<double>.
  */
 GAlgorithmBenchmarkResult GAlgorithmBenchmarkRunner::aggregate(
     const std::string &tag,
@@ -291,9 +291,9 @@ GAlgorithmBenchmarkResult GAlgorithmBenchmarkRunner::aggregate(
     const auto success_count =
         std::ranges::count_if(runs, [](const GBenchmarkRunResult &r) { return r.target_reached; });
 
-    auto [mf, sf] = Gem::Common::GStandardDeviation(fitness);
-    auto [mi, si] = Gem::Common::GStandardDeviation(iterations);
-    auto [mw, sw] = Gem::Common::GStandardDeviation(wall_time);
+    auto [mf, sf] = Gem::Common::standardDeviation(fitness);
+    auto [mi, si] = Gem::Common::standardDeviation(iterations);
+    auto [mw, sw] = Gem::Common::standardDeviation(wall_time);
 
     agg.mean_final_fitness = mf;
     agg.sigma_final_fitness = sf;

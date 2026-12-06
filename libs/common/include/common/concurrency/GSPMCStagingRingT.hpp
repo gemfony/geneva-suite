@@ -303,7 +303,7 @@ private:
      * This ring's one background refill producer, accounted in the process-wide thread
      * budget for the ring's lifetime (Fixed: the design needs exactly one producer).
      */
-    GThreadBudget::Reservation producer_budget_{
+    GThreadBudget::GReservation producer_budget_{
         threadBudget().reserve("staging-ring", 1, ThreadElasticity::FIXED)
     };
     /**

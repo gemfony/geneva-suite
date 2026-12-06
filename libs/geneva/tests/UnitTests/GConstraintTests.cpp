@@ -50,12 +50,12 @@ using Gem::Geneva::Individuals::GSphereConstraint;
 
 namespace {
 /** Two double parameters at (3, 4): their norm is 5, their sum 7 */
-class ConstraintPoint : public Genome::GGenomeT<ConstraintPoint> {
+class GConstraintPoint : public Genome::GGenomeT<GConstraintPoint> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "ConstraintTestsPoint";
 
-    ConstraintPoint() {
+    GConstraintPoint() {
         Genome::GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.});
         this->setGenome(b.build());
@@ -78,7 +78,7 @@ TEST_CASE(
 ) {
     // Guards against a second constraint replacing the first: a candidate that violates only the
     // first must stay invalid
-    ConstraintPoint point;
+    GConstraintPoint point;
     CHECK(point.checkConstraints() == 0.); // no constraint: valid
 
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
@@ -95,7 +95,7 @@ TEST_CASE(
 }
 
 TEST_CASE("a constraint combiner combines its group by a policy of its own", "[constraint]") {
-    ConstraintPoint point;
+    GConstraintPoint point;
     Genome::GConstraintCombiner combiner;
     combiner.addConstraint(GSphereConstraint(2.5));
     combiner.addConstraint(GDoubleSumConstraint(3.5));
@@ -146,7 +146,7 @@ TEST_CASE(
     "feasibility: the stored level against the computed level and a processed valid candidate",
     "[constraint]"
 ) {
-    ConstraintPoint point;
+    GConstraintPoint point;
     point.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIMPLE;
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
     point.process();

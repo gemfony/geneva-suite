@@ -149,7 +149,7 @@ to_type narrow(from_type value) {
             boost::core::demangle(typeid(from_type).name()),
             boost::core::demangle(typeid(to_type).name())
         );
-        return GNarrowingError(g_error_streamer() << what << '\n');
+        return GNarrowingError(GErrorStreamer() << what << '\n');
     };
 
     if constexpr(std::is_integral_v<ToCheck> && std::is_integral_v<FromCheck>) {
@@ -250,8 +250,7 @@ to_type narrow(from_type value) {
  *
  * @return A newly generated, hyphen-formatted version-4 UUID string
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline std::string generate_uuid_v4() {
+inline std::string generateUuidV4() {
     std::uint64_t hi = randomBits64();
     std::uint64_t lo = randomBits64();
     // Set version 4 (nibble at bits 15-12 of `hi`, i.e. the 3rd group nibble)
@@ -431,7 +430,7 @@ void ptrDifferenceCheck(const std::shared_ptr<T> &p1, const std::shared_ptr<T> &
 /******************************************************************************/
 namespace Detail {
 /**
- * The check of g_ptr_conversion() without NDEBUG: whether a non-null @p convert_ptr points to a
+ * The check of ptrConversion() without NDEBUG: whether a non-null @p convert_ptr points to a
  * target_type. The type names of the message are built only when the check fails (a check that
  * holds runs on every conversion, e.g. per personalityTraits<>() of an individual).
  *
@@ -475,8 +474,7 @@ void checkPtrConversion(
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-const target_type *g_ptr_conversion(const base_type *convert_ptr) {
+const target_type *ptrConversion(const base_type *convert_ptr) {
 #ifndef NDEBUG
     Detail::checkPtrConversion<base_type, target_type>(convert_ptr);
 #endif
@@ -485,7 +483,7 @@ const target_type *g_ptr_conversion(const base_type *convert_ptr) {
 
 /******************************************************************************/
 /**
- * @brief Non-const raw-pointer overload of g_ptr_conversion, for a caller that changes the
+ * @brief Non-const raw-pointer overload of ptrConversion, for a caller that changes the
  * object through the converted pointer (e.g. the object a std::unique_ptr owns, reached
  * through get()). The pointer does not own.
  *
@@ -497,8 +495,7 @@ const target_type *g_ptr_conversion(const base_type *convert_ptr) {
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-target_type *g_ptr_conversion(base_type *convert_ptr) {
+target_type *ptrConversion(base_type *convert_ptr) {
 #ifndef NDEBUG
     Detail::checkPtrConversion<base_type, target_type>(convert_ptr);
 #endif
@@ -507,7 +504,7 @@ target_type *g_ptr_conversion(base_type *convert_ptr) {
 
 /******************************************************************************/
 /**
- * @brief Unique-pointer overload of g_ptr_conversion: the ownership passes to the result.
+ * @brief Unique-pointer overload of ptrConversion: the ownership passes to the result.
  *
  * @tparam base_type The source (base) pointee type
  * @tparam target_type The target (derived) pointee type; must derive from base_type
@@ -520,8 +517,8 @@ target_type *g_ptr_conversion(base_type *convert_ptr) {
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
 // convert_ptr is taken over by release(), or left with the caller when the check throws.
-// NOLINTNEXTLINE(readability-identifier-naming,cppcoreguidelines-rvalue-reference-param-not-moved): frozen public name (CODING-STYLE 4.4)
-std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&convert_ptr) {
+// NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
+std::unique_ptr<target_type> ptrConversion(std::unique_ptr<base_type> &&convert_ptr) {
 #ifndef NDEBUG
     Detail::checkPtrConversion<base_type, target_type>(convert_ptr.get());
 #endif
@@ -530,7 +527,7 @@ std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&conve
 
 /******************************************************************************/
 /**
- * @brief Shared-pointer overload of g_ptr_conversion.
+ * @brief Shared-pointer overload of ptrConversion.
  *
  * @tparam base_type The source (base) pointee type
  * @tparam target_type The target (derived) pointee type; must derive from base_type
@@ -540,8 +537,7 @@ std::unique_ptr<target_type> g_ptr_conversion(std::unique_ptr<base_type> &&conve
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &convert_ptr) {
+std::shared_ptr<target_type> ptrConversion(const std::shared_ptr<base_type> &convert_ptr) {
 #ifndef NDEBUG
     Detail::checkPtrConversion<base_type, target_type>(convert_ptr.get());
 #endif
@@ -564,19 +560,18 @@ std::shared_ptr<target_type> g_ptr_conversion(const std::shared_ptr<base_type> &
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::shared_ptr<target_type> g_convert_and_compare(
+std::shared_ptr<target_type> convertAndCompare(
     std::shared_ptr<base_type> const &convert_ptr,
     std::shared_ptr<target_type> const &compare_ptr
 ) {
-    auto p = g_ptr_conversion<base_type, target_type>(convert_ptr);
+    auto p = ptrConversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
 }
 
 /******************************************************************************/
 /**
- * @brief Raw-pointer overload of g_convert_and_compare.
+ * @brief Raw-pointer overload of convertAndCompare.
  *
  * @tparam base_type The source (base) pointee type
  * @tparam target_type The target (derived) pointee type; must derive from base_type
@@ -587,18 +582,16 @@ std::shared_ptr<target_type> g_convert_and_compare(
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-const target_type *
-g_convert_and_compare(const base_type *convert_ptr, const target_type *compare_ptr) {
+const target_type *convertAndCompare(const base_type *convert_ptr, const target_type *compare_ptr) {
     // NOLINTEND(readability-identifier-naming)
-    const auto *p = g_ptr_conversion<base_type, target_type>(convert_ptr);
+    const auto *p = ptrConversion<base_type, target_type>(convert_ptr);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
 }
 
 /******************************************************************************/
 /**
- * @brief Reference overload of g_convert_and_compare.
+ * @brief Reference overload of convertAndCompare.
  *
  * @tparam base_type The source (base) referent type
  * @tparam target_type The target (derived) pointee type; must derive from base_type
@@ -609,11 +602,9 @@ g_convert_and_compare(const base_type *convert_ptr, const target_type *compare_p
  */
 template <typename base_type, typename target_type>
     requires std::derived_from<target_type, base_type>
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-const target_type *
-g_convert_and_compare(const base_type &convert_ref, const target_type *compare_ptr) {
+const target_type *convertAndCompare(const base_type &convert_ref, const target_type *compare_ptr) {
     // NOLINTEND(readability-identifier-naming)
-    const auto *p = g_ptr_conversion<base_type, target_type>(&convert_ref);
+    const auto *p = ptrConversion<base_type, target_type>(&convert_ref);
     ptrDifferenceCheck(p, compare_ptr);
     return p;
 }
@@ -644,12 +635,12 @@ std::string vecToString(const std::vector<T> &vec) {
  * Loads in place when the dynamic types match and deep-clones otherwise; an
  * empty source resets the target.
  *
- * @tparam T The pointee type (must satisfy gemfony_common_interface)
+ * @tparam T The pointee type (must satisfy CommonInterface)
  * @param from The source shared pointer to copy from
  * @param to The destination shared pointer to copy into (modified in place)
  */
 template <typename T>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T> &to) {
     if(not from) {
         to.reset();
@@ -675,12 +666,12 @@ void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T
  * Loads in place when the dynamic types match (no allocation) and deep-clones
  * otherwise. No atomic reference counting is involved.
  *
- * @tparam T The pointee type (must satisfy gemfony_common_interface)
+ * @tparam T The pointee type (must satisfy CommonInterface)
  * @param from The source unique pointer to copy from
  * @param to The destination unique pointer to copy into (modified in place)
  */
 template <typename T>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 void copyCloneableSmartPointer(const std::unique_ptr<T> &from, std::unique_ptr<T> &to) {
     if(not from) {
         to.reset();
@@ -720,7 +711,7 @@ std::shared_ptr<T> nonOwningShared(const std::unique_ptr<T> &p) {
  * empty slot is copied as an empty slot.
  *
  * @tparam smart_ptr_type The element type of the containers: a std::shared_ptr or std::unique_ptr
- *         to a type that satisfies gemfony_common_interface
+ *         to a type that satisfies CommonInterface
  * @tparam c_type The container template (e.g. std::vector) holding the smart pointers
  * @param from The source container to copy from
  * @param to The destination container to copy into (resized/modified in place)
@@ -750,13 +741,13 @@ void copyCloneableSmartPointerContainer(
  * Loads in place for the overlapping range and resizes the target container as
  * needed.
  *
- * @tparam T The element type (must satisfy gemfony_common_interface)
+ * @tparam T The element type (must satisfy CommonInterface)
  * @tparam c_type The container template (e.g. std::vector) holding the objects
  * @param from The source container to copy from
  * @param to The destination container to copy into (resized/modified in place)
  */
 template <typename T, template <typename, typename> class c_type>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 void copyCloneableObjectsContainer(
     const c_type<T, std::allocator<T>> &from,
     c_type<T, std::allocator<T>> &to
@@ -875,19 +866,19 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
  * @brief Adds an operator== to every object with a Gemfony-common interface; the language
  * rewrites x != y to not(x == y).
  *
- * @tparam gemfony_common_type The compared type (must satisfy gemfony_common_interface)
+ * @tparam gemfony_common_type The compared type (must satisfy CommonInterface)
  * @param x The left-hand operand
  * @param y The right-hand operand
  * @return true if the two objects compare equal, false otherwise
  */
 template <class gemfony_common_type>
-    requires Gem::Common::gemfony_common_interface<gemfony_common_type>
+    requires Gem::Common::CommonInterface<gemfony_common_type>
 bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
     try {
         x.compare(y, Gem::Common::Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
         return true;
     }
-    catch(g_expectation_violation &) {
+    catch(GExpectationViolation &) {
         return false;
     }
 }
@@ -1068,9 +1059,9 @@ template <IntegralDuration duration_type>
 duration_type checkedDuration(std::string_view key, typename duration_type::rep count) {
     if(not Detail::isTimeLimit<duration_type>(count)) {
         throw GException(
-            g_error_streamer() << "The value " << count << " of \"" << key
-                               << "\" is not a time limit: it must be" << '\n'
-                               << Detail::durationRule<duration_type>() << "." << '\n'
+            GErrorStreamer() << "The value " << count << " of \"" << key
+                             << "\" is not a time limit: it must be" << '\n'
+                             << Detail::durationRule<duration_type>() << "." << '\n'
         );
     }
     return duration_type(count);

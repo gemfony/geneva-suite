@@ -77,20 +77,20 @@ using namespace std::chrono_literals;
 namespace {
 
 /** @brief An io context with one thread; stops and joins it when it goes */
-class OneThread {
+class GOneThread {
 public:
-    OneThread()
+    GOneThread()
       : thread_([this] { ctx_.run(); }) { /* nothing */
     }
-    ~OneThread() {
+    ~GOneThread() {
         guard_.reset();
         ctx_.stop();
         thread_.join();
     }
-    OneThread(const OneThread &) = delete;
-    OneThread(OneThread &&) = delete;
-    OneThread &operator=(const OneThread &) = delete;
-    OneThread &operator=(OneThread &&) = delete;
+    GOneThread(const GOneThread &) = delete;
+    GOneThread(GOneThread &&) = delete;
+    GOneThread &operator=(const GOneThread &) = delete;
+    GOneThread &operator=(GOneThread &&) = delete;
 
     /** @brief @return The executor of the context */
     boost::asio::any_io_executor executor() {
@@ -110,9 +110,9 @@ using Gem::Common::Testing::eventually;
  * @brief A port that refuses connections for as long as this object lives: it is bound and does
  * not listen, so no other process can take it meanwhile
  */
-class ClosedPort {
+class GClosedPort {
 public:
-    ClosedPort()
+    GClosedPort()
       : socket_(ctx_) {
         socket_.open(tcp::v4());
         socket_.bind(tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
@@ -129,7 +129,7 @@ private:
 
 /** @brief @param ping The ping interval @return The options of a peer with it */
 GWebsocketPeer::GOptions withPing(std::chrono::milliseconds ping) {
-    return GWebsocketPeer::GOptions{.name = "transport test", .pingInterval = ping};
+    return GWebsocketPeer::GOptions{.name = "transport test", .ping_interval = ping};
 }
 
 /// Another address of this host where its loopback network spans 127.0.0.0/8 (Linux)
@@ -161,16 +161,16 @@ bool reaches(const std::string &address, unsigned short port) {
  * @brief A started listener on an address and a port the system chooses; it keeps the peers it
  * is handed without starting them, and stops when it goes
  */
-class KeepingListener {
+class GKeepingListener {
 public:
-    explicit KeepingListener(const std::string &address)
+    explicit GKeepingListener(const std::string &address)
       : listener_("listener test", address, 0, withPing(1s), 1) {
         listener_.start(sessions_.executor(), [this](std::shared_ptr<GPeerI> peer, GWirePeerId) {
             const std::scoped_lock lock(mutex_);
             ends_.push_back(std::move(peer));
         });
     }
-    ~KeepingListener() {
+    ~GKeepingListener() {
         listener_.stop();
         {
             const std::scoped_lock lock(mutex_);
@@ -178,10 +178,10 @@ public:
         }
         listener_.endWork();
     }
-    KeepingListener(const KeepingListener &) = delete;
-    KeepingListener(KeepingListener &&) = delete;
-    KeepingListener &operator=(const KeepingListener &) = delete;
-    KeepingListener &operator=(KeepingListener &&) = delete;
+    GKeepingListener(const GKeepingListener &) = delete;
+    GKeepingListener(GKeepingListener &&) = delete;
+    GKeepingListener &operator=(const GKeepingListener &) = delete;
+    GKeepingListener &operator=(GKeepingListener &&) = delete;
 
     /** @brief @return The bound port */
     [[nodiscard]] unsigned short port() const {
@@ -194,7 +194,7 @@ public:
     }
 
 private:
-    OneThread sessions_;
+    GOneThread sessions_;
     GWebsocketListener listener_;
     std::mutex mutex_;
     std::vector<std::shared_ptr<GPeerI>> ends_;
@@ -202,7 +202,7 @@ private:
 
 /** @brief Starts a listener on @p address @return The message start() threw, or nothing */
 std::string startFailure(const std::string &address) {
-    OneThread sessions;
+    GOneThread sessions;
     GWebsocketListener listener("listener test", address, 0, withPing(1s), 1);
     try {
         listener.start(sessions.executor(), [](const std::shared_ptr<GPeerI> &, GWirePeerId) {});
@@ -231,7 +231,7 @@ TEST_CASE(
     taken.listen();
     const unsigned short port = taken.local_endpoint().port();
 
-    OneThread sessions;
+    GOneThread sessions;
     GWebsocketListener listener("listener test", "0.0.0.0", port, withPing(1s), 1);
     std::string message;
     try {
@@ -253,17 +253,17 @@ TEST_CASE(
     "GWebsocketListener: port 0 yields a port that a connector reaches",
     "[courtier][websocket][transport]"
 ) {
-    OneThread sessions;
-    OneThread client;
+    GOneThread sessions;
+    GOneThread client;
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::atomic<int> n_open{0};
     std::atomic<int> n_closed{0};
     std::atomic<GWirePeerId> seen_id{0};
     const auto counting = [&] {
         return GPeerHandlers{
-            .onOpen = [&] { n_open.fetch_add(1); },
-            .onMessage = {},
-            .onClosed = [&](GPeerEnd, GPeerClose, std::string_view) { n_closed.fetch_add(1); }
+            .on_open = [&] { n_open.fetch_add(1); },
+            .on_message = {},
+            .on_closed = [&](GPeerEnd, GPeerClose, std::string_view) { n_closed.fetch_add(1); }
         };
     };
     std::shared_ptr<GPeerI> server_end;
@@ -304,7 +304,7 @@ TEST_CASE(
     "GWebsocketListener: a listener on 127.0.0.1 takes a client there",
     "[courtier][websocket][transport]"
 ) {
-    KeepingListener listener("127.0.0.1");
+    GKeepingListener listener("127.0.0.1");
     CHECK(reaches("127.0.0.1", listener.port()));
     CHECK(eventually([&] { return listener.nPeers() == 1; }));
 }
@@ -321,10 +321,10 @@ TEST_CASE(
     if(not isLocalAddress(std::string(OTHER_LOOPBACK))) {
         SKIP("this host has no address " << OTHER_LOOPBACK << " besides 127.0.0.1");
     }
-    const KeepingListener local("127.0.0.1");
+    const GKeepingListener local("127.0.0.1");
     CHECK_FALSE(reaches(std::string(OTHER_LOOPBACK), local.port()));
 
-    const KeepingListener everywhere("0.0.0.0");
+    const GKeepingListener everywhere("0.0.0.0");
     CHECK(reaches("127.0.0.1", everywhere.port()));
     CHECK(reaches(std::string(OTHER_LOOPBACK), everywhere.port()));
 }
@@ -335,7 +335,7 @@ TEST_CASE("GWebsocketListener: listens on an IPv6 address", "[courtier][websocke
     if(not isLocalAddress("::1")) {
         SKIP("this host has no IPv6 loopback address ::1");
     }
-    KeepingListener listener("::1");
+    GKeepingListener listener("::1");
     CHECK(reaches("::1", listener.port()));
     CHECK(eventually([&] { return listener.nPeers() == 1; }));
 }
@@ -395,17 +395,17 @@ TEST_CASE(
     std::atomic<int> n_client_closed{0};
     std::atomic<bool> holding{false};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    OneThread sessions; // the shell's executor, with its one session thread
-    OneThread client;
+    GOneThread sessions; // the shell's executor, with its one session thread
+    GOneThread client;
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(PING), 1);
     std::shared_ptr<GPeerI> server_end;
     std::mutex mutex;
     listener.start(sessions.executor(), [&](std::shared_ptr<GPeerI> peer, GWirePeerId) {
         peer->start(
             GPeerHandlers{
-                .onOpen = [&n_server_open] { n_server_open.fetch_add(1); },
-                .onMessage = {},
-                .onClosed =
+                .on_open = [&n_server_open] { n_server_open.fetch_add(1); },
+                .on_message = {},
+                .on_closed =
                     [&n_server_closed](GPeerEnd, GPeerClose, std::string_view) {
                         n_server_closed.fetch_add(1);
                     }
@@ -432,9 +432,9 @@ TEST_CASE(
                 if(peer) {
                     peer->start(
                         GPeerHandlers{
-                            .onOpen = [&n_client_open] { n_client_open.fetch_add(1); },
-                            .onMessage = {},
-                            .onClosed =
+                            .on_open = [&n_client_open] { n_client_open.fetch_add(1); },
+                            .on_message = {},
+                            .on_closed =
                                 [&n_client_closed](GPeerEnd, GPeerClose, std::string_view) {
                                     n_client_closed.fetch_add(1);
                                 }
@@ -469,8 +469,8 @@ TEST_CASE(
     "GWebsocketConnector: a closed port reports an error and no peer",
     "[courtier][websocket][transport]"
 ) {
-    const ClosedPort closed;
-    OneThread client;
+    const GClosedPort closed;
+    GOneThread client;
     GWebsocketConnector connector("localhost", closed.port(), withPing(1s));
     std::atomic<bool> done{false};
     std::atomic<bool> got_peer{true};
@@ -496,8 +496,8 @@ TEST_CASE(
     "GWebsocketConnector: an attempt given up with cancel does not report",
     "[courtier][websocket][transport]"
 ) {
-    const ClosedPort closed;
-    OneThread client;
+    const GClosedPort closed;
+    GOneThread client;
     GWebsocketConnector connector("localhost", closed.port(), withPing(1s));
     std::atomic<bool> called{false};
     std::atomic<bool> posted{false};
@@ -538,7 +538,7 @@ TEST_CASE(
     "GWebsocketListener: the ids count from 1 and no peer comes after stop",
     "[courtier][websocket][transport]"
 ) {
-    OneThread sessions;
+    GOneThread sessions;
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::mutex mutex;
     std::vector<GWirePeerId> ids;
@@ -592,7 +592,7 @@ TEST_CASE(
     boost::asio::io_context sessions_ctx;
     auto sessions_work = std::make_optional(boost::asio::make_work_guard(sessions_ctx));
     std::thread sessions_thread([&sessions_ctx] { sessions_ctx.run(); });
-    OneThread client;
+    GOneThread client;
     GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
     std::atomic<int> n_open{0};
     std::atomic<int> n_closed_server{0};
@@ -603,9 +603,9 @@ TEST_CASE(
         [&n_open, &n_closed_server, token](const std::shared_ptr<GPeerI> &peer, GWirePeerId) {
             peer->start(
                 GPeerHandlers{
-                    .onOpen = [&n_open] { n_open.fetch_add(1); },
-                    .onMessage = {},
-                    .onClosed =
+                    .on_open = [&n_open] { n_open.fetch_add(1); },
+                    .on_message = {},
+                    .on_closed =
                         [&n_closed_server, token](GPeerEnd, GPeerClose, std::string_view) {
                             n_closed_server.fetch_add(1);
                         }
@@ -623,9 +623,9 @@ TEST_CASE(
                 if(peer) {
                     peer->start(
                         GPeerHandlers{
-                            .onOpen = [&n_open] { n_open.fetch_add(1); },
-                            .onMessage = {},
-                            .onClosed = {}
+                            .on_open = [&n_open] { n_open.fetch_add(1); },
+                            .on_message = {},
+                            .on_closed = {}
                         }
                     );
                 }
@@ -771,7 +771,7 @@ TEST_CASE(
         auto failures = std::make_shared<GAcceptFailures>();
         GEM_LOGGER.addLogTarget(failures);
 
-        OneThread sessions;
+        GOneThread sessions;
         std::atomic<int> n_peers{0};
         GWebsocketListener listener("listener test", "0.0.0.0", 0, withPing(1s), 1);
         listener.start(

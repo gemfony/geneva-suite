@@ -68,7 +68,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -122,9 +122,9 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
     if(i >= s.columns.size() or
        not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
         throw GException(
-            g_error_streamer() << "GRootEmitter: column " << i << " of " << s.plotter->plotterName()
-                               << " (kind \"" << Gem::Common::enumName(s.spec.kind)
-                               << "\") is missing or holds no doubles" << '\n'
+            GErrorStreamer() << "GRootEmitter: column " << i << " of " << s.plotter->plotterName()
+                             << " (kind \"" << Gem::Common::enumName(s.spec.kind)
+                             << "\") is missing or holds no doubles" << '\n'
         );
     }
     return *std::get<const std::vector<double> *>(s.columns[i]);
@@ -202,8 +202,8 @@ std::tuple<double, double> rangeHolding(const GPlotColumn &column, std::size_t n
 void requireData(const RootSeries &s) {
     if(pointsOf(s) == 0) {
         throw GException(
-            g_error_streamer() << "Cannot determine the data range of the empty histogram \""
-                               << s.spec.name << "\"; give it a range or data" << '\n'
+            GErrorStreamer() << "Cannot determine the data range of the empty histogram \""
+                             << s.spec.name << "\"; give it a range or data" << '\n'
         );
     }
 }
@@ -507,7 +507,7 @@ std::string projectedSurface(
 ) {
     if(s.secondary) {
         throw GException(
-            g_error_streamer()
+            GErrorStreamer()
             << "a surface projection was requested for an overlay -- only the primary plot of a "
                "pad "
             << "can be drawn as a projected surface" << '\n'
@@ -515,15 +515,14 @@ std::string projectedSurface(
     }
     if(not s.spec.drawing_args.empty()) {
         throw GException(
-            g_error_streamer()
+            GErrorStreamer()
             << "a surface projection decides the drawing itself and cannot be combined with the "
             << "custom drawing arguments \"" << s.spec.drawing_args << "\"" << '\n'
         );
     }
     if(pointsOf(s) < 3) {
         throw GException(
-            g_error_streamer() << "a surface needs at least three points, got " << pointsOf(s)
-                               << '\n'
+            GErrorStreamer() << "a surface needs at least three points, got " << pointsOf(s) << '\n'
         );
     }
 
@@ -805,7 +804,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     }
 
     if(data_size < static_cast<std::size_t>(2)) {
-        throw GException(g_error_streamer() << "Got vector of invalid size " << data_size << '\n');
+        throw GException(GErrorStreamer() << "Got vector of invalid size " << data_size << '\n');
     }
     const auto [w_min_it, w_max_it] = std::ranges::minmax_element(w_col);
     const double w_min = *w_min_it;
@@ -1001,15 +1000,15 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
     if(s.spec.function.empty() or not s.spec.range_x.has_value() or
        (two_d and not s.spec.range_y.has_value())) {
         throw GException(
-            g_error_streamer() << "GRootEmitter: the function \"" << s.spec.name
-                               << "\" reports no formula or no range to draw it over" << '\n'
+            GErrorStreamer() << "GRootEmitter: the function \"" << s.spec.name
+                             << "\" reports no formula or no range to draw it over" << '\n'
         );
     }
     const auto [lo_x, hi_x] = *s.spec.range_x;
     if(lo_x >= hi_x) {
         throw GException(
-            g_error_streamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
-                               << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
+            GErrorStreamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
+                             << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
         );
     }
     GClassicStream out;
@@ -1021,8 +1020,8 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
         const auto [lo_y, hi_y] = *s.spec.range_y;
         if(lo_y >= hi_y) {
             throw GException(
-                g_error_streamer()
-                << "lower boundary(y) >= upper boundary(y): " << lo_y << " / " << hi_y << '\n'
+                GErrorStreamer() << "lower boundary(y) >= upper boundary(y): " << lo_y << " / "
+                                 << hi_y << '\n'
             );
         }
         out << ", " << lo_y << ", " << hi_y;
@@ -1184,10 +1183,10 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
     for(const auto &s : pad) {
         if(s.columns.size() < columnsNeeded(s.spec.kind)) {
             throw GException(
-                g_error_streamer()
-                << "GRootEmitter: " << s.plotter->plotterName() << " reports " << s.columns.size()
-                << " data columns; a plot of kind \"" << Gem::Common::enumName(s.spec.kind)
-                << "\" needs " << columnsNeeded(s.spec.kind) << '\n'
+                GErrorStreamer() << "GRootEmitter: " << s.plotter->plotterName() << " reports "
+                                 << s.columns.size() << " data columns; a plot of kind \""
+                                 << Gem::Common::enumName(s.spec.kind) << "\" needs "
+                                 << columnsNeeded(s.spec.kind) << '\n'
             );
         }
     }

@@ -42,19 +42,18 @@ namespace Gem::Weft {
  * @brief The exception type thrown by the Weft serialization engine.
  *
  * Weft is the bottom layer of the collection and can be used on its own, so it
- * carries its own small error facility. A @c weft_exception is a plain
+ * carries its own small error facility. A @c GWeftException is a plain
  * @c std::runtime_error: the caller catches it and decides whether and how to
  * log — Weft never logs on its own.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class weft_exception : public std::runtime_error {
+class GWeftException : public std::runtime_error {
 public:
     /** @brief Constructs the exception from a ready-made diagnostic string. */
-    explicit weft_exception(const std::string &what_arg)
+    explicit GWeftException(const std::string &what_arg)
       : std::runtime_error(what_arg) {
     }
     /** @brief Constructs the exception from a C-string diagnostic. */
-    explicit weft_exception(const char *what_arg)
+    explicit GWeftException(const char *what_arg)
       : std::runtime_error(what_arg) {
     }
 };
@@ -64,20 +63,19 @@ public:
  * @brief A minimal ostream-style message builder.
  *
  * It accumulates a diagnostic through @c operator<< and converts to a
- * @c std::string, so a weft_exception is built in one expression:
+ * @c std::string, so a GWeftException is built in one expression:
  * @code
- *   throw weft_exception(weft_error_streamer() << "In foo(): bad tag \"" << t << "\"\n");
+ *   throw GWeftException(GWeftErrorStreamer() << "In foo(): bad tag \"" << t << "\"\n");
  * @endcode
  * It neither logs nor stamps a source location; the message text carries the context.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class weft_error_streamer {
+class GWeftErrorStreamer {
 public:
-    weft_error_streamer() = default;
+    GWeftErrorStreamer() = default;
 
     /** @brief Streams an arbitrary value into the accumulating diagnostic. */
     template <typename T>
-    weft_error_streamer &operator<<(const T &value) {
+    GWeftErrorStreamer &operator<<(const T &value) {
         oss_ << value;
         return *this;
     }
@@ -86,7 +84,7 @@ public:
     [[nodiscard]] std::string str() const {
         return oss_.str();
     }
-    /** @brief Implicit conversion to string, so a streamer seeds a weft_exception directly. */
+    /** @brief Implicit conversion to string, so a streamer seeds a GWeftException directly. */
     operator std::string() const { // NOLINT(google-explicit-constructor) -- implicit on purpose
         return oss_.str();
     }

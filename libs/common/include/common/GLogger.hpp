@@ -655,7 +655,7 @@ inline GLogStreamer GLogger::toFile(std::filesystem::path path) {
  * use-after-free hazard structurally.
  */
 template <>
-struct gsingleton_never_destroy<GLogger> : std::true_type {};
+struct SingletonNeverDestroy<GLogger> : std::true_type {};
 
 /******************************************************************************/
 /**

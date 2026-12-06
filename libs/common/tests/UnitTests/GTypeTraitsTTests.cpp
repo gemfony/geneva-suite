@@ -46,40 +46,40 @@ namespace {
 
 struct HasNothing {};
 
-struct HasCommonInterface : public gemfony_common_interface_indicator {};
+struct HasCommonInterface : public CommonInterfaceTag {};
 
 struct DerivedFromCommonInterface : public HasCommonInterface {};
 
 // The indicator is inherited privately by GCommonInterfaceT; the concept still sees it.
-struct PrivateIndicator : private gemfony_common_interface_indicator {};
+struct PrivateIndicator : private CommonInterfaceTag {};
 
 // A class of the collection's own common interface.
-class CommonObj : public GCommonInterfaceT<CommonObj> {};
+class GCommonObj : public GCommonInterfaceT<GCommonObj> {};
 
-static_assert(not gemfony_common_interface<HasNothing>);
-static_assert(gemfony_common_interface<HasCommonInterface>);
-static_assert(gemfony_common_interface<DerivedFromCommonInterface>);
-static_assert(gemfony_common_interface<PrivateIndicator>);
-static_assert(gemfony_common_interface<CommonObj>);
-static_assert(not gemfony_common_interface<int>);
-static_assert(not gemfony_common_interface<std::string>);
-static_assert(not gemfony_common_interface<std::shared_ptr<CommonObj>>);
+static_assert(not CommonInterface<HasNothing>);
+static_assert(CommonInterface<HasCommonInterface>);
+static_assert(CommonInterface<DerivedFromCommonInterface>);
+static_assert(CommonInterface<PrivateIndicator>);
+static_assert(CommonInterface<GCommonObj>);
+static_assert(not CommonInterface<int>);
+static_assert(not CommonInterface<std::string>);
+static_assert(not CommonInterface<std::shared_ptr<GCommonObj>>);
 
-static_assert(arithmetic<int>);
-static_assert(arithmetic<std::uint8_t>);
-static_assert(arithmetic<bool>);
-static_assert(arithmetic<double>);
-static_assert(arithmetic<float>);
-static_assert(not arithmetic<std::string>);
-static_assert(not arithmetic<int *>);
-static_assert(not arithmetic<HasNothing>);
+static_assert(Arithmetic<int>);
+static_assert(Arithmetic<std::uint8_t>);
+static_assert(Arithmetic<bool>);
+static_assert(Arithmetic<double>);
+static_assert(Arithmetic<float>);
+static_assert(not Arithmetic<std::string>);
+static_assert(not Arithmetic<int *>);
+static_assert(not Arithmetic<HasNothing>);
 
 } // namespace
 
 // A runtime TEST_CASE gives Catch a hook, so the executable reports a non-empty test session.
 TEST_CASE("GTypeTraitsT runtime checks", "[common][trait]") {
-    CHECK(gemfony_common_interface<CommonObj>);
-    CHECK_FALSE(gemfony_common_interface<HasNothing>);
-    CHECK(arithmetic<double>);
-    CHECK_FALSE(arithmetic<std::string>);
+    CHECK(CommonInterface<GCommonObj>);
+    CHECK_FALSE(CommonInterface<HasNothing>);
+    CHECK(Arithmetic<double>);
+    CHECK_FALSE(Arithmetic<std::string>);
 }

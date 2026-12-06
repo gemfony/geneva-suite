@@ -99,7 +99,7 @@ std::vector<double> GDelayIndividual::evaluate() {
     if(may_crash_ &&
        uniform_real_distribution(gr, std::uniform_real_distribution<double>::param_type(0., 1.)) <
            throw_likelihood_) {
-        throw fitnessException();
+        throw GFitnessException();
     }
 
     // Return a random value - we do not perform any real optimization
@@ -184,7 +184,7 @@ void GDelayIndividual::setRandomSleep(
     if(std::get<0>(rand_sleep_boundaries) < 0. ||
        std::get<0>(rand_sleep_boundaries) >= std::get<1>(rand_sleep_boundaries)) {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer()
+            Gem::Common::GErrorStreamer()
             << "Got invalid boundaries for the sleep time: " << std::get<0>(rand_sleep_boundaries)
             << " / " << std::get<1>(rand_sleep_boundaries) << '\n'
         );

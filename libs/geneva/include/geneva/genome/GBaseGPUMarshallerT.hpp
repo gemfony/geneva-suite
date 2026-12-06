@@ -87,7 +87,7 @@ namespace Gem::Geneva {
  * A derived marshaller that overrides @c flatten() or @c scatter() delegates to these.
  *
  * This sits in @c geneva (not @c courtier) because the generic flatten/scatter necessarily know the geneva
- * individual model (@c GGenome, @c individual_processing_result); it derives from courtier's
+ * individual model (@c GGenome, @c GIndividualProcessingResult); it derives from courtier's
  * genome-agnostic @c GGPUEvaluableIT, which stays free of the geneva layer.
  *
  * @tparam scalar_type The device ABI / flat-buffer element type (double for full parity, float for FP32 speed)
@@ -217,14 +217,14 @@ public:
             }
             try {
                 item->completeProcessing(
-                    std::vector<Gem::Geneva::Genome::individual_processing_result>(
+                    std::vector<Gem::Geneva::Genome::GIndividualProcessingResult>(
                         1,
-                        Gem::Geneva::Genome::individual_processing_result(fit)
+                        Gem::Geneva::Genome::GIndividualProcessingResult(fit)
                     ),
                     evaluation_time
                 );
             }
-            catch(const Gem::Courtier::g_processing_exception &e) {
+            catch(const Gem::Courtier::GProcessingException &e) {
                 // Recorded on the item (EXCEPTION_CAUGHT / ERROR_FLAGGED); its task ends here, so
                 // it is reported here, as on the CPU path.
                 GEM_LOGGER
@@ -259,7 +259,7 @@ private:
             const auto *flat = dynamic_cast<const Gem::Geneva::Genome::GGenome *>(items[i].get());
             if(flat == nullptr) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "A work item is not a GGenome; a GPU marshaller requires flat-genome"
                     << " individuals." << '\n'
                 );
@@ -268,7 +268,7 @@ private:
                 // The pre-processor runs before the device sees the values
                 items[i]->beginProcessing();
             }
-            catch(const Gem::Courtier::g_processing_exception &e) {
+            catch(const Gem::Courtier::GProcessingException &e) {
                 // Recorded on the item (EXCEPTION_CAUGHT); it fails alone. Its task ends here, so
                 // it is reported here, as on the CPU path.
                 GEM_LOGGER << "The pre-processing of work item " << i << " failed:" << '\n'
@@ -279,7 +279,7 @@ private:
             // pre-processor that changed it would not fit the item's row.
             if(const std::size_t item_dim = this->itemDimension(items[i]); item_dim != dim) {
                 throw Gem::Common::GException(
-                    Gem::Common::g_error_streamer()
+                    Gem::Common::GErrorStreamer()
                     << "Work item " << i << " has " << item_dim << " parameters after its"
                     << " pre-processing, the batch " << dim << "." << '\n'
                     << "A pre-processor must not change the number of parameters of an item"

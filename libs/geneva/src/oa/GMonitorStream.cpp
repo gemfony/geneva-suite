@@ -73,8 +73,8 @@ void GMonitorStream::declare(
         Gem::Common::Record::WithTime::NONE,
         {.sinks = std::move(sinks),
          .resume = resumed,
-         .resumeColumn = resumed ? "chain_iteration" : "",
-         .resumeAfter = static_cast<double>(chainIteration(goa)) - 1.}
+         .resume_column = resumed ? "chain_iteration" : "",
+         .resume_after = static_cast<double>(chainIteration(goa)) - 1.}
     );
 }
 

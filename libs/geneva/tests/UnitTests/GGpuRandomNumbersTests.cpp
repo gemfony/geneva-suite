@@ -77,7 +77,7 @@ struct GParsedDescription {
         gpb.loadFromDocument(boost::json::parse(config));
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
-        Gem::Common::Testing::CommandLine command_line(std::move(args));
+        Gem::Common::Testing::GCommandLine command_line(std::move(args));
         (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
     }
 };

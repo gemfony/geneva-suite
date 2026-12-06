@@ -42,10 +42,10 @@
 // Boost header files go here
 
 // Geneva header files go here
-#include "common/GCommonHelperFunctionsT.hpp" // g_convert_and_compare
+#include "common/GCommonHelperFunctionsT.hpp" // convertAndCompare
 #include "common/GCommonInterfaceT.hpp"       // GCommonInterfaceT, gemfony_common_root_t
-#include "common/GExpectationChecksT.hpp" // GToken, expectation, compare_base_t, g_compare_members
-#include "common/GMemberReflectionT.hpp"  // g_load_members, serialize_members
+#include "common/GExpectationChecksT.hpp"     // GToken, expectation, compareBase, compareMembers
+#include "common/GMemberReflectionT.hpp"      // loadMembers, serializeMembers
 
 namespace Gem::Common {
 
@@ -118,8 +118,7 @@ struct GReflectiveInterfaceAccess {
      * @tparam T The (possibly const-qualified) managed class type
      */
     template <typename T>
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    static constexpr bool has_members = requires(T &t) { t.localMembers_(); };
+    static constexpr bool HAS_MEMBERS = requires(T &t) { t.localMembers_(); };
 
     /**
      * @brief Reconstructs a default-constructed managed object on the heap,
@@ -129,7 +128,7 @@ struct GReflectiveInterfaceAccess {
      * needs it) and befriends this struct. The polymorphic-pointer registry factory
      * therefore reconstructs the type *here* -- where the friendship grants ctor
      * access -- rather than at the (non-friend) @c GEM_REGISTER_ARCHIVABLE site.
-     * @c register_archivable routes through this whenever the concrete type is not
+     * @c registerArchivable routes through this whenever the concrete type is not
      * publicly default-constructible.
      *
      * @tparam T The managed concrete class to construct
@@ -242,7 +241,7 @@ protected:
             "class_name"
         );
         auto const *p_load =
-            Gem::Common::g_convert_and_compare(cp, static_cast<derived_type const *>(this));
+            Gem::Common::convertAndCompare(cp, static_cast<derived_type const *>(this));
 
         // Load the parent slice, unless this is the hierarchy root (whose parent is the pure interface).
         if constexpr(!std::same_as<parent_type, Gem::Common::GCommonInterfaceT<Root>>) {
@@ -250,7 +249,7 @@ protected:
         }
 
         // ... and then this class's own members, from the single localMembers_() declaration.
-        Gem::Common::g_load_members(
+        Gem::Common::loadMembers(
             GReflectiveInterfaceAccess::members(static_cast<derived_type &>(*this)),
             GReflectiveInterfaceAccess::members(static_cast<derived_type const &>(*p_load))
         );
@@ -278,7 +277,7 @@ private:
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // Lets a GArchive codec reach this generated serialize().
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief Deleted fallback member list.
@@ -300,7 +299,7 @@ private:
      * @brief Serializes the parent slice (unless this is the hierarchy root) and
      * this class's own members, derived from the single localMembers_() declaration.
      * Codec-generic: the same body serves every @c GArchive codec (the codec-specific
-     * spellings live once in @c archive_named_base / @c serialize_members), so adding a
+     * spellings live once in @c archiveNamedBase / @c serializeMembers), so adding a
      * codec never touches a serialize() body.
      * @tparam archive_type The GArchive codec type
      * @param ar The archive being read from or written to
@@ -317,9 +316,9 @@ private:
         if constexpr(!std::same_as<parent_type, Gem::Common::GCommonInterfaceT<Root>>) {
             // parent_type is the direct base of this layer, so its slice is reached from *this; the
             // codec narrows to the parent_type sub-object itself.
-            Gem::Common::archive_named_base<parent_type>(ar, "gemfonyParent", *this);
+            Gem::Common::archiveNamedBase<parent_type>(ar, "gemfonyParent", *this);
         }
-        Gem::Common::serialize_members(
+        Gem::Common::serializeMembers(
             ar,
             GReflectiveInterfaceAccess::members(static_cast<derived_type &>(*this))
         );
@@ -328,8 +327,7 @@ private:
 
     /** @brief Grant this class's compare_ to a subclass comparing this slice (friendship is not inherited). */
     friend void
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    Gem::Common::compare_base_t<derived_type>(derived_type const &, derived_type const &, GToken &);
+    Gem::Common::compareBase<derived_type>(derived_type const &, derived_type const &, GToken &);
 
     /**
      * @brief Compares this object to another of the same hierarchy against an expectation.
@@ -351,15 +349,15 @@ private:
         );
         // Convert cp to derived_type, guarding against self-comparison.
         auto const *p_load =
-            Gem::Common::g_convert_and_compare(cp, static_cast<derived_type const *>(this));
+            Gem::Common::convertAndCompare(cp, static_cast<derived_type const *>(this));
 
         GToken token(std::string(derived_type::class_name), e, limit);
 
         // Compare the parent slice (for the root this is the GCommonInterfaceT base's same-type overload) ...
-        Gem::Common::compare_base_t<parent_type>(*this, *p_load, token);
+        Gem::Common::compareBase<parent_type>(*this, *p_load, token);
 
         // ... and then this class's own members, from the single localMembers_() declaration.
-        Gem::Common::g_compare_members(
+        Gem::Common::compareMembers(
             GReflectiveInterfaceAccess::members(static_cast<derived_type const &>(*this)),
             GReflectiveInterfaceAccess::members(static_cast<derived_type const &>(*p_load)),
             token

@@ -41,7 +41,7 @@
 #include "common/GLogger.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -162,7 +162,7 @@ void GLogger::deliver_(
     // This thread hands a message to the targets until the end of the call -- the mark is cleared
     // on every way out, also when a target throws
     this_thread_delivers = true;
-    const GScopeExit delivering([] { this_thread_delivers = false; });
+    const GScopeExitT delivering([] { this_thread_delivers = false; });
 
     auto const call = [&](GBaseLogTarget const &target) {
         if(extension != nullptr) {

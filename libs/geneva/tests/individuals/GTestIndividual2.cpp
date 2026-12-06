@@ -103,7 +103,7 @@ GTestIndividual2::GTestIndividual2(const std::size_t &n_objects, const PERFOBJEC
 
     default: {
         throw Gem::Common::GException(
-            Gem::Common::g_error_streamer() << "Invalid object type requested: " << otype << '\n'
+            Gem::Common::GErrorStreamer() << "Invalid object type requested: " << otype << '\n'
         );
     }
     }

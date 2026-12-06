@@ -68,7 +68,7 @@ using Individuals::GParetoBenchmarkIndividual;
 using Individuals::ParetoBenchmark;
 
 namespace {
-/** The parameter value of a CriteriaPoint that stands for a non-finite criterion */
+/** The parameter value of a GCriteriaPoint that stands for a non-finite criterion */
 constexpr double NON_FINITE = 9.5;
 
 /**
@@ -97,12 +97,12 @@ criteriaAt(ParetoBenchmark problem, std::vector<double> const &x, std::size_t n_
  * of such genomes. A parameter of at least NON_FINITE stands for a criterion of +infinity, one of at
  * most -NON_FINITE for -infinity.
  */
-class CriteriaPoint : public Gem::Geneva::Genome::GGenomeT<CriteriaPoint> {
+class GCriteriaPoint : public Gem::Geneva::Genome::GGenomeT<GCriteriaPoint> {
 public:
     using genome_only = void; // a genome-only flat leaf: GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "CriteriaPoint";
+    static constexpr std::string_view class_name = "GCriteriaPoint";
 
-    explicit CriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
+    explicit GCriteriaPoint(std::vector<double> const &criteria = {0., 0.}) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         for(double const f : criteria) {
             b.addDoubles(1, Gem::Geneva::Genome::Bounds{-10., 10.}).init(f);
@@ -131,11 +131,11 @@ protected:
 struct TradeOffs {
     explicit TradeOffs(std::vector<std::vector<double>> const &points) {
         for(auto const &p : points) {
-            owned.push_back(std::make_unique<CriteriaPoint>(p));
+            owned.push_back(std::make_unique<GCriteriaPoint>(p));
             members.push_back(owned.back().get());
         }
     }
-    std::vector<std::unique_ptr<CriteriaPoint>> owned;
+    std::vector<std::unique_ptr<GCriteriaPoint>> owned;
     std::vector<Gem::Geneva::Genome::GGenome const *> members;
 };
 
@@ -670,7 +670,7 @@ std::vector<std::size_t> handOverByRepeatedTrims(MemberList const &members) {
         return std::ranges::lexicographical_compare(
             members[a]->transformedFitnesses(),
             members[b]->transformedFitnesses(),
-            Gem::Common::ascendingNaNLast
+            Gem::Common::ASCENDING_NAN_LAST
         );
     };
     std::vector<std::size_t> order;

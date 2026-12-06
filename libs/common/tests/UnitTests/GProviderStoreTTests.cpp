@@ -40,9 +40,9 @@ using namespace Gem::Common;
 namespace {
 
 // A minimal provider that hands out a fixed int -- exercises the GProviderT contract the store keys on.
-class IntProvider : public GProviderT<int> {
+class GIntProvider : public GProviderT<int> {
 public:
-    IntProvider(std::string mnemonic, int value)
+    GIntProvider(std::string mnemonic, int value)
       : mnemonic_(std::move(mnemonic))
       , value_(value) {
     }
@@ -73,8 +73,8 @@ TEST_CASE(
     auto store = providerStore<int>();
     REQUIRE(store);
 
-    CHECK(store->setOnce("a", std::make_shared<IntProvider>("a", 1)));
-    CHECK(store->setOnce("b", std::make_shared<IntProvider>("b", 2)));
+    CHECK(store->setOnce("a", std::make_shared<GIntProvider>("a", 1)));
+    CHECK(store->setOnce("b", std::make_shared<GIntProvider>("b", 2)));
 
     CHECK(store->contains("a"));
     CHECK(store->contains("b"));
@@ -92,7 +92,7 @@ TEST_CASE("GProviderStoreT: the store is a process-global singleton", "[common][
     // through the other -- the property GOptimizer relies on when a provider self-registers at
     // static init.
     auto const first = providerStore<int>();
-    first->setOnce("singleton_key", std::make_shared<IntProvider>("singleton_key", 42));
+    first->setOnce("singleton_key", std::make_shared<GIntProvider>("singleton_key", 42));
 
     auto const second = providerStore<int>();
     REQUIRE(second->contains("singleton_key"));

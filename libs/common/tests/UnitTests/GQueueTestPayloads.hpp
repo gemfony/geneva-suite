@@ -76,37 +76,37 @@ struct MoveOnly {
  * The record travels with the object, so after a round trip through a queue the test can tell
  * whether the queue copied or moved it. A moved-from object has the value -1.
  */
-class Tracked {
+class GTracked {
 public:
-    Tracked() = default;
-    explicit Tracked(int v)
+    GTracked() = default;
+    explicit GTracked(int v)
       : v(v) {
     }
-    Tracked(Tracked const &o)
+    GTracked(GTracked const &o)
       : v(o.v)
       , history_(o.history_) {
         history_.push_back('c');
     }
-    Tracked(Tracked &&o) noexcept
+    GTracked(GTracked &&o) noexcept
       : v(o.v)
       , history_(std::move(o.history_)) {
         history_.push_back('m');
         o.v = -1;
     }
-    Tracked &operator=(Tracked const &o) {
+    GTracked &operator=(GTracked const &o) {
         v = o.v;
         history_ = o.history_;
         history_.push_back('c');
         return *this;
     }
-    Tracked &operator=(Tracked &&o) noexcept {
+    GTracked &operator=(GTracked &&o) noexcept {
         v = o.v;
         history_ = std::move(o.history_);
         history_.push_back('m');
         o.v = -1;
         return *this;
     }
-    ~Tracked() = default;
+    ~GTracked() = default;
 
     /** @brief Whether this object or one it came from was copied */
     [[nodiscard]] bool was_copied() const {

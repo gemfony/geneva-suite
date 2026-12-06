@@ -138,6 +138,9 @@ Gem::Geneva::Genome::GGenome: public GAuxiliaryStore& scratch() noexcept
 Gem::Geneva::Genome::GGenome: public GGenome()
 Gem::Geneva::Genome::GGenome: public GGenome(GGenome const&)
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult completeProcessing(const std::vector<GIndividualProcessingResult>&, double = 0.)
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult process(const std::vector<GIndividualProcessingResult>& = std::vector<GIndividualProcessingResult>())
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult process(evaluation_function)
 Gem::Geneva::Genome::GGenome: public GPersonalityTraits& personalityTraits()
 Gem::Geneva::Genome::GGenome: public bool hasMultipleFitnessCriteria() const
 Gem::Geneva::Genome::GGenome: public bool isFeasible() const
@@ -150,9 +153,6 @@ Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
 Gem::Geneva::Genome::GGenome: public const GPersonalityTraits& personalityTraits() const
 Gem::Geneva::Genome::GGenome: public double checkConstraints() const
 Gem::Geneva::Genome::GGenome: public double validityLevel() const
-Gem::Geneva::Genome::GGenome: public individual_processing_result completeProcessing(const std::vector<individual_processing_result>&, double = 0.)
-Gem::Geneva::Genome::GGenome: public individual_processing_result process(const std::vector<individual_processing_result>& = std::vector<individual_processing_result>())
-Gem::Geneva::Genome::GGenome: public individual_processing_result process(evaluation_function)
 Gem::Geneva::Genome::GGenome: public static variable std::string_view class_name = "GGenome"
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<GGenome> crossOverWith(GGenome const&) const
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> sharedPolicy() const

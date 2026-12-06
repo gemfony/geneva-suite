@@ -72,8 +72,8 @@ class GSleepGroupIndividual // NOLINT(cppcoreguidelines-special-member-functions
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("evaluation_time_", self.evaluation_time_),
-            Gem::Common::make_member("split_", self.split_)
+            Gem::Common::makeMember("evaluation_time_", self.evaluation_time_),
+            Gem::Common::makeMember("split_", self.split_)
         );
     }
 

@@ -254,7 +254,7 @@ seed_type GRandomFactory::getSeed() {
  *
  * @param p An rvalue unique_ptr to a partially used work package; ownership is taken (moved into the return buffer or reset)
  */
-void GRandomFactory::returnUsedPackage(std::unique_ptr<random_container> &&p) {
+void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
     // We try to add the item to the p_ret_bfr_ queue.
     if(not p_ret_bfr_.try_push(std::move(p))) {
         p.reset();
@@ -333,7 +333,7 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
  * @throws GException if none came and no producer thread is left (each has ended with an error),
  *   so that a caller does not wait for ever
  */
-std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
+std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     // Start the producer threads upon first access to this function
     if(not threads_started_) {
         std::shared_ptr<GProducerStart> start;
@@ -358,7 +358,7 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
         }
     }
 
-    std::unique_ptr<random_container> p; // empty
+    std::unique_ptr<GRandomContainer> p; // empty
     if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
         p = std::move(*popped);
     }
@@ -378,7 +378,7 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
                 last_error = last_producer_error_;
             }
             throw Gem::Common::GException(
-                Gem::Common::g_error_streamer()
+                Gem::Common::GErrorStreamer()
                 << "No producer thread of the random-number factory is left: each has ended with an"
                 << " error, so no further random numbers will come." << '\n'
                 << (last_error.empty() ? std::string("The error of the last one is not known.")
@@ -580,19 +580,19 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
         report_start.engineBuilt();
 
         // Fills (fresh=true) or refreshes (fresh=false) a container from the backend.
-        const auto fill = [&](std::unique_ptr<random_container> &cont, bool fresh) {
+        const auto fill = [&](std::unique_ptr<GRandomContainer> &cont, bool fresh) {
             if(fresh) {
                 // random_container's constructor is private to its friend, this factory, so
                 // make_unique cannot reach it.
                 // NOLINTNEXTLINE(modernize-make-unique)
-                cont.reset(new random_container(backend));
+                cont.reset(new GRandomContainer(backend));
             }
             else {
                 cont->refresh(backend);
             }
         };
 
-        std::unique_ptr<random_container> p;
+        std::unique_ptr<GRandomContainer> p;
 
         while(not threads_stop_requested_) {
             // First we try to retrieve a "recycled" item from the p_ret_bfr_ buffer. If this

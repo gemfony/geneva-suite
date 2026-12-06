@@ -37,8 +37,8 @@
 //   qemu-aarch64 ./neon_selftest
 //
 // Core check (known-answer): the NEON engine seeds lane 0 from the first four
-// splitmix64 outputs of the seed -- exactly what the scalar xoshiro256pp does.
-// So lane 0 of the NEON output MUST equal scalar xoshiro256pp(seed) bit-for-bit.
+// splitmix64 outputs of the seed -- exactly what the scalar GXoshiro256pp does.
+// So lane 0 of the NEON output MUST equal scalar GXoshiro256pp(seed) bit-for-bit.
 // A wrong rotate/shift/lane-crossing in the NEON path breaks this immediately.
 
 #define HAP_NEON_BACKEND 1
@@ -58,10 +58,10 @@ int main() {
     const u64 seed = 0xDEADBEEFCAFEF00DULL;
     int errors = 0;
 
-    static_assert(xoshiro256pp_simd::LANES == 2, "NEON build must expose 2 lanes");
+    static_assert(GXoshiro256ppSimd::LANES == 2, "NEON build must expose 2 lanes");
 
-    // ---- 1. Known-answer: NEON lane 0 == scalar xoshiro256pp(seed) ----------
-    xoshiro256pp_simd e(seed);
+    // ---- 1. Known-answer: NEON lane 0 == scalar GXoshiro256pp(seed) ----------
+    GXoshiro256ppSimd e(seed);
     std::vector<u64> buf(2000);
     e.generate(buf.data(), buf.size()); // interleaved: even=lane0, odd=lane1
     xoshiro256pp ref(seed);
@@ -99,7 +99,7 @@ int main() {
         std::printf("PASS independence: lane1 is a distinct stream\n");
 
     // ---- 3. operator() (buffered single draw) matches generate() ordering ---
-    xoshiro256pp_simd e2(seed);
+    GXoshiro256ppSimd e2(seed);
     int opMismatch = 0;
     for(int i = 0; i < 200; ++i)
         if(e2() != buf[i])
@@ -112,7 +112,7 @@ int main() {
         std::printf("PASS operator(): buffered single-draw matches generate()\n");
 
     // ---- 4. Monobit sanity over a larger sample ----------------------------
-    xoshiro256pp_simd e3(0x12345678ULL);
+    GXoshiro256ppSimd e3(0x12345678ULL);
     std::vector<u64> big(1 << 20); // ~1M values
     e3.generate(big.data(), big.size());
     u64 ones = 0;

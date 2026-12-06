@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// serialize() writes the slice of a base class with base_object<Base>(*this); a class that is not
+// serialize() writes the slice of a base class with baseObject<Base>(*this); a class that is not
 // a base of *this does not compile.
 
 #include "weft/GBinaryArchive.hpp"
@@ -36,7 +36,7 @@ struct Named {
     int id = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("id", id);
+        ar &Gem::Weft::makeNvp("id", id);
     }
 };
 
@@ -47,11 +47,11 @@ struct Particle : Named {
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-        ar &Gem::Weft::base_object<Named>(*this);
+        ar &Gem::Weft::baseObject<Named>(*this);
 #else
-        ar &Gem::Weft::base_object<Other>(*this);
+        ar &Gem::Weft::baseObject<Other>(*this);
 #endif
-        ar &Gem::Weft::make_nvp("mass", mass);
+        ar &Gem::Weft::makeNvp("mass", mass);
     }
 };
 

@@ -210,7 +210,7 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 		SET_TESTS_PROPERTIES(GCourtierMqttBrokerStop PROPERTIES FIXTURES_CLEANUP courtier_mqtt_broker)
 
 		# What the tests that include GMqttTestSupport.hpp are told: the fixture's broker directory,
-		# and for a broker of a case's own (OwnBroker) the script, mosquitto and a directory below
+		# and for a broker of a case's own (GOwnBroker) the script, mosquitto and a directory below
 		# which every instance makes one of its own (a case may run in several processes)
 		SET(_mqtt_test_definitions
 			GCOURTIER_MQTT_BROKER_DIR="${GEM_MQTT_TEST_BROKER_DIR}"

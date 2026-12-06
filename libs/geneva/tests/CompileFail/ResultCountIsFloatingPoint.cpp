@@ -37,10 +37,10 @@
 
 using namespace Gem::Geneva::Genome;
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
     using genome_only = void;
-    Problem() {
+    GProblem() {
 #ifdef GEM_COMPILE_FAIL_CONTROL
         this->setNumberOfResults(std::size_t{2});
 #else
@@ -54,5 +54,5 @@ public:
 };
 
 int main() {
-    Problem const problem;
+    GProblem const problem;
 }

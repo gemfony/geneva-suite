@@ -142,8 +142,7 @@ struct GMqttOptions {
      * it to its clients; a client's end keeps its own (see the file comment). Twice the interval
      * (30 s without one) bounds the handshake and the close.
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::chrono::seconds keepAlive{CONSUMER_PING_INTERVAL};
+    std::chrono::seconds keep_alive{CONSUMER_PING_INTERVAL};
 };
 
 /******************************************************************************/
@@ -373,7 +372,7 @@ private:
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 
     /// The I/O thread's reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O thread
     std::atomic<bool> running_{false};               ///< The I/O thread runs
     std::atomic<bool> stopped_{false};               ///< stop() was called

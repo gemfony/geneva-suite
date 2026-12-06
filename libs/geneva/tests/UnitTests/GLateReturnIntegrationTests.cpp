@@ -69,13 +69,13 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /** A minimal flat individual: a sphere over a single double channel. */
-class LRSphere : public GGenomeT<LRSphere> {
+class GLRSphere : public GGenomeT<GLRSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "LRSphere";
 
-    LRSphere() {
+    GLRSphere() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
@@ -94,13 +94,13 @@ protected:
 
 /******************************************************************************/
 /** A flat individual whose evaluation always throws, used to manufacture an errored work item. */
-class LRThrower : public GGenomeT<LRThrower> {
+class GLRThrower : public GGenomeT<GLRThrower> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "LRThrower";
 
-    LRThrower() {
+    GLRThrower() {
         GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.}).init(1.0);
         this->setGenome(b.build());
@@ -115,7 +115,7 @@ protected:
 /******************************************************************************/
 /** @brief A freshly-evaluated (PROCESSED) sphere with an explicitly-set submission UUID. */
 std::unique_ptr<Genome::GGenome> makeProcessed(SUBMISSION_UUID_TYPE uuid) {
-    auto p = std::make_unique<LRSphere>();
+    auto p = std::make_unique<GLRSphere>();
     p->process(); // DO_PROCESS -> PROCESSED
     p->setSubmissionUuid(uuid);
     return p;
@@ -123,7 +123,7 @@ std::unique_ptr<Genome::GGenome> makeProcessed(SUBMISSION_UUID_TYPE uuid) {
 
 /** @brief An errored (EXCEPTION_CAUGHT) work item with an explicitly-set submission UUID. */
 std::unique_ptr<Genome::GGenome> makeErrored(SUBMISSION_UUID_TYPE uuid) {
-    auto p = std::make_unique<LRThrower>();
+    auto p = std::make_unique<GLRThrower>();
     // process() leaves the item in EXCEPTION_CAUGHT and rethrows
     REQUIRE_THROWS(p->process());
     p->setSubmissionUuid(uuid);
@@ -132,7 +132,7 @@ std::unique_ptr<Genome::GGenome> makeErrored(SUBMISSION_UUID_TYPE uuid) {
 
 /** @brief An unprocessed (DO_PROCESS) work item with an explicitly-set submission UUID. */
 std::unique_ptr<Genome::GGenome> makeUnprocessed(SUBMISSION_UUID_TYPE uuid) {
-    auto p = std::make_unique<LRSphere>(); // setGenome() leaves it DO_PROCESS
+    auto p = std::make_unique<GLRSphere>(); // setGenome() leaves it DO_PROCESS
     p->setSubmissionUuid(uuid);
     return p;
 }
@@ -150,8 +150,8 @@ TEST_CASE(
     "late-return gate: a fresh test individual carries a non-zero and unique lineage UUID",
     "[lateret][id]"
 ) {
-    LRSphere const a;
-    LRSphere const b;
+    GLRSphere const a;
+    GLRSphere const b;
     CHECK(a.submissionUuid() != SUBMISSION_UUID_TYPE{{0, 0}});
     CHECK(a.submissionUuid() != b.submissionUuid());
 }

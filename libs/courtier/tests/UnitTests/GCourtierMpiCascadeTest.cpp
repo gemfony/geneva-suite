@@ -114,10 +114,10 @@ int launcherRank() {
  * The OK and FAIL lines of one rank, and the count of its failures. Lines may come from several
  * threads.
  */
-class Report {
+class GReport {
 public:
     /** @brief A report of @p scenario @param scenario The scenario's name */
-    explicit Report(std::string scenario)
+    explicit GReport(std::string scenario)
       : scenario_(std::move(scenario))
       , rank_(launcherRank()) { /* nothing */
     }
@@ -195,7 +195,7 @@ private:
  * @param group_size The group size @param layout The layout @return The configuration
  */
 Courtier::GMPICascadeConfig configOf(std::uint16_t group_size, GMPICascadeLayout layout) {
-    return Courtier::GMPICascadeConfig{.groupSize = group_size, .layout = layout};
+    return Courtier::GMPICascadeConfig{.group_size = group_size, .layout = layout};
 }
 
 /**
@@ -271,8 +271,8 @@ bool squareRound(
            MPI_DOUBLE,
            0,
            group,
-           config.pauseMin,
-           config.pauseMax
+           config.pause_min,
+           config.pause_max
        ) != MPI_SUCCESS) {
         return false;
     }
@@ -286,8 +286,8 @@ bool squareRound(
            MPI_DOUBLE,
            0,
            group,
-           config.pauseMin,
-           config.pauseMax
+           config.pause_min,
+           config.pause_max
        ) != MPI_SUCCESS) {
         return false;
     }
@@ -319,10 +319,10 @@ void pollBarrier(MPI_Comm group) {
  * collective set to true, setUp() and tearDown() are collective on the group (an MPI_Ibarrier
  * completed with waitPolled()), and every round checks that setUp() has run and tearDown() has not.
  */
-class SquareMember final : public Courtier::GMPIGroupMemberI {
+class GSquareMember final : public Courtier::GMPIGroupMemberI {
 public:
     /** @brief A member @param report Where failures go @param collective Whether the lifecycle is collective */
-    explicit SquareMember(Report &report, bool collective = false)
+    explicit GSquareMember(GReport &report, bool collective = false)
       : report_(report)
       , collective_(collective) { /* nothing */
     }
@@ -391,7 +391,7 @@ private:
         }
     }
 
-    Report &report_;
+    GReport &report_;
     bool collective_;
     int rounds_ = 0;
     int set_ups_ = 0;
@@ -400,17 +400,17 @@ private:
 
 /******************************************************************************/
 /**
- * The lead's lifecycle: counts, with an optional barrier as SquareMember's, and an optional check
+ * The lead's lifecycle: counts, with an optional barrier as GSquareMember's, and an optional check
  * in tearDown().
  */
-class LeadLifecycle final : public Courtier::GMPIGroupLifecycleI {
+class GLeadLifecycle final : public Courtier::GMPIGroupLifecycleI {
 public:
     /**
      * @brief A lifecycle @param collective Whether setUp()/tearDown() are collective
      * @param on_tear_down Called in tearDown() (may be empty)
      * @param on_set_up Called in setUp() (may be empty)
      */
-    explicit LeadLifecycle(
+    explicit GLeadLifecycle(
         bool collective,
         std::function<void()> on_tear_down = {},
         std::function<void()> on_set_up = {}
@@ -459,7 +459,7 @@ private:
 
 /******************************************************************************/
 /** A member whose rounds do nothing; it counts them. */
-class EmptyMember final : public Courtier::GMPIGroupMemberI {
+class GEmptyMember final : public Courtier::GMPIGroupMemberI {
 public:
     void serveRound([[maybe_unused]] MPI_Comm group) override {
         ++rounds_;
@@ -482,7 +482,7 @@ constexpr int ANSWER_TAG = 8;
  * A member that waits for its lead's message with probePolled(), receives it and answers with
  * a point-to-point message: the number times (its group rank + 1).
  */
-class ProbingMember final : public Courtier::GMPIGroupMemberI {
+class GProbingMember final : public Courtier::GMPIGroupMemberI {
 public:
     /** @brief Says that the member has left its rounds */
     void tearDown([[maybe_unused]] MPI_Comm group) override {
@@ -522,7 +522,7 @@ private:
 };
 
 /**
- * @brief The lead's half for ProbingMember: sends @p number to every member and adds up its own
+ * @brief The lead's half for GProbingMember: sends @p number to every member and adds up its own
  * share and their answers @param group The group @param number The number @return The sum
  */
 std::int64_t probingRound(MPI_Comm group, std::int64_t number) {
@@ -569,9 +569,9 @@ std::int64_t probingRound(MPI_Comm group, std::int64_t number) {
  * @param serve_twice Whether a member serves a second time
  */
 void runGroups(
-    Report &report,
+    GReport &report,
     Courtier::GMPICascade &cascade,
-    SquareMember &member,
+    GSquareMember &member,
     int rounds,
     bool serve_twice = false
 ) {
@@ -617,7 +617,7 @@ void runGroups(
  * @p base_size processes.
  */
 void checkLayout(
-    Report &report,
+    GReport &report,
     const Courtier::GMPICascade &cascade,
     int base_rank,
     int base_size,
@@ -670,20 +670,20 @@ void checkLayout(
     }
     const auto &config = cascade.config();
     report.check(
-        std::cmp_equal(config.groupSize, g),
-        std::format("config().groupSize is {}", config.groupSize)
+        std::cmp_equal(config.group_size, g),
+        std::format("config().groupSize is {}", config.group_size)
     );
     report.check(config.layout == layout, "config().layout differs");
     report.check(
-        config.pauseMin == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
-            config.pauseMax == Courtier::MPI_PEER_POLL_PAUSE_MAX,
+        config.pause_min == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
+            config.pause_max == Courtier::MPI_PEER_POLL_PAUSE_MAX,
         "config()'s pauses differ"
     );
 }
 
 /** @brief Calls of the wrong role must throw, and announce nothing */
-void checkWrongRoleCalls(Report &report, Courtier::GMPICascade &cascade) {
-    SquareMember unused(report);
+void checkWrongRoleCalls(GReport &report, Courtier::GMPICascade &cascade) {
+    GSquareMember unused(report);
     const auto half = [](MPI_Comm) { return 0; };
     switch(cascade.role()) {
     case ProcessRole::SUBMITTER:
@@ -719,10 +719,10 @@ constexpr auto NOTHING = [](MPI_Comm) { return 0; };
  * base rank, the groups, the configuration on every rank, the calls of a wrong role, 50 rounds per
  * lead, and a second serve() of every member that returns at once.
  */
-int layoutScenario(Report &report, GMPICascadeLayout layout) {
+int layoutScenario(GReport &report, GMPICascadeLayout layout) {
     constexpr int G = 3;
     constexpr int ROUNDS = 50;
-    SquareMember member(report);
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([layout] { return configOf(G, layout); });
     checkLayout(
         report,
@@ -759,9 +759,9 @@ int layoutScenario(Report &report, GMPICascadeLayout layout) {
  * lead makes the broadcast of the configuration, 20 "go" and one "stop"; the submitter only the
  * first.
  */
-int oneScenario(Report &report, GMPICascadeLayout layout) {
+int oneScenario(GReport &report, GMPICascadeLayout layout) {
     constexpr int ROUNDS = 20;
-    SquareMember member(report);
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([layout] { return configOf(1, layout); });
     runGroups(report, cascade, member, ROUNDS);
     const std::size_t expected = cascade.role() == ProcessRole::CLIENT ? ROUNDS + 2 : 1;
@@ -773,10 +773,10 @@ int oneScenario(Report &report, GMPICascadeLayout layout) {
 }
 
 /** Only rank 0's configuration counts (entry ...RankZeroSize): the others are handed another one. */
-int rankZeroSizeScenario(Report &report) {
+int rankZeroSizeScenario(GReport &report) {
     constexpr int G = 3;
     int calls = 0;
-    SquareMember member(report);
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([&calls] {
         ++calls;
         return configOf(
@@ -806,10 +806,10 @@ int rankZeroSizeScenario(Report &report) {
  * The lifecycle pair (entry ...Lifecycle): lead() sets the lead up, serve() the members, both
  * collectively; release() and the end of serve() tear them down; every round lies in between.
  */
-int lifecycleScenario(Report &report) {
+int lifecycleScenario(GReport &report) {
     constexpr int ROUNDS = 10;
-    SquareMember member(report, true);
-    LeadLifecycle lifecycle(true);
+    GSquareMember member(report, true);
+    GLeadLifecycle lifecycle(true);
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
@@ -852,8 +852,8 @@ int lifecycleScenario(Report &report) {
 }
 
 /** A member that leaves without serve() ends the job (entry ...MemberNeverServes). */
-int memberNeverServesScenario(Report &report) {
-    SquareMember member(report);
+int memberNeverServesScenario(GReport &report) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
@@ -870,7 +870,7 @@ int memberNeverServesScenario(Report &report) {
  * A base communicator that is not MPI_COMM_WORLD (entry ...BaseComm): the program initializes MPI
  * and reverses the ranks; the roles follow the base rank; MPI stays the program's to finalize.
  */
-int baseCommScenario(Report &report) {
+int baseCommScenario(GReport &report) {
     constexpr int G = 2;
     int provided = 0;
     MPI_Init_thread(nullptr, nullptr, MPI_THREAD_MULTIPLE, &provided);
@@ -880,7 +880,7 @@ int baseCommScenario(Report &report) {
     MPI_Comm_split(MPI_COMM_WORLD, 0, world_size - 1 - world_rank, &base);
     const int base_rank = rankIn(base);
     {
-        SquareMember member(report);
+        GSquareMember member(report);
         Courtier::GMPICascade cascade(
             [] { return configOf(G, GMPICascadeLayout::SUBMITTER_AND_GROUPS); },
             base
@@ -910,7 +910,7 @@ int baseCommScenario(Report &report) {
  * @param rounds How many rounds
  */
 void leadRoundsOfThread(
-    Report &report,
+    GReport &report,
     Courtier::GMPICascade &cascade,
     std::atomic<int> &led,
     int t,
@@ -934,9 +934,9 @@ void leadRoundsOfThread(
 }
 
 /** Two threads call round() (entry ...TwoThreads): the rounds run one after the other. */
-int twoThreadsScenario(Report &report) {
+int twoThreadsScenario(GReport &report) {
     constexpr int PER_THREAD = 25;
-    SquareMember member(report);
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 2 * PER_THREAD);
@@ -963,10 +963,10 @@ int twoThreadsScenario(Report &report) {
  * release() during a round (entry ...ReleaseDuringRound): it waits for the round, the lead's
  * tearDown() comes after it, and a round() afterwards throws.
  */
-int releaseDuringRoundScenario(Report &report) {
-    SquareMember member(report);
+int releaseDuringRoundScenario(GReport &report) {
+    GSquareMember member(report);
     std::atomic<bool> in_round{false};
-    LeadLifecycle lifecycle(false, [&report, &in_round] {
+    GLeadLifecycle lifecycle(false, [&report, &in_round] {
         if(in_round.load()) {
             report.fail("tearDown() ran while a round was running");
         }
@@ -1009,7 +1009,7 @@ int releaseDuringRoundScenario(Report &report) {
  * --update_configs (entry ...Refresh, no launcher): the cascade makes no MPI call, the callable
  * writes the configuration file with its default, and the functions of the rounds throw.
  */
-int refreshScenario(Report &report, int argc, char *const *argv) {
+int refreshScenario(GReport &report, int argc, char *const *argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
         report.fail("the scenario must be started with --update_configs");
         return report.failures();
@@ -1031,8 +1031,8 @@ int refreshScenario(Report &report, int argc, char *const *argv) {
     report.check(initialized == 0, "MPI is initialized");
     report.check(cascade.role() == ProcessRole::SUBMITTER, "the role is not SUBMITTER");
     report.check(cascade.group() == MPI_COMM_NULL, "there is a group");
-    SquareMember member(report);
-    LeadLifecycle lifecycle(false);
+    GSquareMember member(report);
+    GLeadLifecycle lifecycle(false);
     report.expectThrow("serve()", "--update_configs", [&] { std::ignore = cascade.serve(member); });
     report.expectThrow("lead()", "--update_configs", [&] { cascade.lead(lifecycle); });
     report.expectThrow("round()", "--update_configs", [&] {
@@ -1041,26 +1041,26 @@ int refreshScenario(Report &report, int argc, char *const *argv) {
     cascade.release(); // nothing
     report.check(std::filesystem::exists(file), std::format("{} was not written", file.string()));
     Courtier::GMPICascadeConfig reread{
-        .groupSize = 0,
-        .pauseMin = std::chrono::microseconds(1),
-        .pauseMax = std::chrono::microseconds(1)
+        .group_size = 0,
+        .pause_min = std::chrono::microseconds(1),
+        .pause_max = std::chrono::microseconds(1)
     };
     reread = Gem::Common::readSettings(file.string(), reread);
     report.check(
-        reread.groupSize == 4,
-        std::format("the file has the group size {}, not 4", reread.groupSize)
+        reread.group_size == 4,
+        std::format("the file has the group size {}, not 4", reread.group_size)
     );
     report.check(
-        reread.pauseMin == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
-            reread.pauseMax == Courtier::MPI_PEER_POLL_PAUSE_MAX,
+        reread.pause_min == Courtier::MPI_PEER_POLL_PAUSE_MIN &&
+            reread.pause_max == Courtier::MPI_PEER_POLL_PAUSE_MAX,
         "the file does not have the default poll pauses"
     );
     return report.failures();
 }
 
 /** requireRole() (entries ...RequireRoleA, ...RequireRoleB): a wrong role is refused with the layout and the remedy. */
-int requireRoleScenario(Report &report, GMPICascadeLayout layout) {
-    SquareMember member(report);
+int requireRoleScenario(GReport &report, GMPICascadeLayout layout) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([layout] { return configOf(3, layout); });
     const bool a = layout == GMPICascadeLayout::SUBMITTER_AND_GROUPS;
     const std::string_view layout_name = a ? "SUBMITTER_AND_GROUPS" : "GROUPS_ONLY";
@@ -1090,8 +1090,8 @@ int requireRoleScenario(Report &report, GMPICascadeLayout layout) {
 }
 
 /** An idle member waits without waiting busily (entry ...IdleMember). */
-int idleMemberScenario(Report &report) {
-    SquareMember member(report);
+int idleMemberScenario(GReport &report) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() == ProcessRole::CLIENT) {
         cascade.requireRole(ProcessRole::CLIENT);
@@ -1138,7 +1138,7 @@ enum class Refusal {
  *
  * @param refusal What is wrong
  */
-int refusedConfigScenario(Report &report, Refusal refusal) {
+int refusedConfigScenario(GReport &report, Refusal refusal) {
     std::string text;
     try {
         const Courtier::GMPICascade cascade([refusal] -> Courtier::GMPICascadeConfig {
@@ -1147,10 +1147,10 @@ int refusedConfigScenario(Report &report, Refusal refusal) {
                 throw std::runtime_error("the configuration of rank 0 failed on purpose");
             case Refusal::PAUSES:
                 return Courtier::GMPICascadeConfig{
-                    .groupSize = 3,
+                    .group_size = 3,
                     .layout = GMPICascadeLayout::GROUPS_ONLY,
-                    .pauseMin = std::chrono::microseconds(500),
-                    .pauseMax = std::chrono::microseconds(100)
+                    .pause_min = std::chrono::microseconds(500),
+                    .pause_max = std::chrono::microseconds(100)
                 };
             case Refusal::GROUP_SIZE:
                 break;
@@ -1191,9 +1191,9 @@ int refusedConfigScenario(Report &report, Refusal refusal) {
  *
  * @param by_lead Whether the first use is lead() (with a collective lifecycle) rather than round()
  */
-int roleNotConfirmedScenario(Report &report, bool by_lead) {
-    SquareMember member(report, by_lead);
-    LeadLifecycle lifecycle(by_lead);
+int roleNotConfirmedScenario(GReport &report, bool by_lead) {
+    GSquareMember member(report, by_lead);
+    GLeadLifecycle lifecycle(by_lead);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() == ProcessRole::BYSTANDER) {
         report.check(cascade.serve(member) == 0, "serve() did not return 0");
@@ -1221,10 +1221,10 @@ enum class Injected {
 };
 
 /** A member that throws where it is told to, and squares its number otherwise. */
-class InjectingMember final : public Courtier::GMPIGroupMemberI {
+class GInjectingMember final : public Courtier::GMPIGroupMemberI {
 public:
     /** @brief A member @param report Where failures go @param injected Where it throws */
-    InjectingMember(Report &report, Injected injected)
+    GInjectingMember(GReport &report, Injected injected)
       : square_(report)
       , injected_(injected) { /* nothing */
     }
@@ -1248,8 +1248,8 @@ public:
     }
 
 private:
-    SquareMember square_; ///< What it does when it does not throw
-    Injected injected_;   ///< Where it throws
+    GSquareMember square_; ///< What it does when it does not throw
+    Injected injected_;    ///< Where it throws
 };
 
 /**
@@ -1259,10 +1259,10 @@ private:
  *
  * @param injected Where the exception comes from
  */
-int failureScenario(Report &report, Injected injected) {
+int failureScenario(GReport &report, Injected injected) {
     constexpr int ROUNDS = 5;
-    InjectingMember member(report, injected);
-    LeadLifecycle lifecycle(false, [injected] {
+    GInjectingMember member(report, injected);
+    GLeadLifecycle lifecycle(false, [injected] {
         if(injected == Injected::TEAR_DOWN) {
             throw std::runtime_error("injected exception in tearDown()");
         }
@@ -1299,14 +1299,14 @@ int failureScenario(Report &report, Injected injected) {
  *
  * @param at_start Whether the start fails (rank 0) rather than the wait (rank 1)
  */
-int mpiErrorScenario(Report &report, bool at_start) {
+int mpiErrorScenario(GReport &report, bool at_start) {
     if(at_start && report.rank() == 0) {
         CallWatch::failNextIbcastStart();
     }
     if(not at_start && report.rank() == 1) {
         CallWatch::failNextTestall();
     }
-    SquareMember member(report);
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     runGroups(report, cascade, member, 1);
     report.fail("the MPI error did not end the job");
@@ -1320,9 +1320,9 @@ int mpiErrorScenario(Report &report, bool at_start) {
  *
  * @param twice Whether lead() is called twice rather than after a round and after release()
  */
-int leadOrderScenario(Report &report, bool twice) {
-    SquareMember member(report);
-    LeadLifecycle lifecycle(false);
+int leadOrderScenario(GReport &report, bool twice) {
+    GSquareMember member(report);
+    GLeadLifecycle lifecycle(false);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 1);
@@ -1364,8 +1364,8 @@ int leadOrderScenario(Report &report, bool twice) {
  *
  * @param release Whether the half calls release() rather than round()
  */
-int insideRoundScenario(Report &report, bool release) {
-    SquareMember member(report);
+int insideRoundScenario(GReport &report, bool release) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 1);
@@ -1391,7 +1391,7 @@ int insideRoundScenario(Report &report, bool release) {
  * goes on with its own environment for longer than the entry's bound; the other ranks must not wait
  * for it (in MPI_Finalize) but end the job.
  */
-int environmentExistsScenario(Report &report) {
+int environmentExistsScenario(GReport &report) {
     std::shared_ptr<Courtier::Consumers::GMPIEnvironment> own;
     if(report.rank() == 1) {
         own = Courtier::mpiEnvironmentOn([] { return MPI_COMM_NULL; });
@@ -1425,8 +1425,8 @@ int environmentExistsScenario(Report &report) {
  * never confirms its role; the leads and members serve as usual. The submitter's destructor ends
  * the job.
  */
-int submitterNeverConfirmsScenario(Report &report) {
-    SquareMember member(report);
+int submitterNeverConfirmsScenario(GReport &report) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
@@ -1440,7 +1440,7 @@ int submitterNeverConfirmsScenario(Report &report) {
 }
 
 /** A member whose serveRound() calls a hook (set after the cascade exists). */
-class HookMember final : public Courtier::GMPIGroupMemberI {
+class GHookMember final : public Courtier::GMPIGroupMemberI {
 public:
     /** @brief Calls the hook */
     void serveRound([[maybe_unused]] MPI_Comm group) override {
@@ -1465,10 +1465,10 @@ enum class Reentry {
  *
  * @param reentry Where the call is made
  */
-int insideCallbackScenario(Report &report, Reentry reentry) {
-    HookMember member;
+int insideCallbackScenario(GReport &report, Reentry reentry) {
+    GHookMember member;
     Courtier::GMPICascade *cascade_of_hooks = nullptr; // set below; the hooks run after that
-    LeadLifecycle lifecycle(
+    GLeadLifecycle lifecycle(
         false,
         [&] {
             if(reentry == Reentry::RELEASE_IN_TEAR_DOWN) {
@@ -1505,7 +1505,7 @@ int insideCallbackScenario(Report &report, Reentry reentry) {
  * it, the others refuse because rank 0 could not provide the configuration, with rank 0's reason;
  * none waits.
  */
-int callableAsksRoleScenario(Report &report) {
+int callableAsksRoleScenario(GReport &report) {
     std::string text;
     try {
         const Courtier::GMPICascade cascade([] {
@@ -1537,8 +1537,8 @@ int callableAsksRoleScenario(Report &report) {
  * A lead that never confirms its role and never uses the cascade (entry ...NeverUsed): the
  * destructor releases the group and ends the job, the last safeguard.
  */
-int neverUsedScenario(Report &report) {
-    SquareMember member(report);
+int neverUsedScenario(GReport &report) {
+    GSquareMember member(report);
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() != ProcessRole::CLIENT) {
         runGroups(report, cascade, member, 0);
@@ -1553,7 +1553,7 @@ int neverUsedScenario(Report &report) {
  * The cascade's configuration file (entry ...ConfigFile): rank 0 reads the group size and the poll
  * pauses from it, and every rank uses them.
  */
-int configFileScenario(Report &report) {
+int configFileScenario(GReport &report) {
     Courtier::GMPICascade cascade([] {
         const std::filesystem::path file{std::string(Courtier::MPI_CASCADE_CONFIG_FILE)};
         std::filesystem::create_directories(file.parent_path());
@@ -1566,19 +1566,19 @@ int configFileScenario(Report &report) {
     });
     const auto &config = cascade.config();
     report.check(
-        config.groupSize == 3,
-        std::format("the group size is {}, not 3", config.groupSize)
+        config.group_size == 3,
+        std::format("the group size is {}, not 3", config.group_size)
     );
     report.check(
-        config.pauseMin == std::chrono::microseconds(20) &&
-            config.pauseMax == std::chrono::microseconds(400),
+        config.pause_min == std::chrono::microseconds(20) &&
+            config.pause_max == std::chrono::microseconds(400),
         std::format(
             "the pauses are {} and {} us, not 20 and 400",
-            config.pauseMin.count(),
-            config.pauseMax.count()
+            config.pause_min.count(),
+            config.pause_max.count()
         )
     );
-    SquareMember member(report);
+    GSquareMember member(report);
     runGroups(report, cascade, member, 5);
     return report.failures();
 }
@@ -1606,10 +1606,10 @@ WebsocketRun runOverWebsocket(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = Gem::Common::SerializationMode::BINARY,
-        .nThreads = 2,
-        .clientPrefetchDepth = 2,
-        .clientParallelEvaluations = 2,
+        .serialization_mode = Gem::Common::SerializationMode::BINARY,
+        .n_threads = 2,
+        .client_prefetch_depth = 2,
+        .client_parallel_evaluations = 2,
     };
     const auto consumer =
         std::make_shared<Courtier::GWebsocketConsumerT<Courtier::GFaultyContainer>>(config);
@@ -1669,9 +1669,9 @@ WebsocketRun runOverWebsocket(
  *
  * @param confirm Whether the lead confirms its role
  */
-int websocketScenario(Report &report, bool confirm) {
+int websocketScenario(GReport &report, bool confirm) {
     constexpr std::size_t ITEMS = 30;
-    ProbingMember member;
+    GProbingMember member;
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
@@ -1739,18 +1739,18 @@ MpiClientRun runAsMpiClient(
     Courtier::GMPICascade &cascade,
     std::int64_t factor,
     std::atomic<int> &led,
-    Report &report
+    GReport &report
 ) {
     const Courtier::Consumers::MPIConsumerConfig config{};
     // The defaults a program gets: the next item is fetched while one is evaluated, and one item is
     // evaluated at a time
     report.check(
-        config.clientPrefetchDepth == 2 && config.clientParallelEvaluations == 1,
+        config.client_prefetch_depth == 2 && config.client_parallel_evaluations == 1,
         std::format(
             "the MPI client's defaults are a prefetch depth of {} and {} evaluation(s) at a time, "
             "not 2 and 1",
-            config.clientPrefetchDepth,
-            config.clientParallelEvaluations
+            config.client_prefetch_depth,
+            config.client_parallel_evaluations
         )
     );
     std::atomic<bool> client_threw{false};
@@ -1785,7 +1785,7 @@ MpiClientRun runAsMpiClient(
  * @brief The submitter of mpiConsumerScenario(): courtier's MPI consumer on base rank 0, one batch
  * of @p n_items items. @param n_items How many items @param report The report
  */
-void submitOverMpi(std::size_t n_items, Report &report) {
+void submitOverMpi(std::size_t n_items, GReport &report) {
     std::vector<std::unique_ptr<Courtier::GFaultyContainer>> items;
     items.reserve(n_items);
     for(std::size_t i = 0; i < n_items; ++i) {
@@ -1833,9 +1833,9 @@ void submitOverMpi(std::size_t n_items, Report &report) {
  *
  * @param confirm Whether the leads confirm their role
  */
-int mpiConsumerScenario(Report &report, bool confirm) {
+int mpiConsumerScenario(GReport &report, bool confirm) {
     constexpr std::size_t ITEMS = 40;
-    ProbingMember member;
+    GProbingMember member;
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
@@ -1869,7 +1869,7 @@ int mpiConsumerScenario(Report &report, bool confirm) {
 }
 
 /** The failure a scenario injects into the submitter, told apart from every other exception */
-class InjectedFailure final : public std::runtime_error {
+class GInjectedFailure final : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
 };
@@ -1886,8 +1886,8 @@ public:
  *
  * @param consumer_first Whether the submitter builds its MPI consumer before it throws
  */
-int submitterThrowsScenario(Report &report, bool consumer_first) {
-    ProbingMember member;
+int submitterThrowsScenario(GReport &report, bool consumer_first) {
+    GProbingMember member;
     try {
         Courtier::GMPICascade cascade([] {
             return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
@@ -1907,9 +1907,9 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
                     std::make_shared<Courtier::GMPIConsumerT<Courtier::GFaultyContainer>>(
                         Courtier::mpiEnvironment()
                     );
-                throw InjectedFailure("injected failure of the submitter, its consumer built");
+                throw GInjectedFailure("injected failure of the submitter, its consumer built");
             }
-            throw InjectedFailure("injected failure of the submitter before its consumer");
+            throw GInjectedFailure("injected failure of the submitter before its consumer");
         }
         std::atomic<int> led{0};
         const MpiClientRun run = runAsMpiClient(cascade, 1, led, report);
@@ -1918,7 +1918,7 @@ int submitterThrowsScenario(Report &report, bool consumer_first) {
         std::println("lead led {} rounds", led.load());
         return report.failures();
     }
-    catch(const InjectedFailure &e) {
+    catch(const GInjectedFailure &e) {
         // On the submitter, after its cascade is gone
         if(not consumer_first) {
             report.fail("the job was not ended: {}", e.what());
@@ -2006,8 +2006,8 @@ private:
  *
  * @param twice Whether a second thread calls abortJob() as well
  */
-int submitterAbortsScenario(Report &report, bool twice) {
-    ProbingMember member;
+int submitterAbortsScenario(GReport &report, bool twice) {
+    GProbingMember member;
     Courtier::GMPICascade cascade([] {
         return configOf(3, GMPICascadeLayout::SUBMITTER_AND_GROUPS);
     });
@@ -2026,9 +2026,9 @@ int submitterAbortsScenario(Report &report, bool twice) {
     cascade.requireRole(Courtier::mpiProcessRole());
     if(cascade.role() == ProcessRole::SUBMITTER) {
         try {
-            throw InjectedFailure("injected failure of the submitter before its consumer");
+            throw GInjectedFailure("injected failure of the submitter before its consumer");
         }
-        catch(const InjectedFailure &e) {
+        catch(const GInjectedFailure &e) {
             // Never joined: the first call ends the job, the second waits for that end
             std::optional<GAbortHold> hold;
             Gem::Common::Concurrency::GThreadGroup threads;
@@ -2052,7 +2052,7 @@ int submitterAbortsScenario(Report &report, bool twice) {
  * abortJob() without MPI (entry ...AbortWithoutMpi, no launcher, --update_configs): the cascade
  * makes no MPI call, and abortJob() ends the process with the code.
  */
-int abortWithoutMpiScenario(Report &report, int argc, char *const *argv) {
+int abortWithoutMpiScenario(GReport &report, int argc, char *const *argv) {
     if(not Gem::Common::configEmissionRequested(argc, argv)) {
         report.fail("the scenario must be started with --update_configs");
         return report.failures();
@@ -2065,9 +2065,9 @@ int abortWithoutMpiScenario(Report &report, int argc, char *const *argv) {
 }
 
 /** The time of an empty round (entry ...EmptyRound): a number for a caption, not a gate. */
-int emptyRoundScenario(Report &report) {
+int emptyRoundScenario(GReport &report) {
     constexpr std::size_t ROUNDS = 1'000;
-    EmptyMember member;
+    GEmptyMember member;
     Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
     if(cascade.role() == ProcessRole::BYSTANDER) {
         std::ignore = cascade.serve(member);
@@ -2102,64 +2102,65 @@ int emptyRoundScenario(Report &report) {
 }
 
 /** @brief Runs the scenario @p name @return The number of failures */
-int runScenario(Report &report, std::string_view name, int argc, char *const *argv) {
+int runScenario(GReport &report, std::string_view name, int argc, char *const *argv) {
     using enum GMPICascadeLayout;
-    using scenario_type = std::function<int(Report &)>;
+    using scenario_type = std::function<int(GReport &)>;
     const std::vector<std::pair<std::string_view, scenario_type>> scenarios{
-        {"layout-a", [](Report &r) { return layoutScenario(r, SUBMITTER_AND_GROUPS); }},
-        {"layout-b", [](Report &r) { return layoutScenario(r, GROUPS_ONLY); }},
-        {"one-a", [](Report &r) { return oneScenario(r, SUBMITTER_AND_GROUPS); }},
-        {"one-b", [](Report &r) { return oneScenario(r, GROUPS_ONLY); }},
+        {"layout-a", [](GReport &r) { return layoutScenario(r, SUBMITTER_AND_GROUPS); }},
+        {"layout-b", [](GReport &r) { return layoutScenario(r, GROUPS_ONLY); }},
+        {"one-a", [](GReport &r) { return oneScenario(r, SUBMITTER_AND_GROUPS); }},
+        {"one-b", [](GReport &r) { return oneScenario(r, GROUPS_ONLY); }},
         {"rank-zero-size", rankZeroSizeScenario},
         {"lifecycle", lifecycleScenario},
         {"member-never-serves", memberNeverServesScenario},
         {"base-comm", baseCommScenario},
         {"two-threads", twoThreadsScenario},
         {"release-during-round", releaseDuringRoundScenario},
-        {"refresh", [argc, argv](Report &r) { return refreshScenario(r, argc, argv); }},
-        {"require-role-a", [](Report &r) { return requireRoleScenario(r, SUBMITTER_AND_GROUPS); }},
-        {"require-role-b", [](Report &r) { return requireRoleScenario(r, GROUPS_ONLY); }},
+        {"refresh", [argc, argv](GReport &r) { return refreshScenario(r, argc, argv); }},
+        {"require-role-a", [](GReport &r) { return requireRoleScenario(r, SUBMITTER_AND_GROUPS); }},
+        {"require-role-b", [](GReport &r) { return requireRoleScenario(r, GROUPS_ONLY); }},
         {"idle-member", idleMemberScenario},
         {"group-size-zero",
-         [](Report &r) { return refusedConfigScenario(r, Refusal::GROUP_SIZE); }},
-        {"pauses-refused", [](Report &r) { return refusedConfigScenario(r, Refusal::PAUSES); }},
+         [](GReport &r) { return refusedConfigScenario(r, Refusal::GROUP_SIZE); }},
+        {"pauses-refused", [](GReport &r) { return refusedConfigScenario(r, Refusal::PAUSES); }},
         {"config-throws",
-         [](Report &r) { return refusedConfigScenario(r, Refusal::RANK0_THROWS); }},
+         [](GReport &r) { return refusedConfigScenario(r, Refusal::RANK0_THROWS); }},
         {"config-file", configFileScenario},
-        {"role-not-confirmed", [](Report &r) { return roleNotConfirmedScenario(r, false); }},
-        {"role-not-confirmed-lead", [](Report &r) { return roleNotConfirmedScenario(r, true); }},
+        {"role-not-confirmed", [](GReport &r) { return roleNotConfirmedScenario(r, false); }},
+        {"role-not-confirmed-lead", [](GReport &r) { return roleNotConfirmedScenario(r, true); }},
         {"never-used", neverUsedScenario},
         {"callable-asks-role", callableAsksRoleScenario},
         {"round-inside-set-up",
-         [](Report &r) { return insideCallbackScenario(r, Reentry::ROUND_IN_SET_UP); }},
+         [](GReport &r) { return insideCallbackScenario(r, Reentry::ROUND_IN_SET_UP); }},
         {"release-inside-tear-down",
-         [](Report &r) { return insideCallbackScenario(r, Reentry::RELEASE_IN_TEAR_DOWN); }},
+         [](GReport &r) { return insideCallbackScenario(r, Reentry::RELEASE_IN_TEAR_DOWN); }},
         {"serve-inside-serve-round",
-         [](Report &r) { return insideCallbackScenario(r, Reentry::SERVE_IN_SERVE_ROUND); }},
+         [](GReport &r) { return insideCallbackScenario(r, Reentry::SERVE_IN_SERVE_ROUND); }},
         {"submitter-never-confirms", submitterNeverConfirmsScenario},
         {"environment-exists", environmentExistsScenario},
-        {"release-inside-round", [](Report &r) { return insideRoundScenario(r, true); }},
-        {"round-inside-round", [](Report &r) { return insideRoundScenario(r, false); }},
-        {"lead-after-round", [](Report &r) { return leadOrderScenario(r, false); }},
-        {"lead-twice", [](Report &r) { return leadOrderScenario(r, true); }},
-        {"ibcast-start-fails", [](Report &r) { return mpiErrorScenario(r, true); }},
-        {"testall-fails", [](Report &r) { return mpiErrorScenario(r, false); }},
-        {"serve-round-throws", [](Report &r) { return failureScenario(r, Injected::SERVE_ROUND); }},
-        {"lead-half-throws", [](Report &r) { return failureScenario(r, Injected::LEAD_HALF); }},
-        {"set-up-throws", [](Report &r) { return failureScenario(r, Injected::SET_UP); }},
-        {"tear-down-throws", [](Report &r) { return failureScenario(r, Injected::TEAR_DOWN); }},
-        {"websocket", [](Report &r) { return websocketScenario(r, true); }},
-        {"websocket-not-confirmed", [](Report &r) { return websocketScenario(r, false); }},
-        {"mpi-consumer", [](Report &r) { return mpiConsumerScenario(r, true); }},
-        {"mpi-consumer-not-confirmed", [](Report &r) { return mpiConsumerScenario(r, false); }},
+        {"release-inside-round", [](GReport &r) { return insideRoundScenario(r, true); }},
+        {"round-inside-round", [](GReport &r) { return insideRoundScenario(r, false); }},
+        {"lead-after-round", [](GReport &r) { return leadOrderScenario(r, false); }},
+        {"lead-twice", [](GReport &r) { return leadOrderScenario(r, true); }},
+        {"ibcast-start-fails", [](GReport &r) { return mpiErrorScenario(r, true); }},
+        {"testall-fails", [](GReport &r) { return mpiErrorScenario(r, false); }},
+        {"serve-round-throws",
+         [](GReport &r) { return failureScenario(r, Injected::SERVE_ROUND); }},
+        {"lead-half-throws", [](GReport &r) { return failureScenario(r, Injected::LEAD_HALF); }},
+        {"set-up-throws", [](GReport &r) { return failureScenario(r, Injected::SET_UP); }},
+        {"tear-down-throws", [](GReport &r) { return failureScenario(r, Injected::TEAR_DOWN); }},
+        {"websocket", [](GReport &r) { return websocketScenario(r, true); }},
+        {"websocket-not-confirmed", [](GReport &r) { return websocketScenario(r, false); }},
+        {"mpi-consumer", [](GReport &r) { return mpiConsumerScenario(r, true); }},
+        {"mpi-consumer-not-confirmed", [](GReport &r) { return mpiConsumerScenario(r, false); }},
         {"empty-round", emptyRoundScenario},
-        {"submitter-throws", [](Report &r) { return submitterThrowsScenario(r, false); }},
+        {"submitter-throws", [](GReport &r) { return submitterThrowsScenario(r, false); }},
         {"submitter-throws-after-consumer",
-         [](Report &r) { return submitterThrowsScenario(r, true); }},
-        {"submitter-aborts", [](Report &r) { return submitterAbortsScenario(r, false); }},
-        {"submitter-aborts-twice", [](Report &r) { return submitterAbortsScenario(r, true); }},
+         [](GReport &r) { return submitterThrowsScenario(r, true); }},
+        {"submitter-aborts", [](GReport &r) { return submitterAbortsScenario(r, false); }},
+        {"submitter-aborts-twice", [](GReport &r) { return submitterAbortsScenario(r, true); }},
         {"abort-without-mpi",
-         [argc, argv](Report &r) { return abortWithoutMpiScenario(r, argc, argv); }},
+         [argc, argv](GReport &r) { return abortWithoutMpiScenario(r, argc, argv); }},
     };
     for(const auto &[scenario_name, scenario] : scenarios) {
         if(scenario_name == name) {
@@ -2184,7 +2185,7 @@ int main(int argc, char **argv) {
                 scenario = argument.substr(OPTION.size());
             }
         }
-        Report report(scenario);
+        GReport report(scenario);
         try {
             std::ignore = runScenario(report, scenario, argc, argv);
         }

@@ -68,8 +68,7 @@ namespace Gem::Common {
  * @brief Touches a file in a given path, optionally appending content, and returns its last-write
  * time; an existing file keeps its content.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::filesystem::file_time_type touch_time(
+std::filesystem::file_time_type touchTime(
     std::filesystem::path const &path,
     std::string const &content = "",
     bool remove_if_not_present = false
@@ -254,8 +253,7 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
 /**
  * @brief Translates a string of the type "00:10:30" into a std::chrono::duration<double>.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::chrono::duration<double> duration_from_string(std::string const &duration_string);
+std::chrono::duration<double> durationFromString(std::string const &duration_string);
 
 /******************************************************************************/
 /**
