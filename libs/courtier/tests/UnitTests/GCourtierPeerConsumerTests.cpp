@@ -83,6 +83,7 @@ using Gem::Courtier::Tests::GInProcessListener;
 using Gem::Courtier::Tests::GInProcessListenerRef;
 using Gem::Courtier::Tests::GInProcessRoute;
 using Gem::Courtier::Tests::GIoThreads;
+using Gem::Courtier::Tests::GThreadEndWatch;
 using namespace std::chrono_literals;
 
 namespace {
@@ -489,22 +490,20 @@ TEST_CASE(
 ) {
     const auto listener =
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.start_throws = true});
-    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         CHECK_THROWS(shell.startServer());
-        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
+        CHECK(listener->nStarts() == 0); // the session threads are started after the listener
         CHECK_THROWS(shell.startServer());
         shell.stopServer();
         CHECK(listener->nStops() == 0);
         CHECK_FALSE(listener->workEnded());
         CHECK(listener->nAnnounced() == 1);
-        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
     }
     CHECK(listener->nAnnounced() == 1);
     CHECK(listener->nStops() == 0);
     CHECK_FALSE(listener->workEnded());
-    CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
+    CHECK(listener->nStarts() == 0);
 }
 
 /******************************************************************************/
@@ -869,16 +868,14 @@ TEST_CASE(
 ) {
     const auto listener =
         std::make_shared<GInProcessListener>(GInProcessListener::Options{.stop_throws = true});
-    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.startServer();
+        const GThreadEndWatch sessions(listener->sessionExecutor(), 3);
+        REQUIRE(sessions.marked());
         CHECK_THROWS(shell.stopServer());
         CHECK(listener->workEnded());
-        // A joined thread leaves the list of the process a moment after its join has returned
-        CHECK(Gem::Common::Testing::eventually([threads_before] {
-            return Gem::Common::Testing::nThreadsOfProcess() == threads_before;
-        }));
+        CHECK(sessions.nEnded() == 3);
     } // the destructor returns: no session thread is left in run()
     CHECK(listener->nStops() == 1);
 }
@@ -894,12 +891,11 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.stopServer();
         CHECK_THROWS(shell.startServer());
-        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_before);
+        CHECK(listener->nStarts() == 0); // the session threads are started after the listener
     } // the destructor returns
     CHECK(listener->nStops() == 0);
     CHECK_FALSE(listener->workEnded());
@@ -916,12 +912,11 @@ TEST_CASE(
     "[courtier][peer][shell]"
 ) {
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
-    const std::size_t threads_before = Gem::Common::Testing::nThreadsOfProcess();
     {
         GShell shell{listener, 3};
         shell.startServer();
-        const std::size_t threads_started = Gem::Common::Testing::nThreadsOfProcess();
-        CHECK(threads_started == threads_before + 4); // three session threads, one accept thread
+        const GThreadEndWatch sessions(listener->sessionExecutor(), 3);
+        REQUIRE(sessions.marked());
         std::string what;
         try {
             shell.startServer();
@@ -930,14 +925,12 @@ TEST_CASE(
             what = e.what();
         }
         CHECK(what.contains("started already"));
-        CHECK(Gem::Common::Testing::nThreadsOfProcess() == threads_started);
+        CHECK(listener->nStarts() == 1); // no second start of the listener or the sessions
+        CHECK(sessions.nEnded() == 0);
         shell.stopServer();
         CHECK(listener->nStops() == 1);
         CHECK(listener->workEnded());
-        // A joined thread leaves the list of the process a moment after its join has returned
-        CHECK(Gem::Common::Testing::eventually([threads_before] {
-            return Gem::Common::Testing::nThreadsOfProcess() == threads_before;
-        }));
+        CHECK(sessions.nEnded() == 3);
     } // the destructor's stop has nothing more to do
     CHECK(listener->nStops() == 1);
 }

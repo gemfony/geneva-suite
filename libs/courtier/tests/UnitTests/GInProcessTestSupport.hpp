@@ -30,10 +30,13 @@
 #pragma once
 
 // Standard headers go here
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 // Boost headers go here
@@ -50,7 +53,8 @@
 /**
  * @file
  * What the tests of the roles over the in-process transport (GInProcessPeer.hpp) share: an io
- * context with threads of its own and a hold on the one thread of an executor.
+ * context with threads of its own, a hold on the one thread of an executor and a watch on whether
+ * the threads of an executor have ended.
  */
 
 namespace Gem::Courtier::Tests {
@@ -126,6 +130,86 @@ private:
     std::shared_ptr<latch_type> held_ = std::make_shared<latch_type>(1);     ///< The thread is held
     std::shared_ptr<latch_type> released_ = std::make_shared<latch_type>(1); ///< It may go on
     bool done_ = false; ///< release() was called
+};
+
+/******************************************************************************/
+/**
+ * @brief Watches n threads of an executor for their end. n handlers that wait for each other are
+ * posted, so they occupy n distinct threads; each leaves a thread_local mark there that counts the
+ * thread as ended when it exits. A joined thread has run its thread_local destructors, so after the
+ * join the count is exact, and no other thread of the process is counted.
+ *
+ * The mark makes the exit slow on purpose: it waits EXIT_DELAY before it counts the thread. A call
+ * that joins the threads returns only after that, so a check right after it sees every thread
+ * ended; a call that only stops them returns while they are still in their exit, so the same check
+ * sees fewer. The delay can turn a check red only when the join is missing.
+ */
+class GThreadEndWatch {
+public:
+    /// How long a marked thread's exit waits before it counts the thread as ended
+    static constexpr std::chrono::milliseconds EXIT_DELAY{100};
+
+    /**
+     * @brief Returns once n threads of @p executor are marked, or after @p patience (marked())
+     * @param executor The executor whose threads are watched
+     * @param n How many of its threads
+     * @param patience How long at most to wait for them
+     */
+    GThreadEndWatch(
+        const boost::asio::any_io_executor &executor,
+        std::size_t n,
+        std::chrono::seconds patience = std::chrono::seconds(30)
+    ) {
+        const auto arrived = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(n);
+        for(std::size_t i = 0; i < n; ++i) {
+            boost::asio::post(executor, [arrived, ended = ended_, patience] {
+                endMark().counters.push_back(ended);
+                arrived->count_down();
+                std::ignore = arrived->wait_for(patience); // hold the thread until all are marked
+            });
+        }
+        marked_ = arrived->wait_for(patience);
+    }
+
+    /** @brief @return Whether n distinct threads were marked */
+    [[nodiscard]] bool marked() const {
+        return marked_;
+    }
+    /** @brief @return How many of the marked threads have ended */
+    [[nodiscard]] std::size_t nEnded() const {
+        // relaxed: read after the join of the threads, which orders their ends before this
+        return ended_->load(std::memory_order_relaxed);
+    }
+
+private:
+    /** @brief Counts its thread as ended in every watch that marked it, when the thread exits */
+    struct GEndMark {
+        std::vector<std::shared_ptr<std::atomic<std::size_t>>> counters; ///< The watches
+        GEndMark() = default;
+        ~GEndMark() {
+            if(not counters.empty()) {
+                std::this_thread::sleep_for(EXIT_DELAY);
+            }
+            for(const auto &ended : counters) {
+                // relaxed: the join that waits for this thread orders the count before its reader
+                ended->fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+        GEndMark(const GEndMark &) = delete;
+        GEndMark(GEndMark &&) = delete;
+        GEndMark &operator=(const GEndMark &) = delete;
+        GEndMark &operator=(GEndMark &&) = delete;
+    };
+    /** @brief @return The mark of the calling thread */
+    static GEndMark &endMark() {
+        thread_local GEndMark mark;
+        return mark;
+    }
+
+    /// How many of the marked threads have ended
+    std::shared_ptr<std::atomic<std::size_t>> ended_ =
+        std::make_shared<std::atomic<std::size_t>>(0);
+    bool marked_ = false; ///< n distinct threads were marked
 };
 
 /******************************************************************************/
