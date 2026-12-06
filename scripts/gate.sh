@@ -34,7 +34,7 @@
 # this script belongs to incrementally, builds it a second time (which must find nothing to do) and
 # runs the tests (default: ctest -LE XL), then clang-tidy on what the branch changed since develop
 # (the driver of the test TidyClean, only where that test is registered). One line per step, then "gate: GREEN" (exit 0) or
-# "gate: RED" (exit 1); 2 when the call is wrong. A warning is red. The logs are in <build-dir>/gate/.
+# "gate: RED" (exit 1); 2 when the call is wrong, 3 when another gate runs in the build directory. A warning is red. The logs are in <build-dir>/gate/.
 # GEM_JOBS sets the number of parallel jobs (default: all cores); GEM_GATE_TESTS_ONLY=1 skips the
 # two builds (for verify.sh's repeated runs, right after a whole gate). scripts/README says more.
 ################################################################################
@@ -54,6 +54,17 @@ SRC=$(cd "$(dirname "$0")/.." && pwd -P)
 JOBS=${GEM_JOBS:-$(nproc 2>/dev/null || echo 1)}
 LOG=$B/gate
 mkdir -p "$LOG" || exit 2
+# One gate per build directory: two would build and test the same files at once, and each would see
+# the other's half-written binaries as red. The lock is held on descriptor 9 by this script and every
+# process it starts, so it stays taken while an orphaned build or test still runs. A process check
+# cannot replace it: a sandboxed shell does not see the processes started outside its sandbox.
+exec 9>"$LOG/lock"
+if ! command -v flock > /dev/null 2>&1; then
+	echo "lock: no flock on this system -- a second gate in $B would not be refused"
+elif ! flock -n 9; then
+	echo "lock: RED -- another gate is running in $B (lock $LOG/lock); wait for it to end"
+	exit 3
+fi
 RED=0
 
 cache() { sed -n "s/^$1:[A-Z]*=//p" "$B/CMakeCache.txt" | head -n 1; }

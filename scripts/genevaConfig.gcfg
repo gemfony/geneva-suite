@@ -182,6 +182,11 @@ CLANG_FORMAT=""
 # run-clang-tidy is beside it and the compiler is clang, and configure says so if not.
 CLANG_TIDY=""
 
+# A second cmake, for example the newest release, with which the convention test
+# ConfigureWithSecondCMake configures the sources once more; the test is registered only if one is
+# named here.
+SECOND_CMAKE=""
+
 # Whether to add CUDA-generated random numbers to Hap.
 # Note: enabling this makes the Hap library depend on the CUDA runtime, so
 # programs linked with Geneva become less portable (CUDA toolkit required).
