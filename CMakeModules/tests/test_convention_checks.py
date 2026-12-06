@@ -26,9 +26,10 @@
 # collection for a list of contributors and copyright information.
 #
 ################################################################################
-"""Unit tests of the convention checks CheckNamingConventions.py and CheckListCeiling.cmake: each form
-of declaration the naming check has to read has an offence and a clean counterpart in fixtures/naming,
-and a check that finds nothing to search ends in an error instead of passing."""
+"""Unit tests of the convention checks CheckNamingConventions.py, CheckSnippetWidth.py and
+CheckListCeiling.cmake: each form of declaration the naming check has to read has an offence and a clean
+counterpart in fixtures/naming, the width check has both in fixtures/snippets, and a check that finds
+nothing to search ends in an error instead of passing."""
 
 import os
 import pathlib
@@ -42,6 +43,7 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 NAMING = HERE.parent / "CheckNamingConventions.py"
 CEILING = HERE.parent / "CheckListCeiling.cmake"
+SNIPPET_WIDTH = HERE.parent / "CheckSnippetWidth.py"
 FIXTURES = HERE / "fixtures"
 
 
@@ -92,6 +94,46 @@ class NothingToSearch(unittest.TestCase):
             result = run_naming("class-templates", pathlib.Path(directory))
             self.assertNotIn(result.returncode, (0, 1))
             self.assertIn("no source file", result.stderr)
+
+
+def run_snippet_width(*directories: pathlib.Path) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-B", "-I", str(SNIPPET_WIDTH), *map(str, directories)],
+                          capture_output=True, text=True, check=False)
+
+
+class SnippetWidth(unittest.TestCase):
+    """A line wider than 100 columns inside a marked region is reported with its file, line and anchor."""
+
+    def test_only_the_wide_lines_inside_regions_are_reported(self) -> None:
+        result = run_snippet_width(FIXTURES / "snippets" / "wide")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(reported_names(result, r"regions\.(\w+):(\d+): \[([\w-]+)\] is (\d+) columns"),
+                         [("cmake", "2", "cmake-region", "104"), ("cpp", "11", "first", "108"),
+                          ("cpp", "11", "second", "108"), ("cpp", "13", "second", "108"),
+                          ("cpp", "5", "wide-region", "101")])
+        self.assertIn("8 snippet marker(s)", result.stdout)
+        self.assertIn("5 offence(s)", result.stdout)
+
+    def test_a_line_of_exactly_100_columns_is_clean(self) -> None:
+        result = run_snippet_width(FIXTURES / "snippets" / "clean")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_search_that_finds_nothing_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_snippet_width(pathlib.Path(directory) / "missing")
+            self.assertNotIn(result.returncode, (0, 1))
+            self.assertIn("no directory", result.stderr)
+            (pathlib.Path(directory) / "plain.cpp").write_text("int x;\n")
+            result = run_snippet_width(pathlib.Path(directory))
+            self.assertNotIn(result.returncode, (0, 1))
+            self.assertIn("no snippet marker", result.stderr)
+
+    def test_a_marker_without_partner_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (pathlib.Path(directory) / "lone.cpp").write_text("//! [lone]\nint x;\n")
+            result = run_snippet_width(pathlib.Path(directory))
+            self.assertNotIn(result.returncode, (0, 1))
+            self.assertIn("has no partner", result.stderr)
 
 
 def run_ceiling(ceiling: int, **variables: pathlib.Path) -> subprocess.CompletedProcess:

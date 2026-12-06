@@ -80,7 +80,8 @@ namespace Gem::Geneva {
 // clang-format off
 //! [monitors:custom-decl]
 class GStandardMonitor // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Common::GReflectiveInterfaceT<GStandardMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
+  : public Gem::Common::GReflectiveInterfaceT<
+        GStandardMonitor, Gem::Geneva::OptimizationAlgorithms::GMonitorBase> {
     ///////////////////////////////////////////////////////////////////////
     // Gem::Weft::access default-constructs this concrete type on load;
     // GReflectiveInterfaceAccess lets the GReflectiveInterfaceT base reach this class's

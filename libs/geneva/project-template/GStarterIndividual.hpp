@@ -164,7 +164,8 @@ public:
         TargetFunction target_function = GO_DEFAULT_TARGET_FUNCTION;
 
         /**
-         * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
+         * @brief The keys of the configuration file, each bound to its member
+         * (common/GSettings.hpp)
          * @return The description
          */
         static auto keys() {

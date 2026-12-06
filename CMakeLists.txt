@@ -1236,6 +1236,14 @@ IF (GEM_BUILD_TESTS)
 		)
 		SET_TESTS_PROPERTIES(EnumeratorsNotRepeatingType PROPERTIES LABELS "conventions")
 		GEM_TEST_SIZE(EnumeratorsNotRepeatingType S)
+		# No line inside a snippet-marked region is wider than 100 columns (Invariant 27)
+		ADD_TEST(
+			NAME SnippetLinesNotWide
+			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSnippetWidth.py
+				${PROJECT_SOURCE_DIR}/libs
+		)
+		SET_TESTS_PROPERTIES(SnippetLinesNotWide PROPERTIES LABELS "conventions")
+		GEM_TEST_SIZE(SnippetLinesNotWide S)
 		# The checks themselves: a fixture of each form of declaration they read (CMakeModules/tests/fixtures)
 		ADD_TEST(
 			NAME ConventionChecksUnitTests
@@ -1247,7 +1255,7 @@ IF (GEM_BUILD_TESTS)
 		SET_TESTS_PROPERTIES(ConventionChecksUnitTests PROPERTIES LABELS "conventions" TIMEOUT 60)
 		GEM_TEST_SIZE(ConventionChecksUnitTests S)
 	ELSE()
-		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType and ConventionChecksUnitTests "
+		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType, SnippetLinesNotWide and ConventionChecksUnitTests "
 			"not registered: no Python 3 interpreter found")
 	ENDIF()
 

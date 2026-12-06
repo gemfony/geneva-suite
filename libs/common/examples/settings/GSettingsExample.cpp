@@ -80,7 +80,7 @@ struct GBackupJob {
     bool verbose = false;                                    ///< Whether to say what it does
     std::optional<std::uint32_t> only_first;                 ///< First n files only; null: all
 
-    /** @brief The keys, in the order of the file; each is a format contract @return The description */
+    /** @brief The keys, in the order of the file; each is a format contract @return The keys */
     static auto keys() {
         return std::make_tuple(
             setting("sources", &GBackupJob::sources, "The directories that are backed up"),
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
         //! [settings-read]
 
         //! [settings-commandline]
-        // The command line: every key is an option; only what the user typed replaces the file's value
+        // The command line: every key is an option; only what the user typed replaces the file
         Gem::Common::GParserBuilder gpb;
         GBackupJob typed = job;
         Gem::Common::registerCLSettings(gpb, typed);
