@@ -97,6 +97,19 @@ SET_TESTS_PROPERTIES ( geneva_docprogram_titles PROPERTIES LABELS "geneva;docpro
 	FIXTURES_REQUIRED geneva_docprogram_figures )
 GEM_TEST_SIZE ( geneva_docprogram_titles S )
 
+# The network of the manual's section on containers: it writes no figure, so it stands outside the
+# loop above. Its adaption file lies beside it.
+ADD_EXECUTABLE ( geneva_three_layer_network three_layer_network.cpp )
+TARGET_LINK_LIBRARIES ( geneva_three_layer_network ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+CONFIGURE_FILE ( three_layer_network_adaption.json
+	${CMAKE_CURRENT_BINARY_DIR}/three_layer_network_adaption.json COPYONLY )
+ADD_TEST ( NAME geneva_three_layer_network COMMAND geneva_three_layer_network
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
+SET_TESTS_PROPERTIES ( geneva_three_layer_network PROPERTIES LABELS "geneva;docprogram" TIMEOUT 120 )
+GEM_TEST_SIZE ( geneva_three_layer_network S )
+INSTALL ( TARGETS geneva_three_layer_network DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
+INSTALL ( FILES three_layer_network_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
+
 # The code blocks of docs/writing-optimization-problems.md, built and run
 ADD_SUBDIRECTORY ( guide )
 

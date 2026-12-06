@@ -632,6 +632,7 @@ Gem::Geneva::Genome::GGenome: public template<RangedParameter> std::vector<std::
 Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> std::array<par_type, N> parameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(const ContainerPath&, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(std::string_view, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public transformedFitness (from Gem::Geneva::Interface::GRateableI)

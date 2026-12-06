@@ -1,0 +1,10 @@
+// The adaption file of the three-layer network: a Gauss adaptor on every weight and bias, with a
+// start sigma of 10% of its range; the biases take smaller steps than the weights.
+{
+  "defaults": {
+    "double": { "sigma": { "value": 0.1 } }
+  },
+  "labels": {
+    "biases": { "sigma": { "value": 0.05 } }
+  }
+}

@@ -1250,7 +1250,7 @@ IF (GEM_BUILD_TESTS)
 	ADD_TEST(
 		NAME GenomeThisMembersCapped
 		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=GenomeThisMembersCapped
-			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=214
+			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=215
 			"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class"
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
 	)

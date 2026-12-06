@@ -433,6 +433,16 @@ struct ContainerStructure {
 /** @brief The separator of the names in a container's path ("encoder/layer1"). */
 inline constexpr char CONTAINER_PATH_SEPARATOR = '/';
 
+/**
+ * The path of a container, as the argument of GGenome::parameterValues(): the names from a child of the
+ * root down to the container, joined by '/'.
+ *
+ *     auto const weights = this->parameterValues<double>(Genome::ContainerPath{"hidden"});
+ */
+struct ContainerPath {
+    std::string path; ///< the path, e.g. "encoder/layer1"
+};
+
 /******************************************************************************/
 // The container tree's paths, over the table itself, so that the layout and an adaption configuration
 // that copies the table resolve a path the same way. A path names a container by the names on the way

@@ -863,6 +863,47 @@ private:
         }
     }
 
+    /**
+     * @brief The external values of the parameters of type T in the groups a predicate selects, in
+     * genome order (the reads by label and by container).
+     * @tparam T The parameter value type
+     * @param selects Called with a group's index in its channel and its GroupStructure; true selects it
+     * @param am The activity mode controlling which parameters are included
+     * @return The values
+     */
+    template <typename T, typename select_type>
+    [[nodiscard]] std::vector<T> groupValues(const select_type &selects, ActivityMode am) const {
+        std::vector<T> out;
+        const auto append = [&](auto const &ch, auto const &value_of) {
+            for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
+                auto const &g = ch.groups[gi];
+                if(not selects(gi, g)) {
+                    continue;
+                }
+                for(std::size_t k = g.start; k < g.start + g.len; ++k) {
+                    if(amMatch(ch.active[k], am)) {
+                        out.push_back(value_of(k));
+                    }
+                }
+            }
+        };
+        if constexpr(std::is_same_v<T, bool>) {
+            append(layout_->b, [&](std::size_t k) { return bv_[k] != 0; });
+        }
+        else {
+            auto const &ch = channelLayout<T>();
+            auto const &store = channelStore<T>();
+            append(ch, [&](std::size_t k) { return externalValue<T>(ch, store[k], k); });
+        }
+        return out;
+    }
+
+    /**
+     * @brief Refuses a container path the layout does not have, naming the paths it has.
+     * @param path The path asked for
+     */
+    [[noreturn]] void throwUnknownContainer(std::string_view path) const;
+
     // NOLINTBEGIN(readability-avoid-nested-conditional-operator): two type-selection tables, read top down
     /** @brief The name of a channel's value type, for messages. */
     template <typename T>
@@ -1331,28 +1372,51 @@ public:
             "\"): the genome has no parameters of this label"
         );
         const auto id = static_cast<std::int32_t>(std::distance(labels.begin(), it));
-        std::vector<par_type> out;
-        const auto append = [&](auto const &ch, auto const &value_of) {
-            for(auto const &g : ch.groups) {
-                if(g.label_id != id) {
-                    continue;
-                }
-                for(std::size_t k = g.start; k < g.start + g.len; ++k) {
-                    if(amMatch(ch.active[k], am)) {
-                        out.push_back(value_of(k));
-                    }
-                }
+        return groupValues<par_type>(
+            [id](std::size_t, auto const &g) { return g.label_id == id; },
+            am
+        );
+    }
+
+    /**
+     * @brief The external values of the parameters of type par_type in a container
+     * (GGenomeBuilder::addContainer()) and in the containers it holds, in the order of the parameters in
+     * the genome. The path is resolved against this genome's own layout.
+     * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
+     * @param container The path of the container: the names from a child of the root down to it,
+     * joined by '/' (`Genome::ContainerPath{"encoder/layer1"}`)
+     * @param am The activity mode controlling which parameters are included
+     * @return The values; empty if the container holds no parameter of this type
+     * @throws GException if the genome has no container of this path (the message names those it
+     *         has), or the path is empty (the root: parameterValues<par_type>() reads every parameter)
+     */
+    template <typename par_type>
+    [[nodiscard]] std::vector<par_type>
+    parameterValues(const ContainerPath &container, ActivityMode am = ActivityMode::ALL) const {
+        Gem::Common::checkThat(
+            not container.path.empty(),
+            "parameterValues<",
+            CHANNEL_NAME<par_type>,
+            ">(ContainerPath{\"\"}): the root of the genome has no path; parameterValues<",
+            CHANNEL_NAME<par_type>,
+            ">() reads all its parameters"
+        );
+        if(not layout_->containerId(container.path)) {
+            throwUnknownContainer(container.path);
+        }
+        std::vector<std::uint8_t> selected;
+        for(GroupRef const &ref : layout_->groupsInContainer(container.path)) {
+            if(ref.channel == static_cast<ChannelTag>(CHANNEL_INDEX<par_type>)) {
+                selected.resize(ref.index + 1, 0);
+                selected[ref.index] = 1;
             }
-        };
-        if constexpr(std::is_same_v<par_type, bool>) {
-            append(layout_->b, [&](std::size_t k) { return bv_[k] != 0; });
         }
-        else {
-            auto const &ch = channelLayout<par_type>();
-            auto const &store = channelStore<par_type>();
-            append(ch, [&](std::size_t k) { return externalValue<par_type>(ch, store[k], k); });
-        }
-        return out;
+        return groupValues<par_type>(
+            [&](std::size_t gi, auto const &) {
+                return gi < selected.size() and selected[gi] != 0;
+            },
+            am
+        );
     }
 
     /**

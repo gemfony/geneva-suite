@@ -380,3 +380,43 @@ TEST_CASE(
     CHECK(r_renamed.layout()->containerId("last") == 2u);
     CHECK_FALSE(r_renamed.layout()->containerId("output"));
 }
+
+/******************************************************************************/
+TEST_CASE("Containers: evaluate() reads a container by its path", "[flat][containers]") {
+    using Catch::Matchers::ContainsSubstring;
+    GGenomeBuilder b;
+    b.add<double>(Genome::Bounds{-9., 9.}).init(-1.);
+    auto layer = b.addContainer("layer");
+    layer.add<double>(2, Genome::Bounds{-9., 9.}).init(1.);
+    b.add<double>(Genome::Bounds{-9., 9.})
+        .init(-2.); // the root again, between two groups of "layer"
+    layer.add<double>(Genome::Bounds{-9., 9.}).init(2.).fixed();
+    auto inner = layer.addContainer("inner");
+    inner.add<double>(Genome::Bounds{-9., 9.}).init(3.);
+    inner.add<bool>(2).init(true);
+    GTwoLayers net; // any individual takes any genome
+    net.setGenome(b.build());
+
+    // The subtree, in genome order, whatever the order of the containers
+    CHECK(
+        net.parameterValues<double>(ContainerPath{"layer"}) == std::vector<double>{1., 1., 2., 3.}
+    );
+    CHECK(net.parameterValues<double>(ContainerPath{"layer/inner"}) == std::vector<double>{3.});
+    CHECK(
+        net.parameterValues<double>(ContainerPath{"layer"}, ActivityMode::ADAPTED) ==
+        std::vector<double>{1., 1., 3.}
+    );
+    CHECK(net.parameterValues<bool>(ContainerPath{"layer"}) == std::vector<bool>{true, true});
+    CHECK(net.parameterValues<float>(ContainerPath{"layer"}).empty());
+
+    CHECK_THROWS_WITH(
+        net.parameterValues<double>(ContainerPath{"layer/iner"}),
+        ContainsSubstring("(its containers: layer, layer/inner)")
+    );
+    CHECK_THROWS_WITH(net.parameterValues<double>(ContainerPath{""}), ContainsSubstring("root"));
+
+    // The label read is unchanged beside it
+    GTwoLayers const two;
+    CHECK(two.parameterValues<double>("biases").size() == 4);
+    CHECK(two.parameterValues<double>(ContainerPath{"output"}).size() == 4);
+}

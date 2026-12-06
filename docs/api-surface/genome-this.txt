@@ -167,6 +167,7 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type, std::size_t> st
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t copyParameterValuesTo(std::span<par_type>, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t countParameters(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
+Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(const ContainerPath&, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(std::string_view, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public template<typename personality_type> const personality_type& personalityTraits() const
