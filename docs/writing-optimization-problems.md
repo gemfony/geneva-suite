@@ -163,11 +163,12 @@ run starts. The files Geneva ships for its individuals lie in `libs/geneva/adapt
 
 In code, the same numbers go into the settings aggregates -- `GaussSettings`, `BiGaussSettings`,
 `Int32GaussSettings`, `FlipSettings`, each field with the library default as its initializer -- on a
-`GAdaptionConfig` built from the genome's structure, by group index or label:
+`GAdaptionConfig` built from the genome's structure, by group index or label. The snippet configures
+the problem of section 2's builder tour (`GBuilderTour`), which has int32 and bool groups besides the doubles:
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
 ```cpp
-GMyProblem const proto;                                            // a prototype: the structure of section 2
+GBuilderTour const proto;                                         // a prototype: the structure of section 2
 auto cfg = OA::makeAdaptionConfig(proto);
 cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
 cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian
