@@ -356,10 +356,10 @@ int main(int argc, char **argv) {
              // ---- load the target image (the canvas resolution and the fitness reference) -----
              // The target is process-wide state shared (via the single RTLD_GLOBAL symbol
              // namespace) by the loaded individual's evaluate() (CPU), the loaded marshaller (GPU),
-             // and the image monitor below. Every process loads it, the client of a networked run as
-             // well as the submitter: it is constant problem data that travels with the job instead
-             // of over the wire. A configuration refresh needs no target (and has none when the
-             // configs are materialized).
+             // and the image monitor below. Every process loads it, the client of a networked run
+             // as well as the submitter: it is constant problem data that travels with the job
+             // instead of over the wire. A configuration refresh needs no target (and has none
+             // when the configs are materialized).
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
                  Gem::Geneva::MonaLisa::loadTarget(target_file, fitness_measure);
                  const auto &tgt = Gem::Geneva::MonaLisa::target();

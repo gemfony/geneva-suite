@@ -471,7 +471,7 @@ GGenome::GGenome(GGenome const &cp) {
  * @brief Installs the shared problem policy (the 1:N feasibility/ranking rules).
  * @param policy The shared policy to reference (must not be empty)
  */
-void GGenome::setSharedPolicy(std::shared_ptr<GProblemPolicy> policy) {
+void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
     if(not policy) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer() << "Tried to install an empty problem policy" << '\n'
@@ -880,7 +880,7 @@ bool GGenome::isValid() const {
 /**
  * @brief Draws new values for the parameters @p am selects, each inside its init range (marking the item
  * for reprocessing on change).
- * @param am The activity mode selecting the parameters to draw (default: all of them)
+ * @param am The activity mode selecting the parameters to draw (default: the adapted ones)
  * @return Whether a value was drawn (false for a genome without such parameters)
  */
 bool GGenome::randomInit(ActivityMode am) {

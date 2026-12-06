@@ -68,6 +68,10 @@ namespace Gem::Geneva::Genome {
  * members instead declares its OWN localMembers_(), listing them. A leaf that does NEITHER is a compile
  * error (see localMembers_() below) -- so extra state can never be silently dropped from serialize/compare/load.
  *
+ * A problem object is copied, never assigned: assignment is deleted (the base class refuses it anyway).
+ * A new object is made with the copy constructor, a polymorphic copy with clone(), and the state of
+ * another object of the same class is taken over with load().
+ *
  * evaluate() reads the sizes of the genome from the genome (the number of values parameterValues<T>()
  * returns, countParameters<T>(), the architecture view), never from a constant of its own: the structure
  * belongs to the genome. parameterValues<T, N>() checks N on every call and throws when it differs.
@@ -140,8 +144,8 @@ public:
     GGenomeT() = default;
     GGenomeT(GGenomeT const &) = default;
     GGenomeT(GGenomeT &&) = default;
-    GGenomeT &operator=(GGenomeT const &) = default;
-    GGenomeT &operator=(GGenomeT &&) = default;
+    GGenomeT &operator=(GGenomeT const &) = delete;
+    GGenomeT &operator=(GGenomeT &&) = delete;
 
     /**
      * @brief The destructor. Every concrete derived_type instantiates it, and through it the

@@ -51,7 +51,8 @@
 //! [ind-module-manifest]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::Individuals::GFunctionIndividual>>();
+    return Gem::Geneva::individualManifest<
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::Individuals::GFunctionIndividual>>();
 }
 //! [ind-module-manifest]
 // clang-format on

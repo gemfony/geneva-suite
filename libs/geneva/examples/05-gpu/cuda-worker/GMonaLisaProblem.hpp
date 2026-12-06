@@ -767,8 +767,8 @@ void renderTiles(
 
 //! [monalisa-score#2]
 /**
- * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h canvas and returns the
- * rational-saturation deviation from @p target_rgb (W*H*3), summed as described above.
+ * @brief Renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h canvas and returns
+ * the rational-saturation deviation from @p target_rgb (W*H*3), summed as described above.
  */
 template <typename T>
 T score(const T *params, int dim, int w, int h, const T *target_rgb, RenderScratch<T> &scratch) {

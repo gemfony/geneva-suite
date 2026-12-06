@@ -622,7 +622,7 @@ Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
 Gem::Geneva::Genome::GGenome: protected pure-virtual std::vector<double> evaluate() =0
 Gem::Geneva::Genome::GGenome: protected setNumberOfResults (from Gem::Courtier::GTypedProcessableT)
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
-Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ALL)
+Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ADAPTED)
 Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
 Gem::Geneva::Genome::GGenome: public fitness (from Gem::Geneva::Interface::GRateableI)
 Gem::Geneva::Genome::GGenome: public numberOfResults (from Gem::Courtier::GTypedProcessableT)
@@ -670,8 +670,8 @@ Gem::Geneva::Genome::GGenomeT: protected load_ (from Gem::Common::GReflectiveInt
 Gem::Geneva::Genome::GGenomeT: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GGenomeT: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::Genome::GGenomeT: protected ~GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
-Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =delete
+Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =delete
 Gem::Geneva::Genome::GGenomeT: public GGenomeT() =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT(GGenomeT&&) =default

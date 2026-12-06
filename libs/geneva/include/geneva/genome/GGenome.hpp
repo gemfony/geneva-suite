@@ -1030,9 +1030,9 @@ public:
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
     /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
-    void setSharedPolicy(std::shared_ptr<GProblemPolicy> policy);
-    /** @brief @return The shared problem policy referenced by this candidate */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> sharedPolicy() const {
+    void setPolicy(std::shared_ptr<GProblemPolicy> policy);
+    /** @brief @return The one problem policy every candidate of the problem shares */
+    [[nodiscard]] std::shared_ptr<GProblemPolicy> policy() const {
         return policy_;
     }
 
@@ -1534,8 +1534,12 @@ public:
     /***************************************************************************/
     // Randomization.
 
-    /** @brief Draws new values for the parameters an activity mode selects, inside their init range. */
-    bool randomInit(ActivityMode am = ActivityMode::ALL);
+    /**
+     * @brief Draws new values for the parameters an activity mode selects, inside their init range;
+     * by default the adapted ones, so that parameters fixed with fixed() keep their value (ALL draws
+     * them as well).
+     */
+    bool randomInit(ActivityMode am = ActivityMode::ADAPTED);
 
 protected:
     /***************************************************************************/
@@ -1556,15 +1560,6 @@ protected:
      */
     void setValidityLevel(double validity_level) {
         validity_level_ = validity_level;
-    }
-
-    /** @brief @return A reference to the shared problem policy (for the genome's feasibility check) */
-    GProblemPolicy &policy() {
-        return *policy_;
-    }
-    /** @brief @return A const reference to the shared problem policy */
-    [[nodiscard]] const GProblemPolicy &policy() const {
-        return *policy_;
     }
 
     /***************************************************************************/

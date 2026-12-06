@@ -1458,7 +1458,7 @@ TEST_CASE(
         auto ind = std::make_unique<GGemSphere>(5);
         ind->setParameterValues<double>(vals);
         ind->addConstraint(GConstraintCombiner());
-        REQUIRE(ind->sharedPolicy()->hasConstraint());
+        REQUIRE(ind->policy()->hasConstraint());
         return ind;
     };
 
@@ -1470,9 +1470,7 @@ TEST_CASE(
         GGemSphere restored(5);
         GBinaryIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored)); // an unregistered tag would throw here
-        CHECK(
-            restored.sharedPolicy()->hasConstraint()
-        ); // the polymorphic constraint was reconstructed
+        CHECK(restored.policy()->hasConstraint()); // the polymorphic constraint was reconstructed
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
     }
@@ -1485,7 +1483,7 @@ TEST_CASE(
         GGemSphere restored(5);
         GJsonIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & makeNvp("ind", restored));
-        CHECK(restored.sharedPolicy()->hasConstraint());
+        CHECK(restored.policy()->hasConstraint());
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
     }
@@ -1524,6 +1522,27 @@ TEST_CASE("GGenome: randomInit stays within bounds and changes values", "[flat]"
         CHECK(x >= -10.);
         CHECK(x < 10.);
     }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenome: randomInit leaves fixed parameters alone unless it is told to draw all",
+    "[flat]"
+) {
+    GGenomeBuilder b;
+    b.addDouble(Genome::Bounds{5., 7.}).fixed().init(6.);
+    b.addInt32s(1, Genome::Bounds{0, 1000000}).fixed().init(500000);
+    b.addDouble(Genome::Bounds{-10., 10.});
+    GSphere ind;
+    ind.setGenome(b.build());
+
+    CHECK(ind.randomInit()); // the adapted double is drawn
+    CHECK(ind.parameterValues<double>().at(0) == 6.);
+    CHECK(ind.parameterValues<std::int32_t>().at(0) == 500000);
+
+    CHECK(ind.randomInit(ActivityMode::ALL));
+    CHECK(ind.parameterValues<double>().at(0) != 6.);
+    CHECK(ind.parameterValues<std::int32_t>().at(0) != 500000);
 }
 
 /******************************************************************************/
@@ -3192,7 +3211,7 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
     );
     const Gem::Courtier::Consumers::MPIConsumerConfig defaults;
     CHECK(config.serialization_mode == defaults.serialization_mode);
-    CHECK(config.n_handler_threads == defaults.n_handler_threads);
+    CHECK(config.n_threads == defaults.n_threads);
     CHECK(config.client_prefetch_depth == defaults.client_prefetch_depth);
     CHECK(config.client_parallel_evaluations == defaults.client_parallel_evaluations);
     CHECK(config.client_first_contact_limit == defaults.client_first_contact_limit);

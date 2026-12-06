@@ -64,16 +64,17 @@ using namespace Gem::Geneva;
 namespace First {
 
 //! [quickstart-tour-class#1]
-/** A candidate: x and y in [-5, 5), judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
+/** A candidate: x in [-4, 6) and y in [-7, 3), judged by f(x, y) = (x - 1)^2 + (y + 2)^2 */
 class GFirstProblem final : public Genome::GGenomeT<GFirstProblem> {
 public:
     static constexpr bool genome_only = true; // the genome is all the state there is
     static constexpr std::string_view class_name = "GFirstProblem";
 
-    /** @brief Declares the parameters: two doubles in [-5, 5), both starting at 4 */
+    /** @brief Declares the parameters: x in [-4, 6) and y in [-7, 3), both starting at 2 */
     GFirstProblem() {
         Genome::GGenomeBuilder builder;
-        builder.addDoubles(2, Genome::Bounds{.lower = -5., .upper = 5.}).init(4.);
+        builder.addDouble(Genome::Bounds{.lower = -4., .upper = 6.}).init(2.);
+        builder.addDouble(Genome::Bounds{.lower = -7., .upper = 3.}).init(2.);
         this->setGenome(builder.build());
     }
 
@@ -106,7 +107,7 @@ int solve(GOptimizer &go) {
 
     // Record every evaluated candidate over x and y, above a heat map of f.
     auto const plotter = std::make_shared<GProgressPlotMonitor>();
-    plotter->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
+    plotter->setProfileSpec("d(0, -4, 6), d(1, -7, 3)");
     plotter->setVariableNames({"x", "y"});
     plotter->setLandscapeResolution(40);
     go.registerMonitor(plotter);
