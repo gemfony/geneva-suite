@@ -38,11 +38,13 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
 // Geneva headers go here
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GMemberReflectionT.hpp"     // makeMember: the layout's member list
 #include "common/concurrency/GContentId.hpp" // LayoutId, GContentHasher128
 #include "common/concurrency/GLoadOnceCellT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -358,6 +360,9 @@ struct ChannelLayout {
     [[nodiscard]] std::size_t size() const {
         return lower.size();
     }
+
+    /** @brief Exact structural equality: every per-value array and the group vector. */
+    bool operator==(const ChannelLayout &) const = default;
 };
 
 /******************************************************************************/
@@ -442,65 +447,34 @@ public:
     std::vector<std::string>
         labels; ///< the interned, distinct group-label strings (label_id indexes this)
 
-    /***************************************************************************/
-    // Special members. The layout caches its content id lazily in a GLoadOnceCellT (which owns a mutex
-    // and is thus neither copyable nor movable), so the value-member copy/move are spelled out. A newly
-    // CONSTRUCTED copy starts with a fresh, cold cell and recomputes the (identical) id on first use; an
-    // ASSIGNED-TO layout may already have answered layoutId() for its previous structure, so both
-    // assignment operators explicitly invalidate the cache (see invalidateId()).
+private:
+    // The non-intrusive serializer reads the member list
+    template <class archive_type>
+    friend void gem_archive_serialize(archive_type &ar, GGenomeLayout &l);
 
-    /** @brief The default constructor (empty layout). */
-    GGenomeLayout() = default;
-    /** @brief Copy constructor: copies the structural members; the id cache is left cold. */
-    GGenomeLayout(const GGenomeLayout &cp)
-      : d(cp.d)
-      , f(cp.f)
-      , i(cp.i)
-      , b(cp.b)
-      , labels(cp.labels) {
-    }
-    /** @brief Move constructor: moves the structural members; the id cache is left cold. */
-    GGenomeLayout(GGenomeLayout &&cp) noexcept
-      : d(std::move(cp.d))
-      , f(std::move(cp.f))
-      , i(std::move(cp.i))
-      , b(std::move(cp.b))
-      , labels(std::move(cp.labels)) {
-    }
     /**
-     * @brief Copy assignment: copies the structural members and drops the cached id, which described
-     * the structure this layout used to have.
-     * @param cp The layout to copy from. @return A reference to this layout.
+     * @brief The one list of the layout's structural members, each with its name in an archive: the
+     * serializer, sameStructure() and the content id are derived from it, so none can miss a member.
+     * @tparam self_type The (const or non-const) deduced type of *this
+     * @param self *this
+     * @return A tuple of named member references
      */
-    GGenomeLayout &operator=(const GGenomeLayout &cp) {
-        if(this != &cp) {
-            d = cp.d;
-            f = cp.f;
-            i = cp.i;
-            b = cp.b;
-            labels = cp.labels;
-            id_cell_.reset();
-        }
-        return *this;
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("d", self.d),
+            makeMember("f", self.f),
+            makeMember("i", self.i),
+            makeMember("b", self.b),
+            makeMember("labels", self.labels)
+        );
     }
-    /**
-     * @brief Move assignment: moves the structural members and drops the cached id, which described
-     * the structure this layout used to have.
-     * @param cp The layout to move from. @return A reference to this layout.
-     */
-    GGenomeLayout &operator=(GGenomeLayout &&cp) noexcept {
-        if(this != &cp) {
-            d = std::move(cp.d);
-            f = std::move(cp.f);
-            i = std::move(cp.i);
-            b = std::move(cp.b);
-            labels = std::move(cp.labels);
-            id_cell_.reset();
-        }
-        return *this;
-    }
-    /** @brief The destructor. */
-    ~GGenomeLayout() = default;
+
+public:
+    /***************************************************************************/
+    // The special members are the compiler's: every structural member is copied or moved, and the
+    // cached content id is not (IdCache, below) -- a new or assigned-to layout recomputes it on first use.
 
     /***************************************************************************/
     /**
@@ -514,7 +488,7 @@ public:
      * @return A const reference to the cached content id.
      */
     const LayoutId &layoutId() const {
-        return id_cell_.getOrCompute([this] { return computeLayoutId(); });
+        return id_cache_.cell.getOrCompute([this] { return computeLayoutId(); });
     }
 
     /**
@@ -522,7 +496,7 @@ public:
      *
      * The structural members (`d`, `f`, `i`, `b`, `labels`) are public and therefore mutable from outside;
      * a caller that changes them after layoutId() has already been read must say so with this call, or the
-     * layout keeps reporting the id of the structure it used to have. The two assignment operators and the
+     * layout keeps reporting the id of the structure it used to have. Copy and move assignment and the
      * non-intrusive deserializer do it for their own wholesale replacements. This matters beyond tidiness:
      * the transport's send-once machinery keys a cached layout blob on this id, so a stale id references
      * the wrong layout on the wire.
@@ -531,22 +505,28 @@ public:
      *       race a concurrent layoutId() reader.
      */
     void invalidateId() {
-        id_cell_.reset();
+        id_cache_.cell.reset();
     }
 
     /**
      * @brief Exact structural equality -- the collision-safe compare backing the content id.
      *
-     * Compares every per-value array, group vector and the interned label table. Two layouts compare
-     * equal iff they are byte-for-byte structurally identical; this is what makes a hash collision on
-     * layoutId() safe to detect (and reject) at the point it could cause an incorrect dedup.
+     * Compares every structural member (members_()): the per-value arrays and groups of each channel
+     * and the interned label table. Two layouts compare equal iff they are structurally identical.
      *
      * @param o The other layout to compare against.
      * @return true iff the two layouts have identical structure.
      */
     bool sameStructure(const GGenomeLayout &o) const {
-        return sameChannel(d, o.d) && sameChannel(f, o.f) && sameChannel(i, o.i) &&
-               sameChannel(b, o.b) && labels == o.labels;
+        return std::apply(
+            [&o](auto const &...mine) {
+                return std::apply(
+                    [&](auto const &...theirs) { return ((mine.ref == theirs.ref) && ...); },
+                    o.members_()
+                );
+            },
+            members_()
+        );
     }
 
     /**
@@ -632,37 +612,31 @@ private:
     }
 
     /***************************************************************************/
-    // Content-id hashing with common's GContentHasher128. Correctness against the rare collision is
-    // provided by sameStructure().
+    // Content-id hashing with common's GContentHasher128, one overload per kind of member. Every
+    // sequence is length-prefixed, so its boundaries are unambiguous.
 
     /** @brief The hasher of the content id */
     using content_hasher = Gem::Common::Concurrency::GContentHasher128;
 
     /**
-     * @brief Folds one channel's full structural content into the hasher (length-prefixed throughout,
-     * so array boundaries are unambiguous). @tparam T The channel's value type. @param h The hasher.
-     * @param c The channel to absorb.
+     * @brief Folds one channel's structural content into the hasher. A value of the bool channel is a
+     * proxy of std::vector<bool>; it is read into a plain bool before it is absorbed.
+     * @tparam T The channel's value type. @param h The hasher. @param c The channel to absorb.
      */
     template <typename T>
-    static void hashChannel(content_hasher &h, const ChannelLayout<T> &c) {
-        const auto fp = [&](const std::vector<T> &v) {
+    static void hashMember(content_hasher &h, const ChannelLayout<T> &c) {
+        const auto values = [&](const auto &v) {
             h.value<std::uint64_t>(v.size());
-            for(const T &x : v) {
-                h.value<T>(x);
+            for(auto const &x : v) {
+                h.value<typename std::remove_cvref_t<decltype(v)>::value_type>(x);
             }
         };
-        fp(c.lower);
-        fp(c.upper);
-        fp(c.init_lower);
-        fp(c.init_upper);
-        h.value<std::uint64_t>(c.fold.size());
-        for(std::uint8_t const fl : c.fold) {
-            h.value<std::uint8_t>(fl);
-        }
-        h.value<std::uint64_t>(c.active.size());
-        for(std::uint8_t const a : c.active) {
-            h.value<std::uint8_t>(a);
-        }
+        values(c.lower);
+        values(c.upper);
+        values(c.init_lower);
+        values(c.init_upper);
+        values(c.fold);
+        values(c.active);
         h.value<std::uint64_t>(c.groups.size());
         for(const GroupStructure<T> &g : c.groups) {
             h.value<std::uint32_t>(g.start);
@@ -672,75 +646,60 @@ private:
         }
     }
 
-    /**
-     * @brief Hashes the bool channel. vector<bool> is a bit-packed proxy container, so its values must
-     * be absorbed by value (a plain bool), not by object representation. @param h The hasher.
-     * @param c The bool channel to absorb.
-     */
-    static void hashChannel(content_hasher &h, const ChannelLayout<bool> &c) {
-        const auto bv = [&](const std::vector<bool> &v) {
-            h.value<std::uint64_t>(v.size());
-            for(bool const x : v) {
-                h.value<std::uint8_t>(x ? std::uint8_t{1} : std::uint8_t{0});
-            }
-        };
-        bv(c.lower);
-        bv(c.upper);
-        bv(c.init_lower);
-        bv(c.init_upper);
-        h.value<std::uint64_t>(c.fold.size());
-        for(std::uint8_t const fl : c.fold) {
-            h.value<std::uint8_t>(fl);
-        }
-        h.value<std::uint64_t>(c.active.size());
-        for(std::uint8_t const a : c.active) {
-            h.value<std::uint8_t>(a);
-        }
-        h.value<std::uint64_t>(c.groups.size());
-        for(const GroupStructure<bool> &g : c.groups) {
-            h.value<std::uint32_t>(g.start);
-            h.value<std::uint32_t>(g.len);
-            h.value<std::int32_t>(g.label_id);
-            h.value<std::uint8_t>(g.active ? std::uint8_t{1} : std::uint8_t{0});
+    /** @brief Folds a table of strings into the hasher. @param h The hasher. @param s The strings. */
+    static void hashMember(content_hasher &h, const std::vector<std::string> &s) {
+        h.value<std::uint64_t>(s.size());
+        for(const std::string &x : s) {
+            h.string(x);
         }
     }
 
     /**
-     * @brief Computes the 128-bit content id over all four channels and the label table.
+     * @brief Computes the 128-bit content id over every structural member.
      * @return The freshly computed content id.
      */
     LayoutId computeLayoutId() const {
         content_hasher h;
-        hashChannel(h, d);
-        hashChannel(h, f);
-        hashChannel(h, i);
-        hashChannel(h, b);
-        h.value<std::uint64_t>(labels.size());
-        for(const std::string &s : labels) {
-            h.string(s);
-        }
+        std::apply([&h](auto const &...m) { (hashMember(h, m.ref), ...); }, members_());
         return h.id();
     }
 
-    /**
-     * @brief Exact structural equality of one channel (every per-value array + the group vector).
-     * @tparam T The channel's value type. @param a The first channel. @param bb The second channel.
-     * @return true iff the two channels are structurally identical.
-     */
-    template <typename T>
-    static bool sameChannel(const ChannelLayout<T> &a, const ChannelLayout<T> &bb) {
-        return a.lower == bb.lower && a.upper == bb.upper && a.init_lower == bb.init_lower &&
-               a.init_upper == bb.init_upper && a.fold == bb.fold && a.active == bb.active &&
-               a.groups == bb.groups;
-    }
-
     /***************************************************************************/
-    // The lazily-computed, cached content id. mutable because layoutId() is logically const on the
-    // immutable layout; the load-once cell makes the first concurrent computation thread-safe and every
-    // later read lock-free. A copy/move-CONSTRUCTED layout gets a fresh, cold cell and recomputes its id
-    // from the copied structure on first use; an assigned-to or deserialized-into layout has its cell
-    // invalidated explicitly (invalidateId()), because it may already have answered for its old structure.
-    mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> id_cell_;
+    /**
+     * The lazily computed content id. A copy or a move does not carry it (the cell owns a mutex and
+     * describes the structure of the object it sits in): a new layout starts with a cold cell, and an
+     * assigned-to one drops its old id, as it may already have answered layoutId() for the structure it
+     * held before. So the layout's own special members can stay the compiler's.
+     */
+    struct IdCache {
+        /** @brief A cold cell. */
+        IdCache() = default;
+        /** @brief A copy starts cold. */
+        IdCache(const IdCache &) noexcept {
+        }
+        /** @brief A move starts cold. */
+        IdCache(IdCache &&) noexcept {
+        }
+        /** @brief An assignment drops the cached id. @return *this */
+        IdCache &operator=(const IdCache &) noexcept {
+            cell.reset();
+            return *this;
+        }
+        /** @brief A move assignment drops the cached id. @return *this */
+        IdCache &operator=(IdCache &&) noexcept {
+            cell.reset();
+            return *this;
+        }
+        /** @brief The destructor. */
+        ~IdCache() = default;
+
+        /**
+         * The cell; mutable because layoutId() is logically const on the immutable layout. It makes
+         * the first concurrent computation thread-safe and every later read lock-free.
+         */
+        mutable Gem::Common::Concurrency::GLoadOnceCellT<LayoutId> cell;
+    };
+    IdCache id_cache_; ///< the cached content id
 };
 
 /******************************************************************************/

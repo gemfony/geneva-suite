@@ -305,7 +305,8 @@ void gem_archive_serialize(archive_type &ar, ChannelLayout<T> &c) {
 }
 
 /**
- * @brief Serializes a whole GGenomeLayout: its four value channels (d / f / i / b) plus the interned labels.
+ * @brief Serializes a whole GGenomeLayout: every member of its member list (the four value channels
+ * d / f / i / b and the interned labels).
  *
  * Loading replaces the structure wholesale, so the target's cached content id is dropped afterwards: a
  * layout that had already answered layoutId() would otherwise keep reporting the id of the structure it
@@ -318,12 +319,7 @@ void gem_archive_serialize(archive_type &ar, ChannelLayout<T> &c) {
 //! [weft-layout-nonintrusive]
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, GGenomeLayout &l) {
-    using Gem::Common::archiveNamed;
-    archiveNamed(ar, "d", l.d);
-    archiveNamed(ar, "f", l.f);
-    archiveNamed(ar, "i", l.i);
-    archiveNamed(ar, "b", l.b);
-    archiveNamed(ar, "labels", l.labels);
+    Gem::Common::serializeMembers(ar, l.members_());
 
     if constexpr(not archive_type::is_saving) {
         l.invalidateId();
