@@ -53,7 +53,13 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GAdaptionKernels.hpp"
 
+namespace Gem::Weft {
+struct GAccess; // reaches the private serialize() of the layout's structs
+} // namespace Gem::Weft
+
 namespace Gem::Geneva::Genome {
+
+class GGenomeLayout;
 
 /******************************************************************************/
 /**
@@ -275,6 +281,39 @@ struct GroupStructure {
 
     /** @brief Field-wise structural equality (part of GGenomeLayout::sameStructure()). */
     bool operator==(const GroupStructure &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the group's fields, with their names in an archive: the serializer and
+     * the layout's content id read it; equality is the compiler's, over the same fields.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("start", self.start),
+            makeMember("len", self.len),
+            makeMember("label_id", self.label_id),
+            makeMember("active", self.active),
+            makeMember("container_id", self.container_id)
+        );
+    }
+
+    /**
+     * @brief (De)serializes every field of the member list.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        Gem::Common::serializeMembers(ar, members_());
+    }
 };
 
 /******************************************************************************/
@@ -369,6 +408,162 @@ struct ChannelLayout {
 
     /** @brief Exact structural equality: every per-value array and the group vector. */
     bool operator==(const ChannelLayout &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the channel's members, with their names in an archive: the serializer
+     * and the layout's content id read it; equality is the compiler's, over the same members. The
+     * groups come first, since loading the per-value arrays in their compact form needs them.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(
+            makeMember("groups", self.groups),
+            makeMember("lower", self.lower),
+            makeMember("upper", self.upper),
+            makeMember("init_lower", self.init_lower),
+            makeMember("init_upper", self.init_upper),
+            makeMember("fold", self.fold),
+            makeMember("active", self.active)
+        );
+    }
+
+    /** @brief Whether a member of the list holds one value per parameter (every one but the groups) */
+    template <typename member_type>
+    static constexpr bool PER_VALUE =
+        not std::is_same_v<std::remove_cvref_t<member_type>, std::vector<GroupStructure<T>>>;
+
+    /**
+     * @brief Whether every per-value array is constant within each group (as the builder makes it), so
+     * that one value per group describes it.
+     * @return true if every group is uniform
+     */
+    [[nodiscard]] bool groupsUniform() const {
+        return std::apply(
+            [this](auto const &...m) { return (uniformIn(m.ref) and ...); },
+            members_()
+        );
+    }
+
+    /**
+     * @brief Whether one member of the list is constant within each group (the groups themselves are).
+     * @param v The member @return true if it is, or if it is the groups
+     */
+    template <typename member_type>
+    [[nodiscard]] bool uniformIn(const member_type &v) const {
+        if constexpr(PER_VALUE<member_type>) {
+            for(const GroupStructure<T> &g : groups) {
+                const std::size_t end = g.start + std::size_t{g.len};
+                if(v.size() < end) {
+                    return false; // an array too short is written as it is
+                }
+                for(std::size_t k = g.start + std::size_t{1}; k < end; ++k) {
+                    if(not(v[k] == v[g.start])) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @brief The number of values the groups describe, refusing groups that do not tile [0, n) one
+     * after the other (a channel loaded from outside).
+     * @return The number of values
+     */
+    [[nodiscard]] std::size_t tiledSize() const {
+        std::size_t end = 0;
+        for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+            Gem::Common::checkThat(
+                groups[gi].start == end and groups[gi].len > 0,
+                "The groups of a genome layout's channel do not tile its values: group ",
+                gi,
+                " starts at ",
+                groups[gi].start,
+                " with ",
+                groups[gi].len,
+                " value(s), where value ",
+                end,
+                " is due"
+            );
+            end += groups[gi].len;
+        }
+        return end;
+    }
+
+    /**
+     * @brief (De)serializes the channel from its member list. When every group is uniform (the normal
+     * case) a per-value array is written with one value per group, else in full; the flag `compact`
+     * says which. Loading refuses arrays whose sizes do not fit the groups.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        using Gem::Common::archiveNamed;
+        bool compact = false;
+        if constexpr(archive_type::is_saving) {
+            compact = groupsUniform();
+        }
+        archiveNamed(ar, "compact", compact);
+        const auto one = [&](auto &m) {
+            using value_vector = std::remove_cvref_t<decltype(m.ref)>;
+            if constexpr(not PER_VALUE<value_vector>) {
+                archiveNamed(ar, m.name, m.ref);
+            }
+            else if constexpr(archive_type::is_saving) {
+                if(not compact) {
+                    archiveNamed(ar, m.name, m.ref);
+                    return;
+                }
+                value_vector per_group;
+                for(const GroupStructure<T> &g : groups) {
+                    per_group.push_back(m.ref[g.start]);
+                }
+                archiveNamed(ar, m.name, per_group);
+            }
+            else {
+                const std::size_t n = tiledSize();
+                value_vector stored;
+                archiveNamed(ar, m.name, stored);
+                Gem::Common::checkThat(
+                    stored.size() == (compact ? groups.size() : n),
+                    "The array \"",
+                    m.name,
+                    "\" of a genome layout's channel holds ",
+                    stored.size(),
+                    " value(s) for ",
+                    groups.size(),
+                    " group(s) of ",
+                    n,
+                    " value(s)",
+                    compact ? " (one per group)" : ""
+                );
+                if(not compact) {
+                    m.ref = std::move(stored);
+                    return;
+                }
+                m.ref.assign(n, typename value_vector::value_type{});
+                for(std::size_t gi = 0; gi < groups.size(); ++gi) {
+                    for(std::size_t k = groups[gi].start;
+                        k < groups[gi].start + std::size_t{groups[gi].len};
+                        ++k) {
+                        m.ref[k] = stored[gi];
+                    }
+                }
+            }
+        };
+        auto members = members_();
+        std::apply([&](auto &...m) { (one(m), ...); }, members);
+    }
 };
 
 /******************************************************************************/
@@ -429,6 +624,33 @@ struct ContainerStructure {
 
     /** @brief Equal names and parents are equal containers. */
     bool operator==(const ContainerStructure &) const = default;
+
+private:
+    // The archive and the layout's content id read the member list
+    friend struct Gem::Weft::GAccess;
+    friend class GGenomeLayout;
+
+    /**
+     * @brief The one list of the container's fields, with their names in an archive: the serializer
+     * and the layout's content id read it; equality is the compiler's, over the same fields.
+     * @tparam self_type The (const or non-const) deduced type of *this @param self *this
+     * @return A tuple of named member references
+     */
+    template <typename self_type>
+    auto members_(this self_type &self) {
+        using Gem::Common::makeMember;
+        return std::make_tuple(makeMember("name", self.name), makeMember("parent", self.parent));
+    }
+
+    /**
+     * @brief (De)serializes every field of the member list.
+     * @tparam archive_type The GArchive codec type @param ar The archive
+     * @param version The (unused) serialization version number
+     */
+    template <typename archive_type>
+    void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
+        Gem::Common::serializeMembers(ar, members_());
+    }
 };
 
 /** @brief The separator of the names in a container's path ("encoder/layer1"). */
@@ -866,55 +1088,37 @@ private:
     }
 
     /***************************************************************************/
-    // Content-id hashing with common's GContentHasher128, one overload per kind of member. Every
-    // sequence is length-prefixed, so its boundaries are unambiguous.
+    // Content-id hashing with common's GContentHasher128, over the member lists. Every sequence is
+    // length-prefixed, so its boundaries are unambiguous.
 
     /** @brief The hasher of the content id */
     using content_hasher = Gem::Common::Concurrency::GContentHasher128;
 
     /**
-     * @brief Folds one channel's structural content into the hasher. A value of the bool channel is a
-     * proxy of std::vector<bool>; it is read into a plain bool before it is absorbed.
-     * @tparam T The channel's value type. @param h The hasher. @param c The channel to absorb.
+     * @brief Folds a value into the hasher, by its kind: a number, a string, a sequence (its length,
+     * then its elements; an element of std::vector<bool> is read into a plain bool), or a struct of
+     * the layout (its member list). So the hash reads the same member lists as the serializers.
+     * @tparam V The type of the value @param h The hasher @param v The value
      */
-    template <typename T>
-    static void hashMember(content_hasher &h, const ChannelLayout<T> &c) {
-        const auto values = [&](const auto &v) {
+    template <typename V>
+    static void hashValue(content_hasher &h, const V &v) {
+        if constexpr(std::is_arithmetic_v<V>) {
+            h.value<V>(v);
+        }
+        else if constexpr(std::is_same_v<V, std::string>) {
+            h.string(v);
+        }
+        else if constexpr(requires {
+                              typename V::value_type;
+                              v.size();
+                          }) {
             h.value<std::uint64_t>(v.size());
-            for(auto const &x : v) {
-                h.value<typename std::remove_cvref_t<decltype(v)>::value_type>(x);
+            for(typename V::value_type const &x : v) {
+                hashValue(h, x);
             }
-        };
-        values(c.lower);
-        values(c.upper);
-        values(c.init_lower);
-        values(c.init_upper);
-        values(c.fold);
-        values(c.active);
-        h.value<std::uint64_t>(c.groups.size());
-        for(const GroupStructure<T> &g : c.groups) {
-            h.value<std::uint32_t>(g.start);
-            h.value<std::uint32_t>(g.len);
-            h.value<std::int32_t>(g.label_id);
-            h.value<std::uint8_t>(g.active ? std::uint8_t{1} : std::uint8_t{0});
-            h.value<std::uint32_t>(g.container_id);
         }
-    }
-
-    /** @brief Folds the container tree into the hasher. @param h The hasher. @param t The tree */
-    static void hashMember(content_hasher &h, const std::vector<ContainerStructure> &t) {
-        h.value<std::uint64_t>(t.size());
-        for(const ContainerStructure &c : t) {
-            h.string(c.name);
-            h.value<std::uint32_t>(c.parent);
-        }
-    }
-
-    /** @brief Folds a table of strings into the hasher. @param h The hasher. @param s The strings. */
-    static void hashMember(content_hasher &h, const std::vector<std::string> &s) {
-        h.value<std::uint64_t>(s.size());
-        for(const std::string &x : s) {
-            h.string(x);
+        else {
+            std::apply([&h](auto const &...m) { (hashValue(h, m.ref), ...); }, v.members_());
         }
     }
 
@@ -924,7 +1128,7 @@ private:
      */
     LayoutId computeLayoutId() const {
         content_hasher h;
-        std::apply([&h](auto const &...m) { (hashMember(h, m.ref), ...); }, members_());
+        hashValue(h, *this);
         return h.id();
     }
 

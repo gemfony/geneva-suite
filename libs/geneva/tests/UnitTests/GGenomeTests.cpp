@@ -408,8 +408,8 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
     b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
     b.add<bool>(3).separateGroups();
     const LayoutId id = b.build().layout()->layoutId();
-    CHECK(id.hi == 0x16ae7745e53dd7daULL);
-    CHECK(id.lo == 0x2dab6ecd35e10db9ULL);
+    CHECK(id.hi == 0xaf806bf8470f94b4ULL);
+    CHECK(id.lo == 0xd1a147df616505bcULL);
 }
 
 /******************************************************************************/
@@ -437,7 +437,9 @@ TEST_CASE("GGenomeLayout: every structural difference changes the content id", "
     CHECK(differs([](GGenomeLayout &l) { l.d.init_upper[0] = 0.5; }));
     CHECK(differs([](GGenomeLayout &l) { l.d.fold[0] = 0; }));
     CHECK(differs([](GGenomeLayout &l) { l.d.active[0] = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].start = 1; }));
     CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].len = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups.push_back(l.d.groups[0]); }));
     CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].label_id = -1; }));
     CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].active = false; }));
     CHECK(differs([](GGenomeLayout &l) { l.f.upper[0] = 2.f; }));
@@ -445,6 +447,40 @@ TEST_CASE("GGenomeLayout: every structural difference changes the content id", "
     CHECK(differs([](GGenomeLayout &l) { l.b.groups[0].container_id = 0; }));
     CHECK(differs([](GGenomeLayout &l) { l.labels[0] = "y"; }));
     CHECK(differs([](GGenomeLayout &l) { l.containers[1].name = "d"; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers[1].parent = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers.push_back(ContainerStructure{}); }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.lower[0] = true; }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.groups[0].label_id = 0; }));
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "GGenomeLayout: a channel that does not fit its groups is refused at load",
+    "[flat][layoutid]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    GGenomeBuilder b;
+    b.add<double>(2, Genome::Bounds{-1., 1.});
+    b.add<double>(3, Genome::Bounds{-2., 2.});
+    const GGenomeLayout base = *b.buildLayout();
+
+    // A group whose values differ is written in full, and read back the same
+    GGenomeLayout varied = base;
+    varied.d.lower[1] = -0.5;
+    CHECK(layoutFromWireBlob(layoutToWireBlob(varied))->sameStructure(varied));
+
+    // Groups that leave a gap between them
+    GGenomeLayout gap = base;
+    gap.d.groups[1].start = 3;
+    CHECK_THROWS_WITH(layoutFromWireBlob(layoutToWireBlob(gap)), ContainsSubstring("do not tile"));
+
+    // An array of the full form one value short
+    GGenomeLayout short_array = varied;
+    short_array.d.upper.pop_back();
+    CHECK_THROWS_WITH(
+        layoutFromWireBlob(layoutToWireBlob(short_array)),
+        ContainsSubstring("The array \"upper\"")
+    );
 }
 
 /******************************************************************************/
