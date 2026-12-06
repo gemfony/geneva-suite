@@ -66,36 +66,13 @@
 #include "common/GLogger.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 
 using namespace Gem::Common;
+using Gem::Common::Testing::GScratchDirectory;
 
 namespace {
-
-/** @brief Runs the test in a working directory of its own, where GEM-EXCEPTION.log is written */
-class GScratchDirectory {
-public:
-    explicit GScratchDirectory(std::string const &tag)
-      : previous_(std::filesystem::current_path())
-      , path_(Gem::Common::Testing::processScratchPath("gem_error_report_" + tag)) {
-        std::filesystem::remove_all(path_);
-        std::filesystem::create_directories(path_);
-        std::filesystem::current_path(path_);
-    }
-    GScratchDirectory(GScratchDirectory const &) = delete;
-    GScratchDirectory(GScratchDirectory &&) = delete;
-    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
-    GScratchDirectory &operator=(GScratchDirectory &&) = delete;
-    ~GScratchDirectory() {
-        std::error_code ec;
-        std::filesystem::current_path(previous_, ec);
-        std::filesystem::remove_all(path_, ec);
-    }
-
-private:
-    std::filesystem::path previous_;
-    std::filesystem::path path_;
-};
 
 /** @brief Captures what GEM_LOGGER hands to its targets while the object lives */
 class GCapturedReport {
@@ -148,7 +125,7 @@ TEST_CASE(
     "An error thrown and caught by a caller produces no error output",
     "[common][error-report]"
 ) {
-    GScratchDirectory const directory("caught");
+    GScratchDirectory const directory("gem_error_report_caught");
     GCapturedReport const log;
 
     bool handled = false;
@@ -185,7 +162,7 @@ TEST_CASE(
     "An error that ends the program is written once to stderr and once to GEM-EXCEPTION.log",
     "[common][error-report]"
 ) {
-    GScratchDirectory const directory("fatal");
+    GScratchDirectory const directory("gem_error_report_fatal");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -226,7 +203,7 @@ TEST_CASE(
     "GEM_ERROR reports an error once to the log and once to GEM-EXCEPTION.log without a throw",
     "[common][error-report]"
 ) {
-    GScratchDirectory const directory("gerror");
+    GScratchDirectory const directory("gem_error_report_gerror");
     GCapturedReport const log;
 
     CHECK_NOTHROW(GEM_LOGGER << "a task ended" << '\n' << GEM_ERROR);
@@ -242,7 +219,7 @@ TEST_CASE(
     "A task of the thread pool that ends with an error is reported once where it ends",
     "[common][error-report]"
 ) {
-    GScratchDirectory const directory("pool");
+    GScratchDirectory const directory("gem_error_report_pool");
     GCapturedReport const log;
 
     Concurrency::GThreadPool pool(2);
@@ -265,7 +242,7 @@ TEST_CASE(
     "recordError() appends the place and the error to GEM-EXCEPTION.log",
     "[common][error-report][record-error]"
 ) {
-    GScratchDirectory const directory("record");
+    GScratchDirectory const directory("gem_error_report_record");
 
     recordError("the place of the handler", "the first cause");
     recordError("", "the second cause");
@@ -281,7 +258,7 @@ TEST_CASE(
     "recordError() writes to std::cerr if GEM-EXCEPTION.log cannot be opened",
     "[common][error-report][record-error]"
 ) {
-    GScratchDirectory const directory("record_fallback");
+    GScratchDirectory const directory("gem_error_report_record_fallback");
     // A directory of that name: the file cannot be opened for appending
     std::filesystem::create_directory(std::filesystem::path(EXCEPTION_LOG));
 
@@ -298,7 +275,7 @@ TEST_CASE(
     "GEM_TERMINATION writes the error to GEM-TERMINATION.log and to stderr and aborts",
     "[common][error-report][termination]"
 ) {
-    GScratchDirectory const directory("termination");
+    GScratchDirectory const directory("gem_error_report_termination");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -330,7 +307,7 @@ TEST_CASE(
     "GLogger::terminateApplication() prints the error and aborts",
     "[common][error-report][termination]"
 ) {
-    GScratchDirectory const directory("terminate_application");
+    GScratchDirectory const directory("gem_error_report_terminate_application");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -397,7 +374,7 @@ TEST_CASE(
     "GEM_LOGEXIT logs the message with its severity and exits cleanly with the return code",
     "[common][error-report][exit]"
 ) {
-    GScratchDirectory const directory("logexit");
+    GScratchDirectory const directory("gem_error_report_logexit");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);
@@ -429,7 +406,7 @@ TEST_CASE(
     "GLogger::exitApplication() prints the message and exits with the return code",
     "[common][error-report][exit]"
 ) {
-    GScratchDirectory const directory("exit_application");
+    GScratchDirectory const directory("gem_error_report_exit_application");
 
     const pid_t child = ::fork();
     REQUIRE(child >= 0);

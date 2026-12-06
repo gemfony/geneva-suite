@@ -48,12 +48,14 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
+using Gem::Common::Testing::GScratchDirectory;
 using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 
@@ -232,31 +234,6 @@ TEST_CASE(
 
 namespace {
 
-/** @brief Runs a test in a working directory of its own, where GEM-EXCEPTION.log is written */
-class GScratchDirectory {
-public:
-    explicit GScratchDirectory(std::string const &tag)
-      : previous_(std::filesystem::current_path())
-      , path_(Gem::Common::Testing::processScratchPath("gem_courtier_error_report_" + tag)) {
-        std::filesystem::remove_all(path_);
-        std::filesystem::create_directories(path_);
-        std::filesystem::current_path(path_);
-    }
-    GScratchDirectory(GScratchDirectory const &) = delete;
-    GScratchDirectory(GScratchDirectory &&) = delete;
-    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
-    GScratchDirectory &operator=(GScratchDirectory &&) = delete;
-    ~GScratchDirectory() {
-        std::error_code ec;
-        std::filesystem::current_path(previous_, ec);
-        std::filesystem::remove_all(path_, ec);
-    }
-
-private:
-    std::filesystem::path previous_;
-    std::filesystem::path path_;
-};
-
 /** @brief How often the injected failure of GFaultyContainer is in GEM-EXCEPTION.log */
 std::size_t recordedFailures() {
     std::ifstream in("GEM-EXCEPTION.log");
@@ -280,7 +257,7 @@ TEST_CASE(
     using Gem::Courtier::GFrameKind;
     using Gem::Courtier::ProcessingStatus;
 
-    const GScratchDirectory directory("worker");
+    const GScratchDirectory directory("gem_courtier_error_report_worker");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
@@ -304,7 +281,7 @@ TEST_CASE(
     using Gem::Courtier::GStdThreadConsumerT;
     using Gem::Courtier::GSubmissionPolicy;
 
-    const GScratchDirectory directory("consumer");
+    const GScratchDirectory directory("gem_courtier_error_report_consumer");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
