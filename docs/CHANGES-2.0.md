@@ -125,6 +125,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   bool values once in the constructor with `GGenomeBuilder` (`add<double>(n, Genome::Bounds{lo, hi})`,
   `add<std::int32_t>`, `add<bool>`, …; section 7 has the calls) and install it with `setGenome()`.
   Read values by position via `parameterValues<T>()` / `fpParameterValues()`.
+- **A genome with structure puts its parameters into named containers** (new; a flat genome needs
+  none of it, and no existing call changes). `GGenomeBuilder::addContainer("hidden")` returns a
+  `GContainerHandle`, which adds parameters with the same `add<T>` calls and containers of its own.
+  `evaluate()` reads a container and those it holds by its path
+  (`parameterValues<double>(Genome::ContainerPath{"output/bias"})`), the adaption file addresses
+  it under `containers`, and a configuration in code with `GAdaptionConfig::forContainer()`. The tree
+  is part of the layout's content id, equality and archives, so the wire sends a layout again exactly
+  when its tree changes. Checkpoints written before this change do not load.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
   compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class

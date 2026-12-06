@@ -414,6 +414,41 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
 
 /******************************************************************************/
 /**
+ * The send-once wire trusts the content id: a peer that holds a layout of the same id is sent the id
+ * alone, and nothing compares the two layouts. So every structural difference must change the id.
+ */
+TEST_CASE("GGenomeLayout: every structural difference changes the content id", "[flat][layoutid]") {
+    GGenomeBuilder b;
+    b.add<double>(2, Genome::Bounds{-1., 1.}).label("x");
+    b.add<float>(Genome::Bounds{-1.f, 1.f});
+    b.add<std::int32_t>(Genome::Bounds{0, 3});
+    b.addContainer("c").add<bool>(2);
+    const GGenomeLayout base = *b.buildLayout();
+
+    const auto differs = [&base](const std::function<void(GGenomeLayout &)> &change) {
+        GGenomeLayout other = base;
+        change(other);
+        other.invalidateId();
+        return not(other.layoutId() == base.layoutId()) and not other.sameStructure(base);
+    };
+    CHECK(differs([](GGenomeLayout &l) { l.d.lower[0] = -2.; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.upper[1] = 2.; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.init_lower[0] = -0.5; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.init_upper[0] = 0.5; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.fold[0] = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.active[0] = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].len = 1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].label_id = -1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.d.groups[0].active = false; }));
+    CHECK(differs([](GGenomeLayout &l) { l.f.upper[0] = 2.f; }));
+    CHECK(differs([](GGenomeLayout &l) { l.i.lower[0] = -1; }));
+    CHECK(differs([](GGenomeLayout &l) { l.b.groups[0].container_id = 0; }));
+    CHECK(differs([](GGenomeLayout &l) { l.labels[0] = "y"; }));
+    CHECK(differs([](GGenomeLayout &l) { l.containers[1].name = "d"; }));
+}
+
+/******************************************************************************/
+/**
  * A layout that has already answered layoutId() and is then REPLACED wholesale -- by assignment or
  * by a deserialize-into -- reports the id of its new structure: the id cache is reset by the
  * assignment operators and by the non-intrusive gem_archive_serialize load path, as by the

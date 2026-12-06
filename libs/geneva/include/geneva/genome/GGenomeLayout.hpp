@@ -273,7 +273,7 @@ struct GroupStructure {
     std::uint32_t container_id =
         0; ///< the index of the group's container in GGenomeLayout::containers (0: the root)
 
-    /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
+    /** @brief Field-wise structural equality (part of GGenomeLayout::sameStructure()). */
     bool operator==(const GroupStructure &) const = default;
 };
 
@@ -530,8 +530,11 @@ containerSubtreeIn(const std::vector<ContainerStructure> &tree, std::uint32_t id
  * (the layout send-once wire transport). Being a hash of the CONTENT -- not a process-local pointer or counter --
  * it is stable across processes and safe for evolving structure: a layout whose structure changes
  * (e.g. a NEAT-style architecture amendment) hashes to a different id, so it is treated as a new layout
- * automatically, with no "layout changed" signalling. Hash collisions are guarded against by an exact
- * structural compare (GGenomeLayout::sameStructure) wherever a collision could cause incorrect dedup.
+ * automatically, with no "layout changed" signalling. The id is trusted: a peer that already holds a
+ * layout of the same id is sent the id alone, and no side compares the two layouts (the receiver has
+ * only the id), so a collision of the 128-bit hash would go unnoticed; every structural member enters
+ * the hash, so that only such a collision could make two different layouts share an id.
+ * GGenomeLayout::sameStructure() is the exact comparison for a caller that holds both layouts.
  */
 using LayoutId = Gem::Common::Concurrency::GContentId128;
 
@@ -632,7 +635,8 @@ public:
     }
 
     /**
-     * @brief Exact structural equality -- the collision-safe compare backing the content id.
+     * @brief Exact structural equality, for a caller that holds both layouts (where only one is at
+     * hand, the content id stands in for it).
      *
      * Compares every structural member (members_()): the per-value arrays and groups of each channel
      * the interned label table and the container tree. Two layouts compare equal iff they are structurally identical.

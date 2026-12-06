@@ -102,6 +102,31 @@ a range for a bool. A count of 0 and a range with `lower > upper` are refused wh
 - `.label(name)` — a name for the parameters, by which the adaption configuration addresses them
   (section 3) and `parameterValues<T>("name")` reads their values, in genome order.
 
+### When the problem has structure: containers
+
+A flat genome needs nothing more: every parameter above lies in the root of the genome. A problem with
+structure -- the layers of a neural network, say -- may put its parameters into named containers,
+which may hold containers in turn:
+
+<!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-containers] -->
+```cpp
+Genome::GGenomeBuilder b;
+auto hidden = b.addContainer("hidden");                       // a container in the root
+hidden.add<double>(8, Genome::Bounds{-2., 2.}).label("weights");
+hidden.add<double>(4, Genome::Bounds{-2., 2.}).label("biases");
+auto output = b.addContainer("output");
+output.add<double>(4, Genome::Bounds{-2., 2.}).label("weights");
+output.addContainer("bias").add<double>(Genome::Bounds{-2., 2.}); // path "output/bias"
+this->setGenome(b.build());
+```
+
+`evaluate()` reads a container by its path:
+`this->parameterValues<double>(Genome::ContainerPath{"hidden"})` gives the values of "hidden" and of
+every container in it, in genome order. The adaption file addresses it under `containers` (section 3). A container's name is not empty and contains no `/`, which
+separates the names of a path; two containers in one container have different names, and a container
+without parameters is refused by `build()`. A label may span containers. The algorithms do not see the
+containers: they adapt the parameters as those of every other genome.
+
 ### Bounded vs unbounded, and the normalized coordinate model
 
 Geneva stores a floating-point parameter in a **normalized internal coordinate** (confined to the
@@ -153,18 +178,22 @@ the start of its run (`OA::GAdaptionRules`):
 }
 ```
 
-`defaults` holds an entry per value type (`double`, `float`, `int32`, `bool`), `labels` one per label
-of the genome; a group takes the defaults of its type, overridden by the entry of its label. An entry
+`defaults` holds an entry per value type (`double`, `float`, `int32`, `bool`), `containers` one per
+container path (section 2; the entry applies to the container and to those it holds), `labels` one per
+label of the genome; a group takes the defaults of its type, overridden by the entries of its
+containers from the outermost to its own, and those by the entry of its label. An entry
 names its adaptor (`gauss` or `bigauss` for floating-point groups, `gauss` or `flip` for int32 groups,
 `flip` for bool groups; without one `gauss`, or `flip` for bool groups) and its numbers under the
 field names of the adaptor's settings aggregate (below). What the file leaves out is the library
-default; an unknown key is refused with the nearest one, a label the genome does not have when the
-run starts. The files Geneva ships for its individuals lie in `libs/geneva/adaption/` (installed into
+default; an unknown key is refused with the nearest one, a label or a container the genome does not
+have when the run starts. The files Geneva ships for its individuals lie in `libs/geneva/adaption/`
+(installed into
 `adaption/` below the data prefix).
 
 In code, the same numbers go into the settings aggregates -- `GaussSettings`, `BiGaussSettings`,
 `Int32GaussSettings`, `FlipSettings`, each field with the library default as its initializer -- on a
-`GAdaptionConfig` built from the genome's structure, by group index or label. The snippet configures
+`GAdaptionConfig` built from the genome's structure, by group index, label or container
+(`forContainer("hidden")`). The snippet configures
 the problem of section 2's builder tour (`GBuilderTour`), which has int32 and bool groups besides the doubles:
 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-adaption] -->
