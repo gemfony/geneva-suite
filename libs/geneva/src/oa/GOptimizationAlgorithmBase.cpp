@@ -105,12 +105,6 @@ void GOptimizationAlgorithmSettings::check() const {
         min_duration
     );
     checkThat(
-        late_return_cap_factor >= 0.,
-        "The late-return capacity factor ",
-        late_return_cap_factor,
-        " is negative"
-    );
-    checkThat(
         not checkpoint_base_name.empty(),
         "Invalid checkpoint/base_name: \"",
         checkpoint_base_name,
@@ -1296,7 +1290,7 @@ Gem::Courtier::SubmissionStatus GOptimizationAlgorithmBase::workOnViaConsumer_(
  * The algorithm is transport-agnostic: it neither builds nor selects a consumer. It asks for the process
  * consumer, which the launcher established; an algorithm run without one (a standalone algorithm, a
  * test) gets the default consumer from Geneva's module (Gem::Courtier::ensureProcessConsumer()). Then it
- * applies the only consumer setting that is genuinely the algorithm's, its late-return budget.
+ * tells it the population for which it keeps late returns.
  *
  * @return The shared consumer this algorithm submits through
  */
@@ -1305,19 +1299,12 @@ GOptimizationAlgorithmBase::consumerForSubmission_() {
     auto consumer =
         Gem::Courtier::ensureProcessConsumer<Genome::GGenome>(Gem::Geneva::consumerModules());
     // Enable the late-return buffer -- but ONLY for algorithms that actually reap late returns
-    // (reapsLateReturns()); a non-reaping algorithm (gradient descent, parameter scan, ...) passes cap 0
-    // so nothing is retained on its behalf. For a reaper the cap scales with the live population
-    // (cap_factor x size) so it is independent of how a generation is chunked into submission batches;
-    // cap_factor 0 also disables buffering. TTL and cap_factor are configurable (see
-    // the settings late_return_ttl and late_return_cap_factor). Idempotent: re-setting the knobs each
-    // submission is harmless.
-    const std::size_t cap =
-        this->reapsLateReturns()
-            ? static_cast<std::size_t>(
-                  this->settings().late_return_cap_factor * static_cast<double>(this->size())
-              )
-            : 0;
-    consumer->enableLateReturns(cap, this->settings().late_return_ttl);
+    // (reapsLateReturns()); a non-reaping algorithm (gradient descent, parameter scan, ...) passes 0
+    // so nothing is retained on its behalf. For a reaper the consumer scales the buffer with the live
+    // population, so it is independent of how a generation is chunked into submission batches; how
+    // far is the consumer's setting (late_return_capacity_factor, late_return_max_age).
+    // Idempotent: sizing it again each submission is harmless.
+    consumer->enableLateReturns(this->reapsLateReturns() ? this->size() : 0);
     return consumer;
 }
 

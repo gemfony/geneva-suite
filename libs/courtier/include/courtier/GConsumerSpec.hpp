@@ -55,14 +55,14 @@ namespace Gem::Courtier {
  * launcher's default (GLauncherT: the configuration file's key "consumer", and so --consumer) and
  * the consumer ensureProcessConsumer() builds for a standalone submitter that was never given one.
  */
-inline constexpr std::string_view DEFAULT_CONSUMER_MNEMONIC = "stc";
+inline constexpr std::string_view DEFAULT_CONSUMER_MNEMONIC = "threads";
 
 /******************************************************************************/
 /**
  * @brief What a consumer is to be built from: its mnemonic and the configuration of its family.
  *
  * @c config holds the configuration struct of the family the mnemonic names (for example a
- * GWebsocketConsumerConfig for "beast"), or nothing, which stands for that family's defaults. A
+ * GWebsocketConsumerConfig for "websocket"), or nothing, which stands for that family's defaults. A
  * program that knows its consumer when it is compiled does not write a spec: it passes the struct
  * to buildConsumer() or buildConsumerClient() (the overloads for a ConsumerConfig), which cannot
  * pair a struct with the wrong mnemonic. The spec is what a caller keeps when the mnemonic is known
@@ -70,7 +70,7 @@ inline constexpr std::string_view DEFAULT_CONSUMER_MNEMONIC = "stc";
  * std::any_cast. The header names no item type and no consumer.
  */
 struct ConsumerSpec {
-    std::string mnemonic; ///< The consumer, as chosen with --consumer ("stc", "beast", ...)
+    std::string mnemonic; ///< The consumer, as chosen with --consumer ("threads", "websocket", ...)
     std::any config;      ///< The family's configuration struct; empty: the family's defaults
 };
 

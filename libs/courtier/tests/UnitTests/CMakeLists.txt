@@ -130,7 +130,7 @@ gem_courtier_test(GCourtierLauncherTests S SPEC "~[refresh]" GCourtierLauncherTe
 	launcher/GLauncherTestSupport.hpp)
 gem_courtier_test_entry(GCourtierLauncherRefreshTests GCourtierLauncherTests S "[refresh]")
 SET_TARGET_PROPERTIES(GCourtierLauncherTests PROPERTIES ENABLE_EXPORTS ON)
-FOREACH(_module stc needy foreign)
+FOREACH(_module threads needy foreign)
 	STRING(SUBSTRING ${_module} 0 1 _first)
 	STRING(TOUPPER ${_first} _first)
 	STRING(SUBSTRING ${_module} 1 -1 _rest)
@@ -145,7 +145,7 @@ ENDFOREACH()
 # The foreign module lies under another name, so that it is no consumer module of the tests
 SET_TARGET_PROPERTIES(gem_launcher_test_foreign PROPERTIES OUTPUT_NAME gem_launcher_foreign)
 TARGET_COMPILE_DEFINITIONS(GCourtierLauncherTests PRIVATE
-	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_test_stc>"
+	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_test_threads>"
 	GEM_LAUNCHER_TEST_FOREIGN_MODULE="$<TARGET_FILE:gem_launcher_test_foreign>")
 # The GPU consumer on the launcher: its need of a marshaller for the item type (no device is used)
 IF(GEM_GPU_CONSUMER_ENABLED)

@@ -29,22 +29,18 @@
 
 /**
  * @file
- * Geneva's consumer module "beast": courtier's shipped provider, built for Geneva's item type GGenome
- * and installed next to libgemfony-geneva, which the launcher loads it from when the consumer is
- * chosen (Gem::Geneva::consumerModules()).
+ * The consumer module "threads" of grid_minimum: the shipped provider, built for GGridSlice.
  */
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT
 
+#include "GGridSlice.hpp"
 #include "courtier/GConsumerModule.hpp"
-#include "courtier/consumers/GWebsocketConsumerProviderT.hpp"
-#include "geneva/genome/GGenome.hpp"
+#include "courtier/consumers/GStdThreadConsumerProviderT.hpp"
 
-// The entry point's name is fixed by the module scheme (common/GModuleManifest.hpp).
-// NOLINTNEXTLINE(readability-identifier-naming)
-extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
-// NOLINTNEXTLINE(readability-identifier-naming)
+//! [courtier-consumer-module]
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     return Gem::Courtier::consumerManifest<
-        Gem::Courtier::GWebsocketConsumerProviderT<Gem::Geneva::Genome::GGenome>>();
+        Gem::Courtier::GStdThreadConsumerProviderT<GGridSlice>>();
 }
+//! [courtier-consumer-module]

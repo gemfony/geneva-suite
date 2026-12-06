@@ -29,7 +29,7 @@
 
 /**
  * @file
- * Geneva's consumer module "stc": courtier's shipped provider, built for Geneva's item type GGenome
+ * Geneva's consumer module "threads": courtier's shipped provider, built for Geneva's item type GGenome
  * and installed next to libgemfony-geneva, which the launcher loads it from when the consumer is
  * chosen (Gem::Geneva::consumerModules()). It is the default consumer, used when
  * no other is named.

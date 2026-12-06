@@ -812,8 +812,6 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public chec
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -846,8 +844,6 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public c
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -887,8 +883,6 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public chec
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -927,8 +921,6 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1019,8 +1011,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_form
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1172,7 +1162,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::SerializationMode checkpoint_format = Gem::Common::SerializationMode::JSON
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool checkpoint_overwrite = true
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool emit_termination_reason = true
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable double late_return_cap_factor = 2.0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::filesystem::path checkpoint_directory = "./checkpoints/"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::int32_t checkpoint_interval = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::optional<double> quality_threshold
@@ -1184,7 +1173,6 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_stall_iterations = 20
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t min_iterations = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t report_interval = 1
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t late_return_ttl = 2
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint64_t max_evaluations = 0
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: protected void check() const
@@ -1195,8 +1183,6 @@ Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_format
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParChildSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1231,8 +1217,6 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_f
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1268,8 +1252,6 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public ch
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1305,8 +1287,6 @@ Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpo
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public growth_rate (from Gem::Geneva::OptimizationAlgorithms::GParChildSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1345,8 +1325,6 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1377,8 +1355,6 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_cap_factor (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public late_return_ttl (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)

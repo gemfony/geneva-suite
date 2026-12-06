@@ -70,7 +70,7 @@ namespace Gem::Geneva {
  *  - @c parallelWorkPerItem() -- intra-item device parallelism (default: 1, inherited).
  *
  * The GPU consumer is device-only: it never evaluates on the host. A CPU run uses the individual's own
- * @c evaluate() through a CPU consumer (e.g. --consumer stc), not this marshaller.
+ * @c evaluate() through a CPU consumer (e.g. --consumer threads), not this marshaller.
  *
  * The generic plumbing provided here implements the processing rule of the interface (stated on
  * @c GGPUEvaluableIT: begin in flatten(), complete in scatter(), a failing item fails alone):

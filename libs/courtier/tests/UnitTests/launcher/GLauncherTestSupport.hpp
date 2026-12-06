@@ -56,6 +56,8 @@ namespace Gem::Courtier::Tests {
 struct GNeedyConsumerConfig {
     /// The mnemonic of the family
     static constexpr std::string_view MNEMONIC = "needy";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GNeedyConsumer.json";
     /// A number, set with --needy_threads
     unsigned int n_threads = 1;
     /// A text, set with --needy_label

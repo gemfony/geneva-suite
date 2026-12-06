@@ -135,13 +135,6 @@ struct GOptimizationAlgorithmSettings {
     std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
     std::optional<std::filesystem::path> termination_file;
-    /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
-    std::uint64_t late_return_ttl = 2;
-    /**
-     * The capacity of a networked consumer's late-return buffer, as a multiple of the population
-     * size (0: no late-return buffering)
-     */
-    double late_return_cap_factor = 2.0;
     /// The number of iterations after which a report is issued (0: none)
     std::uint32_t report_interval = 1;
     /**
@@ -228,18 +221,6 @@ struct GOptimizationAlgorithmSettings {
                 "null: no such file. The name of a file which, when modified after the\n"
                 "start of an optimization run, ends the run after the current iteration\n"
                 "(\"touch\" the file to end the run)"
-            ),
-            setting(
-                "late_return_ttl",
-                &S::late_return_ttl,
-                "Time-to-live (in dispatch rounds) of a networked consumer's late-return\n"
-                "buffer entry. A late return not reaped within this many rounds is evicted."
-            ),
-            setting(
-                "late_return_cap_factor",
-                &S::late_return_cap_factor,
-                "Capacity of a networked consumer's late-return buffer, as a multiple of\n"
-                "the population size. 0 disables late-return buffering entirely."
             ),
             setting(
                 "report_interval",

@@ -95,7 +95,7 @@ namespace Gem::Courtier {
  * the environment ends the job (MPI_Abort, exit code EXIT_FAILURE) where it would finalize MPI
  * (GMPIEnvironment). With an interval of 0 a client that hangs is not noticed. There is no time
  * limit by default: a client that hangs inside an evaluation while its process answers is not
- * noticed unless the user sets reclaim_lease_ms (GNetworkedTimeoutConfig).
+ * noticed unless the user sets reclaim_lease (GNetworkedConsumerConfig).
  *
  * Size: MPI carries a message of at most INT_MAX bytes (about 2 GiB). A work item whose message
  * would be longer fails where the submitter hands it out, and a result that would be longer comes
@@ -105,7 +105,7 @@ namespace Gem::Courtier {
  * poll keeps the same signs of life: a client whose submitter falls silent ends its run, and its
  * environment ends the job. A client whose submitter ends without having started its consumer and
  * without telling it waits until the job is ended (by the batch system or the user);
- * --mpi_first_contact_limit bounds the wait for the greeting. Every way in which the submitter's side
+ * --first_contact_limit bounds the wait for the greeting. Every way in which the submitter's side
  * of a client ends tells that client (a close of the run's end, or of an error), so a client is not
  * left waiting by a submitter that ends in any regular or failing way.
  *
@@ -124,8 +124,9 @@ public:
      * @param environment The process's MPI environment; the consumer keeps it for as long as it
      *        exists and notes in it that it was built. Must not be null.
      * @param config Reads n_handler_threads (the session threads; 0: one per hardware thread),
-     *        ping_interval (the keep-alive interval in seconds; 0: off) and serialization_mode. The
-     *        client members are ignored.
+     *        ping_interval (the keep-alive interval in seconds; 0: off), serialization_mode and the
+     *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
+     *        members are ignored.
      * @throws GException if @p environment is null or the role of this process is not
      *         SUBMITTER
      */
@@ -145,6 +146,7 @@ public:
             config.n_handler_threads,
             config.serialization_mode
         ) {
+        this->applyNetworkedConfig(config);
         // Built completely: the destructor runs and tells the clients
         environment->noteConsumer();
     }

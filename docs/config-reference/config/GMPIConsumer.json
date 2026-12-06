@@ -1,0 +1,81 @@
+{
+    "header": {
+        "comment": [
+            "This configuration file was automatically created by GParserBuilder"
+        ]
+    },
+    "n_threads": {
+        "comment": [
+            "The number of threads the submitter's sessions run on (0: as many as the hardware threads assigned to the process); one more thread polls for every client"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "prefetch_depth": {
+        "comment": [
+            "n: how many work items a client holds at once -- the one(s) being evaluated and the next one, fetched while the current one is evaluated (1: none is fetched ahead; how many it evaluates at once: --parallel_evaluations). 2 by default for MPI. Waiting requests are served oldest first, whether their client evaluates or not: when fewer items become available than requests wait (between iterations, say), one sent while evaluating may get an item before a newer one of an idle client"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "serialization_mode": {
+        "comment": [
+            "The serialization of the items"
+        ],
+        "names": [
+            "BINARY",
+            "JSON"
+        ],
+        "default": "BINARY",
+        "value": "BINARY"
+    },
+    "parallel_evaluations": {
+        "comment": [
+            "m: how many of the items a client holds (--prefetch_depth) it evaluates at the same time; from 1 to the prefetch depth"
+        ],
+        "default": 1,
+        "value": 1
+    },
+    "ping_interval": {
+        "comment": [
+            "0: off. Keep-alive of the submitter: every rank is sent a sign of life this often; a rank not heard from for more than twice that time is lost, and the job is ended when the run is over. The clients take it from the submitter"
+        ],
+        "default": "00:00:15",
+        "value": "00:00:15"
+    },
+    "first_contact_limit": {
+        "comment": [
+            "0: for as long as it runs. How long a client waits for the submitter's greeting before it gives up"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "reclaim_lease": {
+        "comment": [
+            "0: never (the default). An item in flight longer than this is handed out to another client (hh:mm:ss, mm:ss or seconds, to the millisecond: 0.3). The one bound on a client that hangs while its process answers"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "give_up_window": {
+        "comment": [
+            "0: never (the default). A batch without any result for longer than this (hh:mm:ss, mm:ss or seconds, to the millisecond), counted from its start or its last result, is given up and its open items go to the submission policy"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "late_return_max_age": {
+        "comment": [
+            "In dispatch rounds: how long a result that came back after its batch was done is kept for the algorithm before it is dropped"
+        ],
+        "default": 2,
+        "value": 2
+    },
+    "late_return_capacity_factor": {
+        "comment": [
+            "0: no late return is kept. How many late returns are kept at most, as a multiple of the population of the algorithm that takes them"
+        ],
+        "default": 2E0,
+        "value": 2E0
+    }
+}

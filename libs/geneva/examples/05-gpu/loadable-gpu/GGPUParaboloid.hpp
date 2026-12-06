@@ -60,7 +60,7 @@
  * loadable-individual's loadable paraboloid; nothing about it is GPU- or module-specific. Its @c
  * evaluate() (the CPU reference) is @f$ f(x)=\sum_i x_i^2 @f$, minimised at the origin -- the SAME
  * math the companion device kernel (kernels/paraboloid.cu) runs, so a CPU run (@c --consumer @c
- * stc) and a GPU run (@c --consumer @c gpu) agree. The GPU path never calls @c evaluate(): the
+ * threads) and a GPU run (@c --consumer @c gpu) agree. The GPU path never calls @c evaluate(): the
  * marshaller flattens the batch and the device kernel evaluates it.
  *
  * It follows the config-driven flat-individual pattern GIndividualFactoryT<Derived> drives (a @c Config of

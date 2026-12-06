@@ -45,12 +45,12 @@ Optimization options:
   -a [ --optimization_algorithms ] arg  The algorithms -- these algorithms have been registered:
                                           ea:  Evolutionary Algorithm
 
-Consumer options (available consumers: net, stc):
+Consumer options (available consumers: net, threads):
   --client                              Run as a client
   --record_dir arg (=./records)         The directory
 
 Further consumer options:
-  --n_worker_threads arg (=0)           The number of threads
+  --n_threads arg (=0)           The number of threads
 """
 
 NET_RUN = """Usage: geneva-optimize [options]
@@ -60,7 +60,7 @@ Optimization options:
   -a [ --optimization_algorithms ] arg  The algorithms -- these algorithms have been registered:
                                           ea:  Evolutionary Algorithm
 
-Consumer options (available consumers: net, stc):
+Consumer options (available consumers: net, threads):
   --client                              Run as a client
   --record_dir arg (=./records)         The directory
   --net_ip arg (=localhost)             [net] The name or ip of the server
@@ -81,7 +81,7 @@ class ConsumerOptions(unittest.TestCase):
 
         def fake_run(cmd, cwd, env=None):
             if "--help" in cmd:
-                return "Consumer options (available consumers: net, stc):\n"
+                return "Consumer options (available consumers: net, threads):\n"
             return NET_RUN if cmd[1:3] == ["-c", "net"] else DEFAULT_RUN
         ApiSurface.run = fake_run
 
@@ -90,16 +90,45 @@ class ConsumerOptions(unittest.TestCase):
 
     def test_visible_and_further_options_of_each_consumer_are_listed(self) -> None:
         _, opts, built = ApiSurface.consumer_lists("geneva-optimize", pathlib.Path("."))
-        self.assertEqual(built, ["net", "stc"])
+        self.assertEqual(built, ["net", "threads"])
         self.assertIn("Consumer options [net]: --net_ip value", opts)
         self.assertIn("Consumer options [net]: --net_port value", opts)
         self.assertIn("Consumer options [net]: --net_ping_interval value", opts)
-        self.assertIn("Consumer options [stc]: --n_worker_threads value", opts)
+        self.assertIn("Consumer options [threads]: --n_threads value", opts)
 
     def test_common_options_are_listed_once_under_the_common_title(self) -> None:
         _, opts, _ = ApiSurface.consumer_lists("geneva-optimize", pathlib.Path("."))
         self.assertEqual(opts.count("Consumer options: --client switch"), 1)
         self.assertNotIn("Consumer options [net]: --record_dir value", opts)
+
+
+class UnbuiltConsumers(unittest.TestCase):
+    """The tracked lines of a consumer this build does not have are kept while the tree has the
+    consumer and dropped once it is gone; guards against the lists keeping the options and the
+    library of a renamed or removed consumer for ever."""
+
+    TRACKED = ["Consumer options [gone]: --gone_port value",
+               "Consumer options [mpi]: --prefetch_depth value",
+               "GenevaTargets.cmake: Geneva::courtier-gone shared",
+               "GenevaTargets.cmake: Geneva::courtier-mpi shared"]
+
+    def test_a_stale_section_is_dropped_and_an_unbuilt_one_kept(self) -> None:
+        generated = ["Consumer options [threads]: --n_threads value"]
+        kept = ApiSurface.keep_unbuilt(generated, self.TRACKED, ["threads"], {"threads", "mpi"})
+        self.assertEqual(kept, generated + ["Consumer options [mpi]: --prefetch_depth value",
+                                            "GenevaTargets.cmake: Geneva::courtier-mpi shared"])
+
+    def test_the_consumers_of_the_tree_are_those_whose_module_source_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            cmake = pathlib.Path(root) / "libs" / "geneva" / "src" / "CMakeLists.txt"
+            cmake.parent.mkdir(parents=True)
+            cmake.write_text("SET ( _GENEVA_CONSUMERS threads )\n"
+                             "SET ( _GENEVA_CONSUMER_SOURCE_threads GThreadsConsumerModule.cpp )\n"
+                             "IF ( GEM_MPI_CONSUMER_ENABLED )\n"
+                             "\tSET ( _GENEVA_CONSUMER_SOURCE_mpi GMPIConsumerModule.cpp )\n"
+                             "ENDIF ()\n"
+                             "ADD_LIBRARY ( m MODULE ${_GENEVA_CONSUMER_SOURCE_${_consumer}} )\n")
+            self.assertEqual(ApiSurface.consumers_in_tree(pathlib.Path(root)), {"threads", "mpi"})
 
 
 class VariableDefaults(unittest.TestCase):

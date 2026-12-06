@@ -21,8 +21,8 @@ only a few short delays; the line is extrapolated to the longer ones.
 The measurement itself is a second run with the consumer of your choice, for
 example a server and its clients:
 
-  ./GParallelisationOverhead -c beast
-  ./GParallelisationOverhead -c beast --client      (once per worker)
+  ./GParallelisationOverhead -c websocket
+  ./GParallelisationOverhead -c websocket --client      (once per worker)
 
 It reads the stored reference, runs the delays of config/GDelayIndividual.json
 and writes the plot. With --wait_for_clients N (an option of courtier's
@@ -32,7 +32,7 @@ measurement starts when all clients run, not when the server starts; it prints
 how long it waited, and ends with an error if fewer than N have come within
 --client_wait_limit (hh:mm:ss, mm:ss or seconds; 600 s by default). A consumer that cannot tell how
 many clients it has is not waited for; the log says so. A consumer without
-clients (stc, the default) refuses the option. The reference and the measurement must use the same
+clients (threads, the default) refuses the option. The reference and the measurement must use the same
 config/GEvolutionaryAlgorithm.json. The two halves run in separate processes:
 an algorithm submits through the one consumer of its process, so a reference
 in the same process would run on the same workers as the measurement.

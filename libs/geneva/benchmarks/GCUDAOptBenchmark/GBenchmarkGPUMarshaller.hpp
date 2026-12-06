@@ -57,7 +57,7 @@ namespace Gem::Geneva::Benchmarks {
  * overridden ONLY to sample it before delegating the actual flattening to the base.
  *
  * The GPU consumer is device-only; a CPU run uses the individual's own evaluate() through a CPU consumer
- * (e.g. --consumer stc), which shares the EXACT same function math the device kernel replicates
+ * (e.g. --consumer threads), which shares the EXACT same function math the device kernel replicates
  * (Gem::Geneva::Benchmarks::eval in GBenchmarkFunctions.hpp), so a CPU run and a GPU run agree and the GPU
  * can be cross-checked.
  */

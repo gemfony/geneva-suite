@@ -45,6 +45,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // CLIENT_FIRST_CONTACT_LIMIT
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 
 // No MPI header: a program can fill the configuration of the MPI consumer without seeing MPI (the
 // consumer itself is in courtier/consumers/GMPIConsumerT.hpp).
@@ -56,11 +57,13 @@ namespace Gem::Courtier::Consumers {
  * The configuration of the MPI consumer GMPIConsumerT and of its client GMPIConsumerWorkerNodeT
  * (mnemonic "mpi"). Server and client are built from the same struct; each member says which side
  * reads it. A plain aggregate, to be copied freely; it can be written with designated
- * initializers.
+ * initializers. Its keys and options are named as those of GWebsocketConsumerConfig.
  */
-struct MPIConsumerConfig {
+struct MPIConsumerConfig : GNetworkedConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "mpi";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GMPIConsumer.json";
 
     /// Both: the serialization of the messages between the submitter and its clients
     Gem::Common::SerializationMode serialization_mode{Gem::Common::SerializationMode::BINARY};
@@ -93,65 +96,62 @@ struct MPIConsumerConfig {
      * as it runs)
      */
     Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
-    // NOLINTEND(readability-identifier-naming)
 
     /**
-     * @brief The command-line options, in the order of the help text; their defaults are the
-     * members' unless an entry names its own (common/GSettings.hpp)
+     * @brief The keys of the file and the command-line options, in the order of the help text;
+     * their defaults are the members' (common/GSettings.hpp)
      * @return The description
      */
     static auto keys() {
         using Gem::Common::setting;
         using config_type = MPIConsumerConfig;
-        return std::make_tuple(
-            setting(
-                "mpi_n_handler_threads",
-                &config_type::n_handler_threads,
-                "[mpi] The number of threads the submitter's sessions run on (0 == as many as the "
-                "hardware threads assigned to the process); one more thread polls for every client"
+        return std::tuple_cat(
+            std::make_tuple(
+                setting(
+                    "n_threads",
+                    &config_type::n_handler_threads,
+                    "The number of threads the submitter's sessions run on (0: as many as the "
+                    "hardware threads assigned to the process); one more thread polls for every "
+                    "client"
+                ),
+                setting(
+                    "prefetch_depth",
+                    &config_type::client_prefetch_depth,
+                    "n: how many work items a client holds at once -- the one(s) being evaluated "
+                    "and the next one, fetched while the current one is evaluated (1: none is "
+                    "fetched ahead; how many it evaluates at once: --parallel_evaluations). 2 by "
+                    "default for MPI. Waiting requests are served oldest first, whether their "
+                    "client evaluates or not: when fewer items become available than requests "
+                    "wait (between iterations, say), one sent while evaluating may get an item "
+                    "before a newer one of an idle client"
+                ),
+                setting(
+                    "serialization_mode",
+                    &config_type::serialization_mode,
+                    "The serialization of the items"
+                ),
+                setting(
+                    "parallel_evaluations",
+                    &config_type::client_parallel_evaluations,
+                    "m: how many of the items a client holds (--prefetch_depth) it evaluates at "
+                    "the "
+                    "same time; from 1 to the prefetch depth"
+                ),
+                setting(
+                    "ping_interval",
+                    &config_type::ping_interval,
+                    "0: off. Keep-alive of the submitter: every rank is sent a sign of life this "
+                    "often; a rank not heard from for more than twice that time is lost, and the "
+                    "job is ended when the run is over. The clients take it from the submitter"
+                ),
+                setting(
+                    "first_contact_limit",
+                    &config_type::client_first_contact_limit,
+                    "0: for as long as it runs. How long a client waits for the submitter's "
+                    "greeting before it gives up"
+                )
             ),
-            setting(
-                "mpi_prefetch_depth",
-                &config_type::client_prefetch_depth,
-                "[mpi] n: how many work items a client holds at once -- the one(s) being "
-                "evaluated and the next one, fetched while the current one is evaluated (1: "
-                "none is fetched ahead; how many it evaluates at once: "
-                "--mpi_parallel_evaluations). 2 by default, unlike --beast_prefetch_depth. "
-                "Waiting requests are served oldest first, whether their client evaluates or "
-                "not: when fewer items become available than requests wait (between "
-                "iterations, say), one sent while evaluating may get an item before a newer "
-                "one of an idle client"
-            ),
-            setting(
-                "mpi_serialization_mode",
-                &config_type::serialization_mode,
-                "[mpi] The serialization of the items"
-            )
-                .hidden(),
-            setting(
-                "mpi_parallel_evaluations",
-                &config_type::client_parallel_evaluations,
-                "[mpi] m: how many of the items a client holds (--mpi_prefetch_depth) it "
-                "evaluates at the same time; from 1 to the prefetch depth"
-            )
-                .hidden(),
-            setting(
-                "mpi_ping_interval",
-                &config_type::ping_interval,
-                "[mpi] Keep-alive of the submitter: every rank is sent a sign of life this "
-                "often (hh:mm:ss, mm:ss or seconds); a rank not heard from for more than twice "
-                "that time is "
-                "lost, and the job is ended when the run is over (0 == off). The clients take "
-                "it from the submitter"
-            )
-                .hidden(),
-            setting(
-                "mpi_first_contact_limit",
-                &config_type::client_first_contact_limit,
-                "[mpi] How long a client waits for the submitter's greeting before it gives up "
-                "(0 == for as long as it runs)"
-            )
-                .hidden()
+            GNetworkedConsumerConfig::keys()
         );
     }
 };

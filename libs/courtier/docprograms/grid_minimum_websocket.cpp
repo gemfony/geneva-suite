@@ -29,7 +29,7 @@
 
 /**
  * @file
- * The consumer module "beast" of grid_minimum: the shipped provider, built for GGridSlice.
+ * The consumer module "websocket" of grid_minimum: the shipped provider, built for GGridSlice.
  */
 
 #include <boost/config.hpp> // BOOST_SYMBOL_EXPORT

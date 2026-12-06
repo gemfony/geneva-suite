@@ -44,8 +44,8 @@
 //  - MPI between server and clients: mpirun -np <1 + clients x n> GSubClientOverhead -c mpi
 //                                        --group n
 //    (rank 0 is the server, then come the groups, each a lead and its sub-clients)
-//  - websockets:                     GSubClientOverhead -c beast            (the server)
-//    and per client                  mpirun -np n GSubClientOverhead -c beast --client --group n
+//  - websockets:                     GSubClientOverhead -c websocket            (the server)
+//    and per client                  mpirun -np n GSubClientOverhead -c websocket --client --group n
 //    (rank 0 of each small job is the client and lead, the others its sub-clients)
 // A group of one is started without --group (or with --group 1) and has no cascade: the client
 // evaluates alone, as GParallelisationOverhead's does; with websockets it is started without

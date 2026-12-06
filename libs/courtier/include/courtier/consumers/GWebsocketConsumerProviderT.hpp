@@ -47,7 +47,7 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * @brief The provider of the websocket consumer ("beast"): a server and its clients, which
+ * @brief The provider of the websocket consumer ("websocket"): a server and its clients, which
  * connect to it. Its options are the description of GWebsocketConsumerConfig.
  * @tparam processable_type The item type
  */

@@ -74,7 +74,7 @@ SET ( ${EXECUTABLENAME}_SRCS
 ADD_EXECUTABLE(${EXECUTABLENAME}
 	${${EXECUTABLENAME}_SRCS}
 )
-# Linked with exported symbols: the default consumer comes from Geneva's module "stc", and the tests
+# Linked with exported symbols: the default consumer comes from Geneva's module "threads", and the tests
 # count the consumers it builds through a static of the consumer's class, which the module shares
 # with the program only then.
 SET_TARGET_PROPERTIES(${EXECUTABLENAME} PROPERTIES ENABLE_EXPORTS ON)
@@ -265,7 +265,7 @@ INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/gen
 # subprocess and its output decides (an expression decides, so the exit status is not looked at).
 #
 ADD_EXECUTABLE(GFailedEvaluationExerciser GFailedEvaluationExerciser.cpp)
-# The default consumer comes from Geneva's module "stc" (see above)
+# The default consumer comes from Geneva's module "threads" (see above)
 SET_TARGET_PROPERTIES(GFailedEvaluationExerciser PROPERTIES ENABLE_EXPORTS ON)
 TARGET_LINK_LIBRARIES(GFailedEvaluationExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
 INSTALL(TARGETS GFailedEvaluationExerciser DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests)
@@ -337,7 +337,7 @@ GEM_TEST_SIZE(GDuplicateClassNameRefused S)
 # (GUserMistakeExerciser <mistake> [options]) and passes when the output names the cause and the fix.
 #
 ADD_EXECUTABLE(GUserMistakeExerciser GUserMistakeExerciser.cpp)
-# The default consumer comes from Geneva's module "stc" (see above)
+# The default consumer comes from Geneva's module "threads" (see above)
 SET_TARGET_PROPERTIES(GUserMistakeExerciser PROPERTIES ENABLE_EXPORTS ON)
 TARGET_LINK_LIBRARIES(GUserMistakeExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
 
@@ -396,7 +396,7 @@ GEM_USER_MISTAKE(BadOptionValue none
 GEM_USER_MISTAKE(RemovedLimitOption none
 	"unrecognised option '--eaMaxIterations'" --eaMaxIterations 2)
 SET(_malformed_dir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/MalformedConfigFile)
-FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"stc\" ")
+FILE(WRITE ${_malformed_dir}/config/GOptimizer.json "{ \"consumer\": { \"value\": \"threads\" ")
 SET_PROPERTY(GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${_malformed_dir}/config/GOptimizer.json)
 GEM_USER_MISTAKE(MalformedConfigFile none
 	"./config/GOptimizer.json could not be read or applied;incomplete JSON;remove it to have it written anew")

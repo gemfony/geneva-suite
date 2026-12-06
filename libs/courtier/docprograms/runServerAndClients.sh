@@ -33,7 +33,7 @@
 #
 #   runServerAndClients.sh <program> <consumer> <clients> <broker-dir|-> [options...]
 #
-# consumer    beast: the server listens on a port drawn from 30000-32767; mqtt: server and
+# consumer    websocket: the server listens on a port drawn from 30000-32767; mqtt: server and
 #             clients meet on the broker whose port <broker-dir>/port names (the tests' broker,
 #             tests/mqttTestBroker.sh), under a topic prefix of this run's own
 # options     go to the server and to every client
@@ -60,7 +60,7 @@ set -u
 program=$1; consumer=$2; clients=$3; broker_dir=$4; shift 4
 
 case $consumer in
-    beast) where=(--beast_ip 127.0.0.1 --beast_port $((30000 + RANDOM % 2768))) ;;
+    websocket) where=(--websocket_ip 127.0.0.1 --websocket_port $((30000 + RANDOM % 2768))) ;;
     mqtt)  where=(--mqtt_ip 127.0.0.1 --mqtt_port "$(cat "$broker_dir/port")"
                   --mqtt_topic "gridmin$$-$RANDOM") ;;
     *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;

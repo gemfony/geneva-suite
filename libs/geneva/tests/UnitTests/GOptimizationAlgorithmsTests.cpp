@@ -1084,7 +1084,7 @@ TEST_CASE(
 
     // Job 2: a higher limit, and no checkpoints of its own
     Gem::Common::Testing::GCommandLine command_line(
-        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
+        {"--consumer", "threads", "--checkpoint", final_checkpoint.string()}
     );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
@@ -1213,7 +1213,7 @@ TEST_CASE(
     // per iteration
     resume_monitor_calls = 0;
     Gem::Common::Testing::GCommandLine command_line(
-        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
+        {"--consumer", "threads", "--checkpoint", final_checkpoint.string()}
     );
     auto job2 = std::make_shared<OA::GEvolutionaryAlgorithm>();
     {
@@ -1312,7 +1312,7 @@ TEST_CASE(
 
     // Job 2 resumes from it and runs iterations 3 and 4 again; job 1's rows of 3 and 4 are dropped
     Gem::Common::Testing::GCommandLine command_line(
-        {"--consumer", "stc", "--checkpoint", older_checkpoint.string()}
+        {"--consumer", "threads", "--checkpoint", older_checkpoint.string()}
     );
     {
         Gem::Geneva::GOptimizationDescription geneva;
@@ -1376,7 +1376,7 @@ TEST_CASE("a monitor's stream holds every algorithm of a GOptimizer chain", "[oa
     const Fs::path previous_directory = recorder.directory();
     recorder.setDirectory(base / "records");
 
-    Gem::Common::Testing::GCommandLine command_line({"--consumer", "stc"});
+    Gem::Common::Testing::GCommandLine command_line({"--consumer", "threads"});
     {
         Gem::Geneva::GOptimizationDescription geneva;
         Gem::Courtier::GLauncherT<Genome::GGenome> launcher(
@@ -1481,7 +1481,7 @@ TEST_CASE(
     const auto run_job =
         [&](std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &chain,
             std::string const &cp_file) {
-            std::vector<std::string> args{"--consumer", "stc"};
+            std::vector<std::string> args{"--consumer", "threads"};
             if(not cp_file.empty()) {
                 args.insert(args.end(), {"--checkpoint", cp_file});
             }
@@ -2489,7 +2489,7 @@ TEST_CASE(
 
     // Job 2: GOptimizer with --checkpoint and an individual of its own
     Gem::Common::Testing::GCommandLine command_line(
-        {"--consumer", "stc", "--checkpoint", final_checkpoint.string()}
+        {"--consumer", "threads", "--checkpoint", final_checkpoint.string()}
     );
     {
         Gem::Geneva::GOptimizationDescription geneva;
@@ -2710,13 +2710,12 @@ TEST_CASE("Simulated annealing parameter validation and round-trip", "[flat][oa]
     sa->settings().alpha = 0.7;
     CHECK(sa->settings().alpha == 0.7);
 
-    // setSettings() refuses values that do not fit, and keeps the settings as they were
+    // checkSettings() refuses values that do not fit
     const auto refused = [&sa](auto change) {
-        auto s = sa->settings();
-        change(s);
-        CHECK_THROWS(sa->setSettings(s));
-        CHECK(sa->settings().t0 == 5.0);
-        CHECK(sa->settings().alpha == 0.7);
+        const auto kept = sa->settings();
+        change(sa->settings());
+        CHECK_THROWS(sa->checkSettings());
+        sa->settings() = kept;
     };
     // The start temperature must be strictly positive
     refused([](auto &s) { s.t0 = 0.0; });
@@ -3620,10 +3619,9 @@ TEST_CASE(
     }
     // The settings of a parameter scan refuse such a specification
     OA::GParameterScan scan;
-    auto settings = scan.settings();
-    settings.parameter_options = "d(0, -1., 1., 10, x)";
-    CHECK_THROWS_AS(scan.setSettings(settings), Gem::Common::GException);
-    CHECK(scan.settings().parameter_options == OA::GParameterScanSettings{}.parameter_options);
+    scan.settings().parameter_options = "d(0, -1., 1., 10, x)";
+    CHECK_THROWS_AS(scan.checkSettings(), Gem::Common::GException);
+    scan.settings() = OA::GParameterScanSettings{};
 
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
     CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::GException);
@@ -5240,21 +5238,17 @@ TEST_CASE(
     using Gem::Common::Expectation;
 
     // The copy constructor of GOptimizationAlgorithmBase copies THROUGH localMembers_(), so clones
-    // keep n_threads, late_return_ttl and late_return_cap_factor (a GOptimizer-configured algorithm
+    // keep n_adaption_threads and max_iterations (a GOptimizer-configured algorithm
     // cloned into a run keeps those knobs), and any future member joins the copy automatically. Pin
     // non-default values across a copy.
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
     pop->settings().n_adaption_threads = 7;
-    pop->settings().late_return_ttl = 1234;
-    pop->settings().late_return_cap_factor = 2.5;
     pop->settings().max_iterations = 999;
 
     auto const copy = std::make_shared<OA::GEvolutionaryAlgorithm>(*pop);
 
     // The formerly-dropped knobs travel with the copy ...
     CHECK(copy->settings().n_adaption_threads == 7);
-    CHECK(copy->settings().late_return_ttl == 1234);
-    CHECK(copy->settings().late_return_cap_factor == 2.5);
     CHECK(copy->settings().max_iterations == 999);
 
     // ... and the copy compares EQUAL on the full localMembers_-driven state.
@@ -7032,7 +7026,7 @@ TEST_CASE(
     // One job of GOptimizer: the chain (EA, then Nelder-Mead, or Nelder-Mead alone), a seed or the
     // checkpoint to resume
     const auto run_job = [&](bool with_ea, std::string const &cp_file, auto &&check) {
-        std::vector<std::string> args{"--consumer", "stc"};
+        std::vector<std::string> args{"--consumer", "threads"};
         if(not cp_file.empty()) {
             args.insert(args.end(), {"--checkpoint", cp_file});
         }

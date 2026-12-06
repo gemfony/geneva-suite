@@ -707,7 +707,9 @@ void GExternalEvaluatorIndividual::applyConfig(GExternalEvaluatorIndividual &ind
     ind.setCustomOptions(c.custom_options.value_or(std::string()));
     ind.setNExpectedResults(c.n_results_expected);
     ind.setRemoveExecTemporaries(c.remove_exec_temporaries);
-    ind.setEvaluationTimeLimit(c.evaluation_time_limit.value);
+    ind.setEvaluationTimeLimit(
+        std::chrono::ceil<std::chrono::seconds>(c.evaluation_time_limit.value)
+    );
     ind.setRunId(c.run_id);
     if(c.random_start) {
         ind.randomInit(ActivityMode::ADAPTED);

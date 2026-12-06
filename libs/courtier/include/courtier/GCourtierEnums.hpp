@@ -181,12 +181,12 @@ inline constexpr std::uint16_t CONSUMER_LISTENER_THREADS = 4;
 const Gem::Common::SerializationMode CONSUMER_SERIALIZATION_MODE =
     Gem::Common::SerializationMode::BINARY;
 /**
- * The keep-alive interval a server names in its HELLO by default (websocket, MPI and
- * MQTT; --beast_ping_interval, --mpi_ping_interval, --mqtt_ping_interval). Websocket: after this much
- * silence a ping is sent, and after twice as much without any inbound data the connection is
- * closed; the same limit bounds the websocket handshake and the close handshake. On a client the
- * value holds until its server has named its own in the HELLO (an MQTT client keeps it: its
- * keep-alive is fixed when it connects to the broker).
+ * The keep-alive interval a server names in its HELLO by default (websocket, MPI and MQTT; the
+ * option and key ping_interval of each). Websocket: after this much silence a ping is sent, and
+ * after twice as much without any inbound data the connection is closed; the same limit bounds
+ * the websocket handshake and the close handshake. On a client the value holds until its server
+ * has named its own in the HELLO (an MQTT client keeps it: its keep-alive is fixed when it
+ * connects to the broker).
  */
 inline constexpr std::chrono::seconds CONSUMER_PING_INTERVAL{15};
 /**
@@ -261,13 +261,6 @@ inline constexpr unsigned int GPU_CONSUMER_BLOCK_X = 256;
  * working directory, for the programs that do not name another one.
  */
 inline constexpr std::string_view GPU_CONSUMER_CONFIG_FILE = "./config/GGPUConsumer.json";
-
-/**
- * The configuration file of the networked consumer (its time limits), relative to the working
- * directory.
- */
-inline constexpr std::string_view NETWORKED_CONSUMER_CONFIG_FILE =
-    "./config/GNetworkedConsumer.json";
 
 /**
  * The configuration file of the launcher (consumer and role), relative to the working directory,

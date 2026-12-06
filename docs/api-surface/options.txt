@@ -1,33 +1,43 @@
-Consumer options [beast]: --beast_first_contact_limit value
-Consumer options [beast]: --beast_ip value
-Consumer options [beast]: --beast_listen_address value
-Consumer options [beast]: --beast_n_listener_threads value
-Consumer options [beast]: --beast_parallel_evaluations value
-Consumer options [beast]: --beast_ping_interval value
-Consumer options [beast]: --beast_port value
-Consumer options [beast]: --beast_prefetch_depth value
-Consumer options [beast]: --beast_reconnect_limit value
-Consumer options [beast]: --beast_serialization_mode value
-Consumer options [beast]: --beast_verbose_control_frames optional value
-Consumer options [mpi]: --mpi_first_contact_limit value
-Consumer options [mpi]: --mpi_n_handler_threads value
-Consumer options [mpi]: --mpi_parallel_evaluations value
-Consumer options [mpi]: --mpi_ping_interval value
-Consumer options [mpi]: --mpi_prefetch_depth value
-Consumer options [mpi]: --mpi_serialization_mode value
-Consumer options [mqtt]: --mqtt_first_contact_limit value
+Consumer options [mpi]: --first_contact_limit value
+Consumer options [mpi]: --give_up_window value
+Consumer options [mpi]: --late_return_capacity_factor value
+Consumer options [mpi]: --late_return_max_age value
+Consumer options [mpi]: --parallel_evaluations value
+Consumer options [mpi]: --ping_interval value
+Consumer options [mpi]: --prefetch_depth value
+Consumer options [mpi]: --reclaim_lease value
+Consumer options [mpi]: --serialization_mode value
+Consumer options [mqtt]: --first_contact_limit value
+Consumer options [mqtt]: --give_up_window value
+Consumer options [mqtt]: --late_return_capacity_factor value
+Consumer options [mqtt]: --late_return_max_age value
 Consumer options [mqtt]: --mqtt_ip value
-Consumer options [mqtt]: --mqtt_parallel_evaluations value
-Consumer options [mqtt]: --mqtt_ping_interval value
 Consumer options [mqtt]: --mqtt_port value
-Consumer options [mqtt]: --mqtt_prefetch_depth value
-Consumer options [mqtt]: --mqtt_reconnect_limit value
-Consumer options [mqtt]: --mqtt_serialization_mode value
 Consumer options [mqtt]: --mqtt_topic value
-Consumer options [stc]: --n_worker_threads value
+Consumer options [mqtt]: --parallel_evaluations value
+Consumer options [mqtt]: --ping_interval value
+Consumer options [mqtt]: --prefetch_depth value
+Consumer options [mqtt]: --reclaim_lease value
+Consumer options [mqtt]: --reconnect_limit value
+Consumer options [mqtt]: --serialization_mode value
+Consumer options [websocket]: --first_contact_limit value
+Consumer options [websocket]: --give_up_window value
+Consumer options [websocket]: --late_return_capacity_factor value
+Consumer options [websocket]: --late_return_max_age value
+Consumer options [websocket]: --parallel_evaluations value
+Consumer options [websocket]: --ping_interval value
+Consumer options [websocket]: --prefetch_depth value
+Consumer options [websocket]: --reclaim_lease value
+Consumer options [websocket]: --reconnect_limit value
+Consumer options [websocket]: --serialization_mode value
+Consumer options [websocket]: --websocket_ip value
+Consumer options [websocket]: --websocket_listen_address value
+Consumer options [websocket]: --websocket_port value
+Consumer options [websocket]: --websocket_verbose_control_frames optional value
 Consumer options: --client switch
 Consumer options: --client_wait_limit value
 Consumer options: --max_client_duration value
+Consumer options: --n_threads value
 Consumer options: --record_dir value
 Consumer options: --wait_for_clients value
 General options: --ignore_unknown_keys switch

@@ -44,7 +44,7 @@
  * builds + selects the generic GGPUConsumerT like any other consumer. The device kernel
  * (kernels/function_eval.cu, runtime-compiled by NVRTC) runs the SAME benchmark-function math as
  * GFunctionIndividual::evaluate() (Gem::Geneva::Benchmarks::eval), so a GPU run and a CPU run
- * (--consumer stc) agree. Because the individual is GPU-blind, "--consumer stc" evaluates it on the CPU
+ * (--consumer threads) agree. Because the individual is GPU-blind, "--consumer threads" evaluates it on the CPU
  * with no code change.
  *
  * PARITY-CHECK MODE (config key "parity_check_n" in config/GFunctionGPUGeneral.json, default 0 == off):
@@ -249,7 +249,7 @@ int main(int argc, char **argv) {
     // Registering BEFORE runOptimization() starts the launcher makes the marshaller known when
     // the consumer is chosen: the launcher builds the generic GGPUConsumerT around this
     // marshaller. The GPU consumer is device-only -- a CPU run uses the
-    // individual's own evaluate() via a CPU consumer (the default "--consumer stc"), no code change.
+    // individual's own evaluate() via a CPU consumer (the default "--consumer threads"), no code change.
     registerGPUMarshaller<FunctionGPU::GFunctionGPUMarshaller>("cuda", consumer_config);
 
     // courtier's launcher (inside runOptimization()) reads the command line and GOptimizer.json.

@@ -63,7 +63,7 @@ namespace Gem::Courtier {
  * by the idle limit and what it held is put back at once; without it a client that vanishes
  * without a TCP reset is not noticed. There is no time limit by default: a client that hangs
  * inside an evaluation while its process answers is not noticed unless the user sets
- * reclaim_lease_ms (GNetworkedTimeoutConfig).
+ * reclaim_lease (GNetworkedConsumerConfig).
  *
  * @tparam processable_type The work-item type handed to clients and reconciled back into the batch
  */
@@ -82,7 +82,9 @@ public:
      *        sessions; 0 selects getNHardwareThreads()), serialization_mode (the wire format),
      *        ping_interval (seconds of silence after which a ping is sent; after twice that time
      *        without any inbound data the client is presumed gone; 0 switches this off) and
-     *        verbose_control_frames. The client members (ip, client_prefetch_depth, ...) are ignored.
+     *        verbose_control_frames, and the settings of every networked consumer (its base,
+     *        applyNetworkedConfig()). The client members (ip, client_prefetch_depth, ...) are
+     *        ignored.
      * @param stop_grace How long stopServer() waits for the connections to end
      */
     explicit GWebsocketConsumerT(
@@ -106,7 +108,8 @@ public:
             ),
             config.n_threads,
             config.serialization_mode
-        ) { /* nothing */
+        ) {
+        this->applyNetworkedConfig(config);
     }
 
     /** @brief Stops the server while this object is still complete. */

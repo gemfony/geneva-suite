@@ -352,14 +352,6 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /**
-     * @brief Checks settings (settings_type::check()) and takes them over
-     * @param settings The settings
-     */
-    void setSettings(const settings_type &settings) {
-        settings.check();
-        settings_ = settings;
-    }
 
     /**
      * @brief Retrieves the most recent convergence error estimate (valid only if one was requested).

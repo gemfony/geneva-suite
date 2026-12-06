@@ -47,7 +47,7 @@ Usage:
       group of three, every process ends by itself, and both clients used the prefetch depth and
       the evaluations at a time the run passes
   testSpeedupTools.py samejobid <GSubClientOverhead> <workdir> [<reference dir>]
-      as subclients with beast, but Open MPI gives both client jobs the same job id (their
+      as subclients with websocket, but Open MPI gives both client jobs the same job id (their
       launcher is placed on pids whose ids collide): the jobs must not share Open MPI's shared
       memory (runWithClients.sh gives each job a directory of its own for it); Open MPI only
   testSpeedupTools.py placement [<competitors>]
@@ -312,7 +312,7 @@ def check_run(program, workdir, consumer, reference_dir):
     # (1 for a networked consumer, 2 for mpi) and two evaluations at a time (default 1), which
     # each client names when it ends.
     depth = '3' if consumer == 'mpi' else '2'
-    options = [f'--{consumer}_prefetch_depth', depth, f'--{consumer}_parallel_evaluations', '2']
+    options = ['--prefetch_depth', depth, '--parallel_evaluations', '2']
     try:
         status, out = run_script(program, workdir, consumer, '(0,10)', '(0,10), (0,20), (0,30)',
                                  env, options)
@@ -365,7 +365,7 @@ def check_subclients(program, workdir, consumer, reference_dir, env=None):
     # The leads build their clients from the consumer options themselves: the options of
     # check_run() must reach both.
     depth = '3' if consumer == 'mpi' else '2'
-    options = [f'--{consumer}_prefetch_depth', depth, f'--{consumer}_parallel_evaluations', '2']
+    options = ['--prefetch_depth', depth, '--parallel_evaluations', '2']
     status, out = run_bounded(['bash', os.path.join(HERE, 'runWithClients.sh'), program, workdir,
                                consumer, '2', '4', '3', '(0,20)', '(0,10), (0,20), (0,30)', '1']
                               + options, 240,
@@ -709,7 +709,7 @@ def check_placement_killed():
 
 
 def check_same_job_id(program, workdir, reference_dir):
-    """As check_subclients() with beast, but both client jobs get the same Open MPI job id."""
+    """As check_subclients() with websocket, but both client jobs get the same Open MPI job id."""
     require_dense_families()
     launcher = ' '.join(mpi_launcher())
     os.makedirs(workdir, exist_ok=True)
@@ -722,7 +722,7 @@ def check_same_job_id(program, workdir, reference_dir):
     # holds sockets
     session = tempfile.mkdtemp(prefix='gsj')
     try:
-        check_subclients(program, workdir, 'beast', reference_dir,
+        check_subclients(program, workdir, 'websocket', reference_dir,
                          {'MPIRUN': f'{sys.executable} -B {os.path.abspath(__file__)} '
                                     f'launch-same-job-id {state} {launcher}',
                           'TMPDIR': session})
@@ -778,7 +778,7 @@ def check_interrupt(program, workdir, reference_dir):
     shutil.copy(os.path.join(reference_dir, 'referenceLine.txt'), workdir)
     # Evaluations of a second over many iterations: the run is still measuring when it is ended
     script = subprocess.Popen(['bash', os.path.join(HERE, 'runWithClients.sh'), program, workdir,
-                               'beast', '2', '4', '100', '(1,0)', '(0,10), (0,20), (0,30)', '1'],
+                               'websocket', '2', '4', '100', '(1,0)', '(0,10), (0,20), (0,30)', '1'],
                               env=dict(os.environ, GROUP='3', INTER_DELAY='0'),
                               start_new_session=True, stdout=subprocess.DEVNULL,
                               stderr=subprocess.STDOUT)
@@ -847,7 +847,7 @@ def check_groups(program, workdir):
     for ranks, args, expected, rest in (
             ('6', ['-c', 'mpi', '--group', '3'], 'the MPI job has 6 processes, but with -c mpi '
              'and --group 3 it needs 1 + clients x 3', []),
-            ('2', ['-c', 'beast', '--client', '--group', '3'], 'the MPI job has 2 processes, '
+            ('2', ['-c', 'websocket', '--client', '--group', '3'], 'the MPI job has 2 processes, '
              'but a client with --group 3 is one job of 3', []),
             # An option only the submitter is given, while its leads wait for it. Every process
             # refuses a bad option, and a job in which two ranks call MPI_Abort at once can hang
@@ -891,7 +891,7 @@ def check_refusal(program, workdir):
         for name in ('referenceLine.txt', 'reference.log'):
             if os.path.exists(os.path.join(workdir, name)):
                 os.remove(os.path.join(workdir, name))
-        status, _ = run_script(program, workdir, 'beast', '(0,10)', reference_delays,
+        status, _ = run_script(program, workdir, 'websocket', '(0,10)', reference_delays,
                                measurements=measurements)
         log = open(os.path.join(workdir, 'reference.log'), encoding='utf-8').read()
         if status == 0 or expected not in log or 'Serial measurement' in log:
@@ -909,7 +909,7 @@ def gate_run(program, workdir, reference_dir, env):
     shutil.copy(os.path.join(reference_dir, 'referenceLine.txt'), workdir)
     # Two runs of at most 120 s and 20 s to end each fit into the entry's TIMEOUT of 300 s
     status, _ = run_bounded(['bash', os.path.join(HERE, 'runWithClients.sh'), program, workdir,
-                             'beast', '2', '4', '2', '(0,10)', '(0,10), (0,20), (0,30)', '1'],
+                             'websocket', '2', '4', '2', '(0,10)', '(0,10), (0,20), (0,30)', '1'],
                             120, env=dict(os.environ, INTER_DELAY='0', **env), capture=False)
     log = open(os.path.join(workdir, 'server.log'), encoding='utf-8', errors='replace').read()
     return status, log

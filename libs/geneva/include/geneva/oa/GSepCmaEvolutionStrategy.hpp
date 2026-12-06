@@ -287,14 +287,6 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-    /**
-     * @brief Checks settings (settings_type::check()) and takes them over
-     * @param settings The settings
-     */
-    void setSettings(const settings_type &settings) {
-        settings.check();
-        settings_ = settings;
-    }
 
     /** @brief Retrieves the current global step size (sigma). @return the current sigma */
     double sigma() const;

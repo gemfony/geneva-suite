@@ -45,7 +45,7 @@ namespace Gem::Courtier {
 
 /******************************************************************************/
 /**
- * @brief The provider of the local thread-pool consumer ("stc"), the default consumer of the
+ * @brief The provider of the local thread-pool consumer ("threads"), the default consumer of the
  * launcher. Serial execution is this consumer with one worker thread. It has no clients.
  * @tparam processable_type The item type
  */

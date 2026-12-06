@@ -39,7 +39,7 @@
  * courtier's launcher loads the module before it parses: the individual claims the single content-creator
  * slot and the marshaller registers under the "cuda" device target, so `--consumer gpu` builds the GPU consumer
  * around the loaded marshaller (whose kernel, kernels/paraboloid.cu, is NVRTC-compiled at run time). The
- * same binary also runs on the CPU with `--consumer stc`, using the individual's own evaluate().
+ * same binary also runs on the CPU with `--consumer threads`, using the individual's own evaluate().
  * This is the GPU North Star of the loadable-module scheme (the OA analogue is the example
  * loadable-oa, the individual analogue function-gpu).
  */

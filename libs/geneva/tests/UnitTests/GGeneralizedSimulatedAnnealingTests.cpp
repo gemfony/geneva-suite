@@ -267,13 +267,13 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     CHECK(gsa->settings().reannealing_steps == 50);
     gsa->settings().cooling_timescale = 250.;
     CHECK(gsa->settings().cooling_timescale == 250.);
-    // setSettings() refuses values that do not fit -- a cooling timescale below 1 as well, which
-    // is not clamped to the strict schedule -- and keeps the settings as they were
+    // checkSettings() refuses values that do not fit -- a cooling timescale below 1 as well, which
+    // is not clamped to the strict schedule
     const auto refused = [&gsa](auto change) {
-        auto s = gsa->settings();
-        change(s);
-        CHECK_THROWS(gsa->setSettings(s));
-        CHECK(gsa->settings().cooling_timescale == 250.);
+        const auto kept = gsa->settings();
+        change(gsa->settings());
+        CHECK_THROWS(gsa->checkSettings());
+        gsa->settings() = kept;
     };
     refused([](auto &s) { s.cooling_timescale = 0.1; });
     refused([](auto &s) { s.n_chains = 0; }); // need at least 1 chain

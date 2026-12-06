@@ -48,7 +48,7 @@ namespace Gem::Courtier::GPU {
 struct GGPUConsumerConfig {
     /**
      * The GPU consumer is device-only: the file names "CUDA", any other name ("cpu" among them) is
-     * refused when it is read. To run on the CPU, use a CPU consumer instead (e.g. --consumer stc)
+     * refused when it is read. To run on the CPU, use a CPU consumer instead (e.g. --consumer threads)
      */
     BackendKind backend = BackendKind::CUDA;
     std::string kernel_path;               ///< path to the kernel source / prebuilt module
@@ -67,7 +67,8 @@ struct GGPUConsumerConfig {
             setting(
                 "backend",
                 &GGPUConsumerConfig::backend,
-                "GPU backend: CUDA (device-only; use a CPU consumer such as --consumer stc for CPU "
+                "GPU backend: CUDA (device-only; use a CPU consumer such as --consumer threads for "
+                "CPU "
                 "runs)"
             ),
             setting(

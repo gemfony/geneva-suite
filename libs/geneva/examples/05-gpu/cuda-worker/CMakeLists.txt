@@ -112,7 +112,7 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
 
 # Device-free end-to-end test: the launcher loads the module and optimizes the loaded individual on the CPU
-# (--consumer stc uses the individual's own evaluate()). This exercises the module load (individual +
+# (--consumer threads uses the individual's own evaluate()). This exercises the module load (individual +
 # marshaller contributions, single shared Boost registry) without requiring a GPU; the on-device GPU run
 # (--consumer gpu) needs a CUDA device and is verified separately.
 #
@@ -133,7 +133,7 @@ FOREACH ( _n 1 2 )
 ENDFOREACH ()
 GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer stc
+	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer threads
 		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)" )
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 GEM_TEST_SIZE(GCUDAWorker_CPU L)

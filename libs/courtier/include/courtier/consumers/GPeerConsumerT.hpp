@@ -113,7 +113,7 @@ namespace Gem::Courtier {
  * what its client held, at once -- only what it holds still: an item that the user's reclaim
  * lease has put back and another session has taken stays with that session. There is no time
  * limit by default: a client that hangs inside an evaluation while its process still answers is
- * not noticed unless the user sets a reclaim lease (GNetworkedTimeoutConfig). Then its item is
+ * not noticed unless the user sets a reclaim lease (GNetworkedConsumerConfig). Then its item is
  * handed out again; if the client still returns it, the item has been evaluated twice and the
  * late duplicate is dropped and counted (GNetworkedConsumerT).
  *

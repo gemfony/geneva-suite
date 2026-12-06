@@ -58,22 +58,6 @@
         "default": null,
         "value": null
     },
-    "late_return_ttl": {
-        "comment": [
-            "Time-to-live (in dispatch rounds) of a networked consumer's late-return",
-            "buffer entry. A late return not reaped within this many rounds is evicted."
-        ],
-        "default": 2,
-        "value": 2
-    },
-    "late_return_cap_factor": {
-        "comment": [
-            "Capacity of a networked consumer's late-return buffer, as a multiple of",
-            "the population size. 0 disables late-return buffering entirely."
-        ],
-        "default": 2E0,
-        "value": 2E0
-    },
     "report_interval": {
         "comment": [
             "0: none. The number of iterations after which a report should be issued"

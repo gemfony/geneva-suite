@@ -32,7 +32,7 @@ Websocket and MPI clients without work wait at the server instead of asking agai
 an iteration with 400 clients takes a few milliseconds longer than its evaluations (it was 70 to
 200 ms). A websocket client may start before its server and survives a lost connection; what a
 client cannot deliver is saved; MPI clients honour their time and item limits. The asio consumer
-is removed; the websocket consumer ("beast") takes its place. Failures in the networked consumers
+is removed; the websocket consumer ("websocket") takes its place. Failures in the networked consumers
 stay with the item they belong to; docs/CHANGES-2.0.md, section 5, has more.
 
 The GStarter starting point is now the self-contained project template in

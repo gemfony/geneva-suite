@@ -33,14 +33,14 @@
  * on a grid, cut into slices (GGridSlice.hpp) that a consumer distributes. The program says what
  * it produces; the command line says where it is processed:
  *
- *   courtier_grid_minimum                                        # local threads (stc)
- *   courtier_grid_minimum --consumer beast                       # websocket server ...
- *   courtier_grid_minimum --consumer beast --client              # ... and its clients
+ *   courtier_grid_minimum                                        # local threads (threads)
+ *   courtier_grid_minimum --consumer websocket                   # websocket server ...
+ *   courtier_grid_minimum --consumer websocket --client          # ... and its clients
  *   courtier_grid_minimum --consumer mqtt [--client]             # the same over an MQTT broker
  *   mpirun -np 3 courtier_grid_minimum --consumer mpi            # rank 0 submits, 1 and 2 serve
  *
  * Each consumer reaches the program through a module of its own, built for GGridSlice and lying
- * next to the program (grid_minimum_<consumer>.cpp): no consumer is built into it, stc included.
+ * next to the program (grid_minimum_<consumer>.cpp): no consumer is built into it, threads included.
  */
 
 // Standard header files go here

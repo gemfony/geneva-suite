@@ -75,9 +75,10 @@ public:
      * @brief Constructs the MQTT consumer from the configuration of its family.
      *
      * @param config Reads ip, port and topic (the broker and the topic prefix), n_threads (the
-     *        threads of the sessions; 0 selects getNHardwareThreads()), serialization_mode and
-     *        ping_interval (the MQTT keep-alive of the server's ends, in seconds; 0: off). The
-     *        client members are ignored.
+     *        threads of the sessions; 0 selects getNHardwareThreads()), serialization_mode,
+     *        ping_interval (the MQTT keep-alive of the server's ends, in seconds; 0: off) and the
+     *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
+     *        members are ignored.
      * @param stop_grace How long stopServer() waits for the connections to end
      */
     explicit GMqttConsumerT(
@@ -93,13 +94,15 @@ public:
                     .host = config.ip,
                     .port = config.port,
                     .topic = config.topic,
-                    .keep_alive = config.ping_interval.value
+                    .keep_alive =
+                        std::chrono::ceil<std::chrono::seconds>(config.ping_interval.value)
                 },
                 stop_grace
             ),
             config.n_threads,
             config.serialization_mode
-        ) { /* nothing */
+        ) {
+        this->applyNetworkedConfig(config);
     }
 
     /** @brief Stops the server while this object is still complete. */

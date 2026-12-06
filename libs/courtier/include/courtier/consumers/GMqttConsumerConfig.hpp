@@ -44,6 +44,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CLIENT_FIRST_CONTACT_LIMIT
+#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
 
 namespace Gem::Courtier {
 
@@ -55,13 +56,16 @@ namespace Gem::Courtier {
  *
  * Server and client are built from the same struct; each member says which side reads it. A plain
  * aggregate, to be copied freely. It includes no network library, so a program can name the
- * consumer by its configuration without seeing the consumer's header. The settings of an encrypted
- * broker connection (TLS) or of a login would join here and reach the transport through
- * GMqttOptions; there are none yet.
+ * consumer by its configuration without seeing the consumer's header. Its keys and options are
+ * named as those of GWebsocketConsumerConfig, with the prefix mqtt_ for the transport's own. The
+ * settings of an encrypted broker connection (TLS) or of a login would join here and reach the
+ * transport through GMqttOptions; there are none yet.
  */
-struct GMqttConsumerConfig {
+struct GMqttConsumerConfig : GNetworkedConsumerConfig {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "mqtt";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GMqttConsumer.json";
 
     /// Both: the name or address of the broker
     std::string ip = "127.0.0.1";
@@ -81,12 +85,12 @@ struct GMqttConsumerConfig {
      */
     std::size_t n_threads = CONSUMER_LISTENER_THREADS;
     /**
-     * Both: the MQTT keep-alive in seconds (0: off). The broker publishes the will of an end it
-     * has not heard from within one and a half intervals, which ends the other end. The server
-     * names its value to its clients; a client keeps its own (it is fixed when it connects), so
-     * both sides set it alike. A client that waits for its server joins again after two
-     * intervals and its reconnect pause (up to 30 s): it finds a server that has started within
-     * at most both, about a minute at the defaults (see GMqttClientT).
+     * Both: the MQTT keep-alive, whole seconds (a fraction is rounded up; 0: off). The broker
+     * publishes the will of an end it has not heard from within one and a half intervals, which
+     * ends the other end. The server names its value to its clients; a client keeps its own (it
+     * is fixed when it connects), so both sides set it alike. A client that waits for its server
+     * joins again after two intervals and its reconnect pause (up to 30 s): it finds a server
+     * that has started within at most both, about a minute at the defaults (see GMqttClientT).
      */
     Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Client: n, how many work items it holds at once (see GWebsocketConsumerConfig)
@@ -103,72 +107,74 @@ struct GMqttConsumerConfig {
      * as long as it runs)
      */
     Gem::Common::GHmsDuration client_reconnect_limit{CLIENT_RECONNECT_LIMIT};
-    // NOLINTEND(readability-identifier-naming)
 
     /**
-     * @brief The command-line options, in the order of the help text; their defaults are the
-     * members' unless an entry names its own (common/GSettings.hpp)
+     * @brief The keys of the file and the command-line options, in the order of the help text;
+     * their defaults are the members' (common/GSettings.hpp)
      * @return The description
      */
     static auto keys() {
         using Gem::Common::setting;
         using config_type = GMqttConsumerConfig;
-        return std::make_tuple(
-            setting("mqtt_ip", &config_type::ip, "[mqtt] The name or ip of the MQTT broker"),
-            setting("mqtt_port", &config_type::port, "[mqtt] The port of the MQTT broker"),
-            setting(
-                "mqtt_topic",
-                &config_type::topic,
-                "[mqtt] The prefix of the topics: a server and its clients use the same "
-                "one, servers on one broker different ones"
+        return std::tuple_cat(
+            std::make_tuple(
+                setting("mqtt_ip", &config_type::ip, "The name or ip of the MQTT broker"),
+                setting("mqtt_port", &config_type::port, "The port of the MQTT broker"),
+                setting(
+                    "mqtt_topic",
+                    &config_type::topic,
+                    "The prefix of the topics: a server and its clients use the same one, servers "
+                    "on one broker different ones"
+                ),
+                setting(
+                    "serialization_mode",
+                    &config_type::serialization_mode,
+                    "The serialization of the items"
+                ),
+                setting(
+                    "n_threads",
+                    &config_type::n_threads,
+                    "The number of threads the server's sessions run on (0: as many as the "
+                    "hardware threads assigned to the process)"
+                ),
+                setting(
+                    "ping_interval",
+                    &config_type::ping_interval,
+                    "0: off. The MQTT keep-alive, for server and client, whole seconds (a fraction "
+                    "is rounded up): the broker publishes the will of a process it has not heard "
+                    "from within one and a half intervals, which ends the other end of its "
+                    "connections. A client keeps its own value: set it alike on both sides. A "
+                    "client that waits for its server joins again after two intervals and a pause "
+                    "that grows to 30 s: it finds a server that has started within at most both, "
+                    "about a minute at the defaults"
+                ),
+                setting(
+                    "prefetch_depth",
+                    &config_type::client_prefetch_depth,
+                    "n: how many work items a client holds at once -- the one(s) being evaluated "
+                    "and those fetched ahead (how many it evaluates at once: "
+                    "--parallel_evaluations)"
+                ),
+                setting(
+                    "parallel_evaluations",
+                    &config_type::client_parallel_evaluations,
+                    "m: how many of the items a client holds it evaluates at the same time; from 1 "
+                    "to the prefetch depth"
+                ),
+                setting(
+                    "first_contact_limit",
+                    &config_type::client_first_contact_limit,
+                    "0: for as long as it runs. How long a client tries to reach its server before "
+                    "it gives up"
+                ),
+                setting(
+                    "reconnect_limit",
+                    &config_type::client_reconnect_limit,
+                    "0: for as long as it runs. How long a client that has lost its connection "
+                    "tries to reach its server again"
+                )
             ),
-            setting(
-                "mqtt_serialization_mode",
-                &config_type::serialization_mode,
-                "[mqtt] The serialization of the items"
-            )
-                .hidden(),
-            setting(
-                "mqtt_ping_interval",
-                &config_type::ping_interval,
-                "[mqtt] The MQTT keep-alive (hh:mm:ss, mm:ss or seconds), for server and client (0 "
-                "== off): "
-                "the broker publishes the will of a process it has not heard from within one "
-                "and a half intervals, which ends the other end of its connections. A client "
-                "keeps its own value: set it alike on both sides. A client that waits for its "
-                "server joins again after two intervals and a pause that grows to 30 s: it "
-                "finds a server that has started within at most both, about a minute at the "
-                "defaults"
-            )
-                .hidden(),
-            setting(
-                "mqtt_prefetch_depth",
-                &config_type::client_prefetch_depth,
-                "[mqtt] n: how many work items a client holds at once (see "
-                "--beast_prefetch_depth)"
-            )
-                .hidden(),
-            setting(
-                "mqtt_parallel_evaluations",
-                &config_type::client_parallel_evaluations,
-                "[mqtt] m: how many of the items a client holds it evaluates at the same "
-                "time; from 1 to the prefetch depth"
-            )
-                .hidden(),
-            setting(
-                "mqtt_first_contact_limit",
-                &config_type::client_first_contact_limit,
-                "[mqtt] How long a client tries to reach its server before it gives up "
-                "(0 == for as long as it runs)"
-            )
-                .hidden(),
-            setting(
-                "mqtt_reconnect_limit",
-                &config_type::client_reconnect_limit,
-                "[mqtt] How long a client that has lost its connection tries to reach its "
-                "server again (0 == for as long as it runs)"
-            )
-                .hidden()
+            GNetworkedConsumerConfig::keys()
         );
     }
 };

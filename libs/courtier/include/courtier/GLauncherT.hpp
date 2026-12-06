@@ -75,8 +75,10 @@
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
-#include "courtier/consumers/GNetworkedConsumerT.hpp"
-#include "courtier/consumers/GNetworkedTimeoutConfig.hpp"
+#include "courtier/consumers/GMPIConsumerConfig.hpp"
+#include "courtier/consumers/GMqttConsumerConfig.hpp"
+#include "courtier/consumers/GStdThreadConsumerConfig.hpp"
+#include "courtier/consumers/GWebsocketConsumerConfig.hpp"
 
 namespace Gem::Courtier {
 
@@ -120,24 +122,36 @@ struct GConsumerModules {
 /******************************************************************************/
 namespace Detail {
 
-/**
- * @brief A networked consumer reads its time limits from ./config/GNetworkedConsumer.json
- * (written with the defaults if absent); any other consumer is left alone
- * @param consumer The consumer just built
- */
-template <ProcessableItem processable_type>
-void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
-    if(auto *networked = dynamic_cast<GNetworkedConsumerT<processable_type> *>(&consumer)) {
-        networked->applyTimeoutConfig(
-            Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE)
-        );
-    }
-}
-
 /** @brief An error of the free functions @param what Why @return The exception to throw */
 inline Gem::Common::GException consumerError(const std::string &what) {
     // NOLINTNEXTLINE(modernize-return-braced-init-list): GException's constructor is explicit
     return Gem::Common::GException(Gem::Common::GErrorStreamer() << what << '\n');
+}
+
+/**
+ * @brief The new name of a consumer that was renamed, for the refusal of the old one
+ * @param mnemonic A consumer that was not found @return " It is called now ...", or empty
+ */
+inline std::string renamedConsumer(const std::string &mnemonic) {
+    for(const auto &[old_name, new_name] :
+        {std::pair{"stc", "threads"}, std::pair{"beast", "websocket"}}) {
+        if(mnemonic == old_name) {
+            return std::string(" The consumer \"") + old_name + "\" is called \"" + new_name +
+                   "\" now.";
+        }
+    }
+    return {};
+}
+
+/**
+ * @brief Writes the configuration files of courtier's consumers (--update_configs), whether
+ * their modules were built or not, so that every build writes the same files
+ */
+inline void writeShippedConsumerFiles() {
+    (void)readConsumerConfigFile<GStdThreadConsumerConfig>();
+    (void)readConsumerConfigFile<GWebsocketConsumerConfig>();
+    (void)readConsumerConfigFile<GMqttConsumerConfig>();
+    (void)readConsumerConfigFile<Consumers::MPIConsumerConfig>();
 }
 
 } // namespace Detail
@@ -167,8 +181,7 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
 
 /**
  * @brief Builds the consumer of a submitter without a launcher and registers it as the process
- * consumer (GConsumerRegistryT); a networked consumer reads its time limits from
- * ./config/GNetworkedConsumer.json, as under the launcher
+ * consumer (GConsumerRegistryT)
  * @param spec The consumer and its configuration
  * @param location Where the consumer modules lie, if anywhere
  * @return The consumer
@@ -303,7 +316,9 @@ public:
  * algorithms after the current iteration); a client or MPI worker goes on serving. Then it goes
  * through these steps, in every process:
  *  1. --update_configs: configuration emission is begun, the consumer is the default one, the
- *     process is the submitter (no role is asked for); --ignore_unknown_keys: a key of a
+ *     process is the submitter (no role is asked for), and in step 8 the configuration file of
+ *     every consumer is written (one per consumer: courtier's and those of the loaded modules);
+ *     --ignore_unknown_keys: a key of a
  *     configuration file that no parameter reads is warned about and ignored instead of ending
  *     the program (Gem::Common::GParserBuilder::setUnknownKeyIsError());
  *  2. the configuration file (keys "consumer", "modules", the description's);
@@ -311,11 +326,14 @@ public:
  *     are loaded (configuration, addModulePath(), --module, the description's), each with the
  *     consumer handler and the description's handlers; then, if none of them provides the chosen
  *     consumer, its module from setConsumerModules() or the description's location;
- *  4. the full parse: the launcher's, the consumers', the description's and the program's
- *     options; --help and --show_all print the help text and make run() return 0, a malformed
- *     command line prints the error and the help text and makes it return 1;
+ *  4. the full parse: the launcher's, the chosen consumer's (the consumers share option names,
+ *     so only the chosen one's are known), the description's and the program's options; --help
+ *     and --show_all print the help text and make run() return 0, a malformed command line prints
+ *     the error and the help text and makes it return 1;
  *  5. the consumer is checked (known, nothing missing, --client and --wait_for_clients only for
- *     a consumer with clients) and the role of the process is asked for;
+ *     a consumer with clients), its configuration is taken (a choice of main() or its
+ *     configuration file, with the options given explicitly on top) and the role of the process
+ *     is asked for;
  *  6. the description is configured; 7. prepare(role), which may end the program;
  *  8. a bystander returns 0; a client builds its client and runs it; the submitter builds the
  *     consumer (or the program's, setConsumer(make)), registers it as the process consumer,
@@ -576,9 +594,12 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     loadModules_(description);
     const GConsumerProviderPtrT<processable_type> provider = chosenProvider_(description);
 
-    // Step 4: every option, in one parse and one help text
+    // Step 4: every option, in one parse and one help text; of the consumers only the chosen one's
+    // (they share names such as --n_threads)
     gpb_.beginCLSection(
-        "Consumer options (available consumers: " + listing_(description) + ")",
+        "Consumer options (of \"" + mnemonic_ +
+            "\"; those of another consumer: --consumer <name> --help) (available consumers: " +
+            listing_(description) + ")",
         "Further consumer options"
     );
     gpb_.registerCLFlag(
@@ -623,12 +644,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
         "(Gem::Common::Record), "
         "created when needed; in it, a networked consumer's end-of-run report courtier.csv"
     );
-    std::vector<GConsumerProviderPtrT<processable_type>> providers =
-        consumerCatalog<processable_type>()->values();
-    std::ranges::sort(providers, {}, [](const auto &p) { return p->mnemonic(); });
-    for(const auto &p : providers) {
-        p->registerOptions(gpb_);
-    }
+    provider->registerOptions(gpb_);
     description.addOptions(gpb_);
     if(steps.user_options) {
         gpb_.beginCLSection("Program options", "Further program options");
@@ -839,7 +855,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     Steps &steps
 ) {
     if(refresh_) { // the files of the consumers, which are not built under --update_configs
-        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE);
+        Detail::writeShippedConsumerFiles();
         for(const auto &p : consumerCatalog<processable_type>()->values()) {
             p->materializeConfigFiles();
         }
@@ -850,7 +866,6 @@ int GLauncherT<processable_type>::runSubmitter_(
     if(not consumer) {
         throw refusal_("No consumer was built for \"" + mnemonic_ + "\".");
     }
-    Detail::applyNetworkedTimeouts(*consumer);
 
     auto &registry = GConsumerRegistryT<processable_type>::instance();
     registry.setConsumer(consumer);
@@ -939,7 +954,11 @@ bool GLauncherT<processable_type>::waitForClients_(
             throw refusal_(
                 "only " + std::to_string(*connected) + " of " + std::to_string(wanted) +
                 " clients connected within the limit of " +
-                std::to_string(cl_client_wait_limit_.value.count()) + " s (--client_wait_limit)"
+                std::format(
+                    "{}",
+                    std::chrono::duration<double>(cl_client_wait_limit_.value).count()
+                ) +
+                " s (--client_wait_limit)"
             );
         }
         std::this_thread::sleep_for(std::chrono::milliseconds{100});
@@ -991,8 +1010,9 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
     if(not catalog->contains(mnemonic)) {
         if(not location) {
             throw Detail::consumerError(
-                "No module provides the consumer \"" + mnemonic + "\" (available: " +
-                consumerListing<processable_type>(location) + "). Name its module with --module."
+                "No module provides the consumer \"" + mnemonic +
+                "\" (available: " + consumerListing<processable_type>(location) +
+                "). Name its module with --module." + Detail::renamedConsumer(mnemonic)
             );
         }
         const std::filesystem::path module = location->moduleOf(mnemonic);
@@ -1000,7 +1020,8 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
             throw Detail::consumerError(
                 "The consumer \"" + mnemonic + "\" is not available: its module " +
                 module.string() +
-                " does not exist (available: " + consumerListing<processable_type>(location) + ")."
+                " does not exist (available: " + consumerListing<processable_type>(location) +
+                ")." + Detail::renamedConsumer(mnemonic)
             );
         }
         try {
@@ -1035,7 +1056,6 @@ buildConsumer(const ConsumerSpec &spec, const std::optional<GConsumerModules> &l
     if(not consumer) {
         throw Detail::consumerError("No consumer was built for \"" + spec.mnemonic + "\".");
     }
-    Detail::applyNetworkedTimeouts(*consumer);
     GConsumerRegistryT<processable_type>::instance().setConsumer(consumer);
     return consumer;
 }

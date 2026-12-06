@@ -23,9 +23,9 @@ the binary in the cloud):
 
 ```bash
 # server
-geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast
+geneva-optimize --individual ./libGLoadableParaboloid.so --consumer websocket
 # worker
-geneva-optimize --individual ./libGLoadableParaboloid.so --consumer beast --client
+geneva-optimize --individual ./libGLoadableParaboloid.so --consumer websocket --client
 ```
 
 ## How to make your OWN loadable individual

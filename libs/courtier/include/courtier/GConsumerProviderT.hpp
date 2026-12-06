@@ -34,6 +34,8 @@
 
 // Standard header files go here
 #include <any>
+#include <concepts>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -100,8 +102,8 @@ public:
     virtual void registerOptions(Gem::Common::GParserBuilder &gpb) = 0;
     /**
      * @brief The family's configuration after the parse: @p chosen (a choice made in main(), the
-     * family's configuration struct) with every option overridden that was given explicitly, or
-     * the values of the command line (defaults included) if nothing was chosen.
+     * family's configuration struct) or, if nothing was chosen, the family's configuration file,
+     * with every option overridden that was given explicitly.
      * @param gpb The parser the options were registered with, after its parse
      * @param chosen The configuration chosen in main(); empty if none was
      * @return The configuration struct of the family, in a std::any
@@ -194,19 +196,43 @@ const void *GConsumerProviderT<processable_type>::storeWitness() const {
 
 /******************************************************************************/
 /**
+ * @brief A configuration struct of a consumer family that describes its keys and names its
+ * configuration file (CONFIG_FILE)
+ */
+template <typename T>
+concept FileConsumerConfig = ConsumerConfig<T> && Gem::Common::DescribedSettings<T> && requires {
+    { T::CONFIG_FILE } -> std::convertible_to<std::string_view>;
+};
+
+/**
+ * @brief Reads the configuration file of a consumer family; a missing file is written with the
+ * defaults of the command line (Gem::Common::commandLineDefaults()), so that server and clients
+ * started with neither file nor options agree
+ * @return The values of the file
+ */
+template <FileConsumerConfig config_type>
+[[nodiscard]] config_type readConsumerConfigFile() {
+    return Gem::Common::readSettings<config_type>(
+        std::filesystem::path(config_type::CONFIG_FILE),
+        Gem::Common::commandLineDefaults<config_type>()
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief The base of a provider whose family has a configuration struct (courtier's consumers):
  * it takes the mnemonic from the struct, binds the family's options to a struct of its own and
- * merges a choice made in main() with the options given explicitly, option by option.
+ * merges a choice made in main(), or else the family's configuration file, with the options given
+ * explicitly, option by option.
  *
- * The struct describes its options (Gem::Common::DescribedSettings, common/GSettings.hpp): its
- * description registers and merges them. A derived provider builds consumer and client from
- * configOf<config_type>(spec).
+ * The struct describes its keys and options alike (Gem::Common::DescribedSettings,
+ * common/GSettings.hpp) and names its file (CONFIG_FILE): every key of the file is an option of
+ * the same name. A derived provider builds consumer and client from configOf<config_type>(spec).
  *
  * @tparam processable_type The item type
  * @tparam config_type The configuration struct of the family (its MNEMONIC names the consumer)
  */
-template <ProcessableItem processable_type, ConsumerConfig config_type>
-    requires Gem::Common::DescribedSettings<config_type>
+template <ProcessableItem processable_type, FileConsumerConfig config_type>
 class GConfiguredConsumerProviderT : public GConsumerProviderT<processable_type> {
 public:
     /** @brief The mnemonic, stated once: by the configuration struct */
@@ -232,12 +258,17 @@ public:
      */
     [[nodiscard]] std::any
     configuration(const Gem::Common::GParserBuilder &gpb, const std::any &chosen) const final {
-        if(not chosen.has_value()) {
-            return bound_;
-        }
-        auto config = configOf<config_type>(ConsumerSpec{.mnemonic = mnemonic(), .config = chosen});
+        auto config =
+            chosen.has_value()
+                ? configOf<config_type>(ConsumerSpec{.mnemonic = mnemonic(), .config = chosen})
+                : readConsumerConfigFile<config_type>();
         Gem::Common::mergeGivenSettings(gpb, bound_, config);
         return config;
+    }
+
+    /** @brief Writes the family's configuration file (--update_configs) */
+    void materializeConfigFiles() const final {
+        (void)readConsumerConfigFile<config_type>();
     }
 
 private:

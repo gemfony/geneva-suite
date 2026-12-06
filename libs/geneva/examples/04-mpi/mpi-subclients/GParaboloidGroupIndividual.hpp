@@ -54,7 +54,7 @@ namespace Gem::Geneva {
  * The individual of example mpi-subclients: a paraboloid of N_PARAMETERS double parameters in [-10,
  * 10]. Its fitness is the sum of the squares of the parameter values, and every square stands for
  * an expensive calculation of DELAY_PER_PARAMETER. evaluate() computes it in one process (with
- * --consumer stc, say). A lead of an MPI cascade shares the calculation out over its group instead
+ * --consumer threads, say). A lead of an MPI cascade shares the calculation out over its group instead
  * (GParaboloidGroup.hpp, GMPISubClients.cpp). The individual itself knows nothing of MPI.
  */
 class GParaboloidGroupIndividual // NOLINT(cppcoreguidelines-special-member-functions)
