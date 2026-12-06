@@ -26,7 +26,7 @@ plot_rng_distributions  Draws 6000 numbers from each of eight distributions
                           rng-discrete.C    int32_t, uniform on [0, 10]
                           rng-discretewb.C  int32_t, uniform on [-3, 10]
                           rng-gauss.C       one Gaussian, mean 0, sigma 0.5
-                          rng-dgauss.C      bi_normal_distribution: two peaks
+                          rng-dgauss.C      GBiNormalDistributionT: two peaks
                                             of sigma 0.5 at distance 2 about
                                             mean 0
                           rng-bitsimple.C   boolean, p(true) = 0.5

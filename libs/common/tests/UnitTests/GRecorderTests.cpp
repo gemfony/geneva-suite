@@ -64,9 +64,9 @@ namespace {
 
 /******************************************************************************/
 // A fresh directory per test case, set as the recorder's directory, and removed at its end
-class ScratchDirectory {
+class GScratchDirectory {
 public:
-    explicit ScratchDirectory(std::string const &tag)
+    explicit GScratchDirectory(std::string const &tag)
       : dir_(
             Gem::Common::Testing::processScratchPath("gem_record_tests") /
             (tag + "_" +
@@ -74,9 +74,9 @@ public:
         ) {
         recorder().setDirectory(dir_);
     }
-    ScratchDirectory(ScratchDirectory const &) = delete;
-    ScratchDirectory &operator=(ScratchDirectory const &) = delete;
-    ~ScratchDirectory() {
+    GScratchDirectory(GScratchDirectory const &) = delete;
+    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
+    ~GScratchDirectory() {
         recorder().closeAll();
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
@@ -138,14 +138,14 @@ std::size_t backupsOf(std::filesystem::path const &file) {
 
 // A sink that notes the calls it gets, and throws where it is told to: a std::exception, or
 // something that is none
-class ProbeSink final : public GSink {
+class GProbeSink final : public GSink {
 public:
     enum class FailIn {
         NOWHERE,
         OPEN,
         CLOSE
     };
-    explicit ProbeSink(FailIn fail = FailIn::NOWHERE, bool foreign = false)
+    explicit GProbeSink(FailIn fail = FailIn::NOWHERE, bool foreign = false)
       : fail_(fail)
       , foreign_(foreign) {
     }
@@ -191,7 +191,7 @@ TEST_CASE(
     "every column type goes through both sinks and reads back unchanged",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("roundtrip");
+    GScratchDirectory const dir("roundtrip");
     const GTimeStamp stamp = std::chrono::system_clock::now();
     const std::string text = "a \"quoted\", text\twith tab";
     const double value = 0.1 + 0.2; // no short decimal form
@@ -205,7 +205,7 @@ TEST_CASE(
             recorder().stream<std::int32_t, std::uint64_t, double, bool, std::string, GTimeStamp>(
                 "roundtrip_json",
                 {"i", "u", "d", "b", "s", "t"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
             );
         csv.append(-7, std::numeric_limits<std::uint64_t>::max(), value, true, text, stamp);
@@ -248,12 +248,12 @@ TEST_CASE(
 }
 
 TEST_CASE("a value that is not finite is null in JSON Lines", "[common][record]") {
-    ScratchDirectory const dir("nan");
+    GScratchDirectory const dir("nan");
     {
         auto s = recorder().stream<double>(
             "nan",
             {"d"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{.sinks = {std::make_shared<GJsonLinesSink>()}}
         );
         s.append(std::nan(""));
@@ -262,14 +262,14 @@ TEST_CASE("a value that is not finite is null in JSON Lines", "[common][record]"
 }
 
 TEST_CASE("a stream with columns given at run time checks each row", "[common][record]") {
-    ScratchDirectory const dir("runtime");
+    GScratchDirectory const dir("runtime");
     auto s = recorder().stream(
         "runtime",
-        {GColumn{.name = "x", .type = columnType::FLOATING},
-         GColumn{.name = "n", .type = columnType::UNSIGNED}}
+        {GColumn{.name = "x", .type = ColumnType::FLOATING},
+         GColumn{.name = "n", .type = ColumnType::UNSIGNED}}
     );
     s.append(GRow{1.5, std::uint64_t{3}});
-    CHECK_THROWS_AS(s.append(GRow{1.5}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.append(GRow{1.5}), Gem::Common::GException);
     CHECK_THROWS_WITH(
         s.append(GRow{std::uint64_t{3}, 1.5}),
         Catch::Matchers::ContainsSubstring("The column \"x\" of the stream \"runtime\" holds ") &&
@@ -278,15 +278,15 @@ TEST_CASE("a stream with columns given at run time checks each row", "[common][r
     );
     s.close();
     CHECK(linesOf(dir / "runtime.csv") == std::vector<std::string>{"x,n", "1.5,3"});
-    CHECK_THROWS_AS(s.append(GRow{1.5, std::uint64_t{3}}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.append(GRow{1.5, std::uint64_t{3}}), Gem::Common::GException);
 }
 
 TEST_CASE("the time column comes first: of the wall or the steady clock", "[common][record]") {
-    ScratchDirectory const dir("time");
+    GScratchDirectory const dir("time");
     {
         auto wall =
-            recorder().stream<std::string, double>("quotes", {"symbol", "price"}, withTime::wall);
-        auto steady = recorder().stream<int>("ticks", {"n"}, withTime::steady);
+            recorder().stream<std::string, double>("quotes", {"symbol", "price"}, WithTime::WALL);
+        auto steady = recorder().stream<int>("ticks", {"n"}, WithTime::STEADY);
         CHECK(wall.isOpen());
         const auto before = std::chrono::system_clock::now();
         wall.append("ACME", 17.25);
@@ -304,8 +304,8 @@ TEST_CASE("the time column comes first: of the wall or the steady clock", "[comm
     CHECK(lines[0] == "time,n");
     CHECK(std::stod(csvFields(lines[1])[0]) <= std::stod(csvFields(lines[2])[0]));
     CHECK_THROWS_AS(
-        recorder().stream<double>("clash", {"time"}, withTime::steady),
-        Gem::Common::gem_exception
+        recorder().stream<double>("clash", {"time"}, WithTime::STEADY),
+        Gem::Common::GException
     );
 }
 
@@ -313,13 +313,13 @@ TEST_CASE(
     "a second open stream of a name is refused and both declarers are named",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("duplicate");
+    GScratchDirectory const dir("duplicate");
     auto first = recorder().stream<int>("twice", {"n"});
     try {
         auto const second = recorder().stream<int>("twice", {"n"});
         FAIL("the second declaration was taken");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         const std::string what = e.what();
         CHECK_THAT(
             what,
@@ -332,12 +332,12 @@ TEST_CASE(
     first.close();
     auto const again = recorder().stream<int>("twice", {"n"});
     CHECK(again.isOpen());
-    CHECK_THROWS_AS(recorder().stream<int>("a/b", {"n"}), Gem::Common::gem_exception);
-    CHECK_THROWS_AS((recorder().stream<int, int>("dup", {"n", "n"})), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(recorder().stream<int>("a/b", {"n"}), Gem::Common::GException);
+    CHECK_THROWS_AS((recorder().stream<int, int>("dup", {"n", "n"})), Gem::Common::GException);
 }
 
 TEST_CASE("an existing file is backed up at the first write and not before", "[common][record]") {
-    ScratchDirectory const dir("backup");
+    GScratchDirectory const dir("backup");
     std::filesystem::create_directories(dir / "");
     {
         std::ofstream(dir / "kept.csv") << "older run\n";
@@ -354,7 +354,7 @@ TEST_CASE(
     "a resuming stream appends when its columns match and else starts anew",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("resume");
+    GScratchDirectory const dir("resume");
     for(bool const json : {false, true}) {
         auto const sinks = [json] {
             return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
@@ -364,14 +364,14 @@ TEST_CASE(
         {
             auto s =
                 recorder()
-                    .stream<int>("run", {"n"}, withTime::none, GStreamOptions{.sinks = sinks()});
+                    .stream<int>("run", {"n"}, WithTime::NONE, GStreamOptions{.sinks = sinks()});
             s.append(1);
         }
         {
             auto s = recorder().stream<int>(
                 "run",
                 {"n"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = sinks(), .resume = true}
             );
             s.append(2);
@@ -382,7 +382,7 @@ TEST_CASE(
             auto s = recorder().stream<int, int>(
                 "run",
                 {"n", "m"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = sinks(), .resume = true}
             );
             s.append(3, 4);
@@ -396,7 +396,7 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
     // The earlier run wrote the rows of n = 0..4 and was cut in the middle of a sixth; the resumed
     // run starts after the checkpoint of n = 2. Its stream drops the rows after it, and the broken
     // line, before it appends -- in a CSV and in a JSON Lines file.
-    ScratchDirectory const dir("cut");
+    GScratchDirectory const dir("cut");
     for(bool const json : {false, true}) {
         auto const sinks = [json] {
             return json ? std::vector<std::shared_ptr<GSink>>{std::make_shared<GJsonLinesSink>()}
@@ -407,7 +407,7 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
             auto s = recorder().stream<std::uint64_t, std::string>(
                 "cut",
                 {"n", "note"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = sinks()}
             );
             for(std::uint64_t n = 0; n < 5; ++n) {
@@ -421,12 +421,12 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
             auto s = recorder().stream<std::uint64_t, std::string>(
                 "cut",
                 {"n", "note"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{
                     .sinks = sinks(),
                     .resume = true,
-                    .resumeColumn = "n",
-                    .resumeAfter = 2.
+                    .resume_column = "n",
+                    .resume_after = 2.
                 }
             );
             s.append(3, "resumed");
@@ -460,19 +460,19 @@ TEST_CASE("a resuming stream first cuts its file back to the checkpoint", "[comm
         (recorder().stream<std::string>(
             "cut_text",
             {"note"},
-            withTime::none,
-            GStreamOptions{.resume = true, .resumeColumn = "note"}
+            WithTime::NONE,
+            GStreamOptions{.resume = true, .resume_column = "note"}
         )),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     CHECK_THROWS_AS(
         (recorder().stream<int>(
             "cut_none",
             {"n"},
-            withTime::none,
-            GStreamOptions{.resume = true, .resumeColumn = "m"}
+            WithTime::NONE,
+            GStreamOptions{.resume = true, .resume_column = "m"}
         )),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -482,7 +482,7 @@ TEST_CASE(
 ) {
     // A row without its final line break is never data: the resumed stream drops it before it
     // appends, also where the cut lies in a CSV text of several lines, and keeps every whole row
-    ScratchDirectory const dir("torn");
+    GScratchDirectory const dir("torn");
     struct Case {
         std::string name;
         bool json;
@@ -501,7 +501,7 @@ TEST_CASE(
             auto s = recorder().stream<std::uint64_t, std::string>(
                 c.name,
                 {"n", "note"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = sinks()}
             );
             s.append(0, "earlier");
@@ -514,7 +514,7 @@ TEST_CASE(
             auto s = recorder().stream<std::uint64_t, std::string>(
                 c.name,
                 {"n", "note"},
-                withTime::none,
+                WithTime::NONE,
                 GStreamOptions{.sinks = sinks(), .resume = true}
             );
             s.append(3, "resumed");
@@ -533,8 +533,8 @@ TEST_CASE(
             CHECK(
                 GCsvSink::readRows(
                     file,
-                    {GColumn{.name = "n", .type = columnType::UNSIGNED},
-                     GColumn{.name = "note", .type = columnType::TEXT}}
+                    {GColumn{.name = "n", .type = ColumnType::UNSIGNED},
+                     GColumn{.name = "note", .type = ColumnType::TEXT}}
                 ) == std::vector<std::vector<std::string>>{
                          {"0", "earlier"},
                          {"1", "two\nlines"},
@@ -551,28 +551,28 @@ TEST_CASE(
 ) {
     // A text with a line break is written in quotes over several lines of the file (RFC 4180).
     // Cutting the file back and readRows() read such a row as one record, not line by line.
-    ScratchDirectory const dir("multiline");
+    GScratchDirectory const dir("multiline");
     const std::vector<GColumn> columns{
-        GColumn{.name = "n", .type = columnType::UNSIGNED},
-        GColumn{.name = "note, \"quoted\"", .type = columnType::TEXT}
+        GColumn{.name = "n", .type = ColumnType::UNSIGNED},
+        GColumn{.name = "note, \"quoted\"", .type = ColumnType::TEXT}
     };
     const std::string tricky = "he said \"x, y\"\r\nand left\n";
     auto const options = [](bool resume) {
         return GStreamOptions{
             .resume = resume,
-            .resumeColumn = resume ? "n" : "",
-            .resumeAfter = 2.
+            .resume_column = resume ? "n" : "",
+            .resume_after = 2.
         };
     };
     {
-        auto s = recorder().stream("multiline", columns, withTime::none, options(false));
+        auto s = recorder().stream("multiline", columns, WithTime::NONE, options(false));
         s.append(GRow{std::uint64_t{0}, std::string("a\nb")});
         s.append(GRow{std::uint64_t{1}, tricky});
         s.append(GRow{std::uint64_t{2}, std::string("plain")});
         s.append(GRow{std::uint64_t{3}, std::string("after\nthe checkpoint")});
     }
     {
-        auto s = recorder().stream("multiline", columns, withTime::none, options(true));
+        auto s = recorder().stream("multiline", columns, WithTime::NONE, options(true));
         s.append(GRow{std::uint64_t{3}, std::string("resumed")});
     }
     CHECK(backupsOf(dir / "multiline.csv") == 0);
@@ -588,10 +588,10 @@ TEST_CASE(
     );
 
     // A column name with a line break makes a header of several lines: still the stream's own
-    const std::vector<GColumn> named{GColumn{.name = "two\nlines", .type = columnType::INTEGER}};
+    const std::vector<GColumn> named{GColumn{.name = "two\nlines", .type = ColumnType::INTEGER}};
     for(bool const resume : {false, true}) {
         auto s =
-            recorder().stream("header", named, withTime::none, GStreamOptions{.resume = resume});
+            recorder().stream("header", named, WithTime::NONE, GStreamOptions{.resume = resume});
         s.append(GRow{std::int64_t{resume ? 2 : 1}});
     }
     CHECK(backupsOf(dir / "header.csv") == 0);
@@ -605,11 +605,11 @@ TEST_CASE(
     "GCsvSink::readRows() returns the complete rows of a file written for its columns",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("readrows");
+    GScratchDirectory const dir("readrows");
     std::filesystem::create_directories(dir / "");
     const std::vector<GColumn> columns{
-        GColumn{.name = "n", .type = columnType::INTEGER},
-        GColumn{.name = "note", .type = columnType::TEXT}
+        GColumn{.name = "n", .type = ColumnType::INTEGER},
+        GColumn{.name = "note", .type = ColumnType::TEXT}
     };
     {
         // A row with a missing field and a last row cut by a crash -- with the right number of
@@ -641,7 +641,7 @@ TEST_CASE(
     "GCsvSink::readValues() reads back every value the sink writes in each column type",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("readvalues");
+    GScratchDirectory const dir("readvalues");
     using std::chrono::duration_cast;
     auto const stamp = [](std::chrono::nanoseconds since_epoch) {
         return GTimeStamp(duration_cast<GTimeStamp::duration>(since_epoch));
@@ -650,11 +650,11 @@ TEST_CASE(
     using limits_u = std::numeric_limits<std::uint64_t>;
     using limits_d = std::numeric_limits<double>;
     // Per column type, the values written, the boundaries among them
-    const std::vector<std::pair<columnType, std::vector<GValue>>> table{
-        {columnType::INTEGER,
+    const std::vector<std::pair<ColumnType, std::vector<GValue>>> table{
+        {ColumnType::INTEGER,
          {std::int64_t{0}, std::int64_t{-1}, std::int64_t{42}, limits_i::min(), limits_i::max()}},
-        {columnType::UNSIGNED, {std::uint64_t{0}, std::uint64_t{7}, limits_u::max()}},
-        {columnType::FLOATING,
+        {ColumnType::UNSIGNED, {std::uint64_t{0}, std::uint64_t{7}, limits_u::max()}},
+        {ColumnType::FLOATING,
          {0.,
           -0.,
           -2.5,
@@ -663,15 +663,15 @@ TEST_CASE(
           limits_d::max(),
           limits_d::infinity(),
           -limits_d::infinity()}},
-        {columnType::BOOLEAN, {true, false}},
-        {columnType::TEXT,
+        {ColumnType::BOOLEAN, {true, false}},
+        {ColumnType::TEXT,
          {std::string(""),
           std::string("plain"),
           std::string(" space at the ends "),
           std::string("a, b"),
           std::string("say \"hi\""),
           std::string("two\nlines")}},
-        {columnType::TIMESTAMP,
+        {ColumnType::TIMESTAMP,
          {GTimeStamp{},
           stamp(std::chrono::nanoseconds{1'795'000'000'123'456'789}),
           stamp(std::chrono::nanoseconds{-86'400'500'000'000}),
@@ -681,7 +681,7 @@ TEST_CASE(
         const std::string name = "values_" + Gem::Common::enumName(type);
         const std::vector<GColumn> columns{GColumn{.name = "v", .type = type}};
         {
-            auto s = recorder().stream(name, columns, withTime::none);
+            auto s = recorder().stream(name, columns, WithTime::NONE);
             for(GValue const &value : values) {
                 s.append(GRow{value});
             }
@@ -697,12 +697,12 @@ TEST_CASE(
 
     // A row of all types at once, and "nan" (which equals nothing)
     const std::vector<GColumn> all{
-        GColumn{.name = "i", .type = columnType::INTEGER},
-        GColumn{.name = "u", .type = columnType::UNSIGNED},
-        GColumn{.name = "d", .type = columnType::FLOATING},
-        GColumn{.name = "b", .type = columnType::BOOLEAN},
-        GColumn{.name = "t", .type = columnType::TEXT},
-        GColumn{.name = "s", .type = columnType::TIMESTAMP}
+        GColumn{.name = "i", .type = ColumnType::INTEGER},
+        GColumn{.name = "u", .type = ColumnType::UNSIGNED},
+        GColumn{.name = "d", .type = ColumnType::FLOATING},
+        GColumn{.name = "b", .type = ColumnType::BOOLEAN},
+        GColumn{.name = "t", .type = ColumnType::TEXT},
+        GColumn{.name = "s", .type = ColumnType::TIMESTAMP}
     };
     const GRow row{
         std::int64_t{-3},
@@ -713,7 +713,7 @@ TEST_CASE(
         GTimeStamp{}
     };
     {
-        auto s = recorder().stream("all", all, withTime::none);
+        auto s = recorder().stream("all", all, WithTime::NONE);
         s.append(row);
     }
     auto const rows = GCsvSink::readValues(dir / "all.csv", all);
@@ -729,8 +729,8 @@ TEST_CASE(
         std::ofstream(dir / "edited.csv") << "n,b\n1,true\n2,yes\n-3,false\n4x,true\n5,false\n";
     }
     const std::vector<GColumn> edited{
-        GColumn{.name = "n", .type = columnType::UNSIGNED},
-        GColumn{.name = "b", .type = columnType::BOOLEAN}
+        GColumn{.name = "n", .type = ColumnType::UNSIGNED},
+        GColumn{.name = "b", .type = ColumnType::BOOLEAN}
     };
     CHECK(
         GCsvSink::readValues(dir / "edited.csv", edited) ==
@@ -755,14 +755,14 @@ TEST_CASE(
     "[common][record]"
 ) {
     // The GSink contract: write() and close() only after open(); close() also when open() threw
-    ScratchDirectory const dir("failopen");
-    auto const first = std::make_shared<ProbeSink>();
-    auto const failing = std::make_shared<ProbeSink>(ProbeSink::FailIn::OPEN);
-    auto const third = std::make_shared<ProbeSink>();
+    GScratchDirectory const dir("failopen");
+    auto const first = std::make_shared<GProbeSink>();
+    auto const failing = std::make_shared<GProbeSink>(GProbeSink::FailIn::OPEN);
+    auto const third = std::make_shared<GProbeSink>();
     auto s = recorder().stream(
         "failopen",
-        {GColumn{.name = "n", .type = columnType::INTEGER}},
-        withTime::none,
+        {GColumn{.name = "n", .type = ColumnType::INTEGER}},
+        WithTime::NONE,
         GStreamOptions{.sinks = {first, failing, third}}
     );
     CHECK_THROWS_AS(s.append(GRow{std::int64_t{1}}), std::runtime_error);
@@ -770,10 +770,10 @@ TEST_CASE(
         s.append(GRow{std::int64_t{2}});
         FAIL("a stream whose sink failed to open took a row");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         CHECK_THAT(e.what(), Catch::Matchers::ContainsSubstring("failed to open"));
     }
-    CHECK_THROWS_AS(s.close(), Gem::Common::gem_exception); // the rows held back reach no sink
+    CHECK_THROWS_AS(s.close(), Gem::Common::GException); // the rows held back reach no sink
     CHECK(first->calls == std::vector<std::string>{"open", "close"});
     CHECK(failing->calls == std::vector<std::string>{"open", "close"});
     CHECK(third->calls.empty());
@@ -784,14 +784,14 @@ TEST_CASE(
     "[common][record]"
 ) {
     // The handle's end and its move assignment do not throw, and closeAll() reports through the log
-    ScratchDirectory const dir("foreign_exception");
-    std::vector<GColumn> const columns{GColumn{.name = "n", .type = columnType::INTEGER}};
+    GScratchDirectory const dir("foreign_exception");
+    std::vector<GColumn> const columns{GColumn{.name = "n", .type = ColumnType::INTEGER}};
     auto const declare = [&columns](std::string const &name) {
         auto s = recorder().stream(
             name,
             columns,
-            withTime::none,
-            GStreamOptions{.sinks = {std::make_shared<ProbeSink>(ProbeSink::FailIn::CLOSE, true)}}
+            WithTime::NONE,
+            GStreamOptions{.sinks = {std::make_shared<GProbeSink>(GProbeSink::FailIn::CLOSE, true)}}
         );
         s.append(GRow{std::int64_t{1}});
         return s;
@@ -824,14 +824,14 @@ TEST_CASE(
             throw std::runtime_error("the log fails");
         }
     };
-    ScratchDirectory const dir("failing_log");
-    std::vector<GColumn> const columns{GColumn{.name = "n", .type = columnType::INTEGER}};
+    GScratchDirectory const dir("failing_log");
+    std::vector<GColumn> const columns{GColumn{.name = "n", .type = ColumnType::INTEGER}};
     auto const declare = [&columns](std::string const &name) {
         auto s = recorder().stream(
             name,
             columns,
-            withTime::none,
-            GStreamOptions{.sinks = {std::make_shared<ProbeSink>(ProbeSink::FailIn::CLOSE)}}
+            WithTime::NONE,
+            GStreamOptions{.sinks = {std::make_shared<GProbeSink>(GProbeSink::FailIn::CLOSE)}}
         );
         s.append(GRow{std::int64_t{1}});
         return s;
@@ -849,7 +849,7 @@ TEST_CASE(
     "a handle moved onto an open stream closes that stream and takes over the other",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("move");
+    GScratchDirectory const dir("move");
     auto target = recorder().stream<int>("target", {"n"});
     auto source = recorder().stream<int>("source", {"n"});
     target.append(1);
@@ -870,7 +870,7 @@ TEST_CASE(
 TEST_CASE("a sink added by name joins the next declaration of that stream", "[common][record]") {
     // A program adds a sink to a stream that another part of it declares later: the sink joins the
     // declarer's sinks (here the default CSV file), for that declaration only.
-    ScratchDirectory const dir("added");
+    GScratchDirectory const dir("added");
     recorder().addSink("foreign", std::make_shared<GJsonLinesSink>());
     {
         auto s = recorder().stream<int>("foreign", {"n"});
@@ -890,16 +890,16 @@ TEST_CASE("a sink added by name joins the next declaration of that stream", "[co
         recorder().addSink("open_already", std::make_shared<GJsonLinesSink>());
         FAIL("a sink was added to an open stream");
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         CHECK_THAT(e.what(), Catch::Matchers::ContainsSubstring("is open already"));
     }
-    CHECK_THROWS_AS(recorder().addSink("nothing", nullptr), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(recorder().addSink("nothing", nullptr), Gem::Common::GException);
 }
 
 TEST_CASE("rows held back reach the file when the stream closes", "[common][record]") {
-    ScratchDirectory const dir("flush");
+    GScratchDirectory const dir("flush");
     auto s =
-        recorder().stream<int>("held", {"n"}, withTime::none, GStreamOptions{.flushEvery = 100});
+        recorder().stream<int>("held", {"n"}, WithTime::NONE, GStreamOptions{.flush_every = 100});
     s.append(1);
     s.append(2);
     CHECK(not std::filesystem::exists(dir / "held.csv"));
@@ -912,15 +912,15 @@ TEST_CASE(
     "rows appended from several threads are whole and keep each thread's order",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("threads");
+    GScratchDirectory const dir("threads");
     constexpr int N_THREADS = 8;
     constexpr int N_ROWS = 500;
     {
         auto s = recorder().stream<int, int, std::string>(
             "threads",
             {"thread", "row", "text"},
-            withTime::none,
-            GStreamOptions{.flushEvery = 7}
+            WithTime::NONE,
+            GStreamOptions{.flush_every = 7}
         );
         std::vector<std::jthread> threads;
         threads.reserve(N_THREADS);
@@ -952,12 +952,12 @@ TEST_CASE("the directory is ./records until it is set", "[common][record]") {
 
 /******************************************************************************/
 TEST_CASE("GTextSink: one row per line with the values separated by a space", "[common][record]") {
-    ScratchDirectory const dir("text");
+    GScratchDirectory const dir("text");
     {
         auto s = recorder().stream<std::uint64_t, double, bool, std::string>(
             "plain",
             {"n", "x", "ok", "note"},
-            withTime::none,
+            WithTime::NONE,
             GStreamOptions{.sinks = {std::make_shared<GTextSink>()}}
         );
         s.append(7, 2.5, true, "some text\n");
@@ -970,17 +970,17 @@ TEST_CASE("GTextSink: one row per line with the values separated by a space", "[
     CHECK_FALSE(std::filesystem::exists(dir / "plain.csv")); // the sinks given replace the default
 }
 TEST_CASE("a handle tells its name and columns and an empty one has none", "[common][record]") {
-    ScratchDirectory const dir("handle");
+    GScratchDirectory const dir("handle");
     auto const s = recorder().stream(
         "described",
-        {GColumn{.name = "x", .type = columnType::FLOATING}},
-        withTime::wall
+        {GColumn{.name = "x", .type = ColumnType::FLOATING}},
+        WithTime::WALL
     );
     CHECK(s.name() == "described");
     CHECK(
         s.columns() == std::vector<GColumn>{
-                           GColumn{.name = "time", .type = columnType::TIMESTAMP},
-                           GColumn{.name = "x", .type = columnType::FLOATING}
+                           GColumn{.name = "time", .type = ColumnType::TIMESTAMP},
+                           GColumn{.name = "x", .type = ColumnType::FLOATING}
                        }
     );
     auto const typed = recorder().stream<int>("typed", {"n"});
@@ -990,19 +990,19 @@ TEST_CASE("a handle tells its name and columns and an empty one has none", "[com
     CHECK_FALSE(empty.isOpen());
     CHECK(empty.name().empty());
     CHECK(empty.columns().empty());
-    CHECK_THROWS_AS(empty.append(GRow{1.}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(empty.append(GRow{1.}), Gem::Common::GException);
     CHECK_NOTHROW(empty.close());
     GStreamT<int> empty_typed;
     CHECK_FALSE(empty_typed.isOpen());
     CHECK(empty_typed.name().empty());
-    CHECK_THROWS_AS(empty_typed.append(1), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(empty_typed.append(1), Gem::Common::GException);
 }
 
 TEST_CASE(
     "a file sink names its file by the output rule and knows it once open",
     "[common][record]"
 ) {
-    ScratchDirectory const dir("paths");
+    GScratchDirectory const dir("paths");
     auto const csv = std::make_shared<GCsvSink>();
     GStreamInfo const info{.name = "where", .directory = dir.path()};
     CHECK(csv->fileFor(info) == dir / "where.csv");
@@ -1010,7 +1010,7 @@ TEST_CASE(
     CHECK(GTextSink().fileFor(info) == dir / "where.log");
     {
         auto s =
-            recorder().stream<int>("where", {"n"}, withTime::none, GStreamOptions{.sinks = {csv}});
+            recorder().stream<int>("where", {"n"}, WithTime::NONE, GStreamOptions{.sinks = {csv}});
         CHECK(csv->path().empty()); // opened at the first write
         s.append(1);
         CHECK(csv->path() == dir / "where.csv");
@@ -1018,13 +1018,13 @@ TEST_CASE(
 }
 
 TEST_CASE("the types of the values: typeOf() columnTypeOf() and toValue()", "[common][record]") {
-    static_assert(columnTypeOf<bool>() == columnType::BOOLEAN);
-    static_assert(columnTypeOf<std::int8_t>() == columnType::INTEGER);
-    static_assert(columnTypeOf<unsigned short>() == columnType::UNSIGNED);
-    static_assert(columnTypeOf<float>() == columnType::FLOATING);
-    static_assert(columnTypeOf<char const *>() == columnType::TEXT);
-    static_assert(columnTypeOf<std::string const &>() == columnType::TEXT);
-    static_assert(columnTypeOf<GTimeStamp>() == columnType::TIMESTAMP);
+    static_assert(columnTypeOf<bool>() == ColumnType::BOOLEAN);
+    static_assert(columnTypeOf<std::int8_t>() == ColumnType::INTEGER);
+    static_assert(columnTypeOf<unsigned short>() == ColumnType::UNSIGNED);
+    static_assert(columnTypeOf<float>() == ColumnType::FLOATING);
+    static_assert(columnTypeOf<char const *>() == ColumnType::TEXT);
+    static_assert(columnTypeOf<std::string const &>() == ColumnType::TEXT);
+    static_assert(columnTypeOf<GTimeStamp>() == ColumnType::TIMESTAMP);
 
     CHECK(toValue(std::int16_t{-3}) == GValue(std::int64_t{-3}));
     CHECK(toValue(std::uint8_t{200}) == GValue(std::uint64_t{200}));
@@ -1033,22 +1033,22 @@ TEST_CASE("the types of the values: typeOf() columnTypeOf() and toValue()", "[co
     CHECK(toValue(std::string_view("text")) == GValue(std::string("text")));
     const GTimeStamp stamp = std::chrono::system_clock::now();
     CHECK(toValue(stamp) == GValue(stamp));
-    CHECK(typeOf(toValue(std::int16_t{-3})) == columnType::INTEGER);
-    CHECK(typeOf(GValue(std::uint64_t{1})) == columnType::UNSIGNED);
-    CHECK(typeOf(GValue(std::string())) == columnType::TEXT);
-    CHECK(typeOf(GValue(stamp)) == columnType::TIMESTAMP);
+    CHECK(typeOf(toValue(std::int16_t{-3})) == ColumnType::INTEGER);
+    CHECK(typeOf(GValue(std::uint64_t{1})) == ColumnType::UNSIGNED);
+    CHECK(typeOf(GValue(std::string())) == ColumnType::TEXT);
+    CHECK(typeOf(GValue(stamp)) == ColumnType::TIMESTAMP);
 
     CHECK(
-        GColumn{.name = "a", .type = columnType::TEXT} ==
-        GColumn{.name = "a", .type = columnType::TEXT}
+        GColumn{.name = "a", .type = ColumnType::TEXT} ==
+        GColumn{.name = "a", .type = ColumnType::TEXT}
     );
     CHECK_FALSE(
-        GColumn{.name = "a", .type = columnType::TEXT} ==
-        GColumn{.name = "a", .type = columnType::BOOLEAN}
+        GColumn{.name = "a", .type = ColumnType::TEXT} ==
+        GColumn{.name = "a", .type = ColumnType::BOOLEAN}
     );
     CHECK_FALSE(
-        GColumn{.name = "a", .type = columnType::TEXT} ==
-        GColumn{.name = "b", .type = columnType::TEXT}
+        GColumn{.name = "a", .type = ColumnType::TEXT} ==
+        GColumn{.name = "b", .type = ColumnType::TEXT}
     );
-    CHECK(Gem::Common::enumName(columnType::TIMESTAMP) == "timestamp");
+    CHECK(Gem::Common::enumName(ColumnType::TIMESTAMP) == "TIMESTAMP");
 }

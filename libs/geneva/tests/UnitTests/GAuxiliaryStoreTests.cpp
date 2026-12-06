@@ -46,7 +46,7 @@
 #include "geneva/genome/GAuxiliaryStore.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Geneva::Genome;
@@ -103,11 +103,11 @@ TEST_CASE(
 // would dereference the end iterator for a missing key.
 TEST_CASE("GAuxiliaryStore POD blocks: a missing key or another POD type throws", "[aux]") {
     GAuxiliaryStore s;
-    CHECK_THROWS_AS(s.metaRecords<AuxGaussRecord>(KEY), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.metaRecords<AuxGaussRecord>(KEY), Gem::Common::GException);
 
     s.installAuxBlock<AuxGaussRecord>(KEY, 3);
     CHECK_NOTHROW(s.metaRecords<AuxGaussRecord>(KEY));
-    CHECK_THROWS_AS(s.metaRecords<std::uint8_t>(KEY), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(s.metaRecords<std::uint8_t>(KEY), Gem::Common::GException);
 }
 
 /******************************************************************************/
@@ -141,7 +141,7 @@ TEST_CASE(
     // compare() ignores the scratch: ind (with scratch) equals bare (without).
     CHECK_NOTHROW(ind->compare(
         *bare,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 
@@ -151,7 +151,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The scratch rides make_wire_omitted_ptr_member: serialized by value on a checkpoint/file, but omitted
+// The scratch rides makeWireOmittedPtrMember: serialized by value on a checkpoint/file, but omitted
 // on the wire. Crucially, a wire load must leave the target's default (non-null) store in place rather
 // than nulling scratch_ -- scratch() dereferences it unguarded, so nulling it would be a latent crash.
 TEST_CASE(
@@ -159,7 +159,7 @@ TEST_CASE(
     "[aux][wire]"
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
-    using mode = Gem::Common::serializationMode;
+    using mode = Gem::Common::SerializationMode;
     namespace Courtier = Gem::Courtier;
 
     auto const with_scratch = [] {
@@ -174,7 +174,7 @@ TEST_CASE(
     {
         auto const original = with_scratch();
         GTestIndividual3 restored;
-        restored.fromString(original->toString(mode::GEM_BINARY), mode::GEM_BINARY);
+        restored.fromString(original->toString(mode::BINARY), mode::BINARY);
         REQUIRE(restored.scratch().hasAux(KEY)); // scratch survived the checkpoint
         CHECK(restored.scratch().metaRecords<AuxGaussRecord>(KEY)[0].sigma == 1.5f);
     }
@@ -193,7 +193,7 @@ TEST_CASE(
         {
             Courtier::GWireSerializationScope const scope(&send_ctx);
             wire = original->toString(
-                mode::GEM_BINARY
+                mode::BINARY
             ); // first send: carries the layout, omits the scratch
         }
 
@@ -204,7 +204,7 @@ TEST_CASE(
         GTestIndividual3 restored;
         {
             Courtier::GWireSerializationScope const scope(&recv_ctx);
-            restored.fromString(wire, mode::GEM_BINARY);
+            restored.fromString(wire, mode::BINARY);
         }
         CHECK_FALSE(
             restored.scratch().hasAux(KEY)
@@ -279,13 +279,13 @@ void checkSameScratch(
             CHECK(ra[r].counter == rb[r].counter);
         }
     }
-    CHECK(a.getNAdaptions() == b.getNAdaptions());
+    CHECK(a.nAdaptions() == b.nAdaptions());
     REQUIRE((a.personalityRef() == nullptr) == (b.personalityRef() == nullptr));
     if(a.personalityRef()) {
         CHECK(a.personalityRef() != b.personalityRef()); // a copy, not shared
         CHECK_NOTHROW(a.personalityRef()->compare(
             *b.personalityRef(),
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
     }
@@ -298,7 +298,7 @@ TEST_CASE(
 ) {
     using Gem::Geneva::Individuals::GTestIndividual3;
     using ParChild = Gem::Geneva::OptimizationAlgorithms::GBaseParChildPersonalityTraits;
-    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits;
     const std::vector<AuxKey> keys{KEY, KEY + 1, KEY + 2, KEY + 3, KEY + 100};
 
     // Each case: the source's shape, then the target's (number of blocks, personality)
@@ -382,16 +382,16 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     // particle is made to register it, and no copy with the particle's personality, which would
     // deep-clone the previous personal best.
     using Gem::Geneva::Individuals::GTestIndividual3;
-    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits;
+    using Swarm = Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmPersonalityTraits;
 
     GTestIndividual3 particle;
     shapeStore(particle.scratch(), 2, 3.F, false);
     particle.setPersonality(std::make_shared<Swarm>());
     particle.process();
-    auto &traits = particle.getPersonalityTraits<Swarm>();
+    auto &traits = particle.personalityTraits<Swarm>();
     traits.registerPersonalBest(particle); // the first: a clone, there is no best yet
-    REQUIRE(traits.getPersonalBest());
-    const auto *const stored = traits.getPersonalBest().get();
+    REQUIRE(traits.personalBest());
+    const auto *const stored = traits.personalBest().get();
 
     const auto allocations_of = [](auto &&f) {
         allocationControl().counted = 0;
@@ -408,13 +408,13 @@ TEST_CASE("Swarm: a personal best is registered for less than a clone of the par
     CHECK(registration < clone);
 
     // The same result as before: the stored best equals the particle, without a personality
-    const auto best = traits.getPersonalBest();
+    const auto best = traits.personalBest();
     CHECK(best.get() == stored); // loaded in place
-    CHECK(best->getPersonality() == "PERSONALITY_NONE");
+    CHECK(best->personality() == "PERSONALITY_NONE");
     CHECK(std::ranges::equal(best->internalDoubleValues(), particle.internalDoubleValues()));
     CHECK(std::ranges::equal(best->internalFloatValues(), particle.internalFloatValues()));
     CHECK(std::ranges::equal(best->internalInt32Values(), particle.internalInt32Values()));
     CHECK(std::ranges::equal(best->internalBoolValues(), particle.internalBoolValues()));
-    CHECK(traits.getPersonalBestQuality() == particle.fitness());
-    CHECK(&particle.getPersonalityTraits<Swarm>() == &traits); // the particle keeps its personality
+    CHECK(traits.personalBestQuality() == particle.fitness());
+    CHECK(&particle.personalityTraits<Swarm>() == &traits); // the particle keeps its personality
 }

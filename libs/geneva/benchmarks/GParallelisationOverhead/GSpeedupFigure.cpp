@@ -71,13 +71,10 @@ namespace {
 
 using Gem::Dietrich::GDataLog;
 using Gem::Dietrich::GPlotSpec;
-using Gem::Dietrich::graphPlotMode;
-using Gem::Dietrich::legendPosition;
-using Gem::Dietrich::plotBackend;
-using Gem::Dietrich::plotKind;
-
-/// The width of the drawn lines, and of their samples in the legend
-constexpr std::uint32_t LINEWIDTH = 2;
+using Gem::Dietrich::GraphPlotMode;
+using Gem::Dietrich::LegendPosition;
+using Gem::Dietrich::PlotBackend;
+using Gem::Dietrich::PlotKind;
 
 /******************************************************************************/
 /** One evaluation time of a speed-up series: the speed-up, its error, and how many runs gave it */
@@ -201,14 +198,14 @@ std::pair<std::string, std::string> splitLabel(const std::string &argument) {
  * @param name root, gnuplot, matplotlib or octave
  * @return The dietrich backend
  */
-plotBackend backendFromName(const std::string &name) {
+PlotBackend backendFromName(const std::string &name) {
     // The data export is not a figure
-    if(const auto backend = Gem::Common::enumFromName<plotBackend>(name);
-       backend && *backend != plotBackend::DATA) {
+    if(const auto backend = Gem::Common::enumFromName<PlotBackend>(name);
+       backend && *backend != PlotBackend::DATA) {
         return *backend;
     }
     throw std::runtime_error(
-        "GSpeedupFigure: unknown backend \"" + name + "\" (root, gnuplot, matplotlib, octave)"
+        "GSpeedupFigure: unknown backend \"" + name + "\" (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE)"
     );
 }
 
@@ -216,16 +213,16 @@ plotBackend backendFromName(const std::string &name) {
 /**
  * Translates a legend position of the command line.
  *
- * @param name free, bottom_right, center_right, top_left, bottom_left or top_right
+ * @param name free, BOTTOM_RIGHT, CENTER_RIGHT, TOP_LEFT, BOTTOM_LEFT or TOP_RIGHT
  * @return The corner, or nothing for free (the freest corner of each pad)
  */
-std::optional<legendPosition> legendFromName(const std::string &name) {
+std::optional<LegendPosition> legendFromName(const std::string &name) {
     if(name == "free") {
         return std::nullopt;
     }
     // A corner or the middle of the right side; the option offers "free" instead of AUTO and FREEST
-    if(const auto position = Gem::Common::enumFromName<legendPosition>(name);
-       position && *position != legendPosition::AUTO && *position != legendPosition::FREEST) {
+    if(const auto position = Gem::Common::enumFromName<LegendPosition>(name);
+       position && *position != LegendPosition::AUTO && *position != LegendPosition::FREEST) {
         return position;
     }
     throw std::runtime_error("GSpeedupFigure: unknown legend position \"" + name + "\"");
@@ -252,7 +249,7 @@ void declarePad(
     const std::vector<std::pair<std::string, SpeedupSeries>> &series,
     double ideal,
     double up_to,
-    std::optional<legendPosition> corner
+    std::optional<LegendPosition> corner
 ) {
     // What the pad shows: the points of every series up to its longest time, and the ideal line
     std::vector<std::vector<std::pair<double, double>>> curves;
@@ -276,17 +273,17 @@ void declarePad(
     // from the lower left and flatten under the ideal line, so the lower right, which the library
     // prefers, is usually free; a consumer that stays far below the others runs along the bottom,
     // and then the middle of the right side or a corner is.
-    const legendPosition legend =
+    const LegendPosition legend =
         corner.value_or(Gem::Dietrich::freestLegendCorner(curves, {}, curves.size()));
 
     std::optional<GDataLog::SeriesId> primary;
     const auto declare = [&](const std::string &name,
                              const std::vector<std::pair<double, double>> &points,
                              const SpeedupSeries *errors) {
-        GPlotSpec spec(plotKind::graph_2d_err);
-        spec.plot_mode = graphPlotMode::CURVE;
+        GPlotSpec spec(PlotKind::GRAPH_2D_ERR);
+        spec.plot_mode = GraphPlotMode::CURVE;
         spec.name = name;
-        spec.line_width = LINEWIDTH;
+        spec.line_width = 2;
         if(not primary) {
             spec.pad_title = title;
             spec.legend = legend;
@@ -316,7 +313,7 @@ struct Arguments {
     double ideal = 0.;                          ///< The ideal speed-up; no line if 0
     std::vector<double> zooms;                  ///< The further pads, by longest time shown
     std::string figure = "speedupComparison.C"; ///< The plot script to write
-    std::string backend = "root";               ///< The dietrich backend, by name
+    std::string backend = "ROOT";               ///< The dietrich backend, by name
     std::string means_file;                     ///< Where the means go; nowhere if empty
     bool no_title = false;                      ///< Leave the figure's title out
     std::string legend = "free";                ///< Where the legends lie
@@ -369,8 +366,8 @@ std::optional<Arguments> parseArguments(int argc, char **argv) {
         args.legend,
         args.legend,
         "Where the legend of a pad lies: free (the corner, per pad, that covers the least of the "
-        "curves, the lower right where it is free), bottom_right, center_right, "
-        "top_left, bottom_left or top_right"
+        "curves, the lower right where it is free), BOTTOM_RIGHT, CENTER_RIGHT, "
+        "TOP_LEFT, BOTTOM_LEFT or TOP_RIGHT"
     );
     parser.registerCLFlag(
         "no_title",

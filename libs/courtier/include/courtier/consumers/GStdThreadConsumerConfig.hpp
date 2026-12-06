@@ -58,8 +58,7 @@ struct GStdThreadConsumerConfig {
     static constexpr std::string_view MNEMONIC = "stc";
 
     /// The number of worker threads; 0: as many as the hardware threads assigned to the process
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    unsigned int nThreads = 0;
+    unsigned int n_threads = 0;
 
     /**
      * @brief The command-line options, in the order of the help text; their defaults are the
@@ -72,7 +71,7 @@ struct GStdThreadConsumerConfig {
         return std::make_tuple(
             setting(
                 "n_worker_threads",
-                &config_type::nThreads,
+                &config_type::n_threads,
                 "[stc] The number of worker threads (0: the hardware threads of the process)"
             )
                 .hidden()

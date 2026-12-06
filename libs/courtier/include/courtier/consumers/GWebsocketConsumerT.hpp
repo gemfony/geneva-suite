@@ -56,8 +56,8 @@ namespace Gem::Courtier {
  * as long as it likes over a message without its connection, or any other, missing a ping.
  *
  * The end of a run (stopServer()): every client is told that the run has ended (close code
- * GCONSUMERCLOSECODERUNENDED) and the server waits for the connections to end, at most the stop
- * grace (GWEBSOCKETCONSUMERSTOPGRACE by default); see GPeerConsumerT.
+ * CONSUMER_CLOSE_CODE_RUN_ENDED) and the server waits for the connections to end, at most the stop
+ * grace (WEBSOCKET_CONSUMER_STOP_GRACE by default); see GPeerConsumerT.
  *
  * Lost clients: with the keep-alive on (a ping interval above 0) a lost client ends its connection
  * by the idle limit and what it held is put back at once; without it a client that vanishes
@@ -78,7 +78,7 @@ public:
      * @brief Constructs the websocket consumer from the configuration of its family.
      *
      * @param config Reads listenAddress (the IP address to listen on), port (0 lets the OS
-     *        pick; the chosen port is read back with getPort() after startServer()), nThreads (the I/O threads, and as many threads for the
+     *        pick; the chosen port is read back with port() after startServer()), nThreads (the I/O threads, and as many threads for the
      *        sessions; 0 selects getNHardwareThreads()), serializationMode (the wire format),
      *        pingInterval (seconds of silence after which a ping is sent; after twice that time
      *        without any inbound data the client is presumed gone; 0 switches this off) and
@@ -87,25 +87,25 @@ public:
      */
     explicit GWebsocketConsumerT(
         const config_type &config,
-        std::chrono::milliseconds stop_grace = GWEBSOCKETCONSUMERSTOPGRACE
+        std::chrono::milliseconds stop_grace = WEBSOCKET_CONSUMER_STOP_GRACE
     )
       : GPeerConsumerT<processable_type>(
             CONSUMER_NAME,
             std::make_unique<Consumers::GWebsocketListener>(
                 CONSUMER_NAME,
-                config.listenAddress,
+                config.listen_address,
                 config.port,
                 Consumers::GWebsocketPeer::GOptions{
                     .name = "GWebsocketConsumerT<> session",
-                    .mode = config.serializationMode,
-                    .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = config.pingInterval.value
+                    .mode = config.serialization_mode,
+                    .verbose_control_frames = config.verbose_control_frames,
+                    .ping_interval = config.ping_interval.value
                 },
-                config.nThreads,
+                config.n_threads,
                 stop_grace
             ),
-            config.nThreads,
-            config.serializationMode
+            config.n_threads,
+            config.serialization_mode
         ) { /* nothing */
     }
 
@@ -124,8 +124,8 @@ public:
      * @brief The port the server listens on (useful when 0 was passed to pick an ephemeral port).
      * @return The port asked for before startServer(), the bound one afterwards
      */
-    [[nodiscard]] unsigned short getPort() const noexcept {
-        return static_cast<const Consumers::GWebsocketListener &>(this->listener()).getPort();
+    [[nodiscard]] unsigned short port() const noexcept {
+        return static_cast<const Consumers::GWebsocketListener &>(this->listener()).port();
     }
 
 private:

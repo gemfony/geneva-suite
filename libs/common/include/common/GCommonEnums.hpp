@@ -69,7 +69,7 @@ namespace Gem::Common {
  * limit. A fixed constant, not a build switch: it is part of the
  * type of installed queues, so a program and the libraries must agree on it.
  */
-constexpr std::size_t DEFAULTBUFFERSIZE = 5000;
+inline constexpr std::size_t DEFAULT_BUFFER_SIZE = 5000;
 
 /******************************************************************************/
 // A basetype used for all enums in Geneva
@@ -105,8 +105,7 @@ using ENUMBASETYPE = std::uint16_t;
  * @endcode
  */
 template <typename enum_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept named_enum =
+concept NamedEnum =
     std::is_enum_v<enum_type> && requires { gem_enum_names(std::declval<enum_type>()); };
 
 namespace Detail {
@@ -115,11 +114,11 @@ namespace Detail {
  * the overload and is not read, so any value of the enum serves, also one that is none of its
  * enumerators.
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 inline constexpr auto enum_names_v = gem_enum_names(static_cast<enum_type>(0));
 
 /** @brief The values of an enum, in the order of its name table */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 inline constexpr auto enum_values_v = []<std::size_t... POS>(std::index_sequence<POS...>) {
     return std::array<enum_type, sizeof...(POS)>{enum_names_v<enum_type>.at(POS).first...};
 }(std::make_index_sequence<enum_names_v<enum_type>.size()>{});
@@ -130,7 +129,7 @@ inline constexpr auto enum_values_v = []<std::size_t... POS>(std::index_sequence
  * @tparam enum_type An enum with a name table
  * @return true if no value and no name appears twice
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 consteval bool enumNamesAreComplete() {
     auto const &names = Detail::enum_names_v<enum_type>;
     for(std::size_t pos = 0; pos < names.size(); ++pos) {
@@ -152,7 +151,7 @@ consteval bool enumNamesAreComplete() {
  * @param value The value
  * @return Its name, or "<invalid value N>" for a value without one
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] constexpr std::string enumName(enum_type value) {
     static_assert(
         enumNamesAreComplete<enum_type>(),
@@ -173,7 +172,7 @@ template <named_enum enum_type>
  * @param name A name, spelled exactly as in the table
  * @return The value, or nothing if no value has this name
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] constexpr std::optional<enum_type> enumFromName(std::string_view name) noexcept {
     static_assert(
         enumNamesAreComplete<enum_type>(),
@@ -193,7 +192,7 @@ template <named_enum enum_type>
  * @tparam enum_type The enum whose names are listed
  * @return The names in the order of the table, separated by commas and a final "or"
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 [[nodiscard]] std::string enumNameList() {
     auto const &names = Detail::enum_names_v<enum_type>;
     std::string text;
@@ -224,7 +223,7 @@ template <named_enum enum_type>
  * @param x The enum value to be streamed out
  * @return A reference to the output stream
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::ostream &operator<<(std::ostream &o, enum_type const &x) {
     // The wide intermediate keeps a std::uint8_t-based enum printing as a
     // number rather than as a single character
@@ -239,7 +238,7 @@ std::ostream &operator<<(std::ostream &o, enum_type const &x) {
  * @param x The enum value to be filled from the stream (unchanged if the stream fails)
  * @return A reference to the input stream
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::istream &operator>>(std::istream &i, enum_type &x) {
     // Wide intermediate for the same reason as in operator<< (a std::uint8_t
     // would otherwise be read as a single character)
@@ -262,7 +261,7 @@ std::istream &operator>>(std::istream &i, enum_type &x) {
  * @tparam enum_type The enum whose values are listed
  * @return The numeric values, separated by commas and a final "or"
  */
-template <named_enum enum_type>
+template <NamedEnum enum_type>
 std::string numericEnumValueList() {
     auto const &values = Detail::enum_values_v<enum_type>;
     std::string text;
@@ -279,23 +278,23 @@ std::string numericEnumValueList() {
 /**
  * The limit for similarity checks of floating point numbers
  */
-constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
+inline constexpr double CE_DEF_SIMILARITY_DIFFERENCE = 1e-5;
 
 /******************************************************************************/
 /**
  * Indicates whether higher or lower values are considered better. Needed e.g.
  * in conjunction with the sorting in priority queues.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class sortOrder : Gem::Common::ENUMBASETYPE {
-    LOWERISBETTER = 0,
-    HIGHERISBETTER = 1
+enum class SortOrder : Gem::Common::ENUMBASETYPE {
+    LOWER_IS_BETTER = 0,
+    HIGHER_IS_BETTER = 1
 };
 
 /** @brief The names of the sort orders, as a configuration file holds them */
-constexpr auto gem_enum_names(sortOrder) {
-    return std::to_array<std::pair<sortOrder, std::string_view>>(
-        {{sortOrder::LOWERISBETTER, "LOWERISBETTER"}, {sortOrder::HIGHERISBETTER, "HIGHERISBETTER"}}
+constexpr auto gem_enum_names(SortOrder) {
+    return std::to_array<std::pair<SortOrder, std::string_view>>(
+        {{SortOrder::LOWER_IS_BETTER, "LOWER_IS_BETTER"},
+         {SortOrder::HIGHER_IS_BETTER, "HIGHER_IS_BETTER"}}
     );
 }
 
@@ -303,8 +302,7 @@ constexpr auto gem_enum_names(sortOrder) {
 /**
  * Different log and exception types
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class logType : Gem::Common::ENUMBASETYPE {
+enum class LogType : Gem::Common::ENUMBASETYPE {
     ERROR_REPORT = 0, ///< An error where it is finally handled: logged and recorded (see GEM_ERROR)
     TERMINATION = 1,
     WARNING = 2,
@@ -315,17 +313,17 @@ enum class logType : Gem::Common::ENUMBASETYPE {
     EXIT = 7 ///< A deliberate, clean program exit with a chosen return code (see GEM_LOGEXIT)
 };
 
-/** @brief The names of the logType values, e.g. as a recorded log's column "severity" holds them */
-constexpr auto gem_enum_names(logType) {
-    return std::to_array<std::pair<logType, std::string_view>>(
-        {{logType::ERROR_REPORT, "ERROR_REPORT"},
-         {logType::TERMINATION, "TERMINATION"},
-         {logType::WARNING, "WARNING"},
-         {logType::LOGGING, "LOGGING"},
-         {logType::FILE, "FILE"},
-         {logType::STDOUT, "STDOUT"},
-         {logType::STDERR, "STDERR"},
-         {logType::EXIT, "EXIT"}}
+/** @brief The names of the LogType values, e.g. as a recorded log's column "severity" holds them */
+constexpr auto gem_enum_names(LogType) {
+    return std::to_array<std::pair<LogType, std::string_view>>(
+        {{LogType::ERROR_REPORT, "ERROR_REPORT"},
+         {LogType::TERMINATION, "TERMINATION"},
+         {LogType::WARNING, "WARNING"},
+         {LogType::LOGGING, "LOGGING"},
+         {LogType::FILE, "FILE"},
+         {LogType::STDOUT, "STDOUT"},
+         {LogType::STDERR, "STDERR"},
+         {LogType::EXIT, "EXIT"}}
     );
 }
 
@@ -333,18 +331,17 @@ constexpr auto gem_enum_names(logType) {
 /**
  * Used in parameter definitions (GParserBuilder)
  */
-constexpr bool VAR_IS_ESSENTIAL = true;
-constexpr bool VAR_IS_SECONDARY = false;
+inline constexpr bool VAR_IS_ESSENTIAL = true;
+inline constexpr bool VAR_IS_SECONDARY = false;
 
 /******************************************************************************/
 /**
  * The serialization modes. The two GArchive (Weft) codecs are the only modes; configuration files
  * carry their numeric values 3 and 4, and the values 0-2 are not valid modes.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class serializationMode : Gem::Common::ENUMBASETYPE {
-    GEM_BINARY = 3, ///< GArchive flat little-endian binary codec (the networked-wire default)
-    GEM_JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
+enum class SerializationMode : Gem::Common::ENUMBASETYPE {
+    BINARY = 3, ///< GArchive flat little-endian binary codec (the networked-wire default)
+    JSON = 4    ///< GArchive self-describing JSON codec (the checkpoint default)
 };
 
 /**
@@ -352,25 +349,20 @@ enum class serializationMode : Gem::Common::ENUMBASETYPE {
  * names no mode fails the stream, so that an option or a configuration that names one is refused
  * where it is read
  */
-constexpr auto gem_enum_names(serializationMode) {
-    return std::to_array<std::pair<serializationMode, std::string_view>>(
-        {{serializationMode::GEM_BINARY, "GEM_BINARY"}, {serializationMode::GEM_JSON, "GEM_JSON"}}
+constexpr auto gem_enum_names(SerializationMode) {
+    return std::to_array<std::pair<SerializationMode, std::string_view>>(
+        {{SerializationMode::BINARY, "BINARY"}, {SerializationMode::JSON, "JSON"}}
     );
 }
 
 /******************************************************************************/
-/**
- * Specification of whether checkExpectation should emit messages
- */
-constexpr bool CE_SILENT = false;
-constexpr bool CE_WITH_MESSAGES = true;
+inline constexpr bool CE_WITH_MESSAGES = true;
 
 /******************************************************************************/
 /**
  * Needed to express expectations in testing framework.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class expectation : Gem::Common::ENUMBASETYPE {
+enum class Expectation : Gem::Common::ENUMBASETYPE {
     EQUALITY = 0 // bitwise equality of all checked components
         ,
     FP_SIMILARITY = 1 // equality for non-floating point components, similarity for floating point
@@ -379,11 +371,11 @@ enum class expectation : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the expectations, as the expectation checks report them */
-constexpr auto gem_enum_names(expectation) {
-    return std::to_array<std::pair<expectation, std::string_view>>(
-        {{expectation::EQUALITY, "EQUALITY"},
-         {expectation::FP_SIMILARITY, "FP_SIMILARITY"},
-         {expectation::INEQUALITY, "INEQUALITY"}}
+constexpr auto gem_enum_names(Expectation) {
+    return std::to_array<std::pair<Expectation, std::string_view>>(
+        {{Expectation::EQUALITY, "EQUALITY"},
+         {Expectation::FP_SIMILARITY, "FP_SIMILARITY"},
+         {Expectation::INEQUALITY, "INEQUALITY"}}
     );
 }
 
@@ -392,11 +384,11 @@ constexpr auto gem_enum_names(expectation) {
  * The number of threads getNHardwareThreads() reports when the system does not say how many
  * hardware threads the process may use.
  */
-constexpr unsigned int DEFAULTNHARDWARETHREADS = 2;
+inline constexpr unsigned int DEFAULT_N_HARDWARE_THREADS = 2;
 /**
  * Specification of the default maximum number of threads
  */
-constexpr unsigned int DEFAULTMAXNHARDWARETHREADS = 4;
+inline constexpr unsigned int DEFAULT_MAX_N_HARDWARE_THREADS = 4;
 
 /******************************************************************************/
 

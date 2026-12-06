@@ -43,8 +43,8 @@ namespace Gem::Common {
 /******************************************************************************/
 /**
  * @file GArchiveNamed.hpp
- * @brief The named-member spellings for a hand-written serialize(): @ref Gem::Common::archive_named
- * (a plain member by NVP) and @ref Gem::Common::archive_named_base (a base slice by NVP), both routing
+ * @brief The named-member spellings for a hand-written serialize(): @ref Gem::Common::archiveNamed
+ * (a plain member by NVP) and @ref Gem::Common::archiveNamedBase (a base slice by NVP), both routing
  * to the @c GArchive (Weft) codecs. A serialize() body written against these helpers works
  * unchanged across the binary and JSON codecs.
  *
@@ -68,22 +68,20 @@ inline constexpr bool archive_is_saving_v = archive_type::is_saving;
  * @param ar The archive. @param name The NVP tag. @param ref The member reference.
  */
 template <typename archive_type, typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline void archive_named(archive_type &ar, const char *name, T &ref) {
-    ar &Gem::Weft::make_nvp(name, ref);
+inline void archiveNamed(archive_type &ar, const char *name, T &ref) {
+    ar &Gem::Weft::makeNvp(name, ref);
 }
 
 /**
  * @brief Emits the @p base_type slice of @p derived as a named, nested sub-object, nesting via
- * @c named_base so base/derived members cannot collide on a shared name in the self-describing
+ * @c namedBase so base/derived members cannot collide on a shared name in the self-describing
  * (JSON) codec.
  * @tparam base_type The base slice to serialize.
  * @param ar The archive. @param name The NVP tag. @param derived The derived object.
  */
 template <typename base_type, typename archive_type, typename derived_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline void archive_named_base(archive_type &ar, const char *name, derived_type &derived) {
-    ar &Gem::Weft::named_base<base_type>(name, derived);
+inline void archiveNamedBase(archive_type &ar, const char *name, derived_type &derived) {
+    ar &Gem::Weft::namedBase<base_type>(name, derived);
 }
 
 /**
@@ -92,25 +90,22 @@ inline void archive_named_base(archive_type &ar, const char *name, derived_type 
  * @param ar The archive. @param name The NVP tag. @param data The block address. @param bytes The block length.
  */
 template <typename archive_type>
-// NOLINTBEGIN(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline void
-archive_named_binary(archive_type &ar, const char *name, void *data, std::size_t bytes) {
+inline void archiveNamedBinary(archive_type &ar, const char *name, void *data, std::size_t bytes) {
     // NOLINTEND(readability-identifier-naming)
     ar.member(name); // key the blob (a JSON member; a no-op for the flat binary codec)
-    ar &Gem::Weft::make_binary(data, bytes);
+    ar &Gem::Weft::makeBinary(data, bytes);
 }
 
 /**
  * @brief Emits a named caller-managed raw range of @p count @c T elements. As with
- * @ref archive_named_binary the count is caller-managed and the buffer is pre-sized on load.
+ * @ref archiveNamedBinary the count is caller-managed and the buffer is pre-sized on load.
  * @tparam T The element type (possibly const on save).
  * @param ar The archive. @param name The NVP tag. @param data The first element. @param count The element count.
  */
 template <typename archive_type, typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline void archive_named_array(archive_type &ar, const char *name, T *data, std::size_t count) {
+inline void archiveNamedArray(archive_type &ar, const char *name, T *data, std::size_t count) {
     ar.member(name); // key the range (a JSON member; a no-op for the flat binary codec)
-    ar &Gem::Weft::make_array(data, count);
+    ar &Gem::Weft::makeArray(data, count);
 }
 
 /******************************************************************************/

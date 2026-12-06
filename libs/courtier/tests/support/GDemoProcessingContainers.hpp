@@ -49,7 +49,7 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named / archive_named_base (named member / base emitters)
+#include "common/GArchiveNamed.hpp" // archiveNamed / archiveNamedBase (named member / base emitters)
 #include "courtier/GProcessingContainerT.hpp"
 
 namespace Gem::Courtier {
@@ -61,17 +61,16 @@ namespace Gem::Courtier {
  */
 class GSimpleContainer : public Gem::Courtier::GProcessingContainerT<GSimpleContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<
-            Gem::Courtier::GProcessingContainerT<GSimpleContainer, bool>>(
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GSimpleContainer, bool>>(
             ar,
             "GProcessingContainerT_GSimpleContainer",
             *this
         );
-        Gem::Common::archive_named(ar, "stored_number_", stored_number_);
+        Gem::Common::archiveNamed(ar, "stored_number_", stored_number_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -114,17 +113,17 @@ private:
 class GRandomNumberContainer
   : public Gem::Courtier::GProcessingContainerT<GRandomNumberContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<
+        Gem::Common::archiveNamedBase<
             Gem::Courtier::GProcessingContainerT<GRandomNumberContainer, bool>>(
             ar,
             "GProcessingContainerT_GRandomNumberContainer",
             *this
         );
-        Gem::Common::archive_named(ar, "random_numbers_", random_numbers_);
+        Gem::Common::archiveNamed(ar, "random_numbers_", random_numbers_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -176,7 +175,7 @@ enum class FaultMode : std::uint8_t {
     SLEEP = 1,      ///< Sleep for sleep_ms_ then register a result (slow worker)
     FLAG_ERROR = 2, ///< Call force_set_error() (clean error flag, no throw)
     THROW_PROCESSING =
-        3, ///< Throw g_processing_exception (a std::exception → process()'s catch(std::exception&); item flagged)
+        3, ///< Throw GProcessingException (a std::exception → process()'s catch(std::exception&); item flagged)
     THROW_FATAL = 4,   ///< Throw a non-std::exception: process()'s catch(...) path; item flagged
     THROW_LOADING = 5, ///< Throw while loading while load faults are armed (armLoadFaults())
     THROW_SAVING = 6,  ///< Throw while saving while save faults are armed (armSaveFaults())
@@ -192,20 +191,19 @@ enum class FaultMode : std::uint8_t {
  */
 class GFaultyContainer : public Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        Gem::Common::archive_named_base<
-            Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool>>(
+        using Gem::Common::archiveNamed;
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GFaultyContainer, bool>>(
             ar,
             "GProcessingContainerT_GFaultyContainer",
             *this
         );
-        archive_named(ar, "stored_number_", stored_number_);
-        archive_named(ar, "fault_mode_", fault_mode_);
-        archive_named(ar, "sleep_ms_", sleep_ms_);
+        archiveNamed(ar, "stored_number_", stored_number_);
+        archiveNamed(ar, "fault_mode_", fault_mode_);
+        archiveNamed(ar, "sleep_ms_", sleep_ms_);
         if constexpr(not Gem::Common::archive_is_saving_v<archive_type>) {
             if(fault_mode_ == FaultMode::THROW_LOADING && consumeLoadFault()) {
                 throw std::runtime_error("GFaultyContainer: injected failure while loading");

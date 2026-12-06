@@ -196,7 +196,7 @@ namespace Gem::Common {
  * The file will be created, if it does not exist, the optional text is appended (an
  * existing file keeps its content), its last-write time is set to now, and it is
  * removed afterwards, if a) the file did not exist before and b) the user wants the
- * file to be removed. A file that cannot be written is a gem_exception. The time of the last write to the file will be
+ * file to be removed. A file that cannot be written is a GException. The time of the last write to the file will be
  * returned, so this function can be used to create a time marker from the file system.
  *
  * @param path The path (including file name) to the file to be touched
@@ -204,7 +204,7 @@ namespace Gem::Common {
  * @param remove_if_not_present Indicates whether the file should be removed after having been touched (default false)
  * @return The time of the last write to the file (usable as a filesystem-based time marker)
  */
-std::filesystem::file_time_type touch_time(
+std::filesystem::file_time_type touchTime(
     std::filesystem::path const &path,
     std::string const &content,
     bool remove_if_not_present
@@ -215,7 +215,7 @@ std::filesystem::file_time_type touch_time(
         std::ofstream ofs(path, std::ios::app);
         ofs << content;
         ofs.close(); // the content is on disk before the time is set and read
-        checkThat(not ofs.fail(), "touch_time(): could not write to ", path.string());
+        checkThat(not ofs.fail(), "touchTime(): could not write to ", path.string());
     }
     // Opening for appending, and appending nothing, moves no time: set it, as touch does
     std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now());
@@ -255,7 +255,7 @@ std::uint64_t randomBits64() {
  * Linux the size of its affinity mask, elsewhere std::thread::hardware_concurrency(). It is read
  * once, on the first call, from the mask of the calling thread (normally the one the process
  * started with), and then stays the same. If the system says nothing, a warning is logged and
- * DEFAULTNHARDWARETHREADS is used. A request for 0 threads throughout the collection means this
+ * DEFAULT_N_HARDWARE_THREADS is used. A request for 0 threads throughout the collection means this
  * number. Thread-safe.
  *
  * @return The number of hardware threads assigned to this process, at least 1
@@ -266,10 +266,10 @@ unsigned int getNHardwareThreads() {
         if(n == 0) {
             GEM_LOGGER << "The system does not say how many hardware threads this process may use."
                        << '\n'
-                       << "Using the default value " << DEFAULTNHARDWARETHREADS << " instead."
+                       << "Using the default value " << DEFAULT_N_HARDWARE_THREADS << " instead."
                        << '\n'
                        << GEM_WARNING;
-            return DEFAULTNHARDWARETHREADS;
+            return DEFAULT_N_HARDWARE_THREADS;
         }
         return n;
     }();
@@ -289,18 +289,18 @@ unsigned int getNHardwareThreads() {
 std::string loadTextDataFromFile(std::filesystem::path const &p) {
     // Check that the file exists
     if(not std::filesystem::exists(p)) {
-        throw gem_exception(
-            g_error_streamer() << "Tried to load data from file " << p.string() << '\n'
-                               << "which does not exist" << '\n'
+        throw GException(
+            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
+                             << "which does not exist" << '\n'
         );
     }
 
     std::ifstream source_file_stream(p);
 
     if(not source_file_stream) {
-        throw gem_exception(
-            g_error_streamer() << "Stream from file " << p.string() << '\n'
-                               << "is not valid" << '\n'
+        throw GException(
+            GErrorStreamer() << "Stream from file " << p.string() << '\n'
+                             << "is not valid" << '\n'
         );
     }
 
@@ -322,18 +322,18 @@ std::string loadTextDataFromFile(std::filesystem::path const &p) {
 std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p) {
     // Check that the file exists
     if(not std::filesystem::exists(p)) {
-        throw gem_exception(
-            g_error_streamer() << "Tried to load data from file " << p.string() << '\n'
-                               << "which does not exist" << '\n'
+        throw GException(
+            GErrorStreamer() << "Tried to load data from file " << p.string() << '\n'
+                             << "which does not exist" << '\n'
         );
     }
 
     std::ifstream source_file_stream(p);
 
     if(not source_file_stream) {
-        throw gem_exception(
-            g_error_streamer() << "Stream from file " << p.string() << '\n'
-                               << "is not valid" << '\n'
+        throw GException(
+            GErrorStreamer() << "Stream from file " << p.string() << '\n'
+                             << "is not valid" << '\n'
         );
     }
 
@@ -388,7 +388,7 @@ std::string howItEnded(GProgramResult const &run, std::chrono::seconds time_limi
  * the grace between SIGTERM and SIGKILL
  * @return How the program ended, its exit status or signal, the command as a shell would show it,
  * and how long it ran
- * @throws gem_exception if the program is not found, the output file cannot be opened, or the
+ * @throws GException if the program is not found, the output file cannot be opened, or the
  * program cannot be started or waited for
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity): one run, start to end: the command line, the child, its wait and its end
@@ -417,10 +417,10 @@ GProgramResult runExternalCommand(
                                                ? std::filesystem::absolute(program)
                                                : Process::environment::find_executable(program);
     if(executable.empty()) {
-        throw gem_exception(
-            g_error_streamer() << "In runExternalCommand(): program " << program.string()
-                               << " was not found in PATH" << '\n'
-                               << "Command: " << result.command << '\n'
+        throw GException(
+            GErrorStreamer() << "In runExternalCommand(): program " << program.string()
+                             << " was not found in PATH" << '\n'
+                             << "Command: " << result.command << '\n'
         );
     }
 
@@ -430,11 +430,11 @@ GProgramResult runExternalCommand(
         output_file.reset(std::fopen(command_output_file_name.string().c_str(), "w"));
         if(not output_file) {
             int const open_error = errno;
-            throw gem_exception(
-                g_error_streamer() << "In runExternalCommand(): cannot open the output file "
-                                   << command_output_file_name.string() << ": "
-                                   << std::generic_category().message(open_error) << '\n'
-                                   << "Command: " << result.command << '\n'
+            throw GException(
+                GErrorStreamer() << "In runExternalCommand(): cannot open the output file "
+                                 << command_output_file_name.string() << ": "
+                                 << std::generic_category().message(open_error) << '\n'
+                                 << "Command: " << result.command << '\n'
             );
         }
     }
@@ -529,10 +529,10 @@ GProgramResult runExternalCommand(
     }
     result.duration = time_limit.elapsed();
     if(ec) {
-        throw gem_exception(
-            g_error_streamer() << "In runExternalCommand(): the program could not be run: "
-                               << ec.message() << '\n'
-                               << "Command: " << result.command << '\n'
+        throw GException(
+            GErrorStreamer() << "In runExternalCommand(): the program could not be run: "
+                             << ec.message() << '\n'
+                             << "Command: " << result.command << '\n'
         );
     }
 
@@ -627,7 +627,7 @@ nearestName(std::string_view word, std::vector<std::string> const &names) {
  * @param str The string to be split
  * @param sep A single-character C-string holding the separator character
  * @return A std::vector holding the (whitespace-trimmed, non-empty) fragments
- * @throws gem_exception if @p sep is not one character
+ * @throws GException if @p sep is not one character
  */
 std::vector<std::string> splitString(std::string const &str, const char *sep) {
     std::vector<std::string> result = splitFields(str, sep);
@@ -646,7 +646,7 @@ std::vector<std::string> splitString(std::string const &str, const char *sep) {
  * @param str The string to be split
  * @param sep A single-character C-string holding the separator character
  * @return The whitespace-trimmed fields, in order, empty ones included
- * @throws gem_exception if @p sep is not one character
+ * @throws GException if @p sep is not one character
  */
 std::vector<std::string> splitFields(std::string const &str, const char *sep) {
     checkThat(1 == std::string(sep).size(), "separator \"", sep, "\" is not one character");
@@ -675,7 +675,7 @@ std::vector<std::string> splitFields(std::string const &str, const char *sep) {
  * @param raw The string to be parsed (must contain at least one entry)
  * @param sep The separator character between entries (default: ',')
  * @return A std::vector holding the parsed unsigned int values
- * @throws gem_exception naming the text and where it stops being such a list
+ * @throws GException naming the text and where it stops being such a list
  */
 std::vector<unsigned int> stringToUIntVec(std::string const &raw, char sep) {
     auto parsed = parseSeparatedNumbers<unsigned int>(raw, sep);
@@ -700,7 +700,7 @@ std::vector<unsigned int> stringToUIntVec(std::string const &raw, char sep) {
  *
  * @param raw The comma-separated string to be parsed (must contain at least one entry)
  * @return A std::vector holding the parsed double values
- * @throws gem_exception naming the text and where it stops being such a list
+ * @throws GException naming the text and where it stops being such a list
  */
 std::vector<double> stringToDoubleVec(std::string const &raw) {
     auto parsed = parseSeparatedNumbers<double>(raw, ',');
@@ -737,10 +737,10 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
         }
     };
     auto throw_fail = [&] {
-        throw gem_exception(
-            g_error_streamer() << "the text \"" << raw
-                               << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
-                               << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
+        throw GException(
+            GErrorStreamer() << "the text \"" << raw
+                             << "\" is not a list of pairs (a,b) of integers >= 0 separated by"
+                             << " ','; it stops being one at \"" << s.substr(i) << "\"" << '\n'
         );
     };
     auto const expect = [&](char c) {
@@ -796,7 +796,7 @@ std::vector<std::tuple<unsigned int, unsigned int>> stringToUIntTupleVec(std::st
  * @param duration_string A "hours:minutes:seconds" style string (1, 2 or 3 colon-separated fields)
  * @return The corresponding duration as a std::chrono::duration<double>
  */
-std::chrono::duration<double> duration_from_string(std::string const &duration_string) {
+std::chrono::duration<double> durationFromString(std::string const &duration_string) {
     std::vector<unsigned int> timings = stringToUIntVec(duration_string, ':');
 
     switch(timings.size()) {
@@ -813,9 +813,9 @@ std::chrono::duration<double> duration_from_string(std::string const &duration_s
         );
 
     default:
-        throw gem_exception(
-            g_error_streamer() << "Invalid number of fields present in \"" << duration_string
-                               << "\": " << timings.size() << '\n'
+        throw GException(
+            GErrorStreamer() << "Invalid number of fields present in \"" << duration_string
+                             << "\": " << timings.size() << '\n'
         );
     }
 }
@@ -883,10 +883,10 @@ bool backupExistingFile(const std::string &file_name, std::string_view context) 
     std::error_code ec;
     std::filesystem::rename(file_name, new_file_name, ec);
     if(ec) {
-        throw gem_exception(
-            g_error_streamer() << "In " << context << '\n'
-                               << "Could not rename the existing file " << file_name << " to "
-                               << new_file_name << ": " << ec.message() << '\n'
+        throw GException(
+            GErrorStreamer() << "In " << context << '\n'
+                             << "Could not rename the existing file " << file_name << " to "
+                             << new_file_name << ": " << ec.message() << '\n'
         );
     }
 
@@ -920,10 +920,10 @@ void replaceFileAtomically(
         std::error_code ec;
         std::filesystem::create_directories(target.parent_path(), ec);
         if(ec) {
-            throw gem_exception(
-                g_error_streamer() << "In " << context << ": Error!" << '\n'
-                                   << "Could not create the directory "
-                                   << target.parent_path().string() << ": " << ec.message() << '\n'
+            throw GException(
+                GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                 << "Could not create the directory "
+                                 << target.parent_path().string() << ": " << ec.message() << '\n'
             );
         }
     }
@@ -937,9 +937,9 @@ void replaceFileAtomically(
     auto const fail = [&](std::string const &what) {
         std::error_code ignore;
         std::filesystem::remove(tmp_path, ignore);
-        throw gem_exception(
-            g_error_streamer() << "In " << context << ": Error!" << '\n'
-                               << what << '\n'
+        throw GException(
+            GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                             << what << '\n'
         );
     };
 
@@ -952,10 +952,10 @@ void replaceFileAtomically(
         );
         if(not ofs) {
             // Not fail(): removing the name could remove a file that is not ours
-            throw gem_exception(
-                g_error_streamer()
-                << "In " << context << ": Error!" << '\n'
-                << "Could not create the temporary file " << tmp_path.string() << '\n'
+            throw GException(
+                GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                 << "Could not create the temporary file " << tmp_path.string()
+                                 << '\n'
             );
         }
         try {

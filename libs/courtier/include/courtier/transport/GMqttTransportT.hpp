@@ -53,7 +53,7 @@ namespace Gem::Courtier::Consumers {
  * a client started long before its server waits without a limit by default
  * (clientFirstContactLimit 0). Each round it joins, waits two keep-alive intervals for an answer,
  * and then pauses before it joins again; the pause doubles with every round from 0.25 s up to 30 s
- * (GCLIENTRECONNECTPAUSEMIN, GCLIENTRECONNECTPAUSEMAX; drawn from its upper half) and starts small
+ * (CLIENT_RECONNECT_PAUSE_MIN, CLIENT_RECONNECT_PAUSE_MAX; drawn from its upper half) and starts small
  * again only after a contact. A server that starts meanwhile is found at the end of the client's
  * current wait and pause: at most two keep-alive intervals and 30 s later, about a minute at the
  * defaults. Its MQTT keep-alive is its own pingInterval, fixed when it connects; it says so in
@@ -87,15 +87,15 @@ public:
                 .host = config.ip,
                 .port = config.port,
                 .topic = config.topic,
-                .keepAlive = config.pingInterval.value
+                .keep_alive = config.ping_interval.value
             }),
             GPeerClientOptions{
                 .name = "GMqttClientT<processable_type>",
-                .mode = config.serializationMode,
-                .prefetchDepth = config.clientPrefetchDepth,
-                .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit.value,
-                .reconnectLimit = config.clientReconnectLimit.value
+                .mode = config.serialization_mode,
+                .prefetch_depth = config.client_prefetch_depth,
+                .parallel_evaluations = config.client_parallel_evaluations,
+                .first_contact_limit = config.client_first_contact_limit.value,
+                .reconnect_limit = config.client_reconnect_limit.value
             }
         ) { /* nothing */
     }

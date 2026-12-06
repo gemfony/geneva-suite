@@ -52,13 +52,13 @@ std::ostream &operator<<(std::ostream &os, GStreamCounter const &counter) {
     return os << "counted";
 }
 
-/** Returns the message of the gem_exception that f throws, or an empty string */
+/** Returns the message of the GException that f throws, or an empty string */
 template <typename function_type>
 std::string messageOf(function_type f) {
     try {
         f();
     }
-    catch(Gem::Common::gem_exception const &e) {
+    catch(Gem::Common::GException const &e) {
         return e.what();
     }
     return {};
@@ -75,10 +75,10 @@ TEST_CASE(
     CHECK(count == 0);
 }
 
-TEST_CASE("checkThat: a failed condition throws gem_exception", "[common][checks]") {
+TEST_CASE("checkThat: a failed condition throws GException", "[common][checks]") {
     CHECK_THROWS_AS(
         Gem::Common::checkThat(1 > 2, "one is not larger than two"),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
 }
 
@@ -118,10 +118,7 @@ TEST_CASE("GEM_DEBUG_CHECK: follows the NDEBUG of the build", "[common][checks]"
     CHECK_NOTHROW(GEM_DEBUG_CHECK(failing(), "absent with NDEBUG"));
     CHECK(evaluated == 0);
 #else
-    CHECK_THROWS_AS(
-        GEM_DEBUG_CHECK(failing(), "active without NDEBUG"),
-        Gem::Common::gem_exception
-    );
+    CHECK_THROWS_AS(GEM_DEBUG_CHECK(failing(), "active without NDEBUG"), Gem::Common::GException);
     CHECK(evaluated == 1);
 #endif
 }

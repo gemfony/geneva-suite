@@ -69,21 +69,21 @@ namespace Gem::Hap::Detail {
  * @tparam N_POOLS         Number of rotating pools (must be >= 3 for the quarantine separation)
  */
 template <std::size_t CHUNK_WORDS, std::size_t CHUNKS_PER_POOL = 64, int N_POOLS = 4>
-class GRotatingPool {
+class GRotatingPoolT {
 public:
-    GRotatingPool()
+    GRotatingPoolT()
       : backend_(static_cast<std::uint64_t>(randomFactory()->getSeed()))
       , ring_([this](std::uint64_t *dst, std::size_t n_words) {
           backend_.generate(dst, n_words);
       }) {
     }
 
-    GRotatingPool(const GRotatingPool &) = delete;
-    GRotatingPool(GRotatingPool &&) = delete;
-    GRotatingPool &operator=(const GRotatingPool &) = delete;
-    GRotatingPool &operator=(GRotatingPool &&) = delete;
+    GRotatingPoolT(const GRotatingPoolT &) = delete;
+    GRotatingPoolT(GRotatingPoolT &&) = delete;
+    GRotatingPoolT &operator=(const GRotatingPoolT &) = delete;
+    GRotatingPoolT &operator=(GRotatingPoolT &&) = delete;
     /** @brief Destroys ring_ first (joining its producer), then backend_; see the member-order note. */
-    ~GRotatingPool() = default;
+    ~GRotatingPoolT() = default;
 
     /**
      * @brief Claims the next chunk and returns a pointer to its span for in-place reading.

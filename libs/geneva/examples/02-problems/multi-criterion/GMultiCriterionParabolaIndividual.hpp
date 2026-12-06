@@ -56,7 +56,6 @@
 namespace Gem::Geneva {
 
 // The number of parameters
-constexpr std::size_t NPAR_MC = 3;
 
 /******************************************************************************/
 /**

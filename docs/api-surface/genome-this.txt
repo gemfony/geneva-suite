@@ -3,10 +3,10 @@ Gem::Common::GCommonInterfaceT: protected GCommonInterfaceT(GCommonInterfaceT<g_
 Gem::Common::GCommonInterfaceT: protected GCommonInterfaceT(const GCommonInterfaceT<g_class_type>&) =default
 Gem::Common::GCommonInterfaceT: protected GCommonInterfaceT<g_class_type>& operator=(GCommonInterfaceT<g_class_type> const&) =default
 Gem::Common::GCommonInterfaceT: protected GCommonInterfaceT<g_class_type>& operator=(GCommonInterfaceT<g_class_type>&&) =default
-Gem::Common::GCommonInterfaceT: protected pure-virtual void compare_(const g_class_type&, const Gem::Common::expectation&, const double&) const =0
+Gem::Common::GCommonInterfaceT: protected pure-virtual void compare_(const g_class_type&, const Gem::Common::Expectation&, const double&) const =0
 Gem::Common::GCommonInterfaceT: protected pure-virtual void load_(const g_class_type*) =0
 Gem::Common::GCommonInterfaceT: protected virtual ~GCommonInterfaceT() =default
-Gem::Common::GCommonInterfaceT: protected void compare_(const GCommonInterfaceT<g_class_type>&, const Gem::Common::expectation&, const double&) const
+Gem::Common::GCommonInterfaceT: protected void compare_(const GCommonInterfaceT<g_class_type>&, const Gem::Common::Expectation&, const double&) const
 Gem::Common::GCommonInterfaceT: public std::string name() const
 Gem::Common::GCommonInterfaceT: public std::unique_ptr<g_class_type> clone() const
 Gem::Common::GCommonInterfaceT: public template<typename clone_type> std::unique_ptr<clone_type> clone() const
@@ -14,14 +14,14 @@ Gem::Common::GCommonInterfaceT: public template<typename load_type> void load(co
 Gem::Common::GCommonInterfaceT: public template<typename load_type> void load(const std::shared_ptr<load_type>&)
 Gem::Common::GCommonInterfaceT: public template<typename load_type> void load(const std::unique_ptr<load_type>&)
 Gem::Common::GCommonInterfaceT: public template<typename self_type> std::string report(this const self_type&)
-Gem::Common::GCommonInterfaceT: public template<typename self_type> std::string toString(this const self_type&, Gem::Common::serializationMode)
-Gem::Common::GCommonInterfaceT: public template<typename self_type> void toFile(this const self_type&, const std::filesystem::path&, Gem::Common::serializationMode)
-Gem::Common::GCommonInterfaceT: public template<typename self_type> void toStream(this const self_type&, std::ostream&, Gem::Common::serializationMode)
+Gem::Common::GCommonInterfaceT: public template<typename self_type> std::string toString(this const self_type&, Gem::Common::SerializationMode)
+Gem::Common::GCommonInterfaceT: public template<typename self_type> void toFile(this const self_type&, const std::filesystem::path&, Gem::Common::SerializationMode)
+Gem::Common::GCommonInterfaceT: public template<typename self_type> void toStream(this const self_type&, std::ostream&, Gem::Common::SerializationMode)
 Gem::Common::GCommonInterfaceT: public typedef g_class_type gemfony_common_root_t
-Gem::Common::GCommonInterfaceT: public void compare(const g_class_type&, Gem::Common::expectation, double) const
-Gem::Common::GCommonInterfaceT: public void fromFile(const std::filesystem::path&, Gem::Common::serializationMode)
-Gem::Common::GCommonInterfaceT: public void fromStream(std::istream&, Gem::Common::serializationMode)
-Gem::Common::GCommonInterfaceT: public void fromString(const std::string&, Gem::Common::serializationMode)
+Gem::Common::GCommonInterfaceT: public void compare(const g_class_type&, Gem::Common::Expectation, double) const
+Gem::Common::GCommonInterfaceT: public void fromFile(const std::filesystem::path&, Gem::Common::SerializationMode)
+Gem::Common::GCommonInterfaceT: public void fromStream(std::istream&, Gem::Common::SerializationMode)
+Gem::Common::GCommonInterfaceT: public void fromString(const std::string&, Gem::Common::SerializationMode)
 Gem::Common::GConfigurableI: protected GConfigurableI& operator=(GConfigurableI const&) =default
 Gem::Common::GConfigurableI: protected GConfigurableI& operator=(GConfigurableI&&) =default
 Gem::Common::GConfigurableI: protected GConfigurableI() =default
@@ -48,28 +48,30 @@ Gem::Courtier::GProcessable: protected template<typename step_fn_type> void funn
 Gem::Courtier::GProcessable: protected variable CORRELATION_ID_TYPE correlation_id_ = CORRELATION_ID_TYPE()
 Gem::Courtier::GProcessable: protected variable Detail::LineageId submission_uuid_
 Gem::Courtier::GProcessable: protected variable Detail::ProcessingBegunMark processing_begun_
-Gem::Courtier::GProcessable: protected variable dispatchState dispatch_state_ = dispatchState::NONE
+Gem::Courtier::GProcessable: protected variable DispatchState dispatch_state_ = DispatchState::NONE
+Gem::Courtier::GProcessable: protected variable ProcessingStatus processing_status_ = ProcessingStatus::DO_PROCESS
 Gem::Courtier::GProcessable: protected variable double post_processing_time_ = 0.
 Gem::Courtier::GProcessable: protected variable double pre_processing_time_ = 0.
 Gem::Courtier::GProcessable: protected variable double processing_time_ = 0.
-Gem::Courtier::GProcessable: protected variable processingStatus processing_status_ = processingStatus::DO_PROCESS
 Gem::Courtier::GProcessable: protected variable std::string stored_error_descriptions_
 Gem::Courtier::GProcessable: protected virtual bool loadContentFrom_(const GProcessable&)
 Gem::Courtier::GProcessable: protected virtual void absorbResultsFrom_(const GProcessable&)
 Gem::Courtier::GProcessable: protected virtual void clearStoredResults_()
 Gem::Courtier::GProcessable: protected virtual void graftRetainedStateFrom_(const GProcessable&)
 Gem::Courtier::GProcessable: protected virtual void preProcess_()
-Gem::Courtier::GProcessable: protected void assignStatus_(processingStatus) noexcept
+Gem::Courtier::GProcessable: protected void assignStatus_(ProcessingStatus) noexcept
 Gem::Courtier::GProcessable: protected void beginProcessingLifecycle_(std::string_view)
 Gem::Courtier::GProcessable: protected void force_set_error(const std::string&)
-Gem::Courtier::GProcessable: public CORRELATION_ID_TYPE getCorrelationId() const noexcept
+Gem::Courtier::GProcessable: public CORRELATION_ID_TYPE correlationId() const noexcept
+Gem::Courtier::GProcessable: public DispatchState dispatchState() const noexcept
 Gem::Courtier::GProcessable: public GProcessable& operator=(GProcessable&&) noexcept=default
 Gem::Courtier::GProcessable: public GProcessable& operator=(const GProcessable&) =default
 Gem::Courtier::GProcessable: public GProcessable() =default
 Gem::Courtier::GProcessable: public GProcessable(GProcessable&&) noexcept=default
 Gem::Courtier::GProcessable: public GProcessable(const GProcessable&) =default
 Gem::Courtier::GProcessable: public GProcessingOutcome processingOutcome() const
-Gem::Courtier::GProcessable: public SUBMISSION_UUID_TYPE getSubmissionUuid() const noexcept
+Gem::Courtier::GProcessable: public ProcessingStatus processingStatus() const noexcept
+Gem::Courtier::GProcessable: public SUBMISSION_UUID_TYPE submissionUuid() const noexcept
 Gem::Courtier::GProcessable: public bool error_flagged_by_user() const noexcept
 Gem::Courtier::GProcessable: public bool has_errors() const noexcept
 Gem::Courtier::GProcessable: public bool isSubstitutable() const noexcept
@@ -78,12 +80,10 @@ Gem::Courtier::GProcessable: public bool is_due_for_processing() const noexcept
 Gem::Courtier::GProcessable: public bool is_processed() const noexcept
 Gem::Courtier::GProcessable: public bool is_unprocessed() const noexcept
 Gem::Courtier::GProcessable: public bool loadContentFrom(const GProcessable&)
-Gem::Courtier::GProcessable: public dispatchState getDispatchState() const noexcept
-Gem::Courtier::GProcessable: public processingStatus getProcessingStatus() const noexcept
-Gem::Courtier::GProcessable: public std::string getProcessingStatusAsStr() const noexcept
-Gem::Courtier::GProcessable: public std::string getStoredErrorDescriptions() const
-Gem::Courtier::GProcessable: public std::string get_and_clear_exceptions(processingStatus = processingStatus::UNPROCESSED)
-Gem::Courtier::GProcessable: public std::tuple<double, double, double> getProcessingTimes() const
+Gem::Courtier::GProcessable: public std::string get_and_clear_exceptions(ProcessingStatus = ProcessingStatus::UNPROCESSED)
+Gem::Courtier::GProcessable: public std::string processingStatusAsStr() const noexcept
+Gem::Courtier::GProcessable: public std::string storedErrorDescriptions() const
+Gem::Courtier::GProcessable: public std::tuple<double, double, double> processingTimes() const
 Gem::Courtier::GProcessable: public virtual ~GProcessable() =default
 Gem::Courtier::GProcessable: public void absorbResultsFrom(const GProcessable&)
 Gem::Courtier::GProcessable: public void applyProcessingOutcome(const GProcessingOutcome&)
@@ -92,10 +92,10 @@ Gem::Courtier::GProcessable: public void graftRetainedStateFrom(const GProcessab
 Gem::Courtier::GProcessable: public void mark_as_due_for_processing()
 Gem::Courtier::GProcessable: public void mark_as_ignorable()
 Gem::Courtier::GProcessable: public void setCorrelationId(const CORRELATION_ID_TYPE&) noexcept
-Gem::Courtier::GProcessable: public void setDispatchState(dispatchState) noexcept
+Gem::Courtier::GProcessable: public void setDispatchState(DispatchState) noexcept
 Gem::Courtier::GProcessable: public void setSubmissionUuid(const SUBMISSION_UUID_TYPE&) noexcept
 Gem::Courtier::GProcessable: public void setSubstitutable(bool) noexcept
-Gem::Courtier::GProcessable: public void set_processing_status(processingStatus = processingStatus::UNPROCESSED)
+Gem::Courtier::GProcessable: public void set_processing_status(ProcessingStatus = ProcessingStatus::UNPROCESSED)
 Gem::Courtier::GTypedProcessableT: protected GTypedProcessableT() =default
 Gem::Courtier::GTypedProcessableT: protected GTypedProcessableT(std::size_t)
 Gem::Courtier::GTypedProcessableT: protected processing_result_type& modifyStoredResult(std::size_t = 0)
@@ -114,9 +114,9 @@ Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT 
 Gem::Courtier::GTypedProcessableT: public GTypedProcessableT(GTypedProcessableT&&) noexcept=default
 Gem::Courtier::GTypedProcessableT: public bool mayBePostProcessed() const noexcept
 Gem::Courtier::GTypedProcessableT: public bool mayBePreProcessed() const noexcept
-Gem::Courtier::GTypedProcessableT: public const std::vector<processing_result_type>& getStoredResults() const noexcept
-Gem::Courtier::GTypedProcessableT: public processing_result_type getStoredResult(std::size_t = 0) const
+Gem::Courtier::GTypedProcessableT: public const std::vector<processing_result_type>& storedResults() const noexcept
 Gem::Courtier::GTypedProcessableT: public processing_result_type markAsProcessedWith(std::vector<processing_result_type> const&)
+Gem::Courtier::GTypedProcessableT: public processing_result_type storedResult(std::size_t = 0) const
 Gem::Courtier::GTypedProcessableT: public std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>> postProcessor() const
 Gem::Courtier::GTypedProcessableT: public std::size_t numberOfResults() const noexcept
 Gem::Courtier::GTypedProcessableT: public typedef processable_type payload_type
@@ -138,7 +138,10 @@ Gem::Geneva::Genome::GGenome: public GAuxiliaryStore& scratch() noexcept
 Gem::Geneva::Genome::GGenome: public GGenome()
 Gem::Geneva::Genome::GGenome: public GGenome(GGenome const&)
 Gem::Geneva::Genome::GGenome: public GGenomeSettings& settings()
-Gem::Geneva::Genome::GGenome: public GPersonalityTraits& getPersonalityTraits()
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult completeProcessing(const std::vector<GIndividualProcessingResult>&, double = 0.)
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult process(const std::vector<GIndividualProcessingResult>& = std::vector<GIndividualProcessingResult>())
+Gem::Geneva::Genome::GGenome: public GIndividualProcessingResult process(evaluation_function)
+Gem::Geneva::Genome::GGenome: public GPersonalityTraits& personalityTraits()
 Gem::Geneva::Genome::GGenome: public bool hasMultipleFitnessCriteria() const
 Gem::Geneva::Genome::GGenome: public bool isFeasible() const
 Gem::Geneva::Genome::GGenome: public bool isGoodEnough(std::vector<double> const&) const
@@ -147,20 +150,17 @@ Gem::Geneva::Genome::GGenome: public bool modifyForTest()
 Gem::Geneva::Genome::GGenome: public bool randomInit(ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public const GAuxiliaryStore& scratch() const noexcept
 Gem::Geneva::Genome::GGenome: public const GGenomeSettings& settings() const
-Gem::Geneva::Genome::GGenome: public const GPersonalityTraits& getPersonalityTraits() const
+Gem::Geneva::Genome::GGenome: public const GPersonalityTraits& personalityTraits() const
 Gem::Geneva::Genome::GGenome: public double checkConstraints() const
 Gem::Geneva::Genome::GGenome: public double validityLevel() const
-Gem::Geneva::Genome::GGenome: public individual_processing_result completeProcessing(const std::vector<individual_processing_result>&, double = 0.)
-Gem::Geneva::Genome::GGenome: public individual_processing_result process(const std::vector<individual_processing_result>& = std::vector<individual_processing_result>())
-Gem::Geneva::Genome::GGenome: public individual_processing_result process(evaluation_function)
 Gem::Geneva::Genome::GGenome: public static variable std::string_view class_name = "GGenome"
 Gem::Geneva::Genome::GGenome: public std::shared_ptr<GGenome> crossOverWith(GGenome const&) const
-Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> getPolicy() const
-Gem::Geneva::Genome::GGenome: public std::shared_ptr<const GGenomeLayout> getLayout() const noexcept
+Gem::Geneva::Genome::GGenome: public std::shared_ptr<GProblemPolicy> sharedPolicy() const
+Gem::Geneva::Genome::GGenome: public std::shared_ptr<const GGenomeLayout> layout() const noexcept
 Gem::Geneva::Genome::GGenome: public std::size_t countFpParameters(ActivityMode = ActivityMode::ALL) const
-Gem::Geneva::Genome::GGenome: public std::size_t getNAdaptions() const
-Gem::Geneva::Genome::GGenome: public std::string getPersonality() const
-Gem::Geneva::Genome::GGenome: public std::uint32_t getAssignedIteration() const
+Gem::Geneva::Genome::GGenome: public std::size_t nAdaptions() const
+Gem::Geneva::Genome::GGenome: public std::string personality() const
+Gem::Geneva::Genome::GGenome: public std::uint32_t assignedIteration() const
 Gem::Geneva::Genome::GGenome: public std::vector<double> fpParameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public std::vector<double> internalFpValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public std::vector<std::optional<Bounds<double>>> fpBounds(ActivityMode = ActivityMode::ALL) const
@@ -171,16 +171,16 @@ Gem::Geneva::Genome::GGenome: public template<typename par_type> std::size_t cou
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> std::vector<par_type> parameterValues(std::string_view, ActivityMode = ActivityMode::ALL) const
 Gem::Geneva::Genome::GGenome: public template<typename par_type> void setParameterValues(input_values_type<par_type>, ActivityMode = ActivityMode::ALL)
-Gem::Geneva::Genome::GGenome: public template<typename personality_type> const personality_type& getPersonalityTraits() const
-Gem::Geneva::Genome::GGenome: public template<typename personality_type> personality_type& getPersonalityTraits()
+Gem::Geneva::Genome::GGenome: public template<typename personality_type> const personality_type& personalityTraits() const
+Gem::Geneva::Genome::GGenome: public template<typename personality_type> personality_type& personalityTraits()
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalBoolValues(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalDoubleValues(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalFloatValues(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public template<typename self_type> auto internalInt32Values(this self_type&&) noexcept
 Gem::Geneva::Genome::GGenome: public typedef std::move_only_function<std::vector<double>(const GGenome&)> evaluation_function
 Gem::Geneva::Genome::GGenome: public virtual boost::json::object toJSON() const
-Gem::Geneva::Genome::GGenome: public virtual double getBestCase() const
-Gem::Geneva::Genome::GGenome: public virtual double getWorstCase() const
+Gem::Geneva::Genome::GGenome: public virtual double bestCase() const
+Gem::Geneva::Genome::GGenome: public virtual double worstCase() const
 Gem::Geneva::Genome::GGenome: public virtual void cannibalize(GGenome&)
 Gem::Geneva::Genome::GGenome: public virtual void crossOverInPlace(GGenome const&)
 Gem::Geneva::Genome::GGenome: public void absorbGenomeFrom(const GGenome&)
@@ -194,8 +194,8 @@ Gem::Geneva::Genome::GGenome: public void setFpParameterValues(std::span<const d
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
 Gem::Geneva::Genome::GGenome: public void setInternalFpValues(std::span<const double>, ActivityMode = ActivityMode::ALL)
 Gem::Geneva::Genome::GGenome: public void setPersonality(std::shared_ptr<GPersonalityTraits>)
-Gem::Geneva::Genome::GGenome: public void setPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public void setResult(std::size_t, double)
+Gem::Geneva::Genome::GGenome: public void setSharedPolicy(std::shared_ptr<GProblemPolicy>)
 Gem::Geneva::Genome::GGenome: public ~GGenome() override=default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT const&) =default
 Gem::Geneva::Genome::GGenomeT: public GGenomeT& operator=(GGenomeT&&) =default

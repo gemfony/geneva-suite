@@ -62,10 +62,10 @@ enum class TerminationReason : std::uint8_t {
 /** @brief The short names of the termination reasons, for CSV output */
 constexpr auto gem_enum_names(TerminationReason) {
     return std::to_array<std::pair<TerminationReason, std::string_view>>(
-        {{TerminationReason::MAX_ITERATIONS, "max_iter"},
-         {TerminationReason::STALL_THRESHOLD, "stall"},
-         {TerminationReason::QUALITY_THRESHOLD, "target_reached"},
-         {TerminationReason::UNKNOWN, "unknown"}}
+        {{TerminationReason::MAX_ITERATIONS, "MAX_ITERATIONS"},
+         {TerminationReason::STALL_THRESHOLD, "STALL_THRESHOLD"},
+         {TerminationReason::QUALITY_THRESHOLD, "QUALITY_THRESHOLD"},
+         {TerminationReason::UNKNOWN, "UNKNOWN"}}
     );
 }
 
@@ -95,7 +95,7 @@ struct GBenchmarkRunResult {
  * @brief Aggregated results for one algorithm tag over N runs.
  *
  * Computed by GAlgorithmBenchmarkRunner::aggregate() from a
- * vector<GBenchmarkRunResult> using GStandardDeviation<double>.
+ * vector<GBenchmarkRunResult> using standardDeviation<double>.
  *
  * "sigma" fields hold the sample standard deviation (not the standard error
  * of the mean), so that the spread across runs is visible even for small N.

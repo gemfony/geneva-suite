@@ -120,10 +120,10 @@ TEST_CASE("GStarterIndividual: the target function can be set and read", "[examp
     GStarterIndividual p_test;
 
     CHECK_NOTHROW(p_test.setTargetFunction(TargetFunction::PARABOLA));
-    CHECK(TargetFunction::PARABOLA == p_test.getTargetFunction());
+    CHECK(TargetFunction::PARABOLA == p_test.targetFunction());
 
-    CHECK_NOTHROW(p_test.setTargetFunction(TargetFunction::NOISYPARABOLA));
-    CHECK(TargetFunction::NOISYPARABOLA == p_test.getTargetFunction());
+    CHECK_NOTHROW(p_test.setTargetFunction(TargetFunction::NOISY_PARABOLA));
+    CHECK(TargetFunction::NOISY_PARABOLA == p_test.targetFunction());
 }
 
 /************************************************************************************************/

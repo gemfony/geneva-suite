@@ -66,7 +66,7 @@ void gpuRandomSourceStartStage(GpuSourceStartStage stage); ///< the start seam f
  * GFillBackend concentrates the "where do the raw words come from" decision in one place. It
  * exposes @c generate(dst,n), so it duck-types as a bulk URBG for @c random_container::fill_from
  * and is reused unchanged by the QUEUE producer (the factory's producer threads) and the
- * GRotatingPool (STAGED / QUARANTINE) -- the engine-selection and fall-back policy lives here and
+ * GRotatingPoolT (STAGED / QUARANTINE) -- the engine-selection and fall-back policy lives here and
  * nowhere else. The LOCAL source does not use it: each LOCAL proxy draws from a scalar engine of
  * its own.
  *
@@ -133,7 +133,7 @@ public:
      */
     explicit GFillBackend(std::uint64_t seed)
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
-      : cpu_(static_cast<xoshiro256pp_simd::result_type>(seed))
+      : cpu_(static_cast<GXoshiro256ppSimd::result_type>(seed))
 #else
       : cpu_(static_cast<G_CPU_BASE_GENERATOR::result_type>(seed))
 #endif
@@ -243,7 +243,7 @@ public:
 
 private:
 #if defined(HAP_AVX2_BACKEND) || defined(HAP_NEON_BACKEND)
-    xoshiro256pp_simd cpu_; ///< SIMD bulk-refill engine (universal GPU fall-back)
+    GXoshiro256ppSimd cpu_; ///< SIMD bulk-refill engine (universal GPU fall-back)
 #else
     G_CPU_BASE_GENERATOR cpu_; ///< scalar xoshiro256++ (no SIMD backend compiled in)
 #endif

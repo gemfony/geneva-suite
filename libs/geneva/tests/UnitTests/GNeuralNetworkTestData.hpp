@@ -84,7 +84,7 @@ struct PlotSeries {
  * @return Its series, in their order
  */
 inline std::vector<PlotSeries> seriesOf(Gem::Dietrich::GPlotDesigner gpd) {
-    gpd.setDataFormat(Gem::Dietrich::dataFormat::CSV);
+    gpd.setDataFormat(Gem::Dietrich::DataFormat::CSV);
     std::istringstream csv(gpd.plot());
     std::vector<PlotSeries> series;
     for(std::string line; std::getline(csv, line);) {

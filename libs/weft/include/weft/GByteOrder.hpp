@@ -117,16 +117,16 @@ void appendLittleEndian(std::string &buffer, value_type value) {
  * @tparam value_type The type of the number
  * @param bytes The bytes; those after the number are not looked at
  * @return The number
- * @throws weft_exception if @p bytes is shorter than the number
+ * @throws GWeftException if @p bytes is shorter than the number
  */
 template <LittleEndianValue value_type>
 [[nodiscard]] value_type readLittleEndian(std::string_view bytes) {
     using bits_type = Detail::le_bits_type<value_type>;
     std::array<char, sizeof(bits_type)> raw{};
     if(bytes.size() < raw.size()) {
-        throw weft_exception(
-            weft_error_streamer() << "In readLittleEndian(): a number of " << raw.size()
-                                  << " bytes cannot be read from " << bytes.size() << " bytes\n"
+        throw GWeftException(
+            GWeftErrorStreamer() << "In readLittleEndian(): a number of " << raw.size()
+                                 << " bytes cannot be read from " << bytes.size() << " bytes\n"
         );
     }
     std::copy_n(bytes.begin(), raw.size(), raw.begin());

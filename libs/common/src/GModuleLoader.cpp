@@ -182,9 +182,9 @@ boost::dll::shared_library &openAndKeep(const std::string &path_str) {
         );
     }
     catch(const std::exception &e) {
-        throw gem_exception(
-            g_error_streamer() << "Could not load the module '" << path_str << "':" << '\n'
-                               << e.what() << '\n'
+        throw GException(
+            GErrorStreamer() << "Could not load the module '" << path_str << "':" << '\n'
+                             << e.what() << '\n'
         );
     }
     keptModules().push_back(std::move(lib));
@@ -199,19 +199,19 @@ boost::dll::shared_library &openAndKeep(const std::string &path_str) {
 void validateCompatOrThrow(const GemCompat &mod, const std::string &path_str) {
     if(mod.struct_version != GEM_COMPAT_STRUCT_VERSION ||
        mod.struct_size < sizeof(std::uint32_t) * 4) {
-        throw gem_exception(
-            g_error_streamer() << "The module '" << path_str
-                               << "' carries an incompatible GemCompat layout" << '\n'
-                               << "(struct_version=" << mod.struct_version << ", expected "
-                               << GEM_COMPAT_STRUCT_VERSION
-                               << "). Rebuild it against the Geneva libraries this program uses."
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "The module '" << path_str
+                             << "' carries an incompatible GemCompat layout" << '\n'
+                             << "(struct_version=" << mod.struct_version << ", expected "
+                             << GEM_COMPAT_STRUCT_VERSION
+                             << "). Rebuild it against the Geneva libraries this program uses."
+                             << '\n'
         );
     }
     const std::string mismatch = compatMismatch(hostCompat(), mod);
     if(not mismatch.empty()) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The module '" << path_str << "' is not ABI-compatible with this program." << '\n'
             << mismatch << '\n'
             << "  module:       " << describeCompat(mod) << '\n'
@@ -233,8 +233,8 @@ void validateCompatOrThrow(const GemCompat &mod, const std::string &path_str) {
  */
 void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::string &path_str) {
     if(manifest.abi_version != GEM_MODULE_ABI_VERSION) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The module '" << path_str << "' was built against a different Geneva module ABI."
             << '\n'
             << "  module ABI version: " << manifest.abi_version << '\n'
@@ -245,8 +245,8 @@ void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::strin
         );
     }
     if(manifest.manifest_size != static_cast<std::uint32_t>(sizeof(GemModuleManifest))) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The module '" << path_str << "' claims module ABI version " << manifest.abi_version
             << " but carries a manifest of " << manifest.manifest_size
             << " bytes, where this program's is " << sizeof(GemModuleManifest) << "." << '\n'
@@ -256,8 +256,8 @@ void validateAbiStampOrThrow(const GemModuleManifest &manifest, const std::strin
         );
     }
     if(manifest.contribution_size != static_cast<std::uint32_t>(sizeof(GemContribution))) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The module '" << path_str << "' claims module ABI version " << manifest.abi_version
             << " but carries contributions of " << manifest.contribution_size
             << " bytes, where this program's are " << sizeof(GemContribution) << "." << '\n'
@@ -301,8 +301,8 @@ const GemModuleManifest *openModuleLocked(const std::string &path_str, std::stri
     boost::dll::shared_library const &lib = openAndKeep(path_str);
 
     if(not lib.has(GEM_MODULE_MANIFEST_SYMBOL)) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "In Gem::Common::" << caller << "(): Error!" << '\n'
             << "'" << path_str << "' is not a Geneva module: it does not export the '"
             << GEM_MODULE_MANIFEST_SYMBOL << "' manifest entry point" << '\n'
@@ -313,10 +313,9 @@ const GemModuleManifest *openModuleLocked(const std::string &path_str, std::stri
     const GemModuleManifest *manifest =
         lib.get<gem_module_manifest_fn>(GEM_MODULE_MANIFEST_SYMBOL)();
     if(manifest == nullptr) {
-        throw gem_exception(
-            g_error_streamer() << "In Gem::Common::" << caller << "(): Error!" << '\n'
-                               << "The module '" << path_str << "' returned a null manifest."
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "In Gem::Common::" << caller << "(): Error!" << '\n'
+                             << "The module '" << path_str << "' returned a null manifest." << '\n'
         );
     }
     // Gate 1 -- before any C++ contribution is touched; gate 2 -- before any field behind the stamp
@@ -462,8 +461,8 @@ void loadModule(
     // never filled in), not a legitimate no-op: say so rather than load it and let the caller fail
     // later.
     if(manifest->contributions_count == 0 || manifest->contributions == nullptr) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The module " << described << " contributes nothing: its manifest lists "
             << manifest->contributions_count << " contribution(s)"
             << (manifest->contributions == nullptr ? " and has no contribution array" : "") << "."
@@ -486,11 +485,12 @@ void loadModule(
 
         // A contribution without a kind cannot be given to anyone
         if(contribution.kind == nullptr) {
-            throw gem_exception(
-                g_error_streamer()
-                << "Contribution " << i << " of the module " << described << " (name '"
-                << contributionName(contribution) << "') names no kind." << '\n'
-                << "This program accepts: " << describeKinds(handlers) << "." << '\n'
+            throw GException(
+                GErrorStreamer() << "Contribution " << i << " of the module " << described
+                                 << " (name '" << contributionName(contribution)
+                                 << "') names no kind." << '\n'
+                                 << "This program accepts: " << describeKinds(handlers) << "."
+                                 << '\n'
             );
         }
 
@@ -498,8 +498,8 @@ void loadModule(
         // silently: the thing the manifest advertises would simply never appear, and the user would
         // hunt for a missing mnemonic with nothing to go on.
         if(contribution.make_factory == nullptr) {
-            throw gem_exception(
-                g_error_streamer()
+            throw GException(
+                GErrorStreamer()
                 << "Contribution " << i << " of the module " << described << " (kind \""
                 << contribution.kind << "\", name '" << contributionName(contribution)
                 << "') has no factory entry point." << '\n'
@@ -512,12 +512,12 @@ void loadModule(
         // leave the contribution missing without a word.
         const GContributionHandler *handler = handlerFor(handlers, contribution.kind);
         if(handler == nullptr) {
-            throw gem_exception(
-                g_error_streamer()
-                << "Contribution " << i << " of the module " << described << " has the kind \""
-                << contribution.kind << "\" (name '" << contributionName(contribution)
-                << "'), which this program does not accept." << '\n'
-                << "Supported kinds: " << describeKinds(handlers) << "." << '\n'
+            throw GException(
+                GErrorStreamer() << "Contribution " << i << " of the module " << described
+                                 << " has the kind \"" << contribution.kind << "\" (name '"
+                                 << contributionName(contribution)
+                                 << "'), which this program does not accept." << '\n'
+                                 << "Supported kinds: " << describeKinds(handlers) << "." << '\n'
             );
         }
 

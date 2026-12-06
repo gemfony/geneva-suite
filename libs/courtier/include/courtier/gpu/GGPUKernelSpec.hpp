@@ -38,7 +38,7 @@
 // Geneva headers
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctions.hpp"
-#include "courtier/GCourtierEnums.hpp" // GGPUCONSUMERBLOCKX
+#include "courtier/GCourtierEnums.hpp" // GPU_CONSUMER_BLOCK_X
 
 namespace Gem::Courtier::GPU {
 
@@ -60,18 +60,18 @@ enum class BackendKind {
 
 /** @brief The names of the backends, as a configuration names them */
 constexpr auto gem_enum_names(BackendKind) {
-    return std::to_array<std::pair<BackendKind, std::string_view>>({{BackendKind::CUDA, "cuda"}});
+    return std::to_array<std::pair<BackendKind, std::string_view>>({{BackendKind::CUDA, "CUDA"}});
 }
 
 /******************************************************************************/
 /**
  * The launch geometry for one bulk kernel launch. The framework computes a 1D grid over the batch
  * (one thread per batch item) from block_x; a marshaller with more than one thread per item
- * (GGPUEvaluableI::parallelWorkPerItem()) gets one block of that many threads per item instead,
+ * (GGPUEvaluableIT::parallelWorkPerItem()) gets one block of that many threads per item instead,
  * and block_x does not apply. The grid always follows from the item count and the block size.
  */
 struct LaunchConfig {
-    unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX;
+    unsigned int block_x = Gem::Courtier::GPU_CONSUMER_BLOCK_X;
 };
 
 /******************************************************************************/
@@ -89,7 +89,7 @@ struct KernelSpec {
     LaunchConfig launch;            ///< launch geometry
     /**
      * The preprocessor definitions a source kernel is compiled with, one "NAME" or "NAME=VALUE"
-     * each (NVRTC's -D); from the marshaller (GGPUEvaluableI::kernelDefinitions()), not from the
+     * each (NVRTC's -D); from the marshaller (GGPUEvaluableIT::kernelDefinitions()), not from the
      * config file. A prebuilt module cannot take them and is refused when there are any.
      */
     std::vector<std::string> definitions;

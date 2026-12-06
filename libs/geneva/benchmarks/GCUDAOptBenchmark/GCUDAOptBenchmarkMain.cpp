@@ -58,7 +58,7 @@
 #include "common/GParserBuilder.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/gpu/GGPUConsumer.hpp"
-#include "geneva/GenevaInitializer.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Benchmarks;
@@ -120,8 +120,8 @@ static BenchmarkConfig loadConfig(const std::string &config_file) {
     gpb.parseConfigFile(config_file);
 
     if(algo_tags.size() != algo_mnemonics.size() || algo_tags.size() != algo_config_files.size()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The algo_tags (" << algo_tags.size() << "), algo_mnemonics ("
             << algo_mnemonics.size() << ") and algo_config_files (" << algo_config_files.size()
             << ") vectors must all have the same length." << '\n'
@@ -155,13 +155,13 @@ int main(int argc, char **argv) {
     // program-options parser, which would otherwise reject the unregistered switch.
     if(Gem::Common::configEmissionRequested(argc, argv)) {
         Gem::Common::beginConfigEmission();
-        Gem::Geneva::GenevaInitializer const gi;
+        Gem::Geneva::GGenevaInitializer const gi;
         BenchmarkConfig const cfg = loadConfig(config_file);
         GAlgorithmBenchmarkRunner(cfg).emitConfigs();
         auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
         // Built only for its constructor, which writes the consumer's configuration
         Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome> const config_emitter(
-            std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+            std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
             marshaller
         );
         Gem::Common::finishConfigEmission();
@@ -206,7 +206,7 @@ int main(int argc, char **argv) {
               << '\n';
 
     // Initialize Geneva — must outlive the runner and all optimization.
-    Gem::Geneva::GenevaInitializer const gi;
+    Gem::Geneva::GGenevaInitializer const gi;
 
     // Build the unified GPU consumer (the SAME GGPUConsumerT example cuda-worker uses) and register
     // it as the process consumer. The whole population is scored in one bulk, runtime-compiled
@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
     // device-only).
     auto const marshaller = std::make_shared<GBenchmarkGPUMarshaller>();
     auto const consumer = std::make_shared<Gem::Courtier::GPU::GGPUConsumerT<Genome::GGenome>>(
-        std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
         marshaller
     );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);

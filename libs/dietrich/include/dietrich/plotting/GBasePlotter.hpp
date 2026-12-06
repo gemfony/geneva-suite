@@ -72,24 +72,24 @@ class GBasePlotter
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("drawing_arguments_", self.drawing_arguments_),
-            Gem::Common::make_member("x_axis_label_", self.x_axis_label_),
-            Gem::Common::make_member("y_axis_label_", self.y_axis_label_),
-            Gem::Common::make_member("z_axis_label_", self.z_axis_label_),
-            Gem::Common::make_member("x_axis_logarithmic_", self.x_axis_logarithmic_),
-            Gem::Common::make_member("y_axis_logarithmic_", self.y_axis_logarithmic_),
-            Gem::Common::make_member("plot_label_", self.plot_label_),
-            Gem::Common::make_member("ds_marker_", self.ds_marker_),
-            Gem::Common::make_member("pad_title_", self.pad_title_),
-            Gem::Common::make_member("legend_position_", self.legend_position_),
-            Gem::Common::make_member("legend_room_", self.legend_room_),
-            Gem::Common::make_member("line_width_", self.line_width_),
-            Gem::Common::make_member("line_style_", self.line_style_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeMember("drawing_arguments_", self.drawing_arguments_),
+            Gem::Common::makeMember("x_axis_label_", self.x_axis_label_),
+            Gem::Common::makeMember("y_axis_label_", self.y_axis_label_),
+            Gem::Common::makeMember("z_axis_label_", self.z_axis_label_),
+            Gem::Common::makeMember("x_axis_logarithmic_", self.x_axis_logarithmic_),
+            Gem::Common::makeMember("y_axis_logarithmic_", self.y_axis_logarithmic_),
+            Gem::Common::makeMember("plot_label_", self.plot_label_),
+            Gem::Common::makeMember("ds_marker_", self.ds_marker_),
+            Gem::Common::makeMember("pad_title_", self.pad_title_),
+            Gem::Common::makeMember("legend_position_", self.legend_position_),
+            Gem::Common::makeMember("legend_room_", self.legend_room_),
+            Gem::Common::makeMember("line_width_", self.line_width_),
+            Gem::Common::makeMember("line_style_", self.line_style_),
+            Gem::Common::makeCloneableContainerMember(
                 "secondary_plotter_",
                 self.secondary_plotter_
             ),
-            Gem::Common::make_member("id_", self.id_)
+            Gem::Common::makeMember("id_", self.id_)
         );
     }
 
@@ -202,7 +202,7 @@ public:
     /**
      * @brief Sets where the legend of this (primary) plotter's pad lies, if the pad has one
      * (legendEntries()). In ROOT a corner gets the box of legendBox() and a fixed text size
-     * (LEGENDTEXTSIZE); labels too long for the box are drawn smaller, down to LEGENDMINTEXTSIZE,
+     * (LEGEND_TEXT_SIZE); labels too long for the box are drawn smaller, down to LEGEND_MIN_TEXT_SIZE,
      * and where the widest still does not fit, the box grows away from its side of the pad, at
      * most to the pad's frame (on a 3-d pad: left of the palette); a label longer still is
      * shortened at its end and marked with "...". AUTO is ROOT's own placement on a 2-d pad
@@ -212,21 +212,21 @@ public:
      * its data points and line samples (freestLegendCorner()), in every backend -- the freest, not
      * necessarily a free one, measured for the box before it grows for a long label; on a 3-d
      * pad it is AUTO. The band of a 3-d pad reaches down to 0.70 of the pad for five entries,
-     * six or seven share it at LEGENDCROWDEDTEXTSIZE, and with more the last of LEGEND3DMAXROWS
+     * six or seven share it at LEGEND_CROWDED_TEXT_SIZE, and with more the last of LEGEND_3D_MAX_ROWS
      * rows says how many series are not shown. The other backends name the corner (AUTO on a 2-d
      * pad: their own placement; matplotlib's avoids data), and on a 3-d pad AUTO is the upper left.
      */
-    void setLegendPosition(legendPosition position);
+    void setLegendPosition(LegendPosition position);
     /**
      * @brief Where the legend of this plotter's pad lies
      */
-    [[nodiscard]] legendPosition getLegendPosition() const;
+    [[nodiscard]] LegendPosition legendPosition() const;
     /**
      * @brief Where the legend of this (primary) plotter's pad lies, as the backends place it: the
      * position that was set, with FREEST resolved from the pad's data (freestLegendCorner()); on a
      * 3-d pad FREEST is AUTO.
      */
-    [[nodiscard]] legendPosition legendPlace() const;
+    [[nodiscard]] LegendPosition legendPlace() const;
     /**
      * @brief Makes room for the legend of this (primary) plotter's 2-d pad: the frame is extended
      * below the data (a legend at the lower left or right) or above them (at the top left or
@@ -257,11 +257,11 @@ public:
      * output starts the pattern anew at every segment of the line, so a line of segments only a
      * pixel or two long looks solid there; such a line is best drawn through fewer points.
      */
-    void setLineStyle(gLineStyle line_style);
+    void setLineStyle(LineStyle line_style);
     /**
      * @brief The style of the line this plotter draws
      */
-    [[nodiscard]] gLineStyle lineStyle() const;
+    [[nodiscard]] LineStyle lineStyle() const;
     /**
      * @brief Allows to assign a marker to data structures
      */
@@ -312,7 +312,7 @@ public:
      * @brief Retrieves a unique name for this plotter
      * @return The plotter type's unique name (implemented in derived classes)
      */
-    [[nodiscard]] virtual std::string getPlotterName() const = 0;
+    [[nodiscard]] virtual std::string plotterName() const = 0;
 
     /**
      * @brief Reports this plotter's choice (kind, role, labels, columns, bins) as a
@@ -381,8 +381,7 @@ public:
         pad_title_ += "_m";
         legend_room_ = not legend_room_;
         line_width_ += 1;
-        line_style_ =
-            line_style_ == gLineStyle::straight ? gLineStyle::dotted : gLineStyle::straight;
+        line_style_ = line_style_ == LineStyle::STRAIGHT ? LineStyle::DOTTED : LineStyle::STRAIGHT;
         ++id_;
         return true;
     }
@@ -414,10 +413,10 @@ protected:
         ""
     ); ///< A marker to make the origin of data structures clear in the output file
     std::string pad_title_; ///< The title of the pad, apart from the plot label (empty: the label)
-    legendPosition legend_position_ = legendPosition::AUTO; ///< Where the pad's legend lies
+    LegendPosition legend_position_ = LegendPosition::AUTO; ///< Where the pad's legend lies
     bool legend_room_ = false;     ///< Whether the pad's frame leaves the legend a band of its own
     std::uint32_t line_width_ = 0; ///< The width of the drawn line (0: the backend's default)
-    gLineStyle line_style_ = gLineStyle::straight; ///< The style of the drawn line
+    LineStyle line_style_ = LineStyle::STRAIGHT; ///< The style of the drawn line
 
 private:
     /***************************************************************************/

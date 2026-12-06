@@ -48,7 +48,7 @@
 // Geneva headers
 #include "common/GMemberReflectionT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GSubmissionStatusT.hpp"
+#include "courtier/GSubmissionStatus.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
@@ -163,7 +163,7 @@ protected:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_orchestration_threads_", self.n_orchestration_threads_)
+            Gem::Common::makeMember("n_orchestration_threads_", self.n_orchestration_threads_)
         );
     }
 
@@ -194,7 +194,7 @@ public:
      */
     GMetaEvolutionaryAlgorithm(const GMetaEvolutionaryAlgorithm &cp)
       : GOptimizationAlgorithmT<GMetaEvolutionaryAlgorithm, GEvolutionaryAlgorithm>(cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         /* orchestration_pool_ deliberately left null -- rebuilt on first use */
     }
     /** @brief Takes over every setting of a configured evolutionary algorithm */
@@ -213,7 +213,7 @@ public:
      * @brief Retrieves the configured orchestration-pool size (0: the assigned hardware threads).
      * @return The configured number of orchestration threads
      */
-    [[nodiscard]] unsigned int getNOrchestrationThreads() const {
+    [[nodiscard]] unsigned int nOrchestrationThreads() const {
         return n_orchestration_threads_;
     }
 
@@ -232,7 +232,7 @@ protected:
      * @param end One past the last population index to evaluate
      * @return The executor status: always complete; error flag set if any umbrella-individual failed
      */
-    Gem::Courtier::submission_status_t
+    Gem::Courtier::SubmissionStatus
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;
 
     /**

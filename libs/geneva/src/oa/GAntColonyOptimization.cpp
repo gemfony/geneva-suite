@@ -56,15 +56,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 using Gem::Geneva::ActivityMode;
 
-/**
- * @brief A dimensionless floor on the sampling sigma, as a fraction of a parameter's (normalized)
- * range. Without it a collapsed archive (all members coincident) drives the mean-distance bandwidth to
- * zero regardless of remaining search volume, so the sampler stops exploring and the run converges
- * prematurely. The floor is universal because every parameter is normalized to the unit interval. It is
- * small enough not to cap the achievable precision.
- */
-constexpr double ACOR_SIGMA_FLOOR_FRACTION = 1.e-4;
-
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
@@ -123,8 +114,8 @@ void GAntColonyOptimization::resetToOptimizationStart_() {
  */
 void GAntColonyOptimization::adjustPopulation_() {
     if(settings_.n_ants > settings_.archive_size) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The number of ants (" << settings_.n_ants << ") exceeds the archive size ("
             << settings_.archive_size << ")." << '\n'
         );
@@ -149,8 +140,8 @@ void GAntColonyOptimization::init() {
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The individual exposes no floating point parameters; Ant Colony Optimization"
             << '\n'
             << "(continuous) requires a continuous (double / float) genome." << '\n'
@@ -207,7 +198,7 @@ void GAntColonyOptimization::seedInitialArchive() {
 /**
  * Reads an evaluated population slot back into an archivable record. The parameters are read back
  * from the genome so that any constrained folding applied during evaluation is reflected in the
- * archive, and the fitness is the EA/ES min-only transformed one, so maxMode is handled
+ * archive, and the fitness is the EA/ES min-only transformed one, so MaxMode is handled
  * transparently (the archive is always ranked as a minimization).
  */
 ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
@@ -215,7 +206,7 @@ ACOSolution GAntColonyOptimization::solutionFromSlot(std::size_t pos) {
 
     ACOSolution sol;
     sol.parms = ind.internalFpValues(ActivityMode::ADAPTED);
-    sol.fitness = minOnly_transformed_fitness(ind);
+    sol.fitness = minOnlyTransformedFitness(ind);
     return sol;
 }
 
@@ -347,7 +338,7 @@ void GAntColonyOptimization::constructAnts() {
             // and stall the search prematurely.
             const double sigma = std::max(
                 settings_.xi * sum_dist / static_cast<double>(settings_.archive_size - 1),
-                ACOR_SIGMA_FLOOR_FRACTION
+                1.e-4
             );
 
             // 3. Sample the new coordinate ~ N(mu, sigma).

@@ -47,10 +47,10 @@ struct Item {
 
 // Doubles the carried value and reports success. Used to exercise operator()
 // and the load/compare/clone surface inherited from the base.
-class Doubler : public GSerializableFunctionObjectT<Item> {
+class GDoubler : public GSerializableFunctionObjectT<Item> {
 public:
-    Doubler() = default;
-    explicit Doubler(int marker)
+    GDoubler() = default;
+    explicit GDoubler(int marker)
       : marker_(marker) {
     }
 
@@ -65,8 +65,8 @@ protected:
     }
 
 private:
-    [[nodiscard]] Doubler *clone_() const override {
-        return new Doubler(*this);
+    [[nodiscard]] GDoubler *clone_() const override {
+        return new GDoubler(*this);
     }
 
     int marker_{0};
@@ -74,15 +74,15 @@ private:
 
 // A function object that always reports failure — used to verify the
 // operator()'s boolean return.
-class AlwaysFail : public GSerializableFunctionObjectT<Item> {
+class GAlwaysFail : public GSerializableFunctionObjectT<Item> {
 protected:
     bool process_([[maybe_unused]] Item &p) override {
         return false;
     }
 
 private:
-    [[nodiscard]] AlwaysFail *clone_() const override {
-        return new AlwaysFail(*this);
+    [[nodiscard]] GAlwaysFail *clone_() const override {
+        return new GAlwaysFail(*this);
     }
 };
 
@@ -95,7 +95,7 @@ TEST_CASE(
     "GSerializableFunctionObjectT::operator(): calls the derived process_",
     "[common][serializable-fobj]"
 ) {
-    Doubler d;
+    GDoubler d;
     Item i{5};
     CHECK(d(i) == true);
     CHECK(i.value == 10);
@@ -105,7 +105,7 @@ TEST_CASE(
     "GSerializableFunctionObjectT::operator(): returns false when process_ does",
     "[common][serializable-fobj]"
 ) {
-    AlwaysFail af;
+    GAlwaysFail af;
     Item i{1};
     CHECK_FALSE(af(i));
     CHECK(i.value == 1); // not mutated
@@ -118,8 +118,8 @@ TEST_CASE(
     "GSerializableFunctionObjectT::clone: returns a fresh derived instance",
     "[common][serializable-fobj]"
 ) {
-    Doubler src(42);
-    auto cp = src.clone<Doubler>();
+    GDoubler src(42);
+    auto cp = src.clone<GDoubler>();
     REQUIRE(cp);
     CHECK(cp.get() != &src);
     CHECK(cp->marker() == 42);
@@ -132,9 +132,9 @@ TEST_CASE(
     "GSerializableFunctionObjectT::compare: equal objects + EQUALITY passes",
     "[common][serializable-fobj]"
 ) {
-    Doubler const a;
-    Doubler const b;
-    CHECK_NOTHROW(a.compare(b, expectation::EQUALITY, 0.));
+    GDoubler const a;
+    GDoubler const b;
+    CHECK_NOTHROW(a.compare(b, Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
@@ -143,15 +143,15 @@ TEST_CASE(
 ) {
     // The base "has no local data" branch documents that INEQUALITY can
     // never be met between two empty function objects of the same type.
-    Doubler const a;
-    Doubler const b;
-    CHECK_THROWS_AS(a.compare(b, expectation::INEQUALITY, 0.), g_expectation_violation);
+    GDoubler const a;
+    GDoubler const b;
+    CHECK_THROWS_AS(a.compare(b, Expectation::INEQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
 // name() — inherits the base name override.
 
 TEST_CASE("GSerializableFunctionObjectT::name: non-empty", "[common][serializable-fobj]") {
-    Doubler const d;
+    GDoubler const d;
     CHECK_FALSE(d.name().empty());
 }

@@ -96,15 +96,15 @@ class GMetaOptimizerProgramIndividual // NOLINT(cppcoreguidelines-special-member
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("tuning_", self.tuning_),
-            Gem::Common::make_member("n_runs_per_optimization_", self.n_runs_per_optimization_),
-            Gem::Common::make_member("max_concurrent_runs_", self.max_concurrent_runs_),
-            Gem::Common::make_member("sub_run_start_time_", self.sub_run_start_time_),
-            Gem::Common::make_member(
+            Gem::Common::makeMember("tuning_", self.tuning_),
+            Gem::Common::makeMember("n_runs_per_optimization_", self.n_runs_per_optimization_),
+            Gem::Common::makeMember("max_concurrent_runs_", self.max_concurrent_runs_),
+            Gem::Common::makeMember("sub_run_start_time_", self.sub_run_start_time_),
+            Gem::Common::makeMember(
                 "sub_run_time_per_iteration_",
                 self.sub_run_time_per_iteration_
             ),
-            Gem::Common::make_member("run_directory_", self.run_directory_)
+            Gem::Common::makeMember("run_directory_", self.run_directory_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

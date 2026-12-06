@@ -56,18 +56,18 @@ TEST_CASE("GHap autoProducerThreadCount is hardware-derived and clamped", "[hap]
     const std::uint16_t n = Gem::Hap::autoProducerThreadCount();
 
     // Always within the documented clamp, and never zero (so producers actually start).
-    REQUIRE(n >= Gem::Hap::DEFAULT01PRODUCERTHREADS);
-    REQUIRE(n <= Gem::Hap::MAXAUTOPRODUCERTHREADS);
+    REQUIRE(n >= Gem::Hap::DEFAULT_01_PRODUCER_THREADS);
+    REQUIRE(n <= Gem::Hap::MAX_AUTO_PRODUCER_THREADS);
 
     // Exactly the clamp(hw / divisor, floor, cap) the helper documents, of the hardware threads
     // assigned to the process.
     const unsigned int hw = Gem::Common::getNHardwareThreads();
     const unsigned int scaled = std::max<unsigned int>(
-        Gem::Hap::DEFAULT01PRODUCERTHREADS,
-        hw / Gem::Hap::PRODUCERTHREADS_HW_DIVISOR
+        Gem::Hap::DEFAULT_01_PRODUCER_THREADS,
+        hw / Gem::Hap::PRODUCER_THREADS_HW_DIVISOR
     );
     const std::uint16_t expected = static_cast<std::uint16_t>(
-        std::min<unsigned int>(scaled, Gem::Hap::MAXAUTOPRODUCERTHREADS)
+        std::min<unsigned int>(scaled, Gem::Hap::MAX_AUTO_PRODUCER_THREADS)
     );
     REQUIRE(n == expected);
 }
@@ -103,20 +103,20 @@ TEST_CASE("GHap factory exposes supply-health counters", "[hap][standard]") {
     REQUIRE(got);
 
     // The production counter must reflect that packages were produced to satisfy those draws.
-    REQUIRE(factory->getNPackagesProduced() > 0);
+    REQUIRE(factory->nPackagesProduced() > 0);
 
     // The starvation counter is readable and monotonic; we do not assert > 0 (a healthy supply may
     // never time out), only that it is queryable without side effects.
-    const std::uint64_t t1 = factory->getNGetTimeouts();
-    const std::uint64_t t2 = factory->getNGetTimeouts();
+    const std::uint64_t t1 = factory->nGetTimeouts();
+    const std::uint64_t t2 = factory->nGetTimeouts();
     REQUIRE(t2 >= t1);
 }
 
-// setNProducerThreads() must record the new count even when the producer threads are already
+// setNRandomNumberThreads() must record the new count even when the producer threads are already
 // running. Guards against a getter that keeps the stale value, from which every subsequent grow
 // request re-computes its delta, silently spawning duplicate producers.
 TEST_CASE(
-    "GHap setNProducerThreads keeps its count in step with the running pool",
+    "GHap setNRandomNumberThreads keeps its count in step with the running pool",
     "[hap][standard]"
 ) {
     auto const factory = Gem::Hap::randomFactory();
@@ -130,21 +130,21 @@ TEST_CASE(
     }
     REQUIRE(got);
 
-    const std::uint16_t before = factory->getNProducerThreads();
+    const std::uint16_t before = factory->nRandomNumberThreads();
     REQUIRE(before > 0);
 
     // Grow the running pool: the stored count must follow the request.
     const auto target = static_cast<std::uint16_t>(before + 2);
-    factory->setNProducerThreads(target);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(target);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 
     // Repeating the same request is a no-op (the delta is computed from the CURRENT pool size).
-    factory->setNProducerThreads(target);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(target);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 
     // A decrease while threads run is refused (warning) and leaves the count unchanged.
-    factory->setNProducerThreads(1);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(1);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 }
 
 TEST_CASE(
@@ -155,26 +155,26 @@ TEST_CASE(
     // embedded normal distribution, as reset() does for the standard distributions, and the class
     // is assignable. A standard engine is used here (not hap): a copy of it repeats its draws, so
     // that two draws can be compared.
-    using Gem::Hap::bi_normal_distribution;
-    bi_normal_distribution<double> used(1., 2., 1., 3.);
+    using Gem::Hap::GBiNormalDistributionT;
+    GBiNormalDistributionT<double> used(1., 2., 1., 3.);
     std::mt19937_64 engine(std::random_device{}());
     std::ignore = used(engine); // the normal distribution keeps the second value of its pair
     auto engine_copy = engine;
     used.reset();
-    bi_normal_distribution<double> fresh(1., 2., 1., 3.);
+    GBiNormalDistributionT<double> fresh(1., 2., 1., 3.);
     CHECK(used(engine) == fresh(engine_copy)); // nothing cached is used after reset()
 
     // reset() keeps the parameters; restoreParams() returns to those of the construction
-    used.param(bi_normal_distribution<double>::param_type(0., 1., 1., 1.));
+    used.param(GBiNormalDistributionT<double>::param_type(0., 1., 1., 1.));
     used.reset();
     CHECK(used.mean() == 0.);
     used.restoreParams();
     CHECK(used.mean() == 1.);
     CHECK(used.distance() == 3.);
 
-    CHECK(std::is_copy_assignable_v<bi_normal_distribution<double>>);
-    if constexpr(std::is_copy_assignable_v<bi_normal_distribution<double>>) {
-        bi_normal_distribution<double> assigned;
+    CHECK(std::is_copy_assignable_v<GBiNormalDistributionT<double>>);
+    if constexpr(std::is_copy_assignable_v<GBiNormalDistributionT<double>>) {
+        GBiNormalDistributionT<double> assigned;
         assigned = fresh;
         CHECK(assigned == fresh);
     }

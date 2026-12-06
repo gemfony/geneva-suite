@@ -31,7 +31,7 @@
 // beyond the primitives/containers already covered by GBinaryArchiveTests /
 // GJsonArchiveTests -- optional, variant, complex, bitset, forward_list, the
 // multi-key associative containers, and the caller-managed raw ranges
-// make_array / make_binary (the two Geneva actually serializes today).
+// makeArray / makeBinary (the two Geneva actually serializes today).
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -118,7 +118,7 @@ TEST_CASE(
     oa &std::int32_t{7};
     GBinaryIArchive bia(oa.str());
     V bv{};
-    CHECK_THROWS_AS(bia & bv, weft_exception);
+    CHECK_THROWS_AS(bia & bv, GWeftException);
 
     // JSON: the same object shape loads for a valid index and throws for an invalid one.
     V jv{};
@@ -126,7 +126,7 @@ TEST_CASE(
     valid & jv;
     CHECK(jv == V{7});
     GJsonIArchive forged(std::string_view{R"({"index":5,"value":7})"});
-    CHECK_THROWS_AS(forged & jv, weft_exception);
+    CHECK_THROWS_AS(forged & jv, GWeftException);
 }
 
 TEST_CASE("GArchive coverage: std::forward_list", "[common][archive][coverage]") {
@@ -155,7 +155,7 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Caller-managed raw ranges: make_array (elements) and make_binary (bytes).
+// Caller-managed raw ranges: makeArray (elements) and makeBinary (bytes).
 // The count is supplied by the caller both ways; the buffer is pre-sized.
 
 namespace {
@@ -164,11 +164,11 @@ template <typename oarchive_type, typename iarchive_type>
 void checkMakeArray() {
     std::vector<double> src{1.5, -2.5, 3.75, 4.0};
     oarchive_type oa;
-    oa &make_array(src.data(), src.size());
+    oa &makeArray(src.data(), src.size());
 
     std::vector<double> dst(src.size(), 0.0); // pre-sized by the caller
     iarchive_type ia(oa.str());
-    ia &make_array(dst.data(), dst.size());
+    ia &makeArray(dst.data(), dst.size());
     CHECK(dst == src);
 }
 
@@ -176,18 +176,18 @@ template <typename oarchive_type, typename iarchive_type>
 void checkMakeBinary() {
     std::array<unsigned char, 5> src{0xDE, 0xAD, 0xBE, 0xEF, 0x01};
     oarchive_type oa;
-    oa &make_binary(src.data(), src.size());
+    oa &makeBinary(src.data(), src.size());
 
     std::array<unsigned char, 5> dst{};
     iarchive_type ia(oa.str());
-    ia &make_binary(dst.data(), dst.size());
+    ia &makeBinary(dst.data(), dst.size());
     CHECK(dst == src);
 }
 
 } // namespace
 
 TEST_CASE(
-    "GArchive coverage: make_array round-trips a caller-sized element range",
+    "GArchive coverage: makeArray round-trips a caller-sized element range",
     "[common][archive][coverage]"
 ) {
     checkMakeArray<GBinaryOArchive, GBinaryIArchive>();
@@ -195,7 +195,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GArchive coverage: make_binary round-trips a caller-sized byte block",
+    "GArchive coverage: makeBinary round-trips a caller-sized byte block",
     "[common][archive][coverage]"
 ) {
     checkMakeBinary<GBinaryOArchive, GBinaryIArchive>();
@@ -203,13 +203,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GArchive coverage: make_array writes no length prefix (binary is raw)",
+    "GArchive coverage: makeArray writes no length prefix (binary is raw)",
     "[common][archive][coverage]"
 ) {
     // 3 doubles, no count in the stream -> exactly 3 * 8 bytes.
     std::vector<double> src{1.0, 2.0, 3.0};
     GBinaryOArchive oa;
-    oa &make_array(src.data(), src.size());
+    oa &makeArray(src.data(), src.size());
     CHECK(oa.str().size() == src.size() * sizeof(double));
 }
 
@@ -232,9 +232,9 @@ struct PodPoint {
 // The free serializer, in the SAME namespace as PodPoint so ADL finds it.
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, PodPoint &p) {
-    ar &make_nvp("x", p.x);
-    ar &make_nvp("y", p.y);
-    ar &make_nvp("tag", p.tag);
+    ar &makeNvp("x", p.x);
+    ar &makeNvp("y", p.y);
+    ar &makeNvp("tag", p.tag);
 }
 
 } // namespace
@@ -264,31 +264,31 @@ namespace {
 // A concrete pointee whose default constructor is PRIVATE (kept only for de-serialization),
 // befriending Weft::access exactly as GIndividualFactoryT does. The non-polymorphic owned-pointer
 // load path must reconstruct it through access::construct_raw, not a public new.
-class PrivateCtorPod {
-    friend struct Gem::Weft::access;
+class GPrivateCtorPod {
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        ar &make_nvp("v", v);
+        ar &makeNvp("v", v);
     }
 
 public:
-    explicit PrivateCtorPod(int value)
+    explicit GPrivateCtorPod(int value)
       : v(value) {
     }
-    bool operator==(const PrivateCtorPod &) const = default;
+    bool operator==(const GPrivateCtorPod &) const = default;
     int v = 0;
 
 private:
-    PrivateCtorPod() = default; ///< Reachable only through the befriended access shim.
+    GPrivateCtorPod() = default; ///< Reachable only through the befriended access shim.
 };
 
 template <typename oarchive_type, typename iarchive_type, typename ptr_type>
 void checkConcretePtr(ptr_type in) {
     oarchive_type oa;
-    oa &make_nvp("p", in);
+    oa &makeNvp("p", in);
     ptr_type out;
     iarchive_type ia(oa.str());
-    ia &make_nvp("p", out);
+    ia &makeNvp("p", out);
     if(in) {
         REQUIRE(static_cast<bool>(out));
         CHECK(*out == *in);
@@ -331,8 +331,8 @@ TEST_CASE(
 ) {
     // The load path reconstructs the pointee through access::construct_raw (the concrete-pointer
     // analogue of the polymorphic factory seam) -- the shape of the meta-optimizer's ind_factory_.
-    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_shared<PrivateCtorPod>(77));
-    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_shared<PrivateCtorPod>(77));
-    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_unique<PrivateCtorPod>(-5));
-    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_unique<PrivateCtorPod>(-5));
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_shared<GPrivateCtorPod>(77));
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_shared<GPrivateCtorPod>(77));
+    checkConcretePtr<GBinaryOArchive, GBinaryIArchive>(std::make_unique<GPrivateCtorPod>(-5));
+    checkConcretePtr<GJsonOArchive, GJsonIArchive>(std::make_unique<GPrivateCtorPod>(-5));
 }

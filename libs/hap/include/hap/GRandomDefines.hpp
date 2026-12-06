@@ -56,18 +56,18 @@ using seed_type = std::mt19937::result_type;
  * A request of 0 producer threads means "size the producer pool to the hardware" (mirroring the
  * "0 == auto" convention elsewhere in Geneva). Random-number production is cheap and the producers
  * block on the bounded fresh-package buffer once it is full, so an idle surplus costs little; the
- * hardware count is nevertheless scaled by @c PRODUCERTHREADS_HW_DIVISOR and clamped to
- * <tt>[DEFAULT01PRODUCERTHREADS, MAXAUTOPRODUCERTHREADS]</tt> to bound contention on the single
+ * hardware count is nevertheless scaled by @c PRODUCER_THREADS_HW_DIVISOR and clamped to
+ * <tt>[DEFAULT_01_PRODUCER_THREADS, MAX_AUTO_PRODUCER_THREADS]</tt> to bound contention on the single
  * fresh-package queue. The hardware count is the number of hardware threads assigned to the
  * process, @c Gem::Common::getNHardwareThreads().
  *
- * @return A hardware-derived producer-thread count, clamped to <tt>[DEFAULT01PRODUCERTHREADS, MAXAUTOPRODUCERTHREADS]</tt>
+ * @return A hardware-derived producer-thread count, clamped to <tt>[DEFAULT_01_PRODUCER_THREADS, MAX_AUTO_PRODUCER_THREADS]</tt>
  */
 inline std::uint16_t autoProducerThreadCount() {
     const unsigned int hw = Gem::Common::getNHardwareThreads();
     const unsigned int scaled =
-        std::max<unsigned int>(DEFAULT01PRODUCERTHREADS, hw / PRODUCERTHREADS_HW_DIVISOR);
-    return static_cast<std::uint16_t>(std::min<unsigned int>(scaled, MAXAUTOPRODUCERTHREADS));
+        std::max<unsigned int>(DEFAULT_01_PRODUCER_THREADS, hw / PRODUCER_THREADS_HW_DIVISOR);
+    return static_cast<std::uint16_t>(std::min<unsigned int>(scaled, MAX_AUTO_PRODUCER_THREADS));
 }
 
 /******************************************************************************/

@@ -61,7 +61,7 @@ class GOptimizer;
  * The configuration file of the launcher and of Geneva (OptimizationSteps::config_file), relative
  * to the working directory, for the programs that do not name another one.
  */
-inline constexpr std::string_view GOPTIMIZERCONFIGFILE = "./config/GOptimizer.json";
+inline constexpr std::string_view GOPTIMIZER_CONFIG_FILE = "./config/GOptimizer.json";
 
 /******************************************************************************/
 /**
@@ -93,7 +93,7 @@ struct GAlgorithmEntry {
  * @param value The value of -a; an empty one names no algorithm
  * @param source Where the value was given, named in a message ("-a" or "the key optimization_algorithms")
  * @return The entries, in their order
- * @throws gem_exception naming the entry: one that is not a mnemonic with optional named files in
+ * @throws GException naming the entry: one that is not a mnemonic with optional named files in
  * parentheses (an empty entry, an unbalanced parenthesis, text after it, empty parentheses, a path
  * that contains a comma or a parenthesis), a file without its name (with the named form), a name
  * given twice, a name the algorithm does not take, a mnemonic no available algorithm has, a file
@@ -141,22 +141,22 @@ public:
     /**
      * @brief -a, --checkpoint and --gpu_random_numbers
      * @param gpb The launcher's parser
-     * @throws gem_exception if the module named by --individual carries no individual
+     * @throws GException if the module named by --individual carries no individual
      */
     void addOptions(Gem::Common::GParserBuilder &gpb) override;
     /**
      * @brief Random numbers and the archive check, by role; on the submitter the check of the
      * chain (-a, the key optimization_algorithms)
      * @param role The role of the process
-     * @throws gem_exception for a malformed entry of -a
+     * @throws GException for a malformed entry of -a
      */
-    void configure(Gem::Courtier::processRole role) override;
+    void configure(Gem::Courtier::ProcessRole role) override;
 
     /**
      * @brief The chain of the run, in its order (parseAlgorithmList()): the one of -a, else the
      * one of the key optimization_algorithms
      * @return Its entries; empty if neither names one
-     * @throws gem_exception for a malformed entry
+     * @throws GException for a malformed entry
      */
     [[nodiscard]] std::vector<GAlgorithmEntry> algorithms() const;
     /**
@@ -262,11 +262,11 @@ private:
  */
 struct OptimizationSteps {
     /** The configuration file of the launcher and of Geneva */
-    std::filesystem::path config_file = GOPTIMIZERCONFIGFILE;
+    std::filesystem::path config_file = GOPTIMIZER_CONFIG_FILE;
     /** Registers the program's own options into the launcher's parser */
     std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
     /** Every process, once its role is known: may end the program by returning an exit code */
-    std::move_only_function<std::optional<int>(Gem::Courtier::processRole)> prepare;
+    std::move_only_function<std::optional<int>(Gem::Courtier::ProcessRole)> prepare;
     /**
      * The submitter only: the optimization, on a GOptimizer built from the description, as
      * [](GOptimizer &go) { ... } or [](GOptimizer &go, const GOptimizationDescription &d) { ... };

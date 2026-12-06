@@ -47,7 +47,7 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp"                  // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp"                  // archiveNamed (named-member emitter)
 #include "common/GCommonHelperFunctionsT.hpp"        // narrow()
 #include "common/GExceptions.hpp"                    // describeException()
 #include "common/GLogger.hpp"                        // the warning of processWorkFrame()
@@ -64,7 +64,7 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * The HEAD of a frame: what a reader must know before, and without, the payload. It is archived on
- * its own and read first (container_from_string()), so that a payload that cannot be read still
+ * its own and read first (containerFromString()), so that a payload that cannot be read still
  * leaves its reader knowing what the message was and which item it named.
  *
  *  - every frame: its kind;
@@ -80,7 +80,7 @@ namespace Gem::Courtier {
  */
 struct GFrameHead {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serializes the head. The kind is read first; a kind that is not a GFrameKind is
@@ -91,26 +91,26 @@ struct GFrameHead {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        archive_named(ar, "kind", kind);
+        using Gem::Common::archiveNamed;
+        archiveNamed(ar, "kind", kind);
         if constexpr(std::remove_cvref_t<archive_type>::is_loading) {
             if(not isFrameKind(kind)) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The message is not a frame: its kind " << std::to_underlying(kind)
                     << " is not a GFrameKind" << '\n'
                 );
             }
         }
         if(kind == GFrameKind::WORK || kind == GFrameKind::RESULT) {
-            archive_named(ar, "tag", tag);
-            archive_named(ar, "outcome", outcome);
+            archiveNamed(ar, "tag", tag);
+            archiveNamed(ar, "outcome", outcome);
         }
         else if(kind == GFrameKind::HELLO) {
-            archive_named(ar, "build", build);
-            archive_named(ar, "program", program);
-            archive_named(ar, "keepAlive", keepAlive);
-            archive_named(ar, "release", release);
+            archiveNamed(ar, "build", build);
+            archiveNamed(ar, "program", program);
+            archiveNamed(ar, "keepAlive", keep_alive);
+            archiveNamed(ar, "release", release);
         }
     }
     ///////////////////////////////////////////////////////////////////////
@@ -120,9 +120,8 @@ struct GFrameHead {
     GProcessingOutcome outcome;        ///< The item it names, and how it ended (WORK, RESULT)
     std::string build;                 ///< HELLO: the server's build (its Geneva commit)
     std::string program;               ///< HELLO: the identity of the server's program ("": none)
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::uint64_t keepAlive{0}; ///< HELLO: the keep-alive interval in ms (0: none)
-    std::string release;        ///< HELLO: the server's Geneva release ("": not named)
+    std::uint64_t keep_alive{0};       ///< HELLO: the keep-alive interval in ms (0: none)
+    std::string release;               ///< HELLO: the server's Geneva release ("": not named)
 };
 
 /******************************************************************************************/
@@ -268,7 +267,7 @@ public:
         head_.build = std::move(build);
         head_.program = std::move(program);
         head_.release = std::move(release);
-        head_.keepAlive =
+        head_.keep_alive =
             keep_alive.count() > 0 ? static_cast<std::uint64_t>(keep_alive.count()) : 0;
     }
     /** @brief @return The build a HELLO announces */
@@ -286,7 +285,7 @@ public:
     /** @brief @return The keep-alive interval a HELLO names (0: none) */
     [[nodiscard]] std::chrono::milliseconds keepAlive() const noexcept {
         return std::chrono::milliseconds(
-            static_cast<std::chrono::milliseconds::rep>(head_.keepAlive)
+            static_cast<std::chrono::milliseconds::rep>(head_.keep_alive)
         );
     }
 
@@ -356,20 +355,20 @@ public:
 	  * item is due, otherwise through the item's process().
 	  *
 	  * A failure of the user's processing code is recorded on the item by
-	  * GProcessingContainerT::process(), which rethrows a typed g_processing_exception; it is let
+	  * GProcessingContainerT::process(), which rethrows a typed GProcessingException; it is let
 	  * through to the caller (processWorkFrame()), which returns the item flagged. An item that is
 	  * not due is handed to its own process() also when a processor is given: the processing
 	  * lifecycle refuses it there, and no processor is spent on it.
 	  *
 	  * @param processor Processes a due item in place of its process(); nullptr: process()
-	  * @throws gem_exception if the frame holds no work item
-	  * @throws g_processing_exception (from the item) if processing flagged or threw an error
+	  * @throws GException if the frame holds no work item
+	  * @throws GProcessingException (from the item) if processing flagged or threw an error
 	  */
     void process(GItemProcessorT<processable_type> *processor = nullptr) {
         auto *held = std::get_if<std::unique_ptr<processable_type>>(&payload_);
         if(held == nullptr || not *held) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Tried to process a work item while the frame carries none" << '\n'
             );
         }
@@ -383,17 +382,17 @@ public:
 
     //-------------------------------------------------------------------------
     /** @brief Archives the head @param mode The serialization format @return The bytes */
-    [[nodiscard]] std::string headToString(Gem::Common::serializationMode mode) const {
+    [[nodiscard]] std::string headToString(Gem::Common::SerializationMode mode) const {
         return Gem::Common::archiveToString("head", head_, mode);
     }
     /**
      * @brief Archives the payload @param mode The serialization format
-     * @param prefix The bytes the payload follows (empty by default; container_to_string() passes
+     * @param prefix The bytes the payload follows (empty by default; containerToString() passes
      * the frame's head, so the message is built in one buffer)
      * @return @p prefix followed by the archived payload
      */
     [[nodiscard]] std::string
-    payloadToString(Gem::Common::serializationMode mode, std::string prefix = {}) const {
+    payloadToString(Gem::Common::SerializationMode mode, std::string prefix = {}) const {
         // The blob send-once interning lives inside the work item's own save() (an ambient
         // GWireSerializationScope, if any, is honoured there).
         return Gem::Common::archiveToString("payload", payload_, mode, std::move(prefix));
@@ -402,14 +401,14 @@ public:
      * @brief Reads the head; the payload is left as it is
      * @param bytes The archived head @param mode The serialization format
      */
-    void headFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
+    void headFromString(std::string_view bytes, Gem::Common::SerializationMode mode) {
         Gem::Common::archiveFromString("head", head_, bytes, mode);
     }
     /**
      * @brief Reads the payload @param bytes The archived payload
      * @param mode The serialization format
      */
-    void payloadFromString(std::string_view bytes, Gem::Common::serializationMode mode) {
+    void payloadFromString(std::string_view bytes, Gem::Common::SerializationMode mode) {
         Gem::Common::archiveFromString("payload", payload_, bytes, mode);
     }
 
@@ -477,7 +476,7 @@ void makeFailedResult(
     GProcessingOutcome outcome,
     std::string_view reason
 ) {
-    outcome.status = processingStatus::ERROR_FLAGGED;
+    outcome.status = ProcessingStatus::ERROR_FLAGGED;
     outcome.error_descriptions += reason;
     const std::uint32_t tag = frame.tag();
     frame.reset(GFrameKind::RESULT);
@@ -490,9 +489,9 @@ void makeFailedResult(
  * @brief Worker side: processes the work item a WORK frame carries, without letting a failure of
  * the item's processing escape.
  *
- * A failure of the user's processing code surfaces as a g_processing_exception, with the work item
+ * A failure of the user's processing code surfaces as a GProcessingException, with the work item
  * already flagged (EXCEPTION_CAUGHT) and its error text stored. Any other exception out of the
- * item's processing -- e.g. the gem_exception the processing lifecycle throws for an item that
+ * item's processing -- e.g. the GException the processing lifecycle throws for an item that
  * is not due -- leaves the item unflagged; it is flagged here (ERROR_FLAGGED, the text appended to
  * its error descriptions, unless the item already reports an error). Neither ends the worker: the
  * flagged item is returned like any other result, and the server's submission policy decides what
@@ -508,7 +507,7 @@ void makeFailedResult(
  * @param container The frame holding the work item to process
  * @param worker_name The worker's name, used in the report
  * @param processor Processes a due item in place of its process(); nullptr: the item's process()
- * @throws gem_exception if the frame holds no work item
+ * @throws GException if the frame holds no work item
  */
 template <typename processable_type>
 void processWorkFrame(
@@ -525,7 +524,7 @@ void processWorkFrame(
         }
         if(not item->has_errors()) {
             auto outcome = item->processingOutcome();
-            outcome.status = processingStatus::ERROR_FLAGGED;
+            outcome.status = ProcessingStatus::ERROR_FLAGGED;
             outcome.error_descriptions += "The work item could not be processed: ";
             outcome.error_descriptions += reason;
             item->applyProcessingOutcome(outcome);
@@ -542,7 +541,7 @@ void processWorkFrame(
     try {
         container.process(processor);
     }
-    catch(const g_processing_exception &e) {
+    catch(const GProcessingException &e) {
         GEM_LOGGER << "In " << worker_name << ":" << '\n'
                    << "The work item flagged a processing exception:" << '\n'
                    << e.what() << '\n'
@@ -571,26 +570,26 @@ void processWorkFrame(
  * @param container The frame to fill (reset first)
  * @param ser_mode The serialization format the message was produced with
  * @return The part of @p descr that holds the payload (a view into it)
- * @throws gem_exception if the head cannot be read
+ * @throws GException if the head cannot be read
  */
 template <typename processable_type>
 std::string_view frameHeadFromString(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     container.reset();
     try {
         if(descr.size() < 4) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "the message is shorter than the length of a head" << '\n'
             );
         }
         const std::size_t head_length = Gem::Weft::readLittleEndian<std::uint32_t>(descr);
         if(head_length > descr.size() - 4) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "the head is longer than the message" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "the head is longer than the message" << '\n'
             );
         }
         container.headFromString(descr.substr(4, head_length), ser_mode);
@@ -598,8 +597,8 @@ std::string_view frameHeadFromString(
     }
     catch(...) {
         container.reset();
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The head of a message cannot be read: "
             << Gem::Common::describeException(std::current_exception()) << '\n'
         );
@@ -614,20 +613,20 @@ std::string_view frameHeadFromString(
  * @param payload The payload part of the message
  * @param container The frame whose head has been read
  * @param ser_mode The serialization format the message was produced with
- * @throws gem_exception if the payload cannot be read
+ * @throws GException if the payload cannot be read
  */
 template <typename processable_type>
 void framePayloadFromString(
     std::string_view payload,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     try {
         container.payloadFromString(payload, ser_mode);
     }
     catch(...) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The payload of a " << Gem::Common::enumName(container.kind()) << " cannot be read: "
             << Gem::Common::describeException(std::current_exception()) << '\n'
         );
@@ -643,13 +642,12 @@ void framePayloadFromString(
  * @param container The command container to be serialized
  * @param ser_mode The serialization format to use (GArchive binary or JSON)
  * @return The message
- * @throws gem_exception if serialization fails
+ * @throws GException if serialization fails
  */
 template <typename processable_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::string container_to_string(
+std::string containerToString(
     const GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     try {
         const std::string head = container.headToString(ser_mode);
@@ -661,8 +659,8 @@ std::string container_to_string(
         return container.payloadToString(ser_mode, std::move(frame_head));
     }
     catch(...) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << Gem::Common::describeException(std::current_exception()) << '\n'
             << "with serializationMode == " << Gem::Common::enumName(ser_mode) << '\n'
         );
@@ -677,14 +675,13 @@ std::string container_to_string(
  * @param descr The message to load from
  * @param container The command container to be filled (reset before loading)
  * @param ser_mode The serialization format the message was produced with
- * @throws gem_exception if the head or the payload cannot be read
+ * @throws GException if the head or the payload cannot be read
  */
 template <typename processable_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void container_from_string(
+void containerFromString(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     framePayloadFromString(frameHeadFromString(descr, container, ser_mode), container, ser_mode);
 }

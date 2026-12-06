@@ -56,7 +56,7 @@ namespace Gem::Common {
  *  - a provider that wraps a single prototype instance returns that same instance
  *    on every call (one instance per run, used in place).
  *
- * The remaining methods (getMnemonic / getName) expose metadata without producing
+ * The remaining methods (mnemonic / name) expose metadata without producing
  * an object, which is what the help output needs.
  *
  * @tparam T The type of object handed out by provide()
@@ -78,12 +78,12 @@ public:
      * @brief The mnemonic this provider is registered under
      * @return The short mnemonic key used to look this provider up in the global store
      */
-    [[nodiscard]] virtual std::string getMnemonic() const = 0;
+    [[nodiscard]] virtual std::string mnemonic() const = 0;
     /**
      * @brief A human-readable name, for help output (produces no object)
      * @return The provider's descriptive name
      */
-    [[nodiscard]] virtual std::string getName() const = 0;
+    [[nodiscard]] virtual std::string name() const = 0;
     /**
      * @brief The store of this provider's kind (GProviderStoreT<T>) as the provider's own code sees
      * it. A module whose code sees another store than the program (the program is not linked with

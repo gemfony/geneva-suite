@@ -50,15 +50,15 @@
 #include <vector>
 
 // Geneva headers
-#include "common/GErrorStreamer.hpp" // g_error_streamer (a refused time limit)
-#include "common/GExceptions.hpp"    // gem_exception (a refused time limit)
+#include "common/GErrorStreamer.hpp" // GErrorStreamer (a refused time limit)
+#include "common/GExceptions.hpp"    // GException (a refused time limit)
 #include "common/GLogger.hpp"        // GEM_LOGGER << ... << GEM_WARNING (late-return drop warning)
 #include "common/concurrency/GAgingStoreT.hpp" // the shared aging keyed+FIFO store (late-return facility)
 #include "common/concurrency/GMPMCQueueT.hpp"            // the list of parked callers
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp" // the per-session in-flight store (CheckoutLease)
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GCommandContainerT.hpp"  // the RESULT frame checkin() consumes
-#include "courtier/GCourtierEnums.hpp"      // CORRELATION_ID_TYPE, dispatchState
+#include "courtier/GCourtierEnums.hpp"      // CORRELATION_ID_TYPE, DispatchState
 #include "courtier/GProcessable.hpp"        // Detail::lineageSalt (the foreign-return check)
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireProtocolT.hpp"      // the library seam that interprets a return
@@ -76,7 +76,7 @@ namespace Gem::Courtier {
  * algorithms).
  *
  *  - dispatch_(items) registers the round's items as a new BATCH (the scheduling state lives ON each
- *    item -- its dispatchState -- so there are no per-item side queues; each call BORROWS the caller's
+ *    item -- its DispatchState -- so there are no per-item side queues; each call BORROWS the caller's
  *    round vector, it never owns/copies the items). It then blocks until every slot of ITS batch
  *    reaches DONE, or until the user's give-up window elapses if one is set; items left DO_PROCESS ==
  *    MISSING are resubmitted/cloned/failed by the inherited reconciliation loop.
@@ -135,7 +135,7 @@ public:
      * orthogonal to the submitter's GSubmissionPolicy (what to do about an item that was given up).
      *
      * @param cfg The parsed configuration to apply
-     * @throws gem_exception if a value is negative or too large for the clock (the exception
+     * @throws GException if a value is negative or too large for the clock (the exception
      *         names the key); the limits are then left as they were
      */
     void applyTimeoutConfig(const GNetworkedTimeoutConfig &cfg) {
@@ -369,7 +369,7 @@ protected:
             if(not p) {
                 return;
             }
-            in_flight.set(p->getCorrelationId(), checkout);
+            in_flight.set(p->correlationId(), checkout);
         }
         /**
          * @brief Drops an id the session is done with (nothing left for the lease to reclaim).
@@ -484,15 +484,15 @@ protected:
             return;
         }
         BatchState &b = it->second;
-        using Gem::Courtier::dispatchState;
+        using Gem::Courtier::DispatchState;
         const std::size_t slot = decodeSlot(id);
-        const auto ds = (slot < b.items.size() && b.items[slot]) ? b.items[slot]->getDispatchState()
-                                                                 : dispatchState::NONE;
-        if(ds != dispatchState::IN_FLIGHT && ds != dispatchState::PENDING) {
+        const auto ds = (slot < b.items.size() && b.items[slot]) ? b.items[slot]->dispatchState()
+                                                                 : DispatchState::NONE;
+        if(ds != DispatchState::IN_FLIGHT && ds != DispatchState::PENDING) {
             ++n_dropped_returns_; // out of range, not in the batch, or a duplicate of a done slot
             return;
         }
-        if(ds == dispatchState::PENDING) {
+        if(ds == DispatchState::PENDING) {
             // The slot was put back (reclaim lease / session put-back) and its first holder returns
             // after all. Take the result: the slot leaves the pending set and is not served again.
             --b.pending;
@@ -614,7 +614,7 @@ protected:
         BatchState &b = it->second;
         const std::size_t slot = decodeSlot(id);
         if(slot >= b.items.size() || not b.items[slot] ||
-           b.items[slot]->getDispatchState() != Gem::Courtier::dispatchState::IN_FLIGHT ||
+           b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
            b.checkouts[slot] != checkout) {
             return;
         }
@@ -685,7 +685,7 @@ protected:
             b.last_progress = start;
             // Select exactly the DO_PROCESS slots of the span for this batch: tag each with its
             // (batch_id, slot) correlation token (slot == span index) and mark it PENDING. Slots in any
-            // other state -- already resolved, or null -- are set to dispatchState NONE and are
+            // other state -- already resolved, or null -- are set to DispatchState NONE and are
             // ignored by checkout()/checkin()/leaseSweep(), so the span may carry non-participating
             // slots without affecting routing or the write-back position. The reset matters: an
             // item keeps the state an earlier round left on it (IN_FLIGHT for a slot that timed
@@ -695,13 +695,13 @@ protected:
                 if(not item) {
                     continue;
                 }
-                if(item->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
+                if(item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                     item->setCorrelationId(encodeId(key, static_cast<std::size_t>(k)));
-                    item->setDispatchState(Gem::Courtier::dispatchState::PENDING);
+                    item->setDispatchState(Gem::Courtier::DispatchState::PENDING);
                     ++n_sel;
                 }
                 else {
-                    item->setDispatchState(Gem::Courtier::dispatchState::NONE);
+                    item->setDispatchState(Gem::Courtier::DispatchState::NONE);
                 }
             }
             b.target = n_sel;
@@ -767,12 +767,12 @@ protected:
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
                     // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT == MISSING):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
-                    const auto ds = b.items[k] ? b.items[k]->getDispatchState()
-                                               : Gem::Courtier::dispatchState::NONE;
-                    if(b.items[k] && (ds == Gem::Courtier::dispatchState::PENDING ||
-                                      ds == Gem::Courtier::dispatchState::IN_FLIGHT)) {
+                    const auto ds = b.items[k] ? b.items[k]->dispatchState()
+                                               : Gem::Courtier::DispatchState::NONE;
+                    if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
+                                      ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
                         late_store_.retain(
-                            b.items[k]->getCorrelationId(),
+                            b.items[k]->correlationId(),
                             this->clone_item_(b.items[k])
                         );
                     }
@@ -798,10 +798,9 @@ private:
     // freshly minted batch. The slot field bounds a single batch to 2^24 items; dispatch_() refuses
     // a larger span (see maxBatchSize()).
     using batch_key_t = Gem::Courtier::CORRELATION_ID_TYPE;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_BITS = GCORRELATIONIDSLOTBITS;
+    static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_BITS = 24;
     static constexpr Gem::Courtier::CORRELATION_ID_TYPE SLOT_MASK = (1ull << SLOT_BITS) - 1ull;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_BITS = GCORRELATIONIDBATCHBITS;
-    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << BATCH_BITS) - 1ull;
+    static constexpr Gem::Courtier::CORRELATION_ID_TYPE BATCH_MASK = (1ull << 40) - 1ull;
     static constexpr std::size_t MAX_BATCH_SIZE = std::size_t{1} << SLOT_BITS;
 
     /**
@@ -982,8 +981,8 @@ private:
                 // dispatch_'s selection comment -- the span may carry null / already-resolved
                 // slots).
                 while(b.cursor < b.items.size() &&
-                      (not b.items[b.cursor] || b.items[b.cursor]->getDispatchState() !=
-                                                    Gem::Courtier::dispatchState::PENDING)) {
+                      (not b.items[b.cursor] || b.items[b.cursor]->dispatchState() !=
+                                                    Gem::Courtier::DispatchState::PENDING)) {
                     ++b.cursor;
                 }
                 if(b.cursor >= b.items.size()) {
@@ -1012,7 +1011,7 @@ private:
                     );
                     continue; // on to the next PENDING slot of this batch
                 }
-                b.items[k]->setDispatchState(Gem::Courtier::dispatchState::IN_FLIGHT);
+                b.items[k]->setDispatchState(Gem::Courtier::DispatchState::IN_FLIGHT);
                 b.checked_out_at[k] = clock::now();
                 ++b.checkouts[k];
                 if(checkout != nullptr) {
@@ -1037,7 +1036,7 @@ private:
      * @param slot The slot index that has been resolved
      */
     void completeSlot_locked(BatchState &b, std::size_t slot) {
-        b.items[slot]->setDispatchState(Gem::Courtier::dispatchState::DONE);
+        b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::DONE);
         ++b.done;
         if(b.done == b.target) {
             cv_done_.notify_all(); // each waiting dispatch_ re-checks its own batch
@@ -1066,7 +1065,7 @@ private:
         const std::string &what,
         const char *where
     ) {
-        outcome.status = Gem::Courtier::processingStatus::ERROR_FLAGGED;
+        outcome.status = Gem::Courtier::ProcessingStatus::ERROR_FLAGGED;
         outcome.error_descriptions += what;
         b.items[slot]->applyProcessingOutcome(outcome);
         GEM_LOGGER << "In GNetworkedConsumerT::" << where << ": " << what << '\n'
@@ -1091,11 +1090,11 @@ private:
         std::optional<std::uint64_t> checkout = std::nullopt
     ) {
         if(slot >= b.items.size() || not b.items[slot] ||
-           b.items[slot]->getDispatchState() != Gem::Courtier::dispatchState::IN_FLIGHT ||
+           b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
            (checkout && *checkout != b.checkouts[slot])) {
             return false;
         }
-        b.items[slot]->setDispatchState(Gem::Courtier::dispatchState::PENDING);
+        b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::PENDING);
         ++b.pending;
         ++total_pending_;
         ++n_requeued_;
@@ -1126,7 +1125,7 @@ private:
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
             if(not b.items[k] ||
-               b.items[k]->getDispatchState() != Gem::Courtier::dispatchState::IN_FLIGHT) {
+               b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT) {
                 continue;
             }
             const auto due = b.checked_out_at[k] + reclaim_lease_;

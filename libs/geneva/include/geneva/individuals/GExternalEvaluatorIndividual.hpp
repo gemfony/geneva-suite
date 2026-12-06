@@ -64,16 +64,10 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 
-constexpr std::size_t GEEI_DEF_PARDIM = 2;
-constexpr double GEEI_DEF_MINVAR = -10.;
-constexpr double GEEI_DEF_MAXVAR = 10.;
-constexpr bool GEEI_DEF_USECONSTRAINEDDOUBLECOLLECTION = false;
-const std::string GEEI_DEF_PROGNAME = "./evaluator/evaluator.py";
-const std::string GEEI_DEF_PARFILEBASENAME = "parameter_file";
-constexpr std::size_t GEEI_DEF_NRESULTS = 1;
-const std::string GEEI_DEF_STARTMODE = "random";
-constexpr bool GEEI_DEF_REMOVETEMPORARIES = true;
-constexpr std::chrono::seconds GEEI_DEF_EVALUATIONTIMELIMIT{0};
+inline constexpr std::string_view GEEI_DEF_PROGNAME = "./evaluator/evaluator.py";
+inline constexpr std::string_view GEEI_DEFAULT_PAR_FILE_BASE_NAME = "parameter_file";
+inline constexpr bool GEEI_DEFAULT_REMOVE_TEMPORARIES = true;
+inline constexpr std::chrono::seconds GEEI_DEFAULT_EVALUATION_TIME_LIMIT{0};
 
 /******************************************************************************/
 /**
@@ -122,12 +116,12 @@ class GExternalEvaluatorIndividual : public Genome::GGenomeT<GExternalEvaluatorI
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("program_name_", self.program_name_),
-            Gem::Common::make_member("custom_options_", self.custom_options_),
-            Gem::Common::make_member("parameter_file_base_name_", self.parameter_file_base_name_),
-            Gem::Common::make_member("run_id_", self.run_id_),
-            Gem::Common::make_member("remove_exec_temporaries_", self.remove_exec_temporaries_),
-            Gem::Common::make_member("evaluation_time_limit_", self.evaluation_time_limit_)
+            Gem::Common::makeMember("program_name_", self.program_name_),
+            Gem::Common::makeMember("custom_options_", self.custom_options_),
+            Gem::Common::makeMember("parameter_file_base_name_", self.parameter_file_base_name_),
+            Gem::Common::makeMember("run_id_", self.run_id_),
+            Gem::Common::makeMember("remove_exec_temporaries_", self.remove_exec_temporaries_),
+            Gem::Common::makeMember("evaluation_time_limit_", self.evaluation_time_limit_)
         );
     }
 
@@ -150,7 +144,7 @@ public:
     /**
      * @brief Retrieves the name of the external evaluation program
      */
-    std::string getProgramName() const;
+    std::string programName() const;
 
     /**
      * @brief Sets any custom options that need to be passed to the external evaluation program
@@ -159,7 +153,7 @@ public:
     /**
      * @brief Retrieves any custom options that need to be passed to the external evaluation program
      */
-    std::string getCustomOptions() const;
+    std::string customOptions() const;
 
     /**
      * @brief Sets the name (without ".json") of the parameter file in an evaluation's run directory
@@ -168,7 +162,7 @@ public:
     /**
      * @brief Retrieves the name (without ".json") of the parameter file in an evaluation's run directory
      */
-    std::string getExchangeBaseName() const;
+    std::string exchangeBaseName() const;
 
     /**
      * @brief Sets the number of results to be expected from the external evaluation program
@@ -177,7 +171,7 @@ public:
     /**
      * @brief Retrieves the number of results to be expected from the external evaluation program
      */
-    std::size_t getNExpectedResults() const;
+    std::size_t nExpectedResults() const;
 
     /**
      * @brief Allows to assign a run-id to this individual
@@ -186,7 +180,7 @@ public:
     /**
      * @brief Allows to retrieve the run-id assigned to this individual
      */
-    std::string getRunId() const;
+    std::string runId() const;
 
     /**
      * @brief Allows to specify whether the run directories of the exchanges should be removed
@@ -195,7 +189,7 @@ public:
     /**
      * @brief Allows to check whether the run directories of the exchanges are removed
      */
-    bool getRemoveExecTemporaries() const;
+    bool removeExecTemporaries() const;
 
     /**
      * @brief Sets the time after which an evaluation is ended as failed; 0: none
@@ -204,7 +198,7 @@ public:
     /**
      * @brief Retrieves the time after which an evaluation is ended as failed; 0: none
      */
-    std::chrono::seconds getEvaluationTimeLimit() const;
+    std::chrono::seconds evaluationTimeLimit() const;
 
     /***************************************************************************/
     /**
@@ -215,15 +209,15 @@ public:
      * applyConfig() can hand them to each produced individual.
      */
     struct Config {
-        std::string program_name = GEEI_DEF_PROGNAME;
+        std::string program_name = std::string(GEEI_DEF_PROGNAME);
         std::optional<std::string> custom_options; ///< null: no custom options
-        std::string parameter_file_base_name = GEEI_DEF_PARFILEBASENAME;
-        std::string init_values = GEEI_DEF_STARTMODE;
-        bool remove_exec_temporaries = GEEI_DEF_REMOVETEMPORARIES;
-        Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEF_EVALUATIONTIMELIMIT};
+        std::string parameter_file_base_name = std::string(GEEI_DEFAULT_PAR_FILE_BASE_NAME);
+        std::string init_values = "random";
+        bool remove_exec_temporaries = GEEI_DEFAULT_REMOVE_TEMPORARIES;
+        Gem::Common::GHmsDuration evaluation_time_limit{GEEI_DEFAULT_EVALUATION_TIME_LIMIT};
         // Discovered by buildGenome() from the external evaluator's setup output (not parsed from file):
         std::string run_id;
-        std::size_t n_results_expected = GEEI_DEF_NRESULTS;
+        std::size_t n_results_expected = 1;
         bool random_start = false; ///< whether the setup asked for random start values
 
         /**
@@ -296,8 +290,6 @@ public:
 
 protected:
     /***************************************************************************/
-
-    /***************************************************************************/
     /**
      * @brief The evaluation hook: runs the external evaluation program and returns its per-criterion results.
      */
@@ -320,8 +312,8 @@ private:
     std::string parameter_file_base_name_; ///< The name of the parameter file in the run directory
     std::string run_id_;                   ///< Identifies this run with a unique id
     bool remove_exec_temporaries_ =
-        GEEI_DEF_REMOVETEMPORARIES; ///< Indicates whether the run directories should be removed
-    std::chrono::seconds evaluation_time_limit_{GEEI_DEF_EVALUATIONTIMELIMIT}; ///< 0: none
+        GEEI_DEFAULT_REMOVE_TEMPORARIES; ///< Indicates whether the run directories should be removed
+    std::chrono::seconds evaluation_time_limit_{GEEI_DEFAULT_EVALUATION_TIME_LIMIT}; ///< 0: none
 };
 
 /******************************************************************************/

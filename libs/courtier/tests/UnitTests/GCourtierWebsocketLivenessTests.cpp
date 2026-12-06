@@ -106,16 +106,16 @@ constexpr auto SLOW_CODEC = std::chrono::seconds(3);
  * an item is unprocessed on its way out and processed on its way back.
  */
 class GSlowCodecItem final : public Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool> {
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool>>(
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GSlowCodecItem, bool>>(
             ar,
             "GProcessingContainerT_GSlowCodecItem",
             *this
         );
-        Gem::Common::archive_named(ar, "id_", id_);
+        Gem::Common::archiveNamed(ar, "id_", id_);
         const bool back = this->is_processed();
         CodecRun run = CodecRun::NONE;
         if constexpr(Gem::Common::archive_is_saving_v<archive_type>) {
@@ -208,7 +208,7 @@ namespace Websocket = boost::beast::websocket;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 constexpr auto PING_INTERVAL_S = 1s; // a ping after 1 s of silence, the connection closed after 2 s
 constexpr auto PATIENCE = 8s;        // how long a test waits for something due after about 2 s
 
@@ -217,9 +217,9 @@ template <typename item_type>
 std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_threads) {
     auto consumer =
         std::make_shared<GWebsocketConsumerT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
-            .serializationMode = BIN,
-            .nThreads = n_threads,
-            .pingInterval = {PING_INTERVAL_S},
+            .serialization_mode = BIN,
+            .n_threads = n_threads,
+            .ping_interval = {PING_INTERVAL_S},
         });
     consumer->startServer();
     return consumer;
@@ -231,20 +231,20 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
  * after that thread, so that it goes first.
  */
 template <typename client_type>
-class ClosesAtEnd {
+class GClosesAtEndT {
 public:
     /** @brief @param client The client */
-    explicit ClosesAtEnd(std::shared_ptr<client_type> client)
+    explicit GClosesAtEndT(std::shared_ptr<client_type> client)
       : client_(std::move(client)) { /* nothing */
     }
     /** @brief Asks the client to close */
-    ~ClosesAtEnd() {
+    ~GClosesAtEndT() {
         client_->flagCloseRequested();
     }
-    ClosesAtEnd(const ClosesAtEnd &) = delete;
-    ClosesAtEnd(ClosesAtEnd &&) = delete;
-    ClosesAtEnd &operator=(const ClosesAtEnd &) = delete;
-    ClosesAtEnd &operator=(ClosesAtEnd &&) = delete;
+    GClosesAtEndT(const GClosesAtEndT &) = delete;
+    GClosesAtEndT(GClosesAtEndT &&) = delete;
+    GClosesAtEndT &operator=(const GClosesAtEndT &) = delete;
+    GClosesAtEndT &operator=(GClosesAtEndT &&) = delete;
 
 private:
     std::shared_ptr<client_type> client_; ///< The client
@@ -256,8 +256,8 @@ std::shared_ptr<GWebsocketClientT<item_type>> matchingClient(unsigned short port
     return std::make_shared<GWebsocketClientT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
         .ip = "127.0.0.1",
         .port = port,
-        .serializationMode = BIN,
-        .pingInterval = {PING_INTERVAL_S},
+        .serialization_mode = BIN,
+        .ping_interval = {PING_INTERVAL_S},
     });
 }
 
@@ -288,14 +288,14 @@ TEST_CASE(
     // One io thread only: a session that blocked it while closing would stop the whole server.
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/1);
 
-    HandDrivenPeer silent(consumer->getPort());
-    REQUIRE(eventually([&] { return consumer->getNActiveSessions() == 1; }));
+    HandDrivenPeer silent(consumer->port());
+    REQUIRE(eventually([&] { return consumer->nActiveSessions() == 1; }));
 
     // No pong comes back, so the session must end after two ping intervals.
-    CHECK(eventually([&] { return consumer->getNActiveSessions() == 0; }));
+    CHECK(eventually([&] { return consumer->nActiveSessions() == 0; }));
 
     // The server must be able to serve a real client now.
-    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
 
     std::vector<std::unique_ptr<GFaultyContainer>> items;
@@ -349,9 +349,9 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
-            .pingInterval = {PING_INTERVAL_S},
-            .clientFirstContactLimit = {3s},
+            .serialization_mode = BIN,
+            .ping_interval = {PING_INTERVAL_S},
+            .client_first_contact_limit = {3s},
         }
     );
     std::atomic<bool> returned{false};
@@ -388,11 +388,11 @@ TEST_CASE(
 
     boost::asio::io_context ctx;
     tcp::socket socket(ctx);
-    socket.connect({boost::asio::ip::address_v4::loopback(), consumer->getPort()});
-    REQUIRE(eventually([&] { return consumer->getNActiveSessions() == 1; }));
+    socket.connect({boost::asio::ip::address_v4::loopback(), consumer->port()});
+    REQUIRE(eventually([&] { return consumer->nActiveSessions() == 1; }));
 
     // The handshake has the same limit as the idle time. Without one the session waits forever.
-    CHECK(eventually([&] { return consumer->getNActiveSessions() == 0; }));
+    CHECK(eventually([&] { return consumer->nActiveSessions() == 0; }));
 }
 
 TEST_CASE(
@@ -400,7 +400,7 @@ TEST_CASE(
     "[courtier][websocket][liveness][net]"
 ) {
     const auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
-    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
 
     // Five seconds of evaluation against an idle limit of two: the client's io thread answers the
@@ -413,8 +413,8 @@ TEST_CASE(
     );
 
     CHECK(items.front()->is_processed());
-    CHECK(consumer->getNActiveSessions() == 1); // still the session the item went out on
-    CHECK(consumer->requeuedCount() == 0);      // and the item was never taken back
+    CHECK(consumer->nActiveSessions() == 1); // still the session the item went out on
+    CHECK(consumer->requeuedCount() == 0);   // and the item was never taken back
     client->flagCloseRequested();
 }
 
@@ -426,7 +426,7 @@ TEST_CASE(
         3'000'000; // 24 MB of payload; Beast's own default limit is 16 MiB
 
     auto consumer = startedServer<GRandomNumberContainer>(/*n_threads=*/2);
-    const auto client = matchingClient<GRandomNumberContainer>(consumer->getPort());
+    const auto client = matchingClient<GRandomNumberContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
 
     std::vector<std::unique_ptr<GRandomNumberContainer>> items;
@@ -461,11 +461,7 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
     boost::beast::flat_buffer buffer;
     peer.ws.read(buffer);
     GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
-    Gem::Courtier::container_from_string(
-        boost::beast::buffers_to_string(buffer.data()),
-        frame,
-        BIN
-    );
+    Gem::Courtier::containerFromString(boost::beast::buffers_to_string(buffer.data()), frame, BIN);
     return frame;
 }
 
@@ -507,11 +503,11 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::NONE));
     auto batch = tolerantBatch(consumer, items);
 
-    HandDrivenPeer peer(consumer->getPort());
+    HandDrivenPeer peer(consumer->port());
     REQUIRE(readFrame(peer).kind() == GFrameKind::HELLO);
     peer.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -521,7 +517,7 @@ TEST_CASE(
     REQUIRE(work.kind() == GFrameKind::WORK);
     Gem::Courtier::processWorkFrame(work, "hand-driven client");
     Gem::Courtier::makeReturnFrame(work);
-    const std::string result = Gem::Courtier::container_to_string(work, BIN);
+    const std::string result = Gem::Courtier::containerToString(work, BIN);
     peer.ws.write(boost::asio::buffer(result.substr(0, result.size() - 8))); // the payload is cut
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -530,8 +526,8 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
     }
     batch.get();
-    CHECK(consumer->requeuedCount() == 0);      // failed, not handed out again
-    CHECK(consumer->getNActiveSessions() == 1); // and the connection goes on
+    CHECK(consumer->requeuedCount() == 0);   // failed, not handed out again
+    CHECK(consumer->nActiveSessions() == 1); // and the connection goes on
 }
 
 TEST_CASE(
@@ -548,11 +544,11 @@ TEST_CASE(
         );
     });
 
-    HandDrivenPeer peer(consumer->getPort());
+    HandDrivenPeer peer(consumer->port());
     REQUIRE(readFrame(peer).kind() == GFrameKind::HELLO);
     peer.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -569,7 +565,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return consumer->requeuedCount() == 1; }));   // the item is back
 
     // Another client can now evaluate the item.
-    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
     CHECK(done);
@@ -590,13 +586,13 @@ TEST_CASE(
 ) {
     constexpr std::size_t PULLS = 3;
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
-    HandDrivenPeer peer(consumer->getPort());
+    HandDrivenPeer peer(consumer->port());
 
     const auto next_frame = [&peer] {
         boost::beast::flat_buffer buffer;
         peer.ws.read(buffer);
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::NONE};
-        Gem::Courtier::container_from_string(
+        Gem::Courtier::containerFromString(
             boost::beast::buffers_to_string(buffer.data()),
             frame,
             BIN
@@ -605,7 +601,7 @@ TEST_CASE(
     };
 
     REQUIRE(next_frame().kind() == GFrameKind::HELLO); // the first message of the connection
-    const std::string pull = Gem::Courtier::container_to_string(
+    const std::string pull = Gem::Courtier::containerToString(
         GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
         BIN
     );
@@ -619,7 +615,7 @@ TEST_CASE(
     Gem::Courtier::GProcessingOutcome outcome;
     outcome.submission_uuid = {Gem::Courtier::Detail::lineageSalt() ^ 1U, 1};
     foreign.setOutcome(outcome);
-    peer.ws.write(boost::asio::buffer(Gem::Courtier::container_to_string(foreign, BIN)));
+    peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(foreign, BIN)));
     REQUIRE(eventually([&] { return consumer->foreignReturnCount() == 1; }));
     REQUIRE(consumer->parkedCount() == 1);
 
@@ -655,7 +651,7 @@ TEST_CASE(
     for(auto &frame : work) {
         Gem::Courtier::processWorkFrame(frame, "hand-driven client");
         Gem::Courtier::makeReturnFrame(frame);
-        peer.ws.write(boost::asio::buffer(Gem::Courtier::container_to_string(frame, BIN)));
+        peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(frame, BIN)));
     }
 
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -678,10 +674,10 @@ TEST_CASE(
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
 
     // The first to be parked asks for work and then falls silent: it reads nothing any more.
-    HandDrivenPeer dead(consumer->getPort());
+    HandDrivenPeer dead(consumer->port());
     dead.ws.write(
         boost::asio::buffer(
-            Gem::Courtier::container_to_string(
+            Gem::Courtier::containerToString(
                 GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
                 BIN
             )
@@ -690,7 +686,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return consumer->parkedCount() == 1; }));
 
     // Behind it, a client that works.
-    const auto client = matchingClient<GFaultyContainer>(consumer->getPort());
+    const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
     REQUIRE(eventually([&] { return consumer->parkedCount() == 2; }));
 
@@ -728,7 +724,7 @@ TEST_CASE(
     INFO((standard ? "the seam throws a std::exception" : "the seam throws an int"));
     check_ins_throw_standard.store(standard);
     auto consumer = startedServer<GSimpleContainer>(/*n_threads=*/2);
-    const auto client = matchingClient<GSimpleContainer>(consumer->getPort());
+    const auto client = matchingClient<GSimpleContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
 
     check_ins_to_fail.store(1); // the first result that comes back
@@ -748,11 +744,11 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    CHECK(check_ins_to_fail.load() == 0);       // the failure did happen
-    CHECK(consumer->requeuedCount() == 0);      // the failed slot was not handed out again
-    CHECK(items.front()->is_processed());       // both slots are filled, the failed one from the
-    CHECK(items.back()->is_processed());        // one that succeeded
-    CHECK(consumer->getNActiveSessions() == 1); // and the client is still there
+    CHECK(check_ins_to_fail.load() == 0);    // the failure did happen
+    CHECK(consumer->requeuedCount() == 0);   // the failed slot was not handed out again
+    CHECK(items.front()->is_processed());    // both slots are filled, the failed one from the
+    CHECK(items.back()->is_processed());     // one that succeeded
+    CHECK(consumer->nActiveSessions() == 1); // and the client is still there
     client->flagCloseRequested();
 }
 
@@ -789,10 +785,10 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     clients.reserve(c.clients);
     client_threads.reserve(c.clients);
     for(std::size_t i = 0; i < c.clients; ++i) {
-        clients.push_back(matchingClient<GSlowCodecItem>(consumer->getPort()));
+        clients.push_back(matchingClient<GSlowCodecItem>(consumer->port()));
         client_threads.emplace_back([client = clients.back()] { client->run(); });
     }
-    REQUIRE(eventually([&] { return consumer->getNActiveSessions() == c.clients; }));
+    REQUIRE(eventually([&] { return consumer->nActiveSessions() == c.clients; }));
 
     std::vector<std::unique_ptr<GSlowCodecItem>> items;
     items.reserve(c.clients);
@@ -822,7 +818,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     }
     CHECK(evaluations.load() == static_cast<int>(c.clients)); // each item evaluated once
     CHECK(consumer->requeuedCount() == 0);                    // nothing was taken back
-    CHECK(consumer->getNActiveSessions() == c.clients);       // no connection was lost
+    CHECK(consumer->nActiveSessions() == c.clients);          // no connection was lost
     CHECK(log->messagesWith({"the idle limit of"}).empty());  // and no end gave up on the other
     for(const auto &client : clients) {
         CHECK(client->losses() == 0); // not even one that the client made good by connecting again
@@ -888,7 +884,7 @@ TEST_CASE(
     "[courtier][websocket][liveness][net]"
 ) {
     auto consumer = startedServer<GRandomNumberContainer>(/*n_threads=*/2);
-    Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
+    Gem::Courtier::Tests::GTcpRelay relay(consumer->port());
     const auto client = matchingClient<GRandomNumberContainer>(relay.port());
     std::atomic<int> n_evaluated{0};
     const auto release = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
@@ -929,10 +925,10 @@ TEST_CASE(
     "[courtier][websocket][liveness][net]"
 ) {
     auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
-    Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
+    Gem::Courtier::Tests::GTcpRelay relay(consumer->port());
     const auto client = matchingClient<GFaultyContainer>(relay.port());
     const std::jthread client_thread([client] { client->run(); });
-    const ClosesAtEnd close_at_end(client); // also when a REQUIRE below fails
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
     REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; })); // it has asked
 
     relay.freeze(); // half-open at both ends: nothing passes, nothing is closed

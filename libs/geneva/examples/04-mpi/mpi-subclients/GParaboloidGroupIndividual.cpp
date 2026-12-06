@@ -45,13 +45,13 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * The default constructor: NPARAMETERS double parameters in [-10, 10], randomly initialized.
+ * The default constructor: N_PARAMETERS double parameters in [-10, 10], randomly initialized.
  */
 GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
     constexpr double PARMIN = -10.;
     constexpr double PARMAX = 10.;
     Genome::GGenomeBuilder builder;
-    for(std::size_t npar = 0; npar < NPARAMETERS; npar++) {
+    for(std::size_t npar = 0; npar < N_PARAMETERS; npar++) {
         builder.addDouble(
             Genome::Bounds{.lower = PARMIN, .upper = PARMAX}
         ); // structure only; the adaptor is the algorithm's
@@ -68,7 +68,7 @@ GParaboloidGroupIndividual::GParaboloidGroupIndividual() {
  */
 std::vector<double> GParaboloidGroupIndividual::evaluate() {
     auto const parameters = this->parameterValues<double>();
-    return {sumOfSquares(parameters, DELAYPERPARAMETER)};
+    return {sumOfSquares(parameters, DELAY_PER_PARAMETER)};
 }
 
 /******************************************************************************/

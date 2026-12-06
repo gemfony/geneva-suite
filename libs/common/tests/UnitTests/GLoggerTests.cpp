@@ -72,17 +72,17 @@ using Gem::Common::Testing::scratchPath;
 // GManipulator
 
 TEST_CASE("GManipulator: stores log type with no accompanying info", "[common][logger]") {
-    GManipulator const m(logType::STDOUT);
-    CHECK(m.getLogType() == logType::STDOUT);
+    GManipulator const m(LogType::STDOUT);
+    CHECK(m.logType() == LogType::STDOUT);
     CHECK_FALSE(m.hasAccompInfo());
-    CHECK(m.getAccompInfo().empty());
+    CHECK(m.accompInfo().empty());
 }
 
 TEST_CASE("GManipulator: stores accompanying info when provided", "[common][logger]") {
-    GManipulator const m("call-site-info", logType::ERROR_REPORT);
-    CHECK(m.getLogType() == logType::ERROR_REPORT);
+    GManipulator const m("call-site-info", LogType::ERROR_REPORT);
+    CHECK(m.logType() == LogType::ERROR_REPORT);
     CHECK(m.hasAccompInfo());
-    CHECK(m.getAccompInfo() == "call-site-info");
+    CHECK(m.accompInfo() == "call-site-info");
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +95,7 @@ TEST_CASE(
     GLogStreamer const s;
     CHECK(s.content().empty());
     CHECK_FALSE(s.hasExtension());
-    CHECK(s.getExtension().empty());
+    CHECK(s.extension().empty());
     CHECK_FALSE(s.hasOneTimeLogFile());
 }
 
@@ -104,7 +104,7 @@ TEST_CASE("GLogStreamer: extension ctor populates the extension field", "[common
     // string literal would otherwise be a viable conversion to both).
     GLogStreamer const s{std::string{"module-a"}};
     CHECK(s.hasExtension());
-    CHECK(s.getExtension() == "module-a");
+    CHECK(s.extension() == "module-a");
     CHECK_FALSE(s.hasOneTimeLogFile());
 }
 
@@ -117,7 +117,7 @@ TEST_CASE(
     std::filesystem::path p{"/tmp/foo.log"};
     GLogStreamer const s{p};
     CHECK(s.hasOneTimeLogFile());
-    CHECK(s.getOneTimeLogFile() == p);
+    CHECK(s.oneTimeLogFile() == p);
     CHECK_FALSE(s.hasExtension());
 }
 
@@ -160,8 +160,8 @@ TEST_CASE("GConsoleLogger::log: callable", "[common][logger]") {
 // The severity overloads of GBaseLogTarget are callable through the concrete type. GConsoleLogger
 // overrides only the forms without severity; a using-declaration keeps the severity forms callable.
 static_assert(requires(GConsoleLogger const &l) {
-    l.log(std::string(), logType::WARNING);
-    l.logWithSource(std::string(), std::string(), logType::WARNING);
+    l.log(std::string(), LogType::WARNING);
+    l.logWithSource(std::string(), std::string(), LogType::WARNING);
 });
 
 TEST_CASE(
@@ -171,8 +171,8 @@ TEST_CASE(
     std::ostringstream const captured;
     std::streambuf *const old_buffer = std::clog.rdbuf(captured.rdbuf());
     GConsoleLogger const l;
-    l.log("with severity\n", logType::WARNING);
-    l.logWithSource("with source and severity\n", "source-y", logType::WARNING);
+    l.log("with severity\n", LogType::WARNING);
+    l.logWithSource("with source and severity\n", "source-y", LogType::WARNING);
     std::clog.rdbuf(old_buffer);
 
     CHECK(captured.str().contains("with severity\n"));
@@ -210,12 +210,12 @@ TEST_CASE("GLogger::resetLogTargets clears the registry", "[common][logger]") {
 
 TEST_CASE("GLogger::addLogTarget(empty) throws", "[common][logger]") {
     GLogger g;
-    CHECK_THROWS_AS(g.addLogTarget(std::shared_ptr<GBaseLogTarget>{}), gem_exception);
+    CHECK_THROWS_AS(g.addLogTarget(std::shared_ptr<GBaseLogTarget>{}), GException);
 }
 
 TEST_CASE("GLogger::setDefaultLogTarget(empty) throws", "[common][logger]") {
     GLogger g;
-    CHECK_THROWS_AS(g.setDefaultLogTarget(std::shared_ptr<GBaseLogTarget>{}), gem_exception);
+    CHECK_THROWS_AS(g.setDefaultLogTarget(std::shared_ptr<GBaseLogTarget>{}), GException);
 }
 
 TEST_CASE(
@@ -251,19 +251,19 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const gex = GEM_ERROR;
-    CHECK(gex.getLogType() == logType::ERROR_REPORT);
+    CHECK(gex.logType() == LogType::ERROR_REPORT);
     GManipulator const gterm = GEM_TERMINATION;
-    CHECK(gterm.getLogType() == logType::TERMINATION);
+    CHECK(gterm.logType() == LogType::TERMINATION);
     GManipulator const gwarn = GEM_WARNING;
-    CHECK(gwarn.getLogType() == logType::WARNING);
+    CHECK(gwarn.logType() == LogType::WARNING);
     GManipulator const glog = GEM_LOGGING;
-    CHECK(glog.getLogType() == logType::LOGGING);
+    CHECK(glog.logType() == LogType::LOGGING);
     GManipulator const gfile = GEM_FILE;
-    CHECK(gfile.getLogType() == logType::FILE);
+    CHECK(gfile.logType() == LogType::FILE);
     GManipulator const gso = GEM_STDOUT;
-    CHECK(gso.getLogType() == logType::STDOUT);
+    CHECK(gso.logType() == LogType::STDOUT);
     GManipulator const gse = GEM_STDERR;
-    CHECK(gse.getLogType() == logType::STDERR);
+    CHECK(gse.logType() == LogType::STDERR);
 
     // Macros that include a location string should populate accomp info.
     CHECK(gex.hasAccompInfo());
@@ -328,7 +328,7 @@ TEST_CASE(
 
 TEST_CASE("GLogStreamer << GEM_FILE without a path throws", "[common][logger][manipulator]") {
     // The path-less form must complain: there is no destination to write to.
-    CHECK_THROWS_AS(GEM_LOGGER << "should-fail" << '\n' << GEM_FILE, gem_exception);
+    CHECK_THROWS_AS(GEM_LOGGER << "should-fail" << '\n' << GEM_FILE, GException);
 }
 
 TEST_CASE(
@@ -405,18 +405,18 @@ TEST_CASE(
 namespace {
 
 // Redirects std::cerr into a string for the life of the object
-class CerrCapture {
+class GCerrCapture {
 public:
-    CerrCapture()
+    GCerrCapture()
       : old_(std::cerr.rdbuf(buffer_.rdbuf())) {
     }
-    ~CerrCapture() {
+    ~GCerrCapture() {
         std::cerr.rdbuf(old_);
     }
-    CerrCapture(CerrCapture const &) = delete;
-    CerrCapture &operator=(CerrCapture const &) = delete;
-    CerrCapture(CerrCapture &&) = delete;
-    CerrCapture &operator=(CerrCapture &&) = delete;
+    GCerrCapture(GCerrCapture const &) = delete;
+    GCerrCapture &operator=(GCerrCapture const &) = delete;
+    GCerrCapture(GCerrCapture &&) = delete;
+    GCerrCapture &operator=(GCerrCapture &&) = delete;
 
     [[nodiscard]] std::string text() const {
         return buffer_.str();
@@ -428,11 +428,11 @@ private:
 };
 
 // A target that logs again through GEM_LOGGER from inside log(), with the given manipulator
-class ReenteringTarget : public GBaseLogTarget {
+class GReenteringTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
-    explicit ReenteringTarget(logType inner)
+    explicit GReenteringTarget(LogType inner)
       : inner_(inner) {
     }
     void log(std::string const &msg) const override {
@@ -445,16 +445,16 @@ public:
     mutable std::vector<std::string> messages;
 
 private:
-    logType inner_;
+    LogType inner_;
 };
 
-// Logs twice through a ReenteringTarget: the outer messages reach it, the inner ones std::cerr
-void checkReentry(logType inner) {
-    auto const target = std::make_shared<ReenteringTarget>(inner);
+// Logs twice through a GReenteringTarget: the outer messages reach it, the inner ones std::cerr
+void checkReentry(LogType inner) {
+    auto const target = std::make_shared<GReenteringTarget>(inner);
     GEM_LOGGER.addLogTarget(target);
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         GEM_LOGGER << "outer message" << '\n' << GEM_LOGGING;
         GEM_LOGGER.withSource("src") << "outer with source" << '\n' << GEM_WARNING;
         err = capture.text();
@@ -476,21 +476,21 @@ TEST_CASE(
     "GLogger: a target that logs again with GEM_LOGGING does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::LOGGING);
+    checkReentry(LogType::LOGGING);
 }
 
 TEST_CASE(
     "GLogger: a target that logs again with GEM_WARNING does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::WARNING);
+    checkReentry(LogType::WARNING);
 }
 
 TEST_CASE(
     "GLogger: a target that writes with GEM_STDERR does not deadlock",
     "[common][logger][reentry]"
 ) {
-    checkReentry(logType::STDERR);
+    checkReentry(LogType::STDERR);
 }
 
 // ---------------------------------------------------------------------------
@@ -499,24 +499,24 @@ TEST_CASE(
 namespace {
 
 // A target that records the severity and the source of each message
-class SeverityTarget : public GBaseLogTarget {
+class GSeverityTarget : public GBaseLogTarget {
 public:
     struct Entry {
-        logType severity;
+        LogType severity;
         std::string source;
         std::string message;
     };
     void log(std::string const &msg) const override {
-        entries.push_back({logType::FILE, "", msg}); // only the severity overloads are expected
+        entries.push_back({LogType::FILE, "", msg}); // only the severity overloads are expected
     }
     void logWithSource(std::string const &msg, std::string const &src) const override {
-        entries.push_back({logType::FILE, src, msg});
+        entries.push_back({LogType::FILE, src, msg});
     }
-    void log(std::string const &msg, logType severity) const override {
+    void log(std::string const &msg, LogType severity) const override {
         entries.push_back({severity, "", msg});
     }
     void
-    logWithSource(std::string const &msg, std::string const &src, logType severity) const override {
+    logWithSource(std::string const &msg, std::string const &src, LogType severity) const override {
         entries.push_back({severity, src, msg});
     }
     mutable std::vector<Entry> entries;
@@ -528,7 +528,7 @@ TEST_CASE(
     "GLogger: GEM_LOGGING and GEM_WARNING pass their severity to the targets",
     "[common][logger]"
 ) {
-    auto const target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<GSeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER << "plain" << '\n' << GEM_LOGGING;
     GEM_LOGGER << "careful" << '\n' << GEM_WARNING;
@@ -537,20 +537,20 @@ TEST_CASE(
     GEM_LOGGER.resetLogTargets();
 
     REQUIRE(target->entries.size() == 4);
-    CHECK(target->entries[0].severity == logType::LOGGING);
+    CHECK(target->entries[0].severity == LogType::LOGGING);
     CHECK(target->entries[0].message == "plain\n");
-    CHECK(target->entries[1].severity == logType::WARNING);
+    CHECK(target->entries[1].severity == LogType::WARNING);
     CHECK(target->entries[1].message.contains("careful"));
-    CHECK(target->entries[2].severity == logType::LOGGING);
+    CHECK(target->entries[2].severity == LogType::LOGGING);
     CHECK(target->entries[2].source == "modY");
-    CHECK(target->entries[3].severity == logType::WARNING);
+    CHECK(target->entries[3].severity == LogType::WARNING);
     CHECK(target->entries[3].source == "modY");
 }
 
 // A string literal names a source with withSource(), a character string a file with toFile(): the
 // literal must not be ambiguous between a std::string and a std::filesystem::path.
 TEST_CASE("GLogger: withSource() and toFile() take a string literal", "[common][logger]") {
-    auto const target = std::make_shared<SeverityTarget>();
+    auto const target = std::make_shared<GSeverityTarget>();
     GEM_LOGGER.addLogTarget(target);
     GEM_LOGGER.withSource("solver") << "from the solver" << '\n' << GEM_LOGGING;
     GEM_LOGGER.resetLogTargets();
@@ -575,8 +575,8 @@ TEST_CASE(
     GLogger g;
     auto const target = std::make_shared<GCapturedLog>();
     g.addLogTarget(target);
-    g.log("a warning\n", logType::WARNING);
-    g.logWithSource("an exit\n", "modZ", logType::EXIT);
+    g.log("a warning\n", LogType::WARNING);
+    g.logWithSource("an exit\n", "modZ", LogType::EXIT);
     REQUIRE(target->messages().size() == 2);
     CHECK(target->messages()[0] == "a warning\n");
     CHECK(target->messages()[1] == "[modZ] an exit\n");
@@ -588,16 +588,16 @@ TEST_CASE(
 
 namespace {
 
-class LogsWhenDestroyedTarget : public GBaseLogTarget {
+class GLogsWhenDestroyedTarget : public GBaseLogTarget {
 public:
     using GBaseLogTarget::log;
     using GBaseLogTarget::logWithSource;
-    LogsWhenDestroyedTarget() = default;
-    LogsWhenDestroyedTarget(LogsWhenDestroyedTarget const &) = delete;
-    LogsWhenDestroyedTarget(LogsWhenDestroyedTarget &&) = delete;
-    LogsWhenDestroyedTarget &operator=(LogsWhenDestroyedTarget const &) = delete;
-    LogsWhenDestroyedTarget &operator=(LogsWhenDestroyedTarget &&) = delete;
-    ~LogsWhenDestroyedTarget() override {
+    GLogsWhenDestroyedTarget() = default;
+    GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget const &) = delete;
+    GLogsWhenDestroyedTarget(GLogsWhenDestroyedTarget &&) = delete;
+    GLogsWhenDestroyedTarget &operator=(GLogsWhenDestroyedTarget const &) = delete;
+    GLogsWhenDestroyedTarget &operator=(GLogsWhenDestroyedTarget &&) = delete;
+    ~GLogsWhenDestroyedTarget() override {
         GEM_LOGGER << "a target is destroyed" << '\n' << GEM_LOGGING;
     }
     void log(std::string const &) const override { /* nothing */
@@ -612,7 +612,7 @@ TEST_CASE(
     "GLogger::resetLogTargets: a target whose destructor logs does not deadlock",
     "[common][logger][release]"
 ) {
-    GEM_LOGGER.addLogTarget(std::make_shared<LogsWhenDestroyedTarget>());
+    GEM_LOGGER.addLogTarget(std::make_shared<GLogsWhenDestroyedTarget>());
     GEM_LOGGER.resetLogTargets();
     CHECK_FALSE(GEM_LOGGER.hasLogTargets());
 }
@@ -621,7 +621,7 @@ TEST_CASE(
     "GLogger::setDefaultLogTarget: a replaced default whose destructor logs does not deadlock",
     "[common][logger][release]"
 ) {
-    GEM_LOGGER.setDefaultLogTarget(std::make_shared<LogsWhenDestroyedTarget>());
+    GEM_LOGGER.setDefaultLogTarget(std::make_shared<GLogsWhenDestroyedTarget>());
     GEM_LOGGER.setDefaultLogTarget(std::make_shared<GConsoleLogger>());
     CHECK_FALSE(GEM_LOGGER.hasLogTargets());
 }
@@ -633,19 +633,19 @@ namespace {
 
 // A fresh record directory per test case; at its end the targets are reset (which closes the
 // log stream) and every other stream is closed
-class RecordScratch {
+class GRecordScratch {
 public:
-    explicit RecordScratch(std::string const &tag)
+    explicit GRecordScratch(std::string const &tag)
       : dir_(scratchPath(
             tag + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
         )) {
         Record::recorder().setDirectory(dir_);
     }
-    RecordScratch(RecordScratch const &) = delete;
-    RecordScratch(RecordScratch &&) = delete;
-    RecordScratch &operator=(RecordScratch const &) = delete;
-    RecordScratch &operator=(RecordScratch &&) = delete;
-    ~RecordScratch() {
+    GRecordScratch(GRecordScratch const &) = delete;
+    GRecordScratch(GRecordScratch &&) = delete;
+    GRecordScratch &operator=(GRecordScratch const &) = delete;
+    GRecordScratch &operator=(GRecordScratch &&) = delete;
+    ~GRecordScratch() {
         GEM_LOGGER.resetLogTargets();
         Record::recorder().closeAll();
         std::error_code ec;
@@ -694,7 +694,7 @@ TEST_CASE(
     "GRecordLogTarget: severity and source arrive in their columns",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("severity");
+    GRecordScratch const dir("severity");
     Record::recorder().addSink("log", std::make_shared<Record::GJsonLinesSink>());
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "plain message" << '\n' << GEM_LOGGING;
@@ -717,7 +717,7 @@ TEST_CASE(
 }
 
 TEST_CASE("GRecordLogTarget: a multi-line message is one row", "[common][logger][record]") {
-    RecordScratch const dir("multiline");
+    GRecordScratch const dir("multiline");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string const message = "first line\nsecond line, with a comma\n\"quoted\"\n";
     GEM_LOGGER << message << GEM_LOGGING;
@@ -733,7 +733,7 @@ TEST_CASE(
     "GRecordLogTarget: messages from several threads stay whole",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("threads");
+    GRecordScratch const dir("threads");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     constexpr std::size_t N_THREADS = 8;
     constexpr std::size_t N_MESSAGES = 50;
@@ -774,13 +774,13 @@ TEST_CASE(
     "GRecordLogTarget: the backup warning of its own stream goes to std::cerr",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("backup");
+    GRecordScratch const dir("backup");
     std::filesystem::create_directories(dir / "");
     std::ofstream(dir / "log.csv") << "an earlier file\n";
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         GEM_LOGGER << "the first message" << '\n'
                    << GEM_LOGGING; // the sink backs up log.csv and warns
         err = capture.text();
@@ -797,13 +797,13 @@ TEST_CASE(
     "GRecordLogTarget: a message after closeAll() goes to std::cerr",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("closed");
+    GRecordScratch const dir("closed");
     GEM_LOGGER.addLogTarget(std::make_shared<GRecordLogTarget>());
     GEM_LOGGER << "before the close" << '\n' << GEM_LOGGING;
     Record::recorder().closeAll();
     std::string err;
     {
-        CerrCapture const capture;
+        GCerrCapture const capture;
         CHECK_NOTHROW(GEM_LOGGER << "after the close" << '\n' << GEM_LOGGING);
         err = capture.text();
     }
@@ -819,7 +819,7 @@ TEST_CASE(
     "GRecordLogTarget with a GTextSink: one message per line with time and severity in front",
     "[common][logger][record]"
 ) {
-    RecordScratch const dir("text");
+    GRecordScratch const dir("text");
     GEM_LOGGER.addLogTarget(
         std::make_shared<GRecordLogTarget>(
             "plain",
@@ -873,13 +873,13 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const m = GEM_LOGEXIT(7);
-    CHECK(m.getLogType() == logType::EXIT);
-    CHECK(m.getReturnCode() == 7);
+    CHECK(m.logType() == LogType::EXIT);
+    CHECK(m.returnCode() == 7);
     CHECK(m.hasAccompInfo());
-    CHECK(m.getAccompInfo().contains("GLoggerTests.cpp"));
+    CHECK(m.accompInfo().contains("GLoggerTests.cpp"));
 
     // Without a return code it is 0
-    CHECK(GManipulator(logType::LOGGING).getReturnCode() == 0);
+    CHECK(GManipulator(LogType::LOGGING).returnCode() == 0);
 }
 
 TEST_CASE(

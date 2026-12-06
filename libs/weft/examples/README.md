@@ -32,6 +32,6 @@ A type opts in exactly as it would with Boost.Serialization: a member
 `template <typename archive_type> void serialize(archive_type& ar, unsigned version)` (make
 it private and `friend struct Gem::Weft::access;` to keep it encapsulated), or a
 free `gem_archive_serialize(archive_type&, T&)` in the type's namespace when the class
-can't be touched. Inside, stream each field with `ar & Gem::Weft::make_nvp("name",
-field)`; for a base slice use `ar & Gem::Weft::base_object<base_type>(*this)`. The same
+can't be touched. Inside, stream each field with `ar & Gem::Weft::makeNvp("name",
+field)`; for a base slice use `ar & Gem::Weft::baseObject<base_type>(*this)`. The same
 method serves every codec.

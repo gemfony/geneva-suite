@@ -3,7 +3,7 @@ sorting mode by hypervolume contribution (the archive bounded by n_record_best_i
 against the unbounded archive (n_record_best_individuals = 0), which keeps every non-dominated
 individual of the run.
 
-It runs the EA in MUPLUSNU_PARETO on the benchmark problems ZDT1, ZDT2 (10 parameters), DTLZ2
+It runs the EA in MU_PLUS_NU_PARETO on the benchmark problems ZDT1, ZDT2 (10 parameters), DTLZ2
 with three criteria (7 parameters) and DTLZ2 with five criteria (9 parameters) of
 GParetoBenchmarkIndividual, several times per archive, and prints two Markdown tables: per problem and archive the hypervolume of the final archive
 (mean, standard deviation, minimum, maximum; reference point 1.1 on every criterion), its

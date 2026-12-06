@@ -57,7 +57,7 @@ class GStdThreadConsumerProviderT final
 public:
     /** @brief The consumer's class @return Its name */
     // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GStdThreadConsumerT";
     }
     /** @brief The thread pool has no clients @return false */

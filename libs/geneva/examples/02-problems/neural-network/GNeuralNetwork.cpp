@@ -59,7 +59,7 @@ using Gem::Common::GParserBuilder; // the program's options join the launcher's 
 
 /** The program's own options, in the launcher's command line and help text */
 struct ProgramOptions {
-    Individuals::trainingDataType tdt = Individuals::trainingDataType::TDTNONE;
+    Individuals::TrainingDataType tdt = Individuals::TrainingDataType::NONE;
     std::string training_data_file = "./DataSets/hyper_sphere.dat";
     // two input nodes, one output node, two hidden layers with 4 nodes each
     std::string architecture = "2-4-4-1";
@@ -105,8 +105,8 @@ int main(int argc, char **argv) {
     // Every process, once the command line is read: the data sets, if we have been asked to
     // produce them (then the program ends), and the global options the individuals read --
     // a client evaluates individuals too
-    auto const prepare = [&](Gem::Courtier::processRole) -> std::optional<int> {
-        if(options.tdt != Individuals::trainingDataType::TDTNONE) {
+    auto const prepare = [&](Gem::Courtier::ProcessRole) -> std::optional<int> {
+        if(options.tdt != Individuals::TrainingDataType::NONE) {
             Individuals::GNeuralNetworkIndividual::createNetworkData(
                 options.tdt,
                 options.training_data_file,
@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
         if(Gem::Common::GParserBuilder::updateInPlace()) {
             auto const tmp_data = std::filesystem::path("geneva_nn_config_data.dat");
             Individuals::GNeuralNetworkIndividual::createNetworkData(
-                Individuals::trainingDataType::HYPERSPHERE,
+                Individuals::TrainingDataType::HYPERSPHERE,
                 tmp_data.string(),
                 options.architecture,
                 20

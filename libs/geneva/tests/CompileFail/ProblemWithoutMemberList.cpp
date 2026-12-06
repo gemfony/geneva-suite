@@ -38,12 +38,12 @@
 
 using namespace Gem::Geneva::Genome;
 
-class Problem : public GGenomeT<Problem> {
+class GProblem : public GGenomeT<GProblem> {
 public:
 #ifdef GEM_COMPILE_FAIL_CONTROL
     using genome_only = void;
 #endif
-    Problem() {
+    GProblem() {
         GGenomeBuilder b;
         b.addDouble(Bounds{-1., 1.});
         this->setGenome(b.build());
@@ -58,5 +58,5 @@ private:
 };
 
 int main() {
-    Problem const problem;
+    GProblem const problem;
 }

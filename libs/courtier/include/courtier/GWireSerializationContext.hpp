@@ -44,9 +44,9 @@
 
 // Geneva headers go here
 
-#include "common/GArchiveNamed.hpp" // archive_named (ser_wire_omitted_ptr)
+#include "common/GArchiveNamed.hpp" // archiveNamed (SerWireOmittedPtr)
 #include "common/GCommonEnums.hpp"  // Gem::Common::serializationMode
-#include "common/GMemberReflectionT.hpp" // member_desc / load_copy_ptr / cmp_skip (the wire-omitted-ptr descriptor)
+#include "common/GMemberReflectionT.hpp" // MemberDesc / LoadCopyPtr / CmpSkip (the wire-omitted-ptr descriptor)
 #include "common/concurrency/GContentAddressedStoreT.hpp" // the generic store GWireBlobRegistry specializes
 #include "common/concurrency/GContentId.hpp"              // GContentId128, the blob id
 
@@ -149,8 +149,8 @@ public:
  */
 struct GWireSerializationContext {
     bool enabled = false; ///< master switch: false -> the item's full, self-contained encoding
-    Gem::Common::serializationMode mode =
-        Gem::Common::serializationMode::GEM_BINARY; ///< the format the surrounding archive uses
+    Gem::Common::SerializationMode mode =
+        Gem::Common::SerializationMode::BINARY; ///< the format the surrounding archive uses
     GWirePeerId peer = 0; ///< server: the destination session; worker: 0 (single upstream)
     GWireBlobRegistry *registry = nullptr; ///< the shared blob store + ack tracker (not owned)
 
@@ -227,10 +227,9 @@ private:
  * a non-null invariant the owner may rely on (e.g. the individuals of a user such as Geneva
  * dereference theirs unguarded). So the load reads into a temporary and adopts it only when
  * non-null; a genuine value from a checkpoint replaces the target, a wire-omitted null leaves it
- * as-is. Compose it into a localMembers_() entry via make_wire_omitted_ptr_member.
+ * as-is. Compose it into a localMembers_() entry via makeWireOmittedPtrMember.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct ser_wire_omitted_ptr {
+struct SerWireOmittedPtr {
     /**
      * @brief (De)serialises the pointer, omitting it (saving null) under an active, enabled wire scope; on
      * load an omitted (null) member leaves the target pointer untouched.
@@ -248,15 +247,15 @@ struct ser_wire_omitted_ptr {
             if(on_wire) {
                 ptr_type
                     empty; // a null pointer: on the wire the member is omitted (only its null marker travels)
-                Gem::Common::archive_named(ar, name, empty);
+                Gem::Common::archiveNamed(ar, name, empty);
             }
             else {
-                Gem::Common::archive_named(ar, name, ref);
+                Gem::Common::archiveNamed(ar, name, ref);
             }
         }
         else {
             ptr_type loaded;
-            Gem::Common::archive_named(ar, name, loaded);
+            Gem::Common::archiveNamed(ar, name, loaded);
             if(loaded) {
                 ref = std::move(loaded);
             } // omitted -> null -> leave ref (the default) untouched
@@ -267,24 +266,20 @@ struct ser_wire_omitted_ptr {
 /**
  * @brief Builds a localMembers_() descriptor for a server-side, wire-omitted optional owned pointer.
  *
- * Serialized via ser_wire_omitted_ptr (by value on disk, omitted on the wire), deep-copied on an in-memory
- * load via load_copy_ptr (into the target's pointee where it has one, else into a fresh one), and excluded
- * from comparison (cmp_skip) -- such state is not part of the item's identity.
+ * Serialized via SerWireOmittedPtr (by value on disk, omitted on the wire), deep-copied on an in-memory
+ * load via LoadCopyPtr (into the target's pointee where it has one, else into a fresh one), and excluded
+ * from comparison (CmpSkip) -- such state is not part of the item's identity.
  *
  * @tparam T The (deduced) smart-pointer member type
  * @param name The serialization NVP tag
  * @param ref A reference to the pointer member
- * @return A member_desc composing ser_wire_omitted_ptr / load_copy_ptr / cmp_skip
+ * @return A MemberDesc composing SerWireOmittedPtr / LoadCopyPtr / CmpSkip
  */
 template <typename T>
-Gem::Common::member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-make_wire_omitted_ptr_member(const char *name, T &ref) {
+Gem::Common::MemberDesc<T, SerWireOmittedPtr, Gem::Common::LoadCopyPtr, Gem::Common::CmpSkip>
+makeWireOmittedPtrMember(const char *name, T &ref) {
     return Gem::Common::
-        member_desc<T, ser_wire_omitted_ptr, Gem::Common::load_copy_ptr, Gem::Common::cmp_skip>{
-            name,
-            ref
-        };
+        MemberDesc<T, SerWireOmittedPtr, Gem::Common::LoadCopyPtr, Gem::Common::CmpSkip>{name, ref};
 }
 
 /******************************************************************************/

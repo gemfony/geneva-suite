@@ -46,8 +46,8 @@ labels, columns, histogram bin counts and the pad it draws into (``secondary`` s
 overlay the primary in the same pad, and such a pad gets a legend). A manifest can also
 ask for a logarithmic x- or y-axis (``x_log``, ``y_log``). The ``.csv`` form carries
 neither the axis labels nor these two flags. The plot kinds mirror the C++ matplotlib backend:
-graph_2d / graph_2d_err / graph_3d / graph_4d / hist_1d / hist_1i / hist_2d (an
-``hist_1i`` integer histogram is stored as a true int32 array in the ``.npz``).
+GRAPH_2D / GRAPH_2D_ERR / GRAPH_3D / GRAPH_4D / HIST_1D / HIST_1I / HIST_2D (an
+``HIST_1I`` integer histogram is stored as a true int32 array in the ``.npz``).
 
 Usage:
     gem_plot_render.py INPUT[.npz|.csv] [-o OUTPUT.png]
@@ -124,16 +124,16 @@ def _load_csv(path):
                 continue
             if stripped.startswith("# series"):
                 current = {
-                    # `plotkind` is the canonical plotKind string (graph_2d, hist_1d, ...);
+                    # `plotkind` is the canonical PlotKind string (GRAPH_2D, HIST_1D, ...);
                     # `kind` in the CSV header is the C++ class name (GGraph2D) -- not used.
-                    "kind": _kv(stripped, "plotkind", str, "graph_2d"),
+                    "kind": _kv(stripped, "plotkind", str, "GRAPH_2D"),
                     "role": _kv(stripped, "role", str, ""),
                     "name": stripped.split('"', 2)[1] if '"' in stripped else "",
                     "pad": _kv(stripped, "pad", int, 0),
                     "secondary": bool(_kv(stripped, "secondary", int, 0)),
                     "draw_style": _kv(stripped, "draw_style", str, "markers"),
                     "line_width": _kv(stripped, "line_width", int, 0),
-                    "line_style": _kv(stripped, "line_style", str, "straight"),
+                    "line_style": _kv(stripped, "line_style", str, "STRAIGHT"),
                     "legend_sample": _kv(stripped, "legend_sample", str, None),
                     "columns": None,   # filled from the next (column-name) row
                     "data": None,
@@ -167,30 +167,30 @@ def load(path):
 
 # ---------------------------------------------------------------------------
 # Rendering: lay the pads out on a grid and draw each series per its kind.
-# Mirrors the C++ MatplotlibEmitter (markers, errorbar, 3-d scatter, hist).
+# Mirrors the C++ GMatplotlibEmitter (markers, errorbar, 3-d scatter, hist).
 # ---------------------------------------------------------------------------
 
-_THREE_D = {"graph_3d", "graph_4d"}
+_THREE_D = {"GRAPH_3D", "GRAPH_4D"}
 
 
-# matplotlib's line style of each gLineStyle name, as the C++ MatplotlibEmitter draws it.
+# matplotlib's line style of each LineStyle name, as the C++ GMatplotlibEmitter draws it.
 _LINE_STYLES = {
-    "straight": "-",
-    "shortdashed": "--",
-    "dotted": ":",
-    "shortdashdot": "-.",
-    "longdashdot": (0, (8, 3, 1, 3)),
-    "longdashdotdot": (0, (8, 3, 1, 3, 1, 3)),
-    "longdashed": (0, (8, 3)),
+    "STRAIGHT": "-",
+    "SHORT_DASHED": "--",
+    "DOTTED": ":",
+    "SHORT_DASH_DOT": "-.",
+    "LONG_DASH_DOT": (0, (8, 3, 1, 3)),
+    "LONG_DASH_DOT_DOT": (0, (8, 3, 1, 3, 1, 3)),
+    "LONG_DASHED": (0, (8, 3)),
 }
 
 
 def _line_style(s):
     """matplotlib's style of the series' line: a 2-d graph's line takes the series' line_style,
     every other line is solid (as drawStyleOf() decides in the library)."""
-    if s.get("kind") not in ("graph_2d", "graph_2d_err"):
+    if s.get("kind") not in ("GRAPH_2D", "GRAPH_2D_ERR"):
         return "-"
-    name = s.get("line_style") or "straight"
+    name = s.get("line_style") or "STRAIGHT"
     if name not in _LINE_STYLES:
         raise ValueError("unknown line_style %r" % name)
     return _LINE_STYLES[name]
@@ -201,10 +201,10 @@ def _legend_sample(colour, sample, width=0, style="-"):
     both, or a filled box."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    if sample in ("fill", "colour_map"):
+    if sample in ("FILL", "COLOUR_MAP"):
         return Patch(facecolor=colour)
-    line = sample in ("line", "line_and_marker")
-    marker = sample in ("marker", "line_and_marker")
+    line = sample in ("LINE", "LINE_AND_MARKER")
+    marker = sample in ("MARKER", "LINE_AND_MARKER")
     extra = {"linewidth": width} if width else {}
     return Line2D([], [], color=colour, linestyle=style if line else "none",
                   marker="o" if marker else "none", **extra)
@@ -236,11 +236,11 @@ def _draw_series(ax, fig, s):
     label = s.get("name", "")
     style = _style(s)
     colour_map = matplotlib.colormaps["viridis"](0.5)
-    if kind == "graph_2d":
+    if kind == "GRAPH_2D":
         if "fill" in style:
             return ax.fill_between(data[0], data[1], label=label).get_facecolor()[0]
         return ax.plot(data[0], data[1], label=label, **_line_and_marker(style, s))[0].get_color()
-    elif kind == "graph_2d_err":
+    elif kind == "GRAPH_2D_ERR":
         # stored (x, ex, y, ey) -> errorbar wants x, y, xerr, yerr.
         fmt = ("-" if "line" in style else "") + ("o" if "markers" in style else "") or "none"
         extra = {"linewidth": s["line_width"]} if s.get("line_width") else {}
@@ -250,7 +250,7 @@ def _draw_series(ax, fig, s):
             extra.update(_line_and_marker(style, s))
         return ax.errorbar(data[0], data[2], xerr=data[1], yerr=data[3], fmt=fmt,
                            label=label, **extra)[0].get_color()
-    elif kind == "graph_3d":
+    elif kind == "GRAPH_3D":
         if "colour_map" in style:
             surf = ax.plot_trisurf(data[0], data[1], data[2], cmap="viridis", linewidth=0, alpha=0.85)
             fig.colorbar(surf, ax=ax, shrink=0.6)
@@ -262,22 +262,22 @@ def _draw_series(ax, fig, s):
         if "line" not in style:
             kw["color"] = "red"
         return ax.plot(data[0], data[1], data[2], label=label, **kw)[0].get_color()
-    elif kind == "graph_4d":
+    elif kind == "GRAPH_4D":
         sc = ax.scatter(data[0], data[1], data[2], c=data[3], cmap="viridis", label=label)
         fig.colorbar(sc, ax=ax)
         return colour_map
-    elif kind in ("hist_1d", "hist_1i"):
-        # 1-d histogram of the raw samples (hist_1i carries true int32 values).
+    elif kind in ("HIST_1D", "HIST_1I"):
+        # 1-d histogram of the raw samples (HIST_1I carries true int32 values).
         nb = s.get("n_bins_x") or 10
         return ax.hist(data[0], bins=nb, label=label)[2][0].get_facecolor()
-    elif kind == "hist_2d":
+    elif kind == "HIST_2D":
         nbx = s.get("n_bins_x") or 10
         nby = s.get("n_bins_y") or 10
         h = ax.hist2d(data[0], data[1], bins=[nbx, nby])
         fig.colorbar(h[3], ax=ax)
         return colour_map
     else:
-        # function_1d / function_2d carry no exported sample data and are never present
+        # FUNCTION_1D / FUNCTION_2D carry no exported sample data and are never present
         # in a DATA export; ignore defensively.
         raise ValueError("cannot render kind %r from data export" % kind)
 

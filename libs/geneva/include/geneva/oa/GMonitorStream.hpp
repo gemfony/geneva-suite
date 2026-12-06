@@ -62,7 +62,7 @@ class GOptimizationAlgorithmBase;
  *   algorithm's own iteration) and "chain_iteration": the iteration counted through a GOptimizer
  *   chain, so that a plot over it does not jump back when the next algorithm starts at 0 (row()).
  *   The algorithm knows how many iterations of the chain ran before it
- *   (GOptimizationAlgorithmBase::getChainOffset()); a checkpoint carries that number, so a run
+ *   (GOptimizationAlgorithmBase::chainOffset()); a checkpoint carries that number, so a run
  *   resumed from a checkpoint of a later algorithm of a chain goes on counting where it stood.
  */
 class GMonitorStream {

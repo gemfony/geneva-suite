@@ -38,11 +38,11 @@
 #include "common/GErrorStreamer.hpp"
 
 TEST_CASE(
-    "g_error_streamer: default construction yields an empty content; the conversion holds the "
+    "GErrorStreamer: default construction yields an empty content; the conversion holds the "
     "place",
     "[common][error-streamer]"
 ) {
-    Gem::Common::g_error_streamer const s;
+    Gem::Common::GErrorStreamer const s;
     CHECK(s.content().empty());
 
     // The conversion (the message of the exception) is the time and place of the construction
@@ -52,10 +52,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "g_error_streamer: templated operator<< accumulates streamable values",
+    "GErrorStreamer: templated operator<< accumulates streamable values",
     "[common][error-streamer]"
 ) {
-    Gem::Common::g_error_streamer s;
+    Gem::Common::GErrorStreamer s;
     s << "alpha=" << 1 << " beta=" << 2.5 << " gamma=" << std::string{"x"};
 
     const std::string out = s.content();
@@ -64,8 +64,8 @@ TEST_CASE(
     CHECK(out.contains("gamma=x"));
 }
 
-TEST_CASE("g_error_streamer: stream manipulators are honoured", "[common][error-streamer]") {
-    Gem::Common::g_error_streamer s;
+TEST_CASE("GErrorStreamer: stream manipulators are honoured", "[common][error-streamer]") {
+    Gem::Common::GErrorStreamer s;
     // '\n' is a plain char forwarded through the generic templated
     // operator<< to the internal ostringstream.
     s << "line1" << '\n' << "line2" << '\n';
@@ -76,13 +76,13 @@ TEST_CASE("g_error_streamer: stream manipulators are honoured", "[common][error-
 }
 
 TEST_CASE(
-    "g_error_streamer: ios / ios_base manipulators compile and apply",
+    "GErrorStreamer: ios / ios_base manipulators compile and apply",
     "[common][error-streamer]"
 ) {
     // std::hex is std::ios_base&(*)(std::ios_base&); std::boolalpha as well.
     // std::resetiosflags returns an `_Setiosflags` proxy that goes through
     // the templated operator<< — both forms must coexist without ambiguity.
-    Gem::Common::g_error_streamer s;
+    Gem::Common::GErrorStreamer s;
     s << std::hex << 255 << " " << std::boolalpha << true;
 
     const std::string out = s.content();
@@ -91,10 +91,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "g_error_streamer: the conversion puts the time and place in front while content() omits them",
+    "GErrorStreamer: the conversion puts the time and place in front while content() omits them",
     "[common][error-streamer]"
 ) {
-    Gem::Common::g_error_streamer s(std::source_location::current());
+    Gem::Common::GErrorStreamer s(std::source_location::current());
     s << "payload";
 
     CHECK(s.content() == "payload");
@@ -106,12 +106,12 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "g_error_streamer: content() is allocation-only and repeatable",
+    "GErrorStreamer: content() is allocation-only and repeatable",
     "[common][error-streamer]"
 ) {
     // content() returns a fresh std::string each call without disturbing the
     // wrapped stringstream — calling it twice must produce identical output.
-    Gem::Common::g_error_streamer s;
+    Gem::Common::GErrorStreamer s;
     s << "stable";
 
     const std::string a = s.content();
@@ -143,10 +143,10 @@ std::ios &upperCase(std::ios &stream) {
 } // namespace
 
 TEST_CASE(
-    "g_error_streamer: std::endl and a std::ios manipulator go through their overloads",
+    "GErrorStreamer: std::endl and a std::ios manipulator go through their overloads",
     "[common][error-streamer]"
 ) {
-    Gem::Common::g_error_streamer s;
+    Gem::Common::GErrorStreamer s;
     s << "line" << '\n' << upperCase << std::hex << 255;
     CHECK(s.content() == "line\nFF");
 }

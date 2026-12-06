@@ -31,7 +31,7 @@
 
 #include <functional>
 
-#include "common/GErrorStreamer.hpp" // g_error_streamer
+#include "common/GErrorStreamer.hpp" // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 
@@ -45,7 +45,7 @@ namespace Gem::Geneva::Genome {
  *
  * @param raw_fitness The raw fitness value to store
  */
-individual_processing_result::individual_processing_result(const double raw_fitness)
+GIndividualProcessingResult::GIndividualProcessingResult(const double raw_fitness)
   : raw_fitness_(raw_fitness)
   , transformed_fitness_(raw_fitness_) {
     /* nothing */
@@ -60,7 +60,7 @@ individual_processing_result::individual_processing_result(const double raw_fitn
  * @param raw_fitness The raw fitness value to store
  * @param transformed_fitness The transformed fitness value to store
  */
-individual_processing_result::individual_processing_result(
+GIndividualProcessingResult::GIndividualProcessingResult(
     const double raw_fitness,
     const double transformed_fitness
 )
@@ -79,7 +79,7 @@ individual_processing_result::individual_processing_result(
  * @param raw_fitness The raw fitness value to store
  * @param f A function mapping the raw fitness value to a transformed fitness value; must not be empty.
  */
-individual_processing_result::individual_processing_result(
+GIndividualProcessingResult::GIndividualProcessingResult(
     const double raw_fitness,
     const std::function<double(double)> &f
 )
@@ -89,8 +89,8 @@ individual_processing_result::individual_processing_result(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Received an empty transformation function." << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Received an empty transformation function." << '\n'
         );
     }
 }
@@ -101,7 +101,7 @@ individual_processing_result::individual_processing_result(
  *
  * @return The stored raw fitness value
  */
-double individual_processing_result::rawFitness() const {
+double GIndividualProcessingResult::rawFitness() const {
     return raw_fitness_;
 }
 
@@ -111,7 +111,7 @@ double individual_processing_result::rawFitness() const {
  *
  * @return The stored transformed fitness value
  */
-double individual_processing_result::transformedFitness() const {
+double GIndividualProcessingResult::transformedFitness() const {
     return transformed_fitness_;
 }
 
@@ -123,7 +123,7 @@ double individual_processing_result::transformedFitness() const {
      *
      * @param f A function mapping the raw fitness to a transformed fitness; must not be empty.
      */
-void individual_processing_result::setTransformedFitnessWith(
+void GIndividualProcessingResult::setTransformedFitnessWith(
     const std::function<double(double)> &f
 ) {
     if(f) {
@@ -131,8 +131,8 @@ void individual_processing_result::setTransformedFitnessWith(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Function object f is empty." << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Function object f is empty." << '\n'
         );
     }
 }
@@ -143,7 +143,7 @@ void individual_processing_result::setTransformedFitnessWith(
      *
      * @param transformed_fitness The transformed fitness value to store
      */
-void individual_processing_result::setTransformedFitnessTo(const double transformed_fitness) {
+void GIndividualProcessingResult::setTransformedFitnessTo(const double transformed_fitness) {
     transformed_fitness_ = transformed_fitness;
     transformed_fitness_set_ = true;
 }
@@ -152,7 +152,7 @@ void individual_processing_result::setTransformedFitnessTo(const double transfor
 /**
      * @brief Sets the transformed fitness to the same value as the raw fitness.
      */
-void individual_processing_result::setTransformedFitnessToRaw() {
+void GIndividualProcessingResult::setTransformedFitnessToRaw() {
     transformed_fitness_ = raw_fitness_;
     transformed_fitness_set_ = true;
 }
@@ -163,7 +163,7 @@ void individual_processing_result::setTransformedFitnessToRaw() {
      *
      * @return true if a transformed fitness has been explicitly set, false otherwise
      */
-bool individual_processing_result::transformedFitnessSet() const {
+bool GIndividualProcessingResult::transformedFitnessSet() const {
     return transformed_fitness_set_;
 }
 
@@ -175,7 +175,7 @@ bool individual_processing_result::transformedFitnessSet() const {
      *
      * @param raw_fitness The new raw fitness value to store
      */
-void individual_processing_result::reset(const double raw_fitness) {
+void GIndividualProcessingResult::reset(const double raw_fitness) {
     raw_fitness_ = raw_fitness;
     transformed_fitness_ = raw_fitness_;
     transformed_fitness_set_ = false;
@@ -188,7 +188,7 @@ void individual_processing_result::reset(const double raw_fitness) {
  * @param raw_fitness The new raw fitness value to store
  * @param transformed_fitness The new transformed fitness value to store
  */
-void individual_processing_result::reset(
+void GIndividualProcessingResult::reset(
     const double raw_fitness,
     const double transformed_fitness
 ) {
@@ -206,7 +206,7 @@ void individual_processing_result::reset(
  * @param raw_fitness The new raw fitness value to store
  * @param f A function mapping the raw fitness to a transformed fitness; must not be empty.
  */
-void individual_processing_result::reset(
+void GIndividualProcessingResult::reset(
     const double raw_fitness,
     const std::function<double(double)> &f
 ) {
@@ -216,8 +216,8 @@ void individual_processing_result::reset(
         transformed_fitness_set_ = true;
     }
     else {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Function object f is empty." << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Function object f is empty." << '\n'
         );
     }
 }

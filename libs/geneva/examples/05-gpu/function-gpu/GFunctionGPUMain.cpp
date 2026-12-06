@@ -170,7 +170,7 @@ int runParityCheck(int n, const std::string &consumer_config) {
     // channel a CPU consumer uses) and read the stored raw fitness.
     std::vector<double> fitness_cpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        cpu_inds[i]->set_processing_status(Gem::Courtier::processingStatus::DO_PROCESS);
+        cpu_inds[i]->set_processing_status(Gem::Courtier::ProcessingStatus::DO_PROCESS);
         cpu_inds[i]->process();
         fitness_cpu[i] = cpu_inds[i]->rawFitness(0);
     }
@@ -230,7 +230,7 @@ int main(int argc, char **argv) {
     gpb.registerFileParameter<std::string>(
         "gpu_config",
         consumer_config,
-        std::string(Gem::Courtier::GGPUCONSUMERCONFIGFILE),
+        std::string(Gem::Courtier::GPU_CONSUMER_CONFIG_FILE),
         Gem::Common::VAR_IS_ESSENTIAL,
         "The courtier GPU consumer configuration file (backend + kernel selection)"
     );

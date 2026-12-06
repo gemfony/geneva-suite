@@ -83,7 +83,7 @@ namespace Gem::Courtier {
  *
  * The peers. A session enters the registry (keyed by the client's id in the blob registry) when its
  * peer has been started, and leaves it in its destructor, through its serverSignOn() hook;
- * getNActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
+ * nActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
  * connection alive. The order is what keeps rule 2 of GPeerI.hpp: stopServer() closes only peers it
  * finds in the registry, so it never closes a peer before that peer's start(). A session that
  * enters the registry after stopServer() has looked at it sees the stop itself: the stop is
@@ -143,13 +143,13 @@ public:
      * @param n_threads Number of session threads; 0 means one per hardware thread assigned to the
      *        process (Gem::Common::getNHardwareThreads())
      * @param serialization_mode Which serialization format the wire protocol uses
-     * @throws gem_exception if @p listener is empty
+     * @throws GException if @p listener is empty
      */
     GPeerConsumerT(
         std::string_view consumer_name,
         std::unique_ptr<Consumers::GListenerI> listener,
         std::size_t n_threads,
-        Gem::Common::serializationMode serialization_mode
+        Gem::Common::SerializationMode serialization_mode
     )
       : consumer_name_(consumer_name)
       , n_threads_(n_threads == 0 ? Gem::Common::getNHardwareThreads() : n_threads)
@@ -157,9 +157,9 @@ public:
       , keep_alive_(listener ? listener->keepAlive() : std::chrono::milliseconds::zero())
       , listener_(std::move(listener)) {
         if(not listener_) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "In " << consumer_name_ << ": Error!" << '\n'
-                                                << "The listener must not be empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "In " << consumer_name_ << ": Error!" << '\n'
+                                              << "The listener must not be empty" << '\n'
             );
         }
     }
@@ -179,7 +179,7 @@ public:
      * @brief Number of sessions that are alive: the peers in the registry.
      * @return The current count of sessions.
      */
-    [[nodiscard]] std::size_t getNActiveSessions() const {
+    [[nodiscard]] std::size_t nActiveSessions() const {
         return peers_.size();
     }
 
@@ -195,7 +195,7 @@ public:
      * the loss -- at its keep-alive limit if it has one (GListenerI::keepAlive()), otherwise
      * not before the end of the run. Such a client that connects again is counted twice until then:
      * a client carries no identity of its own across connections, so its new session cannot
-     * know that it replaces another. getNActiveSessions() counts all sessions, the silent ones
+     * know that it replaces another. nActiveSessions() counts all sessions, the silent ones
      * too -- a session a moment after its client has spoken: it enters the registry after its
      * peer's start, and the peer may read the first message before that.
      * @return The count
@@ -210,7 +210,7 @@ public:
      * across all clients.
      * @return The count of interned blobs.
      */
-    [[nodiscard]] std::size_t getInternedBlobCount() const {
+    [[nodiscard]] std::size_t internedBlobCount() const {
         return wire_registry_.size();
     }
 
@@ -229,7 +229,7 @@ public:
      * been registered with the GConsumerRegistry and before any batch is submitted.
      *
      * A consumer is started once: the call is accepted only in a consumer that has neither been
-     * started nor stopped, and every other call throws a gem_exception that says why (started
+     * started nor stopped, and every other call throws a GException that says why (started
      * already, a start failed before, stopped). If the listener cannot be started (a port that
      * cannot be bound, say), its exception reaches the caller and the start counts as failed:
      * stopServer() then only tells the clients that wait for the server that the run has ended,
@@ -238,7 +238,7 @@ public:
      * startServer() and stopServer() may be called from different threads at the same time: they
      * take turns.
      *
-     * @throws whatever the listener's start() throws; gem_exception if the consumer has been
+     * @throws whatever the listener's start() throws; GException if the consumer has been
      *         started or stopped before, or an earlier start failed
      */
     void startServer() {
@@ -251,8 +251,8 @@ public:
             else if(lifecycle_ == GLifecycle::START_FAILED) {
                 why = "the listener could not be started before";
             }
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In " << consumer_name_ << "::startServer(): Error!" << '\n'
                 << "The consumer cannot be started: " << why << '\n'
             );
@@ -272,7 +272,7 @@ public:
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             consumer_name_ + ":sessions",
             static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });
@@ -414,7 +414,7 @@ private:
         const auto spoke = std::make_shared<bool>(false);
         const auto session = std::make_shared<session_type>(
             typename session_type::SessionHooks{
-                .getPayloadItem =
+                .get_payload_item =
                     [this, lease](Gem::Courtier::GWakeFn wake) {
                         auto result = this->checkoutOrPark(std::move(wake));
                         // Only a failing allocation makes this throw; it ends the program through
@@ -425,7 +425,7 @@ private:
                 // Only a failing allocation makes checkin() throw (see getPayloadItem): a result
                 // that cannot be applied fails its slot, and a late one (its batch has ended) that
                 // cannot be applied to its retained original is dropped and counted.
-                .putPayloadItem =
+                .put_payload_item =
                     [this, lease](Gem::Courtier::GCommandContainerT<processable_type> &&frame) {
                         // Only a result of this server's item ends the lease's hold: a foreign
                         // one whose id happens to match an item held here is dropped by
@@ -435,17 +435,17 @@ private:
                         }
                         this->checkin(std::move(frame));
                     },
-                .failPayloadItem =
+                .fail_payload_item =
                     [this, lease](Gem::Courtier::CORRELATION_ID_TYPE id, const std::string &what) {
                         // Only a failing allocation makes failInFlight() throw (see getPayloadItem)
                         if(auto checkout = lease->remove(id)) {
                             this->failInFlight(id, *checkout, what);
                         }
                     },
-                .checkServerStopped = [this] -> bool { return this->stopped(); },
+                .check_server_stopped = [this] -> bool { return this->stopped(); },
                 // A session that signs off no longer counts as a connected client
                 // (connectedClients()), if its client had spoken.
-                .serverSignOn =
+                .server_sign_on =
                     [this, peer_id, weak_peer, spoke](bool sign_on) {
                         if(sign_on) {
                             peers_.set(peer_id, weak_peer);
@@ -457,7 +457,7 @@ private:
                             }
                         }
                     },
-                .clientSpoke =
+                .client_spoke =
                     [this, spoke] {
                         *spoke = true;
                         n_connected_.fetch_add(1);
@@ -483,7 +483,7 @@ private:
 
     std::string consumer_name_; ///< The concrete consumer's qualified class name (diagnostics)
     std::size_t n_threads_;     ///< The number of session threads
-    Gem::Common::serializationMode serialization_mode_; ///< The wire format
+    Gem::Common::SerializationMode serialization_mode_; ///< The wire format
     /// The listener's answer to keepAlive(), asked once: what the sessions name in the HELLO
     std::chrono::milliseconds keep_alive_;
 
@@ -503,7 +503,7 @@ private:
      * The session threads' reservation in the process-wide thread budget (held from
      * startServer() until the threads are joined in stopServer())
      */
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The session threads
 
     /** @brief Where the consumer is in its life (startServer(), stopServer()) */

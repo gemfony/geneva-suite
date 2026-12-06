@@ -86,18 +86,18 @@ public:
                 config.port,
                 GWebsocketPeer::GOptions{
                     .name = "GWebsocketClientT<> client",
-                    .mode = config.serializationMode,
-                    .verboseControlFrames = config.verboseControlFrames,
-                    .pingInterval = config.pingInterval.value
+                    .mode = config.serialization_mode,
+                    .verbose_control_frames = config.verbose_control_frames,
+                    .ping_interval = config.ping_interval.value
                 }
             ),
             GPeerClientOptions{
                 .name = "GWebsocketClientT<processable_type>",
-                .mode = config.serializationMode,
-                .prefetchDepth = config.clientPrefetchDepth,
-                .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit.value,
-                .reconnectLimit = config.clientReconnectLimit.value
+                .mode = config.serialization_mode,
+                .prefetch_depth = config.client_prefetch_depth,
+                .parallel_evaluations = config.client_parallel_evaluations,
+                .first_contact_limit = config.client_first_contact_limit.value,
+                .reconnect_limit = config.client_reconnect_limit.value
             }
         ) { /* nothing */
     }

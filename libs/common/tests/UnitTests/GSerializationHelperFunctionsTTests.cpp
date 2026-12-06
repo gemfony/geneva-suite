@@ -43,7 +43,7 @@
 #include <string_view>
 #include <vector>
 
-#include "common/GArchiveNamed.hpp" // archive_named (archive-generic member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (archive-generic member emitter)
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
@@ -60,10 +60,10 @@ using Gem::Weft::Testing::GAllocationControl;
 
 namespace {
 
-class TestPayload {
+class GTestPayload {
 public:
-    TestPayload() = default;
-    TestPayload(int i, double d, std::string s)
+    GTestPayload() = default;
+    GTestPayload(int i, double d, std::string s)
       : i_(i)
       , d_(d)
       , s_(std::move(s)) {
@@ -79,15 +79,15 @@ public:
         return s_;
     }
 
-    bool operator==(TestPayload const &o) const = default;
+    bool operator==(GTestPayload const &o) const = default;
 
 private:
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        Gem::Common::archive_named(ar, "i", i_);
-        Gem::Common::archive_named(ar, "d", d_);
-        Gem::Common::archive_named(ar, "s", s_);
+        Gem::Common::archiveNamed(ar, "i", i_);
+        Gem::Common::archiveNamed(ar, "d", d_);
+        Gem::Common::archiveNamed(ar, "s", s_);
     }
 
     int i_{0};
@@ -102,29 +102,29 @@ private:
 // family that the helpers support.
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_BINARY mode",
+    "GSerializationHelperFunctionsT: shared_ptr round-trip via BINARY mode",
     "[common][serialization-helpers]"
 ) {
-    auto const in = std::make_shared<TestPayload>(17, 3.5, "alpha");
+    auto const in = std::make_shared<GTestPayload>(17, 3.5, "alpha");
 
-    const std::string s = sharedPtrToString(in, serializationMode::GEM_BINARY);
+    const std::string s = sharedPtrToString(in, SerializationMode::BINARY);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<TestPayload>(s, serializationMode::GEM_BINARY);
+    auto out = sharedPtrFromString<GTestPayload>(s, SerializationMode::BINARY);
     REQUIRE(out);
     CHECK(*out == *in);
 }
 
 TEST_CASE(
-    "GSerializationHelperFunctionsT: shared_ptr round-trip via GEM_JSON mode",
+    "GSerializationHelperFunctionsT: shared_ptr round-trip via JSON mode",
     "[common][serialization-helpers]"
 ) {
-    auto const in = std::make_shared<TestPayload>(-3, 1.25, "beta");
+    auto const in = std::make_shared<GTestPayload>(-3, 1.25, "beta");
 
-    const std::string s = sharedPtrToString(in, serializationMode::GEM_JSON);
+    const std::string s = sharedPtrToString(in, SerializationMode::JSON);
     REQUIRE_FALSE(s.empty());
 
-    auto out = sharedPtrFromString<TestPayload>(s, serializationMode::GEM_JSON);
+    auto out = sharedPtrFromString<GTestPayload>(s, SerializationMode::JSON);
     REQUIRE(out);
     CHECK(*out == *in);
 }
@@ -135,11 +135,11 @@ TEST_CASE(
 ) {
     // A decode error reaches the caller, as with sharedPtrToString(); there is no empty pointer.
     CHECK_THROWS_AS(
-        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", serializationMode::GEM_BINARY),
-        Gem::Weft::weft_exception
+        sharedPtrFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::BINARY),
+        Gem::Weft::GWeftException
     );
     CHECK_THROWS_AS(
-        sharedPtrFromString<TestPayload>("not-a-valid-archive-blob", serializationMode::GEM_JSON),
+        sharedPtrFromString<GTestPayload>("not-a-valid-archive-blob", SerializationMode::JSON),
         std::exception
     );
 }
@@ -149,21 +149,21 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     // Both functions throw alike; sharedPtrFromString() does not return an empty pointer for it
-    auto const unknown = static_cast<serializationMode>(99);
+    auto const unknown = static_cast<SerializationMode>(99);
     CHECK_THROWS_AS(
-        sharedPtrToString(std::make_shared<TestPayload>(1, 2.0, "x"), unknown),
-        gem_exception
+        sharedPtrToString(std::make_shared<GTestPayload>(1, 2.0, "x"), unknown),
+        GException
     );
-    CHECK_THROWS_AS(sharedPtrFromString<TestPayload>("", unknown), gem_exception);
+    CHECK_THROWS_AS(sharedPtrFromString<GTestPayload>("", unknown), GException);
 }
 
 TEST_CASE(
     "GSerializationHelperFunctionsT: an empty shared_ptr round-trips as empty",
     "[common][serialization-helpers]"
 ) {
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        std::string const s = sharedPtrToString(std::shared_ptr<TestPayload>{}, mode);
-        CHECK_FALSE(sharedPtrFromString<TestPayload>(s, mode));
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        std::string const s = sharedPtrToString(std::shared_ptr<GTestPayload>{}, mode);
+        CHECK_FALSE(sharedPtrFromString<GTestPayload>(s, mode));
     }
 }
 
@@ -175,11 +175,11 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: a named value round-trips through both modes",
     "[common][serialization-helpers]"
 ) {
-    TestPayload const in(5, -0.75, "gamma");
+    GTestPayload const in(5, -0.75, "gamma");
     std::vector<int> const numbers{1, 2, 3};
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
-        TestPayload out;
+        GTestPayload out;
         archiveFromString("payload", out, archiveToString("payload", in, mode), mode);
         CHECK(out == in);
 
@@ -189,10 +189,10 @@ TEST_CASE(
     }
 
     // The string of sharedPtrToString() is the archive of the pointer under the object name
-    auto const ptr = std::make_shared<TestPayload>(in);
+    auto const ptr = std::make_shared<GTestPayload>(in);
     CHECK(
-        sharedPtrToString(ptr, serializationMode::GEM_JSON) ==
-        archiveToString(Detail::OBJECT_STRING_TAG, ptr, serializationMode::GEM_JSON)
+        sharedPtrToString(ptr, SerializationMode::JSON) ==
+        archiveToString(Detail::OBJECT_STRING_TAG, ptr, SerializationMode::JSON)
     );
 }
 
@@ -202,38 +202,35 @@ TEST_CASE(
 ) {
     auto const path =
         Gem::Common::Testing::processScratchPath("GSerializationHelperFunctionsT-archive.txt");
-    TestPayload const in(11, 2.5, "delta");
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    GTestPayload const in(11, 2.5, "delta");
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
         archiveToFile(path, "payload", in, mode);
-        TestPayload out;
+        GTestPayload out;
         archiveFromFile(path, "payload", out, mode);
         CHECK(out == in);
     }
 
     // A refused write leaves the file as it was
-    auto const unknown = static_cast<serializationMode>(99);
-    CHECK_THROWS_AS(archiveToFile(path, "payload", TestPayload{}, unknown), gem_exception);
-    TestPayload out;
-    archiveFromFile(path, "payload", out, serializationMode::GEM_JSON);
+    auto const unknown = static_cast<SerializationMode>(99);
+    CHECK_THROWS_AS(archiveToFile(path, "payload", GTestPayload{}, unknown), GException);
+    GTestPayload out;
+    archiveFromFile(path, "payload", out, SerializationMode::JSON);
     CHECK(out == in);
 
     std::filesystem::remove(path);
-    CHECK_THROWS_AS(
-        archiveFromFile(path, "payload", out, serializationMode::GEM_JSON),
-        gem_exception
-    );
+    CHECK_THROWS_AS(archiveFromFile(path, "payload", out, SerializationMode::JSON), GException);
 }
 
 TEST_CASE(
     "GSerializationHelperFunctionsT: a named value refuses a mode that is not one of the two",
     "[common][serialization-helpers]"
 ) {
-    auto const unknown = static_cast<serializationMode>(99);
-    TestPayload value(1, 2.0, "x");
-    CHECK_THROWS_AS(archiveToString("payload", value, unknown), gem_exception);
-    std::string const text = archiveToString("payload", value, serializationMode::GEM_BINARY);
-    CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), gem_exception);
+    auto const unknown = static_cast<SerializationMode>(99);
+    GTestPayload value(1, 2.0, "x");
+    CHECK_THROWS_AS(archiveToString("payload", value, unknown), GException);
+    std::string const text = archiveToString("payload", value, SerializationMode::BINARY);
+    CHECK_THROWS_AS(archiveFromString("payload", value, text, unknown), GException);
 }
 
 // --- the text of a binary archive is moved out, not copied ---------------------------------
@@ -247,12 +244,11 @@ TEST_CASE(
     "[common][serialization-helpers]"
 ) {
     const std::vector<double> large(100000, 0.25);
-    const std::size_t size =
-        archiveToString("payload", large, serializationMode::GEM_BINARY).size();
+    const std::size_t size = archiveToString("payload", large, SerializationMode::BINARY).size();
     REQUIRE(size > 100000 * sizeof(double));
 
     allocationControl() = GAllocationControl{.counting = true, .min_size = size};
-    const std::string text = archiveToString("payload", large, serializationMode::GEM_BINARY);
+    const std::string text = archiveToString("payload", large, SerializationMode::BINARY);
     const std::size_t counted = allocationControl().counted;
     allocationControl() = GAllocationControl{};
 
@@ -264,15 +260,15 @@ TEST_CASE(
     "GSerializationHelperFunctionsT: a prefix is followed by the archive's unchanged text",
     "[common][serialization-helpers]"
 ) {
-    const TestPayload value(3, 4.5, "a value");
+    const GTestPayload value(3, 4.5, "a value");
     const std::string prefix{"a frame head\0with a zero", 24};
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         INFO("mode " << static_cast<int>(mode));
         const std::string plain = archiveToString("payload", value, mode);
         const std::string framed = archiveToString("payload", value, mode, prefix);
         CHECK(framed == prefix + plain);
 
-        TestPayload out;
+        GTestPayload out;
         archiveFromString("payload", out, std::string_view{framed}.substr(prefix.size()), mode);
         CHECK(out == value);
     }

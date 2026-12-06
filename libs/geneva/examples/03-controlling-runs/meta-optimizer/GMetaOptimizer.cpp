@@ -69,7 +69,7 @@ using namespace Gem::Geneva;
  */
 OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
-    const std::int32_t n_parents = cfg.labelId(OA::ea_tunable::n_parents);
+    const std::int32_t n_parents = cfg.labelId(OA::EaTunable::N_PARENTS);
     for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
         if(n_parents >= 0 and cfg.int32Groups()[i].label_id == n_parents) {
             cfg.groupInt32(i).flip({.adaption_probability = 1.});
@@ -141,7 +141,7 @@ int optimize(GOptimizer &go) {
     // any necessary initial work.
     auto const gmoi_ptr = std::make_shared<
         Individuals::GMetaOptimizerIndividualFactoryT<Individuals::GFunctionIndividual>>(
-        Individuals::GMETAOPTIMIZERINDIVIDUALCONFIGFILE
+        Individuals::GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE
     );
 
     // Record the knobs and the result of the best candidates of every meta-iteration
@@ -162,7 +162,7 @@ int optimize(GOptimizer &go) {
     if(Gem::Common::GParserBuilder::updateInPlace()) {
         (void)gfi_ptr->get();
         OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>(
-            Individuals::GMETAOPT_DEF_SUBEACONFIG
+            Individuals::GMETAOPT_DEFAULT_SUB_EA_CONFIG
         )
             .get<OA::GOptimizationAlgorithmBase>();
     }

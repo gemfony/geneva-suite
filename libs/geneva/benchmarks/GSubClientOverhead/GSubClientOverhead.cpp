@@ -82,7 +82,7 @@
 
 using namespace Gem::Geneva;
 using Gem::Courtier::GMPICascadeLayout;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 using Gem::Geneva::SubClientOverhead::GSleepGroupIndividual;
 
 namespace {
@@ -173,7 +173,7 @@ int measure(GOptimizer &go, const Settings &settings) {
         "./config/GSleepGroupIndividual-reference.json"
     );
     const auto config_par = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
-        SubClientOverhead::GSLEEPGROUPINDIVIDUALCONFIGFILE
+        SubClientOverhead::GSLEEPGROUPINDIVIDUAL_CONFIG_FILE
     );
     go.registerDefaultAlgorithm("ea");
     if(Gem::Common::GParserBuilder::updateInPlace()) {
@@ -240,13 +240,13 @@ Gem::Courtier::GMPICascadeConfig cascadeConfig(unsigned int group, GMPICascadeLa
         );
     }
     const auto config = Gem::Common::readSettings<GSleepGroupIndividual::Config>(
-        SubClientOverhead::GSLEEPGROUPINDIVIDUALCONFIGFILE
+        SubClientOverhead::GSLEEPGROUPINDIVIDUAL_CONFIG_FILE
     );
     return Gem::Courtier::GMPICascadeConfig{
-        .groupSize = static_cast<std::uint16_t>(group),
+        .group_size = static_cast<std::uint16_t>(group),
         .layout = layout,
-        .pauseMin = config.poll_pause_min,
-        .pauseMax = config.poll_pause_max
+        .pause_min = config.poll_pause_min,
+        .pause_max = config.poll_pause_max
     };
 }
 
@@ -265,7 +265,7 @@ int runOnLauncher(
     Gem::Courtier::GLauncherT<Genome::GGenome> &launcher,
     GOptimizationDescription &geneva,
     Settings &settings,
-    std::move_only_function<std::optional<int>(processRole)> prepare = {}
+    std::move_only_function<std::optional<int>(ProcessRole)> prepare = {}
 ) {
     return launcher.run(
         geneva,
@@ -307,10 +307,10 @@ int runGroupProcess(
     Gem::Courtier::GMPICascade cascade([&role, layout] {
         return cascadeConfig(role.group, layout);
     });
-    const auto pause_min = cascade.config().pauseMin;
-    const auto pause_max = cascade.config().pauseMax;
+    const auto pause_min = cascade.config().pause_min;
+    const auto pause_max = cascade.config().pause_max;
 
-    if(cascade.role() == processRole::BYSTANDER) {
+    if(cascade.role() == ProcessRole::BYSTANDER) {
         member.setPauses(pause_min, pause_max);
         return cascade.serve(member);
     }
@@ -341,18 +341,18 @@ int runGroupProcess(
                 });
         }
     );
-    const int rc = runOnLauncher(launcher, geneva, settings, [&](processRole consumer_role) {
+    const int rc = runOnLauncher(launcher, geneva, settings, [&](ProcessRole consumer_role) {
         cascade.requireRole(consumer_role); // the consumer's role must be the cascade's
-        if(consumer_role == processRole::CLIENT) {
+        if(consumer_role == ProcessRole::CLIENT) {
             lead_log.setPauses(pause_min, pause_max);
             cascade.lead(lead_log);
         }
         return std::optional<int>{};
     });
-    if(cascade.role() == processRole::CLIENT) { // also if the launcher ended before its role
+    if(cascade.role() == ProcessRole::CLIENT) { // also if the launcher ended before its role
         cascade.release();                      // prints the lead's line (lead_log's tearDown())
     }
-    if(cascade.role() == processRole::SUBMITTER && rc != 0) {
+    if(cascade.role() == ProcessRole::SUBMITTER && rc != 0) {
         // A submitter that fails must end the job (GMPICascade, "A submitter that fails"):
         // returning would leave MPI_Finalize waiting for the leads. (Its leads fail alike, so a
         // test cannot make the wait certain; GSubClientOverheadGroups runs the case.)
@@ -371,7 +371,7 @@ int main(int argc, char **argv) {
     // Built before a cascade, so that a request for the help text is answered before the cascade
     // would start MPI
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
     if(not role.update_configs and not launcher.helpRequested() and role.group > 1) {
         if(role.consumer == "mpi") {
             return runGroupProcess(

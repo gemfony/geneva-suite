@@ -60,7 +60,7 @@ void GMonitorBase::setUseRawEvaluation(bool use_raw) {
  *
  * @return True if the monitor reports raw (untransformed) fitness values, false if it reports transformed ones
  */
-bool GMonitorBase::getUseRawEvaluation() const {
+bool GMonitorBase::useRawEvaluation() const {
     return use_raw_evaluation_;
 }
 
@@ -86,7 +86,7 @@ void GMonitorBase::observe(InfoMode when, GOptimizationAlgorithmBase const &algo
  * @return Whether the monitor was changed (always true)
  */
 bool GMonitorBase::modifyForTest() {
-    this->setUseRawEvaluation(not this->getUseRawEvaluation());
+    this->setUseRawEvaluation(not this->useRawEvaluation());
     return true;
 }
 

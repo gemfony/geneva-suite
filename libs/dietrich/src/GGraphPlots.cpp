@@ -62,7 +62,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -85,7 +85,7 @@ void GGraph2D::setDrawArrows(bool d_a) {
  *
  * @return Whether arrows are drawn between consecutive points
  */
-bool GGraph2D::getDrawArrows() const {
+bool GGraph2D::drawArrows() const {
     return draw_arrows_;
 }
 
@@ -95,7 +95,7 @@ bool GGraph2D::getDrawArrows() const {
  *
  * @param p_m The plotting mode (scatter plot or connected curve) to be used
  */
-void GGraph2D::setPlotMode(graphPlotMode p_m) {
+void GGraph2D::setPlotMode(GraphPlotMode p_m) {
     p_m_ = p_m;
 }
 
@@ -105,7 +105,7 @@ void GGraph2D::setPlotMode(graphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-graphPlotMode GGraph2D::getPlotMode() const {
+GraphPlotMode GGraph2D::plotMode() const {
     return p_m_;
 }
 
@@ -115,7 +115,7 @@ graphPlotMode GGraph2D::getPlotMode() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph2D::getPlotterName() const {
+std::string GGraph2D::plotterName() const {
     return "GGraph2D";
 }
 
@@ -127,10 +127,10 @@ std::string GGraph2D::getPlotterName() const {
  */
 GPlotSpec GGraph2D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_2d;
+    spec.kind = PlotKind::GRAPH_2D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y"};
-    spec.plot_mode = getPlotMode();
+    spec.plot_mode = plotMode();
     if(draw_arrows_) {
         spec.arrows = true;
     }
@@ -151,7 +151,7 @@ GPlotSpec GGraph2D::plotSpec() const {
  *
  * @param p_m The plotting mode (scatter plot or connected curve) to be used
  */
-void GGraph2ED::setPlotMode(graphPlotMode p_m) {
+void GGraph2ED::setPlotMode(GraphPlotMode p_m) {
     p_m_ = p_m;
 }
 
@@ -161,7 +161,7 @@ void GGraph2ED::setPlotMode(graphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-graphPlotMode GGraph2ED::getPlotMode() const {
+GraphPlotMode GGraph2ED::plotMode() const {
     return p_m_;
 }
 
@@ -171,7 +171,7 @@ graphPlotMode GGraph2ED::getPlotMode() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph2ED::getPlotterName() const {
+std::string GGraph2ED::plotterName() const {
     return "GGraph2ED";
 }
 
@@ -183,10 +183,10 @@ std::string GGraph2ED::getPlotterName() const {
  */
 GPlotSpec GGraph2ED::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_2d_err;
+    spec.kind = PlotKind::GRAPH_2D_ERR;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "ex", "y", "ey"};
-    spec.plot_mode = getPlotMode();
+    spec.plot_mode = plotMode();
     return spec;
 }
 
@@ -214,7 +214,7 @@ void GGraph3D::setDrawLines(bool d_l) {
  *
  * @return Whether lines are drawn between consecutive points
  */
-bool GGraph3D::getDrawLines() const {
+bool GGraph3D::drawLines() const {
     return draw_lines_;
 }
 
@@ -224,7 +224,7 @@ bool GGraph3D::getDrawLines() const {
  *
  * @param projection Where the colour map is shown (NONE draws the data as before)
  */
-void GGraph3D::setSurfaceProjection(surfaceProjection projection) {
+void GGraph3D::setSurfaceProjection(SurfaceProjection projection) {
     projection_ = projection;
 }
 
@@ -234,7 +234,7 @@ void GGraph3D::setSurfaceProjection(surfaceProjection projection) {
  *
  * @return The surface projection
  */
-surfaceProjection GGraph3D::getSurfaceProjection() const {
+SurfaceProjection GGraph3D::surfaceProjection() const {
     return projection_;
 }
 
@@ -254,7 +254,7 @@ void GGraph3D::setDrawSurface(bool draw_surface) {
  *
  * @return Whether the surface is drawn as well as its map
  */
-bool GGraph3D::getDrawSurface() const {
+bool GGraph3D::drawSurface() const {
     return draw_surface_;
 }
 
@@ -274,7 +274,7 @@ void GGraph3D::setFloorShadow(bool floor_shadow) {
  *
  * @return Whether the shadows are drawn
  */
-bool GGraph3D::getFloorShadow() const {
+bool GGraph3D::floorShadow() const {
     return floor_shadow_;
 }
 
@@ -296,7 +296,7 @@ void GGraph3D::setSurfaceResolution(std::size_t n_x, std::size_t n_y) {
  *
  * @return The nodes along x and along y (0: the backend's default)
  */
-std::tuple<std::size_t, std::size_t> GGraph3D::getSurfaceResolution() const {
+std::tuple<std::size_t, std::size_t> GGraph3D::surfaceResolution() const {
     return {surface_n_x_, surface_n_y_};
 }
 
@@ -306,7 +306,7 @@ std::tuple<std::size_t, std::size_t> GGraph3D::getSurfaceResolution() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph3D::getPlotterName() const {
+std::string GGraph3D::plotterName() const {
     return "GGraph3D";
 }
 
@@ -318,13 +318,13 @@ std::string GGraph3D::getPlotterName() const {
  */
 GPlotSpec GGraph3D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_3d;
+    spec.kind = PlotKind::GRAPH_3D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y", "z"};
     if(draw_lines_) {
-        spec.plot_mode = graphPlotMode::CURVE;
+        spec.plot_mode = GraphPlotMode::CURVE;
     }
-    if(projection_ != surfaceProjection::NONE) {
+    if(projection_ != SurfaceProjection::NONE) {
         spec.projection = projection_;
         if(not draw_surface_) {
             spec.surface = false;
@@ -358,9 +358,8 @@ GPlotSpec GGraph3D::plotSpec() const {
  */
 void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
     if(min_marker_size < 0.) {
-        throw gem_exception(
-            g_error_streamer() << "Received invalid minimum marker size: " << min_marker_size
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "Received invalid minimum marker size: " << min_marker_size << '\n'
         );
     }
 
@@ -376,10 +375,10 @@ void GGraph4D::setMinMarkerSize(const double &min_marker_size) {
  */
 void GGraph4D::setMaxMarkerSize(const double &max_marker_size) {
     if(max_marker_size < 0. || max_marker_size < min_marker_size_) {
-        throw gem_exception(
-            g_error_streamer() << "Received invalid maximum marker size: " << min_marker_size_
-                               << " " << max_marker_size << "." << '\n'
-                               << "Always set the lower boundary first." << '\n'
+        throw GException(
+            GErrorStreamer() << "Received invalid maximum marker size: " << min_marker_size_ << " "
+                             << max_marker_size << "." << '\n'
+                             << "Always set the lower boundary first." << '\n'
         );
     }
 
@@ -392,7 +391,7 @@ void GGraph4D::setMaxMarkerSize(const double &max_marker_size) {
  *
  * @return The currently configured minimum marker size
  */
-double GGraph4D::getMinMarkerSize() const {
+double GGraph4D::minMarkerSize() const {
     return min_marker_size_;
 }
 
@@ -402,7 +401,7 @@ double GGraph4D::getMinMarkerSize() const {
  *
  * @return The currently configured maximum marker size
  */
-double GGraph4D::getMaxMarkerSize() const {
+double GGraph4D::maxMarkerSize() const {
     return max_marker_size_;
 }
 
@@ -422,7 +421,7 @@ void GGraph4D::setSmallWLargeMarker(const bool &swlm) {
  *
  * @return true if small fourth-component (w) values are mapped to large markers, false otherwise
  */
-bool GGraph4D::getSmallWLargeMarker() const {
+bool GGraph4D::smallWLargeMarker() const {
     return small_w_large_marker_;
 }
 
@@ -443,7 +442,7 @@ void GGraph4D::setNBest(const std::size_t &n_best) {
  *
  * @return The number of (best) solutions to display; 0 means all data points are shown
  */
-std::size_t GGraph4D::getNBest() const {
+std::size_t GGraph4D::nBest() const {
     return n_best_;
 }
 
@@ -453,7 +452,7 @@ std::size_t GGraph4D::getNBest() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph4D::getPlotterName() const {
+std::string GGraph4D::plotterName() const {
     return "GGraph4D";
 }
 
@@ -466,11 +465,11 @@ std::string GGraph4D::getPlotterName() const {
  */
 GPlotSpec GGraph4D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::graph_4d;
+    spec.kind = PlotKind::GRAPH_4D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y", "z", "w"};
     // The markers' settings appear where they differ from the defaults.
-    if(min_marker_size_ != DEFMINMARKERSIZE or max_marker_size_ != DEFMAXMARKERSIZE) {
+    if(min_marker_size_ != DEFAULT_MIN_MARKER_SIZE or max_marker_size_ != DEFAULT_MAX_MARKER_SIZE) {
         spec.marker_size = std::make_tuple(min_marker_size_, max_marker_size_);
     }
     if(not small_w_large_marker_) {
@@ -522,7 +521,7 @@ void GFunctionPlotter1D::setNSamplesX(std::size_t n_samples_x) {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GFunctionPlotter1D::getPlotterName() const {
+std::string GFunctionPlotter1D::plotterName() const {
     return "GFunctionPlotter1D";
 }
 
@@ -536,7 +535,7 @@ std::string GFunctionPlotter1D::getPlotterName() const {
  */
 GPlotSpec GFunctionPlotter1D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::function_1d;
+    spec.kind = PlotKind::FUNCTION_1D;
     spec.role = defaultRole(spec.kind);
     spec.function = function_description_;
     spec.range_x = x_extremes_;
@@ -596,7 +595,7 @@ void GFunctionPlotter2D::setNSamplesY(std::size_t n_samples_y) {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GFunctionPlotter2D::getPlotterName() const {
+std::string GFunctionPlotter2D::plotterName() const {
     return "GFunctionPlotter2D";
 }
 
@@ -610,7 +609,7 @@ std::string GFunctionPlotter2D::getPlotterName() const {
  */
 GPlotSpec GFunctionPlotter2D::plotSpec() const {
     GPlotSpec spec = GBasePlotter::plotSpec();
-    spec.kind = plotKind::function_2d;
+    spec.kind = PlotKind::FUNCTION_2D;
     spec.role = defaultRole(spec.kind);
     spec.function = function_description_;
     spec.range_x = x_extremes_;

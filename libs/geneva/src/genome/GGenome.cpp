@@ -74,10 +74,10 @@ void GGenome::setGenome(GGenomeData const &g) {
     const auto check_bounds = [](const auto &ch, const char *type_name) {
         for(std::size_t k = 0; k < ch.size(); ++k) {
             if(ch.fold[k] && ch.lower[k] > ch.upper[k]) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer() << "Bounded " << type_name << " parameter " << k
-                                                    << " has inverted bounds (lower " << ch.lower[k]
-                                                    << " > upper " << ch.upper[k] << ")." << '\n'
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer() << "Bounded " << type_name << " parameter " << k
+                                                  << " has inverted bounds (lower " << ch.lower[k]
+                                                  << " > upper " << ch.upper[k] << ")." << '\n'
                 );
             }
         }
@@ -109,8 +109,8 @@ void GGenome::setGenome(GGenomeData const &g) {
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
         if(ch.fold[k] and (g.int32s_[k] < ch.lower[k] or g.int32s_[k] > ch.upper[k])) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "External value " << g.int32s_[k] << " is outside the range [" << ch.lower[k]
                 << ", " << ch.upper[k] << "] of bounded parameter " << k << '\n'
             );
@@ -250,13 +250,13 @@ bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  */
 std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t upper) {
     if(lower == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "lower boundary is 0, but must be > 0" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "lower boundary is 0, but must be > 0" << '\n'
         );
     }
     if(upper <= lower) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Invalid range: upper (" << upper << ") must be > lower (" << lower << ")" << '\n'
         );
     }
@@ -337,8 +337,8 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 void GGenome::cannibalize(GGenome &cp_base) {
     auto &cp = cp_base;
     if(cp.is_due_for_processing() || cp.has_errors()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "cp isn't processed or has errors" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "cp isn't processed or has errors" << '\n'
         );
     }
 
@@ -372,11 +372,11 @@ boost::json::object GGenome::toJSON() const {
     namespace Json = boost::json;
 
     bool const dirty_flag =
-        (Gem::Courtier::processingStatus::DO_PROCESS == this->getProcessingStatus());
+        (Gem::Courtier::ProcessingStatus::DO_PROCESS == this->processingStatus());
     bool const has_errors = this->has_errors();
 
     Json::object body;
-    body["iteration"] = this->getAssignedIteration();
+    body["iteration"] = this->assignedIteration();
     body["is_dirty"] = dirty_flag;
     body["has_errors"] = has_errors;
     body["isValid"] = has_errors || dirty_flag ? false : this->isValid();
@@ -411,9 +411,9 @@ boost::json::object GGenome::toJSON() const {
     Json::array results;
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         const double raw_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->rawFitness(i);
+            (dirty_flag || has_errors) ? this->worstCase() : this->rawFitness(i);
         const double transformed_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformedFitness(i);
+            (dirty_flag || has_errors) ? this->worstCase() : this->transformedFitness(i);
         Json::object result;
         result["result"] = transformed_fitness;
         result["rawResult"] = raw_fitness;
@@ -435,7 +435,7 @@ bool GGenome::modifyForTest() {
     // Guarantee an observable change to a compared member even for individuals with no randomisable
     // parameters (e.g. GDelayIndividual), so the clone-independence / serialize-round-trip tests remain
     // meaningful. This bumps assigned_iteration_ (a compared base member).
-    this->setAssignedIteration(this->getAssignedIteration() + 1);
+    this->setAssignedIteration(this->assignedIteration() + 1);
     return true;
 }
 
@@ -456,14 +456,14 @@ GGenome::GGenome() = default;
  * pre-/post-processors are deep-cloned.
  * @param cp The genome to copy from (value channels and shared layout handle)
  */
-// NOLINTNEXTLINE(bugprone-copy-constructor-init): the base slice is copied by g_load_members below
+// NOLINTNEXTLINE(bugprone-copy-constructor-init): the base slice is copied by loadMembers below
 GGenome::GGenome(GGenome const &cp) {
     // Every member -- the typed base slice (lifecycle, result store and deep-cloned processors, copy-assigned
     // via its descriptor), the plain members, the shared policy and the OA scratch (deep-copied) -- is
     // copied from the single localMembers_() declaration, the same machinery load_() uses, so this
     // constructor cannot drift from the member list. The base classes default-construct; the typed base
-    // slice is then copy-assigned by g_load_members through its base-object descriptor.
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    // slice is then copy-assigned by loadMembers through its base-object descriptor.
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -471,10 +471,10 @@ GGenome::GGenome(GGenome const &cp) {
  * @brief Installs the shared problem policy (the 1:N feasibility/ranking rules).
  * @param policy The shared policy to reference (must not be empty)
  */
-void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
+void GGenome::setSharedPolicy(std::shared_ptr<GProblemPolicy> policy) {
     if(not policy) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Tried to install an empty problem policy" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Tried to install an empty problem policy" << '\n'
         );
     }
     policy_ = std::move(policy);
@@ -488,8 +488,8 @@ void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
  *   evaluation of the pre-processed values uses beginProcessing() and completeProcessing() instead.
  * @return The first stored result after processing
  */
-individual_processing_result
-GGenome::process(const std::vector<individual_processing_result> &res_vec) {
+GIndividualProcessingResult
+GGenome::process(const std::vector<GIndividualProcessingResult> &res_vec) {
     return this->processWith_(res_vec, nullptr);
 }
 
@@ -500,12 +500,12 @@ GGenome::process(const std::vector<individual_processing_result> &res_vec) {
  * @param evaluation Computes the raw results of this candidate; must not be empty. It must
  *   return as many results as the candidate has criteria.
  * @return The first stored result after processing
- * @throws gem_exception if @p evaluation is empty (the candidate is left untouched)
+ * @throws GException if @p evaluation is empty (the candidate is left untouched)
  */
-individual_processing_result GGenome::process(evaluation_function evaluation) {
+GIndividualProcessingResult GGenome::process(evaluation_function evaluation) {
     if(not evaluation) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "The evaluation is empty" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "The evaluation is empty" << '\n'
         );
     }
     return this->processWith_({}, &evaluation);
@@ -519,8 +519,8 @@ individual_processing_result GGenome::process(evaluation_function evaluation) {
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  * @return The first stored result after processing
  */
-individual_processing_result GGenome::processWith_(
-    const std::vector<individual_processing_result> &res_vec,
+GIndividualProcessingResult GGenome::processWith_(
+    const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
     // The full lifecycle (precondition, reset, timed pre -> core -> guarded post, exception funneling,
@@ -534,7 +534,7 @@ individual_processing_result GGenome::processWith_(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->getStoredResults().at(0);
+    return this->storedResults().at(0);
 }
 
 /******************************************************************************/
@@ -546,11 +546,11 @@ individual_processing_result GGenome::processWith_(
  * @param evaluation_time The time in seconds it took to compute @p res_vec (on a batch path the
  *        evaluation of the whole batch)
  * @return The first stored result after processing
- * @throws gem_exception if @p res_vec is empty or the processing was not begun (the candidate
+ * @throws GException if @p res_vec is empty or the processing was not begun (the candidate
  *         is left untouched)
  */
-individual_processing_result GGenome::completeProcessing(
-    const std::vector<individual_processing_result> &res_vec,
+GIndividualProcessingResult GGenome::completeProcessing(
+    const std::vector<GIndividualProcessingResult> &res_vec,
     const double evaluation_time
 ) {
     static constexpr std::string_view CONTEXT = "GGenome::completeProcessing()";
@@ -563,7 +563,7 @@ individual_processing_result GGenome::completeProcessing(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->getStoredResults().at(0);
+    return this->storedResults().at(0);
 }
 
 /******************************************************************************/
@@ -578,7 +578,7 @@ individual_processing_result GGenome::completeProcessing(
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  */
 void GGenome::processingCore_(
-    const std::vector<individual_processing_result> &res_vec,
+    const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
     GFaultInjector::Fault injected_fault = GFaultInjector::Fault::NONE;
@@ -590,8 +590,8 @@ void GGenome::processingCore_(
     }
 
     if(injected_fault == GFaultInjector::Fault::THROW) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Fault injected into the processing of a GGenome (THROW)" << '\n'
         );
     }
@@ -615,7 +615,7 @@ void GGenome::processingCore_(
  * @return The main raw result
  */
 double GGenome::adoptRawResults_(
-    const std::vector<individual_processing_result> &res_vec,
+    const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
     double main_raw_result = 0.;
@@ -624,8 +624,8 @@ double GGenome::adoptRawResults_(
     // no comparison would ever replace it. It is an evaluation error, like an exception of evaluate().
     const auto require_number = [](double value, std::size_t pos) {
         if(std::isnan(value)) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Result " << pos << " of the evaluation is not a number (NaN)." << '\n'
             );
         }
@@ -634,8 +634,8 @@ double GGenome::adoptRawResults_(
     try {
         if(not res_vec.empty()) {
             if(res_vec.size() != this->numberOfResults()) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "res_vec has invalid size. Got " << res_vec.size() << '\n'
                     << "Expected " << this->numberOfResults() << '\n'
                 );
@@ -662,8 +662,8 @@ double GGenome::adoptRawResults_(
             const std::vector<double> raw =
                 evaluation != nullptr ? (*evaluation)(std::as_const(*this)) : this->evaluate();
             if(raw.size() != this->numberOfResults()) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << (evaluation != nullptr ? "The evaluation given to process()" : "evaluate()")
                     << " returned " << raw.size() << " result(s), but " << this->numberOfResults()
                     << " were expected." << '\n'
@@ -681,7 +681,7 @@ double GGenome::adoptRawResults_(
         }
     }
     catch(...) {
-        this->setAllFitnessTo(this->getWorstCase());
+        this->setAllFitnessTo(this->worstCase());
         throw;
     }
 
@@ -696,13 +696,12 @@ double GGenome::adoptRawResults_(
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  */
 void GGenome::runEvaluation_(
-    const std::vector<individual_processing_result> &res_vec,
+    const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
     // Find out whether this is a valid solution (must be called first, to fill validity_level_).
     validity_level_ = this->checkConstraints();
-    if(this->isFeasible() ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
+    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
     else {
@@ -722,7 +721,7 @@ void GGenome::runEvaluation_(
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  */
 void GGenome::finalizeFeasibleEvaluation_(
-    const std::vector<individual_processing_result> &res_vec,
+    const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
     const double main_raw_result = this->adoptRawResults_(res_vec, evaluation);
@@ -732,12 +731,12 @@ void GGenome::finalizeFeasibleEvaluation_(
 
     if(this->error_flagged_by_user()) {
         // The user indicated a problem without throwing: worst-case the whole quality surface.
-        this->setAllFitnessTo(this->getWorstCase());
+        this->setAllFitnessTo(this->worstCase());
         return;
     }
 
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
-        if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+        if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
             this->modifyStoredResult(i).setTransformedFitnessWith([this](const double raw_value) {
                 return policy_->sigmoidTransform(raw_value);
             });
@@ -764,17 +763,16 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
     );
 
     validity_level_ = this->checkConstraints();
-    if(this->isFeasible() ||
-       evaluationPolicy::USESIMPLEEVALUATION == this->settings().eval_policy) {
-        std::vector<individual_processing_result> processing_results(
+    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
+        std::vector<GIndividualProcessingResult> processing_results(
             f_cnt.size(),
-            individual_processing_result()
+            GIndividualProcessingResult()
         );
 
         for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
             p.reset(f);
 
-            if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+            if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
                 p.setTransformedFitnessWith([this](const double raw_value) {
                     return policy_->sigmoidTransform(raw_value);
                 });
@@ -794,27 +792,27 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 /******************************************************************************/
 /**
  * @brief Applies the configured invalidity policy to a constraint-violating candidate: worst-case
- * the whole quality surface (USEWORSTCASEFORINVALID), or assign the sigmoid barrier value derived
- * from the validity level (USESIGMOID). Shared by runEvaluation_() and setFitness_().
+ * the whole quality surface (WORST_CASE_FOR_INVALID), or assign the sigmoid barrier value derived
+ * from the validity level (SIGMOID). Shared by runEvaluation_() and setFitness_().
  */
 void GGenome::applyInvalidityPolicy_() {
-    if(evaluationPolicy::USEWORSTCASEFORINVALID == this->settings().eval_policy) {
-        this->setAllFitnessTo(this->getWorstCase());
+    if(EvaluationPolicy::WORST_CASE_FOR_INVALID == this->settings().eval_policy) {
+        this->setAllFitnessTo(this->worstCase());
     }
-    else if(evaluationPolicy::USESIGMOID == this->settings().eval_policy) {
+    else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
         double uniform_fitness_value = 0.;
         const double barrier = this->settings().barrier;
-        if(maxMode::MAXIMIZE == this->settings().max_mode) {
+        if(MaxMode::MAXIMIZE == this->settings().max_mode) {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->getWorstCase()
+                                      ? this->worstCase()
                                       : -validity_level_ * barrier;
         }
         else {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->getWorstCase()
+                                      ? this->worstCase()
                                       : validity_level_ * barrier;
         }
-        this->setAllFitnessTo(this->getWorstCase(), uniform_fitness_value);
+        this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
 
@@ -846,7 +844,7 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
         "Trying to compare fitness values of an unprocessed individual"
     );
 
-    if(maxMode::MAXIMIZE == this->settings().max_mode) {
+    if(MaxMode::MAXIMIZE == this->settings().max_mode) {
         for(std::size_t i = 0; i < boundaries.size(); i++) {
             if(this->rawFitness(i) < boundaries.at(i)) {
                 return false;

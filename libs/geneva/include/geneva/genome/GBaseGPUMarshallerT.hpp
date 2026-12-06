@@ -48,7 +48,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/concurrency/GThreadPool.hpp" // the gather pool
-#include "courtier/gpu/GGPUEvaluableI.hpp"
+#include "courtier/gpu/GGPUEvaluableIT.hpp"
 #include "courtier/gpu/GGPUMarshallerHandle.hpp" // GGPUMarshallerHandle, GPUScalarKind
 #include "geneva/genome/GGenome.hpp"
 
@@ -73,7 +73,7 @@ namespace Gem::Geneva {
  * @c evaluate() through a CPU consumer (e.g. --consumer stc), not this marshaller.
  *
  * The generic plumbing provided here implements the processing rule of the interface (stated on
- * @c GGPUEvaluableI: begin in flatten(), complete in scatter(), a failing item fails alone):
+ * @c GGPUEvaluableIT: begin in flatten(), complete in scatter(), a failing item fails alone):
  *  - @c itemDimension() -- the flattened scalar count of one individual (its parameter count);
  *  - @c flatten() -- begins each individual's processing, then copies the EXTERNAL (range-folded)
  *    values of its @c scalar_type channel row-major straight into the device buffer: a @c float
@@ -87,16 +87,17 @@ namespace Gem::Geneva {
  * A derived marshaller that overrides @c flatten() or @c scatter() delegates to these.
  *
  * This sits in @c geneva (not @c courtier) because the generic flatten/scatter necessarily know the geneva
- * individual model (@c GGenome, @c individual_processing_result); it derives from courtier's
- * genome-agnostic @c GGPUEvaluableI, which stays free of the geneva layer.
+ * individual model (@c GGenome, @c GIndividualProcessingResult); it derives from courtier's
+ * genome-agnostic @c GGPUEvaluableIT, which stays free of the geneva layer.
  *
  * @tparam scalar_type The device ABI / flat-buffer element type (double for full parity, float for FP32 speed)
  */
 template <typename scalar_type = double>
 class GBaseGPUMarshallerT
-  : public Gem::Courtier::GPU::GGPUEvaluableI<Gem::Geneva::Genome::GGenome, scalar_type>
+  : public Gem::Courtier::GPU::GGPUEvaluableIT<Gem::Geneva::Genome::GGenome, scalar_type>
   , public Gem::Courtier::GPU::GGPUMarshallerHandle {
-    using base_type = Gem::Courtier::GPU::GGPUEvaluableI<Gem::Geneva::Genome::GGenome, scalar_type>;
+    using base_type =
+        Gem::Courtier::GPU::GGPUEvaluableIT<Gem::Geneva::Genome::GGenome, scalar_type>;
     static_assert(
         std::is_same_v<scalar_type, float> || std::is_same_v<scalar_type, double>,
         "GBaseGPUMarshallerT supports only float or double device scalars."
@@ -108,14 +109,14 @@ public:
     /***************************************************************************/
     /**
      * @brief The device scalar this marshaller was instantiated for (its runtime witness).
-     * @return @c GPUScalarKind::Float for a @c float marshaller, @c GPUScalarKind::Double for @c double
+     * @return @c GPUScalarKind::FLOAT for a @c float marshaller, @c GPUScalarKind::DOUBLE for @c double
      */
     [[nodiscard]] Gem::Courtier::GPU::GPUScalarKind scalarKind() const override {
         if constexpr(std::is_same_v<scalar_type, float>) {
-            return Gem::Courtier::GPU::GPUScalarKind::Float;
+            return Gem::Courtier::GPU::GPUScalarKind::FLOAT;
         }
         else {
-            return Gem::Courtier::GPU::GPUScalarKind::Double;
+            return Gem::Courtier::GPU::GPUScalarKind::DOUBLE;
         }
     }
 
@@ -144,7 +145,7 @@ public:
      *
      * @param items The batch to flatten (every item must be a due GGenome of uniform dimension)
      * @param params_out Filled with @c items.size() * itemDimension() scalars (parameter j of item i at i*dim + j)
-     * @throws gem_exception if an item is not a GGenome, or if its pre-processor changed its
+     * @throws GException if an item is not a GGenome, or if its pre-processor changed its
      *         dimension (its values would not fit its row of the buffer); in a parallel gather,
      *         the exception of the first failing part is thrown after all parts have finished
      */
@@ -158,8 +159,9 @@ public:
         params_out.resize(items.size() * dim);
 
         const std::size_t n_items = items.size();
+        // A part of a parallel gather has at least 2^15 scalars; a batch with fewer gathers serially
         const auto n_parts = std::min<std::size_t>(
-            {gather_pool_.getNThreads(), n_items, n_items * dim / MIN_SCALARS_PER_PART}
+            {gather_pool_.nThreads(), n_items, n_items * dim / (std::size_t{1} << 15)}
         );
         if(n_parts <= 1) {
             flattenItems_(items, 0, n_items, dim, params_out.data());
@@ -215,14 +217,14 @@ public:
             }
             try {
                 item->completeProcessing(
-                    std::vector<Gem::Geneva::Genome::individual_processing_result>(
+                    std::vector<Gem::Geneva::Genome::GIndividualProcessingResult>(
                         1,
-                        Gem::Geneva::Genome::individual_processing_result(fit)
+                        Gem::Geneva::Genome::GIndividualProcessingResult(fit)
                     ),
                     evaluation_time
                 );
             }
-            catch(const Gem::Courtier::g_processing_exception &e) {
+            catch(const Gem::Courtier::GProcessingException &e) {
                 // Recorded on the item (EXCEPTION_CAUGHT / ERROR_FLAGGED); its task ends here, so
                 // it is reported here, as on the CPU path.
                 GEM_LOGGER
@@ -235,11 +237,6 @@ public:
     }
 
 private:
-    /// The fewest scalars a part of a parallel gather has; a batch with fewer gathers serially
-    static constexpr std::size_t MIN_SCALARS_PER_PART = std::size_t{1} << 15;
-    /// The threads of the gather pool: the gather is bound by memory traffic, more do not help
-    static constexpr unsigned int N_GATHER_THREADS = 8;
-
     /***************************************************************************/
     /**
      * @brief Begins the processing of the items [@p first, @p last) of @p items and copies their
@@ -249,7 +246,7 @@ private:
      * @param last The position after the last item to flatten
      * @param dim The dimension of every item of the batch
      * @param params_out The batch's buffer of @c items.size() * dim scalars
-     * @throws gem_exception if an item is not a GGenome or its pre-processor changed its dimension
+     * @throws GException if an item is not a GGenome or its pre-processor changed its dimension
      */
     void flattenItems_(
         std::span<const item_ptr> items,
@@ -261,8 +258,8 @@ private:
         for(std::size_t i = first; i < last; ++i) {
             const auto *flat = dynamic_cast<const Gem::Geneva::Genome::GGenome *>(items[i].get());
             if(flat == nullptr) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "A work item is not a GGenome; a GPU marshaller requires flat-genome"
                     << " individuals." << '\n'
                 );
@@ -271,7 +268,7 @@ private:
                 // The pre-processor runs before the device sees the values
                 items[i]->beginProcessing();
             }
-            catch(const Gem::Courtier::g_processing_exception &e) {
+            catch(const Gem::Courtier::GProcessingException &e) {
                 // Recorded on the item (EXCEPTION_CAUGHT); it fails alone. Its task ends here, so
                 // it is reported here, as on the CPU path.
                 GEM_LOGGER << "The pre-processing of work item " << i << " failed:" << '\n'
@@ -281,8 +278,8 @@ private:
             // The consumer checked the uniform dimension before the pre-processors ran; a
             // pre-processor that changed it would not fit the item's row.
             if(const std::size_t item_dim = this->itemDimension(items[i]); item_dim != dim) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "Work item " << i << " has " << item_dim << " parameters after its"
                     << " pre-processing, the batch " << dim << "." << '\n'
                     << "A pre-processor must not change the number of parameters of an item"
@@ -298,8 +295,8 @@ private:
     /// Gathers the parts of a large batch in flatten(); its workers wait idle between batches
     mutable Gem::Common::Concurrency::GThreadPool gather_pool_{
         "marshaller:gather",
-        N_GATHER_THREADS,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        8,
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     };
 };
 

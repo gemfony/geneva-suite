@@ -71,8 +71,7 @@ namespace Gem::Geneva::Individuals {
  * Unless stated otherwise, all functions are defined for n ≥ 1 dimensions.
  * Recommended search domains per function are documented individually below.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class solverFunction : Gem::Common::ENUMBASETYPE {
+enum class SolverFunction : Gem::Common::ENUMBASETYPE {
     /**
 	 * Simple n-dimensional parabola: f(x) = Σxᵢ².
 	 * Global minimum: f=0 at x=(0,...,0). Recommended domain: any (default [-10,10]).
@@ -90,7 +89,7 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
 	 * an algorithm can escape near-origin local optima while the overall
 	 * gradient-free global structure remains simple (decreasing with ‖x‖).
 	 */
-    NOISYPARABOLA = 1,
+    NOISY_PARABOLA = 1,
 
     /**
 	 * Generalized Rosenbrock function: f(x) = Σ[100(xᵢ₊₁-xᵢ²)²+(1-xᵢ)²].
@@ -149,10 +148,10 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
 	 * Negative parabola: f(x) = -Σxᵢ².
 	 * Global maximum: f=0 at x=(0,...,0). Recommended domain: any.
 	 * Used exclusively for maximisation tests to verify that Geneva's internal
-	 * maximisation mode (GOptimizer maxMode) functions correctly. The
+	 * maximisation mode (GOptimizer MaxMode) functions correctly. The
 	 * landscape is identical to PARABOLA but sign-inverted.
 	 */
-    NEGPARABOLA = 7,
+    NEG_PARABOLA = 7,
 
     /**
 	 * Canonical n-dimensional Ackley function.
@@ -248,17 +247,17 @@ enum class solverFunction : Gem::Common::ENUMBASETYPE {
  * @brief The names of the demo functions: their identifiers, as a benchmark configuration names
  * them (the labels of a report come from GFunctionIndividual::getStringRepresentation())
  */
-constexpr auto gem_enum_names(solverFunction) {
-    using enum solverFunction;
-    return std::to_array<std::pair<solverFunction, std::string_view>>(
+constexpr auto gem_enum_names(SolverFunction) {
+    using enum SolverFunction;
+    return std::to_array<std::pair<SolverFunction, std::string_view>>(
         {{PARABOLA, "PARABOLA"},
-         {NOISYPARABOLA, "NOISYPARABOLA"},
+         {NOISY_PARABOLA, "NOISY_PARABOLA"},
          {ROSENBROCK, "ROSENBROCK"},
          {ACKLEY, "ACKLEY"},
          {RASTRIGIN, "RASTRIGIN"},
          {SCHWEFEL, "SCHWEFEL"},
          {SALOMON, "SALOMON"},
-         {NEGPARABOLA, "NEGPARABOLA"},
+         {NEG_PARABOLA, "NEG_PARABOLA"},
          {ACKLEY_CANONICAL, "ACKLEY_CANONICAL"},
          {GRIEWANK, "GRIEWANK"},
          {LEVY, "LEVY"},
@@ -269,9 +268,7 @@ constexpr auto gem_enum_names(solverFunction) {
     );
 }
 
-const solverFunction MAXDEMOFUNCTION = solverFunction::ZAKHAROV;
-
-// solverFunction and parameterType stream as their underlying numeric values through the shared
+// SolverFunction and ParameterType stream as their underlying numeric values through the shared
 // machinery in GCommonEnums.hpp. Re-export the operators so ADL finds them for this namespace's
 // enums.
 using Gem::Common::operator<<;
@@ -283,8 +280,7 @@ using Gem::Common::operator>>;
  * only the init range), and whether they share one adaptor group (one common sigma) or get
  * one group each (a per-parameter sigma).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class parameterType : Gem::Common::ENUMBASETYPE {
+enum class ParameterType : Gem::Common::ENUMBASETYPE {
     UNBOUNDED_SHARED = 0,        ///< unbounded parameters, one shared adaptor group
     BOUNDED_SHARED = 1,          ///< bounded parameters, one shared adaptor group
     UNBOUNDED_PER_PARAMETER = 2, ///< unbounded parameters, one adaptor group per parameter
@@ -292,12 +288,12 @@ enum class parameterType : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the genome structures, as a configuration file holds them */
-constexpr auto gem_enum_names(parameterType) {
-    return std::to_array<std::pair<parameterType, std::string_view>>(
-        {{parameterType::UNBOUNDED_SHARED, "UNBOUNDED_SHARED"},
-         {parameterType::BOUNDED_SHARED, "BOUNDED_SHARED"},
-         {parameterType::UNBOUNDED_PER_PARAMETER, "UNBOUNDED_PER_PARAMETER"},
-         {parameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
+constexpr auto gem_enum_names(ParameterType) {
+    return std::to_array<std::pair<ParameterType, std::string_view>>(
+        {{ParameterType::UNBOUNDED_SHARED, "UNBOUNDED_SHARED"},
+         {ParameterType::BOUNDED_SHARED, "BOUNDED_SHARED"},
+         {ParameterType::UNBOUNDED_PER_PARAMETER, "UNBOUNDED_PER_PARAMETER"},
+         {ParameterType::BOUNDED_PER_PARAMETER, "BOUNDED_PER_PARAMETER"}}
     );
 }
 
@@ -305,22 +301,20 @@ constexpr auto gem_enum_names(parameterType) {
 constexpr std::size_t GFI_DEF_PARDIM = 2;
 constexpr double GFI_DEF_MINVAR = -10.;
 constexpr double GFI_DEF_MAXVAR = 10.;
-const parameterType GFI_DEF_PARAMETERTYPE = parameterType::BOUNDED_PER_PARAMETER;
-const solverFunction GO_DEF_EVALFUNCTION = solverFunction::PARABOLA;
 
 /******************************************************************************/
 /**
  * @brief An individual that evaluates one of several standard benchmark test functions.
  *
  * GFunctionIndividual is the standard benchmark vehicle for Geneva's optimization algorithms.
- * It supports 15 test functions (solverFunction enum, IDs 0–14) covering unimodal, multimodal,
+ * It supports 15 test functions (SolverFunction enum, IDs 0–14) covering unimodal, multimodal,
  * separable, non-separable, ill-conditioned, deceptive, and asymmetric landscapes. The active
  * function is selected via setDemoFunction() or through the factory configuration file.
  *
  * All functions accept arbitrary parameter dimensionality n ≥ 1 (some require n ≥ 2).
  * The factory (GFunctionIndividualFactory) populates the individual's flat genome with n double
  * parameters within [min_var, max_var]; these bounds should match the recommended domain of the
- * selected function (see solverFunction enum documentation).
+ * selected function (see SolverFunction enum documentation).
  *
  * @note For MICHALEWICZ the natural domain is [0, π]. Set min_var=0 and max_var≈3.14159
  *       explicitly; the factory default of [-10, 10] is not suitable for that function.
@@ -345,7 +339,7 @@ public:
     /**
      * @brief Initialization with the desired demo function.
      */
-    explicit GFunctionIndividual(const solverFunction &d_f);
+    explicit GFunctionIndividual(const SolverFunction &d_f);
     /**
      * @brief A standard copy constructor.
      * @param cp A constant reference to another GFunctionIndividual object
@@ -358,11 +352,11 @@ public:
     /**
      * @brief Allows setting the demo function to be evaluated.
      */
-    void setDemoFunction(solverFunction d_f);
+    void setDemoFunction(SolverFunction d_f);
     /**
      * @brief Allows retrieving the current demo function.
      */
-    solverFunction getDemoFunction() const;
+    SolverFunction demoFunction() const;
 
     /**
      * @brief Allows to cross check the parameter size.
@@ -371,7 +365,7 @@ public:
 
     //---------------------------------------------------------------------------
     /**
-	  * @brief Converts a solverFunction id to a human-readable name string.
+	  * @brief Converts a SolverFunction id to a human-readable name string.
 	  *
 	  * Used primarily for plot labels in GOptimizationBenchmark and similar tools.
 	  * The returned string matches the conventional name of the function in the
@@ -380,13 +374,13 @@ public:
 	  * | ID | Enum                | String                       |
 	  * |----|---------------------|------------------------------|
 	  * |  0 | PARABOLA            | "Parabola"                   |
-	  * |  1 | NOISYPARABOLA       | "Berlich noisy parabola"     |
+	  * |  1 | NOISY_PARABOLA       | "Berlich noisy parabola"     |
 	  * |  2 | ROSENBROCK          | "Rosenbrock"                 |
 	  * |  3 | ACKLEY              | "Ackley (pairwise variant)"  |
 	  * |  4 | RASTRIGIN           | "Rastrigin"                  |
 	  * |  5 | SCHWEFEL            | "Schwefel"                   |
 	  * |  6 | SALOMON             | "Salomon"                    |
-	  * |  7 | NEGPARABOLA         | "Negative parabola"          |
+	  * |  7 | NEG_PARABOLA         | "Negative parabola"          |
 	  * |  8 | ACKLEY_CANONICAL    | "Ackley (canonical)"         |
 	  * |  9 | GRIEWANK            | "Griewank"                   |
 	  * | 10 | LEVY                | "Levy"                       |
@@ -395,56 +389,56 @@ public:
 	  * | 13 | MICHALEWICZ         | "Michalewicz (m=10)"         |
 	  * | 14 | ZAKHAROV            | "Zakharov"                   |
 	  *
-	  * @param df The solverFunction identifier
+	  * @param df The SolverFunction identifier
 	  * @return Human-readable name of the function
 	  */
-    static std::string getStringRepresentation(const solverFunction &df) {
+    static std::string getStringRepresentation(const SolverFunction &df) {
         std::string result;
 
         switch(df) {
-        case solverFunction::PARABOLA:
+        case SolverFunction::PARABOLA:
             result = "Parabola";
             break;
-        case solverFunction::NOISYPARABOLA:
+        case SolverFunction::NOISY_PARABOLA:
             result = "Berlich noisy parabola";
             break;
-        case solverFunction::ROSENBROCK:
+        case SolverFunction::ROSENBROCK:
             result = "Rosenbrock";
             break;
-        case solverFunction::ACKLEY:
+        case SolverFunction::ACKLEY:
             result = "Ackley (pairwise variant)";
             break;
-        case solverFunction::RASTRIGIN:
+        case SolverFunction::RASTRIGIN:
             result = "Rastrigin";
             break;
-        case solverFunction::SCHWEFEL:
+        case SolverFunction::SCHWEFEL:
             result = "Schwefel";
             break;
-        case solverFunction::SALOMON:
+        case SolverFunction::SALOMON:
             result = "Salomon";
             break;
-        case solverFunction::NEGPARABOLA:
+        case SolverFunction::NEG_PARABOLA:
             result = "Negative parabola";
             break;
-        case solverFunction::ACKLEY_CANONICAL:
+        case SolverFunction::ACKLEY_CANONICAL:
             result = "Ackley (canonical)";
             break;
-        case solverFunction::GRIEWANK:
+        case SolverFunction::GRIEWANK:
             result = "Griewank";
             break;
-        case solverFunction::LEVY:
+        case SolverFunction::LEVY:
             result = "Levy";
             break;
-        case solverFunction::STYBLINSKI_TANG:
+        case SolverFunction::STYBLINSKI_TANG:
             result = "Styblinski-Tang";
             break;
-        case solverFunction::ELLIPSOID:
+        case SolverFunction::ELLIPSOID:
             result = "Ellipsoid";
             break;
-        case solverFunction::MICHALEWICZ:
+        case SolverFunction::MICHALEWICZ:
             result = "Michalewicz (m=10)";
             break;
-        case solverFunction::ZAKHAROV:
+        case SolverFunction::ZAKHAROV:
             result = "Zakharov";
             break;
         }
@@ -461,58 +455,58 @@ public:
 	  * All formulas use ROOT syntax: "pi" for π, "exp(1.)" for e, "^" for power,
 	  * and "sqrt"/"abs" for the respective standard functions.
 	  *
-	  * @param df The solverFunction identifier
+	  * @param df The SolverFunction identifier
 	  * @return ROOT TFormula string for the 2D (n=2) version of the function
 	  */
-    static std::string get2DROOTFunction(const solverFunction &df) {
+    static std::string get2DROOTFunction(const SolverFunction &df) {
         std::string result;
 
         switch(df) {
-        case solverFunction::PARABOLA:
+        case SolverFunction::PARABOLA:
             result = "x^2+y^2";
             break;
-        case solverFunction::NOISYPARABOLA:
+        case SolverFunction::NOISY_PARABOLA:
             result = "(cos(x^2+y^2)+2.)*(x^2+y^2)";
             break;
-        case solverFunction::ROSENBROCK:
+        case SolverFunction::ROSENBROCK:
             result = "100.*(x^2-y)^2+(1.-x)^2";
             break;
-        case solverFunction::ACKLEY:
+        case SolverFunction::ACKLEY:
             result = "exp(-0.2)*sqrt(x^2+y^2)+3.*(cos(2.*x)+sin(2.*y))";
             break;
-        case solverFunction::RASTRIGIN:
+        case SolverFunction::RASTRIGIN:
             result = "20.+(x^2-10.*cos(2.*pi*x))+(y^2-10.*cos(2.*pi*y))";
             break;
-        case solverFunction::SCHWEFEL:
+        case SolverFunction::SCHWEFEL:
             result = "-0.5*(x*sin(sqrt(abs(x)))+y*sin(sqrt(abs(y))))";
             break;
-        case solverFunction::SALOMON:
+        case SolverFunction::SALOMON:
             result = "-cos(2.*pi*sqrt(x^2+y^2))+0.1*sqrt(x^2+y^2)+1.";
             break;
-        case solverFunction::NEGPARABOLA:
+        case SolverFunction::NEG_PARABOLA:
             result = "-(x^2+y^2)";
             break;
-        case solverFunction::ACKLEY_CANONICAL:
+        case SolverFunction::ACKLEY_CANONICAL:
             result =
                 "-20.*exp(-0.2*sqrt((x^2+y^2)/2.))-exp((cos(2.*pi*x)+cos(2.*pi*y))/2.)+20.+exp(1.)";
             break;
-        case solverFunction::GRIEWANK:
+        case SolverFunction::GRIEWANK:
             result = "(x^2+y^2)/4000.-cos(x)*cos(y/sqrt(2.))+1.";
             break;
-        case solverFunction::LEVY:
+        case SolverFunction::LEVY:
             result = "sin(pi*(1.+0.25*(x-1.)))^2+((0.25*(x-1.))^2)*(1.+10.*sin(pi*(1.+0.25*(y-1.)))"
                      "^2)+((0.25*(y-1.))^2)*(1.+sin(2.*pi*(1.+0.25*(y-1.)))^2)";
             break;
-        case solverFunction::STYBLINSKI_TANG:
+        case SolverFunction::STYBLINSKI_TANG:
             result = "0.5*(x^4-16.*x^2+5.*x+y^4-16.*y^2+5.*y)";
             break;
-        case solverFunction::ELLIPSOID:
+        case SolverFunction::ELLIPSOID:
             result = "x^2+1000000.*y^2";
             break;
-        case solverFunction::MICHALEWICZ:
+        case SolverFunction::MICHALEWICZ:
             result = "-sin(x)*pow(sin(x^2/pi),20.)-sin(y)*pow(sin(2.*y^2/pi),20.)";
             break;
-        case solverFunction::ZAKHAROV:
+        case SolverFunction::ZAKHAROV:
             result = "x^2+y^2+(0.5*x+y)^2+(0.5*x+y)^4";
             break;
         }
@@ -533,8 +527,8 @@ public:
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
-        parameterType p_t = GFI_DEF_PARAMETERTYPE;
-        solverFunction demo_function = GO_DEF_EVALFUNCTION;
+        ParameterType p_t = ParameterType::BOUNDED_PER_PARAMETER;
+        SolverFunction demo_function = SolverFunction::PARABOLA;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -573,7 +567,8 @@ public:
                 setting(
                     "demo_function",
                     &Config::demo_function,
-                    "Specifies which benchmark function to minimise (maximise for NEGPARABOLA), by "
+                    "Specifies which benchmark function to minimise (maximise for NEG_PARABOLA), "
+                    "by "
                     "its name"
                 )
             );
@@ -607,7 +602,7 @@ protected:
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("demo_function_", self.demo_function_));
+        return std::make_tuple(Gem::Common::makeMember("demo_function_", self.demo_function_));
     }
 
     /**
@@ -621,8 +616,8 @@ private:
     //---------------------------------------------------------------------------
     // Data
 
-    solverFunction demo_function_ =
-        solverFunction::PARABOLA; ///< Specifies which demo function should be used
+    SolverFunction demo_function_ =
+        SolverFunction::PARABOLA; ///< Specifies which demo function should be used
 };
 
 /******************************************************************************/
@@ -669,7 +664,7 @@ class GDoubleSumConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("c_", self.c_));
+        return std::make_tuple(Gem::Common::makeMember("c_", self.c_));
     }
     ///////////////////////////////////////////////////////////////////////
 //! [constraints:declaration#1]
@@ -736,8 +731,8 @@ class GDoubleSumGapConstraint // NOLINT(cppcoreguidelines-special-member-functio
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("c_", self.c_),
-            Gem::Common::make_member("gap_", self.gap_)
+            Gem::Common::makeMember("c_", self.c_),
+            Gem::Common::makeMember("gap_", self.gap_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -796,7 +791,7 @@ class GSphereConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("diameter_", self.diameter_));
+        return std::make_tuple(Gem::Common::makeMember("diameter_", self.diameter_));
     }
     ///////////////////////////////////////////////////////////////////////
 public:

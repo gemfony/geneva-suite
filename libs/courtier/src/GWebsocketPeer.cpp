@@ -75,7 +75,7 @@ stream_base::timeout limitsFor(std::chrono::milliseconds ping_interval) {
     const stream_base::duration idle_limit = 2 * ping_interval;
     return stream_base::timeout{
         .handshake_timeout =
-            keep_alive ? idle_limit : stream_base::duration{GWEBSOCKETHANDSHAKETIMEOUT},
+            keep_alive ? idle_limit : stream_base::duration{WEBSOCKET_HANDSHAKE_TIMEOUT},
         .idle_timeout = keep_alive ? idle_limit : stream_base::none(),
         .keep_alive_pings = keep_alive
     };
@@ -92,7 +92,7 @@ close_code codeFor(GPeerClose how) {
     case GPeerClose::ERROR:
         return close_code::internal_error;
     case GPeerClose::RUN_ENDED:
-        return static_cast<close_code>(GCONSUMERCLOSECODERUNENDED);
+        return static_cast<close_code>(CONSUMER_CLOSE_CODE_RUN_ENDED);
     }
     return close_code::normal;
 }
@@ -102,7 +102,7 @@ close_code codeFor(GPeerClose how) {
  * regular one, says NORMAL, a code of a failure (Beast's own closes among them) ERROR
  */
 GPeerClose closeFor(std::uint16_t code) {
-    if(code == GCONSUMERCLOSECODERUNENDED) {
+    if(code == CONSUMER_CLOSE_CODE_RUN_ENDED) {
         return GPeerClose::RUN_ENDED;
     }
     if(code == close_code::normal || code == close_code::none) {
@@ -154,10 +154,10 @@ GWebsocketPeer::GWebsocketPeer(
  */
 void GWebsocketPeer::configure_() {
     ws_.auto_fragment(true);
-    ws_.write_buffer_bytes(GWEBSOCKETWRITEBUFFERBYTES);
-    ws_.set_option(limitsFor(options_.pingInterval));
-    ws_.read_message_max(GWEBSOCKETMAXMESSAGEBYTES);
-    ws_.binary(options_.mode == Gem::Common::serializationMode::GEM_BINARY);
+    ws_.write_buffer_bytes(16384);
+    ws_.set_option(limitsFor(options_.ping_interval));
+    ws_.read_message_max(0);
+    ws_.binary(options_.mode == Gem::Common::SerializationMode::BINARY);
 
     ws_.control_callback([this](
                              boost::beast::websocket::frame_type kind,
@@ -167,7 +167,7 @@ void GWebsocketPeer::configure_() {
         if(kind == boost::beast::websocket::frame_type::close) {
             close_received_ = true;
         }
-        if(options_.verboseControlFrames) {
+        if(options_.verbose_control_frames) {
             GEM_LOGGER << options_.name << " has received a " << Gem::Common::enumName(kind)
                        << " frame" << '\n'
                        << GEM_LOGGING;
@@ -244,8 +244,8 @@ void GWebsocketPeer::handshakeDone_(const error_code &ec) {
     this->read_();
     // Posted from here, before any message: onOpen precedes every onMessage on the strand (rule 1)
     boost::asio::dispatch(handler_strand_, [self = this->shared_from_this()] {
-        if(self->handlers_.onOpen) {
-            self->handlers_.onOpen();
+        if(self->handlers_.on_open) {
+            self->handlers_.on_open();
         }
     });
 }
@@ -263,7 +263,7 @@ void GWebsocketPeer::read_() {
 /**
  * Called when a read has completed: hands the message to the role's strand and reads on at once, so
  * that the keep-alive goes on while the role works on the message. Reading pauses only while the
- * role has GWEBSOCKETMAXUNHANDLEDMESSAGES messages still to handle, and ends once the close frame
+ * role has WEBSOCKET_MAX_UNHANDLED_MESSAGES messages still to handle, and ends once the close frame
  * has been sent (Beast reads the other end's close itself). An error ends the connection; this is
  * also where an expired idle limit and the other end's close arrive. A message that arrives after
  * close() was called is handed on as well (GPeerI.hpp, rule 6): the other end sent it before it
@@ -280,7 +280,7 @@ void GWebsocketPeer::readDone_(const error_code &ec) {
     last_inbound_ = std::chrono::steady_clock::now();
     std::string message = boost::beast::buffers_to_string(incoming_.data());
     incoming_.consume(incoming_.size());
-    if(unhandled_.fetch_add(1) + 1 >= GWEBSOCKETMAXUNHANDLEDMESSAGES) {
+    if(unhandled_.fetch_add(1) + 1 >= WEBSOCKET_MAX_UNHANDLED_MESSAGES) {
         read_paused_ = true;
     }
     boost::asio::post(
@@ -304,10 +304,10 @@ void GWebsocketPeer::readDone_(const error_code &ec) {
  * @param message The message, as it arrived
  */
 void GWebsocketPeer::deliver_(std::string &message) {
-    if(handlers_.onMessage) {
-        handlers_.onMessage(std::move(message));
+    if(handlers_.on_message) {
+        handlers_.on_message(std::move(message));
     }
-    if(unhandled_.fetch_sub(1) == GWEBSOCKETMAXUNHANDLEDMESSAGES) {
+    if(unhandled_.fetch_sub(1) == WEBSOCKET_MAX_UNHANDLED_MESSAGES) {
         boost::asio::post(io_executor_, [self = this->shared_from_this()] {
             self->resumeReading_();
         });
@@ -448,7 +448,7 @@ void GWebsocketPeer::beginClose_(GPeerClose how) {
         return;
     }
 
-    close_timer_.expires_after(limitsFor(options_.pingInterval).handshake_timeout);
+    close_timer_.expires_after(limitsFor(options_.ping_interval).handshake_timeout);
     close_timer_.async_wait([self = this->shared_from_this()](const error_code &ec) {
         if(not ec && not self->close_sent_) {
             // Open: what was queued could not be written in time (FAILED). Not open: the handshake
@@ -525,7 +525,7 @@ void GWebsocketPeer::setKeepAlive(std::chrono::milliseconds interval) {
         if(self->finished_) {
             return;
         }
-        self->options_.pingInterval = interval;
+        self->options_.ping_interval = interval;
         self->ws_.set_option(limitsFor(interval));
     });
 }
@@ -570,7 +570,8 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
         const auto silent_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - last_inbound_
         );
-        GEM_LOGGER << options_.name << ": the idle limit of " << (2 * options_.pingInterval).count()
+        GEM_LOGGER << options_.name << ": the idle limit of "
+                   << (2 * options_.ping_interval).count()
                    << " ms has expired; the last complete message or control frame of the other end"
                    << " arrived " << silent_ms.count() << " ms ago" << '\n'
                    << GEM_LOGGING;
@@ -651,8 +652,8 @@ void GWebsocketPeer::finish_(const error_code &cause, bool report_inline) {
 void GWebsocketPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
     GPeerHandlers handlers = std::move(handlers_);
     handlers_ = GPeerHandlers{};
-    if(handlers.onClosed) {
-        handlers.onClosed(end, how, detail);
+    if(handlers.on_closed) {
+        handlers.on_closed(end, how, detail);
     }
     owner_work_ = {};
 }

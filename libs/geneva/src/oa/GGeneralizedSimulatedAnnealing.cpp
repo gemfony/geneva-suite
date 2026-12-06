@@ -152,8 +152,8 @@ void GGeneralizedSimulatedAnnealing::init() {
     n_fp_parms_ = population().at(0)->countFpParameters(ActivityMode::ADAPTED);
 
     if(n_fp_parms_ == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The individual exposes no floating point parameters; Generalized Simulated" << '\n'
             << "Annealing requires a continuous (double / float) genome." << '\n'
         );
@@ -363,8 +363,8 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
  */
 void GGeneralizedSimulatedAnnealing::applyAcceptance() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
-        const double e_cur = minOnly_transformed_fitness((*population().at(currentPos(c))));
-        const double e_new = minOnly_transformed_fitness((*population().at(proposalPos(c))));
+        const double e_cur = minOnlyTransformedFitness((*population().at(currentPos(c))));
+        const double e_new = minOnlyTransformedFitness((*population().at(proposalPos(c))));
 
         // Downhill or equal is tested before the difference is formed: for two equal
         // infinities it would be NaN
@@ -395,7 +395,7 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         }
 
         // Track per-chain improvement for reannealing.
-        const double e_after = minOnly_transformed_fitness((*population().at(currentPos(c))));
+        const double e_after = minOnlyTransformedFitness((*population().at(currentPos(c))));
         if(e_after < chain_best_energy_[c]) {
             chain_best_energy_[c] = e_after;
             chain_stall_[c] = 0;

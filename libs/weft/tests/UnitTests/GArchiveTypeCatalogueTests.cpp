@@ -158,27 +158,27 @@ struct PublicMember {
     std::string b;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("a", a);
-        ar &make_nvp("b", b);
+        ar &makeNvp("a", a);
+        ar &makeNvp("b", b);
     }
     bool operator==(const PublicMember &) const = default;
     auto operator<=>(const PublicMember &) const = default;
 };
 
 /// A class whose serialize is private and reached through Weft::access
-class PrivateMember {
+class GPrivateMember {
 public:
-    PrivateMember() = default;
-    explicit PrivateMember(double v)
+    GPrivateMember() = default;
+    explicit GPrivateMember(double v)
       : v_(v) {
     }
-    bool operator==(const PrivateMember &) const = default;
+    bool operator==(const GPrivateMember &) const = default;
 
 private:
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("v", v_);
+        ar &makeNvp("v", v_);
     }
     double v_ = 0.0;
 };
@@ -191,18 +191,18 @@ struct FreeFunction {
 
 template <typename archive_type>
 void gem_archive_serialize(archive_type &ar, FreeFunction &f) {
-    ar &make_nvp("values", f.values);
+    ar &makeNvp("values", f.values);
 }
 
 /**
- * A base class, written inline (base_object) by one derived class and nested (named_base) by
+ * A base class, written inline (baseObject) by one derived class and nested (namedBase) by
  * another
  */
 struct Base {
     std::int32_t base_value = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("value", base_value);
+        ar &makeNvp("value", base_value);
     }
     bool operator==(const Base &) const = default;
 };
@@ -211,23 +211,23 @@ struct InlineBase : Base {
     std::string extra;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &base_object<Base>(*this);
-        ar &make_nvp("extra", extra);
+        ar &baseObject<Base>(*this);
+        ar &makeNvp("extra", extra);
     }
     bool operator==(const InlineBase &) const = default;
 };
 
 struct NestedBase : Base {
-    std::int32_t value = 0; ///< The same key as the base's: named_base keeps the two apart
+    std::int32_t value = 0; ///< The same key as the base's: namedBase keeps the two apart
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &named_base<Base>("Base", *this);
-        ar &make_nvp("value", value);
+        ar &namedBase<Base>("Base", *this);
+        ar &makeNvp("value", value);
     }
     bool operator==(const NestedBase &) const = default;
 };
 
-/// A class holding caller-sized raw ranges (make_array, make_binary), the count written by itself
+/// A class holding caller-sized raw ranges (makeArray, makeBinary), the count written by itself
 struct RawRanges {
     std::vector<double> numbers;
     std::vector<unsigned char> bytes;
@@ -235,14 +235,14 @@ struct RawRanges {
     void serialize(archive_type &ar, unsigned /*version*/) {
         std::uint64_t n_numbers = numbers.size();
         std::uint64_t n_bytes = bytes.size();
-        ar &make_nvp("n_numbers", n_numbers);
-        ar &make_nvp("n_bytes", n_bytes);
+        ar &makeNvp("n_numbers", n_numbers);
+        ar &makeNvp("n_bytes", n_bytes);
         numbers.resize(n_numbers);
         bytes.resize(n_bytes);
         ar.member("numbers");
-        ar &make_array(numbers.data(), numbers.size());
+        ar &makeArray(numbers.data(), numbers.size());
         ar.member("bytes");
-        ar &make_binary(bytes.data(), bytes.size());
+        ar &makeBinary(bytes.data(), bytes.size());
     }
     bool operator==(const RawRanges &) const = default;
 };
@@ -262,7 +262,7 @@ struct Circle : Shape {
     }
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("radius", radius);
+        ar &makeNvp("radius", radius);
     }
 };
 
@@ -274,7 +274,7 @@ struct Polygon : Shape {
     }
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &make_nvp("corners", corners);
+        ar &makeNvp("corners", corners);
     }
 };
 
@@ -372,9 +372,9 @@ TEMPLATE_TEST_CASE(
     const std::atomic<double> d{0.1};
     const std::atomic<bool> b{true};
     oa.begin_object();
-    oa &make_nvp("i", i);
-    oa &make_nvp("d", d);
-    oa &make_nvp("b", b);
+    oa &makeNvp("i", i);
+    oa &makeNvp("d", d);
+    oa &makeNvp("b", b);
     oa.end_object();
     const std::string saved = oa.str();
 
@@ -383,9 +383,9 @@ TEMPLATE_TEST_CASE(
     std::atomic<double> d_back{0.0};
     std::atomic<bool> b_back{false};
     ia.enter_object();
-    ia &make_nvp("i", i_back);
-    ia &make_nvp("d", d_back);
-    ia &make_nvp("b", b_back);
+    ia &makeNvp("i", i_back);
+    ia &makeNvp("d", d_back);
+    ia &makeNvp("b", b_back);
     ia.leave_object();
     CHECK(i_back.load() == i.load());
     CHECK(d_back.load() == d.load());
@@ -480,7 +480,7 @@ TEMPLATE_TEST_CASE(
     JsonFormat
 ) {
     checkSame<TestType>(PublicMember{-5, "public"});
-    checkSame<TestType>(PrivateMember{2.5});
+    checkSame<TestType>(GPrivateMember{2.5});
     checkSame<TestType>(FreeFunction{{1, -2, 3}});
     InlineBase inline_base;
     inline_base.base_value = 7;
@@ -490,7 +490,7 @@ TEMPLATE_TEST_CASE(
     nested.base_value = 8;
     nested.value = 9;
     checkSame<TestType>(nested);
-    checkSame<TestType>(std::vector<PrivateMember>{PrivateMember{1.0}, PrivateMember{2.0}});
+    checkSame<TestType>(std::vector<GPrivateMember>{GPrivateMember{1.0}, GPrivateMember{2.0}});
 }
 
 TEMPLATE_TEST_CASE(

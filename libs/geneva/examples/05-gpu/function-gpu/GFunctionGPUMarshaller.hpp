@@ -85,7 +85,7 @@ public:
             const auto *first =
                 dynamic_cast<const Individuals::GFunctionIndividual *>(items.front().get());
             if(first != nullptr) {
-                func_id_ = static_cast<int>(first->getDemoFunction());
+                func_id_ = static_cast<int>(first->demoFunction());
             }
         }
         Gem::Geneva::GBaseGPUMarshallerT<double>::flatten(items, params_out);

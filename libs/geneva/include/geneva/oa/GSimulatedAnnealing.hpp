@@ -53,8 +53,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @brief The settings of simulated annealing: those of GParChild and the cooling schedule.
  */
 struct GSimulatedAnnealingSettings : GParChildSettings {
-    double t0 = SA_T0;       ///< The start temperature (> 0)
-    double alpha = SA_ALPHA; ///< The strength of the temperature degradation, in ]0, 1[
+    double t0 = 1000.;   ///< The start temperature (> 0)
+    double alpha = 0.95; ///< The strength of the temperature degradation, in ]0, 1[
 
     /**
      * @brief The description of the settings: GParChild's and this struct's
@@ -149,8 +149,8 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("t_", self.t_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("t_", self.t_)
         );
     }
 
@@ -192,7 +192,7 @@ public:
     /**
      * @brief Retrieves the current temperature. This function is used for simulated annealing.
      */
-    double getT() const;
+    double temperature() const;
 
 protected:
     /***************************************************************************/
@@ -250,7 +250,7 @@ private:
     // Data
 
     /// The current temperature (run state: a new run starts with the setting t0)
-    double t_ = SA_T0;
+    double t_ = 1000.;
 
     /** @brief Checks the settings (settings_type::check()) */
     void checkSettings_() const override {

@@ -112,15 +112,13 @@ void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
  * @brief Retrieves the parent id's value. Note that this function will throw if
  * no parent id has been set.
  *
- * @return The parent's id; throws a gem_exception if the parent id is unset
+ * @return The parent's id; throws a GException if the parent id is unset
  */
-std::size_t GBaseParChildPersonalityTraits::getParentId() const {
+std::size_t GBaseParChildPersonalityTraits::parentId() const {
     if(parent_id_) {
         return *parent_id_;
     }
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer() << "parent_id_ is unset" << '\n'
-    );
+    throw Gem::Common::GException(Gem::Common::GErrorStreamer() << "parent_id_ is unset" << '\n');
 }
 
 /* ----------------------------------------------------------------------------------

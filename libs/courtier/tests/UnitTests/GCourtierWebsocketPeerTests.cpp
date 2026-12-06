@@ -122,21 +122,21 @@ void startRecording(
 ) {
     peer->start(
         GPeerHandlers{
-            .onOpen =
+            .on_open =
                 [&seen, on_open = std::move(on_open)] mutable {
                     ++seen.n_open;
                     if(on_open) {
                         on_open();
                     }
                 },
-            .onMessage =
+            .on_message =
                 [&seen, on_message = std::move(on_message)](std::string &&message) mutable {
                     seen.messages.push_back(std::move(message));
                     if(on_message) {
                         on_message(seen.messages.back());
                     }
                 },
-            .onClosed =
+            .on_closed =
                 [&seen](GPeerEnd end, GPeerClose how, std::string_view) {
                     ++seen.n_closed;
                     seen.end = end;
@@ -315,7 +315,7 @@ TEST_CASE(
     std::weak_ptr<GWebsocketPeer> client_weak;
     auto client = clientEnd(
         std::move(connecting),
-        GWebsocketPeer::GOptions{.name = "client end", .pingInterval = 100ms}
+        GWebsocketPeer::GOptions{.name = "client end", .ping_interval = 100ms}
     );
     client_weak = client;
     startRecording(client, client_seen, [&] {
@@ -338,7 +338,7 @@ TEST_CASE(
 /******************************************************************************/
 // The same close without the keep-alive (a ping interval of 0): Beast then has no idle limit, and
 // the close's own timer is all that ends the wait for the queue, at the handshake limit
-// GWEBSOCKETHANDSHAKETIMEOUT (30 s) -- neither at once nor never -- and the end is FAILED: what was
+// WEBSOCKET_HANDSHAKE_TIMEOUT (30 s) -- neither at once nor never -- and the end is FAILED: what was
 // queued could not be written (GPeerI.hpp, rule 6). This case takes that long.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one linear scenario; the count comes from the assertion macros
 TEST_CASE(
@@ -346,7 +346,7 @@ TEST_CASE(
     "limit",
     "[courtier][websocket][peer]"
 ) {
-    using Gem::Courtier::GWEBSOCKETHANDSHAKETIMEOUT;
+    using Gem::Courtier::WEBSOCKET_HANDSHAKE_TIMEOUT;
     constexpr std::size_t N_LARGE = 8; // 24 MiB: far more than the buffers of a loopback socket
     boost::asio::io_context ctx;
     auto [accepted, connecting] = connectedPair(ctx);
@@ -358,7 +358,7 @@ TEST_CASE(
     std::weak_ptr<GWebsocketPeer> client_weak;
     auto client = clientEnd(
         std::move(connecting),
-        GWebsocketPeer::GOptions{.name = "client end", .pingInterval = 0ms}
+        GWebsocketPeer::GOptions{.name = "client end", .ping_interval = 0ms}
     );
     client_weak = client;
     std::chrono::steady_clock::time_point closed_at;
@@ -373,13 +373,13 @@ TEST_CASE(
     });
     client.reset();
 
-    REQUIRE(runsDry(ctx, GWEBSOCKETHANDSHAKETIMEOUT + std::chrono::seconds(10)));
+    REQUIRE(runsDry(ctx, WEBSOCKET_HANDSHAKE_TIMEOUT + std::chrono::seconds(10)));
     const auto took = std::chrono::steady_clock::now() - closed_at;
 
     CHECK(client_seen.n_closed == 1);
     CHECK(client_seen.end == GPeerEnd::FAILED);
-    CHECK(took >= GWEBSOCKETHANDSHAKETIMEOUT - 1s);
-    CHECK(took < GWEBSOCKETHANDSHAKETIMEOUT + 5s);
+    CHECK(took >= WEBSOCKET_HANDSHAKE_TIMEOUT - 1s);
+    CHECK(took < WEBSOCKET_HANDSHAKE_TIMEOUT + 5s);
     CHECK(client_weak.expired());
 }
 
@@ -769,9 +769,9 @@ TEST_CASE(
         const auto client_closed = std::make_shared<std::atomic<int>>(0);
         const auto counting = [](const std::shared_ptr<std::atomic<int>> &n) {
             return GPeerHandlers{
-                .onOpen = {},
-                .onMessage = {},
-                .onClosed = [n](GPeerEnd, GPeerClose, std::string_view) { n->fetch_add(1); }
+                .on_open = {},
+                .on_message = {},
+                .on_closed = [n](GPeerEnd, GPeerClose, std::string_view) { n->fetch_add(1); }
             };
         };
         auto server = serverEnd(std::move(accepted));
@@ -816,9 +816,9 @@ TEST_CASE(
         const auto peer = serverEnd(std::move(accepted));
         peer->start(
             GPeerHandlers{
-                .onOpen = [held = std::move(token)] {},
-                .onMessage = {},
-                .onClosed =
+                .on_open = [held = std::move(token)] {},
+                .on_message = {},
+                .on_closed =
                     [&n_closed_calls](GPeerEnd end, GPeerClose, std::string_view) {
                         CHECK(end == GPeerEnd::CLOSED_HERE);
                         ++n_closed_calls;
@@ -858,7 +858,7 @@ TEST_CASE(
     tcp::socket accepted = acceptor.accept();
     GSeen server_seen;
     GSeen client_seen;
-    const GWebsocketPeer::GOptions options{.name = "test peer", .pingInterval = 1s};
+    const GWebsocketPeer::GOptions options{.name = "test peer", .ping_interval = 1s};
 
     std::weak_ptr<GWebsocketPeer> server_weak;
     std::weak_ptr<GWebsocketPeer> client_weak;
@@ -874,8 +874,8 @@ TEST_CASE(
     client_weak = client;
     server->start(
         GPeerHandlers{
-            .onOpen = [&server_seen] { ++server_seen.n_open; },
-            .onMessage =
+            .on_open = [&server_seen] { ++server_seen.n_open; },
+            .on_message =
                 [&server_seen, &server_weak](std::string &&message) {
                     server_seen.messages.push_back(std::move(message));
                     std::this_thread::sleep_for(3s); // longer than the idle limit of 2 s
@@ -883,7 +883,7 @@ TEST_CASE(
                         peer->send(makeMessage("answer"));
                     }
                 },
-            .onClosed =
+            .on_closed =
                 [&server_seen](GPeerEnd end, GPeerClose how, std::string_view) {
                     ++server_seen.n_closed;
                     server_seen.end = end;
@@ -893,21 +893,21 @@ TEST_CASE(
     );
     client->start(
         GPeerHandlers{
-            .onOpen =
+            .on_open =
                 [&client_seen, &client_weak] {
                     ++client_seen.n_open;
                     if(const auto peer = client_weak.lock()) {
                         peer->send(makeMessage("question"));
                     }
                 },
-            .onMessage =
+            .on_message =
                 [&client_seen, &client_weak](std::string &&message) {
                     client_seen.messages.push_back(std::move(message));
                     if(const auto peer = client_weak.lock()) {
                         peer->close(GPeerClose::NORMAL);
                     }
                 },
-            .onClosed =
+            .on_closed =
                 [&client_seen](GPeerEnd end, GPeerClose how, std::string_view) {
                     ++client_seen.n_closed;
                     client_seen.end = end;
@@ -961,10 +961,10 @@ TEST_CASE(
 
     auto server = std::make_shared<GWebsocketPeer>(
         std::move(accepted),
-        GWebsocketPeer::GOptions{.name = "server end", .pingInterval = PING},
+        GWebsocketPeer::GOptions{.name = "server end", .ping_interval = PING},
         role_ctx.get_executor()
     );
-    auto client = clientEnd(std::move(connecting), {.name = "client end", .pingInterval = PING});
+    auto client = clientEnd(std::move(connecting), {.name = "client end", .ping_interval = PING});
     const std::weak_ptr<GWebsocketPeer> client_weak = client;
     startRecording(server, server_seen, {}, [&server_seen, &open_came_first](const std::string &) {
         open_came_first = server_seen.n_open == 1;
@@ -1046,7 +1046,7 @@ TEST_CASE(
     GSeen server_seen;
     auto server = serverEnd(
         acceptor.accept(),
-        GWebsocketPeer::GOptions{.name = "test peer", .pingInterval = 1s}
+        GWebsocketPeer::GOptions{.name = "test peer", .ping_interval = 1s}
     );
     startRecording(server, server_seen);
     server.reset();
@@ -1126,7 +1126,7 @@ TEST_CASE(
 
     auto server = serverEnd(
         std::move(accepted),
-        GWebsocketPeer::GOptions{.name = "server end", .pingInterval = 100ms}
+        GWebsocketPeer::GOptions{.name = "server end", .ping_interval = 100ms}
     );
     startRecording(server, server_seen);
     if(close_first) {
@@ -1162,7 +1162,7 @@ TEST_CASE(
         test_over->wait();
     });
 
-    auto client = clientEnd(std::move(connecting), {.name = "client end", .pingInterval = 2s});
+    auto client = clientEnd(std::move(connecting), {.name = "client end", .ping_interval = 2s});
     const std::weak_ptr<GWebsocketPeer> client_weak = client;
     GSeen seen;
     std::chrono::steady_clock::time_point opened_at;

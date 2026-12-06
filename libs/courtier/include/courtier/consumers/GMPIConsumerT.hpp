@@ -43,7 +43,7 @@
 // Geneva headers
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/consumers/GMPIConsumerConfig.hpp"
 #include "courtier/consumers/GPeerConsumerT.hpp"
 #include "courtier/mpi/GMPICalls.hpp"               // the MPI calls of courtier's communicator
@@ -82,7 +82,7 @@ namespace Gem::Courtier {
  * finish as soon as their closes have been handed to the poll, and nothing waits for an answer
  * (the stop grace, a second, bounds that); see GPeerConsumerT. A send that is still under way when
  * the work ends (a large item for a rank that has left without receiving it, say) is waited for up
- * to the drain grace more (GMPIPEERDRAINGRACE, 2 s) and then given up, so stopServer() may take
+ * to the drain grace more (MPI_PEER_DRAIN_GRACE, 2 s) and then given up, so stopServer() may take
  * that much longer than the stop grace. A client that leaves by its own limits during the run is
  * let go; what it held is handed out again.
  *
@@ -126,7 +126,7 @@ public:
      * @param config Reads nHandlerThreads (the session threads; 0: one per hardware thread),
      *        pingInterval (the keep-alive interval in seconds; 0: off) and serializationMode. The
      *        client members are ignored.
-     * @throws gem_exception if @p environment is null or the role of this process is not
+     * @throws GException if @p environment is null or the role of this process is not
      *         SUBMITTER
      */
     explicit GMPIConsumerT(
@@ -139,11 +139,11 @@ public:
                 std::make_shared<Consumers::GMPICalls>(requireSubmitter_(environment)),
                 Consumers::GMPIPeerOptions{
                     .name = CONSUMER_NAME,
-                    .poll = {.keepAlive = config.pingInterval.value}
+                    .poll = {.keep_alive = config.ping_interval.value}
                 }
             ),
-            config.nHandlerThreads,
-            config.serializationMode
+            config.n_handler_threads,
+            config.serialization_mode
         ) {
         // Built completely: the destructor runs and tells the clients
         environment->noteConsumer();
@@ -172,13 +172,13 @@ private:
     static std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment>
     requireSubmitter_(std::shared_ptr<Gem::Courtier::Consumers::GMPIEnvironment> environment) {
         if(not environment) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
             );
         }
-        if(environment->role() != Gem::Courtier::processRole::SUBMITTER) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        if(environment->role() != Gem::Courtier::ProcessRole::SUBMITTER) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The MPI consumer is built on the submitter only; this process has the role "
                 << Gem::Common::enumName(environment->role())
                 << ". A client builds a GMPIConsumerWorkerNodeT instead." << '\n'

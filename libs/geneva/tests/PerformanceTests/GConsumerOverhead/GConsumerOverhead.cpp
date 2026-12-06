@@ -65,24 +65,12 @@ using namespace Gem::Courtier;
 /************************************************************************************************/
 
 // Default settings
-const std::uint16_t DEFAULTNPRODUCERTHREADS = 10;
-const std::uint16_t DEFAULTNEVALUATIONTHREADS = 4;
-const std::size_t DEFAULTNPARENTS =
-    5; // Allow to explore the parameter space from many starting points
-const std::uint32_t DEFAULTMAXITERATIONS = 2000;
-const long DEFAULTMAXMINUTES = 10;
-const std::uint32_t DEFAULTREPORTITERATION = 1;
-const duplicationScheme DEFAULTRSCHEME = duplicationScheme::VALUEDUPLICATIONSCHEME;
+const std::uint16_t DEFAULT_N_PRODUCER_THREADS = 10;
+const OA::DuplicationScheme DEFAULT_R_SCHEME = OA::DuplicationScheme::BY_FITNESS;
 // The parallelization mode selected on the command line: 0 = serial, 1 = multi-threaded
 constexpr std::uint16_t PM_SERIAL = 0;
 constexpr std::uint16_t PM_MULTITHREADED = 1;
-const std::uint16_t DEFAULTPARALLELIZATIONMODE = PM_MULTITHREADED;
-const sortingMode DEFAULTSORTINGSCHEME = sortingMode::MUPLUSNU_SINGLEEVAL;
-const std::size_t DEFAULTPARDIM = 100;
-const double DEFAULTMINVAR = -10.;
-const double DEFAULTMAXVAR = 10.;
-const std::uint16_t DEFAULTEVALFUNCTION = 0;
-const double DEFAULTGDAADPROB = 1.0;
+const OA::SortingMode DEFAULT_SORTING_SCHEME = OA::SortingMode::MU_PLUS_NU_SINGLE;
 
 /************************************************************************************************/
 /**
@@ -100,8 +88,8 @@ bool parseCommandLine(
     std::uint32_t &max_iterations,
     long &max_minutes,
     std::uint32_t &report_iteration,
-    duplicationScheme &r_scheme,
-    sortingMode &smode,
+    OA::DuplicationScheme &r_scheme,
+    OA::SortingMode &smode,
     double &ad_prob,
     std::uint32_t &adaption_threshold,
     double &sigma,
@@ -111,7 +99,7 @@ bool parseCommandLine(
     std::size_t &par_dim,
     double &min_var,
     double &max_var,
-    Individuals::solverFunction &df
+    Individuals::SolverFunction &df
 ) {
     std::uint16_t eval_function = 0;
 
@@ -121,140 +109,140 @@ bool parseCommandLine(
     gpb.registerCLParameter<std::uint16_t>(
         "parallelization_mode,p",
         parallelization_mode,
-        DEFAULTPARALLELIZATIONMODE,
+        PM_MULTITHREADED,
         "Whether to run this optimization in serial mode (0) or multi-threaded (1)"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_random_number_threads",
         n_producer_threads,
-        DEFAULTNPRODUCERTHREADS,
+        DEFAULT_N_PRODUCER_THREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_evaluation_threads",
         n_evaluation_threads,
-        DEFAULTNEVALUATIONTHREADS,
+        4,
         "The amount of threads processing individuals simultaneously"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "population_size",
         population_size,
-        DEFAULTPOPULATIONSIZE,
+        100,
         "The size of the super-population"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "n_parents",
         n_parents,
-        DEFAULTNPARENTS,
+        5,
         "The number of parents in the population"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "max_iterations",
         max_iterations,
-        DEFAULTMAXITERATIONS,
+        2000,
         "Maximum number of iterations in the population"
     );
 
     gpb.registerCLParameter<long>(
         "max_minutes",
         max_minutes,
-        DEFAULTMAXMINUTES,
+        10,
         "The maximum number of minutes the optimization of the population should run"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "report_interval",
         report_iteration,
-        DEFAULTREPORTITERATION,
+        1,
         "The number of iterations after which information should be emitted in the super-population"
     );
 
-    gpb.registerCLParameter<duplicationScheme>(
+    gpb.registerCLParameter<OA::DuplicationScheme>(
         "r_scheme",
         r_scheme,
-        DEFAULTRSCHEME,
+        DEFAULT_R_SCHEME,
         "The recombination scheme for the super-population"
     );
 
-    gpb.registerCLParameter<sortingMode>(
+    gpb.registerCLParameter<OA::SortingMode>(
         "sorting_scheme,o",
         smode,
-        DEFAULTSORTINGSCHEME,
+        DEFAULT_SORTING_SCHEME,
         "The sorting mode of the super-population"
     );
 
     gpb.registerCLParameter<double>(
         "adaption_probability",
         ad_prob,
-        DEFAULTGDAADPROB,
+        1.0,
         "Specifies the likelihood for adaptions to be actually carried out"
     );
 
     gpb.registerCLParameter<std::uint32_t>(
         "adaption_threshold",
         adaption_threshold,
-        DEFAULTADAPTIONTHRESHOLD,
+        DEFAULT_ADAPTION_THRESHOLD,
         "Number of calls to adapt() after which adaption parameters should be modified"
     );
 
     gpb.registerCLParameter<double>(
         "sigma",
         sigma,
-        DEFAULTSIGMA,
+        0.025,
         "The width of the gaussian used for the adaption of double values"
     );
 
     gpb.registerCLParameter<Gem::Common::GNumberOrAuto>(
         "sigma_sigma",
         sigma_sigma,
-        Gem::Common::automatic,
+        Gem::Common::AUTOMATIC,
         "The adaption rate of sigma: a number, or \"auto\" (chosen by the algorithm)"
     );
 
     gpb.registerCLParameter<double>(
         "min_sigma",
         min_sigma,
-        DEFAULTMINSIGMA,
+        0.001,
         "The minimum allowed value for sigma"
     );
 
     gpb.registerCLParameter<double>(
         "max_sigma",
         max_sigma,
-        DEFAULTMAXSIGMA,
+        1,
         "The maximum allowed value for sigma"
     );
 
     gpb.registerCLParameter<std::size_t>(
         "par_dim",
         par_dim,
-        DEFAULTPARDIM,
+        100,
         "The amount of variables in the parabola"
     );
 
     gpb.registerCLParameter<double>(
         "min_var",
         min_var,
-        DEFAULTMINVAR,
+        -10.,
         "The lower boundary for all variables"
     );
 
     gpb.registerCLParameter<double>(
         "max_var",
         max_var,
-        DEFAULTMAXVAR,
+        10.,
         "The upper boundary for all variables"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "eval_function",
         eval_function,
-        DEFAULTEVALFUNCTION,
+        0,
         "The id of the evaluation function"
     );
 
@@ -281,11 +269,11 @@ bool parseCommandLine(
     }
 
     // Assign the demo function
-    if(eval_function > static_cast<std::uint16_t>(Individuals::MAXDEMOFUNCTION)) {
+    if(eval_function > static_cast<std::uint16_t>(Individuals::SolverFunction::ZAKHAROV)) {
         std::cout << "Error: Invalid evaluation function: " << eval_function << '\n';
         return false;
     }
-    df = static_cast<Individuals::solverFunction>(eval_function);
+    df = static_cast<Individuals::SolverFunction>(eval_function);
 
     return true;
 }
@@ -314,12 +302,12 @@ int main(int argc, char **argv) {
     std::uint32_t max_iterations = 0;
     long max_minutes = 0;
     std::uint32_t report_iteration = 0;
-    duplicationScheme r_scheme = DEFAULTRSCHEME;
+    OA::DuplicationScheme r_scheme = DEFAULT_R_SCHEME;
     std::size_t par_dim = 0;
     double min_var = NAN;
     double max_var = NAN;
-    sortingMode smode = DEFAULTSORTINGSCHEME;
-    Individuals::solverFunction df = Individuals::solverFunction::PARABOLA;
+    OA::SortingMode smode = DEFAULT_SORTING_SCHEME;
+    Individuals::SolverFunction df = Individuals::SolverFunction::PARABOLA;
     std::uint32_t adaption_threshold = 0;
     double sigma = NAN;
     Gem::Common::GNumberOrAuto sigma_sigma;
@@ -356,7 +344,7 @@ int main(int argc, char **argv) {
     }
 
     // Random numbers are our most valuable good. Set the number of threads
-    Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads);
+    Gem::Hap::randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     //***************************************************************************
     // Create a factory for GFunctionIndividual objects and perform
@@ -393,12 +381,12 @@ int main(int argc, char **argv) {
         switch(parallelization_mode) {
         case PM_SERIAL: // Serial (single-threaded) execution
             std::cout << "Using serial execution." << '\n';
-            config.nThreads = 1;
+            config.n_threads = 1;
             break;
 
         case PM_MULTITHREADED: // Multi-threaded local execution
             std::cout << "Using plain multi-threaded execution." << '\n';
-            config.nThreads = static_cast<unsigned int>(n_evaluation_threads);
+            config.n_threads = static_cast<unsigned int>(n_evaluation_threads);
             break;
 
         default: // parseCommandLine() accepts no other mode

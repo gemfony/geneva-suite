@@ -80,10 +80,10 @@ void GNelderMeadSettings::check() const {
 /**
  * @brief Number of population slots used per simplex (vertices + trial slots).
  *
- * @return The block size, i.e. (n_fp_parms_first_ + 1) vertices plus NM_NTRIALS trial slots
+ * @return The block size, i.e. (n_fp_parms_first_ + 1) vertices plus NM_N_TRIALS trial slots
  */
 std::size_t GNelderMead::simplexBlockSize() const {
-    return n_fp_parms_first_ + 1 + NM_NTRIALS;
+    return n_fp_parms_first_ + 1 + NM_N_TRIALS;
 }
 
 /******************************************************************************/
@@ -103,7 +103,7 @@ std::size_t GNelderMead::vertexPos(std::size_t s, std::size_t v) const {
  * @brief Population index of trial slot t in simplex s.
  *
  * @param s The simplex index
- * @param t The trial-slot index within the simplex (e.g. NM_REFLECT, NM_EXPAND, NM_CONTRACT, NM_OCONTRACT)
+ * @param t The trial-slot index within the simplex (e.g. NM_REFLECT, NM_EXPAND, NM_CONTRACT, NM_OUTSIDE_CONTRACT)
  * @return The flat population position of the requested trial slot
  */
 std::size_t GNelderMead::trialPos(std::size_t s, std::size_t t) const {
@@ -144,8 +144,8 @@ Fitness GNelderMead::cycleLogic_() {
     // actOnStalls_, which must not dirty individuals) because the moved vertices are evaluated
     // in this iteration's submission.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
-       getStallCounter() >= settings_.restart_threshold &&
-       (getStallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
+       stallCounter() >= settings_.restart_threshold &&
+       (stallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
         trials_pending_.clear();
     }
 
@@ -195,7 +195,7 @@ void GNelderMead::proposeTrials() {
             evaluated = not ind->is_due_for_processing();
             if(evaluated) {
                 vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
-                vfit[v] = minOnly_transformed_fitness((*ind));
+                vfit[v] = minOnlyTransformedFitness((*ind));
             }
         }
         if(not evaluated) {
@@ -243,7 +243,7 @@ void GNelderMead::proposeTrials() {
             .at(trialPos(s, NM_CONTRACT))
             ->setInternalFpValues(contract, ActivityMode::ADAPTED);
         population()
-            .at(trialPos(s, NM_OCONTRACT))
+            .at(trialPos(s, NM_OUTSIDE_CONTRACT))
             ->setInternalFpValues(ocontract, ActivityMode::ADAPTED);
     }
 }
@@ -273,7 +273,7 @@ void GNelderMead::applyNelderMeadDecision() {
 
         std::vector<double> vfit(n_vert);
         for(std::size_t v = 0; v < n_vert; v++) {
-            vfit[v] = minOnly_transformed_fitness((*population().at(vertexPos(s, v))));
+            vfit[v] = minOnlyTransformedFitness((*population().at(vertexPos(s, v))));
         }
 
         const auto [b, w, sw] = rankVertices(s, vfit);
@@ -282,12 +282,11 @@ void GNelderMead::applyNelderMeadDecision() {
         const double f_worst = vfit[w];
         const double f_second = vfit[sw];
 
-        const double f_r = minOnly_transformed_fitness((*population().at(trialPos(s, NM_REFLECT))));
-        const double f_e = minOnly_transformed_fitness((*population().at(trialPos(s, NM_EXPAND))));
-        const double f_c =
-            minOnly_transformed_fitness((*population().at(trialPos(s, NM_CONTRACT))));
+        const double f_r = minOnlyTransformedFitness((*population().at(trialPos(s, NM_REFLECT))));
+        const double f_e = minOnlyTransformedFitness((*population().at(trialPos(s, NM_EXPAND))));
+        const double f_c = minOnlyTransformedFitness((*population().at(trialPos(s, NM_CONTRACT))));
         const double f_oc =
-            minOnly_transformed_fitness((*population().at(trialPos(s, NM_OCONTRACT))));
+            minOnlyTransformedFitness((*population().at(trialPos(s, NM_OUTSIDE_CONTRACT))));
 
         const auto accept_trial_into_worst = [&](std::size_t trial_slot) {
             population().at(vertexPos(s, w))->load(population().at(trialPos(s, trial_slot)));
@@ -312,7 +311,7 @@ void GNelderMead::applyNelderMeadDecision() {
             // centroid and the reflected point). Accept it if it is no worse than
             // the reflection, otherwise shrink.
             if(f_oc <= f_r) {
-                accept_trial_into_worst(NM_OCONTRACT);
+                accept_trial_into_worst(NM_OUTSIDE_CONTRACT);
             }
             else {
                 shrinkTowardsBest(s, b);
@@ -378,11 +377,11 @@ GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
     const std::span<const std::uint32_t> born =
         std::span(vertex_births_).subspan(s * vfit.size(), vfit.size());
     const auto ranks_worse = [&](std::size_t a, std::size_t b) {
-        using Gem::Common::sortOrder;
-        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], sortOrder::LOWERISBETTER)) {
+        using Gem::Common::SortOrder;
+        if(Gem::Common::isStrictlyBetter(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER)) {
             return false;
         }
-        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], sortOrder::LOWERISBETTER) ||
+        return Gem::Common::isStrictlyWorse(vfit[a], vfit[b], SortOrder::LOWER_IS_BETTER) ||
                born[a] > born[b] || (born[a] == born[b] && a > b);
     };
 
@@ -412,7 +411,7 @@ GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
  * @param v The index of the vertex within the simplex
  */
 void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
-    vertex_births_.at((s * (n_fp_parms_first_ + 1)) + v) = this->getIteration();
+    vertex_births_.at((s * (n_fp_parms_first_ + 1)) + v) = this->iteration();
 }
 
 /******************************************************************************/
@@ -466,7 +465,7 @@ void GNelderMead::init() {
 /**
  * @brief Builds the run state of a new run: the population layout and the initial simplices.
  *
- * The layout is settings_.n_simplices blocks of (n_fp_parms_first_ + 1) vertices plus NM_NTRIALS speculative trial
+ * The layout is settings_.n_simplices blocks of (n_fp_parms_first_ + 1) vertices plus NM_N_TRIALS speculative trial
  * slots each. Each simplex gets a seed individual; simplices beyond the supplied individuals are seeded
  * with randomized clones of the first, and the remaining slots of every block are filled with clones,
  * around which buildInitialSimplices() then constructs the initial simplex. No trials are pending yet.
@@ -528,7 +527,7 @@ void GNelderMead::buildInitialSimplices() {
 
         // The trial slots start as copies of the seed; they are overwritten by
         // proposeTrials() before they are first used for a decision.
-        for(std::size_t t = 0; t < NM_NTRIALS; t++) {
+        for(std::size_t t = 0; t < NM_N_TRIALS; t++) {
             population().at(trialPos(s, t))->setInternalFpValues(p0, ActivityMode::ADAPTED);
         }
     }
@@ -567,7 +566,7 @@ bool GNelderMead::restartSimplices() {
         for(std::size_t v = 0; v < n_vert; v++) {
             auto &ind = population().at(vertexPos(s, v));
             vparm[v] = ind->internalFpValues(ActivityMode::ADAPTED);
-            vfit[v] = minOnly_transformed_fitness((*ind));
+            vfit[v] = minOnlyTransformedFitness((*ind));
         }
         const std::size_t b = rankVertices(s, vfit).best;
 
@@ -639,7 +638,7 @@ std::shared_ptr<GPersonalityTraits> GNelderMead::getPersonalityTraits_() const {
  *
  * The number of floating-point parameters is read from the first individual; any integer or boolean
  * parameters are left untouched (Nelder-Mead operates only on the continuous parameter space) and merely
- * logged. The population holds settings_.n_simplices blocks of (n_fp_parms_first_ + 1) vertices plus NM_NTRIALS
+ * logged. The population holds settings_.n_simplices blocks of (n_fp_parms_first_ + 1) vertices plus NM_N_TRIALS
  * trial slots each; initRunState_() lays it out for a new run, a resumed run keeps the population of its
  * checkpoint.
  */
@@ -648,7 +647,7 @@ void GNelderMead::adjustPopulation_() {
     // (the shared precondition of the floating-point-only algorithms).
     n_fp_parms_first_ = this->requireFloatingPointGenome_("GNelderMead");
     GOptimizationAlgorithmBase::setConfiguredPopulationSize(
-        settings_.n_simplices * (n_fp_parms_first_ + 1 + NM_NTRIALS)
+        settings_.n_simplices * (n_fp_parms_first_ + 1 + NM_N_TRIALS)
     );
 }
 

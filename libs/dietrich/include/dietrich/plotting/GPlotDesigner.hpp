@@ -65,9 +65,9 @@ class GPlotDesigner
     // The pluggable backend emitters read the designer's plotters, canvas
     // dimensions / divisions and label to compose their backend document.
     friend class GRootEmitter;
-    friend class GnuplotEmitter;
-    friend class MatplotlibEmitter;
-    friend class OctaveEmitter;
+    friend class GGnuplotEmitter;
+    friend class GMatplotlibEmitter;
+    friend class GOctaveEmitter;
     friend class GDataEmitter;
 
     /**
@@ -79,15 +79,15 @@ class GPlotDesigner
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_container_member("plotters_cnt_", self.plotters_cnt_),
-            Gem::Common::make_member("c_x_div_", self.c_x_div_),
-            Gem::Common::make_member("c_y_div_", self.c_y_div_),
-            Gem::Common::make_member("c_x_dim_", self.c_x_dim_),
-            Gem::Common::make_member("c_y_dim_", self.c_y_dim_),
-            Gem::Common::make_member("canvas_label_", self.canvas_label_),
-            Gem::Common::make_member("add_print_command_", self.add_print_command_),
-            Gem::Common::make_member("show_canvas_label_", self.show_canvas_label_),
-            Gem::Common::make_member("n_indention_spaces_", self.n_indention_spaces_)
+            Gem::Common::makeCloneableContainerMember("plotters_cnt_", self.plotters_cnt_),
+            Gem::Common::makeMember("c_x_div_", self.c_x_div_),
+            Gem::Common::makeMember("c_y_div_", self.c_y_div_),
+            Gem::Common::makeMember("c_x_dim_", self.c_x_dim_),
+            Gem::Common::makeMember("c_y_dim_", self.c_y_dim_),
+            Gem::Common::makeMember("canvas_label_", self.canvas_label_),
+            Gem::Common::makeMember("add_print_command_", self.add_print_command_),
+            Gem::Common::makeMember("show_canvas_label_", self.show_canvas_label_),
+            Gem::Common::makeMember("n_indention_spaces_", self.n_indention_spaces_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -141,7 +141,7 @@ public:
      * Installs the standard emitter for the requested backend (ROOT, GNUPLOT,
      * MATPLOTLIB, OCTAVE, or DATA). plot() then delegates to the selected emitter.
      */
-    void setPlotBackend(plotBackend backend);
+    void setPlotBackend(PlotBackend backend);
 
     /**
      * @brief Installs a custom plot emitter
@@ -149,7 +149,7 @@ public:
      * Overrides the backend selected via setPlotBackend() with a caller-supplied
      * emitter. plot() delegates to it.
      */
-    void setEmitter(std::shared_ptr<IPlotEmitter> emitter);
+    void setEmitter(std::shared_ptr<GPlotEmitterI> emitter);
 
     /**
      * @brief Selects the DATA backend in the requested export format
@@ -158,7 +158,7 @@ public:
      * GDataEmitter that exports the raw series data (CSV text or a numpy .npz archive)
      * rather than a rendered plot. plot() then delegates to it.
      */
-    void setDataFormat(dataFormat format);
+    void setDataFormat(DataFormat format);
 
     /**
      * @brief Allows to add a new plotter object
@@ -176,7 +176,7 @@ public:
     /**
      * @brief Allows to retrieve the canvas dimensions
      */
-    std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const;
+    std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const;
 
     /**
      * @brief Allows to set the canvas label
@@ -185,7 +185,7 @@ public:
     /**
      * @brief Allows to retrieve the canvas label
      */
-    std::string getCanvasLabel() const;
+    std::string canvasLabel() const;
 
     /**
      * @brief Allows to add a "Print" command to the end of the script so that picture files are created
@@ -194,7 +194,7 @@ public:
     /**
      * @brief Allows to retrieve the current value of the add_print_command_ variable
      */
-    bool getAddPrintCommand() const;
+    bool addPrintCommand() const;
 
     /**
      * @brief Whether the canvas label is shown as the title of the whole figure. It is by
@@ -204,7 +204,7 @@ public:
     /**
      * @brief Whether the canvas label is shown
      */
-    bool getShowCanvasLabel() const;
+    bool showCanvasLabel() const;
 
     /** @brief Resets the plotters */
     void resetPlotters();
@@ -217,7 +217,7 @@ public:
     /**
      * @brief Allows to retrieve the number spaces used for indention
      */
-    std::size_t getNIndentionSpaces() const;
+    std::size_t nIndentionSpaces() const;
 
     /**
      * @brief Returns the current number of indention spaces as a string
@@ -253,8 +253,8 @@ private:
         plotters_cnt_; ///< A list of plots to be added to the diagram
 
     std::size_t c_x_div_ = 1, c_y_div_ = 1; ///< The number of divisions in x- and y-direction
-    std::uint32_t c_x_dim_ = DEFCXDIM,
-                  c_y_dim_ = DEFCYDIM; ///< Holds the number of pixels of the canvas
+    std::uint32_t c_x_dim_ = 1024,
+                  c_y_dim_ = 768; ///< Holds the number of pixels of the canvas
 
     std::string canvas_label_ =
         std::string("empty"); ///< A label to be assigned to the entire canvas
@@ -264,7 +264,7 @@ private:
 
     bool show_canvas_label_ = true; ///< Whether the canvas label is shown as the figure's title
 
-    std::size_t n_indention_spaces_ = DEFNINDENTIONSPACES;
+    std::size_t n_indention_spaces_ = 3;
 
     // --- Backend selection (transient; not part of the serialized / compared state) ---
 
@@ -272,7 +272,7 @@ private:
      * @brief transient: the emitter plot() delegates to, a choice of the running program (lazily
      * defaulted to a GRootEmitter by the const plot(), hence mutable)
      */
-    mutable std::shared_ptr<IPlotEmitter> emitter_;
+    mutable std::shared_ptr<GPlotEmitterI> emitter_;
     /**
      * @brief transient: the plot name threaded from plot() to the emitter for the print command,
      * valid during one plot()

@@ -78,10 +78,10 @@ enum class Mode {
 
 constexpr auto gem_enum_names(Mode) {
     return std::to_array<std::pair<Mode, std::string_view>>(
-        {{Mode::RAW, "raw"},
-         {Mode::UNIFORM, "uniform_real"},
-         {Mode::NORMAL, "normal"},
-         {Mode::BI_NORMAL, "bi_normal"}}
+        {{Mode::RAW, "RAW"},
+         {Mode::UNIFORM, "UNIFORM"},
+         {Mode::NORMAL, "NORMAL"},
+         {Mode::BI_NORMAL, "BI_NORMAL"}}
     );
 }
 
@@ -98,7 +98,7 @@ double sustained(unsigned n_proxies, std::uint64_t total, Mode mode, double &wal
             GRandom gr;
             std::uniform_real_distribution<double> ud(0., 1.);
             std::normal_distribution<double> nd;
-            Gem::Hap::bi_normal_distribution<double> bd;
+            Gem::Hap::GBiNormalDistributionT<double> bd;
             volatile std::uint64_t isink = 0;
             volatile double dsink = 0.;
             for(std::uint64_t k = 0; k < per; ++k) {
@@ -218,7 +218,7 @@ int main(int argc, char *const *argv) {
     // Before the first draw: a source that has started on the CPU stays there
     Gem::Hap::setUseGpuRandomNumbers(gpu);
     if(producers > 0) {
-        Gem::Hap::randomFactory()->setNProducerThreads(static_cast<std::uint16_t>(producers));
+        Gem::Hap::randomFactory()->setNRandomNumberThreads(static_cast<std::uint16_t>(producers));
     }
 
     const std::uint64_t default_total = quick ? 50'000'000ULL : 500'000'000ULL;

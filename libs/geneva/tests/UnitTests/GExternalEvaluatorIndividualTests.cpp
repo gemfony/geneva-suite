@@ -76,7 +76,7 @@ public:
     /** @brief Creates the directory and makes it the working directory */
     explicit GScratchDirectory(std::string const &name)
       : previous_(Fs::current_path())
-      , path_(Fs::temp_directory_path() / (name + "-" + Gem::Common::generate_uuid_v4())) {
+      , path_(Fs::temp_directory_path() / (name + "-" + Gem::Common::generateUuidV4())) {
         Fs::create_directories(path_);
         Fs::current_path(path_);
     }
@@ -205,7 +205,7 @@ std::string processingError(Individuals::GExternalEvaluatorIndividual &ind) {
     try {
         ind.process();
     }
-    catch(Gem::Courtier::g_processing_exception const &e) {
+    catch(Gem::Courtier::GProcessingException const &e) {
         return e.what();
     }
     return {};
@@ -262,7 +262,7 @@ TEST_CASE(
 
     Individuals::GExternalEvaluatorIndividualFactory factory(config);
     auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
-    CHECK(ind->getNExpectedResults() == 2);
+    CHECK(ind->nExpectedResults() == 2);
 
     REQUIRE_NOTHROW(ind->process());
     REQUIRE(ind->numberOfResults() == 2);

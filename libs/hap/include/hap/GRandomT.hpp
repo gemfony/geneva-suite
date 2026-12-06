@@ -66,7 +66,7 @@ namespace Gem::Hap {
  * produced in different ways. We only define the interface here. The actual
  * implementation can be found in the (partial) specializations of this class.
  */
-template <Gem::Hap::randomSource S = Gem::Hap::randomSource::QUEUE>
+template <Gem::Hap::RandomSource S = Gem::Hap::RandomSource::QUEUE>
 class GRandomT : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
@@ -92,7 +92,7 @@ public:
  * @brief QUEUE proxy: hands out raw words from container packages produced by the global factory.
  *
  * The default source. The proxy holds one @c random_container (a package of @f$B=@f$
- * @c DEFAULTARRAYSIZE 64-bit words) borrowed from the process-global Gem::Hap::GRandomFactory.
+ * @c DEFAULT_ARRAY_SIZE 64-bit words) borrowed from the process-global Gem::Hap::GRandomFactory.
  * It serves the package one word at a time; when the package is exhausted it returns the empty
  * shell to the factory for recycling and acquires a fresh, full one. GRandomBase layers the
  * distributions on top of this raw stream. Copy/move are dedicated to keeping each instance's
@@ -128,7 +128,7 @@ public:
  * the factory's lock-based bounded buffers (no benign race here -- contrast STAGED / QUARANTINE).
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::QUEUE> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::QUEUE> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -163,8 +163,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUEUE> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::QUEUE>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUEUE> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::QUEUE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -177,7 +177,7 @@ public:
 	 * @param cp The object whose random number container is moved from (left in a pristine state)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
-    GRandomT(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false)
+    GRandomT(GRandomT<Gem::Hap::RandomSource::QUEUE> &&cp) noexcept(false)
       : p_(std::move(cp.p_))
       , grf_(randomFactory()) // Make sure we have a local pointer to the factory
     {
@@ -195,9 +195,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUEUE> &
+    GRandomT<Gem::Hap::RandomSource::QUEUE> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUEUE> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUEUE> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -211,9 +211,9 @@ public:
 	 * @param cp The object whose random number container is moved from (re-initialized afterwards)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUEUE> &
+    GRandomT<Gem::Hap::RandomSource::QUEUE> &
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, re-supplying the source with a fresh container can fail
-    operator=(GRandomT<Gem::Hap::randomSource::QUEUE> &&cp) noexcept(false) {
+    operator=(GRandomT<Gem::Hap::RandomSource::QUEUE> &&cp) noexcept(false) {
         p_ = std::move(cp.p_);
         // We keep our own pointer to the random factory
 
@@ -232,7 +232,7 @@ public:
 	 *
 	 * @return The std::thread::id of the calling thread
 	 */
-    static std::thread::id getThreadId() {
+    static std::thread::id threadId() {
         return std::this_thread::get_id();
     }
 
@@ -271,7 +271,7 @@ private:
         Gem::Common::checkThat(nullptr != grf_, "No connection to GRandomFactory object.");
 
         // Try until a valid container has been received. getNewRandomContainer() waits at most
-        // DEFAULTFACTORYGETWAIT for a container (after the start of the producers, which the first call
+        // DEFAULT_FACTORY_GET_WAIT for a container (after the start of the producers, which the first call
         // waits for) and signals "nothing available yet" with an empty pointer.
         // An empty return is normally TRANSIENT (the producers simply have not refilled the buffer
         // yet), so we retry. (When no producer is left at all, getNewRandomContainer() throws.) Once the factory has been FINALIZED, however, its buffers are closed for
@@ -283,8 +283,8 @@ private:
         // under a still-drawing consumer.)
         while(not(p_ = grf_->getNewRandomContainer())) {
             if(grf_->finalized()) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The random-number factory has been finalized (permanently shut down);"
                     << '\n'
                     << "no further random-number containers will be produced." << '\n'
@@ -295,7 +295,7 @@ private:
 
     /***************************************************************************/
     /** @brief Holds the container of uniform random numbers */
-    std::unique_ptr<random_container> p_;
+    std::unique_ptr<GRandomContainer> p_;
     /** @brief A local shared pointer to the global GRandomFactory */
     std::shared_ptr<Gem::Hap::GRandomFactory> grf_;
 };
@@ -311,13 +311,13 @@ private:
  * source.
  */
 #ifdef HAP_DEFAULT_SOURCE_LOCAL
-using GRandom = GRandomT<Gem::Hap::randomSource::LOCAL>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::LOCAL>;
 #elifdef HAP_DEFAULT_SOURCE_STAGED
-using GRandom = GRandomT<Gem::Hap::randomSource::STAGED>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::STAGED>;
 #elifdef HAP_DEFAULT_SOURCE_QUARANTINE
-using GRandom = GRandomT<Gem::Hap::randomSource::QUARANTINE>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::QUARANTINE>;
 #else
-using GRandom = GRandomT<Gem::Hap::randomSource::QUEUE>;
+using GRandom = GRandomT<Gem::Hap::RandomSource::QUEUE>;
 #endif
 
 /******************************************************************************/
@@ -348,7 +348,7 @@ using GRandom = GRandomT<Gem::Hap::randomSource::QUEUE>;
  * independent stream.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::LOCAL> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::LOCAL> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -366,8 +366,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::LOCAL>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::LOCAL>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -379,8 +379,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose seeding can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::LOCAL>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::LOCAL>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -398,9 +398,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::LOCAL> &
+    GRandomT<Gem::Hap::RandomSource::LOCAL> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -413,8 +413,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::LOCAL> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::LOCAL> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::LOCAL> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::LOCAL> &&cp) noexcept {
         return *this;
     }
 
@@ -443,7 +443,7 @@ private:
  * The proxy keeps two private chunk-sized halves (@f$W=@f$ @c STAGED_CHUNK_WORDS words each). It
  * serves words from the @e active half; when that half drains it switches to the @e standby half
  * (an O(1) index flip) and refills the just-drained half by claiming a fresh chunk from the
- * shared, bulk-filled Gem::Hap::Detail::GRotatingPool via @c Detail::stagedClaim(), which @b copies
+ * shared, bulk-filled Gem::Hap::Detail::GRotatingPoolT via @c Detail::stagedClaim(), which @b copies
  * the chunk out (word-by-word, aligned 64-bit). Because the proxy serves only from its own private
  * copy, it pins no shared memory and is fully race-free once a chunk is copied -- so it is safe to
  * leave dormant indefinitely. Copy/move follow the LOCAL model (each instance claims its own
@@ -451,7 +451,7 @@ private:
  *
  * @par Data structure
  * @verbatim
-   shared GRotatingPool ==stagedClaim()/copy==> private double buffer (this proxy)
+   shared GRotatingPoolT ==stagedClaim()/copy==> private double buffer (this proxy)
                                                 +-----------+-----------+
                                                 |  half 0   |  half 1   |  W words each
                                                 +-----------+-----------+
@@ -474,14 +474,14 @@ private:
  *
  * @par Concurrency
  * The cross-thread hazard is entirely inside the shared pool, not here: see
- * Gem::Hap::Detail::GRotatingPool for the lock-free ring, the background producer, and the full
+ * Gem::Hap::Detail::GRotatingPoolT for the lock-free ring, the background producer, and the full
  * benign-race analysis. STAGED takes a private snapshot, so unlike QUARANTINE it does not depend on
  * the benign race while serving -- after the copy there is no shared access at all. Proxies that claim
  * faster than the pool's producer fills receive chunks a second time, so a number can be handed out
  * twice; that is accepted for optimization, and the default source QUEUE does not do it.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::STAGED> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::STAGED> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -498,8 +498,8 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> const &cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::STAGED>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> const &cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::STAGED>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -509,8 +509,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose chunk claims can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::STAGED>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::STAGED>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -526,9 +526,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::STAGED> &
+    GRandomT<Gem::Hap::RandomSource::STAGED> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> const &cp) noexcept(false) {
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> const &cp) noexcept(false) {
         return *this;
     }
 
@@ -539,8 +539,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::STAGED> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::STAGED> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::STAGED> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::STAGED> &&cp) noexcept {
         return *this;
     }
 
@@ -581,14 +581,14 @@ private:
  * @brief QUARANTINE proxy: reads chunk spans in place from the shared rotating pool (no copy).
  *
  * The proxy claims a chunk-sized span (@f$W=@f$ @c QUARANTINE_CHUNK_WORDS words) from the shared
- * Gem::Hap::Detail::GRotatingPool via @c Detail::quarantineClaimSpan() and serves words @e directly
+ * Gem::Hap::Detail::GRotatingPoolT via @c Detail::quarantineClaimSpan() and serves words @e directly
  * out of that pool span -- no private copy. Skipping the copy makes it the lowest-overhead bulk
  * source (its distinction from STAGED), at the cost of depending on the pool's benign race on every
  * read. When the span is exhausted it claims the next one. Copy/move follow the LOCAL model.
  *
  * @par Data structure
  * @verbatim
-   shared GRotatingPool                          this proxy
+   shared GRotatingPoolT                          this proxy
    +----+----+----+----+                         span_ ----> points INTO a pool span
    |pool|pool|pool|pool|  <----- reads in place   pos_  ----> read index 0..W
    +----+----+----+----+                         (no private buffer; no snapshot)
@@ -608,15 +608,15 @@ private:
  * @par Concurrency -- relies on the benign race
  * Unlike STAGED, QUARANTINE does @e not snapshot: it reads pool memory directly, so each read may
  * race the background producer refilling a quarantined pool. That race is harmless under exactly
- * the conditions analysed in Gem::Hap::Detail::GRotatingPool: aligned 64-bit reads are atomic on
+ * the conditions analysed in Gem::Hap::Detail::GRotatingPoolT: aligned 64-bit reads are atomic on
  * x86-64 / AArch64 (old-or-new, never torn), and there are no locks so it is deadlock-free. A number
  * can be handed out twice: a proxy that holds its span while the producer refills that pool reads
  * numbers a later claim hands out again, and proxies that claim faster than the producer fills
  * receive chunks a second time. That is accepted for optimization; the default source QUEUE does not
- * do it. See GRotatingPool for the full derivation.
+ * do it. See GRotatingPoolT for the full derivation.
  */
 template <>
-class GRandomT<Gem::Hap::randomSource::QUARANTINE> : public Gem::Hap::GRandomBase {
+class GRandomT<Gem::Hap::RandomSource::QUARANTINE> : public Gem::Hap::GRandomBase {
 public:
     /***************************************************************************/
     /**
@@ -632,10 +632,10 @@ public:
 	 *
 	 * @param cp The object to be "copied" (unused; present only for interface compatibility)
 	 */
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> const &cp) noexcept(
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> const &cp) noexcept(
         false
     )
-      : GRandomT<Gem::Hap::randomSource::QUARANTINE>() { /* nothing */
+      : GRandomT<Gem::Hap::RandomSource::QUARANTINE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -645,8 +645,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 */
     // NOLINTNEXTLINE(bugprone-unsafe-to-allow-exceptions): may throw on purpose, it builds a fresh proxy whose span claim can fail
-    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept(false)
-      : GRandomT<Gem::Hap::randomSource::QUARANTINE>() { /* nothing */
+    GRandomT([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> &&cp) noexcept(false)
+      : GRandomT<Gem::Hap::RandomSource::QUARANTINE>() { /* nothing */
     }
 
     /***************************************************************************/
@@ -662,9 +662,9 @@ public:
 	 * @param cp The object to be "assigned" (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUARANTINE> &
+    GRandomT<Gem::Hap::RandomSource::QUARANTINE> &
     // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- intentionally trivial: each instance owns independent state
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> const &cp) noexcept(
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> const &cp) noexcept(
         false
     ) {
         return *this;
@@ -677,8 +677,8 @@ public:
 	 * @param cp The object to be "moved" from (unused; present only for interface compatibility)
 	 * @return A reference to this object
 	 */
-    GRandomT<Gem::Hap::randomSource::QUARANTINE> &
-    operator=([[maybe_unused]] GRandomT<Gem::Hap::randomSource::QUARANTINE> &&cp) noexcept {
+    GRandomT<Gem::Hap::RandomSource::QUARANTINE> &
+    operator=([[maybe_unused]] GRandomT<Gem::Hap::RandomSource::QUARANTINE> &&cp) noexcept {
         return *this;
     }
 

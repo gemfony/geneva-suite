@@ -84,7 +84,7 @@ void GEvolutionaryAlgorithmPostOptimizer::setOAConfigFile(const std::string &oa_
  *
  * @return The path to the JSON configuration file for the inner evolutionary algorithm
  */
-std::string GEvolutionaryAlgorithmPostOptimizer::getOAConfigFile() const {
+std::string GEvolutionaryAlgorithmPostOptimizer::oaConfigFile() const {
     return oa_config_file_;
 }
 
@@ -101,8 +101,8 @@ std::string GEvolutionaryAlgorithmPostOptimizer::getOAConfigFile() const {
 bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // Make sure p is processed
     if(not p.is_processed()) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Provided base_type has dirty flag set." << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Provided base_type has dirty flag set." << '\n'
         );
     }
 

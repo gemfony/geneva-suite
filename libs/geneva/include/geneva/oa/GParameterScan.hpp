@@ -78,9 +78,9 @@ enum class ScanMode : std::uint8_t {
 /** @brief The names of the scan modes, as a configuration file holds them */
 constexpr auto gem_enum_names(ScanMode) {
     return std::to_array<std::pair<ScanMode, std::string_view>>(
-        {{ScanMode::RANDOM, "random"},
-         {ScanMode::GRID, "grid"},
-         {ScanMode::AROUND_START, "around_start"}}
+        {{ScanMode::RANDOM, "RANDOM"},
+         {ScanMode::GRID, "GRID"},
+         {ScanMode::AROUND_START, "AROUND_START"}}
     );
 }
 
@@ -165,7 +165,7 @@ public:
      * @brief Retrieves the position of the scanned variable
      * @return The position of the variable in the value channel of its type
      */
-    [[nodiscard]] virtual std::size_t getVarIndex() const = 0;
+    [[nodiscard]] virtual std::size_t varIndex() const = 0;
     /**
      * @brief Advances to the next grid position, rewinding to the start at the end
      * @return true if a warp (rewind to the first position) has taken place, false otherwise
@@ -175,12 +175,12 @@ public:
      * @brief Retrieves the number of positions before the traversal wraps
      * @return The number of positions of this parameter
      */
-    [[nodiscard]] virtual std::size_t getNPositions() const = 0;
+    [[nodiscard]] virtual std::size_t nPositions() const = 0;
     /**
      * @brief Retrieves the current position in the traversal
      * @return The current step index
      */
-    [[nodiscard]] virtual std::size_t getCurrentItemPos() const = 0;
+    [[nodiscard]] virtual std::size_t currentItemPos() const = 0;
     /**
      * @brief Checks whether the current position is past the last grid item
      * @return true if the position is at (or beyond) the terminal position, false otherwise
@@ -197,7 +197,7 @@ public:
      * @brief Retrieves a textual identifier for the scanned type
      * @return A string descriptor of the parameter type
      */
-    [[nodiscard]] virtual std::string getTypeDescriptor() const = 0;
+    [[nodiscard]] virtual std::string typeDescriptor() const = 0;
 };
 
 /******************************************************************************/
@@ -216,7 +216,7 @@ class GBaseScanParT
         GBaseScanParT<T>,
         Gem::Common::GCommonInterfaceT<GBaseScanParT<T>>> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     /**
@@ -224,24 +224,24 @@ class GBaseScanParT
      * name_()/load_()/compare_() (and the disambiguating serialize() below) all derive from one list.
      * The pre-computed grid held by the GValueContainerT base is tied in here as data_cnt_ (the container's
      * only state -- GContainerT serialises just data_cnt_), so the container stays a behaviour-only base
-     * and needs no base_object handling. GScanParInterface is a stateless pure-virtual interface.
+     * and needs no baseObject handling. GScanParInterface is a stateless pure-virtual interface.
      */
     // The member list is written ONCE, in the static template helper below. self_type is deduced as
     // GBaseScanParT or const GBaseScanParT, so each member binds with the matching const-ness and
-    // make_member() deduces accordingly; the two localMembers() overloads are trivial forwarders.
+    // makeMember() deduces accordingly; the two localMembers() overloads are trivial forwarders.
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("data_cnt_", self.data_cnt_),
-            Gem::Common::make_member("index_", self.index_),
-            Gem::Common::make_member("step_", self.step_),
-            Gem::Common::make_member("n_steps_", self.n_steps_),
-            Gem::Common::make_member("lower_", self.lower_),
-            Gem::Common::make_member("upper_", self.upper_),
-            Gem::Common::make_member("mode_", self.mode_),
-            Gem::Common::make_member("centre_", self.centre_),
-            Gem::Common::make_member("spread_", self.spread_),
-            Gem::Common::make_member("type_description_", self.type_description_)
+            Gem::Common::makeMember("data_cnt_", self.data_cnt_),
+            Gem::Common::makeMember("index_", self.index_),
+            Gem::Common::makeMember("step_", self.step_),
+            Gem::Common::makeMember("n_steps_", self.n_steps_),
+            Gem::Common::makeMember("lower_", self.lower_),
+            Gem::Common::makeMember("upper_", self.upper_),
+            Gem::Common::makeMember("mode_", self.mode_),
+            Gem::Common::makeMember("centre_", self.centre_),
+            Gem::Common::makeMember("spread_", self.spread_),
+            Gem::Common::makeMember("type_description_", self.type_description_)
         );
     }
 
@@ -256,7 +256,7 @@ class GBaseScanParT
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -281,7 +281,7 @@ public:
      *        units, or the probability with which a boolean one is flipped
      */
     GBaseScanParT(
-        const Genome::parPropSpec<T> &pps,
+        const Genome::GParPropSpecT<T> &pps,
         ScanMode mode,
         std::string t, // type_description_
         T centre,
@@ -290,9 +290,9 @@ public:
       : Gem::Common::GValueContainerT<T>()
       , index_(pps.index)
       , step_(0)
-      , n_steps_(pps.nSteps)
-      , lower_(pps.lowerBoundary)
-      , upper_(pps.upperBoundary)
+      , n_steps_(pps.n_steps)
+      , lower_(pps.lower_boundary)
+      , upper_(pps.upper_boundary)
       , mode_(mode)
       , centre_(centre)
       , spread_(spread)
@@ -308,7 +308,7 @@ public:
      * @brief Retrieve the position of the scanned variable
      * @return The position of the variable in the value channel of its type
      */
-    std::size_t getVarIndex() const override {
+    std::size_t varIndex() const override {
         return index_;
     }
 
@@ -317,12 +317,12 @@ public:
      * count), so it can be rebuilt for the other scan mode.
      * @return The parameter property specification of this object
      */
-    Genome::parPropSpec<T> getSpec() const {
-        Genome::parPropSpec<T> spec;
+    Genome::GParPropSpecT<T> getSpec() const {
+        Genome::GParPropSpecT<T> spec;
         spec.index = index_;
-        spec.lowerBoundary = lower_;
-        spec.upperBoundary = upper_;
-        spec.nSteps = n_steps_;
+        spec.lower_boundary = lower_;
+        spec.upper_boundary = upper_;
+        spec.n_steps = n_steps_;
         return spec;
     }
 
@@ -331,17 +331,23 @@ public:
      * @brief Retrieves the current item position in the grid
      * @return The current step index
      */
-    [[nodiscard]] std::size_t getCurrentItemPos() const override {
+    [[nodiscard]] std::size_t currentItemPos() const override {
         return step_;
     }
 
     /***************************************************************************/
     /**
-     * @brief Retrieves the number of positions before the traversal wraps (see nPositions())
-     * @return The number of positions of this parameter
+     * @brief The number of positions a traversal steps through.
+     *
+     * A scan that draws its items draws n_steps_ of them. A grid scan visits the items of its
+     * pre-computed grid, whose size is the number of values fillWithData() produced -- equal to
+     * n_steps_ for the numeric types, but always two for a boolean, whatever step count its spec
+     * carries.
+     *
+     * @return The number of positions before the traversal wraps
      */
-    [[nodiscard]] std::size_t getNPositions() const override {
-        return nPositions();
+    [[nodiscard]] std::size_t nPositions() const override {
+        return ScanMode::GRID == mode_ ? this->size() : n_steps_;
     }
 
     /***************************************************************************/
@@ -407,7 +413,7 @@ public:
      * @brief Retrieve the type descriptor
      * @return A string identifier for the parameter type
      */
-    std::string getTypeDescriptor() const override {
+    std::string typeDescriptor() const override {
         return type_description_;
     }
 
@@ -415,7 +421,7 @@ protected:
     /***************************************************************************/
     // Gemfony common interface. name_(), clone_(), load_(), compare_() and serialize() give each
     // scan-parameter type its identity so the GParameterScan scan-parameter vectors can be
-    // (de)serialized, deep-copied and compared through the single-source make_cloneable_container_member()
+    // (de)serialized, deep-copied and compared through the single-source makeCloneableContainerMember()
     // route. load_()/compare_()/name_() are generated by the GReflectiveInterfaceBaseT base from the single
     // localMembers_() declaration (which ties in the container's data_cnt_); clone_() is generated by the
     // GReflectiveInterfaceT the GScanParT scaffold derives; serialize() is the disambiguating one-liner above.
@@ -502,21 +508,6 @@ protected:
     }
 
 private:
-    /***************************************************************************/
-    /**
-     * @brief The number of positions a traversal steps through.
-     *
-     * A scan that draws its items draws n_steps_ of them. A grid scan visits the items of its
-     * pre-computed grid, whose size is the number of values fillWithData() produced -- equal to
-     * n_steps_ for the numeric types, but always two for a boolean, whatever step count its spec
-     * carries.
-     *
-     * @return The number of positions before the traversal wraps
-     */
-    [[nodiscard]] std::size_t nPositions() const {
-        return ScanMode::GRID == mode_ ? this->size() : n_steps_;
-    }
-
     /// transient: boolean random numbers with an even distribution, stateless between draws
     mutable std::bernoulli_distribution uniform_bool_;
     /// transient: uniformly distributed float numbers, stateless between draws
@@ -613,7 +604,12 @@ public:
      * @param spread Mode AROUND_START: the standard deviation of a numeric parameter, in its own
      *        units, or the probability with which a boolean one is flipped
      */
-    GScanParT(const Genome::parPropSpec<T> &pps, ScanMode mode, T centre = T(0), double spread = 0.)
+    GScanParT(
+        const Genome::GParPropSpecT<T> &pps,
+        ScanMode mode,
+        T centre = T(0),
+        double spread = 0.
+    )
       : Gem::Common::GReflectiveInterfaceT<derived_type, GBaseScanParT<T>>(
             pps,
             mode,
@@ -733,46 +729,39 @@ public:
  * @tparam T The parameter value type (bool, std::int32_t, float, double)
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct singleParameter {
+struct SingleParameter {
     T value{};          ///< The parameter value to be written into the individual
     std::size_t pos{0}; ///< The parameter's position within its value channel
 };
 
 // Convenience aliases for the value/position descriptor of a single scanned parameter
-using singleBPar = singleParameter<bool>;
-using singleInt32Par = singleParameter<std::int32_t>;
-using singleFPar = singleParameter<float>;
-using singleDPar = singleParameter<double>;
+using singleBPar = SingleParameter<bool>;
+using singleInt32Par = SingleParameter<std::int32_t>;
+using singleFPar = SingleParameter<float>;
+using singleDPar = SingleParameter<double>;
 
 /******************************************************************************/
 /**
  * This struct holds the entire data to be updated inside of an individual
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct parSet {
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleBPar> bParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleInt32Par> iParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleFPar> fParVec;
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::vector<singleDPar> dParVec;
+struct ParSet {
+    std::vector<singleBPar> b_par_vec;
+    std::vector<singleInt32Par> i_par_vec;
+    std::vector<singleFPar> f_par_vec;
+    std::vector<singleDPar> d_par_vec;
 };
 
 /******************************************************************************/
-/** @brief A simple output operator for parSet object, mostly meant for debugging */
-std::ostream &operator<<(std::ostream &os, const parSet &p_s);
+/** @brief A simple output operator for ParSet object, mostly meant for debugging */
+std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
 
-/******************************************************************************/
 /******************************************************************************/
 /**
  * @brief The settings of the parameter scan: the base's, the population size and what is scanned how.
- * A parameter scan needs no stall iterations: its maximum is DEFAULTMAXPARSCANSTALLIT.
+ * A parameter scan needs no stall iterations: its maximum is DEFAULT_MAX_PAR_SCAN_STALL_IT.
  */
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
-    std::size_t population_size = DEFAULTPOPULATIONSIZE; ///< The size of the population
+    std::size_t population_size = DEFAULT_POPULATION_SIZE; ///< The size of the population
     /**
      * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
      * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
@@ -782,14 +771,14 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     /// How the points are chosen: drawn uniformly, on the grid, or scattered around the start
     ScanMode scan_mode = ScanMode::RANDOM;
     /**
-     * Mode around_start: the standard deviation of each numeric parameter, a fraction of its range
+     * Mode AROUND_START: the standard deviation of each numeric parameter, a fraction of its range
      * (or, with scan_sigma_absolute, in its own units); integers at least 0.5 (> 0)
      */
-    double scan_sigma = DEFAULTPARSCANSIGMA;
-    /// Mode around_start: whether scan_sigma is in the parameters' own units (or relative to the ranges)
+    double scan_sigma = 0.05;
+    /// Mode AROUND_START: whether scan_sigma is in the parameters' own units (or relative to the ranges)
     bool scan_sigma_absolute = false;
-    /// Mode around_start: the probability with which each boolean parameter is flipped (in [0, 1])
-    double scan_flip_probability = DEFAULTPARSCANFLIPPROB;
+    /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
+    double scan_flip_probability = 0.1;
     /// How often a failed evaluation is evaluated again before the run ends
     std::size_t max_failed_retries = 0;
 
@@ -824,9 +813,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "scan_mode",
                     &S::scan_mode,
                     "How the points are chosen. Options\n"
-                    "random: each point draws every scanned parameter uniformly in its range\n"
-                    "grid: the points of the full grid, each once\n"
-                    "around_start: each point scatters every scanned parameter around the\n"
+                    "RANDOM: each point draws every scanned parameter uniformly in its range\n"
+                    "GRID: the points of the full grid, each once\n"
+                    "AROUND_START: each point scatters every scanned parameter around the\n"
                     "   start individual: a numeric one normally distributed (scan_sigma),\n"
                     "   reflected at the ends of its range, a boolean one flipped with\n"
                     "   scan_flip_probability"
@@ -834,21 +823,21 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "scan_sigma",
                     &S::scan_sigma,
-                    "around_start: the standard deviation of each numeric parameter, a\n"
+                    "AROUND_START: the standard deviation of each numeric parameter, a\n"
                     "fraction of its range (or, with scan_sigma_absolute, in its own\n"
                     "units); integers at least 0.5"
                 ),
                 setting(
                     "scan_sigma_absolute",
                     &S::scan_sigma_absolute,
-                    "around_start: whether scan_sigma is in the parameters' own units (true)\n"
+                    "AROUND_START: whether scan_sigma is in the parameters' own units (true)\n"
                     "or a fraction of each parameter's range (false). Use true when the bounds\n"
                     "are only nominal (e.g. +/-1e100)"
                 ),
                 setting(
                     "scan_flip_probability",
                     &S::scan_flip_probability,
-                    "around_start: the probability with which each boolean parameter is\n"
+                    "AROUND_START: the probability with which each boolean parameter is\n"
                     "flipped"
                 ),
                 setting(
@@ -883,9 +872,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * @details
  * A single registered individual defines the genome; it is duplicated and its scanned parameters are
  * overwritten with each combination to be tested. The setting scan_mode chooses how the points of
- * a specification are chosen (grid, random, around_start); a simple scan replaces the specification.
+ * a specification are chosen (GRID, RANDOM, AROUND_START); a simple scan replaces the specification.
  *
- * @par Grid scan (scan_mode grid)
+ * @par Grid scan (scan_mode GRID)
  * Each scanned coordinate \f$ j \f$ is given an (inclusive) range \f$ [l_j, u_j] \f$ and a step count
  * \f$ s_j \f$; its grid points are spread evenly over the range,
  * \f[
@@ -909,13 +898,13 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * A specification whose range leaves the bounds, or that names a parameter the individual does not
  * have, is refused when the run starts, in every mode.
  *
- * @par Random scan (scan_mode random, the default)
+ * @par Random scan (scan_mode RANDOM, the default)
  * In random mode each scanned coordinate's value is instead drawn uniformly at random from its range on
  * every visit (floating point: \f$ [l_j, u_j) \f$; integer: the inclusive \f$ [l_j, u_j] \f$; boolean:
  * a fair coin). The per-coordinate step count then bounds how many random draws are taken, scattering
  * sample points throughout the chosen subspace.
  *
- * @par Scan around the start (scan_mode around_start)
+ * @par Scan around the start (scan_mode AROUND_START)
  * The points scatter around the start individual: the first individual the scan is given, which is the
  * best of a population handed over by a preceding algorithm of a chain (individuals are handed over
  * best first). The number of points follows the rule of the random scan. On every visit a scanned
@@ -939,8 +928,8 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
  * values); a parameter without bounds is scanned within its declared initialization range, and an
  * integer one that can take a single value only is left as it is. In the modes that draw their points
- * (random, around_start), DEFAULTPARSCANPOINTS (10000) points are drawn, each of them drawing every
- * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEF_NSTEPS (100)
+ * (RANDOM, AROUND_START), DEFAULT_PAR_SCAN_POINTS (10000) points are drawn, each of them drawing every
+ * parameter anew. On a grid, the full grid is scanned, whatever its size: Genome::GPP_DEFAULT_N_STEPS (100)
  * points per floating-point parameter, every value of an integer one and both of a boolean one. Around
  * the start, a parameter without bounds takes its standard deviation from its initialization range and
  * is not reflected (it has no bounds to be reflected at).
@@ -951,7 +940,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
 class GParameterScan // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GParameterScan> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
 public:
@@ -975,25 +964,25 @@ private:
      * to false by init() at the start of each optimize() anyway, so persisting it is harmless and keeps
      * the handling uniform). The scan-parameter vectors b_cnt_ / int32_cnt_ / d_cnt_ / f_cnt_ (vectors of
      * std::shared_ptr<...ScanPar>) live here as well: their element types carry the Gemfony common
-     * interface (clone_()/load_()/compare_()), so make_cloneable_container_member() deep-clones them on
+     * interface (clone_()/load_()/compare_()), so makeCloneableContainerMember() deep-clones them on
      * load and compares them element-by-element through each scan parameter's compare_() -- no hand-written
      * tail is needed.
      */
     // The member list is written ONCE, in the static template helper below; the two localMembers()
     // overloads are trivial forwarders. self_type is deduced as GParameterScan or const GParameterScan, so
-    // each member binds with the matching const-ness and make_member()/make_cloneable_container_member()
+    // each member binds with the matching const-ness and makeMember()/makeCloneableContainerMember()
     // deduce accordingly.
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("simple_scan_items_", self.simple_scan_items_),
-            Gem::Common::make_member("scans_performed_", self.scans_performed_),
-            Gem::Common::make_member("cycle_logic_halt_", self.cycle_logic_halt_),
-            Gem::Common::make_cloneable_container_member("b_cnt_", self.b_cnt_),
-            Gem::Common::make_cloneable_container_member("int32_cnt_", self.int32_cnt_),
-            Gem::Common::make_cloneable_container_member("d_cnt_", self.d_cnt_),
-            Gem::Common::make_cloneable_container_member("f_cnt_", self.f_cnt_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
+            Gem::Common::makeMember("scans_performed_", self.scans_performed_),
+            Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
+            Gem::Common::makeCloneableContainerMember("b_cnt_", self.b_cnt_),
+            Gem::Common::makeCloneableContainerMember("int32_cnt_", self.int32_cnt_),
+            Gem::Common::makeCloneableContainerMember("d_cnt_", self.d_cnt_),
+            Gem::Common::makeCloneableContainerMember("f_cnt_", self.f_cnt_)
         );
     }
 
@@ -1035,9 +1024,9 @@ public:
      * @brief Retrieves the number of simple scans of the run (or 0, if disabled): an "s(N)" of the
      * setting parameter_options, read at the start of a new run
      */
-    std::size_t getNSimpleScans() const;
+    std::size_t nSimpleScans() const;
     /** @brief Retrieves the number of scans performed so far */
-    std::size_t getNScansPerformed() const;
+    std::size_t nScansPerformed() const;
 
 protected:
     /***************************************************************************/
@@ -1116,13 +1105,12 @@ private:
      */
     template <typename data_type>
     static void
-    addDataPoint(const singleParameter<data_type> &data_point, std::vector<data_type> &data_vec) {
+    addDataPoint(const SingleParameter<data_type> &data_point, std::vector<data_type> &data_vec) {
         // Check that we haven't exceeded the size of the data vector
         if(data_point.pos >= data_vec.size()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "Got position beyond end of data vector: " << data_point.pos << " / "
-                << data_vec.size() << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "Got position beyond end of data vector: "
+                                              << data_point.pos << " / " << data_vec.size() << '\n'
             );
         }
 
@@ -1147,7 +1135,7 @@ private:
     void randomInitPopulation();
 
     /** @brief Retrieves the next available parameter set */
-    std::shared_ptr<parSet> getParameterSet();
+    std::shared_ptr<ParSet> getParameterSet();
 
     /** @brief Switches to the next parameter set */
     bool switchToNextParameterSet();

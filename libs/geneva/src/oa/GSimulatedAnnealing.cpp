@@ -123,7 +123,7 @@ void GSimulatedAnnealing::initRunState_() {
   *
   * @return The current temperature (t_)
   */
-double GSimulatedAnnealing::getT() const {
+double GSimulatedAnnealing::temperature() const {
     return t_;
 }
 
@@ -136,8 +136,8 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // Note that a number of checks (e.g. population size != 0) has already been done
     // in the parent class.
     if(settings_.n_parents == 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Number of parents is set to 0"
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Number of parents is set to 0"
         );
     }
 
@@ -145,8 +145,8 @@ void GSimulatedAnnealing::populationSanityChecks_() const {
     // n_parents best children
     std::size_t const pop_size = this->size();
     if(pop_size < 2 * settings_.n_parents) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Requested size of population is too small :" << pop_size << " "
             << settings_.n_parents << '\n'
             << "Simulated annealing needs at least as many children as parents." << '\n'
@@ -201,7 +201,7 @@ void GSimulatedAnnealing::selectBest_() {
     // At this point we have a sorted list of individuals and can take care of
     // too many members, so the next iteration finds a "standard" population. This
     // function will remove the last items.
-    population().resize(this->getNParents() + this->getDefaultNChildren());
+    population().resize(this->nParents() + this->defaultNChildren());
 
     // Let children know they are children
     this->markChildren();
@@ -244,8 +244,8 @@ void GSimulatedAnnealing::sortSAMode() {
     // Check for each parent whether it should be replaced by the corresponding child
     for(std::size_t np = 0; np < settings_.n_parents; np++) {
         double const p_pass = saProb(
-            minOnly_transformed_fitness((*population().at(np))),
-            minOnly_transformed_fitness((*population().at(settings_.n_parents + np)))
+            minOnlyTransformedFitness((*population().at(np))),
+            minOnlyTransformedFitness((*population().at(settings_.n_parents + np)))
         );
         if(p_pass >= 1.) {
             population().at(np)->load(population().at(settings_.n_parents + np));

@@ -72,7 +72,7 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace {
 
 /******************************************************************************/
-/** @brief Thrown by GSetupProbe when the setup of a run is complete. */
+/** @brief Thrown by GSetupProbeT when the setup of a run is complete. */
 struct SetupDone {};
 
 /**
@@ -82,7 +82,7 @@ struct SetupDone {};
  * @tparam oa_type The algorithm under test
  */
 template <typename oa_type>
-class GSetupProbe final : public oa_type {
+class GSetupProbeT final : public oa_type {
 public:
     std::optional<oa_type> after_setup; ///< The algorithm as its setup left it
 
@@ -102,7 +102,7 @@ private:
  * @return The algorithm as its setup left it
  */
 template <typename oa_type>
-oa_type setupOf(GSetupProbe<oa_type> &probe, std::uint32_t offset) {
+oa_type setupOf(GSetupProbeT<oa_type> &probe, std::uint32_t offset) {
     probe.settings().report_interval = 0;
     REQUIRE_THROWS_AS(probe.optimize(offset), SetupDone);
     REQUIRE(probe.after_setup);
@@ -139,7 +139,7 @@ boost::json::value const *findMember(boost::json::value const &doc, std::string 
  */
 template <typename oa_type>
 std::string member(oa_type const &alg, std::string const &key) {
-    auto const doc = boost::json::parse(alg.toString(Gem::Common::serializationMode::GEM_JSON));
+    auto const doc = boost::json::parse(alg.toString(Gem::Common::SerializationMode::JSON));
     auto const *found = findMember(doc, key);
     REQUIRE(found != nullptr);
     return boost::json::serialize(*found);
@@ -260,10 +260,10 @@ oa_type resumedSetupOf(
     Fs::path const &cp,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure = [](oa_type &) {}
 ) {
-    GSetupProbe<oa_type> probe;
+    GSetupProbeT<oa_type> probe;
     probe.loadCheckpoint(cp);
     configure(probe);
-    return setupOf(probe, probe.getIteration() + 1);
+    return setupOf(probe, probe.iteration() + 1);
 }
 
 /**
@@ -272,8 +272,8 @@ oa_type resumedSetupOf(
  */
 template <typename oa_type>
 void checkRoundTrips(oa_type const &alg) {
-    using Gem::Common::serializationMode;
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
+    using Gem::Common::SerializationMode;
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         oa_type restored;
         REQUIRE_NOTHROW(restored.fromString(alg.toString(mode), mode));
         Gem::Common::Testing::GEqualityPrinter const gep(
@@ -297,7 +297,7 @@ oa_type newSetupOf(
     oa_type const &earlier,
     std::type_identity_t<std::function<void(oa_type &)>> const &configure = [](oa_type &) {}
 ) {
-    GSetupProbe<oa_type> probe;
+    GSetupProbeT<oa_type> probe;
     probe.load(earlier);
     configure(probe);
     return setupOf(probe, 0);
@@ -364,9 +364,9 @@ oa_type oneMoreIteration(
     configure(alg);
     alg.settings().checkpoint_interval = 0;
     alg.settings().report_interval = 0;
-    alg.settings().max_iterations = alg.getIteration() + 2; // one iteration
+    alg.settings().max_iterations = alg.iteration() + 2; // one iteration
     GCountingScope const counting;
-    alg.optimize(alg.getIteration() + 1);
+    alg.optimize(alg.iteration() + 1);
     evaluations = GCountingScope::count();
     return alg;
 }
@@ -395,7 +395,7 @@ constexpr double UNSET = std::numeric_limits<double>::max();
  * @tparam oa_type The algorithm it extends
  */
 template <typename oa_type>
-class GRunStateCounter final : public oa_type {
+class GRunStateCounterT final : public oa_type {
 public:
     std::size_t fresh_starts = 0; ///< How often the setup built the run state
 
@@ -436,7 +436,7 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     Fs::remove_all(cp.parent_path());
     other_size.settings().swarm_size = 6;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -470,7 +470,7 @@ TEST_CASE(
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_chains = 4;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -513,7 +513,7 @@ TEST_CASE("A resumed ant colony optimization goes on with its archive", "[oa][re
     Fs::remove_all(cp.parent_path());
     other_size.settings().archive_size = 6;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -535,14 +535,14 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithm run;
     run.settings().population_size = 8;
     run.settings().n_parents = 2;
-    run.settings().step_control = OA::stepControl::CSA;
+    run.settings().step_control = OA::StepControl::CSA;
     configure(run);
     auto const cp = runToCheckpoint(run);
     REQUIRE(numbers(run, "p_sigma_") != std::vector<double>{0.}); // the controller has moved
 
     auto const resumed = resumedSetupOf<OA::GEvolutionaryAlgorithm>(cp, configure);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.getGlobalSigma() == run.getGlobalSigma());
+    CHECK(resumed.globalSigma() == run.globalSigma());
     CHECK(member(resumed, "p_sigma_") == member(run, "p_sigma_"));
     checkRoundTrips(resumed);
 
@@ -550,11 +550,11 @@ TEST_CASE(
     OA::GEvolutionaryAlgorithm brand_new;
     brand_new.settings().population_size = 8;
     brand_new.settings().n_parents = 2;
-    brand_new.settings().step_control = OA::stepControl::CSA;
+    brand_new.settings().step_control = OA::StepControl::CSA;
     brand_new.push_back(lineFit().clone());
     auto const started = newSetupOf(run, configure);
     CHECK(numbers(started, "p_sigma_") == std::vector<double>{0.});
-    CHECK(started.getGlobalSigma() == newSetupOf(brand_new, configure).getGlobalSigma());
+    CHECK(started.globalSigma() == newSetupOf(brand_new, configure).globalSigma());
 }
 
 /******************************************************************************/
@@ -635,7 +635,7 @@ TEST_CASE(
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_starting_points = 2;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 }
@@ -663,7 +663,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_simplices = 3;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -679,21 +679,21 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
     OA::GParameterScan run;
     run.settings().parameter_options = "s(1000)";
     auto const cp = runToCheckpoint(run);
-    REQUIRE(run.getNScansPerformed() > 0);
+    REQUIRE(run.nScansPerformed() > 0);
 
     auto const resumed = resumedSetupOf<OA::GParameterScan>(cp);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.getNScansPerformed() == run.getNScansPerformed());
+    CHECK(resumed.nScansPerformed() == run.nScansPerformed());
 
     // A new run counts from zero
-    CHECK(newSetupOf(run).getNScansPerformed() == 0);
+    CHECK(newSetupOf(run).nScansPerformed() == 0);
 }
 
 /******************************************************************************/
 
 TEST_CASE("The setup builds the run state of a new run and not of a resumed one", "[oa][resume]") {
     // A new run builds it (the counting algorithm writes no checkpoint: its type is not registered)
-    GRunStateCounter<OA::GStandardPSO2011> fresh;
+    GRunStateCounterT<OA::GStandardPSO2011> fresh;
     fresh.settings().swarm_size = 5;
     fresh.push_back(lineFit().clone());
     fresh.settings().max_iterations = 2;
@@ -706,13 +706,13 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     OA::GStandardPSO2011 run;
     run.settings().swarm_size = 5;
     auto const cp = runToCheckpoint(run);
-    GRunStateCounter<OA::GStandardPSO2011> resumed;
+    GRunStateCounterT<OA::GStandardPSO2011> resumed;
     resumed.loadCheckpoint(cp);
     Fs::remove_all(cp.parent_path());
     resumed.settings().checkpoint_interval = 0;
     resumed.settings().report_interval = 0;
-    resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
-    resumed.optimize(resumed.getIteration() + 1);
+    resumed.settings().max_iterations = resumed.iteration() + 2; // one iteration
+    resumed.optimize(resumed.iteration() + 1);
     CHECK(resumed.fresh_starts == 0);
 
     // The next run of the same algorithm is a new one

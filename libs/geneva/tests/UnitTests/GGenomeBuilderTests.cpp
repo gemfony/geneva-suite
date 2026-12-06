@@ -417,7 +417,7 @@ TEST_CASE("GGenomeBuilder: initRange() refuses what it cannot mean", "[flat][bui
 
     // A parameter without bounds says the range of its random start in one place, its init_range
     CHECK_THROWS_WITH(unbounded.initRange(-0.5, 0.5), ContainsSubstring("Unbounded{.init_range"));
-    CHECK_THROWS_AS(switches.initRange(false, true), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(switches.initRange(false, true), Gem::Common::GException);
     // The region lies inside the bounds, lower end first
     CHECK_THROWS_WITH(bounded.initRange(1., -1.), ContainsSubstring("inverted"));
     CHECK_THROWS_WITH(bounded.initRange(-11., 1.), ContainsSubstring("not inside the bounds"));
@@ -440,7 +440,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
             ContainsSubstring("asked for 0 parameter(s)")
         );
         CHECK_THROWS_WITH(b.addInt32s(-2, Genome::Bounds{0, 9}), ContainsSubstring("asked for -2"));
-        CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(b.addBools(std::size_t{0}), Gem::Common::GException);
         CHECK(b.build().layout()->d.groups.empty()); // nothing was added
     }
 
@@ -497,7 +497,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
         );
         CHECK_THROWS_AS(
             handle.separateGroups().init(std::vector<double>{1., 2., 3., 4.}),
-            Gem::Common::gem_exception
+            Gem::Common::GException
         );
         CHECK(
             b.build().doubles() == std::vector<double>{0., 0., 0.}
@@ -506,7 +506,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
 
     SECTION("a start value outside the bounds, when the genome is set") {
         b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0., 1.5});
-        CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(GBuilderFormsIndividual(b.build()), Gem::Common::GException);
     }
 
     SECTION("a bounded int32 start value outside the bounds, when the genome is set") {
@@ -600,7 +600,7 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     // storage could not intern its labels, so its constructor is the builder's alone
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            GParameterHandle<double>,
+            GParameterHandleT<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t,
@@ -608,10 +608,10 @@ TEST_CASE("GGenomeBuilder: only the builder makes a handle", "[flat][builder]") 
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
-            GParameterHandle<double>,
+            GParameterHandleT<double>,
             ChannelLayout<double> *,
             std::vector<double> *,
             std::size_t>
     );
-    STATIC_REQUIRE(std::is_copy_constructible_v<GParameterHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<GParameterHandleT<double>>);
 }

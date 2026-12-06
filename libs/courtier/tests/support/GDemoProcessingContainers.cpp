@@ -133,10 +133,10 @@ GFaultyContainer::GFaultyContainer(std::size_t stored_number, FaultMode fm, unsi
 /**
  * @brief Performs this object's processing task by exhibiting the configured (mis-)behaviour.
  *
- * THROW_PROCESSING raises the dedicated g_processing_exception (a std::exception, so it hits
+ * THROW_PROCESSING raises the dedicated GProcessingException (a std::exception, so it hits
  * GProcessableT::process()'s catch(std::exception&) branch); THROW_FATAL throws a non-std::exception,
  * exercising process()'s catch(...) fallback instead. The two modes thus cover process()'s two catch
- * handlers; either branch marks the item EXCEPTION_CAUGHT and re-throws it as a g_processing_exception,
+ * handlers; either branch marks the item EXCEPTION_CAUGHT and re-throws it as a GProcessingException,
  * which the worker turns into a flagged item (same outcome). The input vector is ignored.
  */
 void GFaultyContainer::process_([[maybe_unused]] const std::vector<bool> &res_vec) {
@@ -158,9 +158,9 @@ void GFaultyContainer::process_([[maybe_unused]] const std::vector<bool> &res_ve
         break;
 
     case FaultMode::THROW_PROCESSING:
-        throw g_processing_exception(
-            Gem::Common::g_error_streamer()
-            << "GFaultyContainer: injected g_processing_exception" << '\n'
+        throw GProcessingException(
+            Gem::Common::GErrorStreamer()
+            << "GFaultyContainer: injected GProcessingException" << '\n'
         );
 
     case FaultMode::THROW_FATAL:

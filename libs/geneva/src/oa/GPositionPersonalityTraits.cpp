@@ -47,7 +47,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @return Whether the traits were changed (always true)
  */
 bool GPositionPersonalityTraits::modifyForTest() {
-    this->setPopulationPosition(this->getPopulationPosition() + 1);
+    this->setPopulationPosition(this->populationPosition() + 1);
     return true;
 }
 

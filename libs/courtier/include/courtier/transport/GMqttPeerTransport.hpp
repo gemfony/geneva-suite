@@ -133,17 +133,16 @@ namespace Gem::Courtier::Consumers {
  * an encrypted broker connection (TLS) or of a login would join; there are none yet.
  */
 struct GMqttOptions {
-    std::string name = "GMqttPeer";         ///< Who uses the transport, for the log
-    std::string host = GMQTTDEFAULTBROKER;  ///< The broker's name or address
-    unsigned short port = GMQTTDEFAULTPORT; ///< The broker's port
-    std::string topic = GMQTTDEFAULTTOPIC;  ///< The prefix of every topic
+    std::string name = "GMqttPeer"; ///< Who uses the transport, for the log
+    std::string host = "127.0.0.1"; ///< The broker's name or address
+    unsigned short port = 1883;     ///< The broker's port
+    std::string topic = "gem";      ///< The prefix of every topic
     /**
      * The MQTT keep-alive of every broker connection of these ends (0: none). The server names
      * it to its clients; a client's end keeps its own (see the file comment). Twice the interval
-     * (GMQTTHANDSHAKETIMEOUT without one) bounds the handshake and the close.
+     * (30 s without one) bounds the handshake and the close.
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::chrono::seconds keepAlive{GBEASTCONSUMERPINGINTERVAL};
+    std::chrono::seconds keep_alive{CONSUMER_PING_INTERVAL};
 };
 
 /******************************************************************************/
@@ -313,14 +312,14 @@ private:
  * complete, and shuts the I/O context down: the ends that are still open go without onClosed, and
  * without a DISCONNECT, so their clients hear their wills. A listener whose own broker connection
  * fails (the broker restarts, say) makes a new MQTT client for the joins after a pause that grows
- * as a client's does, from GCLIENTRECONNECTPAUSEMIN to GCLIENTRECONNECTPAUSEMAX, until the broker
+ * as a client's does, from CLIENT_RECONNECT_PAUSE_MIN to CLIENT_RECONNECT_PAUSE_MAX, until the broker
  * answers or the listener is stopped; meanwhile no client can join. The log says so once when the
  * broker is lost and once when it answers again.
  */
 class GMqttListener final : public GListenerI {
 public:
     /** @brief Prepares the listener; nothing happens before start(). */
-    GMqttListener(std::string, GMqttOptions, std::chrono::milliseconds = GMQTTCONSUMERSTOPGRACE);
+    GMqttListener(std::string, GMqttOptions, std::chrono::milliseconds = MQTT_CONSUMER_STOP_GRACE);
     /** @brief Ends the I/O thread if endWork() has not done so */
     ~GMqttListener() override;
 
@@ -373,7 +372,7 @@ private:
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 
     /// The I/O thread's reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::Reservation budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O thread
     std::atomic<bool> running_{false};               ///< The I/O thread runs
     std::atomic<bool> stopped_{false};               ///< stop() was called

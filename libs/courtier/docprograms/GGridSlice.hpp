@@ -43,7 +43,7 @@
 #include <vector>
 
 // Geneva header files go here
-#include "common/GArchiveNamed.hpp" // archive_named, archive_named_base
+#include "common/GArchiveNamed.hpp" // archiveNamed, archiveNamedBase
 #include "courtier/GProcessingContainerT.hpp"
 
 /******************************************************************************/
@@ -52,18 +52,18 @@
  * its point (results 0 and 1)
  */
 class GGridSlice final : public Gem::Courtier::GProcessingContainerT<GGridSlice, double> {
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Gem::Courtier::GProcessingContainerT<GGridSlice, double>>(
+        Gem::Common::archiveNamedBase<Gem::Courtier::GProcessingContainerT<GGridSlice, double>>(
             ar,
             "GProcessingContainerT_GGridSlice",
             *this
         );
-        Gem::Common::archive_named(ar, "lo_", lo_);
-        Gem::Common::archive_named(ar, "hi_", hi_);
-        Gem::Common::archive_named(ar, "n_", n_);
+        Gem::Common::archiveNamed(ar, "lo_", lo_);
+        Gem::Common::archiveNamed(ar, "hi_", hi_);
+        Gem::Common::archiveNamed(ar, "n_", n_);
     }
 
 public:
@@ -87,11 +87,11 @@ public:
 
     /** @brief The smallest value, once processed @return It */
     [[nodiscard]] double fMin() const {
-        return getStoredResult(0);
+        return storedResult(0);
     }
     /** @brief The point with the smallest value, once processed @return It */
     [[nodiscard]] double xMin() const {
-        return getStoredResult(1);
+        return storedResult(1);
     }
 
 private:

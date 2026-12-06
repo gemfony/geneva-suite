@@ -63,13 +63,13 @@ namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace {
 
 /** @brief A tiny flat sphere: 3 constrained doubles in [-5, 5), started at 3.0. The inner problem. */
-class InnerSphere : public Genome::GGenomeT<InnerSphere> {
+class GInnerSphere : public Genome::GGenomeT<GInnerSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "InnerSphere";
 
-    InnerSphere() {
+    GInnerSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
@@ -99,17 +99,17 @@ protected:
 };
 
 /**
- * @brief A meta individual whose evaluation RUNS an inner EA over InnerSphere through the default
+ * @brief A meta individual whose evaluation RUNS an inner EA over GInnerSphere through the default
  * (un-injected) submission path -- i.e. exactly the nesting the invariant targets. Its own genome is
  * one constrained double (so the outer EA has something to adapt); the value is unused.
  */
-class MetaSphere : public Genome::GGenomeT<MetaSphere> {
+class GMetaSphere : public Genome::GGenomeT<GMetaSphere> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name = "MetaSphere";
 
-    MetaSphere() {
+    GMetaSphere() {
         Genome::GGenomeBuilder b;
         b.addDoubles(1, Genome::Bounds{-5., 5.}).init(3.0);
         this->setGenome(b.build());
@@ -134,14 +134,14 @@ protected:
         inner->settings().n_parents = 2;
         inner->settings().max_iterations = 2;
         inner->settings().report_interval = 100000;
-        InnerSphere const src;
+        GInnerSphere const src;
         inner->push_back(src.clone());
         inner->setAdaptionConfig(src.testAdaptionConfig());
         // Deliberately NO setLocalConsumer(): init() defaults to the thread-pool consumer, which is the
         // un-injected path the registry must funnel into the single shared consumer.
         inner->optimize();
 
-        auto best = inner->getBestGlobalIndividual<InnerSphere>();
+        auto best = inner->getBestGlobalIndividual<GInnerSphere>();
         auto const v = best->parameterValues<double>();
         double s = 0.;
         for(double const x : v) {
@@ -215,13 +215,13 @@ TEST_CASE(
             ea->settings().n_parents = 4;
             ea->settings().max_iterations = 40;
             ea->settings().report_interval = 100000;
-            InnerSphere const src;
+            GInnerSphere const src;
             ea->push_back(src.clone());
             ea->setAdaptionConfig(src.testAdaptionConfig());
             // No setLocalConsumer(): the default thread-pool consumer is resolved (and shared) via the registry.
             ea->optimize();
 
-            auto best = ea->getBestGlobalIndividual<InnerSphere>();
+            auto best = ea->getBestGlobalIndividual<GInnerSphere>();
             auto const v = best->parameterValues<double>();
             double s = 0.;
             for(double const x : v) {
@@ -251,7 +251,7 @@ TEST_CASE(
 ) {
     using StcConsumer = Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>;
 
-    // The meta-EA evaluates its umbrella-individuals (MetaSphere -- each runs an inner EA) on its OWN
+    // The meta-EA evaluates its umbrella-individuals (GMetaSphere -- each runs an inner EA) on its OWN
     // orchestration pool, NOT the work consumer. The inner EAs, un-injected, all converge on the one
     // shared work consumer. Because the orchestration pool and the work consumer are distinct pools, an
     // umbrella-individual blocking on its inner EA never starves the pool it runs on -- no deadlock. (A
@@ -266,12 +266,12 @@ TEST_CASE(
     meta->settings().max_iterations = 1;
     meta->settings().report_interval = 100000;
     meta->setNOrchestrationThreads(2);
-    MetaSphere const src;
+    GMetaSphere const src;
     meta->push_back(src.clone());
     meta->setAdaptionConfig(src.testAdaptionConfig());
     meta->optimize();
 
-    auto best = meta->getBestGlobalIndividual<MetaSphere>();
+    auto best = meta->getBestGlobalIndividual<GMetaSphere>();
     REQUIRE(best); // completed without deadlock
     // Exactly one work consumer was built and shared by every inner EA; the meta-EA's own orchestration
     // pool is not a consumer, so it does not add to this count.

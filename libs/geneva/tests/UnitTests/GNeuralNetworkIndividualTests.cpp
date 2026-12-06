@@ -64,7 +64,10 @@ namespace {
 /** @brief A network individual over the test's training data, with the default settings. */
 GNeuralNetworkIndividual makeIndividual() {
     Individuals::Testing::provideNeuralNetworkTrainingData();
-    return {Individuals::GNN_DEF_MINVAR, Individuals::GNN_DEF_MAXVAR};
+    return {
+        Individuals::GNeuralNetworkIndividual::Config{}.min_var,
+        Individuals::GNeuralNetworkIndividual::Config{}.max_var
+    };
 }
 
 } // namespace
@@ -78,8 +81,8 @@ TEST_CASE(
     "[individuals][nn]"
 ) {
     GNeuralNetworkIndividual ind = makeIndividual();
-    CHECK_THROWS_AS(ind.writeVisualizationFile(""), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(ind.writeVisualizationFile(""), Gem::Common::GException);
+    CHECK_THROWS_AS(ind.writeTrainedNetwork(""), Gem::Common::GException);
 
     // A file name that can be written is accepted.
     const std::filesystem::path dir = Gem::Common::Testing::processScratchPath("geneva-nn-writers");
@@ -101,7 +104,7 @@ TEST_CASE(
     const auto series = Individuals::Testing::seriesOf(ind.outputPlot());
 
     REQUIRE(series.size() == 1);
-    CHECK(series[0].header.contains("plotkind=graph_3d"));
+    CHECK(series[0].header.contains("plotkind=GRAPH_3D"));
     CHECK(series[0].header.contains("colour_map"));
 
     constexpr std::size_t N = GNeuralNetworkIndividual::OUTPUT_PLOT_POINTS_PER_AXIS;
@@ -152,7 +155,7 @@ TEST_CASE(
 
     ind.writeVisualizationFile(
         (dir / "visualization.py").string(),
-        Gem::Dietrich::plotBackend::MATPLOTLIB
+        Gem::Dietrich::PlotBackend::MATPLOTLIB
     );
     CHECK(text_of(dir / "visualization.py").contains("matplotlib"));
 
@@ -162,7 +165,7 @@ TEST_CASE(
     CHECK(text_of(dir / "no-such-directory" / "visualization.C").contains("TGraph2D"));
     CHECK_THROWS_AS(
         ind.writeVisualizationFile((dir / "visualization.C" / "visualization.C").string()),
-        Gem::Common::gem_exception
+        Gem::Common::GException
     );
     std::filesystem::remove_all(dir);
 }

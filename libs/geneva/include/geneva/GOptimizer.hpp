@@ -50,9 +50,9 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
@@ -64,7 +64,6 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 // Default values for the variables used by the optimizer
-constexpr bool GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY = true;
 
 /******************************************************************************/
 /**
@@ -164,7 +163,7 @@ public:
     /**
      * @brief Retrieves the currently registered number of algorithms.
      */
-    [[nodiscard]] std::size_t getNAlgorithms() const;
+    [[nodiscard]] std::size_t nAlgorithms() const;
 
     /**
      * @brief Allows to register a content creator (a factory producing the individuals to be
@@ -180,8 +179,7 @@ public:
      *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
      *  all.
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>
-    getContentCreator() const {
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const {
         return content_creator_ptr_;
     }
 
@@ -223,8 +221,7 @@ private:
      * @brief Where the single optimization problem (individual) came from, so the one-individual-per-
      * process rule can name the incumbent when a second registration is refused.
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    enum class individualSource {
+    enum class IndividualSource {
         NONE,        ///< no individual provided yet
         COMPILED_IN, ///< registered by user code via registerContentCreator()
         LOADED       ///< loaded at runtime from an individual module (--individual)
@@ -238,7 +235,7 @@ private:
      */
     void claimContentCreator_(
         const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
-        individualSource source
+        IndividualSource source
     );
 
     // GOptimizerIT NVI hooks: keep these overrides private (do not
@@ -333,7 +330,7 @@ private:
     void takeCommandLineChain_();
     /***************************************************************************/
     // Initialization code for the Geneva library
-    GenevaInitializer gi_;
+    GGenevaInitializer gi_;
 
     /**
      * @brief The individuals of the run: the seeds before it, the hand-over between the
@@ -347,7 +344,7 @@ private:
         0; ///< The iterations of the chain so far: the chain offset of the next algorithm, and getIteration_()
     /// Whether only the best individuals of an algorithm are copied to the next one
     //! [coding-naming-example#3]
-    bool copy_best_individuals_only_ = GOPTIMIZER_DEF_COPYBESTINDIVIDUALSONLY;
+    bool copy_best_individuals_only_ = true;
     //! [coding-naming-example#3]
     //---------------------------------------------------------------------------
     // Name and path of a checkpoint file, if supplied by the user
@@ -359,11 +356,11 @@ private:
     // The default algorithm (if any)
     std::shared_ptr<OA::GOptimizationAlgorithmBase> default_algorithm_;
     // A string representation of the default algorithm
-    const std::string default_algorithm_str_ = DEFAULTOPTALG; ///< This is the last fall-back
+    const std::string default_algorithm_str_ = "ea"; ///< This is the last fall-back
     // Holds an object capable of producing objects of the desired type
     std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> content_creator_ptr_;
     // Where content_creator_ptr_ came from (enforces one-individual-per-process, see claimContentCreator_)
-    individualSource content_creator_source_ = individualSource::NONE;
+    IndividualSource content_creator_source_ = IndividualSource::NONE;
     // A user-defined means for information retrieval. Shared ownership is deliberate: on
     // hand-over, every algorithm of a chain registers the SAME monitor object rather than a
     // clone of it, so a monitor accumulates across the whole chain (which is what a progress

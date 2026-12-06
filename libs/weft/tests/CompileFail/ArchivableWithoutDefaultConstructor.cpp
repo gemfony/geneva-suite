@@ -54,7 +54,7 @@ struct Circle : Shape {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned /*version*/) {
-        ar &Gem::Weft::make_nvp("radius", radius);
+        ar &Gem::Weft::makeNvp("radius", radius);
     }
 };
 

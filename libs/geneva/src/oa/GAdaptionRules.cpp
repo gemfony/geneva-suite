@@ -61,9 +61,8 @@ const std::vector<std::string> VALUE_TYPES{"double", "float", "int32", "bool"};
  * that starts with the file
  */
 [[noreturn]] void refuse(const std::filesystem::path &file, const std::string &why) {
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
-        << "The adaption file " << file.string() << ' ' << why << '\n'
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer() << "The adaption file " << file.string() << ' ' << why << '\n'
     );
 }
 
@@ -244,7 +243,7 @@ void checkFit(
             try {
                 s.check();
             }
-            catch(const Gem::Common::gem_exception &e) {
+            catch(const Gem::Common::GException &e) {
                 refuse(
                     file,
                     std::format(

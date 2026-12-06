@@ -65,8 +65,7 @@ namespace Gem::Common {
  * @return A std::shared_ptr to a newly created T object
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-std::shared_ptr<T> TFactory_GSingletonT() {
+std::shared_ptr<T> singletonFactory() {
     return std::make_shared<T>();
 }
 
@@ -86,8 +85,7 @@ std::shared_ptr<T> TFactory_GSingletonT() {
  * @tparam T The singleton payload type whose shutdown-lifetime policy is being declared
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct gsingleton_never_destroy : std::false_type {};
+struct SingletonNeverDestroy : std::false_type {};
 
 /******************************************************************************/
 /**
@@ -137,7 +135,7 @@ public:
             std::scoped_lock const lk(s.creation_mutex);
             sp = s.p.load();
             if(not sp) {
-                sp = Gem::Common::TFactory_GSingletonT<T>();
+                sp = Gem::Common::singletonFactory<T>();
                 s.p.store(sp);
             }
         }
@@ -147,7 +145,7 @@ public:
     /***************************************************************************/
     /**
 	  * @brief Drops the stored instance so the next instance() call creates a fresh one.
-	  * Disabled for never-destroy singletons (see gsingleton_never_destroy): for
+	  * Disabled for never-destroy singletons (see SingletonNeverDestroy): for
 	  * those, resetting would drop the instance that must outlive every other
 	  * static, while users may still hold it and instance() builds a second one.
 	  * Calling reset() on such a type is therefore a compile error.
@@ -157,7 +155,7 @@ public:
 	  */
     template <typename U = T>
     static void reset()
-        requires (not gsingleton_never_destroy<U>::value)
+        requires (not SingletonNeverDestroy<U>::value)
     {
         static_assert(
             std::is_same_v<U, T>,
@@ -189,7 +187,7 @@ private:
      * @return A reference to the single StorageType instance backing this singleton
      */
     static StorageType &storage() {
-        if constexpr(gsingleton_never_destroy<T>::value) {
+        if constexpr(SingletonNeverDestroy<T>::value) {
             // The instance must outlive every other static (it is used during static
             // destruction), and it is reached through this storage: so the storage, which holds
             // its owning reference, is leaked on purpose and reclaimed by the OS at process exit

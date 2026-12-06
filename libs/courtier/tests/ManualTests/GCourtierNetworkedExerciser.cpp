@@ -62,14 +62,14 @@ namespace Consumers = Gem::Courtier::Consumers;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(
-        Courtier::GWebsocketConsumerConfig{.port = port, .serializationMode = BIN}
+        Courtier::GWebsocketConsumerConfig{.port = port, .serialization_mode = BIN}
     );
     consumer->startServer();
-    port = consumer->getPort();
+    port = consumer->port();
     std::cout << "[server] courtier websocket consumer listening on port " << port
               << "; submitting " << n << " items (faultEvery=" << fault_every << ")\n"
               << std::flush;
@@ -114,7 +114,7 @@ int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
 int runClient(const std::string &ip, unsigned short port) {
     std::cout << "[client] connecting to " << ip << ":" << port << " (beast)\n" << std::flush;
     const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(
-        Courtier::GWebsocketConsumerConfig{.ip = ip, .port = port, .serializationMode = BIN}
+        Courtier::GWebsocketConsumerConfig{.ip = ip, .port = port, .serialization_mode = BIN}
     );
     client->run();
     return 0;

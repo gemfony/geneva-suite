@@ -67,11 +67,7 @@ using namespace boost;
 
 /************************************************************************************************/
 // Default settings
-const std::size_t DEFAULTNENTRIES = 10000;
-const std::uint16_t DEFAULTNPRODUCERTHREADS = 10;
-const bool DEFAULTVERBOSE = true;
-const std::uint16_t DEFAULTRNRPRODUCTIONMODE = 0;
-const std::string DEFAULTRESULTFILE = "randomResult.C";
+const std::uint16_t DEFAULT_N_PRODUCER_THREADS = 10;
 
 /************************************************************************************************/
 /**
@@ -92,28 +88,28 @@ bool parseCommandLine(
     gpb.registerCLParameter<std::size_t>(
         "n_entries,n",
         n_entries,
-        DEFAULTNENTRIES,
+        10000,
         "Number of random numbers to generate for each distribution"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "n_random_number_threads,t",
         n_producer_threads,
-        DEFAULTNPRODUCERTHREADS,
+        DEFAULT_N_PRODUCER_THREADS,
         "The amount of random number producer threads"
     );
 
     gpb.registerCLParameter<std::uint16_t>(
         "rnr_production_mode,r",
         rnr_production_mode,
-        DEFAULTRNRPRODUCTIONMODE,
+        0,
         "QUEUE(0), or LOCAL(1)"
     );
 
     gpb.registerCLParameter<std::string>(
         "result_file,f",
         result_file,
-        DEFAULTRESULTFILE,
+        "randomResult.C",
         "The name of the file to which results should be written"
     );
 
@@ -162,7 +158,7 @@ constexpr auto gem_enum_names(DistType) {
          {DistType::EXPGAUSS16, "EXPGAUSS16"}}
     );
 }
-// The operator is found from inside g_error_streamer's template, which the check does not count as a use
+// The operator is found from inside GErrorStreamer's template, which the check does not count as a use
 using Gem::Common::operator<<; // NOLINT(misc-unused-using-decls)
 
 /************************************************************************************************/
@@ -178,7 +174,7 @@ void createRandomVector(
     std::size_t i = 0;
 
     std::normal_distribution<double> normal_distribution(-3., 1.);
-    Gem::Hap::bi_normal_distribution<double> bi_normal_distribution(-3, 0.5, 0.5, 3.);
+    Gem::Hap::GBiNormalDistributionT<double> bi_normal_distribution(-3, 0.5, 0.5, 3.);
     std::uniform_real_distribution<double> uniform_real_distribution_01;
     std::uniform_int_distribution<std::int32_t> uniform_int_distribution;
 
@@ -294,7 +290,7 @@ void createRandomVector(
         break;
 
     default: {
-        throw gem_exception(g_error_streamer() << "Received invalid distType " << d_type << '\n');
+        throw GException(GErrorStreamer() << "Received invalid distType " << d_type << '\n');
     } break;
     }
 }
@@ -309,15 +305,14 @@ void createRandomVector(
 std::shared_ptr<Gem::Hap::GRandomBase> newRandomProxy(std::uint16_t rnr_production_mode) {
     switch(rnr_production_mode) {
     case 0:
-        return std::make_shared<GRandomT<randomSource::QUEUE>>();
+        return std::make_shared<GRandomT<RandomSource::QUEUE>>();
 
     case 1:
-        return std::make_shared<GRandomT<randomSource::LOCAL>>();
+        return std::make_shared<GRandomT<RandomSource::LOCAL>>();
 
     default:
-        throw gem_exception(
-            g_error_streamer() << "Received invalid rnrProductionMode " << rnr_production_mode
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "Received invalid rnrProductionMode " << rnr_production_mode << '\n'
         );
     }
 }
@@ -362,7 +357,7 @@ int main(int argc, char **argv) {
     std::vector<double> init_corr;
     std::vector<double> init_lf_corr;
 
-    randomFactory()->setNProducerThreads(n_producer_threads);
+    randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Set the random number generation mode as requested
     auto const gr_ptr = newRandomProxy(rnr_production_mode);

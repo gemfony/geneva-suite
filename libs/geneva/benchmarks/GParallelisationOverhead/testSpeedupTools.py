@@ -199,7 +199,7 @@ def check_figure(program, workdir):
     write_table('low.txt', [(0.01, 0.1, 0.01), (0.1, 0.2, 0.01), (1, 0.3, 0.01)])
     write_table('high.txt', [(0.01, 3.0, 0.01), (0.1, 3.9, 0.01), (1, 4.0, 0.01)])
     for args, expected in (([], 'new TLegend(0.56, 0.3875, 0.88, 0.6125)'),
-                           (['--legend', 'top_left'], 'new TLegend(0.12, 0.655, 0.44, 0.88)')):
+                           (['--legend', 'TOP_LEFT'], 'new TLegend(0.12, 0.655, 0.44, 0.88)')):
         placed = subprocess.run([program, '--ideal', '4', '--zoom', '0', '--figure', 'placed.C']
                                 + args + ['--table', 'high=high.txt', '--table', 'low=low.txt'],
                                 capture_output=True, text=True, check=False)

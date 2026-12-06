@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
              // parsing and construction).
              auto const delay_config =
                  Gem::Common::readSettings<Individuals::GDelayIndividual::Config>(
-                     Individuals::GDELAYINDIVIDUALCONFIGFILE
+                     Individuals::GDELAYINDIVIDUAL_CONFIG_FILE
                  );
              auto sleep_times = Individuals::GDelayIndividual::parseSleepTimes(delay_config);
 

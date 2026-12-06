@@ -54,14 +54,14 @@ namespace Gem::Geneva {
  * @param id The id of the fitness criterion (individuals may have more than one)
  * @return The fitness expressed as a quantity to be minimized
  */
-double minOnly_transformed_fitness(
+double minOnlyTransformedFitness(
     const Genome::GGenome &item,
     const std::size_t id // NOLINT(misc-unused-parameters)
 ) {
     const double f = item.transformedFitness(id); // NOLINT(cppcoreguidelines-init-variables)
-    const maxMode m = item.settings().max_mode;   // NOLINT(cppcoreguidelines-init-variables)
+    const MaxMode m = item.settings().max_mode;   // NOLINT(cppcoreguidelines-init-variables)
 
-    if(maxMode::MINIMIZE == m) {
+    if(MaxMode::MINIMIZE == m) {
         return f;
     }
     // MAXIMIZE
@@ -85,12 +85,12 @@ double minOnly_transformed_fitness(
  * @return true if x is strictly better than y under m (NaN is worse than every number and equal to
  *         another NaN; see Gem::Common::isStrictlyBetter())
  */
-bool isStrictlyBetter(const double x, const double y, const maxMode m) {
+bool isStrictlyBetter(const double x, const double y, const MaxMode m) {
     return Gem::Common::isStrictlyBetter(
         x,
         y,
-        maxMode::MAXIMIZE == m ? Gem::Common::sortOrder::HIGHERISBETTER
-                               : Gem::Common::sortOrder::LOWERISBETTER
+        MaxMode::MAXIMIZE == m ? Gem::Common::SortOrder::HIGHER_IS_BETTER
+                               : Gem::Common::SortOrder::LOWER_IS_BETTER
     );
 }
 
@@ -101,7 +101,7 @@ bool isStrictlyBetter(const double x, const double y, const maxMode m) {
  * @param m The optimization direction
  * @return isStrictlyBetter(y, x, m)
  */
-bool isStrictlyWorse(const double x, const double y, const maxMode m) {
+bool isStrictlyWorse(const double x, const double y, const MaxMode m) {
     return isStrictlyBetter(y, x, m);
 }
 
@@ -112,7 +112,7 @@ bool isStrictlyWorse(const double x, const double y, const maxMode m) {
  * @param m The optimization direction
  * @return not isStrictlyBetter(y, x, m)
  */
-bool isBetterOrEqual(const double x, const double y, const maxMode m) {
+bool isBetterOrEqual(const double x, const double y, const MaxMode m) {
     return not isStrictlyBetter(y, x, m);
 }
 
@@ -123,7 +123,7 @@ bool isBetterOrEqual(const double x, const double y, const maxMode m) {
  * @param m The optimization direction
  * @return not isStrictlyBetter(x, y, m)
  */
-bool isWorseOrEqual(const double x, const double y, const maxMode m) {
+bool isWorseOrEqual(const double x, const double y, const MaxMode m) {
     return not isStrictlyBetter(x, y, m);
 }
 
@@ -131,8 +131,8 @@ bool isWorseOrEqual(const double x, const double y, const maxMode m) {
 /**
  * @brief Checks whether the first individual is strictly better than the second.
  *
- * The comparison uses the first (main) fitness criterion via minOnly_transformed_fitness(), so a
- * larger fitness is better under MAXIMIZE. Both items are checked to share the same maxMode.
+ * The comparison uses the first (main) fitness criterion via minOnlyTransformedFitness(), so a
+ * larger fitness is better under MAXIMIZE. Both items are checked to share the same MaxMode.
  *
  * @param x The individual tested for being the better one
  * @param y The individual it is compared against
@@ -141,15 +141,15 @@ bool isWorseOrEqual(const double x, const double y, const maxMode m) {
 bool isStrictlyBetter(const Genome::GGenome &x, const Genome::GGenome &y) {
     Gem::Common::checkThat(
         x.settings().max_mode == y.settings().max_mode,
-        "Got different maxMode-settings: ",
+        "Got different MaxMode-settings: ",
         x.settings().max_mode,
         " / ",
         y.settings().max_mode
     );
     return Gem::Common::isStrictlyBetter(
-        minOnly_transformed_fitness(x),
-        minOnly_transformed_fitness(y),
-        Gem::Common::sortOrder::LOWERISBETTER
+        minOnlyTransformedFitness(x),
+        minOnlyTransformedFitness(y),
+        Gem::Common::SortOrder::LOWER_IS_BETTER
     );
 }
 

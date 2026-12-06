@@ -47,7 +47,6 @@ using namespace Gem::Hap;
 namespace {
 constexpr unsigned K_THREADS = 16;
 constexpr std::uint64_t K_RAW_PER = 500'000;
-constexpr std::uint64_t K_DIST_PER = 200'000;
 } // namespace
 
 TEST_CASE("Hap concurrency: 16 proxies draw raw values", "[hap][concurrency]") {
@@ -79,8 +78,8 @@ TEST_CASE("Hap concurrency: 16 proxies draw distributions", "[hap][concurrency]"
             GRandom rng;
             std::uniform_real_distribution<double> u(0., 1.);
             std::normal_distribution<double> n;
-            bi_normal_distribution<double> bn(1., 2., 1., 3.);
-            for(std::uint64_t i = 0; i < K_DIST_PER; ++i) {
+            GBiNormalDistributionT<double> bn(1., 2., 1., 3.);
+            for(std::uint64_t i = 0; i < 200'000; ++i) {
                 double const a = u(rng);
                 if(a < 0. || a >= 1.) {
                     out_of_range.fetch_add(1, std::memory_order_relaxed);
@@ -100,14 +99,14 @@ TEST_CASE("Hap concurrency: 16 proxies draw distributions", "[hap][concurrency]"
 
 TEST_CASE("Hap concurrency: 16 STAGED proxies draw raw values", "[hap][concurrency][staged]") {
     // The STAGED source funnels every proxy through one shared, lock-free
-    // rotating pool (GRotatingPool). Under -fsanitize=thread this is the race gate for that pool
+    // rotating pool (GRotatingPoolT). Under -fsanitize=thread this is the race gate for that pool
     // (each proxy copies its chunk out word-by-word and then serves from a private buffer).
     std::atomic<std::uint64_t> checksum{0};
     std::vector<std::thread> threads;
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::STAGED> rng; // each thread owns its proxy
+            GRandomT<RandomSource::STAGED> rng; // each thread owns its proxy
             std::uint64_t local = 0;
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 local += static_cast<std::uint64_t>(rng());
@@ -131,7 +130,7 @@ TEST_CASE(
     // shared buffer again and again), then resumes. Its stream must continue
     // intact (no crash, values still in range) and -- under TSan -- show no race
     // between its dormant private buffer and the others' refills.
-    GRandomT<randomSource::STAGED> dormant;
+    GRandomT<RandomSource::STAGED> dormant;
     std::uniform_real_distribution<double> u(0., 1.);
     for(int i = 0; i < 10; ++i) {
         double const a = u(dormant);
@@ -143,7 +142,7 @@ TEST_CASE(
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::STAGED> rng;
+            GRandomT<RandomSource::STAGED> rng;
             std::uniform_real_distribution<double> v(0., 1.);
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 double const a = v(rng);
@@ -172,7 +171,7 @@ TEST_CASE(
     // QUARANTINE proxies read spans in place from the shared rotating pools while a
     // background producer refills them. Under -fsanitize=thread the producer's
     // refill races a stale reader by design (benign, aligned-64-bit) -- the pool
-    // storage is marked with AnnotateBenignRaceSized in GRotatingPool.hpp, so a clean TSan run here
+    // storage is marked with AnnotateBenignRaceSized in GRotatingPoolT.hpp, so a clean TSan run here
     // confirms no OTHER, unintended race crept in. As a normal ctest it catches
     // crashes/hangs and out-of-range values.
     std::atomic<std::uint64_t> out_of_range{0};
@@ -180,7 +179,7 @@ TEST_CASE(
     threads.reserve(K_THREADS);
     for(unsigned t = 0; t < K_THREADS; ++t) {
         threads.emplace_back([&] {
-            GRandomT<randomSource::QUARANTINE> rng;
+            GRandomT<RandomSource::QUARANTINE> rng;
             std::uniform_real_distribution<double> u(0., 1.);
             for(std::uint64_t i = 0; i < K_RAW_PER; ++i) {
                 double const a = u(rng);

@@ -50,7 +50,7 @@ using namespace Gem::Dietrich;
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Individuals;
 
-const std::size_t NPOINTS = 1000;
+const std::size_t N_POINTS = 1000;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: sets up one GPlotDesigner canvas and its per-parameter-object graphs, then runs the shared random-walk/adaption loop for each; splitting would scatter one linear demo script
 int main() {
@@ -58,41 +58,41 @@ int main() {
     GPlotDesigner gpd(caption, 2, 3);
 
     auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdo_adapt_ptr->setPlotLabel("GDoubleObject");
     gdo_adapt_ptr->setXAxisLabel("x");
     gdo_adapt_ptr->setYAxisLabel("y");
     // gdo_adapt_ptr->setDrawArrows();
 
     auto const gcdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdo_adapt_ptr->setPlotLabel("GConstrainedDoubleObject");
     gcdo_adapt_ptr->setXAxisLabel("x");
     gcdo_adapt_ptr->setYAxisLabel("y");
     // gcdo_adapt_ptr->setDrawArrows();
 
     auto const gcdoc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdoc_adapt_ptr->setPlotLabel("GConstrainedDoubleObjectCollection");
     gcdoc_adapt_ptr->setXAxisLabel("x");
     gcdoc_adapt_ptr->setYAxisLabel("y");
     // gcdoc_adapt_ptr->setDrawArrows();
 
     auto const gdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gdc_adapt_ptr->setPlotLabel("GDoubleCollection");
     gdc_adapt_ptr->setXAxisLabel("x");
     gdc_adapt_ptr->setYAxisLabel("y");
     // gdc_adapt_ptr->setDrawArrows();
 
     auto const gcdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::CURVE);
+    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
     gcdc_adapt_ptr->setPlotLabel("GConstrainedDoubleCollection");
     gcdc_adapt_ptr->setXAxisLabel("x");
     gcdc_adapt_ptr->setYAxisLabel("y");
     // gcdc_adapt_ptr->setDrawArrows();
 
-    for(std::size_t o = 0; o < NPERFOBJECTTYPES; o++) {
+    for(std::size_t o = 0; o < N_PERF_OBJECT_TYPES; o++) {
         // Create a GTestIndividual2 object of size 2
         auto const gti_ptr = std::make_shared<GTestIndividual2>(2, PERFOBJECTTYPE(o));
 
@@ -104,7 +104,7 @@ int main() {
             gti_ptr->testAdaptionConfig()
         );
 
-        for(std::size_t i = 0; i < NPOINTS; i++) {
+        for(std::size_t i = 0; i < N_POINTS; i++) {
             auto const par = gti_ptr->parameterValues<double>();
 
             switch(o) {
@@ -129,8 +129,8 @@ int main() {
                 break;
 
             default:
-                throw gem_exception(
-                    g_error_streamer()
+                throw GException(
+                    GErrorStreamer()
                     << "Error in main(): Incorrect object type requested: " << o << '\n'
                 );
                 break;

@@ -70,15 +70,15 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 using Gem::Common::Testing::eventually;
 
 /** @brief GCourtierHelperServer in a process of its own; it ends when this object goes */
-class ChildServer {
+class GChildServer {
 public:
     /** @brief Starts it and reads its port @param stored The stored number of its one item */
-    explicit ChildServer(std::size_t stored) {
+    explicit GChildServer(std::size_t stored) {
         std::array<int, 2> to_child{-1, -1};
         std::array<int, 2> from_child{-1, -1};
         if(::pipe(to_child.data()) != 0 || ::pipe(from_child.data()) != 0) {
@@ -124,7 +124,7 @@ public:
         }
     }
     /** @brief Closes its stdin, so that it ends; kills it if it does not within 10 s */
-    ~ChildServer() {
+    ~GChildServer() {
         ::close(stdin_);
         if(pid_ <= 0) {
             return;
@@ -140,10 +140,10 @@ public:
             std::this_thread::sleep_for(10ms);
         }
     }
-    ChildServer(const ChildServer &) = delete;
-    ChildServer(ChildServer &&) = delete;
-    ChildServer &operator=(const ChildServer &) = delete;
-    ChildServer &operator=(ChildServer &&) = delete;
+    GChildServer(const GChildServer &) = delete;
+    GChildServer(GChildServer &&) = delete;
+    GChildServer &operator=(const GChildServer &) = delete;
+    GChildServer &operator=(GChildServer &&) = delete;
 
     /** @brief @return Its port; 0 if it did not start */
     [[nodiscard]] unsigned short port() const {
@@ -164,14 +164,14 @@ TEST_CASE(
 ) {
     constexpr std::size_t FIRST_ITEM = 100;
     constexpr std::size_t SECOND_ITEM = 200;
-    const ChildServer first(FIRST_ITEM);
+    const GChildServer first(FIRST_ITEM);
     REQUIRE(first.port() != 0);
 
     auto second = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
-            .serializationMode = BIN,
-            .nThreads = 2
+            .serialization_mode = BIN,
+            .n_threads = 2
         }
     );
     second->startServer();
@@ -186,10 +186,10 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = relay.port(),
-            .serializationMode = BIN,
+            .serialization_mode = BIN,
             // No keep-alive on either side (GCourtierHelperServer neither): the next byte towards
             // the server after cutAfter() is the result's, never a ping or a pong
-            .pingInterval = {0s}
+            .ping_interval = {0s}
         }
     );
     client->setItemProcessor([&mutex, &evaluated, release](GFaultyContainer &item) {
@@ -219,7 +219,7 @@ TEST_CASE(
             Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
-    relay.setUpstream(second->getPort());
+    relay.setUpstream(second->port());
     relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 0);
     release->count_down();
 

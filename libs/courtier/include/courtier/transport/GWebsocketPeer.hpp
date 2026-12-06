@@ -89,7 +89,7 @@ namespace Gem::Courtier::Consumers {
  *    after a failed read, which would keep an io context busy). abort() ends at once and may cut.
  *
  * What a close says (GPeerClose) travels as the websocket close code, the same at both ends:
- * NORMAL as 1000, ERROR as 1011, RUN_ENDED as GCONSUMERCLOSECODERUNENDED. onClosed reports the code
+ * NORMAL as 1000, ERROR as 1011, RUN_ENDED as CONSUMER_CLOSE_CODE_RUN_ENDED. onClosed reports the code
  * received from the other end as what it says. An end that began the close reports CLOSED_HERE,
  * however the close handshake ended: a close proves nothing (GPeerI.hpp, rule 6).
  *
@@ -101,7 +101,7 @@ namespace Gem::Courtier::Consumers {
  * that the role may take as long as it likes over a message -- decoding it, encoding the answer --
  * without the connection looking idle: the peer goes on reading, and answering pings, while the role
  * works. Messages that arrive meanwhile wait for the role, in order; at
- * GWEBSOCKETMAXUNHANDLEDMESSAGES of them the peer stops reading until the role has caught up.
+ * WEBSOCKET_MAX_UNHANDLED_MESSAGES of them the peer stops reading until the role has caught up.
  * send() is posted to the socket's executor, in call order with close(). Liveness therefore needs
  * the socket's executor to have threads that do not run role code; with one executor for both it is
  * as live as the role is quick.
@@ -132,17 +132,15 @@ public:
      */
     struct GOptions {
         std::string name; ///< Who this end is, for the lines logged about control frames
-        Gem::Common::serializationMode mode =
-            Gem::Common::serializationMode::GEM_BINARY; ///< Binary or text frames
-        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-        bool verboseControlFrames = false; ///< Whether every close/ping/pong frame is logged
+        Gem::Common::SerializationMode mode =
+            Gem::Common::SerializationMode::BINARY; ///< Binary or text frames
+        bool verbose_control_frames = false; ///< Whether every close/ping/pong frame is logged
         /**
          * The silence after which a ping is sent; the connection is closed after twice that time
          * without inbound data. Zero switches the idle limit off. On a client the value holds
          * until its server has named its own in the HELLO (setKeepAlive()).
          */
-        // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-        std::chrono::milliseconds pingInterval{GBEASTCONSUMERPINGINTERVAL};
+        std::chrono::milliseconds ping_interval{CONSUMER_PING_INTERVAL};
     };
 
     /**

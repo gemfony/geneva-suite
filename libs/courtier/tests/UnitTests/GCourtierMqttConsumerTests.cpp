@@ -61,9 +61,9 @@ using Gem::Courtier::GMqttConsumerConfig;
 using Gem::Courtier::GMqttConsumerT;
 using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::Consumers::GMqttClientT;
+using Gem::Courtier::Tests::GOwnBroker;
 using Gem::Courtier::Tests::GTcpRelay;
 using Gem::Courtier::Tests::mqttTestOptions;
-using Gem::Courtier::Tests::OwnBroker;
 using namespace std::chrono_literals;
 
 namespace {
@@ -84,8 +84,8 @@ GMqttConsumerConfig testConfig() {
         .ip = options.host,
         .port = options.port,
         .topic = options.topic,
-        .nThreads = 2,
-        .pingInterval = {std::chrono::seconds(1)}
+        .n_threads = 2,
+        .ping_interval = {std::chrono::seconds(1)}
     };
 }
 
@@ -100,19 +100,19 @@ std::shared_ptr<GMqttConsumerT<GFaultyContainer>> startedServer(const GMqttConsu
  * @brief A client of @p config that runs on a thread of its own and is asked to close when this
  * goes (one that is not asked connects again, and its thread is never joined)
  */
-class RunningClient {
+class GRunningClient {
 public:
-    explicit RunningClient(const GMqttConsumerConfig &config)
+    explicit GRunningClient(const GMqttConsumerConfig &config)
       : client_(std::make_shared<GMqttClientT<GFaultyContainer>>(config))
       , thread_([client = client_] { client->run(); }) { /* nothing */
     }
-    ~RunningClient() {
+    ~GRunningClient() {
         client_->flagCloseRequested();
     }
-    RunningClient(const RunningClient &) = delete;
-    RunningClient(RunningClient &&) = delete;
-    RunningClient &operator=(const RunningClient &) = delete;
-    RunningClient &operator=(RunningClient &&) = delete;
+    GRunningClient(const GRunningClient &) = delete;
+    GRunningClient(GRunningClient &&) = delete;
+    GRunningClient &operator=(const GRunningClient &) = delete;
+    GRunningClient &operator=(GRunningClient &&) = delete;
 
     /** @brief @return The client */
     [[nodiscard]] GMqttClientT<GFaultyContainer> &client() const {
@@ -146,9 +146,9 @@ itemsOf(std::size_t n, FaultMode mode = FaultMode::NONE, unsigned int sleep_ms =
  * fatal, its slot is refilled from an unprocessed template (and the case's check of the items
  * fails). In a case that passes no item goes missing, so the policy decides nothing.
  */
-class BoundedBatch {
+class GBoundedBatch {
 public:
-    BoundedBatch(GMqttConsumerT<GFaultyContainer> &consumer, std::vector<item_ptr> &items)
+    GBoundedBatch(GMqttConsumerT<GFaultyContainer> &consumer, std::vector<item_ptr> &items)
       : consumer_(consumer)
       , done_(std::async(std::launch::async, [&consumer, &items] {
           Gem::Courtier::GSubmissionPolicy policy = GSubmissionPolicy::clone_on_partial_return();
@@ -161,16 +161,16 @@ public:
       })) { /* nothing */
     }
     /** @brief Stops the server if the batch is not done, then waits for its end */
-    ~BoundedBatch() {
+    ~GBoundedBatch() {
         if(done_.wait_for(0s) != std::future_status::ready) {
             consumer_.stopServer();
         }
         done_.wait();
     }
-    BoundedBatch(const BoundedBatch &) = delete;
-    BoundedBatch(BoundedBatch &&) = delete;
-    BoundedBatch &operator=(const BoundedBatch &) = delete;
-    BoundedBatch &operator=(BoundedBatch &&) = delete;
+    GBoundedBatch(const GBoundedBatch &) = delete;
+    GBoundedBatch(GBoundedBatch &&) = delete;
+    GBoundedBatch &operator=(const GBoundedBatch &) = delete;
+    GBoundedBatch &operator=(GBoundedBatch &&) = delete;
 
     /** @brief Waits for the batch, at most PATIENCE @return Whether it is done */
     [[nodiscard]] bool done() {
@@ -201,13 +201,13 @@ TEST_CASE(
     "[courtier][mqtt]"
 ) {
     const GMqttConsumerConfig config = testConfig();
-    const RunningClient early(config);
+    const GRunningClient early(config);
     std::this_thread::sleep_for(5s);
     CHECK(early.client().losses() >= 1); // it has joined, heard nobody, and joined again
 
     const auto consumer = startedServer(config);
     auto items = itemsOf(8);
-    BoundedBatch batch(*consumer, items);
+    GBoundedBatch batch(*consumer, items);
     REQUIRE(batch.done());
     CHECK(allProcessed(items));
 }
@@ -232,14 +232,14 @@ TEST_CASE(
 
     std::vector<item_ptr> items = itemsOf(4, FaultMode::SLEEP, 1000);
     {
-        const RunningClient dying(through_relay);
+        const GRunningClient dying(through_relay);
         REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }, PATIENCE));
-        BoundedBatch batch(*consumer, items);
+        GBoundedBatch batch(*consumer, items);
         std::this_thread::sleep_for(300ms); // it holds an item and evaluates it
         relay.setAccepting(false);
         relay.cutAll();
 
-        const RunningClient other(config);
+        const GRunningClient other(config);
         REQUIRE(batch.done());
     }
     CHECK(allProcessed(items));
@@ -264,7 +264,7 @@ TEST_CASE(
     through_relay.port = relay.port();
     const auto dying = startedServer(through_relay);
 
-    const RunningClient client(config);
+    const GRunningClient client(config);
     REQUIRE(eventually([&] { return dying->connectedClients() == 1U; }, PATIENCE));
     relay.setAccepting(false);
     relay.cutAll();
@@ -272,7 +272,7 @@ TEST_CASE(
 
     const auto next = startedServer(config);
     auto items = itemsOf(8);
-    BoundedBatch batch(*next, items);
+    GBoundedBatch batch(*next, items);
     REQUIRE(batch.done());
     CHECK(allProcessed(items));
 }
@@ -285,16 +285,16 @@ TEST_CASE(
  * the lost sessions held go back, and the batch completes.
  */
 TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][mqtt]") {
-    OwnBroker broker;
+    GOwnBroker broker;
     GMqttConsumerConfig config = testConfig();
     config.port = broker.port();
     const auto consumer = startedServer(config);
-    const RunningClient first(config);
-    const RunningClient second(config);
+    const GRunningClient first(config);
+    const GRunningClient second(config);
     REQUIRE(eventually([&] { return consumer->connectedClients() == 2U; }, PATIENCE));
 
     auto items = itemsOf(8, FaultMode::SLEEP, 500);
-    BoundedBatch batch(*consumer, items);
+    GBoundedBatch batch(*consumer, items);
     std::this_thread::sleep_for(300ms); // both clients hold an item
     broker.stop();
     std::this_thread::sleep_for(1s);

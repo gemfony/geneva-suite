@@ -47,7 +47,7 @@
 
 #include "GArchiveRoundTrip.hpp"
 
-using Gem::Weft::base_object;
+using Gem::Weft::baseObject;
 using Gem::Weft::GBinaryIArchive;
 using Gem::Weft::GBinaryOArchive;
 using Gem::Weft::Tests::roundTrip;
@@ -62,41 +62,41 @@ struct Point {
 
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("x", x);
-        ar &Gem::Weft::make_nvp("y", y);
-        ar &Gem::Weft::make_nvp("name", name);
+        ar &Gem::Weft::makeNvp("x", x);
+        ar &Gem::Weft::makeNvp("y", y);
+        ar &Gem::Weft::makeNvp("name", name);
     }
     bool operator==(const Point &) const = default;
 };
 
 // A serializable value class with a *private* serialize reached via the access
 // shim -- the common real-world case (Boost-style friending).
-class Secret {
+class GSecret {
 public:
-    Secret() = default;
-    Secret(int a, std::string b)
+    GSecret() = default;
+    GSecret(int a, std::string b)
       : a_(a)
       , b_(std::move(b)) {
     }
-    bool operator==(const Secret &) const = default;
+    bool operator==(const GSecret &) const = default;
 
 private:
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("a", a_);
-        ar &Gem::Weft::make_nvp("b", b_);
+        ar &Gem::Weft::makeNvp("a", a_);
+        ar &Gem::Weft::makeNvp("b", b_);
     }
     int a_ = 0;
     std::string b_;
 };
 
-// Inheritance, to exercise base_object.
+// Inheritance, to exercise baseObject.
 struct Base {
     int b = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::make_nvp("b", b);
+        ar &Gem::Weft::makeNvp("b", b);
     }
     bool operator==(const Base &) const = default;
 };
@@ -105,8 +105,8 @@ struct Derived : Base {
     int d = 0;
     template <typename archive_type>
     void serialize(archive_type &ar, unsigned) {
-        ar &base_object<Base>(*this);
-        ar &Gem::Weft::make_nvp("d", d);
+        ar &baseObject<Base>(*this);
+        ar &Gem::Weft::makeNvp("d", d);
     }
     bool operator==(const Derived &) const = default;
 };
@@ -293,7 +293,7 @@ TEST_CASE(
         const std::string encoded = oa.str();
         GBinaryIArchive ia(encoded);
         std::array<int, 2> two{};
-        CHECK_THROWS_AS(ia & two, Gem::Weft::weft_exception);
+        CHECK_THROWS_AS(ia & two, Gem::Weft::GWeftException);
     }
     {
         GBinaryOArchive oa;
@@ -302,7 +302,7 @@ TEST_CASE(
         const std::string encoded = oa.str();
         GBinaryIArchive ia(encoded);
         std::tuple<int, int> two{};
-        CHECK_THROWS_AS(ia & two, Gem::Weft::weft_exception);
+        CHECK_THROWS_AS(ia & two, Gem::Weft::GWeftException);
     }
 }
 
@@ -321,7 +321,7 @@ TEST_CASE("GBinaryArchive: std::atomic round-trips its held value", "[common][ar
 }
 
 // ---------------------------------------------------------------------------
-// Serializable classes: public serialize, private-via-access, and base_object.
+// Serializable classes: public serialize, private-via-access, and baseObject.
 
 TEST_CASE(
     "GBinaryArchive: a value class with a public serialize round-trips",
@@ -335,11 +335,11 @@ TEST_CASE(
     "GBinaryArchive: a class with a private serialize round-trips via access",
     "[common][archive][binary]"
 ) {
-    Secret s{99, "classified"};
+    GSecret s{99, "classified"};
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(s) == s);
 }
 
-TEST_CASE("GBinaryArchive: base_object serializes the base slice", "[common][archive][binary]") {
+TEST_CASE("GBinaryArchive: baseObject serializes the base slice", "[common][archive][binary]") {
     Derived d;
     d.b = 11;
     d.d = 22;
@@ -369,11 +369,11 @@ TEST_CASE("GBinaryArchive: truncated stream throws on underflow", "[common][arch
     const std::string truncated = oa.str().substr(0, 3); // fewer than 8 bytes
     GBinaryIArchive ia(truncated);
     std::uint64_t out = 0;
-    CHECK_THROWS_AS(ia & out, Gem::Weft::weft_exception);
+    CHECK_THROWS_AS(ia & out, Gem::Weft::GWeftException);
 }
 
 // ---------------------------------------------------------------------------
-// Failure mode: a forged length or count from the stream ends in weft_exception -- never in a
+// Failure mode: a forged length or count from the stream ends in GWeftException -- never in a
 // read past the end, a std::length_error or a huge allocation. The length check once computed
 // cursor + length, which wraps for a length near 2^64, and vector<bool> reserved a count taken
 // from the stream.
@@ -394,7 +394,7 @@ void checkForgedPrefixThrows(std::uint64_t n) {
     const std::string bytes = forgedPrefix(n);
     GBinaryIArchive ia(bytes);
     T out{};
-    CHECK_THROWS_AS(ia & out, Gem::Weft::weft_exception);
+    CHECK_THROWS_AS(ia & out, Gem::Weft::GWeftException);
 }
 
 } // namespace

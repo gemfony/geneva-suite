@@ -34,13 +34,13 @@
 /**
  * The program of section 4 of docs/writing-optimization-problems.md: the marked region is the guide's
  * code block (the test ApiSurfaceUnchanged compares them). Its problem is the one of section 6
- * (MyProblem.hpp), compiled in.
+ * (GMyProblem.hpp), compiled in.
  */
 
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
 
-#include "MyProblem.hpp"
+#include "GMyProblem.hpp"
 
 using namespace Gem::Geneva;
 
@@ -49,9 +49,9 @@ using namespace Gem::Geneva;
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
+            std::make_shared<Genome::GIndividualFactoryT<GMyProblem>>();
         go.registerContentCreator(factory);
-        auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
+        auto const best = go.optimize().getBestGlobalIndividual<GMyProblem>();
         return 0;
     }});
 }

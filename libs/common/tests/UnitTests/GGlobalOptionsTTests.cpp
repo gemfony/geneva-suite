@@ -94,7 +94,7 @@ TEST_CASE(
     GGlobalOptionsT<int> opts;
     opts.set("present", 42);
 
-    CHECK_THROWS_AS(opts.at("absent"), gem_exception);
+    CHECK_THROWS_AS(opts.at("absent"), GException);
 
     // Crucially — the failed at() must not have grown the map.
     CHECK(opts.size() == 1);

@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".py"
  */
-std::string MatplotlibEmitter::fileExtension() const {
+std::string GMatplotlibEmitter::fileExtension() const {
     return {".py"};
 }
 
@@ -91,11 +91,11 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /**
- * @brief matplotlib's line style of a gLineStyle, as a Python literal: a named style, or an
+ * @brief matplotlib's line style of a LineStyle, as a Python literal: a named style, or an
  * (offset, (on, off, ...)) dash pattern for those it has no name for
  */
-std::string_view mplLineStyle(gLineStyle line_style) {
-    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+std::string_view mplLineStyle(LineStyle line_style) {
+    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7)
     static constexpr std::array<std::string_view, 7> STYLES{
         R"("-")",
         R"("--")",
@@ -117,7 +117,7 @@ std::string mplLineAndMarker(const GDrawStyle &style) {
     if(not style.line) {
         args += ", linestyle=\"none\"";
     }
-    else if(style.line_style != gLineStyle::straight) {
+    else if(style.line_style != LineStyle::STRAIGHT) {
         args += ", linestyle=" + std::string(mplLineStyle(style.line_style));
     }
     return args;
@@ -135,20 +135,20 @@ std::string_view mplFormat(const GDrawStyle &style) {
 }
 
 /** @brief matplotlib's name of a legend corner ("lower right", ...); AUTO has none */
-std::string_view matplotlibLegendLocation(legendPosition position) {
+std::string_view matplotlibLegendLocation(LegendPosition position) {
     switch(position) {
-    case legendPosition::TOP_LEFT:
+    case LegendPosition::TOP_LEFT:
         return "upper left";
-    case legendPosition::TOP_RIGHT:
+    case LegendPosition::TOP_RIGHT:
         return "upper right";
-    case legendPosition::BOTTOM_LEFT:
+    case LegendPosition::BOTTOM_LEFT:
         return "lower left";
-    case legendPosition::BOTTOM_RIGHT:
+    case LegendPosition::BOTTOM_RIGHT:
         return "lower right";
-    case legendPosition::CENTER_RIGHT:
+    case LegendPosition::CENTER_RIGHT:
         return "center right";
-    case legendPosition::AUTO:
-    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::AUTO:
+    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
     }
     return {};
@@ -189,7 +189,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
     case ScriptKind::G2ED: {
         // A format string cannot say every line style, and a style given twice draws a warning:
         // a dashed line is given by the keywords alone.
-        const std::string format = (style.line and style.line_style != gLineStyle::straight)
+        const std::string format = (style.line and style.line_style != LineStyle::STRAIGHT)
                                      ? "\"\"" + mplLineAndMarker(style)
                                      : "\"" + std::string(mplFormat(style)) + "\"";
         call << "_a = " << ax << ".errorbar(" << bracketedRowCol(cols[0]) << ", "
@@ -199,7 +199,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case ScriptKind::G3D: {
-        if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
+        if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
             // the map lies exactly at its minimum or maximum.
@@ -207,7 +207,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
             if(not(z_hi > z_lo)) {
                 z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
             }
-            const double plane = (proj == surfaceProjection::FLOOR) ? z_lo : z_hi;
+            const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             // matplotlib sorts 3-d artists by a computed depth, which puts a map and a path drawn
             // at the same height in arbitrary order; a fixed order is used instead: the map, then
             // the surface, then the pad's overlays (default zorder 2), which therefore stay visible.
@@ -267,15 +267,15 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
         // A 1-d histogram of the raw samples (float64 or int32); same matplotlib call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "_a = " << ax << ".hist(" << bracketedRowCol(cols[0])
-             << ", bins=" << spec.n_bins_x.value_or(DEFAULTNBINSGPD) << ", label=\"" << label
+             << ", bins=" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ", label=\"" << label
              << "\")" << '\n'
              << "_c = _a[2][0].get_facecolor()" << '\n';
     } break;
     case ScriptKind::HIST2D: {
         // A histogram spec always carries its bin counts; the fallbacks are unreachable
         call << "_h = " << ax << ".hist2d(" << bracketedRowCol(cols[0]) << ", "
-             << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULTNBINSGPD)
-             << ", " << spec.n_bins_y.value_or(DEFAULTNBINSGPD) << "])" << '\n'
+             << bracketedRowCol(cols[1]) << ", bins=[" << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
+             << ", " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << "])" << '\n'
              << fig << ".colorbar(_h[3], ax=" << ax << ")" << '\n'
              << "_c = matplotlib.colormaps[\"viridis\"](0.5)" << '\n';
     } break;
@@ -290,7 +290,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
  * Emits a self-contained Python/matplotlib script for the graph plotters (GGraph2D /
  * GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters (GHistogram1D /
  * GHistogram1I / GHistogram2D). Any other plotter type (e.g. a function plotter) triggers a clear
- * gem_exception. The script selects the headless Agg backend, creates a `fig` and
+ * GException. The script selects the headless Agg backend, creates a `fig` and
  * one Axes per pad (a 3-d Axes for the 3-d graphs), sets each pad's axis labels and
  * title and plots the pad's primary-and-secondary plotters into it. It deliberately
  * ends WITHOUT `fig.savefig(...)`, so it is terminal-agnostic: a validity harness (or
@@ -300,7 +300,7 @@ mplPlotCall(const GBasePlotter &p, ScriptKind k, const std::string &ax, const st
  * @return The complete matplotlib (Python) script as a string
  */
 // NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
-std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GMatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -310,10 +310,10 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad (one is a flat Axes, the other an mplot3d Axes).
-    validateScriptPads(gpd.plotters_cnt_, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
+    validateScriptPads(gpd.plotters_cnt_, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
     warnPadOverflow(
-        "MatplotlibEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        "GMatplotlibEmitter::emitDocument()",
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -336,18 +336,18 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            // A legend sample made from the pad's legend description: a line (in the series' width
            // and style), markers, both, or a filled box, in the colour its series is drawn in.
            << "def _legend_sample(colour, sample, width, style):" << '\n'
-           << R"(    if sample in ("fill", "colour_map"):)" << '\n'
+           << R"(    if sample in ("FILL", "COLOUR_MAP"):)" << '\n'
            << "        return Patch(facecolor=colour)" << '\n'
-           << R"(    line = sample in ("line", "line_and_marker"))" << '\n'
-           << R"(    marker = sample in ("marker", "line_and_marker"))" << '\n'
+           << R"(    line = sample in ("LINE", "LINE_AND_MARKER"))" << '\n'
+           << R"(    marker = sample in ("MARKER", "LINE_AND_MARKER"))" << '\n'
            << "    extra = {\"linewidth\": width} if width > 0 else {}" << '\n'
            << R"(    return Line2D([], [], color=colour, linestyle=style if line else "none",)"
            << R"( marker="o" if marker else "none", **extra))" << '\n'
            << '\n'
            << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
-    if(gpd.getShowCanvasLabel()) {
-        result << "fig.suptitle(\"" << backslashEscape(gpd.getCanvasLabel()) << "\")" << '\n';
+    if(gpd.showCanvasLabel()) {
+        result << "fig.suptitle(\"" << backslashEscape(gpd.canvasLabel()) << "\")" << '\n';
     }
     result << '\n';
 
@@ -359,7 +359,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
             static_cast<std::size_t>(idx) + 1; // matplotlib subplot indices start at 1
 
         const ScriptKind k =
-            classifyForScript(*p, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
+            classifyForScript(*p, true, "GMatplotlibEmitter::emitDocument()", "matplotlib");
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "ax = fig.add_subplot(" << rows << ", " << cols << ", " << pad_idx
@@ -390,7 +390,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
                           classifyForScript(
                               *sp,
                               true,
-                              "MatplotlibEmitter::emitDocument()",
+                              "GMatplotlibEmitter::emitDocument()",
                               "matplotlib"
                           ),
                           "ax",

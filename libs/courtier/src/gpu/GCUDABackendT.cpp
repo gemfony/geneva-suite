@@ -47,14 +47,14 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "courtier/gpu/GCUDABackend.hpp"
+#include "courtier/gpu/GCUDABackendT.hpp"
 
 namespace Gem::Courtier::GPU {
 
 namespace {
 
 /**
- * @brief Throws a gem_exception if a CUDA driver call failed.
+ * @brief Throws a GException if a CUDA driver call failed.
  * @param r The result code returned by the CUDA driver call
  * @param what A short label describing the operation, included in the error message
  */
@@ -64,25 +64,25 @@ void cuCheck(CUresult r, const char *what) {
         const char *desc = nullptr;
         cudaDriver().getErrorName(r, &name);
         cudaDriver().getErrorString(r, &desc);
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "GCUDABackend: CUDA driver error in " << what << ": " << (name ? name : "?")
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "GCUDABackendT: CUDA driver error in " << what << ": " << (name ? name : "?")
             << " -- " << (desc ? desc : "?") << '\n'
         );
     }
 }
 
 /**
- * @brief Throws a gem_exception if an NVRTC call failed (optionally appending the build log).
+ * @brief Throws a GException if an NVRTC call failed (optionally appending the build log).
  * @param r The result code returned by the NVRTC call
  * @param what A short label describing the operation, included in the error message
  * @param log Optional NVRTC build log to append to the error message
  */
 void nvrtcCheck(nvrtcResult r, const char *what, const std::string &log = {}) {
     if(r != NVRTC_SUCCESS) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "GCUDABackend: NVRTC error in " << what << ": " << nvrtcGetErrorString(r) << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "GCUDABackendT: NVRTC error in " << what << ": " << nvrtcGetErrorString(r) << '\n'
             << (log.empty() ? std::string{} : ("NVRTC build log:\n" + log + "\n"))
         );
     }
@@ -164,7 +164,7 @@ std::string compiledPtx(
 /******************************************************************************/
 
 template <typename scalar_type>
-struct GCUDABackend<scalar_type>::Impl {
+struct GCUDABackendT<scalar_type>::Impl {
     KernelSpec spec;
     CUdevice device = 0;
     CUcontext context = nullptr;
@@ -267,7 +267,7 @@ struct GCUDABackend<scalar_type>::Impl {
  * buffers
  */
 template <typename scalar_type>
-GCUDABackend<scalar_type>::GCUDABackend()
+GCUDABackendT<scalar_type>::GCUDABackendT()
   : p_(std::make_unique<Impl>()) { /* nothing */
 }
 
@@ -276,7 +276,7 @@ GCUDABackend<scalar_type>::GCUDABackend()
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  */
 template <typename scalar_type>
-GCUDABackend<scalar_type>::~GCUDABackend() = default;
+GCUDABackendT<scalar_type>::~GCUDABackendT() = default;
 
 /**
  * @brief Returns the backend's name.
@@ -285,7 +285,7 @@ GCUDABackend<scalar_type>::~GCUDABackend() = default;
  */
 template <typename scalar_type>
 // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another backend may build its name, which a view would leave dangling
-std::string GCUDABackend<scalar_type>::name() const {
+std::string GCUDABackendT<scalar_type>::name() const {
     return "cuda";
 }
 
@@ -294,13 +294,13 @@ std::string GCUDABackend<scalar_type>::name() const {
  *
  * Selects the device, retains its primary context, and obtains the kernel module either by loading a
  * prebuilt PTX/cubin or by NVRTC-compiling a .cu source for the device's compute capability. Throws a
- * gem_exception if no device is found, the device id is out of range, or compilation/loading fails.
+ * GException if no device is found, the device id is out of range, or compilation/loading fails.
  *
  * @tparam scalar_type The host-side scalar element type of the parameter/result buffers
  * @param spec The kernel specification (device id, kernel path, entry-point name, launch config)
  */
 template <typename scalar_type>
-void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
+void GCUDABackendT<scalar_type>::initialize(const KernelSpec &spec) {
     p_->spec = spec;
 
     // Loads the driver library on first use; throws with the reason if this machine has no driver.
@@ -309,14 +309,14 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
     int n_devices = 0;
     cuCheck(drv.deviceGetCount(&n_devices), "cuDeviceGetCount");
     if(n_devices <= 0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "GCUDABackend: no CUDA devices found" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "GCUDABackendT: no CUDA devices found" << '\n'
         );
     }
     if(spec.device_id < 0 || spec.device_id >= n_devices) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "GCUDABackend: device_id " << spec.device_id
-                                            << " out of range [0," << n_devices << ")" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "GCUDABackendT: device_id " << spec.device_id
+                                          << " out of range [0," << n_devices << ")" << '\n'
         );
     }
     cuCheck(drv.deviceGet(&p_->device, spec.device_id), "cuDeviceGet");
@@ -337,9 +337,9 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
     const std::string &path = spec.path;
     if(path.ends_with(".ptx") || path.ends_with(".cubin")) {
         if(not spec.definitions.empty()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
-                << "GCUDABackend: the prebuilt module " << path << " cannot take the "
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "GCUDABackendT: the prebuilt module " << path << " cannot take the "
                 << spec.definitions.size()
                 << " preprocessor definition(s) the marshaller asks for; give the kernel source"
                 << " (.cu) instead" << '\n'
@@ -376,7 +376,7 @@ void GCUDABackend<scalar_type>::initialize(const KernelSpec &spec) {
  * @return CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK of the kernel; 0 before initialize()
  */
 template <typename scalar_type>
-int GCUDABackend<scalar_type>::maxThreadsPerBlock() const {
+int GCUDABackendT<scalar_type>::maxThreadsPerBlock() const {
     return p_->max_threads_per_block;
 }
 
@@ -393,7 +393,7 @@ int GCUDABackend<scalar_type>::maxThreadsPerBlock() const {
  * @return The items of one wave (at least 1); 0 before initialize()
  */
 template <typename scalar_type>
-std::size_t GCUDABackend<scalar_type>::itemsPerWave(
+std::size_t GCUDABackendT<scalar_type>::itemsPerWave(
     int threads_per_item,
     std::size_t shared_memory_per_block
 ) const {
@@ -448,7 +448,7 @@ std::size_t GCUDABackend<scalar_type>::itemsPerWave(
  *   (0 for none): one buffer of n_items times this, grown lazily like the others
  */
 template <typename scalar_type>
-void GCUDABackend<scalar_type>::evaluate(
+void GCUDABackendT<scalar_type>::evaluate(
     const scalar_type *params,
     int n_items,
     int dim,
@@ -550,8 +550,8 @@ void GCUDABackend<scalar_type>::evaluate(
 // Explicit instantiations. CUDA confined to this .cpp: the driver passes raw pointers, so the
 // runtime-compiled kernel interprets the buffer as its own scalar type; only the host-side byte
 // sizing (sizeof(scalar_type)) differs between the two.
-template class GCUDABackend<double>;
-template class GCUDABackend<float>;
+template class GCUDABackendT<double>;
+template class GCUDABackendT<float>;
 
 /******************************************************************************/
 

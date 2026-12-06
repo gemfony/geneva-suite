@@ -29,9 +29,9 @@
 
 /*
  * The start and the orderly end of a Geneva program, once, in a process of its own. The order it
- * checks is written down in the class comment of Gem::Geneva::GenevaInitializer.
+ * checks is written down in the class comment of Gem::Geneva::GGenevaInitializer.
  *
- * main() holds a GenevaInitializer, as a program does, and runs a short optimization on courtier's
+ * main() holds a GGenevaInitializer, as a program does, and runs a short optimization on courtier's
  * launcher (runOptimization()). When that has returned, the launcher has released the consumer, and
  * the random-number factory is still live, with its producers running. The rest of the end happens
  * after main() has returned, in the destructors of the libraries' statics; the last of them is
@@ -56,9 +56,9 @@
 // Geneva header files go here
 #include "common/concurrency/GThreadBudget.hpp"
 #include "courtier/GConsumerRegistry.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizer.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -143,7 +143,7 @@ int optimize(GOptimizer &go) {
  * @return 0 if every check passed
  */
 int runTest(int argc, char **argv) {
-    const GenevaInitializer gi; // a program's start of Geneva; it ends with this function
+    const GGenevaInitializer gi; // a program's start of Geneva; it ends with this function
 
     const int rc =
         runOptimization(argc, argv, {.optimize = [](GOptimizer &go) { return optimize(go); }});

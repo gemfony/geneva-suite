@@ -77,7 +77,7 @@ namespace Gem::Hap {
 // giving far better cache locality in the producer thread. Any
 // std::uniform_random_bit_generator (e.g. std::mt19937_64) can be substituted
 // here; every call site is engine-agnostic.
-using G_CPU_BASE_GENERATOR = xoshiro256pp;
+using G_CPU_BASE_GENERATOR = GXoshiro256pp;
 
 /**
  * @brief Name of the compiled-in public CPU engine (G_CPU_BASE_GENERATOR).
@@ -89,7 +89,7 @@ using G_CPU_BASE_GENERATOR = xoshiro256pp;
  * @return A static string literal naming the engine ("xoshiro256++" or "unknown")
  */
 inline const char *cpuEngineName() noexcept {
-    if constexpr(std::is_same_v<G_CPU_BASE_GENERATOR, xoshiro256pp>) {
+    if constexpr(std::is_same_v<G_CPU_BASE_GENERATOR, GXoshiro256pp>) {
         return "xoshiro256++";
     }
     else {
@@ -106,7 +106,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * @brief A fixed-size package of @f$B@f$ pre-generated raw random words, handed to a QUEUE proxy.
  *
  * A @c random_container is the unit of work the factory ships to a @c GRandomT<QUEUE> proxy: a flat
- * array of @f$B=@f$ @c DEFAULTARRAYSIZE 64-bit words plus a read cursor. The proxy consumes it one
+ * array of @f$B=@f$ @c DEFAULT_ARRAY_SIZE 64-bit words plus a read cursor. The proxy consumes it one
  * word at a time and returns the empty shell for recycling. It does minimal error checking (it is
  * an internal hot-path type) and is @b not thread-safe: exactly one proxy owns a container at a
  * time, so no synchronization is needed on it -- all cross-thread coordination lives in the
@@ -116,7 +116,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * @verbatim
    random_container
    +-------------------------------------------+
-   | r_ : array<uint64_t, B>   (B = DEFAULTARRAYSIZE)
+   | r_ : array<uint64_t, B>   (B = DEFAULT_ARRAY_SIZE)
    | current_pos_ : read cursor 0..B           |
    +-------------------------------------------+
      fill_from(rng,n): bulk-generate n words   (one SIMD/cuRAND call when rng supports it)
@@ -131,8 +131,7 @@ class GRandomFactory; // Forward declaration, so we can make random_container co
  * regenerates only the consumed prefix: @c refresh() refills @f$[0,\texttt{current\_pos\_})@f$ and
  * resets the cursor, so a returned container costs only as much as was actually used.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class random_container {
+class GRandomContainer {
     friend class
         GRandomFactory; // Needed so we can prevent construction of containers outside of the factory
 
@@ -140,26 +139,26 @@ public:
     /***************************************************************************/
     // Deleted constructors and assignment operators
 
-    random_container() = delete; ///< The default constructor -- intentionally deleted
-    random_container(const random_container &) =
+    GRandomContainer() = delete; ///< The default constructor -- intentionally deleted
+    GRandomContainer(const GRandomContainer &) =
         delete; ///< The copy constructor -- intentionally deleted
-    random_container(random_container &&) =
+    GRandomContainer(GRandomContainer &&) =
         delete; ///< The move constructor -- intentionally deleted
-    random_container &operator=(const random_container &) = delete; ///< intentionally deleted
-    random_container &operator=(random_container &&) = delete;      ///< Intentionally deleted
+    GRandomContainer &operator=(const GRandomContainer &) = delete; ///< intentionally deleted
+    GRandomContainer &operator=(GRandomContainer &&) = delete;      ///< Intentionally deleted
 
     /***************************************************************************/
     /** @brief The destructor */
-    ~random_container() = default;
+    ~GRandomContainer() = default;
 
     /***************************************************************************/
     /**
 	  * @brief Returns the size of the buffer.
 	  *
-	  * @return The fixed number of random numbers a full container holds (DEFAULTARRAYSIZE)
+	  * @return The fixed number of random numbers a full container holds (DEFAULT_ARRAY_SIZE)
 	  */
     static std::size_t size() {
-        return DEFAULTARRAYSIZE;
+        return DEFAULT_ARRAY_SIZE;
     }
 
     /***************************************************************************/
@@ -168,7 +167,7 @@ public:
 	  *
 	  * @return The index of the next random number to be handed out
 	  */
-    [[nodiscard]] std::size_t getCurrentPosition() const {
+    [[nodiscard]] std::size_t currentPosition() const {
         return current_pos_;
     }
 
@@ -179,7 +178,7 @@ public:
 	  * @return true if every random number in the container has been consumed, false otherwise
 	  */
     [[nodiscard]] bool empty() const {
-        return (current_pos_ >= DEFAULTARRAYSIZE);
+        return (current_pos_ >= DEFAULT_ARRAY_SIZE);
     }
 
     /***************************************************************************/
@@ -193,7 +192,7 @@ public:
 	  * @return The next raw random value, then increments the read position
 	  */
     G_CPU_BASE_GENERATOR::result_type next() {
-        GEM_DEBUG_CHECK(not empty(), "next() on an exhausted container of ", DEFAULTARRAYSIZE);
+        GEM_DEBUG_CHECK(not empty(), "next() on an exhausted container of ", DEFAULT_ARRAY_SIZE);
 
         return r_[current_pos_++];
     }
@@ -228,13 +227,13 @@ private:
 	  *
 	  * Private (only the friend GRandomFactory may construct containers). Wraps
 	  * the fill in try/catch and rethrows allocation or unknown failures as a
-	  * gem_exception.
+	  * GException.
 	  *
 	  * @tparam rng_type A std::uniform_random_bit_generator, or a bulk engine exposing generate(dst, n)
 	  * @param rng A reference to an external random number generator used to fill the whole buffer
 	  */
     template <typename rng_type>
-    explicit random_container(rng_type &rng) {
+    explicit GRandomContainer(rng_type &rng) {
         // fill_from writes into the in-object std::array -- it allocates nothing, so there is
         // no bad_alloc to guard against here (the producer's `new` has its own catch-all).
         fill_from(rng, r_.size());
@@ -259,7 +258,7 @@ private:
     /***************************************************************************/
 
     std::size_t current_pos_ = 0; ///< The current position in the array
-    std::array<G_CPU_BASE_GENERATOR::result_type, DEFAULTARRAYSIZE>
+    std::array<G_CPU_BASE_GENERATOR::result_type, DEFAULT_ARRAY_SIZE>
         r_{}; ///< Holds the actual random numbers
 };
 
@@ -348,7 +347,7 @@ public:
      * counted; if none can, the call throws and the count stays as it was.
      */
     //! [hap-factory-tuning#1]
-    void setNProducerThreads(const std::uint16_t &n_producer_threads);
+    void setNRandomNumberThreads(const std::uint16_t &n_producer_threads);
     //! [hap-factory-tuning#1]
 
     /**
@@ -359,19 +358,19 @@ public:
      *
      * @return The number of threads simultaneously producing random number packages
      */
-    [[nodiscard]] std::uint16_t getNProducerThreads() const noexcept {
+    [[nodiscard]] std::uint16_t nRandomNumberThreads() const noexcept {
         return n_producer_threads_.load();
     }
 
     /**
      * @brief Allows to retrieve the size of the random number array held by each container.
      */
-    static std::size_t getCurrentArraySize();
+    static std::size_t currentArraySize();
 
     /**
      * @brief Allows to retrieve the size of the bounded buffer of containers.
      */
-    static std::size_t getBufferSize();
+    static std::size_t bufferSize();
 
     /**
      * @brief Delivers a new random number container with the current standard size to clients.
@@ -379,22 +378,22 @@ public:
      * The first call starts the producer threads and waits until each of them has finished its start
      * -- has built its engine and filled its first container, or has ended -- so that no producer is
      * still creating GPU resources when the program can end. That wait has no time limit; if it takes
-     * longer than PRODUCERSTARTFIRSTWARNING, a warning names what is waited for, and again every
-     * PRODUCERSTARTREPEATWARNING. Other threads that draw meanwhile are served from the producers that
+     * longer than 10 s, a warning names what is waited for, and again every
+     * 60 s. Other threads that draw meanwhile are served from the producers that
      * have finished their start. Only the call that starts the producers is held behind their
      * start: a program must not end -- return from main() or call std::exit() -- while another of
      * its threads is still in a call to hap. Every call, the first after its wait included, then
-     * waits at most DEFAULTFACTORYGETWAIT milliseconds for a filled container and returns a null
-     * pointer if none came (counted in getNGetTimeouts()); callers retry. If none came and no
-     * producer thread is left -- each has ended with an error -- the call throws gem_exception with
+     * waits at most DEFAULT_FACTORY_GET_WAIT milliseconds for a filled container and returns a null
+     * pointer if none came (counted in nGetTimeouts()); callers retry. If none came and no
+     * producer thread is left -- each has ended with an error -- the call throws GException with
      * the reason and the last producer's error, so that no caller waits for ever.
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the
-     * producer count (getNProducerThreads()) and the reservation in the thread budget become k, a
+     * producer count (nRandomNumberThreads()) and the reservation in the thread budget become k, a
      * warning names both numbers, and the start counts as done. If not one can be created, the call
      * throws, and the factory stays as if never started: a later call tries again.
      */
-    std::unique_ptr<random_container> getNewRandomContainer();
+    std::unique_ptr<GRandomContainer> getNewRandomContainer();
     /**
      * @brief Retrieval of a new seed for external or internal random number generators.
      *
@@ -408,19 +407,19 @@ public:
      * Returns a (possibly partially consumed) container to the factory so its
      * used entries can be refilled and the container reused.
      */
-    void returnUsedPackage(std::unique_ptr<random_container> &&p);
+    void returnUsedPackage(std::unique_ptr<GRandomContainer> &&p);
 
     /**
      * @brief The number of random-number packages the producer threads have delivered to the fresh
      * buffer over the factory's lifetime.
      *
      * A supply-throughput signal: it climbs continuously while producers keep the buffer fed. Read
-     * together with getNGetTimeouts() to reason about whether production keeps up with demand.
+     * together with nGetTimeouts() to reason about whether production keeps up with demand.
      *
      * @return The lifetime count of packages delivered to the fresh buffer
      */
     //! [hap-factory-tuning#3]
-    [[nodiscard]] std::uint64_t getNPackagesProduced() const noexcept {
+    [[nodiscard]] std::uint64_t nPackagesProduced() const noexcept {
         return n_packages_produced_.load(std::memory_order_relaxed);
     }
     //! [hap-factory-tuning#3]
@@ -436,7 +435,7 @@ public:
      * @return The lifetime count of empty (timed-out) getNewRandomContainer() results
      */
     //! [hap-factory-tuning#4]
-    [[nodiscard]] std::uint64_t getNGetTimeouts() const noexcept {
+    [[nodiscard]] std::uint64_t nGetTimeouts() const noexcept {
         return n_get_timeouts_.load(std::memory_order_relaxed);
     }
     //! [hap-factory-tuning#4]
@@ -494,30 +493,30 @@ private:
      * The producers' reservation in the process-wide thread budget (taken when the producer
      * threads are lazily started, returned after they are joined in finalize()).
      */
-    Gem::Common::Concurrency::GThreadBudget::Reservation producer_budget_;
+    Gem::Common::Concurrency::GThreadBudget::GReservation producer_budget_;
 
     Gem::Common::Concurrency::GThreadGroup
         producer_threads_; ///< A thread group that holds the raw-random-word producer threads
 
     /**
      * @brief A bounded buffer holding the random number packages. Its queue backend is
-     * FACTORYQUEUEBACKEND (GHapEnums.hpp).
+     * FACTORY_QUEUE_BACKEND (GHapEnums.hpp).
      */
     Gem::Common::Concurrency::GMPMCQueueT<
-        std::unique_ptr<random_container>,
-        DEFAULTFACTORYBUFFERSIZE,
-        FACTORYQUEUEBACKEND>
+        std::unique_ptr<GRandomContainer>,
+        DEFAULT_FACTORY_BUFFER_SIZE,
+        FACTORY_QUEUE_BACKEND>
         p_fresh_bfr_; // Note: Absolutely needs to be defined after the thread group !!!
     /** @brief A bounded buffer holding random number packages ready for recycling */
     Gem::Common::Concurrency::GMPMCQueueT<
-        std::unique_ptr<random_container>,
-        DEFAULTFACTORYBUFFERSIZE,
-        FACTORYQUEUEBACKEND>
+        std::unique_ptr<GRandomContainer>,
+        DEFAULT_FACTORY_BUFFER_SIZE,
+        FACTORY_QUEUE_BACKEND>
         p_ret_bfr_;
 
     /**
      * Orders the start of producer threads: the first getNewRandomContainer() and
-     * setNProducerThreads(). Not held by the first draw while it waits for the start. Also guards
+     * setNRandomNumberThreads(). Not held by the first draw while it waits for the start. Also guards
      * last_producer_error_ (a producer reports its start as finished before it takes the lock).
      */
     mutable std::mutex thread_creation_mutex_;
@@ -533,7 +532,7 @@ private:
 
     mutable std::mutex seeding_mutex_; ///< Regulates start-up of the seeding process
     std::vector<seed_type> seed_collection_ =
-        std::vector<seed_type>(DEFAULTSEEDVECTORSIZE); ///< Holds pre-calculated seeds
+        std::vector<seed_type>(DEFAULT_SEED_VECTOR_SIZE); ///< Holds pre-calculated seeds
     std::vector<seed_type>::const_iterator seed_cit_ =
         seed_collection_.begin(); ///< Iterator over the seed_collection_
     std::atomic<bool> seeding_has_started_{false};
@@ -644,7 +643,7 @@ void failProducerThreadCreationsForTests(bool fail, std::size_t n_pass = 0);
  * @brief Sets how long the call that starts producer threads waits before its first warning about a
  * start that has not finished, and how long between the warnings that follow (test hook).
  *
- * The defaults are PRODUCERSTARTFIRSTWARNING and PRODUCERSTARTREPEATWARNING.
+ * The defaults are 10 s and 60 s.
  *
  * @param first The wait before the first warning
  * @param repeat The wait between later warnings

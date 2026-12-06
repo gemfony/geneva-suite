@@ -51,7 +51,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 class GAdaptionConfig;
@@ -81,9 +81,7 @@ constexpr auto gem_enum_names(PERFOBJECTTYPE) {
     );
 }
 
-const PERFOBJECTTYPE POTMIN = PERFOBJECTTYPE::PERFGDOUBLEOBJECT;
-const PERFOBJECTTYPE POTMAX = PERFOBJECTTYPE::PERFGCONSTRAINEDDOUBLEOBJECTCOLLECTION;
-constexpr std::size_t NPERFOBJECTTYPES = 5;
+inline constexpr std::size_t N_PERF_OBJECT_TYPES = 5;
 
 /******************************************************************************/
 // PERFOBJECTTYPE streams as its underlying numeric value through the shared

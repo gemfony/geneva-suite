@@ -124,14 +124,14 @@
         },
         "format": {
             "comment": [
-                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                "The format of the checkpoint files: BINARY or JSON"
             ],
             "names": [
-                "GEM_BINARY",
-                "GEM_JSON"
+                "BINARY",
+                "JSON"
             ],
-            "default": "GEM_JSON",
-            "value": "GEM_JSON"
+            "default": "JSON",
+            "value": "JSON"
         }
     },
     "quality_threshold": {
@@ -196,15 +196,15 @@
     "recombination_method": {
         "comment": [
             "The recombination method. Options",
-            "RANDOMDUPLICATIONSCHEME: random selection from available parents (the default)",
-            "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
+            "RANDOM: random selection from available parents (the default)",
+            "BY_FITNESS: selection according to the parent's value"
         ],
         "names": [
-            "RANDOMDUPLICATIONSCHEME",
-            "VALUEDUPLICATIONSCHEME"
+            "RANDOM",
+            "BY_FITNESS"
         ],
-        "default": "RANDOMDUPLICATIONSCHEME",
-        "value": "RANDOMDUPLICATIONSCHEME"
+        "default": "RANDOM",
+        "value": "RANDOM"
     },
     "population_growth": {
         "growth_rate": {
@@ -234,23 +234,23 @@
     "sorting_mode": {
         "comment": [
             "The sorting scheme. Options",
-            "MUPLUSNU_SINGLEEVAL: MUPLUSNU mode with a single evaluation criterion",
-            "MUCOMMANU_SINGLEEVAL: MUCOMMANU mode with a single evaluation criterion",
-            "MUNU1PRETAIN_SINGLEEVAL: MUCOMMANU mode with single evaluation criterion,",
+            "MU_PLUS_NU_SINGLE: MUPLUSNU mode with a single evaluation criterion",
+            "MU_COMMA_NU_SINGLE: MUCOMMANU mode with a single evaluation criterion",
+            "MU_COMMA_NU_KEEP_BEST_SINGLE: MUCOMMANU mode with single evaluation criterion,",
             "the best parent of the last iteration is retained",
             "unless a child at least as good has been found",
-            "MUPLUSNU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
-            "MUCOMMANU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
+            "MU_PLUS_NU_PARETO: MUPLUSNU mode for multiple evaluation criteria, pareto selection",
+            "MU_COMMA_NU_PARETO: MUCOMMANU mode for multiple evaluation criteria, pareto selection"
         ],
         "names": [
-            "MUPLUSNU_SINGLEEVAL",
-            "MUCOMMANU_SINGLEEVAL",
-            "MUNU1PRETAIN_SINGLEEVAL",
-            "MUPLUSNU_PARETO",
-            "MUCOMMANU_PARETO"
+            "MU_PLUS_NU_SINGLE",
+            "MU_COMMA_NU_SINGLE",
+            "MU_COMMA_NU_KEEP_BEST_SINGLE",
+            "MU_PLUS_NU_PARETO",
+            "MU_COMMA_NU_PARETO"
         ],
-        "default": "MUCOMMANU_SINGLEEVAL",
-        "value": "MUCOMMANU_SINGLEEVAL"
+        "default": "MU_COMMA_NU_SINGLE",
+        "value": "MU_COMMA_NU_SINGLE"
     },
     "step_control": {
         "comment": [

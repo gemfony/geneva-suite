@@ -73,14 +73,14 @@ int main(int argc, char **argv) {
             // below then refreshes GOptimizer's own and the loaded individual's configs, and exits.
             if(Gem::Common::GParserBuilder::updateInPlace()) {
                 (void)Gem::Common::readSettings<Gem::Courtier::GPU::GGPUConsumerConfig>(
-                    Gem::Courtier::GGPUCONSUMERCONFIGFILE
+                    Gem::Courtier::GPU_CONSUMER_CONFIG_FILE
                 );
                 go.optimize();
             }
 
             // The adapting algorithms (EA / SA) take the loaded problem's adaption configuration from its
             // factory by themselves; the program never needs the concrete type.
-            if(not go.getContentCreator()) {
+            if(not go.contentCreator()) {
                 std::cerr
                     << "No optimization problem is available. Load one with --module <path>.so"
                     << " (contributing an individual)." << '\n';

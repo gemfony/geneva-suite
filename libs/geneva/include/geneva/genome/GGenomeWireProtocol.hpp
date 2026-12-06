@@ -37,7 +37,7 @@
 #include <vector>
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named
+#include "common/GArchiveNamed.hpp" // archiveNamed
 #include "common/GLogger.hpp"
 #include "courtier/GWireProtocolT.hpp"
 #include "geneva/genome/GGenome.hpp"
@@ -60,15 +60,13 @@ namespace Gem::Geneva::Genome {
  * - `evaluated_and_modified`: worker -> server, the whole individual, whose genome the worker
  *   changed.
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 //! [courtier-geneva-commands#1]
-enum class geneva_command : std::uint32_t {
-    evaluate = 0,              ///< server -> worker: evaluate this
-    evaluation = 1,            ///< worker -> server: the results only
-    evaluated_and_modified = 2 ///< worker -> server: the whole individual
+enum class GenevaCommand : std::uint32_t {
+    EVALUATE = 0,              ///< server -> worker: evaluate this
+    EVALUATION = 1,            ///< worker -> server: the results only
+    EVALUATED_AND_MODIFIED = 2 ///< worker -> server: the whole individual
 };
 //! [courtier-geneva-commands#1]
-// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**
@@ -88,7 +86,7 @@ enum class geneva_command : std::uint32_t {
 //! [courtier-geneva-commands#2]
 struct GEvaluationResults {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises the results and the validity level.
@@ -98,13 +96,13 @@ struct GEvaluationResults {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned version) {
-        Gem::Common::archive_named(ar, "results", results);
-        Gem::Common::archive_named(ar, "validity_level", validity_level);
+        Gem::Common::archiveNamed(ar, "results", results);
+        Gem::Common::archiveNamed(ar, "validity_level", validity_level);
     }
     ///////////////////////////////////////////////////////////////////////
 
-    std::vector<individual_processing_result> results; ///< per criterion
-    double validity_level = 0.;                        ///< feasibility
+    std::vector<GIndividualProcessingResult> results; ///< per criterion
+    double validity_level = 0.;                       ///< feasibility
 };
 //! [courtier-geneva-commands#2]
 
@@ -129,7 +127,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
 
     /** @brief @return The tag on a dispatched work item: evaluate it. */
     static std::uint32_t workTag() {
-        return static_cast<std::uint32_t>(Gem::Geneva::Genome::geneva_command::evaluate);
+        return static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATE);
     }
 
     /**
@@ -141,7 +139,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      * so with `evaluated_and_modified`. The choice is a message type, not a flag inside a payload.
      *
      * @param item The processed individual
-     * @param tag Receives the geneva_command describing the return
+     * @param tag Receives the GenevaCommand describing the return
      * @param payload Receives the computed results, for an `evaluation`
      * @return true if the whole individual travels back, false if @p payload replaces it
      */
@@ -150,8 +148,8 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         std::uint32_t &tag,
         payload_type &payload
     ) {
-        tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::geneva_command::evaluation);
-        payload.results = item.getStoredResults();
+        tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION);
+        payload.results = item.storedResults();
         payload.validity_level = item.validityLevel();
         return false;
     }
@@ -165,7 +163,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      * is the live one.
      *
      * @param slot The live population element the return belongs to
-     * @param tag The geneva_command the worker chose
+     * @param tag The GenevaCommand the worker chose
      * @param payload The computed results, for an `evaluation`
      * @param item The returned individual, for an `evaluated_and_modified`
      */
@@ -175,9 +173,9 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         const payload_type *payload,
         const Gem::Geneva::Genome::GGenome *item
     ) {
-        using Gem::Geneva::Genome::geneva_command;
-        switch(static_cast<geneva_command>(tag)) {
-        case geneva_command::evaluation:
+        using Gem::Geneva::Genome::GenevaCommand;
+        switch(static_cast<GenevaCommand>(tag)) {
+        case GenevaCommand::EVALUATION:
             if(payload != nullptr) {
                 // The genome, the layout and the algorithm-owned scratch stay the element's own: the
                 // worker changed none of them, and the server has held them correctly all along.
@@ -186,7 +184,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
             }
             break;
 
-        case geneva_command::evaluated_and_modified:
+        case GenevaCommand::EVALUATED_AND_MODIFIED:
             if(item != nullptr) {
                 slot.absorbGenomeFrom(*item); // the worker changed the genome -> take it
                 slot.absorbResultsFrom(*item);

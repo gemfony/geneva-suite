@@ -41,7 +41,7 @@
 #include <vector>
 
 // Geneva headers go here
-#include "common/GMemberReflectionT.hpp" // Gem::Common::archive_named (named-member emitter)
+#include "common/GMemberReflectionT.hpp" // Gem::Common::archiveNamed (named-member emitter)
 #include "common/GSerializationHelperFunctionsT.hpp" // archiveToString() -- the wire blob
 #include "geneva/genome/GAdaptionKernels.hpp"
 #include "geneva/genome/GGenomeLayout.hpp"
@@ -51,7 +51,7 @@
  * Non-intrusive serialization support for the (otherwise POD-clean) adaption-layout structs. The bodies
  * are exposed as free gem_archive_serialize() overloads in the structs' own namespace, so the GArchive
  * codec's class dispatch finds them by ADL (the analogue of a non-intrusive serialize()); each is written
- * once against Gem::Common::archive_named and works unchanged across the binary and JSON codecs.
+ * once against Gem::Common::archiveNamed and works unchanged across the binary and JSON codecs.
  *
  * The layout is serialised by value as part of GGenome's transport encoding (it carries no pointers and no
  * evolving state, so a flat serialisation is sufficient and self-contained).
@@ -67,16 +67,16 @@ namespace Gem::Geneva::Genome {
  */
 template <class archive_type, typename T>
 void gem_archive_serialize(archive_type &ar, GaussConfig<T> &g) {
-    using Gem::Common::archive_named;
-    archive_named(ar, "sigma_sigma", g.sigma_sigma);
-    archive_named(ar, "min_sigma", g.min_sigma);
-    archive_named(ar, "max_sigma", g.max_sigma);
-    archive_named(ar, "min_ad_prob", g.min_ad_prob);
-    archive_named(ar, "max_ad_prob", g.max_ad_prob);
-    archive_named(ar, "adapt_ad_prob", g.adapt_ad_prob);
-    archive_named(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
-    archive_named(ar, "adaption_threshold", g.adaption_threshold);
-    archive_named(ar, "mode", g.mode);
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "sigma_sigma", g.sigma_sigma);
+    archiveNamed(ar, "min_sigma", g.min_sigma);
+    archiveNamed(ar, "max_sigma", g.max_sigma);
+    archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
+    archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
+    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
+    archiveNamed(ar, "adaption_threshold", g.adaption_threshold);
+    archiveNamed(ar, "mode", g.mode);
 }
 
 /**
@@ -88,23 +88,23 @@ void gem_archive_serialize(archive_type &ar, GaussConfig<T> &g) {
  */
 template <class archive_type, typename T>
 void gem_archive_serialize(archive_type &ar, BiGaussConfig<T> &g) {
-    using Gem::Common::archive_named;
-    archive_named(ar, "sigma_sigma1", g.sigma_sigma1);
-    archive_named(ar, "sigma_sigma2", g.sigma_sigma2);
-    archive_named(ar, "sigma_delta", g.sigma_delta);
-    archive_named(ar, "min_sigma1", g.min_sigma1);
-    archive_named(ar, "max_sigma1", g.max_sigma1);
-    archive_named(ar, "min_sigma2", g.min_sigma2);
-    archive_named(ar, "max_sigma2", g.max_sigma2);
-    archive_named(ar, "min_delta", g.min_delta);
-    archive_named(ar, "max_delta", g.max_delta);
-    archive_named(ar, "min_ad_prob", g.min_ad_prob);
-    archive_named(ar, "max_ad_prob", g.max_ad_prob);
-    archive_named(ar, "adapt_ad_prob", g.adapt_ad_prob);
-    archive_named(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
-    archive_named(ar, "adaption_threshold", g.adaption_threshold);
-    archive_named(ar, "use_symmetric_sigmas", g.use_symmetric_sigmas);
-    archive_named(ar, "mode", g.mode);
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "sigma_sigma1", g.sigma_sigma1);
+    archiveNamed(ar, "sigma_sigma2", g.sigma_sigma2);
+    archiveNamed(ar, "sigma_delta", g.sigma_delta);
+    archiveNamed(ar, "min_sigma1", g.min_sigma1);
+    archiveNamed(ar, "max_sigma1", g.max_sigma1);
+    archiveNamed(ar, "min_sigma2", g.min_sigma2);
+    archiveNamed(ar, "max_sigma2", g.max_sigma2);
+    archiveNamed(ar, "min_delta", g.min_delta);
+    archiveNamed(ar, "max_delta", g.max_delta);
+    archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
+    archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
+    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "adapt_sigma_prob", g.adapt_sigma_prob);
+    archiveNamed(ar, "adaption_threshold", g.adaption_threshold);
+    archiveNamed(ar, "use_symmetric_sigmas", g.use_symmetric_sigmas);
+    archiveNamed(ar, "mode", g.mode);
 }
 
 /**
@@ -115,11 +115,11 @@ void gem_archive_serialize(archive_type &ar, BiGaussConfig<T> &g) {
  */
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
-    using Gem::Common::archive_named;
-    archive_named(ar, "min_ad_prob", g.min_ad_prob);
-    archive_named(ar, "max_ad_prob", g.max_ad_prob);
-    archive_named(ar, "adapt_ad_prob", g.adapt_ad_prob);
-    archive_named(ar, "mode", g.mode);
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "min_ad_prob", g.min_ad_prob);
+    archiveNamed(ar, "max_ad_prob", g.max_ad_prob);
+    archiveNamed(ar, "adapt_ad_prob", g.adapt_ad_prob);
+    archiveNamed(ar, "mode", g.mode);
 }
 
 // The genome layout holds structure-only groups. The adaptor configuration lives on the (transient,
@@ -133,11 +133,11 @@ void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
  */
 template <class archive_type, typename T>
 void gem_archive_serialize(archive_type &ar, GroupStructure<T> &g) {
-    using Gem::Common::archive_named;
-    archive_named(ar, "start", g.start);
-    archive_named(ar, "len", g.len);
-    archive_named(ar, "label_id", g.label_id);
-    archive_named(ar, "active", g.active);
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "start", g.start);
+    archiveNamed(ar, "len", g.len);
+    archiveNamed(ar, "label_id", g.label_id);
+    archiveNamed(ar, "active", g.active);
 }
 
 /******************************************************************************/
@@ -184,10 +184,10 @@ bool channelGroupsUniform(const ChannelLayout<T> &c) {
  */
 template <class archive_type, typename T>
 void saveChannelLayout(archive_type &ar, const ChannelLayout<T> &c) {
-    using Gem::Common::archive_named;
+    using Gem::Common::archiveNamed;
     bool compact = channelGroupsUniform<T>(c);
-    archive_named(ar, "compact", compact);
-    archive_named(
+    archiveNamed(ar, "compact", compact);
+    archiveNamed(
         ar,
         "groups",
         c.groups
@@ -212,19 +212,19 @@ void saveChannelLayout(archive_type &ar, const ChannelLayout<T> &c) {
             g_init_upper.push_back(c.init_upper[g.start]);
             g_fold.push_back(c.fold[g.start]);
         }
-        archive_named(ar, "g_lower", g_lower);
-        archive_named(ar, "g_upper", g_upper);
-        archive_named(ar, "g_init_lower", g_init_lower);
-        archive_named(ar, "g_init_upper", g_init_upper);
-        archive_named(ar, "g_fold", g_fold);
+        archiveNamed(ar, "g_lower", g_lower);
+        archiveNamed(ar, "g_upper", g_upper);
+        archiveNamed(ar, "g_init_lower", g_init_lower);
+        archiveNamed(ar, "g_init_upper", g_init_upper);
+        archiveNamed(ar, "g_fold", g_fold);
     }
     else {
-        archive_named(ar, "lower", c.lower);
-        archive_named(ar, "upper", c.upper);
-        archive_named(ar, "init_lower", c.init_lower);
-        archive_named(ar, "init_upper", c.init_upper);
-        archive_named(ar, "fold", c.fold);
-        archive_named(ar, "active", c.active);
+        archiveNamed(ar, "lower", c.lower);
+        archiveNamed(ar, "upper", c.upper);
+        archiveNamed(ar, "init_lower", c.init_lower);
+        archiveNamed(ar, "init_upper", c.init_upper);
+        archiveNamed(ar, "fold", c.fold);
+        archiveNamed(ar, "active", c.active);
     }
 }
 
@@ -238,21 +238,21 @@ void saveChannelLayout(archive_type &ar, const ChannelLayout<T> &c) {
  */
 template <class archive_type, typename T>
 void loadChannelLayout(archive_type &ar, ChannelLayout<T> &c) {
-    using Gem::Common::archive_named;
+    using Gem::Common::archiveNamed;
     bool compact = false;
-    archive_named(ar, "compact", compact);
-    archive_named(ar, "groups", c.groups);
+    archiveNamed(ar, "compact", compact);
+    archiveNamed(ar, "groups", c.groups);
     if(compact) {
         std::vector<T> g_lower;
         std::vector<T> g_upper;
         std::vector<T> g_init_lower;
         std::vector<T> g_init_upper;
         std::vector<std::uint8_t> g_fold;
-        archive_named(ar, "g_lower", g_lower);
-        archive_named(ar, "g_upper", g_upper);
-        archive_named(ar, "g_init_lower", g_init_lower);
-        archive_named(ar, "g_init_upper", g_init_upper);
-        archive_named(ar, "g_fold", g_fold);
+        archiveNamed(ar, "g_lower", g_lower);
+        archiveNamed(ar, "g_upper", g_upper);
+        archiveNamed(ar, "g_init_lower", g_init_lower);
+        archiveNamed(ar, "g_init_upper", g_init_upper);
+        archiveNamed(ar, "g_fold", g_fold);
         // The groups tile [0, size()) contiguously, so size == past-the-end of the last group.
         const std::size_t size =
             c.groups.empty()
@@ -277,12 +277,12 @@ void loadChannelLayout(archive_type &ar, ChannelLayout<T> &c) {
         }
     }
     else {
-        archive_named(ar, "lower", c.lower);
-        archive_named(ar, "upper", c.upper);
-        archive_named(ar, "init_lower", c.init_lower);
-        archive_named(ar, "init_upper", c.init_upper);
-        archive_named(ar, "fold", c.fold);
-        archive_named(ar, "active", c.active);
+        archiveNamed(ar, "lower", c.lower);
+        archiveNamed(ar, "upper", c.upper);
+        archiveNamed(ar, "init_lower", c.init_lower);
+        archiveNamed(ar, "init_upper", c.init_upper);
+        archiveNamed(ar, "fold", c.fold);
+        archiveNamed(ar, "active", c.active);
     }
 }
 
@@ -318,12 +318,12 @@ void gem_archive_serialize(archive_type &ar, ChannelLayout<T> &c) {
 //! [weft-layout-nonintrusive]
 template <class archive_type>
 void gem_archive_serialize(archive_type &ar, GGenomeLayout &l) {
-    using Gem::Common::archive_named;
-    archive_named(ar, "d", l.d);
-    archive_named(ar, "f", l.f);
-    archive_named(ar, "i", l.i);
-    archive_named(ar, "b", l.b);
-    archive_named(ar, "labels", l.labels);
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "d", l.d);
+    archiveNamed(ar, "f", l.f);
+    archiveNamed(ar, "i", l.i);
+    archiveNamed(ar, "b", l.b);
+    archiveNamed(ar, "labels", l.labels);
 
     if constexpr(not archive_type::is_saving) {
         l.invalidateId();
@@ -347,8 +347,8 @@ namespace Gem::Geneva::Genome {
  */
 inline std::string layoutToWireBlob(const GGenomeLayout &layout) {
     // The layout tree is archive-generic (gem_archive_serialize overloads above)
-    using enum Gem::Common::serializationMode;
-    return Gem::Common::archiveToString("layout", layout, GEM_BINARY);
+    using enum Gem::Common::SerializationMode;
+    return Gem::Common::archiveToString("layout", layout, BINARY);
 }
 
 /******************************************************************************/
@@ -360,8 +360,8 @@ inline std::string layoutToWireBlob(const GGenomeLayout &layout) {
  */
 inline std::shared_ptr<const GGenomeLayout> layoutFromWireBlob(const std::string &blob) {
     auto layout = std::make_shared<GGenomeLayout>();
-    using enum Gem::Common::serializationMode;
-    Gem::Common::archiveFromString("layout", *layout, blob, GEM_BINARY);
+    using enum Gem::Common::SerializationMode;
+    Gem::Common::archiveFromString("layout", *layout, blob, BINARY);
     return layout;
 }
 

@@ -94,7 +94,7 @@ public:
     /**
      * @brief Reads an adaption file
      * @param file The file
-     * @throws gem_exception naming the file: one that does not exist or is no JSON object, an
+     * @throws GException naming the file: one that does not exist or is no JSON object, an
      *         unknown key (with the nearest known one), a value of the wrong type, an adaptor a
      *         value type does not have, a key the adaptor of the defaults it stands under does not
      *         take
@@ -105,7 +105,7 @@ public:
      * @brief The adaption configuration of a genome: each group's adaptor from the rules
      * @param genome The genome (of the population the algorithm runs on)
      * @return The configuration, built from the genome's groups
-     * @throws gem_exception naming the file: a label the genome does not have, an adaptor or a key
+     * @throws GException naming the file: a label the genome does not have, an adaptor or a key
      *         of a label's entry that does not fit a group carrying the label
      */
     [[nodiscard]] GAdaptionConfig resolve(const Genome::GGenome &genome) const;
@@ -117,7 +117,7 @@ public:
      * @param type The group's value type: "double", "float", "int32" or "bool"
      * @param label The group's label; empty for a group without one
      * @return The settings of the group's adaptor
-     * @throws gem_exception naming the file: an adaptor or a key that does not fit the value type
+     * @throws GException naming the file: an adaptor or a key that does not fit the value type
      */
     [[nodiscard]] GAdaptorSettings
     settingsFor(const std::string &type, const std::string &label) const;

@@ -108,10 +108,8 @@ TEST_CASE(
     "serializationModeToString: maps known modes to their labels",
     "[common][helper-nonT][serialization-mode]"
 ) {
-    static_assert(
-        serializationModeToString(serializationMode::GEM_BINARY) == "GArchive binary mode"
-    );
-    static_assert(serializationModeToString(serializationMode::GEM_JSON) == "GArchive JSON mode");
+    static_assert(serializationModeToString(SerializationMode::BINARY) == "GArchive binary mode");
+    static_assert(serializationModeToString(SerializationMode::JSON) == "GArchive JSON mode");
     SUCCEED();
 }
 
@@ -149,11 +147,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "DEFAULTMAXNHARDWARETHREADS: not below the fallback thread count",
+    "DEFAULT_MAX_N_HARDWARE_THREADS: not below the fallback thread count",
     "[common][helper-nonT][threads]"
 ) {
-    STATIC_CHECK(DEFAULTNHARDWARETHREADS >= 1u);
-    STATIC_CHECK(DEFAULTMAXNHARDWARETHREADS >= DEFAULTNHARDWARETHREADS);
+    STATIC_CHECK(DEFAULT_N_HARDWARE_THREADS >= 1u);
+    STATIC_CHECK(DEFAULT_MAX_N_HARDWARE_THREADS >= DEFAULT_N_HARDWARE_THREADS);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,12 +184,12 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// touch_time / loadTextDataFromFile / loadTextLinesFromFile
+// touchTime / loadTextDataFromFile / loadTextLinesFromFile
 
-TEST_CASE("touch_time: creates a file with the given content", "[common][helper-nonT][file]") {
+TEST_CASE("touchTime: creates a file with the given content", "[common][helper-nonT][file]") {
     auto const p = scratchPath("touch_create.txt");
 
-    auto const t = touch_time(p, "hello world", false);
+    auto const t = touchTime(p, "hello world", false);
     REQUIRE(std::filesystem::exists(p));
     CHECK(loadTextDataFromFile(p) == "hello world");
     (void)t; // returned timestamp is informational
@@ -200,52 +198,52 @@ TEST_CASE("touch_time: creates a file with the given content", "[common][helper-
 }
 
 TEST_CASE(
-    "touch_time: an existing file keeps its content and the new content is appended",
+    "touchTime: an existing file keeps its content and the new content is appended",
     "[common][helper-nonT][file]"
 ) {
     // Touching an existing file keeps its content, also with the default empty content (a file
     // opened in the default mode would be truncated)
     auto const p = scratchPath("touch_keeps.txt");
 
-    touch_time(p, "before", false);
+    touchTime(p, "before", false);
     REQUIRE(loadTextDataFromFile(p) == "before");
-    touch_time(p);
+    touchTime(p);
     CHECK(loadTextDataFromFile(p) == "before");
-    touch_time(p, " after", false);
+    touchTime(p, " after", false);
     CHECK(loadTextDataFromFile(p) == "before after");
 
     std::filesystem::remove(p);
 }
 
 TEST_CASE(
-    "touch_time: touching an existing file moves its time forward",
+    "touchTime: touching an existing file moves its time forward",
     "[common][helper-nonT][file]"
 ) {
     auto const p = scratchPath("touch_time_moves.txt");
-    touch_time(p, "x", false);
+    touchTime(p, "x", false);
     auto const old_time = std::filesystem::last_write_time(p) - std::chrono::hours(1);
     std::filesystem::last_write_time(p, old_time);
 
-    CHECK(touch_time(p) > old_time);
+    CHECK(touchTime(p) > old_time);
     CHECK(std::filesystem::last_write_time(p) > old_time);
 
     std::filesystem::remove(p);
 }
 
 TEST_CASE(
-    "touch_time: a file that cannot be written is a gem_exception",
+    "touchTime: a file that cannot be written is a GException",
     "[common][helper-nonT][file]"
 ) {
-    CHECK_THROWS_AS(touch_time(scratchPath("absent-directory") / "file.txt"), gem_exception);
+    CHECK_THROWS_AS(touchTime(scratchPath("absent-directory") / "file.txt"), GException);
 }
 
 TEST_CASE(
-    "touch_time: remove_if_not_present cleans up newly-created files",
+    "touchTime: remove_if_not_present cleans up newly-created files",
     "[common][helper-nonT][file]"
 ) {
     auto const p = scratchPath("touch_remove.txt");
 
-    touch_time(p, "x", true); // path did not exist, so this should remove it
+    touchTime(p, "x", true); // path did not exist, so this should remove it
     CHECK_FALSE(std::filesystem::exists(p));
 }
 
@@ -290,8 +288,8 @@ TEST_CASE(
     "splitString: a separator of more than one character throws",
     "[common][helper-nonT][split]"
 ) {
-    CHECK_THROWS_AS(splitString("a,b", ",;"), gem_exception);
-    CHECK_THROWS_AS(splitString("a,b", ""), gem_exception);
+    CHECK_THROWS_AS(splitString("a,b", ",;"), GException);
+    CHECK_THROWS_AS(splitString("a,b", ""), GException);
 }
 
 TEST_CASE(
@@ -314,7 +312,7 @@ TEST_CASE(
     CHECK(splitFields("", ",") == fields{""});
     CHECK(splitFields(",", ",") == fields{"", ""});
     CHECK(splitFields("a;b", ",") == fields{"a;b"});
-    CHECK_THROWS_AS(splitFields("a,b", ",;"), gem_exception);
+    CHECK_THROWS_AS(splitFields("a,b", ",;"), GException);
 }
 
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
@@ -368,16 +366,16 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// duration_from_string
+// durationFromString
 
 TEST_CASE(
-    "duration_from_string: 'HH:MM:SS' converts to a duration<double>",
+    "durationFromString: 'HH:MM:SS' converts to a duration<double>",
     "[common][helper-nonT][duration]"
 ) {
-    auto const d = duration_from_string("00:01:30");
+    auto const d = durationFromString("00:01:30");
     CHECK(d.count() == 90.0);
 
-    auto const d2 = duration_from_string("01:00:00");
+    auto const d2 = durationFromString("01:00:00");
     CHECK(d2.count() == 3600.0);
 }
 
@@ -542,11 +540,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "backupExistingFile: a failed rename is a gem_exception and no backup is reported",
+    "backupExistingFile: a failed rename is a GException and no backup is reported",
     "[common][helper-nonT][backup]"
 ) {
     // The warning that names the backup follows a successful rename, and a failed rename is
-    // reported as a gem_exception, not as a std::filesystem::filesystem_error.
+    // reported as a GException, not as a std::filesystem::filesystem_error.
     if(::geteuid() == 0) {
         SKIP("run as root: a directory without write permission does not stop the rename");
     }
@@ -561,7 +559,7 @@ TEST_CASE(
 
     auto const capture = std::make_shared<BackupCapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
-    CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), gem_exception);
+    CHECK_THROWS_AS(backupExistingFile(target.string(), "GUnitTest: Warning!"), GException);
     GEM_LOGGER.resetLogTargets();
     for(auto const &m : capture->messages) {
         CHECK(not m.contains(".bak_"));
@@ -618,7 +616,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a failed stream is a gem_exception and leaves the target as it was",
+    "replaceFileAtomically: a failed stream is a GException and leaves the target as it was",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-stream-fails");
@@ -635,7 +633,7 @@ TEST_CASE(
             },
             "GUnitTest"
         ),
-        gem_exception
+        GException
     );
     CHECK(wholeFile(target) == "old");
     CHECK(entriesIn(dir) == 1);
@@ -657,27 +655,27 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a directory that cannot be created is a gem_exception",
+    "replaceFileAtomically: a directory that cannot be created is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-dir-is-file");
     replaceWith(dir / "plain", "a file where the directory would be");
-    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), gem_exception);
+    CHECK_THROWS_AS(replaceWith(dir / "plain" / "data.txt", "x"), GException);
     CHECK(wholeFile(dir / "plain") == "a file where the directory would be");
-    CHECK_THROWS_AS(replaceWith(dir / "", "x"), gem_exception); // a path that names no file
+    CHECK_THROWS_AS(replaceWith(dir / "", "x"), GException); // a path that names no file
     CHECK(entriesIn(dir) == 1);
 
     std::filesystem::remove_all(dir);
 }
 
 TEST_CASE(
-    "replaceFileAtomically: a target that cannot be replaced is a gem_exception",
+    "replaceFileAtomically: a target that cannot be replaced is a GException",
     "[common][helper-nonT][replace-file]"
 ) {
     auto const dir = freshDir("replace-target-is-dir");
     auto const target = dir / "data.txt";
     std::filesystem::create_directories(target / "inside"); // a non-empty directory
-    CHECK_THROWS_AS(replaceWith(target, "x"), gem_exception);
+    CHECK_THROWS_AS(replaceWith(target, "x"), GException);
     CHECK(std::filesystem::is_directory(target / "inside"));
     CHECK(entriesIn(dir) == 1); // the temporary file is gone
 
@@ -806,7 +804,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "runExternalCommand: a missing program raises gem_exception",
+    "runExternalCommand: a missing program raises GException",
     "[common][helper-nonT][external-command]"
 ) {
     // With a directory part the path is used as given; without one PATH is searched
@@ -814,7 +812,7 @@ TEST_CASE(
         runExternalCommand("/gem-no-such-directory/gem-no-such-program", {"x"}, {}),
         Catch::Matchers::ContainsSubstring("Command: /gem-no-such-directory/gem-no-such-program x")
     );
-    CHECK_THROWS_AS(runExternalCommand("gem-no-such-program-in-path", {}, {}), gem_exception);
+    CHECK_THROWS_AS(runExternalCommand("gem-no-such-program-in-path", {}, {}), GException);
 }
 
 TEST_CASE(
@@ -1012,7 +1010,7 @@ TEST_CASE(
     "Gem::Common::commandLineHasFlag finds a switch as a whole argument",
     "[common][helpers]"
 ) {
-    Gem::Common::Testing::CommandLine words({"--ignore_unknown_keys", "--update_configs=1", "x"});
+    Gem::Common::Testing::GCommandLine words({"--ignore_unknown_keys", "--update_configs=1", "x"});
     REQUIRE(words.argc() == 4);
     CHECK(Gem::Common::commandLineHasFlag(4, words.argv(), Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG));
     CHECK_FALSE(

@@ -69,26 +69,6 @@
 
 namespace Gem::Geneva {
 
-constexpr std::size_t GII_DEF_NTRIANGLES = static_cast<std::size_t>(300);
-constexpr double GII_DEF_STARTSIZE = -1.; // < 0: random in [min_size, max_size[
-constexpr double GII_DEF_MINSIZE = 0.;
-constexpr double GII_DEF_MAXSIZE = 0.3;
-constexpr double GII_DEF_MINOPAQUENESS = 0.3;
-constexpr double GII_DEF_MAXOPAQUENESS = 0.6;
-
-constexpr std::size_t GII_DEF_COLORDEPTH = 8;
-constexpr std::size_t GII_DEF_NCOLORS = Gem::Common::PowSmallPosInt<2, GII_DEF_COLORDEPTH>();
-constexpr std::size_t GII_DEF_MAXCOLOR = GII_DEF_NCOLORS - 1;
-constexpr double GII_DEF_BGRED = 0.9;
-constexpr double GII_DEF_BGGREEN = 0.9;
-constexpr double GII_DEF_BGBLUE = 0.9;
-constexpr bool GII_DEF_ALPHASORT = true;
-constexpr bool GII_DEF_CHBGCOLOR = false;
-constexpr bool GII_DEF_MUTATE_ALPHA_CHANNEL = false;
-
-constexpr int GII_DEF_IMAGE_WIDTH = 1024;
-constexpr int GII_DEF_IMAGE_HEIGHT = 768;
-
 using SCREENSIZE_t = std::tuple<std::size_t, std::size_t>;
 
 // Circle-based triangle model. A host-side inspection/representation (off the fitness/GPU path;
@@ -125,12 +105,12 @@ class GImageIndividual final : public Genome::GGenomeT<GImageIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("width_", self.width_),
-            Gem::Common::make_member("height_", self.height_),
-            Gem::Common::make_member("n_triangles_", self.n_triangles_),
-            Gem::Common::make_member("alpha_sort_", self.alpha_sort_),
-            Gem::Common::make_member("change_bg_color_", self.change_bg_color_),
-            Gem::Common::make_member("mutate_alpha_channel_", self.mutate_alpha_channel_)
+            Gem::Common::makeMember("width_", self.width_),
+            Gem::Common::makeMember("height_", self.height_),
+            Gem::Common::makeMember("n_triangles_", self.n_triangles_),
+            Gem::Common::makeMember("alpha_sort_", self.alpha_sort_),
+            Gem::Common::makeMember("change_bg_color_", self.change_bg_color_),
+            Gem::Common::makeMember("mutate_alpha_channel_", self.mutate_alpha_channel_)
         );
     }
 
@@ -153,18 +133,18 @@ public:
 
     /** @brief The configurable values parsed from the config file. */
     struct Config {
-        std::size_t n_triangles = GII_DEF_NTRIANGLES;
-        double bg_red = GII_DEF_BGRED;
-        double bg_green = GII_DEF_BGGREEN;
-        double bg_blue = GII_DEF_BGBLUE;
-        double start_size = GII_DEF_STARTSIZE;
-        double min_size = GII_DEF_MINSIZE;
-        double max_size = GII_DEF_MAXSIZE;
-        double min_opaqueness = GII_DEF_MINOPAQUENESS;
-        double max_opaqueness = GII_DEF_MAXOPAQUENESS;
-        bool alpha_sort = GII_DEF_ALPHASORT;
-        bool change_bg_color = GII_DEF_CHBGCOLOR;
-        bool mutate_alpha_channel = GII_DEF_MUTATE_ALPHA_CHANNEL;
+        std::size_t n_triangles = (static_cast<std::size_t>(300));
+        double bg_red = 0.9;
+        double bg_green = 0.9;
+        double bg_blue = 0.9;
+        double start_size = -1.;
+        double min_size = 0.;
+        double max_size = 0.3;
+        double min_opaqueness = 0.3;
+        double max_opaqueness = 0.6;
+        bool alpha_sort = true;
+        bool change_bg_color = false;
+        bool mutate_alpha_channel = false;
 
         /** @brief Checks the parsed values against the ranges settings() documents (after every read) */
         void check() const;
@@ -270,13 +250,13 @@ public:
     static void applyConfig(GImageIndividual &ind, const Config &c);
 
     /** @brief Retrieves the number of triangles */
-    std::size_t getNTriangles() const;
+    std::size_t nTriangles() const;
     /** @brief Retrieves an array with the triangle data, using the circular triangle definition */
     std::vector<CircleTriangle> getTriangleData() const;
     /** @brief Checks whether background colors shall be changed */
-    bool getChangeBGColor() const;
+    bool changeBGColor() const;
     /** @brief Checks whether the alpha channel of triangles shall be mutated */
-    bool getMutateAlphaChannel() const;
+    bool mutateAlphaChannel() const;
 
     /*******************************************************************************************/
     /**
@@ -318,13 +298,13 @@ protected:
 private:
     /******************************************************************************/
     // Local parameters
-    int width_{GII_DEF_IMAGE_WIDTH}, height_{GII_DEF_IMAGE_HEIGHT}; ///< Image dimensions
-    std::size_t n_triangles_{GII_DEF_NTRIANGLES};                   ///< The number of triangles
-    bool alpha_sort_{GII_DEF_ALPHASORT};
+    int width_{1024}, height_{768};                            ///< Image dimensions
+    std::size_t n_triangles_{(static_cast<std::size_t>(300))}; ///< The number of triangles
+    bool alpha_sort_{true};
     ///< Indicates whether triangles should be sorted according to their alpha channel
-    bool change_bg_color_{GII_DEF_CHBGCOLOR}; ///< Whether the background color should be mutated
+    bool change_bg_color_{false}; ///< Whether the background color should be mutated
     /// Indicates whether the alpha-channel of triangle colors shall be mutated
-    bool mutate_alpha_channel_{GII_DEF_MUTATE_ALPHA_CHANNEL};
+    bool mutate_alpha_channel_{false};
 
 protected:
 };

@@ -70,8 +70,8 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GRandomSearch) // N
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
     // The factory is the GOptimizationAlgorithmFactoryT scaffold instantiated for this
-    // algorithm, spelled right here -- it generates the config path, getMnemonic(),
-    // getAlgorithmName(), getObject_() and the constructors, and a factory IS the
+    // algorithm, spelled right here -- it generates the config path, mnemonic(),
+    // algorithmName(), getObject_() and the constructors, and a factory IS the
     // provider the algorithm store holds, so nothing wraps it. An algorithm that needs
     // more from its factory -- a configureProduct_() step, say -- derives a class from this
     // instantiation instead.

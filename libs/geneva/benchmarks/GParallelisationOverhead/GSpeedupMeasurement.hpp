@@ -69,17 +69,12 @@
 namespace Gem::Geneva::SpeedupMeasurement {
 
 /******************************************************************************/
-/**
- * The slope of the reference line must reach this fraction of the number of evaluations of a
- * run; below it the reference is rejected as not serial.
- */
-inline constexpr double MINSERIALSLOPEFRACTION = 0.8;
 
 /**
  * The serial reference fits a line with errors through its measurements; that takes at least
  * three of them.
  */
-inline constexpr std::size_t MINREFERENCEPOINTS = 3;
+inline constexpr std::size_t MIN_REFERENCE_POINTS = 3;
 
 /// A line f(x) = a + b*x: a, the error of a, b, the error of b
 using Line = std::tuple<double, double, double, double>;
@@ -154,10 +149,10 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // A line through two points has no error estimate (the errors come out infinite or
     // undefined), and a reference without errors would make every speed-up error meaningless.
     const std::size_t n_points = schedule.delays.size() * schedule.n_measurements;
-    if(n_points < MINREFERENCEPOINTS) {
+    if(n_points < MIN_REFERENCE_POINTS) {
         throw std::runtime_error(
             "the serial reference has " + std::to_string(n_points) +
-            " measurements; it needs at least " + std::to_string(MINREFERENCEPOINTS) +
+            " measurements; it needs at least " + std::to_string(MIN_REFERENCE_POINTS) +
             " (delays times n_measurements in the reference configuration) to give its line an "
             "error."
         );
@@ -180,7 +175,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // The algorithm submits through the process-wide consumer. Make that the serial one, whatever
     // was asked for on the command line: the reference is the time one worker needs.
     const auto serial_consumer = Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         Gem::Geneva::consumerModules()
     );
 
@@ -209,14 +204,14 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // well below that number, the evaluations overlapped and this was no serial reference.
     // The first iteration evaluates the whole population, every later one the children only.
     const auto population = static_cast<double>(ea_alg_master->configuredPopulationSize());
-    const auto n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
+    const auto n_children = static_cast<double>(ea_alg_master->defaultNChildren());
     const double n_evaluations =
         population +
         (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;
     const double slope = std::get<2>(ab);
     std::cout << "Reference: " << slope << " s of run time per second of delay; a serial run has "
               << n_evaluations << " evaluations" << '\n';
-    if(slope < MINSERIALSLOPEFRACTION * n_evaluations) {
+    if(slope < 0.8 * n_evaluations) {
         throw std::runtime_error(
             "the reference measurement did not run serially (its evaluations overlapped), so it "
             "cannot serve as a reference."
@@ -274,7 +269,7 @@ inline Timings measureParallel(
             go.clear();
         }
 
-        const auto [mean, sigma] = Gem::Common::GStandardDeviation<double>(durations);
+        const auto [mean, sigma] = Gem::Common::standardDeviation<double>(durations);
         parallel_times.emplace_back(delay.count(), 0., mean, sigma);
 
         // Wait for late arrivals

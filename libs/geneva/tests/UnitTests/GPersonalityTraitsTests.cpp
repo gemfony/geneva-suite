@@ -39,7 +39,7 @@
 
 #include "common/GExceptions.hpp"
 #include "geneva/oa/GBaseParChildPersonalityTraits.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 
@@ -80,7 +80,7 @@ TEST_CASE(
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setPopulationPosition(i));
-        CHECK(p_test.getPopulationPosition() == i);
+        CHECK(p_test.populationPosition() == i);
     }
 }
 
@@ -92,7 +92,7 @@ TEST_CASE(
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setParentId(i));
-        CHECK(p_test.getParentId() == i);
+        CHECK(p_test.parentId() == i);
         CHECK(p_test.parentIdSet() == true);
         CHECK_NOTHROW(p_test.unsetParentId());
         CHECK(p_test.parentIdSet() == false);
@@ -109,15 +109,14 @@ TEST_CASE(
         OA::GBaseParChildPersonalityTraits p_test;
         p_test.setParentId(id);
         REQUIRE(p_test.parentIdSet());
-        CHECK(p_test.getParentId() == id);
+        CHECK(p_test.parentId() == id);
 
         for(auto const mode :
-            {Gem::Common::serializationMode::GEM_BINARY,
-             Gem::Common::serializationMode::GEM_JSON}) {
+            {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             OA::GBaseParChildPersonalityTraits restored;
             restored.fromString(p_test.toString(mode), mode);
             REQUIRE(restored.parentIdSet());
-            CHECK(restored.getParentId() == id);
+            CHECK(restored.parentId() == id);
         }
     }
 
@@ -126,8 +125,8 @@ TEST_CASE(
     OA::GBaseParChildPersonalityTraits restored;
     restored.setParentId(5);
     restored.fromString(
-        unset.toString(Gem::Common::serializationMode::GEM_JSON),
-        Gem::Common::serializationMode::GEM_JSON
+        unset.toString(Gem::Common::SerializationMode::JSON),
+        Gem::Common::SerializationMode::JSON
     );
     CHECK_FALSE(restored.parentIdSet());
 }
@@ -136,16 +135,16 @@ TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "
     OA::GBaseParChildPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.unsetParentId());
-    CHECK_THROWS_AS(p_test.getParentId(), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(p_test.parentId(), Gem::Common::GException);
 }
 
 /******************************************************************************/
 
 TEST_CASE(
-    "GSwarmAlgorithm_PersonalityTraits: the no-position-update flag is set and reset",
+    "GSwarmAlgorithmPersonalityTraits: the no-position-update flag is set and reset",
     "[geneva][traits]"
 ) {
-    OA::GSwarmAlgorithm_PersonalityTraits p_test;
+    OA::GSwarmAlgorithmPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.setNoPositionUpdate());
     CHECK(p_test.noPositionUpdate() == true);
@@ -160,14 +159,14 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GSwarmAlgorithm_PersonalityTraits: the neighborhood can be set and read",
+    "GSwarmAlgorithmPersonalityTraits: the neighborhood can be set and read",
     "[geneva][traits]"
 ) {
-    OA::GSwarmAlgorithm_PersonalityTraits p_test;
+    OA::GSwarmAlgorithmPersonalityTraits p_test;
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setNeighborhood(i));
-        CHECK(p_test.getNeighborhood() == i);
+        CHECK(p_test.neighborhood() == i);
     }
 }
 

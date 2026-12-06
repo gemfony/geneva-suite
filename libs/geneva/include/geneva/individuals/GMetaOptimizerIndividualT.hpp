@@ -70,11 +70,10 @@ namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
 // Different types of optimization targets
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
-    BESTFITNESS = 0,
-    MINSOLVERCALLS = 1,
-    MC_MINSOLVER_BESTFITNESS =
+enum class MetaOptimizationTarget : Gem::Common::ENUMBASETYPE {
+    BEST_FITNESS = 0,
+    MIN_SOLVER_CALLS = 1,
+    MC_MIN_SOLVER_BEST_FITNESS =
         2 // Multi-criterion optimization with least number of solver calls and best average fitness as targets
 };
 
@@ -82,17 +81,16 @@ enum class metaOptimizationTarget : Gem::Common::ENUMBASETYPE {
  * @brief The names of the meta-optimization targets, in words, as the report of the best
  * settings names them
  */
-constexpr auto gem_enum_names(metaOptimizationTarget) {
-    return std::to_array<std::pair<metaOptimizationTarget, std::string_view>>(
-        {{metaOptimizationTarget::BESTFITNESS, "best fitness"},
-         {metaOptimizationTarget::MINSOLVERCALLS, "minimum number of solver calls"},
-         {metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS,
-          "multi-criterion target with best fitness, minimum number of solver calls"}}
+constexpr auto gem_enum_names(MetaOptimizationTarget) {
+    return std::to_array<std::pair<MetaOptimizationTarget, std::string_view>>(
+        {{MetaOptimizationTarget::BEST_FITNESS, "BEST_FITNESS"},
+         {MetaOptimizationTarget::MIN_SOLVER_CALLS, "MIN_SOLVER_CALLS"},
+         {MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS, "MC_MIN_SOLVER_BEST_FITNESS"}}
     );
 }
 
 /******************************************************************************/
-// metaOptimizationTarget streams as its underlying numeric value through the
+// MetaOptimizationTarget streams as its underlying numeric value through the
 // shared machinery in GCommonEnums.hpp (its values are those of its name
 // table). Re-export the operators so ADL finds them in this namespace.
 using Gem::Common::operator<<;
@@ -101,18 +99,13 @@ using Gem::Common::operator>>;
 /******************************************************************************/
 // Default settings of the individual (the knobs' defaults are those of the tunable manifest)
 
-constexpr std::size_t GMETAOPT_DEF_NRUNSPEROPT = 10; ///< The number of successive optimization runs
-constexpr double GMETAOPT_DEF_FITNESSTARGET = 0.001; ///< The fitness target
-const metaOptimizationTarget GMETAOPT_DEF_MOTARGET =
-    metaOptimizationTarget::BESTFITNESS; ///< The target used for the meta optimization
-
-const std::string GMETAOPT_DEF_SUBEACONFIG =
+inline constexpr std::string_view GMETAOPT_DEFAULT_SUB_EA_CONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
 /**
  * The configuration file of GMetaOptimizerIndividualT, relative to the working directory, for the
  * programs that do not name another one.
  */
-inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
+inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUAL_CONFIG_FILE =
     "./config/GMetaOptimizerIndividual.json";
 
 /******************************************************************************/
@@ -123,13 +116,13 @@ inline constexpr std::string_view GMETAOPTIMIZERINDIVIDUALCONFIGFILE =
  */
 struct GMetaOptimizerSettings {
     /// The number of sub-optimizations per evaluation (> 0)
-    std::size_t n_runs_per_optimization = GMETAOPT_DEF_NRUNSPEROPT;
-    /// The fitness below which a sub-optimization stops (the target MINSOLVERCALLS)
-    double fitness_target = GMETAOPT_DEF_FITNESSTARGET;
-    /// The target of the meta-optimization; MC_MINSOLVER_BESTFITNESS has two results
-    metaOptimizationTarget mo_target = GMETAOPT_DEF_MOTARGET;
+    std::size_t n_runs_per_optimization = 10;
+    /// The fitness below which a sub-optimization stops (the target MIN_SOLVER_CALLS)
+    double fitness_target = 0.001;
+    /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
+    MetaOptimizationTarget mo_target = MetaOptimizationTarget::BEST_FITNESS;
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
-    std::string sub_ea_config = GMETAOPT_DEF_SUBEACONFIG;
+    std::string sub_ea_config = std::string(GMETAOPT_DEFAULT_SUB_EA_CONFIG);
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -153,9 +146,9 @@ struct GMetaOptimizerSettings {
                 "meta_optimization_target",
                 &S::mo_target,
                 "The target for the meta-optimization, one of these names:\n"
-                "best fitness\n"
-                "minimum number of solver calls\n"
-                "multi-criterion target with best fitness, minimum number of solver calls"
+                "BEST_FITNESS\n"
+                "MIN_SOLVER_CALLS\n"
+                "MC_MIN_SOLVER_BEST_FITNESS"
             ),
             setting(
                 "sub_ea_config",
@@ -178,7 +171,7 @@ struct GMetaOptimizerSettings {
      * multi-criterion target, else 1
      */
     [[nodiscard]] std::size_t nResults() const {
-        return metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == mo_target ? 2 : 1;
+        return MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == mo_target ? 2 : 1;
     }
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -217,14 +210,14 @@ class GMetaOptimizerIndividualT // NOLINT(cppcoreguidelines-special-member-funct
     // the private localMembers_() below (load_/compare_/clone_/name_ are generated from it). serialize()
     // emits that list and then ind_factory_, which localMembers_ deliberately omits (the factory is
     // kept-not-copied on load and ignored by compare).
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named_base<Genome::GGenome>(ar, "GGenome", *this);
-        Gem::Common::serialize_members(ar, this->localMembers_());
-        Gem::Common::archive_named(ar, "ind_factory_", ind_factory_);
+        Gem::Common::archiveNamedBase<Genome::GGenome>(ar, "GGenome", *this);
+        Gem::Common::serializeMembers(ar, this->localMembers_());
+        Gem::Common::archiveNamed(ar, "ind_factory_", ind_factory_);
     }
 
     ///////////////////////////////////////////////////////////////////////
@@ -254,12 +247,12 @@ public:
             // Not in the member list (load_() keeps the object's own factory). A copy deep-clones it
             // through GFactoryT's own clone(), which no member policy calls; a default-constructed
             // meta-optimizer has no factory yet, so only a present one is cloned.
-            cp.ind_factory_ ? Gem::Common::g_ptr_conversion<
+            cp.ind_factory_ ? Gem::Common::ptrConversion<
                                   Gem::Common::GFactoryT<Genome::GGenome>,
                                   typename ind_type::FACTORYTYPE>(cp.ind_factory_->clone())
                             : std::shared_ptr<typename ind_type::FACTORYTYPE>()
         ) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/
@@ -340,7 +333,7 @@ public:
      * @return The number of parents currently encoded in the genome
      */
     [[nodiscard]] std::size_t getNParents() const {
-        return static_cast<std::size_t>(readTuned().at(OA::ea_tunable::n_parents));
+        return static_cast<std::size_t>(readTuned().at(OA::EaTunable::N_PARENTS));
     }
 
     /***************************************************************************/
@@ -350,7 +343,7 @@ public:
      * @return The number of children currently encoded in the genome
      */
     [[nodiscard]] std::size_t getNChildren() const {
-        return static_cast<std::size_t>(readTuned().at(OA::ea_tunable::n_children));
+        return static_cast<std::size_t>(readTuned().at(OA::EaTunable::N_CHILDREN));
     }
 
     /***************************************************************************/
@@ -361,8 +354,8 @@ public:
      */
     [[nodiscard]] double getAdProb() const {
         const auto v = readTuned();
-        return v.at(OA::ea_tunable::min_ad_prob) +
-               (v.at(OA::ea_tunable::ad_prob_start_pct) * v.at(OA::ea_tunable::ad_prob_range));
+        return v.at(OA::EaTunable::MIN_AD_PROB) +
+               (v.at(OA::EaTunable::AD_PROB_START_PCT) * v.at(OA::EaTunable::AD_PROB_RANGE));
     }
 
     /***************************************************************************/
@@ -372,7 +365,7 @@ public:
      * @return The lower sigma boundary currently encoded in the genome
      */
     [[nodiscard]] double getMinSigma() const {
-        return readTuned().at(OA::ea_tunable::min_sigma);
+        return readTuned().at(OA::EaTunable::MIN_SIGMA);
     }
 
     /***************************************************************************/
@@ -382,7 +375,7 @@ public:
      * @return The sigma range currently encoded in the genome
      */
     [[nodiscard]] double getSigmaRange() const {
-        return readTuned().at(OA::ea_tunable::sigma_range);
+        return readTuned().at(OA::EaTunable::SIGMA_RANGE);
     }
 
     /***************************************************************************/
@@ -392,7 +385,7 @@ public:
      * @return The sigma-sigma (sigma self-adaption strength) currently encoded in the genome
      */
     [[nodiscard]] double getSigmaSigma() const {
-        return readTuned().at(OA::ea_tunable::sigma_sigma);
+        return readTuned().at(OA::EaTunable::SIGMA_SIGMA);
     }
 
     /***************************************************************************/
@@ -450,25 +443,25 @@ public:
     [[nodiscard]] std::string print(bool with_fitness = true) const {
         std::ostringstream result;
         // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace Knob = OA::ea_tunable;
+        namespace Knob = OA::EaTunable;
         const auto v = readTuned();
-        const auto npar = static_cast<std::int32_t>(v.at(Knob::n_parents));
-        const auto nch = static_cast<std::int32_t>(v.at(Knob::n_children));
-        const double amalgamation = v.at(Knob::amalgamation);
-        const double min_ad_prob = v.at(Knob::min_ad_prob);
-        const double ad_prob_range = v.at(Knob::ad_prob_range);
-        const double ad_prob_start_percentage = v.at(Knob::ad_prob_start_pct);
-        const double adapt_adprob = v.at(Knob::adapt_ad_prob);
-        const double minsigma = v.at(Knob::min_sigma);
-        const double sigmarange = v.at(Knob::sigma_range);
-        const double sigma_range_percentage = v.at(Knob::sigma_range_pct);
-        const double sigmasigma = v.at(Knob::sigma_sigma);
+        const auto npar = static_cast<std::int32_t>(v.at(Knob::N_PARENTS));
+        const auto nch = static_cast<std::int32_t>(v.at(Knob::N_CHILDREN));
+        const double amalgamation = v.at(Knob::AMALGAMATION);
+        const double min_ad_prob = v.at(Knob::MIN_AD_PROB);
+        const double ad_prob_range = v.at(Knob::AD_PROB_RANGE);
+        const double ad_prob_start_percentage = v.at(Knob::AD_PROB_START_PCT);
+        const double adapt_adprob = v.at(Knob::ADAPT_AD_PROB);
+        const double minsigma = v.at(Knob::MIN_SIGMA);
+        const double sigmarange = v.at(Knob::SIGMA_RANGE);
+        const double sigma_range_percentage = v.at(Knob::SIGMA_RANGE_PCT);
+        const double sigmasigma = v.at(Knob::SIGMA_SIGMA);
 
         // Stream the results
 
         bool const unprocessed = (not this->is_processed() || this->has_errors());
         double const transformed_primary_fitness =
-            unprocessed ? this->getWorstCase() : this->transformedFitness(0);
+            unprocessed ? this->worstCase() : this->transformedFitness(0);
 
         result << "================================================================================"
                   "============"
@@ -517,12 +510,12 @@ public:
      */
     void registerIndividualFactory(const std::shared_ptr<typename ind_type::FACTORYTYPE> &factory) {
         if(not factory) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Individual is empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "Individual is empty" << '\n'
             );
         }
 
-        ind_factory_ = Gem::Common::g_ptr_conversion<
+        ind_factory_ = Gem::Common::ptrConversion<
             Gem::Common::GFactoryT<Genome::GGenome>,
             typename ind_type::FACTORYTYPE>(factory->clone());
     }
@@ -576,13 +569,13 @@ protected:
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("meta_settings_", self.meta_settings_));
+        return std::make_tuple(Gem::Common::makeMember("meta_settings_", self.meta_settings_));
     }
 
     /***************************************************************************/
     /**
      * The evaluation hook: runs the nested optimization(s) and returns the meta-fitness. For the
-     * multi-criterion target (MC_MINSOLVER_BESTFITNESS) it returns {best-fitness, average-solver-calls};
+     * multi-criterion target (MC_MIN_SOLVER_BEST_FITNESS) it returns {best-fitness, average-solver-calls};
      * otherwise a single-element vector.
      *
      * @return The raw result vector (size == numberOfResults())
@@ -633,7 +626,7 @@ protected:
 
         // Book-keeping from the completed run.
         auto const best_individual = ea_ptr->getBestGlobalIndividual<Genome::GGenome>();
-        const std::uint32_t iterations_consumed = ea_ptr->getIteration();
+        const std::uint32_t iterations_consumed = ea_ptr->iteration();
         measurements.solver_calls.push_back(
             static_cast<double>(((iterations_consumed + 1) * n_children) + n_parents)
         );
@@ -673,12 +666,12 @@ protected:
     /***************************************************************************/
     /**
      * @brief runOneSubOptimization() setup: the sub-EA stops as its configuration file says
-     * (max_iterations, max_stall_iterations, ...); MINSOLVERCALLS also stops on the quality threshold.
+     * (max_iterations, max_stall_iterations, ...); MIN_SOLVER_CALLS also stops on the quality threshold.
      * It emits no termination reason.
      */
     void configureSubEAStopCriteria(OA::GEvolutionaryAlgorithm &ea) const {
         ea.settings().emit_termination_reason = false;
-        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
             ea.settings().quality_threshold = meta_settings_.fitness_target;
         }
     }
@@ -694,15 +687,15 @@ protected:
         );
 
         // Retrieve the parameters from the flat genome by name (see readTuned()).
-        namespace Knob = OA::ea_tunable;
+        namespace Knob = OA::EaTunable;
         const auto v = readTuned();
 
         // Check that we have been given a factory. This guard runs in release builds too: without it the
         // ind_factory_->get() below would dereference a null factory pointer (undefined behaviour) rather
         // than report the missing registration.
         if(not ind_factory_) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "No factory class for individuals has been registered" << '\n'
             );
         }
@@ -716,10 +709,10 @@ protected:
         );
 
         // Run the required number of optimizations
-        auto n_children = static_cast<std::uint32_t>(v.at(Knob::n_children));
-        auto n_parents = static_cast<std::uint32_t>(v.at(Knob::n_parents));
+        auto n_children = static_cast<std::uint32_t>(v.at(Knob::N_CHILDREN));
+        auto n_parents = static_cast<std::uint32_t>(v.at(Knob::N_PARENTS));
         std::uint32_t const pop_size = n_parents + n_children;
-        double const amalgamation_probability = v.at(Knob::amalgamation);
+        double const amalgamation_probability = v.at(Knob::AMALGAMATION);
 
         SubRunMeasurements measurements;
 
@@ -753,21 +746,21 @@ protected:
      * @return An OA-owned single-Gauss adaption config for the sub-individuals
      */
     auto buildSubAdaptionConfig(const std::map<std::string, double> &v) {
-        namespace Knob = OA::ea_tunable;
-        double const min_sigma = v.at(Knob::min_sigma);
-        double const sigma_range = v.at(Knob::sigma_range);
+        namespace Knob = OA::EaTunable;
+        double const min_sigma = v.at(Knob::MIN_SIGMA);
+        double const sigma_range = v.at(Knob::SIGMA_RANGE);
         double const max_sigma = min_sigma + sigma_range;
-        double const sigma_range_percentage = v.at(Knob::sigma_range_pct);
+        double const sigma_range_percentage = v.at(Knob::SIGMA_RANGE_PCT);
         double const start_sigma = min_sigma + (sigma_range_percentage * sigma_range);
-        double const sigma_sigma = v.at(Knob::sigma_sigma);
+        double const sigma_sigma = v.at(Knob::SIGMA_SIGMA);
 
-        double const min_ad_prob = v.at(Knob::min_ad_prob);
-        double const ad_prob_range = v.at(Knob::ad_prob_range);
+        double const min_ad_prob = v.at(Knob::MIN_AD_PROB);
+        double const ad_prob_range = v.at(Knob::AD_PROB_RANGE);
         double const max_ad_prob = min_ad_prob + ad_prob_range;
-        double const ad_prob_start_percentage = v.at(Knob::ad_prob_start_pct);
+        double const ad_prob_start_percentage = v.at(Knob::AD_PROB_START_PCT);
         double const start_ad_prob = min_ad_prob + (ad_prob_start_percentage * ad_prob_range);
 
-        double const adapt_ad_prob = v.at(Knob::adapt_ad_prob);
+        double const adapt_ad_prob = v.at(Knob::ADAPT_AD_PROB);
 
         auto sub_adaption_config =
             OA::makeAdaptionConfig(dynamic_cast<const Genome::GGenome &>(*ind_factory_->get()));
@@ -780,7 +773,7 @@ protected:
                  .adaption_probability = start_ad_prob,
                  .adapt_adaption_probability = adapt_ad_prob,
                  .adaption_threshold = 1,
-                 .mode = Gem::Geneva::adaptionMode::WITHPROBABILITY,
+                 .mode = Gem::Geneva::AdaptionMode::WITH_PROBABILITY,
                  .min_adaption_probability = min_ad_prob,
                  .max_adaption_probability = max_ad_prob}
             );
@@ -798,21 +791,20 @@ protected:
      * @return The raw result vector for this meta-individual
      */
     std::vector<double> assembleEvaluationResult(const SubRunMeasurements &measurements) {
-        std::tuple<double, double> sd = Gem::Common::GStandardDeviation(measurements.solver_calls);
-        std::tuple<double, double> itmean =
-            Gem::Common::GStandardDeviation(measurements.iterations);
+        std::tuple<double, double> sd = Gem::Common::standardDeviation(measurements.solver_calls);
+        std::tuple<double, double> itmean = Gem::Common::standardDeviation(measurements.iterations);
         std::tuple<double, double> best_mean =
-            Gem::Common::GStandardDeviation(measurements.best_evaluations);
+            Gem::Common::standardDeviation(measurements.best_evaluations);
 
         double evaluation = 0.;
-        if(metaOptimizationTarget::MINSOLVERCALLS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MIN_SOLVER_CALLS == meta_settings_.mo_target) {
             evaluation = std::get<0>(sd);
         }
         else if(
-            metaOptimizationTarget::BESTFITNESS == meta_settings_.mo_target ||
-            metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target
+            MetaOptimizationTarget::BEST_FITNESS == meta_settings_.mo_target ||
+            MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target
         ) {
-            // MC_MINSOLVER_BESTFITNESS adds the solver calls as its second criterion below
+            // MC_MIN_SOLVER_BEST_FITNESS adds the solver calls as its second criterion below
             evaluation = std::get<0>(best_mean);
         }
 
@@ -830,7 +822,7 @@ protected:
                   << '\n' // print without fitness -- not defined at this stage
                   << '\n';
 
-        if(metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS == meta_settings_.mo_target) {
+        if(MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS == meta_settings_.mo_target) {
             return {evaluation, std::get<0>(sd)};
         }
         return {evaluation};
@@ -997,12 +989,12 @@ public:
      */
     void registerIndividualFactory(const std::shared_ptr<typename ind_type::FACTORYTYPE> &factory) {
         if(not factory) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Individual is empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "Individual is empty" << '\n'
             );
         }
 
-        ind_factory_ = Gem::Common::g_ptr_conversion<
+        ind_factory_ = Gem::Common::ptrConversion<
             Gem::Common::GFactoryT<Genome::GGenome>,
             typename ind_type::FACTORYTYPE>(factory->clone());
     }
@@ -1051,7 +1043,7 @@ protected:
     void configureProduct_(std::unique_ptr<Genome::GGenome> &p_base) override {
         // Convert the base pointer to our local type
         GMetaOptimizerIndividualT<ind_type> *const p =
-            Gem::Common::g_ptr_conversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(
+            Gem::Common::ptrConversion<Genome::GGenome, GMetaOptimizerIndividualT<ind_type>>(
                 p_base.get()
             );
 

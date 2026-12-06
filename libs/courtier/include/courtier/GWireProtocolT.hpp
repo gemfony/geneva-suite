@@ -36,7 +36,7 @@
 #include <cstdint>
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named
+#include "common/GArchiveNamed.hpp" // archiveNamed
 #include "courtier/GProcessable.hpp"
 
 namespace Gem::Courtier {
@@ -49,7 +49,7 @@ namespace Gem::Courtier {
  */
 struct GNoLibraryPayload {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises nothing -- the type carries no state.

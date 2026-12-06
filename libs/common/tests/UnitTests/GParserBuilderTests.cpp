@@ -69,23 +69,23 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
-using Gem::Common::Testing::CommandLine;
+using Gem::Common::Testing::GCommandLine;
 using Gem::Common::Testing::GScopedEnvironmentVariable;
 using Gem::Common::Testing::scratchPath;
 
 /** Collects what std::cout receives while it lives */
-class CoutCapture {
+class GCoutCapture {
 public:
-    CoutCapture()
+    GCoutCapture()
       : old_(std::cout.rdbuf(captured_.rdbuf())) {
     }
-    ~CoutCapture() {
+    ~GCoutCapture() {
         std::cout.rdbuf(old_);
     }
-    CoutCapture(CoutCapture const &) = delete;
-    CoutCapture(CoutCapture &&) = delete;
-    CoutCapture &operator=(CoutCapture const &) = delete;
-    CoutCapture &operator=(CoutCapture &&) = delete;
+    GCoutCapture(GCoutCapture const &) = delete;
+    GCoutCapture(GCoutCapture &&) = delete;
+    GCoutCapture &operator=(GCoutCapture const &) = delete;
+    GCoutCapture &operator=(GCoutCapture &&) = delete;
     [[nodiscard]] std::string text() const {
         return captured_.str();
     }
@@ -125,7 +125,7 @@ private:
     bool active_ = false;
 };
 
-constexpr const char *COMMALOCALE = "de_DE.UTF-8";
+constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -144,10 +144,10 @@ TEST_CASE("GParserBuilder: an option registered twice throws", "[common][parser-
     gpb.registerFileParameter<int>("answer", answer, 42, VAR_IS_ESSENTIAL);
     CHECK_THROWS_AS(
         gpb.registerFileParameter<int>("answer", answer, 43, VAR_IS_ESSENTIAL),
-        gem_exception
+        GException
     );
     gpb.registerCLFlag("flag", flag, "a flag");
-    CHECK_THROWS_AS(gpb.registerCLFlag("flag", flag, "the same flag"), gem_exception);
+    CHECK_THROWS_AS(gpb.registerCLFlag("flag", flag, "the same flag"), GException);
     CHECK(gpb.numberOfFileOptions() == 1);
     CHECK(gpb.numberOfCLOptions() == 1);
 }
@@ -214,10 +214,10 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        const GGlobalLocale comma(COMMALOCALE);
+        const GGlobalLocale comma(COMMA_LOCALE);
         if(not comma.hasDecimalComma()) {
             std::filesystem::remove(cfg);
-            SKIP("the decimal-comma locale " << COMMALOCALE << " is not installed");
+            SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
         }
         GParserBuilder gpb;
         double scale = 0.0;
@@ -504,7 +504,7 @@ TEST_CASE("GParserBuilder::registerCLParameter + parseCommandLine", "[common][pa
 
     // parseCommandLine returns GCL_HELP_REQUESTED (true) only when --help is
     // present; success returns GCL_NO_HELP_REQUESTED (false).
-    CommandLine both({"--intopt=42", "--dblopt=7.25"});
+    GCommandLine both({"--intopt=42", "--dblopt=7.25"});
     CHECK_FALSE(gpb.parseCommandLine(both.argc(), both.argv(), /*verbose*/ false));
 
     CHECK(intval == 42);
@@ -518,7 +518,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = -1;
     gpb.registerCLParameter<int>("k", v, 999);
-    CommandLine none({});
+    GCommandLine none({});
     CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), false));
     CHECK(v == 999);
 }
@@ -531,7 +531,7 @@ TEST_CASE(
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 1);
 
-    CommandLine help({"--help"});
+    GCommandLine help({"--help"});
     CHECK(gpb.parseCommandLine(help.argc(), help.argv(), false));
 }
 
@@ -650,7 +650,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(dir), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(dir), GException);
 }
 
 TEST_CASE(
@@ -712,7 +712,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), GException);
 
     std::filesystem::remove(not_a_dir);
 }
@@ -729,7 +729,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.writeConfigFile(cfg), GException);
 }
 
 TEST_CASE(
@@ -747,7 +747,7 @@ TEST_CASE(
         ContainsSubstring("No file parameters are registered")
     );
     CHECK_FALSE(std::filesystem::exists(cfg));
-    CHECK_THROWS_AS(gpb.parseConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.parseConfigFile(cfg), GException);
     CHECK_FALSE(std::filesystem::exists(cfg));
 }
 
@@ -794,7 +794,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerFileParameter<int>("v", v, 1);
-    CHECK_THROWS_AS(gpb.parseConfigFile(dir), gem_exception);
+    CHECK_THROWS_AS(gpb.parseConfigFile(dir), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -807,7 +807,7 @@ TEST_CASE(
     GParserBuilder gpb;
     int v = 0;
     gpb.registerCLParameter<int>("k", v, 7);
-    CommandLine none({});
+    GCommandLine none({});
     CHECK_FALSE(gpb.parseCommandLine(none.argc(), none.argv(), /*verbose*/ true));
     CHECK(v == 7);
 }
@@ -994,8 +994,8 @@ TEST_CASE(
             VAR_IS_ESSENTIAL,
             "a string"
         );
-        sortOrder order = sortOrder::HIGHERISBETTER;
-        gpb.registerFileParameter<sortOrder>("o", order, sortOrder::HIGHERISBETTER);
+        SortOrder order = SortOrder::HIGHER_IS_BETTER;
+        gpb.registerFileParameter<SortOrder>("o", order, SortOrder::HIGHER_IS_BETTER);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
 
@@ -1007,10 +1007,10 @@ TEST_CASE(
     CHECK(o.at("d").at("value").is_double()); // native number
     CHECK(o.at("b").at("value").is_bool());   // native bool, not "true"
     CHECK(o.at("b").at("value").as_bool());
-    CHECK(o.at("s").at("value").is_string());                      // strings stay strings
-    CHECK(o.at("o").at("value") == Json::value("HIGHERISBETTER")); // an enumeration: its name
-    CHECK(o.at("o").as_object().contains("names"));                // and the names it takes
-    CHECK_FALSE(o.at("i").as_object().contains("names"));          // a number has no names
+    CHECK(o.at("s").at("value").is_string());                        // strings stay strings
+    CHECK(o.at("o").at("value") == Json::value("HIGHER_IS_BETTER")); // an enumeration: its name
+    CHECK(o.at("o").as_object().contains("names"));                  // and the names it takes
+    CHECK_FALSE(o.at("i").as_object().contains("names"));            // a number has no names
 
     // The native form reads back; a number or a boolean in quotes is refused, naming the key and
     // what the value must be.
@@ -1506,7 +1506,7 @@ TEST_CASE(
         gpb.parseConfigFile(cfg),
         ContainsSubstring(cfg.string()) && ContainsSubstring(R"("enabled" has the wrong form)")
     );
-    CHECK_THROWS_AS(gpb.updateConfigFile(cfg), gem_exception);
+    CHECK_THROWS_AS(gpb.updateConfigFile(cfg), GException);
     std::filesystem::remove(cfg);
 }
 
@@ -1589,16 +1589,16 @@ TEST_CASE(
     "[common][parser-builder]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    Gem::Common::sortOrder order = Gem::Common::sortOrder::LOWERISBETTER;
+    Gem::Common::SortOrder order = Gem::Common::SortOrder::LOWER_IS_BETTER;
     OneToFour dims = OneToFour::ONE;
     std::uint32_t count = 0;
     std::vector<std::size_t> sizes;
     std::uint8_t small = 0;
     GParserBuilder gpb;
-    gpb.registerFileParameter<Gem::Common::sortOrder>(
+    gpb.registerFileParameter<Gem::Common::SortOrder>(
         "order",
         order,
-        Gem::Common::sortOrder::LOWERISBETTER
+        Gem::Common::SortOrder::LOWER_IS_BETTER
     );
     gpb.registerFileParameter<OneToFour>("dims", dims, OneToFour::ONE);
     gpb.registerFileParameter<std::uint32_t>("count", count, 1);
@@ -1611,8 +1611,8 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         load(R"({ "order": { "value": "HIGHER" } })"),
         ContainsSubstring(
-            R"("order" has the name "HIGHER", which is not one of the names LOWERISBETTER or )"
-            R"(HIGHERISBETTER)"
+            R"("order" has the name "HIGHER", which is not one of the names LOWER_IS_BETTER or )"
+            R"(HIGHER_IS_BETTER)"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "order": { "value": 1.5 } })"), ContainsSubstring(R"("order")"));
@@ -1634,12 +1634,12 @@ TEST_CASE(
         load(R"({ "small": { "value": 300 } })"),
         ContainsSubstring(R"("small" has the value "300", which is not an integer from 0 to 255)")
     );
-    CHECK(order == Gem::Common::sortOrder::LOWERISBETTER);
+    CHECK(order == Gem::Common::SortOrder::LOWER_IS_BETTER);
     CHECK(count == 1);
 
     load(R"({ "order": { "value": 1 }, "dims": { "value": 4 }, "count": { "value": 4294967295 },
               "sizes": { "value": [0, 3] }, "small": { "value": 255 } })");
-    CHECK(order == Gem::Common::sortOrder::HIGHERISBETTER);
+    CHECK(order == Gem::Common::SortOrder::HIGHER_IS_BETTER);
     CHECK(dims == OneToFour::FOUR);
     CHECK(count == 4294967295U);
     CHECK(sizes == std::vector<std::size_t>{0, 3});
@@ -1650,16 +1650,16 @@ TEST_CASE(
     "Gem::Common: a numeric enumeration reads only its own values from a stream",
     "[common][parser-builder]"
 ) {
-    Gem::Common::serializationMode mode = Gem::Common::serializationMode::GEM_JSON;
+    Gem::Common::SerializationMode mode = Gem::Common::SerializationMode::JSON;
     std::istringstream none("2");
     none >> mode;
     CHECK(none.fail());
-    CHECK(mode == Gem::Common::serializationMode::GEM_JSON);
+    CHECK(mode == Gem::Common::SerializationMode::JSON);
     std::istringstream binary("3");
     binary >> mode;
     CHECK_FALSE(binary.fail());
-    CHECK(mode == Gem::Common::serializationMode::GEM_BINARY);
-    CHECK(Gem::Common::numericEnumValueList<Gem::Common::logType>() == "0, 1, 2, 3, 4, 5, 6 or 7");
+    CHECK(mode == Gem::Common::SerializationMode::BINARY);
+    CHECK(Gem::Common::numericEnumValueList<Gem::Common::LogType>() == "0, 1, 2, 3, 4, 5, 6 or 7");
 }
 
 // ---------------------------------------------------------------------------
@@ -1673,7 +1673,7 @@ TEST_CASE(
     int count = 0;
     gpb.registerCLParameter<int>("count", count, 3, "how many");
 
-    CommandLine unknown({"--count=4", "--nonsense"});
+    GCommandLine unknown({"--count=4", "--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1685,9 +1685,9 @@ TEST_CASE(
         CHECK_THAT(e.usage(), ContainsSubstring("how many"));
     }
 
-    CommandLine bad_value({"--count=many"});
+    GCommandLine bad_value({"--count=many"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
-    CommandLine no_value({"--count"});
+    GCommandLine no_value({"--count"});
     CHECK_THROWS_AS(gpb.parseCommandLine(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -1705,15 +1705,15 @@ TEST_CASE(
     gpb.registerCLParameter<std::int8_t>("small", small, 7, "a signed byte");
     gpb.registerCLParameter<std::uint8_t>("tiny", tiny, 9, "an unsigned byte");
 
-    CommandLine given({"--small=-7", "--tiny=200"});
+    GCommandLine given({"--small=-7", "--tiny=200"});
     CHECK_FALSE(gpb.parseCommandLine(given.argc(), given.argv()));
     CHECK(small == -7);
     CHECK(tiny == 200);
-    CommandLine digit({"--small=7"});
+    GCommandLine digit({"--small=7"});
     CHECK_FALSE(gpb.parseCommandLine(digit.argc(), digit.argv()));
     CHECK(small == 7);
 
-    CommandLine out_of_range({"--small=200"});
+    GCommandLine out_of_range({"--small=200"});
     try {
         gpb.parseCommandLine(out_of_range.argc(), out_of_range.argv());
         FAIL("an std::int8_t option took 200");
@@ -1773,21 +1773,21 @@ TEST_CASE(
     goptimizer_help << selected << '\n';
 
     {
-        CoutCapture const capture;
-        CommandLine help({"--help"});
+        GCoutCapture const capture;
+        GCommandLine help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
         CHECK_THAT(capture.text(), !ContainsSubstring("hidden_limit"));
     }
     {
-        CoutCapture const capture;
-        CommandLine show_all({"--show_all"});
+        GCoutCapture const capture;
+        GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_all.str());
     }
 
     // A hidden option is read like any other
-    CommandLine given({"--hidden_limit=7", "-n", "3"});
+    GCommandLine given({"--hidden_limit=7", "-n", "3"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(max_iterations == 7);
     CHECK(items == 3);
@@ -1806,8 +1806,8 @@ TEST_CASE(
 
     std::string help_text;
     {
-        CoutCapture const capture;
-        CommandLine help({"-h"});
+        GCoutCapture const capture;
+        GCommandLine help({"-h"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         help_text = capture.text();
     }
@@ -1818,8 +1818,8 @@ TEST_CASE(
 
     std::string all_text;
     {
-        CoutCapture const capture;
-        CommandLine show_all({"--show_all"});
+        GCoutCapture const capture;
+        GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         all_text = capture.text();
     }
@@ -1827,7 +1827,7 @@ TEST_CASE(
     CHECK_THAT(all_text, ContainsSubstring("not for everybody"));
 
     // The help text of an error leaves the hidden option out, as --help does
-    CommandLine unknown({"--nonsense"});
+    GCommandLine unknown({"--nonsense"});
     try {
         gpb.parseCommandLine(unknown.argc(), unknown.argv());
         FAIL("an unknown option was accepted");
@@ -1845,20 +1845,20 @@ TEST_CASE(
     bool client = true; // not the default: a parse without the flag sets it to false
     gpb.registerCLFlag("client,c", client, "run as a client");
 
-    CommandLine absent({});
+    GCommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(client);
 
-    CommandLine given({"--client"});
+    GCommandLine given({"--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    CommandLine short_form({"-c"});
+    GCommandLine short_form({"-c"});
     client = false;
     CHECK(gpb.parseCommandLine(short_form.argc(), short_form.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(client);
 
-    CommandLine with_value({"--client=true"});
+    GCommandLine with_value({"--client=true"});
     CHECK_THROWS_AS(gpb.parseCommandLine(with_value.argc(), with_value.argv()), GCommandLineError);
 }
 
@@ -1872,19 +1872,19 @@ TEST_CASE(
     gpb.registerCLRepeatableParameter("module,m", modules, "a module to load (repeatable)");
     gpb.registerCLRepeatableParameter("rank", ranks, "a rank (repeatable)");
 
-    CommandLine given(
+    GCommandLine given(
         {"--module", "a.so", "-m", "b.so", "--rank=2", "--module=c.so", "--rank", "0"}
     );
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules == std::vector<std::string>{"a.so", "b.so", "c.so"});
     CHECK(ranks == std::vector<int>{2, 0});
 
-    CommandLine absent({});
+    GCommandLine absent({});
     CHECK(gpb.parseCommandLine(absent.argc(), absent.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(modules.empty());
     CHECK(ranks.empty());
 
-    CommandLine bad_value({"--rank=first"});
+    GCommandLine bad_value({"--rank=first"});
     CHECK_THROWS_AS(gpb.parseCommandLine(bad_value.argc(), bad_value.argv()), GCommandLineError);
 }
 
@@ -2078,7 +2078,7 @@ TEST_CASE(
         gpb.writeConfigFile("written.json");
         CHECK(std::filesystem::is_regular_file(base / "written.json"));
         CHECK_FALSE(std::filesystem::exists(top / "written.json"));
-        CHECK_THROWS_AS(gpb.writeConfigFile("written.json"), gem_exception);
+        CHECK_THROWS_AS(gpb.writeConfigFile("written.json"), GException);
         REQUIRE_NOTHROW(gpb.updateConfigFile("updated.json"));
         CHECK(std::filesystem::is_regular_file(base / "updated.json"));
 
@@ -2118,7 +2118,7 @@ TEST_CASE(
     CHECK_FALSE(gpb.givenExplicitly("count")); // before any parse
 
     // Given with the value of its default: given all the same
-    CommandLine given({"-n", "3", "--client"});
+    GCommandLine given({"-n", "3", "--client"});
     CHECK(gpb.parseCommandLine(given.argc(), given.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK(gpb.givenExplicitly("count"));
     CHECK(gpb.givenExplicitly("count,n"));
@@ -2128,14 +2128,14 @@ TEST_CASE(
     CHECK(port == 10000);
 
     // Each parse replaces what the last one found
-    CommandLine other({"--port=1", "--module", "a.so"});
+    GCommandLine other({"--port=1", "--module", "a.so"});
     CHECK(gpb.parseCommandLine(other.argc(), other.argv()) == GCL_NO_HELP_REQUESTED);
     CHECK_FALSE(gpb.givenExplicitly("count"));
     CHECK_FALSE(gpb.givenExplicitly("client"));
     CHECK(gpb.givenExplicitly("port"));
     CHECK(gpb.givenExplicitly("module"));
 
-    CHECK_THROWS_AS(gpb.givenExplicitly("nonsense"), gem_exception);
+    CHECK_THROWS_AS(gpb.givenExplicitly("nonsense"), GException);
 }
 
 TEST_CASE(
@@ -2149,7 +2149,7 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("individual,i", individual, "", "an individual module");
 
     // Options registered later (--consumer with its value, --port), --help: ignored, no output
-    CommandLine args(
+    GCommandLine args(
         {"--consumer",
          "mpi",
          "-m",
@@ -2161,7 +2161,7 @@ TEST_CASE(
          "--module=b.so"}
     );
     {
-        CoutCapture const capture;
+        GCoutCapture const capture;
         REQUIRE_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
         CHECK(capture.text().empty());
     }
@@ -2176,10 +2176,10 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("consumer", consumer, "stc", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
-        CoutCapture const capture;
+        GCoutCapture const capture;
         CHECK(gpb.parseCommandLine(args.argc(), args.argv()) == GCL_HELP_REQUESTED);
     }
-    CommandLine without_help(
+    GCommandLine without_help(
         {"--consumer", "mpi", "-m", "a.so", "--port=3", "--individual", "x.so"}
     );
     CHECK(gpb.parseCommandLine(without_help.argc(), without_help.argv()) == GCL_NO_HELP_REQUESTED);
@@ -2188,13 +2188,13 @@ TEST_CASE(
     CHECK(modules == std::vector<std::string>{"a.so"});
 
     // An option nobody registered is an error only for the full parse
-    CommandLine stray({"--module=c.so", "--stray"});
+    GCommandLine stray({"--module=c.so", "--stray"});
     REQUIRE_NOTHROW(gpb.parseKnownOptions(stray.argc(), stray.argv()));
     CHECK(modules == std::vector<std::string>{"c.so"});
     CHECK_THROWS_AS(gpb.parseCommandLine(stray.argc(), stray.argv()), GCommandLineError);
 
     // A known option without its value is malformed for the early parse too
-    CommandLine no_value({"--consumer", "mpi", "--individual"});
+    GCommandLine no_value({"--consumer", "mpi", "--individual"});
     CHECK_THROWS_AS(gpb.parseKnownOptions(no_value.argc(), no_value.argv()), GCommandLineError);
 }
 
@@ -2321,43 +2321,43 @@ TEST_CASE(
     "GParserBuilder: an enumeration with names is written by name and read by name or number",
     "[common][parser-builder]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
     namespace Json = boost::json;
     auto const cfg = scratchPath("enum_names.json");
     std::filesystem::remove(cfg);
     {
         GParserBuilder gpb;
-        serializationMode mode = serializationMode::GEM_JSON;
-        gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+        SerializationMode mode = SerializationMode::JSON;
+        gpb.registerFileParameter<SerializationMode>("mode", mode, SerializationMode::JSON);
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     const Json::value doc = Gem::Common::parseJsonFile(cfg);
-    CHECK(doc.at("mode").at("default") == Json::value("GEM_JSON"));
-    CHECK(doc.at("mode").at("value") == Json::value("GEM_JSON"));
+    CHECK(doc.at("mode").at("default") == Json::value("JSON"));
+    CHECK(doc.at("mode").at("value") == Json::value("JSON"));
     // Every name the entry takes is written beside it, for a reader of the file
-    CHECK(doc.at("mode").at("names") == Json::array{"GEM_BINARY", "GEM_JSON"});
+    CHECK(doc.at("mode").at("names") == Json::array{"BINARY", "JSON"});
     std::filesystem::remove(cfg);
 
-    serializationMode mode = serializationMode::GEM_JSON;
+    SerializationMode mode = SerializationMode::JSON;
     GParserBuilder gpb;
-    gpb.registerFileParameter<serializationMode>("mode", mode, serializationMode::GEM_JSON);
+    gpb.registerFileParameter<SerializationMode>("mode", mode, SerializationMode::JSON);
     auto const load = [&gpb](std::string const &text) { gpb.loadFromDocument(Json::parse(text)); };
 
-    load(R"({ "mode": { "value": "GEM_BINARY" } })");
-    CHECK(mode == serializationMode::GEM_BINARY);
+    load(R"({ "mode": { "value": "BINARY" } })");
+    CHECK(mode == SerializationMode::BINARY);
     load(R"({ "mode": { "value": 4 } })"); // a number without quotes: the numeric form
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 
     CHECK_THROWS_WITH(
-        load(R"({ "mode": { "value": "GEM_JSN" } })"),
+        load(R"({ "mode": { "value": "JSN" } })"),
         ContainsSubstring(
-            R"("mode" has the name "GEM_JSN", which is not one of the names GEM_BINARY or )"
-            R"(GEM_JSON; did you mean "GEM_JSON"?)"
+            R"("mode" has the name "JSN", which is not one of the names BINARY or )"
+            R"(JSON; did you mean "JSON"?)"
         )
     );
     CHECK_THROWS_WITH(
         load(R"({ "mode": { "value": "PICKLE" } })"),
-        ContainsSubstring("which is not one of the names GEM_BINARY or GEM_JSON") &&
+        ContainsSubstring("which is not one of the names BINARY or JSON") &&
             !ContainsSubstring("did you mean")
     );
     CHECK_THROWS_WITH( // a number in quotes is no name
@@ -2368,12 +2368,12 @@ TEST_CASE(
     CHECK_THROWS_WITH(
         load(R"({ "mode": { "value": 2 } })"),
         ContainsSubstring(
-            R"("mode" has the value 2, which is not one of the names GEM_BINARY or GEM_JSON )"
+            R"("mode" has the value 2, which is not one of the names BINARY or JSON )"
             R"((or the number of one, without quotes))"
         )
     );
     CHECK_THROWS_WITH(load(R"({ "mode": { "value": true } })"), ContainsSubstring(R"("mode")"));
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 }
 
 TEST_CASE(
@@ -2452,29 +2452,24 @@ TEST_CASE(
     "GParserBuilder::parseCommandLine: an enumeration is read by name or number",
     "[common][parser-builder]"
 ) {
-    using Gem::Common::serializationMode;
+    using Gem::Common::SerializationMode;
     GParserBuilder gpb;
-    serializationMode mode = serializationMode::GEM_JSON;
-    gpb.registerCLParameter<serializationMode>(
-        "mode",
-        mode,
-        serializationMode::GEM_JSON,
-        "the mode"
-    );
+    SerializationMode mode = SerializationMode::JSON;
+    gpb.registerCLParameter<SerializationMode>("mode", mode, SerializationMode::JSON, "the mode");
 
-    CommandLine by_name({"--mode=GEM_BINARY"});
+    GCommandLine by_name({"--mode=BINARY"});
     gpb.parseCommandLine(by_name.argc(), by_name.argv());
-    CHECK(mode == serializationMode::GEM_BINARY);
-    CommandLine by_number({"--mode", "4"});
+    CHECK(mode == SerializationMode::BINARY);
+    GCommandLine by_number({"--mode", "4"});
     gpb.parseCommandLine(by_number.argc(), by_number.argv());
-    CHECK(mode == serializationMode::GEM_JSON);
-    CommandLine defaulted({});
+    CHECK(mode == SerializationMode::JSON);
+    GCommandLine defaulted({});
     gpb.parseCommandLine(defaulted.argc(), defaulted.argv());
-    CHECK(mode == serializationMode::GEM_JSON);
+    CHECK(mode == SerializationMode::JSON);
 
-    for(std::string const bad : {"GEM_JSN", "2", "PICKLE"}) {
+    for(std::string const bad : {"JSN", "2", "PICKLE"}) {
         CAPTURE(bad);
-        CommandLine wrong({"--mode=" + bad});
+        GCommandLine wrong({"--mode=" + bad});
         try {
             gpb.parseCommandLine(wrong.argc(), wrong.argv());
             FAIL("a value that is no name was accepted");
@@ -2485,15 +2480,13 @@ TEST_CASE(
                 ContainsSubstring(
                     "the argument ('" + bad +
                     "') for option '--mode' is not one of the names "
-                    "GEM_BINARY or GEM_JSON (or the number of one)"
+                    "BINARY or JSON (or the number of one)"
                 )
             );
-            CHECK(
-                std::string_view(e.what()).contains("did you mean GEM_JSON?") == (bad == "GEM_JSN")
-            );
+            CHECK(std::string_view(e.what()).contains("did you mean JSON?") == (bad == "JSN"));
             // The help names the default by its name and lists the names
-            CHECK_THAT(e.usage(), ContainsSubstring("(=GEM_JSON)"));
-            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of GEM_BINARY or GEM_JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("(=JSON)"));
+            CHECK_THAT(e.usage(), ContainsSubstring("the mode (one of BINARY or JSON)"));
         }
     }
 }

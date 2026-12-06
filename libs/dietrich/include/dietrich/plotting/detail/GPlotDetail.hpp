@@ -145,7 +145,7 @@ inline void emitRootSeriesColour(
 /******************************************************************************/
 /**
  * Emits the ROOT line that gives an object the style of its line; a solid line, ROOT's default,
- * needs none. The values of gLineStyle are ROOT's line styles.
+ * needs none. The values of LineStyle are ROOT's line styles.
  *
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
@@ -156,9 +156,9 @@ inline void emitRootLineStyle(
     std::ostream &s,
     const std::string &indent,
     const std::string &obj,
-    gLineStyle line_style
+    LineStyle line_style
 ) {
-    if(line_style != gLineStyle::straight) {
+    if(line_style != LineStyle::STRAIGHT) {
         s << indent << obj << "->SetLineStyle(" << static_cast<int>(line_style) << ");" << '\n';
     }
 }
@@ -172,27 +172,27 @@ struct RootLegendEntry {
     std::string
         object; ///< the name of the series' object in the script (the ROOT emitter's); empty: none
     std::string label;   ///< the text of the entry
-    legendSample sample; ///< what the sample shows
+    LegendSample sample; ///< what the sample shows
     std::size_t series =
         0; ///< the series' place in its pad (0 the primary), for the colour of a sample object
     std::uint32_t line_width = 0; ///< the width of a sample object's line (0: ROOT's default)
-    gLineStyle line_style = gLineStyle::straight; ///< the style of a sample object's line
+    LineStyle line_style = LineStyle::STRAIGHT; ///< the style of a sample object's line
 };
 
 /**
  * @param sample A legend sample
  * @return ROOT's TLegend::AddEntry() option that draws it from the series' object
  */
-inline std::string_view rootLegendOption(legendSample sample) {
+inline std::string_view rootLegendOption(LegendSample sample) {
     switch(sample) {
-    case legendSample::LINE:
+    case LegendSample::LINE:
         return "l";
-    case legendSample::MARKER:
+    case LegendSample::MARKER:
         return "p";
-    case legendSample::LINE_AND_MARKER:
+    case LegendSample::LINE_AND_MARKER:
         return "lp";
-    case legendSample::FILL:
-    case legendSample::COLOUR_MAP:
+    case LegendSample::FILL:
+    case LegendSample::COLOUR_MAP:
         return "f";
     }
     return "l";
@@ -218,15 +218,15 @@ inline std::string_view rootLegendOption(legendSample sample) {
  * there.
  *
  * Every box but ROOT's own has a fixed text size, so that pads of one size show their legends
- * alike: LEGENDTEXTSIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
+ * alike: LEGEND_TEXT_SIZE in a corner, legendTextSize3D() in the 3-d band. A label too long for the
  * box at that size would run out of it over the pad; then the legend is drawn smaller, just small
  * enough for its widest label (ROOT measures the labels), but never smaller than
- * LEGENDMINTEXTSIZE, ROOT's default size of axis labels (in a crowded band, its own size). Where
+ * LEGEND_MIN_TEXT_SIZE, ROOT's default size of axis labels (in a crowded band, its own size). Where
  * the widest label does not fit even at that size, the box grows instead, away from the side of
  * the pad it is placed at (a box at the left grows to the right, one at the right to the left),
  * at most to the pad's frame -- on a 3-d pad that keeps it left of the palette -- and the samples
  * keep their width. A label that does not fit even the grown box is shortened at its end and
- * marked with "...". The band of a 3-d pad shows at most LEGEND3DMAXROWS rows: with more series
+ * marked with "...". The band of a 3-d pad shows at most LEGEND_3D_MAX_ROWS rows: with more series
  * the last row says how many more there are, without a sample.
  *
  * @param s The stream the ROOT macro lines are written to
@@ -239,15 +239,15 @@ inline std::string_view rootLegendOption(legendSample sample) {
 inline void emitRootLegend(
     std::ostream &s,
     const std::string &indent,
-    legendPosition position,
+    LegendPosition position,
     const std::vector<RootLegendEntry> &entries,
     bool three_d
 ) {
     s << indent << "{ // the legend: one entry per series of the pad that carries a label" << '\n';
-    const bool roots_own = position == legendPosition::AUTO and not three_d;
-    const bool band = position == legendPosition::AUTO and three_d;
+    const bool roots_own = position == LegendPosition::AUTO and not three_d;
+    const bool band = position == LegendPosition::AUTO and three_d;
     // A crowded band: its first rows, and a last one that sums up the rest.
-    const std::size_t shown = band ? std::min(entries.size(), LEGEND3DMAXROWS) : entries.size();
+    const std::size_t shown = band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size();
     const std::size_t listed = shown < entries.size() ? shown - 1 : shown;
     double box_x1 = 0.;
     double box_x2 = 0.;
@@ -264,14 +264,14 @@ inline void emitRootLegend(
         box << "new TLegend(" << x1 << ", " << y1 << ", " << x2 << ", " << y2 << ");";
         std::ostringstream text_size;
         text_size.imbue(std::locale::classic());
-        text_size << (band ? legendTextSize3D(shown) : LEGENDTEXTSIZE);
+        text_size << (band ? legendTextSize3D(shown) : LEGEND_TEXT_SIZE);
         s << indent << "   TLegend *legend = " << box.str()
           << (band ? " // a 3-d pad: the band at the top left" : "") << '\n'
           << indent << "   legend->SetTextSize(" << text_size.str() << ");" << '\n';
     }
     for(const auto &e : entries | std::views::take(listed)) {
         const std::string label = "\"" + rootEscape(e.label) + "\"";
-        if(e.sample == legendSample::COLOUR_MAP) {
+        if(e.sample == LegendSample::COLOUR_MAP) {
             s << indent
               << "   { // a colour map: a box in the middle colour of the palette, a sample object "
                  "never drawn"
@@ -318,7 +318,7 @@ inline void emitRootLegend(
         // What the description gives the entry, for a reader of the script that checks what ROOT
         // drew (the validity test of the plotting library).
         s << indent << "   // legend entry: " << Gem::Common::enumName(e.sample) << " "
-          << ((e.sample == legendSample::COLOUR_MAP or e.object.empty()) ? std::string("sample")
+          << ((e.sample == LegendSample::COLOUR_MAP or e.object.empty()) ? std::string("sample")
                                                                          : e.object)
           << '\n';
     }
@@ -329,13 +329,13 @@ inline void emitRootLegend(
     if(not roots_own) {
         // The room of a label is the box less the margin of the samples, and a little air. The
         // box is written out: the legend knows its coordinates in the pad only once it is painted.
-        const bool grows_left = position == legendPosition::TOP_RIGHT or
-                                position == legendPosition::BOTTOM_RIGHT or
-                                position == legendPosition::CENTER_RIGHT;
+        const bool grows_left = position == LegendPosition::TOP_RIGHT or
+                                position == LegendPosition::BOTTOM_RIGHT or
+                                position == LegendPosition::CENTER_RIGHT;
         std::ostringstream box;
         box.imbue(std::locale::classic());
         box << "const double x1 = " << box_x1 << ", x2 = " << box_x2
-            << ", floor_size = " << (band ? legendTextSize3D(shown) : LEGENDMINTEXTSIZE) << ";";
+            << ", floor_size = " << (band ? legendTextSize3D(shown) : LEGEND_MIN_TEXT_SIZE) << ";";
         s << indent
           << "   { // labels too long for the box are drawn smaller, down to a readable size; then "
              "the box grows"
@@ -464,7 +464,7 @@ inline void emitRootPadTitle(std::ostream &s, const std::string &indent, const s
 inline void emitRootOverlayFrameAndLegend(
     std::ostream &s,
     const std::string &indent,
-    legendPosition position,
+    LegendPosition position,
     const std::vector<RootLegendEntry> &entries,
     bool three_d,
     bool room = false
@@ -514,8 +514,8 @@ inline void emitRootOverlayFrameAndLegend(
          "(yhi - ylo)); }"
       << '\n';
     const bool bottom =
-        position == legendPosition::BOTTOM_LEFT or position == legendPosition::BOTTOM_RIGHT;
-    const bool top = position == legendPosition::TOP_LEFT or position == legendPosition::TOP_RIGHT;
+        position == LegendPosition::BOTTOM_LEFT or position == LegendPosition::BOTTOM_RIGHT;
+    const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
     if(room and not entries.empty() and not three_d and (bottom or top)) {
         // A band of the legend's own: the frame is extended so that the data lie above (or below)
         // the legend's box and a little air, whatever the data are.
@@ -699,7 +699,7 @@ enum class ScriptKind : std::uint8_t {
  *
  * @param p The plotter to classify
  * @param with_histograms Whether the backend supports the histogram kinds (false for gnuplot)
- * @param where The backend function reported in the error text (e.g. "MatplotlibEmitter::emitDocument()")
+ * @param where The backend function reported in the error text (e.g. "GMatplotlibEmitter::emitDocument()")
  * @param backend_name The backend noun reported in the error text (e.g. "matplotlib")
  * @return The backend-level kind of the plotter
  */
@@ -710,25 +710,25 @@ inline ScriptKind classifyForScript(
     std::string_view backend_name
 ) {
     switch(p.plotSpec().kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         return ScriptKind::G2D;
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         return ScriptKind::G2ED;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         return ScriptKind::G3D;
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         return ScriptKind::G4D;
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         if(with_histograms) {
             return ScriptKind::HIST2D;
         }
         break;
-    case plotKind::hist_1d:
+    case PlotKind::HIST_1D:
         if(with_histograms) {
             return ScriptKind::HIST1D;
         }
         break;
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1I:
         if(with_histograms) {
             return ScriptKind::HIST1I;
         }
@@ -736,11 +736,10 @@ inline ScriptKind classifyForScript(
     default:
         break;
     }
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
-        << "In " << where << ": Error!" << '\n'
-        << "the " << backend_name << " backend does not support " << p.getPlotterName()
-        << "; use the ROOT backend for it" << '\n'
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer() << "In " << where << ": Error!" << '\n'
+                                      << "the " << backend_name << " backend does not support "
+                                      << p.plotterName() << "; use the ROOT backend for it" << '\n'
     );
 }
 
@@ -771,22 +770,21 @@ inline void validateScriptPads(
         const ScriptKind k = classifyForScript(*p, with_histograms, where, backend_name);
         for(const auto &sp : p->secondaryPlotters()) {
             const ScriptKind sk = classifyForScript(*sp, with_histograms, where, backend_name);
-            if(sp->plotSpec().projection.value_or(surfaceProjection::NONE) !=
-               surfaceProjection::NONE) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+            if(sp->plotSpec().projection.value_or(SurfaceProjection::NONE) !=
+               SurfaceProjection::NONE) {
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "In " << where << ": Error!" << '\n'
-                    << "an overlay (" << sp->getPlotterName()
-                    << ") requests a surface projection -- "
+                    << "an overlay (" << sp->plotterName() << ") requests a surface projection -- "
                     << "only the primary plot of a pad can be drawn as a projected surface" << '\n'
                 );
             }
             if(isThreeDimensionalScript(k) != isThreeDimensionalScript(sk)) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "In " << where << ": Error!" << '\n'
                     << "a 2-d and a 3-d graph cannot share a single " << backend_name << " pad ("
-                    << p->getPlotterName() << " vs. " << sp->getPlotterName() << ")" << '\n'
+                    << p->plotterName() << " vs. " << sp->plotterName() << ")" << '\n'
                 );
             }
         }
@@ -856,8 +854,8 @@ inline std::pair<double, double> columnRange(const GPlotColumn &c) {
  * @param p The plotter
  * @return The plotter's surface projection
  */
-inline surfaceProjection projectionOf(const GBasePlotter &p) {
-    return p.plotSpec().projection.value_or(surfaceProjection::NONE);
+inline SurfaceProjection projectionOf(const GBasePlotter &p) {
+    return p.plotSpec().projection.value_or(SurfaceProjection::NONE);
 }
 
 /**
@@ -889,11 +887,11 @@ inline bool castsFloorShadow(const GBasePlotter &p) {
  */
 inline GDrawStyle scriptStyle(const GBasePlotter &p) {
     GDrawStyle style = p.drawStyle();
-    const plotKind kind = p.plotSpec().kind;
-    if(kind == plotKind::hist_1d or kind == plotKind::hist_1i) {
+    const PlotKind kind = p.plotSpec().kind;
+    if(kind == PlotKind::HIST_1D or kind == PlotKind::HIST_1I) {
         style = GDrawStyle{.fill = true, .line_width = style.line_width};
     }
-    else if(kind == plotKind::hist_2d) {
+    else if(kind == PlotKind::HIST_2D) {
         style = GDrawStyle{.colour_map = true, .line_width = style.line_width};
     }
     return style;

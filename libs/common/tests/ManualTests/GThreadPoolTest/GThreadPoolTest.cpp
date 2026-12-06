@@ -50,30 +50,27 @@
 using namespace Gem::Common;
 using namespace Gem::Common::Concurrency;
 
-const std::size_t NRESIZEEVENTS = 0;
+const std::size_t N_RESIZE_EVENTS = 0;
 const std::size_t NJOBS = 100;
-const std::size_t NITERATIONS = 5;
-const unsigned int MINTHREADS = 1;
-const unsigned int MAXTHREADS = 20;
-const unsigned int NINITIALTHREADS = 4;
+const std::size_t N_ITERATIONS = 5;
 
 /************************************************************************/
 /**
  * A simple test task that sets a flag when process() has been called
  */
-class TestTask {
+class GTestTask {
 public:
     /********************************************************************/
     /**
 	 * The default constructor
 	 */
-    TestTask() = default;
+    GTestTask() = default;
 
     /********************************************************************/
     /**
 	 * Returns the current counter value (net result of increment/decrement calls)
 	 */
-    [[nodiscard]] std::int32_t getCounterValue() const {
+    [[nodiscard]] std::int32_t counterValue() const {
         return counter_value_;
     }
 
@@ -81,7 +78,7 @@ public:
     /**
 	 * Retrieves the number of process() calls
 	 */
-    [[nodiscard]] std::uint32_t getProcessCalledValue() const {
+    [[nodiscard]] std::uint32_t processCalledValue() const {
         return process_called_;
     }
 
@@ -105,9 +102,9 @@ public:
         );
 
         if(simulate_crash) {
-            throw gem_exception(
-                g_error_streamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
-                                   << "occurred, as requested ..." << '\n'
+            throw GException(
+                GErrorStreamer() << "SHF-Exception (Some Horrible Failure)" << '\n'
+                                 << "occurred, as requested ..." << '\n'
             );
         }
     }
@@ -162,9 +159,9 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
     // Local variables
     bool simulate_thread_crash = false;
-    std::size_t n_resize_events = NRESIZEEVENTS;
-    std::size_t n_jobs = NJOBS;             // The number of tasks in each iteration
-    std::size_t n_iterations = NITERATIONS; // The default number of iterations
+    std::size_t n_resize_events = N_RESIZE_EVENTS;
+    std::size_t n_jobs = NJOBS;              // The number of tasks in each iteration
+    std::size_t n_iterations = N_ITERATIONS; // The default number of iterations
     bool show_cl_options = false; // When set to true, will show a summary of command line options
 
     //----------------------------------------------------------------
@@ -175,10 +172,10 @@ int main(int argc, char **argv) {
     gpb.registerCLParameter<std::size_t>("n_jobs,j", n_jobs, NJOBS)
         << "The number of TestTask objects on which work is performed";
 
-    gpb.registerCLParameter<std::size_t>("n_iterations,i", n_iterations, NITERATIONS)
+    gpb.registerCLParameter<std::size_t>("n_iterations,i", n_iterations, N_ITERATIONS)
         << "The number of test iteration";
 
-    gpb.registerCLParameter<std::size_t>("n_resize_events,r", n_resize_events, NRESIZEEVENTS)
+    gpb.registerCLParameter<std::size_t>("n_resize_events,r", n_resize_events, N_RESIZE_EVENTS)
         << "Tests random resizing of the thread pool \"n_resize_events\" times";
 
     gpb.registerCLParameter<bool>(
@@ -212,13 +209,13 @@ int main(int argc, char **argv) {
     // Start measurements
 
     // Create a number of test tasks
-    std::vector<std::shared_ptr<TestTask>> tasks(n_jobs);
+    std::vector<std::shared_ptr<GTestTask>> tasks(n_jobs);
     for(std::size_t i = 0; i < n_jobs; i++) {
-        tasks.at(i) = std::make_shared<TestTask>();
+        tasks.at(i) = std::make_shared<GTestTask>();
     }
 
     // Submit each task to the pool a number of times
-    Gem::Common::Concurrency::GThreadPool gtp{NINITIALTHREADS};
+    Gem::Common::Concurrency::GThreadPool gtp{4};
     double const resize_likelihood =
         (std::min)(static_cast<double>(n_resize_events) / static_cast<double>(n_iterations), 1.);
     std::bernoulli_distribution weighted_bool(resize_likelihood);
@@ -235,10 +232,8 @@ int main(int argc, char **argv) {
         }
 
         if(n_resize_events > 0 && weighted_bool(gr)) {
-            unsigned int const nt = uniform_int(
-                gr,
-                std::uniform_int_distribution<unsigned int>::param_type(MINTHREADS, MAXTHREADS)
-            );
+            unsigned int const nt =
+                uniform_int(gr, std::uniform_int_distribution<unsigned int>::param_type(1, 20));
             gtp.setNThreads(nt);
 
             GEM_LOGGER << "Resized thread pool to size " << nt << '\n' << GEM_LOGGING;
@@ -250,10 +245,10 @@ int main(int argc, char **argv) {
 
     // Check that each task has been called exactly n_iterations times
     for(std::size_t i = 0; i < n_jobs; i++) {
-        if(n_iterations != tasks.at(i)->getProcessCalledValue()) {
+        if(n_iterations != tasks.at(i)->processCalledValue()) {
             GEM_LOGGER << "In task " << i << ":" << '\n'
-                       << "Got wrong number of calls: " << tasks.at(i)->getProcessCalledValue()
-                       << "." << '\n'
+                       << "Got wrong number of calls: " << tasks.at(i)->processCalledValue() << "."
+                       << '\n'
                        << GEM_LOGGING;
         }
     }

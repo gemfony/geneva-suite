@@ -124,14 +124,14 @@
         },
         "format": {
             "comment": [
-                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                "The format of the checkpoint files: BINARY or JSON"
             ],
             "names": [
-                "GEM_BINARY",
-                "GEM_JSON"
+                "BINARY",
+                "JSON"
             ],
-            "default": "GEM_JSON",
-            "value": "GEM_JSON"
+            "default": "JSON",
+            "value": "JSON"
         }
     },
     "quality_threshold": {

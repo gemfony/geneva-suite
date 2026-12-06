@@ -76,7 +76,7 @@ class GLineFitIndividual
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("data_points_", self.data_points_)
+            Gem::Common::makeMember("data_points_", self.data_points_)
         );
     }
     ///////////////////////////////////////////////////////////////////////

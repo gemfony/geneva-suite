@@ -1,3 +1,7 @@
+/**
+ * @file GMyProblem.cpp
+ */
+
 /********************************************************************************
  *
  * This file is part of the Geneva library collection. The following license
@@ -27,26 +31,38 @@
  *
  ********************************************************************************/
 
-#pragma once
+/**
+ * The problem of section 6 of docs/writing-optimization-problems.md (GMyProblem.hpp)
+ */
 
-// Global checks, defines and includes needed for all of Geneva
-#include "common/GGlobalDefines.hpp"
-
-namespace Gem::Courtier {
+#include "GMyProblem.hpp"
 
 /******************************************************************************/
 /**
- * Status information returned by the submission entry point (workOn) and its
- * helper functions: whether a complete set of current items was obtained and
- * whether any of them carried processing errors.
+ * Builds the structure of the genome: the configured number of doubles in [-10, 10), one adaption group
+ *
+ * @param config The values of the configuration file
+ * @return The structure of the genome
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct submission_status_t {
-    bool is_complete = false; ///< Indicates whether a complete set of current items was obtained
-    bool has_errors =
-        false; ///< Indicates whether there were errors during processing of current items
-};
+Gem::Geneva::Genome::GGenomeData GMyProblem::buildGenome(const Config &config) {
+    Gem::Geneva::Genome::GGenomeBuilder b;
+    b.addDoubles(config.n_parameters, Gem::Geneva::Genome::Bounds{.lower = -10., .upper = 10.})
+        .init(1.0);
+    return b.build();
+}
 
 /******************************************************************************/
+/**
+ * The sum of the squares of the parameters
+ *
+ * @return The one criterion
+ */
+std::vector<double> GMyProblem::evaluate() {
+    double sum = 0.;
+    for(double const v : this->parameterValues<double>()) {
+        sum += v * v;
+    }
+    return {sum};
+}
 
-} /* namespace Gem::Courtier */
+/******************************************************************************/

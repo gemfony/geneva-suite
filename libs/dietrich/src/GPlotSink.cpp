@@ -46,7 +46,7 @@
 namespace Gem::Dietrich {
 
 using Gem::Common::Record::asNumber;
-using Gem::Common::Record::columnType;
+using Gem::Common::Record::ColumnType;
 using Gem::Common::Record::GRow;
 using Gem::Common::Record::GStreamInfo;
 
@@ -79,12 +79,12 @@ std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::si
  * @param backend The backend the plot is written through; not DATA (refused: the stream's data
  *        are written by its GCsvSink or GJsonLinesSink)
  */
-GPlotSink::GPlotSink(GDataLog layout, plotBackend backend)
+GPlotSink::GPlotSink(GDataLog layout, PlotBackend backend)
   : log_(std::move(layout))
   , backend_(backend) {
-    if(backend_ == plotBackend::DATA) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+    if(backend_ == PlotBackend::DATA) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The DATA backend writes the data, not a plot: the data of a stream are written by "
                "its GCsvSink or GJsonLinesSink (whose file a DATA plot would also take)"
             << '\n'
@@ -109,9 +109,9 @@ void GPlotSink::open(GStreamInfo const &info) {
             if(it == info.columns.end()) {
                 continue;
             }
-            if(it->type == columnType::TEXT) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+            if(it->type == ColumnType::TEXT) {
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The column \"" << name << "\" of the stream \"" << info.name
                     << "\" holds text, which cannot be plotted" << '\n'
                 );
@@ -119,15 +119,15 @@ void GPlotSink::open(GStreamInfo const &info) {
             feeds_[id].push_back(static_cast<std::size_t>(it - info.columns.begin()));
         }
         if(not feeds_[id].empty() && feeds_[id].size() != wanted.size()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The series \"" << log_.spec(id).name << "\" of the plot of the stream \""
                 << info.name << "\" names " << wanted.size() << " columns, of which only "
                 << feeds_[id].size() << " are columns of the stream" << '\n'
             );
         }
     }
-    if(info.resume && not info.csvFile.empty()) {
+    if(info.resume && not info.csv_file.empty()) {
         this->plotEarlierRows_(info);
     }
     opened_ = true; // a refused stream writes no plot
@@ -142,18 +142,21 @@ void GPlotSink::open(GStreamInfo const &info) {
  * @param info The stream
  */
 void GPlotSink::plotEarlierRows_(GStreamInfo const &info) {
-    const auto rows = Gem::Common::Record::GCsvSink::readValues(info.csvFile, info.columns);
+    const auto rows = Gem::Common::Record::GCsvSink::readValues(info.csv_file, info.columns);
     if(not rows) {
         return;
     }
     std::optional<std::size_t> resume_column;
-    if(not info.resumeColumn.empty()) {
-        const auto it =
-            std::ranges::find(info.columns, info.resumeColumn, &Gem::Common::Record::GColumn::name);
+    if(not info.resume_column.empty()) {
+        const auto it = std::ranges::find(
+            info.columns,
+            info.resume_column,
+            &Gem::Common::Record::GColumn::name
+        );
         resume_column = static_cast<std::size_t>(it - info.columns.begin());
     }
     for(auto const &row : *rows) {
-        if(resume_column && asNumber(row[*resume_column]) > info.resumeAfter) {
+        if(resume_column && asNumber(row[*resume_column]) > info.resume_after) {
             continue;
         }
         GPlotSink::write(std::span<GRow const>(&row, 1));
@@ -193,13 +196,13 @@ void GPlotSink::close() {
     }
     for(std::size_t id = 0; id < log_.nSeries(); ++id) {
         GPlotSpec &spec = log_.spec(id);
-        if(spec.kind != plotKind::hist_1d && spec.kind != plotKind::hist_2d) {
+        if(spec.kind != PlotKind::HIST_1D && spec.kind != PlotKind::HIST_2D) {
             continue;
         }
         if(not spec.n_bins_x) {
             spec.n_bins_x = distinctValues(log_.rows(id), 0);
         }
-        if(spec.kind == plotKind::hist_2d && not spec.n_bins_y) {
+        if(spec.kind == PlotKind::HIST_2D && not spec.n_bins_y) {
             spec.n_bins_y = distinctValues(log_.rows(id), 1);
         }
     }

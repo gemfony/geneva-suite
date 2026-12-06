@@ -46,16 +46,11 @@ namespace Gem::Common {
 /******************************************************************************/
 namespace {
 
-/** @brief At most this many lines of the program's output go into output_tail */
-constexpr std::size_t OUTPUT_TAIL_LINES = 20;
-/** @brief At most this many bytes of the program's output go into output_tail */
-constexpr std::streamoff OUTPUT_TAIL_BYTES = 4096;
-
 /**
  * @brief The last lines of a file, bounded in lines and bytes
  *
  * @param p The file; a missing file gives an empty text
- * @return At most OUTPUT_TAIL_LINES lines of the last OUTPUT_TAIL_BYTES bytes
+ * @return At most 20 lines of the last 4096 bytes
  */
 std::string tailOf(std::filesystem::path const &p) {
     std::ifstream in(p, std::ios::binary | std::ios::ate);
@@ -63,7 +58,7 @@ std::string tailOf(std::filesystem::path const &p) {
         return {};
     }
     std::streamoff const size = in.tellg();
-    in.seekg(std::max<std::streamoff>(0, size - OUTPUT_TAIL_BYTES));
+    in.seekg(std::max<std::streamoff>(0, size - 4096));
     std::string tail{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 
     // Count the lines from the end; a final newline ends the last line and starts none
@@ -73,7 +68,7 @@ std::string tailOf(std::filesystem::path const &p) {
     }
     std::size_t begin = end;
     for(std::size_t lines = 0; begin > 0; --begin) {
-        if(tail[begin - 1] == '\n' and ++lines == OUTPUT_TAIL_LINES) {
+        if(tail[begin - 1] == '\n' and ++lines == 20) {
             break;
         }
     }
@@ -95,10 +90,10 @@ std::filesystem::path firstPartOf(std::filesystem::path const &p) {
  *
  * @param parent The directory in which the run directory is created
  * @param prefix The first part of the run directory's name
- * @throws gem_exception or std::filesystem::filesystem_error if the directory cannot be created
+ * @throws GException or std::filesystem::filesystem_error if the directory cannot be created
  */
 GRunDirectory::GRunDirectory(std::filesystem::path const &parent, std::string const &prefix)
-  : path_(std::filesystem::absolute(parent / (prefix + "-" + generate_uuid_v4()))) {
+  : path_(std::filesystem::absolute(parent / (prefix + "-" + generateUuidV4()))) {
     std::filesystem::create_directories(parent);
     checkThat(
         std::filesystem::create_directory(path_),
@@ -153,7 +148,7 @@ void GRunDirectory::keep() {
  * @param spec The program, its arguments, the files to exchange and the limits of the run
  * @param parent The directory in which the run directory is created
  * @return How the program ended, the result file's content, the tail of its output and where it ran
- * @throws gem_exception if an input path is absolute, an input cannot be written, or the program
+ * @throws GException if an input path is absolute, an input cannot be written, or the program
  * cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
  * link cannot be created
  */

@@ -100,9 +100,8 @@
 /* Two-level stringization, and the Geneva version as a "MAJOR.MINOR.PATCH[-PRERELEASE]" string literal
  * (a module's own version string when it is a Geneva-shipped module). GEM_VERSION_PRERELEASE
  * (GGlobalDefines.hpp) carries its own leading dash and is empty for a final release. */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-#define GEM_MODULE_STRINGIZE_(x) #x
-#define GEM_MODULE_STRINGIZE(x)  GEM_MODULE_STRINGIZE_(x)
+#define GEM_MODULE_STRINGIZE_IMPL(x) #x
+#define GEM_MODULE_STRINGIZE(x)      GEM_MODULE_STRINGIZE_IMPL(x)
 #define GEM_VERSION_STRING                                                                         \
     GEM_MODULE_STRINGIZE(GEM_VERSION_MAJOR)                                                        \
     "." GEM_MODULE_STRINGIZE(GEM_VERSION_MINOR) "." GEM_MODULE_STRINGIZE(GEM_VERSION_PATCH)        \

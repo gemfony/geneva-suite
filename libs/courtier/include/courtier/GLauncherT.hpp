@@ -57,14 +57,14 @@
 
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp"
-#include "common/GCommonHelperFunctions.hpp" // duration_from_string()
+#include "common/GCommonHelperFunctions.hpp" // durationFromString()
 #include "common/GConfigEmission.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GParserBuilder.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GStopwatch.hpp"       // GStopwatch, the wait for clients
 #include "common/record/GRecorder.hpp" // --record_dir, closeAll() at the end of run()
@@ -86,14 +86,12 @@ namespace Gem::Courtier {
  * for the life of the process. One consumer transports one kind of item, and a process has one
  * consumer (Invariant 5).
  * @param item_type The item type of a launcher being built
- * @throws gem_exception if a launcher for another item type was built before
+ * @throws GException if a launcher for another item type was built before
  */
 void claimItemType(const std::type_info &item_type);
 
 /// How long the submitter waits at most for the clients of --wait_for_clients (--client_wait_limit)
-inline constexpr std::chrono::seconds GDEFAULTCLIENTWAITLIMIT{600};
-/// How often the submitter asks its consumer how many clients are connected, while it waits
-inline constexpr std::chrono::milliseconds GCLIENTGATEPOLL{100};
+inline constexpr std::chrono::seconds DEFAULT_CLIENT_WAIT_LIMIT{600};
 
 /******************************************************************************/
 /**
@@ -131,15 +129,15 @@ template <ProcessableItem processable_type>
 void applyNetworkedTimeouts(GBaseConsumerT<processable_type> &consumer) {
     if(auto *networked = dynamic_cast<GNetworkedConsumerT<processable_type> *>(&consumer)) {
         networked->applyTimeoutConfig(
-            Gem::Common::readSettings<GNetworkedTimeoutConfig>(GNETWORKEDCONSUMERCONFIGFILE)
+            Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE)
         );
     }
 }
 
 /** @brief An error of the free functions @param what Why @return The exception to throw */
-inline Gem::Common::gem_exception consumerError(const std::string &what) {
-    // NOLINTNEXTLINE(modernize-return-braced-init-list): gem_exception's constructor is explicit
-    return Gem::Common::gem_exception(Gem::Common::g_error_streamer() << what << '\n');
+inline Gem::Common::GException consumerError(const std::string &what) {
+    // NOLINTNEXTLINE(modernize-return-braced-init-list): GException's constructor is explicit
+    return Gem::Common::GException(Gem::Common::GErrorStreamer() << what << '\n');
 }
 
 } // namespace Detail
@@ -161,7 +159,7 @@ template <ProcessableItem processable_type>
  * @param mnemonic The consumer
  * @param location Where the consumer modules lie, if anywhere
  * @return The provider (never null)
- * @throws gem_exception if no module provides the consumer or its module cannot be loaded
+ * @throws GException if no module provides the consumer or its module cannot be loaded
  */
 template <ProcessableItem processable_type>
 [[nodiscard]] GConsumerProviderPtrT<processable_type>
@@ -174,7 +172,7 @@ consumerProvider(const std::string &mnemonic, const std::optional<GConsumerModul
  * @param spec The consumer and its configuration
  * @param location Where the consumer modules lie, if anywhere
  * @return The consumer
- * @throws gem_exception as consumerProvider(), or if the provider builds none
+ * @throws GException as consumerProvider(), or if the provider builds none
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
@@ -199,7 +197,7 @@ buildConsumer(const config_type &config, const std::optional<GConsumerModules> &
  * @param spec The consumer and its configuration
  * @param location Where the consumer modules lie, if anywhere
  * @return The client
- * @throws gem_exception as consumerProvider(), or for a consumer without clients
+ * @throws GException as consumerProvider(), or for a consumer without clients
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseClientT<processable_type>>
@@ -221,11 +219,11 @@ buildConsumerClient(const config_type &config, const std::optional<GConsumerModu
 
 /**
  * @brief The process consumer; if the process has none, the default consumer
- * (GDEFAULTCONSUMERMNEMONIC) is built from its module and registered. For a producer that runs
+ * (DEFAULT_CONSUMER_MNEMONIC) is built from its module and registered. For a producer that runs
  * without a launcher and was given no consumer.
  * @param location Where the consumer modules lie, if anywhere
  * @return The process consumer (never null)
- * @throws gem_exception as consumerProvider()
+ * @throws GException as consumerProvider()
  */
 template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
@@ -288,7 +286,7 @@ public:
      * @brief Step 6: after the parse, when the role of the process is known
      * @param role The role
      */
-    virtual void configure(processRole role) {
+    virtual void configure(ProcessRole role) {
         (void)role;
     }
 };
@@ -331,7 +329,7 @@ public:
  * --record_dir sets the directory they are written to (default ./records).
  *
  * The client gate: with --wait_for_clients N the submitter asks its consumer every
- * GCLIENTGATEPOLL how many clients are connected (GBaseConsumerT::connectedClients()) until it
+ * 100 ms how many clients are connected (GBaseConsumerT::connectedClients()) until it
  * reports N, and throws if fewer have connected within --client_wait_limit seconds; a consumer that
  * cannot tell (std::nullopt) is not waited for, and the output says so. A connected client asks
  * for work at once and waits until the first batch is submitted, so no item is processed before
@@ -355,7 +353,7 @@ public:
         /** Step 4: registers the program's own options into the launcher's parser */
         std::move_only_function<void(Gem::Common::GParserBuilder &)> user_options;
         /** Step 7, every process: may end the program by returning an exit code */
-        std::move_only_function<std::optional<int>(processRole)> prepare;
+        std::move_only_function<std::optional<int>(ProcessRole)> prepare;
         /** Step 8, the submitter only: produces the work; its value is the exit code */
         std::move_only_function<int()> produce;
     };
@@ -364,9 +362,9 @@ public:
      * @brief Takes the command line; nothing is parsed before run()
      * @param argc The number of arguments @param argv The arguments
      * @param config_file The launcher's configuration file
-     * @throws gem_exception if a launcher for another item type was built in this process
+     * @throws GException if a launcher for another item type was built in this process
      */
-    GLauncherT(int argc, char **argv, std::filesystem::path config_file = GLAUNCHERCONFIGFILE)
+    GLauncherT(int argc, char **argv, std::filesystem::path config_file = LAUNCHER_CONFIG_FILE)
       : argc_(argc)
       , argv_(argv)
       , config_file_(std::move(config_file)) {
@@ -434,7 +432,7 @@ public:
      * @param steps What the program does
      * @return 0, the value of prepare() or produce(), 1 for a malformed command line, or 1 for a
      *         client that halted on an error
-     * @throws gem_exception for a second call and for every refusal (unknown or unusable
+     * @throws GException for a second call and for every refusal (unknown or unusable
      *         consumer, a module that cannot be loaded); whatever the program throws passes on
      *         after the consumer was released
      */
@@ -467,7 +465,7 @@ public:
     }
 
     /** @brief The role of this process, valid once run() has asked for it @return The role */
-    [[nodiscard]] processRole role() const {
+    [[nodiscard]] ProcessRole role() const {
         return role_;
     }
 
@@ -502,7 +500,7 @@ private:
     /**
      * @brief The client gate (see the class comment) @param consumer The process consumer
      * @return false if a stop was requested while it waited
-     * @throws gem_exception if fewer than --wait_for_clients clients connect within the limit
+     * @throws GException if fewer than --wait_for_clients clients connect within the limit
      */
     [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
     /**
@@ -511,8 +509,8 @@ private:
      */
     [[nodiscard]] std::string listing_(const GProducerDescriptionI &description) const;
     /** @brief A refusal of the launcher @param what Why @return The exception to throw */
-    static Gem::Common::gem_exception refusal_(const std::string &what) {
-        return Gem::Common::gem_exception(Gem::Common::g_error_streamer() << what << '\n');
+    static Gem::Common::GException refusal_(const std::string &what) {
+        return Gem::Common::GException(Gem::Common::GErrorStreamer() << what << '\n');
     }
 
     int argc_;                          ///< The command line
@@ -542,11 +540,11 @@ private:
     Gem::Common::GHmsDuration cl_max_client_duration_; ///< --max_client_duration
     std::size_t cl_wait_for_clients_ = 0;              ///< --wait_for_clients
     Gem::Common::GHmsDuration cl_client_wait_limit_{
-        GDEFAULTCLIENTWAITLIMIT
+        DEFAULT_CLIENT_WAIT_LIMIT
     }; ///< --client_wait_limit
     std::string cl_record_dir_;                 ///< --record_dir
     std::string mnemonic_;                      ///< The chosen consumer
-    processRole role_ = processRole::SUBMITTER; ///< The role of this process
+    ProcessRole role_ = ProcessRole::SUBMITTER; ///< The role of this process
 };
 
 /******************************************************************************/
@@ -560,7 +558,9 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     ran_ = true;
     // The streams of the recorder are closed when run() ends, however it ends: normally, by an
     // exception, or after a stop request
-    const Gem::Common::GScopeExit close_records([] { Gem::Common::Record::recorder().closeAll(); });
+    const Gem::Common::GScopeExitT close_records([] {
+        Gem::Common::Record::recorder().closeAll();
+    });
     Gem::Common::installStopHandlers();
 
     // Step 1
@@ -609,7 +609,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     gpb_.registerCLParameter<Gem::Common::GHmsDuration>(
         "client_wait_limit",
         cl_client_wait_limit_,
-        Gem::Common::GHmsDuration{GDEFAULTCLIENTWAITLIMIT},
+        Gem::Common::GHmsDuration{DEFAULT_CLIENT_WAIT_LIMIT},
         "How long the submitter waits for the clients of --wait_for_clients, as hh:mm:ss, mm:ss or "
         "seconds; the program ends with an error if fewer have connected by then",
         Gem::Common::GCL_IMPLICIT_NOT_ALLOWED,
@@ -625,7 +625,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     );
     std::vector<GConsumerProviderPtrT<processable_type>> providers =
         consumerCatalog<processable_type>()->values();
-    std::ranges::sort(providers, {}, [](const auto &p) { return p->getMnemonic(); });
+    std::ranges::sort(providers, {}, [](const auto &p) { return p->mnemonic(); });
     for(const auto &p : providers) {
         p->registerOptions(gpb_);
     }
@@ -671,8 +671,8 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
         .mnemonic = mnemonic_,
         .config = provider->configuration(gpb_, chosen_config)
     };
-    role_ = refresh_ ? processRole::SUBMITTER : provider->role(spec, client_requested);
-    if(not role_at_runtime && (role_ == processRole::SUBMITTER) == client_requested &&
+    role_ = refresh_ ? ProcessRole::SUBMITTER : provider->role(spec, client_requested);
+    if(not role_at_runtime && (role_ == ProcessRole::SUBMITTER) == client_requested &&
        not refresh_) {
         throw refusal_(
             "The consumer \"" + mnemonic_ + "\" states the role " + Gem::Common::enumName(role_) +
@@ -691,11 +691,11 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
 
     // Step 8
     switch(role_) {
-    case processRole::BYSTANDER:
+    case ProcessRole::BYSTANDER:
         return 0;
-    case processRole::CLIENT:
+    case ProcessRole::CLIENT:
         return runClient_(*provider, spec);
-    case processRole::SUBMITTER:
+    case ProcessRole::SUBMITTER:
         break;
     }
     const int code = runSubmitter_(*provider, spec, steps);
@@ -709,7 +709,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
     // Step 2: the configuration file
     gpb_.registerFileParameter<std::string>(
         "consumer",
-        std::string(GDEFAULTCONSUMERMNEMONIC),
+        std::string(DEFAULT_CONSUMER_MNEMONIC),
         [this](const std::string &c) { file_consumer_ = c; }
     ) << "The consumer used when none is given on the command line (--consumer).";
     gpb_.registerFileParameter<std::string>(
@@ -738,7 +738,7 @@ void GLauncherT<processable_type>::loadModules_(GProducerDescriptionI &descripti
         std::string(),
         "The consumer that processes the items (the available ones are listed below); default: "
         "the configuration file's, " +
-            std::string(GDEFAULTCONSUMERMNEMONIC) + " if it names none"
+            std::string(DEFAULT_CONSUMER_MNEMONIC) + " if it names none"
     );
     gpb_.registerCLRepeatableParameter<std::string>(
         "module,m",
@@ -789,7 +789,7 @@ GConsumerProviderPtrT<processable_type>
 GLauncherT<processable_type>::chosenProvider_(const GProducerDescriptionI &description) {
     // The command line wins over main(), main() over the configuration file
     if(refresh_) {
-        mnemonic_ = std::string(GDEFAULTCONSUMERMNEMONIC);
+        mnemonic_ = std::string(DEFAULT_CONSUMER_MNEMONIC);
     }
     else if(not cl_consumer_.empty()) {
         mnemonic_ = cl_consumer_;
@@ -839,7 +839,7 @@ int GLauncherT<processable_type>::runSubmitter_(
     Steps &steps
 ) {
     if(refresh_) { // the files of the consumers, which are not built under --update_configs
-        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(GNETWORKEDCONSUMERCONFIGFILE);
+        (void)Gem::Common::readSettings<GNetworkedTimeoutConfig>(NETWORKED_CONSUMER_CONFIG_FILE);
         for(const auto &p : consumerCatalog<processable_type>()->values()) {
             p->materializeConfigFiles();
         }
@@ -857,9 +857,9 @@ int GLauncherT<processable_type>::runSubmitter_(
     // Released also if produce() throws, and only if the program did not replace it
     // and then records the consumer's end-of-run report (not under --update_configs, which runs
     // nothing of its own)
-    class Release {
+    class GRelease {
     public:
-        Release(
+        GRelease(
             GConsumerRegistryT<processable_type> &registry,
             consumer_ptr consumer,
             std::string mnemonic,
@@ -870,11 +870,11 @@ int GLauncherT<processable_type>::runSubmitter_(
           , mnemonic_(std::move(mnemonic))
           , report_(report) {
         }
-        Release(const Release &) = delete;
-        Release &operator=(const Release &) = delete;
-        Release(Release &&) = delete;
-        Release &operator=(Release &&) = delete;
-        ~Release() {
+        GRelease(const GRelease &) = delete;
+        GRelease &operator=(const GRelease &) = delete;
+        GRelease(GRelease &&) = delete;
+        GRelease &operator=(GRelease &&) = delete;
+        ~GRelease() {
             if(report_) {
                 try {
                     consumer_->recordEndOfRun(mnemonic_);
@@ -897,7 +897,7 @@ int GLauncherT<processable_type>::runSubmitter_(
         std::string mnemonic_;
         bool report_;
     };
-    const Release release(registry, consumer, mnemonic_, not refresh_);
+    const GRelease release(registry, consumer, mnemonic_, not refresh_);
     // A stop at the gate ends the program: produce() would submit work the missing clients cannot
     // take, and a run halts only after an iteration, so it would not end at once
     if(not refresh_ && not waitForClients_(*consumer)) {
@@ -942,7 +942,7 @@ bool GLauncherT<processable_type>::waitForClients_(
                 std::to_string(cl_client_wait_limit_.value.count()) + " s (--client_wait_limit)"
             );
         }
-        std::this_thread::sleep_for(GCLIENTGATEPOLL);
+        std::this_thread::sleep_for(std::chrono::milliseconds{100});
         connected = consumer.connectedClients().value_or(0);
     }
     // Formatted apart, so that std::cout keeps its precision for what the program prints
@@ -969,7 +969,7 @@ template <ProcessableItem processable_type>
 std::string consumerListing(const std::optional<GConsumerModules> &location) {
     std::vector<std::string> names;
     for(const auto &p : consumerCatalog<processable_type>()->values()) {
-        names.push_back(p->getMnemonic());
+        names.push_back(p->mnemonic());
     }
     if(location) {
         for(auto &name : location->available()) {
@@ -1057,7 +1057,7 @@ template <ProcessableItem processable_type>
 std::shared_ptr<GBaseConsumerT<processable_type>>
 ensureProcessConsumer(const std::optional<GConsumerModules> &location) {
     return GConsumerRegistryT<processable_type>::instance().ensureConsumer([&location] {
-        const std::string mnemonic(GDEFAULTCONSUMERMNEMONIC);
+        const std::string mnemonic(DEFAULT_CONSUMER_MNEMONIC);
         std::shared_ptr<GBaseConsumerT<processable_type>> consumer =
             consumerProvider<processable_type>(mnemonic, location)
                 ->setup(ConsumerSpec{.mnemonic = mnemonic});

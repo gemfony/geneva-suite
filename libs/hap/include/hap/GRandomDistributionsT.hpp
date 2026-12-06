@@ -63,8 +63,7 @@ namespace Gem::Hap {
  * @return A uniformly distributed value in the half-open interval [0,1)
  */
 template <std::floating_point fp_type, class urbg_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-inline fp_type fast_uniform_01(urbg_type &g) {
+inline fp_type fastUniform01(urbg_type &g) {
     const auto x = static_cast<std::uint64_t>(g());
     if constexpr(std::is_same_v<fp_type, double>) {
         return static_cast<double>(x >> 11) * 0x1.0p-53; // 53-bit mantissa
@@ -76,25 +75,24 @@ inline fp_type fast_uniform_01(urbg_type &g) {
 
 /******************************************************************************/
 /**
- * @brief A fast normal (Gaussian) distribution drawing uniforms via fast_uniform_01().
+ * @brief A fast normal (Gaussian) distribution drawing uniforms via fastUniform01().
  *
  * A normal (Gaussian) distribution that is API-compatible with std::normal_distribution
  * (param_type{mean,stddev}, operator()(g), operator()(g,param), param()/reset()), but draws its
- * uniforms via fast_uniform_01() instead of std::generate_canonical -- so std::log runs only on
+ * uniforms via fastUniform01() instead of std::generate_canonical -- so std::log runs only on
  * fp_type (logf / log), never the slow long-double logl that generate_canonical pulled in. Uses
  * the Marsaglia polar method and caches the second deviate.
  *
  * @tparam fp_type The floating point type of the generated deviates (float or double)
  */
 template <std::floating_point fp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_normal_distribution {
+class GNormalDistributionT {
 public:
     using result_type = fp_type;
 
     class param_type {
     public:
-        using distribution_type = g_normal_distribution<fp_type>;
+        using distribution_type = GNormalDistributionT<fp_type>;
         param_type() = default;
         /** @param mean The mean of the distribution. @param stddev Its standard deviation. */
         explicit param_type(fp_type mean, fp_type stddev = fp_type(1))
@@ -120,13 +118,13 @@ public:
         fp_type stddev_{1};
     };
 
-    g_normal_distribution() = default;
+    GNormalDistributionT() = default;
     /** @param mean The mean of the distribution. @param stddev Its standard deviation. */
-    explicit g_normal_distribution(fp_type mean, fp_type stddev = fp_type(1))
+    explicit GNormalDistributionT(fp_type mean, fp_type stddev = fp_type(1))
       : params_(mean, stddev) {
     }
     /** @param p The distribution parameters to initialize from. */
-    explicit g_normal_distribution(const param_type &p)
+    explicit GNormalDistributionT(const param_type &p)
       : params_(p) {
     }
 
@@ -171,8 +169,8 @@ public:
         fp_type v; // NOLINT(cppcoreguidelines-init-variables)
         fp_type s; // NOLINT(cppcoreguidelines-init-variables)
         do {
-            u = (fp_type(2) * fast_uniform_01<fp_type>(g)) - fp_type(1);
-            v = (fp_type(2) * fast_uniform_01<fp_type>(g)) - fp_type(1);
+            u = (fp_type(2) * fastUniform01<fp_type>(g)) - fp_type(1);
+            v = (fp_type(2) * fastUniform01<fp_type>(g)) - fp_type(1);
             s = (u * u) + (v * v);
         }
         while(s >= fp_type(1) || s == fp_type(0));
@@ -190,23 +188,22 @@ private:
 
 /******************************************************************************/
 /**
- * @brief A fast Bernoulli distribution drawing its uniform via fast_uniform_01().
+ * @brief A fast Bernoulli distribution drawing its uniform via fastUniform01().
  *
  * A Bernoulli distribution that is API-compatible with std::bernoulli_distribution
  * (param_type{p}, operator()(g), operator()(g,param), p()/param()/reset()), but draws its
- * uniform via fast_uniform_01() rather than std::generate_canonical. std::bernoulli_distribution
+ * uniform via fastUniform01() rather than std::generate_canonical. std::bernoulli_distribution
  * pulls in generate_canonical's per-call long-double log2 just like the normal distribution did;
  * this is the per-parameter adaption-probability coin flip (weighted_bool_), so it is on the
  * hottest path of every adaption.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_bernoulli_distribution {
+class GBernoulliDistributionT {
 public:
     using result_type = bool;
 
     class param_type {
     public:
-        using distribution_type = g_bernoulli_distribution;
+        using distribution_type = GBernoulliDistributionT;
         param_type() = default;
         /** @param p The probability of drawing true, in [0,1]. */
         explicit param_type(double p)
@@ -223,13 +220,13 @@ public:
         double p_{0.5};
     };
 
-    g_bernoulli_distribution() = default;
+    GBernoulliDistributionT() = default;
     /** @param p The probability of drawing true, in [0,1]. */
-    explicit g_bernoulli_distribution(double p)
+    explicit GBernoulliDistributionT(double p)
       : params_(p) {
     }
     /** @param p The distribution parameters to initialize from. */
-    explicit g_bernoulli_distribution(const param_type &p)
+    explicit GBernoulliDistributionT(const param_type &p)
       : params_(p) {
     }
 
@@ -261,7 +258,7 @@ public:
      */
     template <class urbg_type>
     result_type operator()(urbg_type &g, const param_type &p) {
-        return fast_uniform_01<double>(g) < p.p();
+        return fastUniform01<double>(g) < p.p();
     }
 
 private:
@@ -280,8 +277,7 @@ private:
  * @tparam fp_type The floating point type of the generated deviates (float or double)
  */
 template <std::floating_point fp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class bi_normal_distribution {
+class GBiNormalDistributionT {
 public:
     using input_type = fp_type;
     using result_type = fp_type;
@@ -294,7 +290,7 @@ public:
 	  */
     class param_type { // NOLINT(cppcoreguidelines-special-member-functions)
     public:
-        using distribution_type = bi_normal_distribution<fp_type>;
+        using distribution_type = GBiNormalDistributionT<fp_type>;
 
         param_type() = delete;
 
@@ -370,7 +366,7 @@ public:
     /********************************************************************************************/
     // Deleted or defaulted constructors and assignment operators
 
-    bi_normal_distribution() = default;
+    GBiNormalDistributionT() = default;
 
     /********************************************************************************************/
 
@@ -382,7 +378,7 @@ public:
 	  * @param sigma2 The standard deviation (width) of the right peak
 	  * @param distance The distance between the two peaks
 	  */
-    bi_normal_distribution(fp_type mean, fp_type sigma1, fp_type sigma2, fp_type distance)
+    GBiNormalDistributionT(fp_type mean, fp_type sigma1, fp_type sigma2, fp_type distance)
       : params_(mean, sigma1, sigma2, distance)
       , params_store_(params_) { /* nothing */
     }
@@ -392,17 +388,17 @@ public:
 	  *
 	  * @param params The distribution parameters to use
 	  */
-    explicit bi_normal_distribution(param_type const &params)
+    explicit GBiNormalDistributionT(param_type const &params)
       : params_(params)
       , params_store_(params) { /* nothing */
     }
 
     /** @brief The copy constructor (memberwise, so it cannot silently drop a member) */
-    bi_normal_distribution(bi_normal_distribution<fp_type> const &) = default;
+    GBiNormalDistributionT(GBiNormalDistributionT<fp_type> const &) = default;
     /** @brief The copy assignment (memberwise) @return This distribution */
-    bi_normal_distribution &operator=(bi_normal_distribution<fp_type> const &) = default;
+    GBiNormalDistributionT &operator=(GBiNormalDistributionT<fp_type> const &) = default;
     /** @brief The destructor (nothing to release) */
-    ~bi_normal_distribution() = default;
+    ~GBiNormalDistributionT() = default;
 
     /**
      * @brief Returns the middle between both peaks.
@@ -442,7 +438,7 @@ public:
      *
      * @return A const reference to the internally stored distribution parameters
      */
-    [[nodiscard]] const bi_normal_distribution<fp_type>::param_type &param() const {
+    [[nodiscard]] const GBiNormalDistributionT<fp_type>::param_type &param() const {
         return params_;
     }
 
@@ -451,7 +447,7 @@ public:
      *
      * @param params The distribution parameters to adopt
      */
-    void param(const bi_normal_distribution<fp_type>::param_type &params) {
+    void param(const GBiNormalDistributionT<fp_type>::param_type &params) {
         params_ = params;
     }
 
@@ -536,16 +532,16 @@ public:
     }
 
 private:
-    g_normal_distribution<fp_type>
+    GNormalDistributionT<fp_type>
         normal_distribution_{}; ///< Needed to form each gaussian "hill" of the distribution
-    g_bernoulli_distribution
+    GBernoulliDistributionT
         uniform_bool_; ///< Needed to decide whether a gaussian is created for the left or right peak
 
     param_type params_{
-        fp_type(DEF_BINORM_MEAN),
-        fp_type(DEF_BINORM_SIGMA1),
-        fp_type(DEF_BINORM_SIGMA2),
-        fp_type(DEF_BINORM_DISTANCE)
+        fp_type(0.),
+        fp_type(0.1),
+        fp_type(0.1),
+        fp_type(0.5)
     }; ///< The actual parameter values being used
     param_type params_store_{
         params_
@@ -563,8 +559,8 @@ private:
  */
 template <std::floating_point fp_type>
 bool operator==(
-    const bi_normal_distribution<fp_type> &lhs,
-    const bi_normal_distribution<fp_type> &rhs
+    const GBiNormalDistributionT<fp_type> &lhs,
+    const GBiNormalDistributionT<fp_type> &rhs
 ) {
     return lhs.param() == rhs.param();
 };

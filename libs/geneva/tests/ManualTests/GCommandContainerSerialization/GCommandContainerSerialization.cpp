@@ -63,9 +63,10 @@ using namespace Gem::Geneva;
 using namespace Gem::Common;
 using namespace boost;
 
-const std::uint32_t DEFEXAMPLENTESTS = 5000;
-const Gem::Common::serializationMode DEFEXAMPLESERMOD = Gem::Common::serializationMode::GEM_BINARY;
-const Gem::Common::serializationMode PRINTOUTSERMOD = Gem::Common::serializationMode::GEM_JSON;
+const std::uint32_t DEFAULT_EXAMPLE_N_TESTS = 5000;
+const Gem::Common::SerializationMode DEFAULT_EXAMPLE_SER_MODE =
+    Gem::Common::SerializationMode::BINARY;
+const Gem::Common::SerializationMode PRINTOUT_SER_MODE = Gem::Common::SerializationMode::JSON;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a manual serialization round-trip test: CL parsing, then one coherent per-iteration round-trip/process/round-trip check sequence with inline error reporting; splitting would scatter one linear test script
 int main(int argc, char **argv) {
@@ -81,8 +82,8 @@ int main(int argc, char **argv) {
 
     //-----------------------------------------------------------------------------
     // Declare some local parameters
-    std::uint32_t n_tests = DEFEXAMPLENTESTS;
-    Gem::Common::serializationMode ser_mod = DEFEXAMPLESERMOD;
+    std::uint32_t n_tests = DEFAULT_EXAMPLE_N_TESTS;
+    Gem::Common::SerializationMode ser_mod = DEFAULT_EXAMPLE_SER_MODE;
     bool print_last_work_item = false;
 
     //-----------------------------------------------------------------------------
@@ -95,15 +96,15 @@ int main(int argc, char **argv) {
     gpb.registerCLParameter<std::uint32_t>(
         "n_tests,n",
         n_tests,
-        DEFEXAMPLENTESTS,
+        DEFAULT_EXAMPLE_N_TESTS,
         "The number of tests to run"
     );
 
     // Add an option for the desired serialization mode
-    gpb.registerCLParameter<Gem::Common::serializationMode>(
+    gpb.registerCLParameter<Gem::Common::SerializationMode>(
         "serialization_mode,s",
         ser_mod,
-        DEFEXAMPLESERMOD,
+        DEFAULT_EXAMPLE_SER_MODE,
         "The serialization mode"
     );
 
@@ -149,8 +150,8 @@ int main(int argc, char **argv) {
         Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc2(Gem::Courtier::GFrameKind::NONE);
 
         // Serialize and de-serialize the object
-        Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc1, ser_mod),
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc1, ser_mod),
             gcc2,
             ser_mod
         );
@@ -179,8 +180,8 @@ int main(int argc, char **argv) {
         Gem::Courtier::GCommandContainerT<Genome::GGenome> gcc3(Gem::Courtier::GFrameKind::NONE);
 
         // Serialize and de-serialize the object
-        Gem::Courtier::container_from_string(
-            Gem::Courtier::container_to_string(gcc2, ser_mod),
+        Gem::Courtier::containerFromString(
+            Gem::Courtier::containerToString(gcc2, ser_mod),
             gcc3,
             ser_mod
         );
@@ -205,9 +206,9 @@ int main(int argc, char **argv) {
 
         if(print_last_work_item && i == (n_tests - 1)) {
             std::cout << "==========================================================" << '\n'
-                      << Gem::Courtier::container_to_string(gcc1, PRINTOUTSERMOD) << '\n'
+                      << Gem::Courtier::containerToString(gcc1, PRINTOUT_SER_MODE) << '\n'
                       << "==========================================================" << '\n'
-                      << Gem::Courtier::container_to_string(gcc3, PRINTOUTSERMOD) << '\n'
+                      << Gem::Courtier::containerToString(gcc3, PRINTOUT_SER_MODE) << '\n'
                       << "==========================================================" << '\n';
         }
     }

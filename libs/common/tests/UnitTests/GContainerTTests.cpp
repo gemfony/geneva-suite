@@ -44,7 +44,7 @@
 #include <utility>
 #include <vector>
 
-#include "common/GArchiveNamed.hpp" // archive_named
+#include "common/GArchiveNamed.hpp" // archiveNamed
 #include "common/GContainerT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -57,7 +57,7 @@
 // tracking uses external linkage. SerBase is non-polymorphic (no virtual
 // destructor), so shared_ptr<SerBase> needs no polymorphic-type registration.
 
-struct SerBase : Gem::Common::gemfony_common_interface_indicator {
+struct SerBase : Gem::Common::CommonInterfaceTag {
     int v = 0;
     SerBase() = default;
     explicit SerBase(int x)
@@ -79,20 +79,20 @@ struct SerBase : Gem::Common::gemfony_common_interface_indicator {
     }
 
     void
-    compare(const SerBase &cp, Gem::Common::expectation e, [[maybe_unused]] double limit) const {
-        if((e == Gem::Common::expectation::EQUALITY ||
-            e == Gem::Common::expectation::FP_SIMILARITY) &&
+    compare(const SerBase &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
+        if((e == Gem::Common::Expectation::EQUALITY ||
+            e == Gem::Common::Expectation::FP_SIMILARITY) &&
            v != cp.v) {
-            throw Gem::Common::g_expectation_violation("SerBase: values differ");
+            throw Gem::Common::GExpectationViolation("SerBase: values differ");
         }
-        if(e == Gem::Common::expectation::INEQUALITY && v == cp.v) {
-            throw Gem::Common::g_expectation_violation("SerBase: values equal");
+        if(e == Gem::Common::Expectation::INEQUALITY && v == cp.v) {
+            throw Gem::Common::GExpectationViolation("SerBase: values equal");
         }
     }
 
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named(ar, "v", v);
+        Gem::Common::archiveNamed(ar, "v", v);
     }
 };
 
@@ -104,7 +104,7 @@ namespace {
 /******************************************************************************/
 // Minimal test class hierarchy for SharedPtrStorage tests
 
-struct TestBase : Gem::Common::gemfony_common_interface_indicator {
+struct TestBase : Gem::Common::CommonInterfaceTag {
     int val = 0;
 
     TestBase() = default;
@@ -143,17 +143,17 @@ struct TestBase : Gem::Common::gemfony_common_interface_indicator {
         return val == o.val;
     }
 
-    // Required by Gem::Common::compare_t for shared_ptr containers
+    // Required by Gem::Common::compareIdentity for shared_ptr containers
     void
-    compare(const TestBase &cp, Gem::Common::expectation e, [[maybe_unused]] double limit) const {
-        if(e == Gem::Common::expectation::EQUALITY ||
-           e == Gem::Common::expectation::FP_SIMILARITY) {
+    compare(const TestBase &cp, Gem::Common::Expectation e, [[maybe_unused]] double limit) const {
+        if(e == Gem::Common::Expectation::EQUALITY ||
+           e == Gem::Common::Expectation::FP_SIMILARITY) {
             if(val != cp.val) {
-                throw Gem::Common::g_expectation_violation("TestBase::compare: values differ");
+                throw Gem::Common::GExpectationViolation("TestBase::compare: values differ");
             }
         }
-        else if((e == Gem::Common::expectation::INEQUALITY) && (val == cp.val)) {
-            throw Gem::Common::g_expectation_violation("TestBase::compare: values are equal");
+        else if((e == Gem::Common::Expectation::INEQUALITY) && (val == cp.val)) {
+            throw Gem::Common::GExpectationViolation("TestBase::compare: values are equal");
         }
     }
 };
@@ -182,76 +182,76 @@ struct TestDerived : TestBase {
 
 // The test containers that are moved declare all special members: declaring the destructor alone
 // would suppress the implicit move operations, and std::move() would copy.
-class ConcreteValueVec : public Gem::Common::GValueContainerT<int> {
+class GConcreteValueVec : public Gem::Common::GValueContainerT<int> {
 public:
-    ConcreteValueVec() = default;
-    explicit ConcreteValueVec(std::size_t n, int v = 0)
+    GConcreteValueVec() = default;
+    explicit GConcreteValueVec(std::size_t n, int v = 0)
       : Gem::Common::GValueContainerT<int>(n, v) {
     }
-    ConcreteValueVec(const ConcreteValueVec &) = default;
-    ConcreteValueVec(ConcreteValueVec &&) noexcept = default;
-    ConcreteValueVec &operator=(const ConcreteValueVec &) = default;
-    ConcreteValueVec &operator=(ConcreteValueVec &&) noexcept = default;
-    ~ConcreteValueVec() override = default;
+    GConcreteValueVec(const GConcreteValueVec &) = default;
+    GConcreteValueVec(GConcreteValueVec &&) noexcept = default;
+    GConcreteValueVec &operator=(const GConcreteValueVec &) = default;
+    GConcreteValueVec &operator=(GConcreteValueVec &&) noexcept = default;
+    ~GConcreteValueVec() override = default;
 };
 
-class ConcreteValueVecDouble : public Gem::Common::GValueContainerT<double> {
+class GConcreteValueVecDouble : public Gem::Common::GValueContainerT<double> {
 public:
-    ConcreteValueVecDouble() = default;
-    explicit ConcreteValueVecDouble(std::size_t n, double v = 0.0)
+    GConcreteValueVecDouble() = default;
+    explicit GConcreteValueVecDouble(std::size_t n, double v = 0.0)
       : Gem::Common::GValueContainerT<double>(n, v) {
     }
-    ~ConcreteValueVecDouble() override = default;
+    ~GConcreteValueVecDouble() override = default;
 };
 
-class ConcreteValueDeque
+class GConcreteValueDeque
   : public Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::deque<int>>> {
 public:
     using Base = Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::deque<int>>>;
-    ConcreteValueDeque() = default;
-    ~ConcreteValueDeque() override = default;
+    GConcreteValueDeque() = default;
+    ~GConcreteValueDeque() override = default;
 };
 
-class ConcretePtrVec : public Gem::Common::GPtrContainerT<TestBase> {
+class GConcretePtrVec : public Gem::Common::GPtrContainerT<TestBase> {
 public:
-    ConcretePtrVec() = default;
-    ConcretePtrVec(const ConcretePtrVec &) = default;
-    ConcretePtrVec(ConcretePtrVec &&) noexcept = default;
-    ConcretePtrVec &operator=(const ConcretePtrVec &) = default;
-    ConcretePtrVec &operator=(ConcretePtrVec &&) noexcept = default;
-    ~ConcretePtrVec() override = default;
+    GConcretePtrVec() = default;
+    GConcretePtrVec(const GConcretePtrVec &) = default;
+    GConcretePtrVec(GConcretePtrVec &&) noexcept = default;
+    GConcretePtrVec &operator=(const GConcretePtrVec &) = default;
+    GConcretePtrVec &operator=(GConcretePtrVec &&) noexcept = default;
+    ~GConcretePtrVec() override = default;
 };
 
 // Concrete GUniquePtrContainerT subclass for the unique-container tests. The explicit
 // (defaulted) special members keep the container movable -- declaring the destructor would
 // otherwise suppress the implicit move operations.
-class ConcreteUniquePtrVec : public Gem::Common::GUniquePtrContainerT<TestBase> {
+class GConcreteUniquePtrVec : public Gem::Common::GUniquePtrContainerT<TestBase> {
 public:
-    ConcreteUniquePtrVec() = default;
-    ConcreteUniquePtrVec(const ConcreteUniquePtrVec &) = default;
-    ConcreteUniquePtrVec(ConcreteUniquePtrVec &&) noexcept = default;
-    ConcreteUniquePtrVec &operator=(const ConcreteUniquePtrVec &) = default;
-    ConcreteUniquePtrVec &operator=(ConcreteUniquePtrVec &&) noexcept = default;
-    ~ConcreteUniquePtrVec() override = default;
+    GConcreteUniquePtrVec() = default;
+    GConcreteUniquePtrVec(const GConcreteUniquePtrVec &) = default;
+    GConcreteUniquePtrVec(GConcreteUniquePtrVec &&) noexcept = default;
+    GConcreteUniquePtrVec &operator=(const GConcreteUniquePtrVec &) = default;
+    GConcreteUniquePtrVec &operator=(GConcreteUniquePtrVec &&) noexcept = default;
+    ~GConcreteUniquePtrVec() override = default;
 };
 
 // std::list-backed by-value container
-class ConcreteValueList
+class GConcreteValueList
   : public Gem::Common::GContainerT<int, Gem::Common::ValueStorage<int, std::list<int>>> {
 public:
-    ConcreteValueList() = default;
-    ConcreteValueList(const ConcreteValueList &) = default;
-    ConcreteValueList(ConcreteValueList &&) noexcept = default;
-    ConcreteValueList &operator=(const ConcreteValueList &) = default;
-    ConcreteValueList &operator=(ConcreteValueList &&) noexcept = default;
-    ~ConcreteValueList() override = default;
+    GConcreteValueList() = default;
+    GConcreteValueList(const GConcreteValueList &) = default;
+    GConcreteValueList(GConcreteValueList &&) noexcept = default;
+    GConcreteValueList &operator=(const GConcreteValueList &) = default;
+    GConcreteValueList &operator=(GConcreteValueList &&) noexcept = default;
+    ~GConcreteValueList() override = default;
 };
 
 // GPtrContainerT backed by the serializable SerBase type
-class ConcretePtrSerializable : public Gem::Common::GPtrContainerT<SerBase> {
+class GConcretePtrSerializable : public Gem::Common::GPtrContainerT<SerBase> {
 public:
-    ConcretePtrSerializable() = default;
-    ~ConcretePtrSerializable() override = default;
+    GConcretePtrSerializable() = default;
+    ~GConcretePtrSerializable() override = default;
 };
 
 /******************************************************************************/
@@ -267,13 +267,13 @@ TEST_CASE(
     "[GContainerT][value][vector]"
 ) {
     SECTION("Default construction") {
-        ConcreteValueVec const c;
+        GConcreteValueVec const c;
         CHECK(c.empty());
         CHECK(c.empty());
     }
 
     SECTION("Construction with count and value") {
-        ConcreteValueVec c(5, 42);
+        GConcreteValueVec c(5, 42);
         REQUIRE(c.size() == 5u);
         for(std::size_t i = 0; i < 5; ++i) {
             CHECK(c[i] == 42);
@@ -281,8 +281,8 @@ TEST_CASE(
     }
 
     SECTION("Copy construction — values are equal, independent storage") {
-        ConcreteValueVec src(3, 7);
-        ConcreteValueVec dst(src);
+        GConcreteValueVec src(3, 7);
+        GConcreteValueVec dst(src);
         REQUIRE(dst.size() == 3u);
         // Independence check
         src[0] = 99;
@@ -290,33 +290,33 @@ TEST_CASE(
     }
 
     SECTION("Move construction") {
-        ConcreteValueVec src(4, 1);
+        GConcreteValueVec src(4, 1);
         const int *const data = src.data();
-        ConcreteValueVec dst(std::move(src));
+        GConcreteValueVec dst(std::move(src));
         CHECK(dst.size() == 4u);
         CHECK(dst[0] == 1);
         CHECK(dst.data() == data); // the elements were moved, not copied
     }
 
     SECTION("Copy assignment") {
-        ConcreteValueVec const src(3, 5);
-        ConcreteValueVec dst(2, 0);
+        GConcreteValueVec const src(3, 5);
+        GConcreteValueVec dst(2, 0);
         dst = src;
         REQUIRE(dst.size() == 3u);
         CHECK(dst[0] == 5);
     }
 
     SECTION("Move assignment") {
-        ConcreteValueVec src(3, 5);
+        GConcreteValueVec src(3, 5);
         const int *const data = src.data();
-        ConcreteValueVec dst;
+        GConcreteValueVec dst;
         dst = std::move(src);
         CHECK(dst.size() == 3u);
         CHECK(dst.data() == data); // the elements were moved, not copied
     }
 
     SECTION("assign() — count + value") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign(4u, 99);
         REQUIRE(c.size() == 4u);
         CHECK(c.front() == 99);
@@ -325,21 +325,21 @@ TEST_CASE(
 
     SECTION("assign() — iterator range") {
         std::vector<int> src = {1, 2, 3, 4};
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 4u);
         CHECK(c[2] == 3);
     }
 
     SECTION("assign() — initializer_list") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({10, 20, 30});
         REQUIRE(c.size() == 3u);
         CHECK(c[1] == 20);
     }
 
     SECTION("push_back / pop_back") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.push_back(1);
         c.push_back(2);
         REQUIRE(c.size() == 2u);
@@ -349,7 +349,7 @@ TEST_CASE(
     }
 
     SECTION("emplaceBack") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.emplace_back(7);
         c.emplace_back(8);
         REQUIRE(c.size() == 2u);
@@ -358,7 +358,7 @@ TEST_CASE(
     }
 
     SECTION("insert — single") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 3});
         auto const it = c.insert(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
@@ -367,7 +367,7 @@ TEST_CASE(
     }
 
     SECTION("insert — count") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 5});
         c.insert(c.begin() + 1, 2u, 99);
         REQUIRE(c.size() == 4u);
@@ -376,7 +376,7 @@ TEST_CASE(
     }
 
     SECTION("insert — range") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({0, 4});
         std::vector<int> extra = {1, 2, 3};
         c.insert(c.begin() + 1, extra.begin(), extra.end());
@@ -386,7 +386,7 @@ TEST_CASE(
     }
 
     SECTION("insert — initializer_list") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({0, 4});
         c.insert(c.begin() + 1, {1, 2, 3});
         REQUIRE(c.size() == 5u);
@@ -394,7 +394,7 @@ TEST_CASE(
     }
 
     SECTION("emplace") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 3});
         auto const it = c.emplace(c.begin() + 1, 2);
         REQUIRE(c.size() == 3u);
@@ -402,7 +402,7 @@ TEST_CASE(
     }
 
     SECTION("erase — single element") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
         auto const it = c.erase(c.begin() + 1);
         REQUIRE(c.size() == 2u);
@@ -411,7 +411,7 @@ TEST_CASE(
     }
 
     SECTION("erase — range") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3, 4});
         c.erase(c.begin() + 1, c.begin() + 3);
         REQUIRE(c.size() == 2u);
@@ -419,13 +419,13 @@ TEST_CASE(
     }
 
     SECTION("at() throws on out-of-bounds") {
-        ConcreteValueVec c(2, 0);
+        GConcreteValueVec c(2, 0);
         CHECK_THROWS_AS(c.at(5), std::out_of_range);
         CHECK_THROWS_AS(std::as_const(c).at(5), std::out_of_range);
     }
 
     SECTION("operator[] and front/back") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({10, 20, 30});
         CHECK(c[0] == 10);
         CHECK(c.front() == 10);
@@ -433,14 +433,14 @@ TEST_CASE(
     }
 
     SECTION("const operator[] and front/back") {
-        const ConcreteValueVec c(3, 5);
+        const GConcreteValueVec c(3, 5);
         CHECK(c[0] == 5);
         CHECK(c.front() == 5);
         CHECK(c.back() == 5);
     }
 
     SECTION("data() — available and correct type") {
-        ConcreteValueVec c(3, 7);
+        GConcreteValueVec c(3, 7);
         int const *ptr = c.data();
         REQUIRE(ptr != nullptr);
         CHECK(ptr[0] == 7);
@@ -452,7 +452,7 @@ TEST_CASE(
     }
 
     SECTION("Iterators: begin/end/cbegin/cend/rbegin/rend/crbegin/crend") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
 
         // forward
@@ -478,7 +478,7 @@ TEST_CASE(
     }
 
     SECTION("size / empty / maxSize / clear") {
-        ConcreteValueVec c(3, 1);
+        GConcreteValueVec c(3, 1);
         CHECK(c.size() == 3u);
         CHECK_FALSE(c.empty());
         CHECK(c.max_size() > 0u);
@@ -488,7 +488,7 @@ TEST_CASE(
     }
 
     SECTION("capacity / reserve / shrinkToFit") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.reserve(100u);
         CHECK(c.capacity() >= 100u);
         c.assign(5u, 0);
@@ -498,7 +498,7 @@ TEST_CASE(
     }
 
     SECTION("resize (no value)") {
-        ConcreteValueVec c(3, 5);
+        GConcreteValueVec c(3, 5);
         c.resize(5u);
         REQUIRE(c.size() == 5u);
         CHECK(c[3] == 0); // zero-initialised
@@ -507,7 +507,7 @@ TEST_CASE(
     }
 
     SECTION("resize with value") {
-        ConcreteValueVec c(2, 1);
+        GConcreteValueVec c(2, 1);
         c.resize(4u, 9);
         REQUIRE(c.size() == 4u);
         CHECK(c[2] == 9);
@@ -515,14 +515,14 @@ TEST_CASE(
     }
 
     SECTION("count") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 2, 3});
         CHECK(c.count(2) == 2u);
         CHECK(c.count(5) == 0u);
     }
 
     SECTION("find") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
         auto it = c.find(2);
         REQUIRE(it != c.end());
@@ -531,9 +531,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — equal length") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3, 4});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({5, 6, 7, 8});
         a.crossOver(b, 2);
         // a[0..1] unchanged, a[2..3] swapped with b[2..3]
@@ -546,9 +546,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — different length") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3, 4, 5});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({6, 7});
         // minSize = 2, swap at pos 1: a[1]<->b[1]; a[2..4] move to b
         a.crossOver(b, 1);
@@ -560,31 +560,31 @@ TEST_CASE(
     }
 
     SECTION("compare_base — equality") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({3, 4});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("getDataCopy") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
         std::vector<int> copy;
         c.getDataCopy(copy);
@@ -597,31 +597,31 @@ TEST_CASE(
     }
 
     SECTION("operator<=> — less") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({1, 3});
         CHECK((a <=> b) < 0);
     }
 
     SECTION("operator<=> — equal") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({1, 2});
         CHECK((a <=> b) == 0);
     }
 
     SECTION("operator<=> — greater") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({2, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({1, 2});
         CHECK((a <=> b) > 0);
     }
 
     SECTION("std::ranges compatibility") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
         // std::ranges::range satisfied
         auto const rb = std::ranges::begin(c);
@@ -636,7 +636,7 @@ TEST_CASE(
     }
 
     SECTION("copy self-assignment is safe") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         c.assign({1, 2, 3});
         // The copy-assignment operator guards against self-assignment (if-branch)
         auto const *self = &c;
@@ -647,9 +647,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — cp longer than this") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({6, 7, 8, 9, 10});
         // minSize=2, swap at pos 1: a[1]<->b[1]; b[2..4] move to a
         a.crossOver(b, 1);
@@ -670,12 +670,12 @@ TEST_CASE(
     "[GContainerT][value][deque]"
 ) {
     SECTION("Default construction") {
-        ConcreteValueDeque const c;
+        GConcreteValueDeque const c;
         CHECK(c.empty());
     }
 
     SECTION("push_back and pop_back") {
-        ConcreteValueDeque c;
+        GConcreteValueDeque c;
         c.push_back(1);
         c.push_back(2);
         CHECK(c.size() == 2u);
@@ -685,7 +685,7 @@ TEST_CASE(
     }
 
     SECTION("push_front / emplaceFront / popFront — available") {
-        ConcreteValueDeque c;
+        GConcreteValueDeque c;
         c.push_back(2);
         c.push_front(1);
         CHECK(c.front() == 1);
@@ -706,9 +706,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — available (deque has random access)") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2, 3, 4});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({5, 6, 7, 8});
         a.crossOver(b, 2);
         CHECK(a[2] == 7);
@@ -716,7 +716,7 @@ TEST_CASE(
     }
 
     SECTION("assign range") {
-        ConcreteValueDeque c;
+        GConcreteValueDeque c;
         std::deque<int> src = {10, 20, 30};
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 3u);
@@ -724,34 +724,34 @@ TEST_CASE(
     }
 
     SECTION("compare_base — equality") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2, 3});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("crossOver — invalid position throws") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2, 3});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({4, 5, 6});
-        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
     SECTION("crossOver — this longer than cp") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2, 3, 4, 5});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({6, 7});
         a.crossOver(b, 1);
         CHECK(a.size() == 2u);
@@ -762,9 +762,9 @@ TEST_CASE(
     }
 
     SECTION("crossOver — cp longer than this") {
-        ConcreteValueDeque a;
+        GConcreteValueDeque a;
         a.assign({1, 2});
-        ConcreteValueDeque b;
+        GConcreteValueDeque b;
         b.assign({6, 7, 8, 9});
         a.crossOver(b, 1);
         CHECK(a.size() == 4u);
@@ -775,20 +775,20 @@ TEST_CASE(
     }
 
     SECTION("GArchive round-trip via GContainerT::serialize()") {
-        ConcreteValueDeque src;
+        GConcreteValueDeque src;
         src.assign({4, 5, 6});
         src[1] = 99;
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueDeque loaded;
+        GConcreteValueDeque loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 3u);
         CHECK(loaded[0] == 4);
@@ -806,16 +806,16 @@ TEST_CASE(
     "[GContainerT][ptr][vector]"
 ) {
     SECTION("Default construction") {
-        ConcretePtrVec const c;
+        GConcretePtrVec const c;
         CHECK(c.empty());
         CHECK(c.empty());
     }
 
     SECTION("Copy construction — deep clone") {
-        ConcretePtrVec src;
+        GConcretePtrVec src;
         auto const item = std::make_shared<TestBase>(42);
         src.push_back_noclone(item);
-        ConcretePtrVec dst(src);
+        GConcretePtrVec dst(src);
         REQUIRE(dst.size() == 1u);
         CHECK(dst[0]->val == 42);
         // Addresses must differ (deep copy)
@@ -826,16 +826,16 @@ TEST_CASE(
     }
 
     SECTION("Move construction") {
-        ConcretePtrVec src;
+        GConcretePtrVec src;
         auto const item = std::make_shared<TestBase>(1);
         src.push_back_noclone(item);
-        ConcretePtrVec const dst(std::move(src));
+        GConcretePtrVec const dst(std::move(src));
         CHECK(dst.size() == 1u);
         CHECK(dst[0].get() == item.get()); // moved, not deep-copied
     }
 
     SECTION("push_backClone — independence") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const item = std::make_shared<TestBase>(10);
         c.push_back_clone(item);
         item->val = 99;         // Change after push
@@ -843,7 +843,7 @@ TEST_CASE(
     }
 
     SECTION("push_backNoclone — shared ownership") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const item = std::make_shared<TestBase>(10);
         c.push_back_noclone(item);
         item->val = 99;         // Change after push
@@ -851,19 +851,19 @@ TEST_CASE(
     }
 
     SECTION("push_backClone — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.push_back_clone(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.push_back_clone(null), Gem::Common::GException);
     }
 
     SECTION("push_backNoclone — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.push_back_noclone(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.push_back_noclone(null), Gem::Common::GException);
     }
 
     SECTION("insertClone — single") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(3));
         auto const item = std::make_shared<TestBase>(2);
@@ -876,7 +876,7 @@ TEST_CASE(
     }
 
     SECTION("insertClone — count") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         auto const item = std::make_shared<TestBase>(5);
         c.insert_clone(c.begin() + 1, 3u, item);
@@ -887,15 +887,15 @@ TEST_CASE(
     }
 
     SECTION("insertClone — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_clone(c.begin(), null), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(c.insert_clone(c.begin(), 2u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_clone(c.begin(), null), Gem::Common::GException);
+        CHECK_THROWS_AS(c.insert_clone(c.begin(), 2u, null), Gem::Common::GException);
     }
 
     SECTION("insertNoclone — single") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         auto const item = std::make_shared<TestBase>(2);
         c.insert_noclone(c.begin(), item);
@@ -904,10 +904,10 @@ TEST_CASE(
     }
 
     SECTION("insertNoclone single — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_noclone(c.begin(), null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_noclone(c.begin(), null), Gem::Common::GException);
     }
 
     SECTION("insertClone — count, mid-position contiguity") {
@@ -915,7 +915,7 @@ TEST_CASE(
         // produces `count` independent clones contiguously at the insertion
         // position. Would fail if the implementation re-used a stale offset
         // and ended up shifting later clones outside the target window.
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         c.push_back_noclone(std::make_shared<TestBase>(9));
         auto const item = std::make_shared<TestBase>(5);
@@ -942,7 +942,7 @@ TEST_CASE(
 
     SECTION("insertClone — count == 0 is a no-op") {
         // Regression guard: a count of 0 must leave the container unchanged.
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
         auto const item = std::make_shared<TestBase>(99);
@@ -959,7 +959,7 @@ TEST_CASE(
         // Pins down the contract: the user-supplied `item` ends up at exactly
         // `pos`, followed by (count - 1) independent clones, with the prior
         // element shifted right by `count`.
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(0));
         c.push_back_noclone(std::make_shared<TestBase>(9));
         auto const item = std::make_shared<TestBase>(7);
@@ -987,7 +987,7 @@ TEST_CASE(
     SECTION("insertNoclone — count == 0 is a no-op") {
         // A count of 0 must not underflow `count - 1`, which would loop indefinitely / exhaust
         // memory.
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
         auto const item = std::make_shared<TestBase>(99);
@@ -1005,14 +1005,14 @@ TEST_CASE(
     }
 
     SECTION("insertNoclone count — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.insert_noclone(c.begin(), 2u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.insert_noclone(c.begin(), 2u, null), Gem::Common::GException);
     }
 
     SECTION("resizeClone") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const item = std::make_shared<TestBase>(7);
         c.resize_clone(3u, item);
         REQUIRE(c.size() == 3u);
@@ -1023,13 +1023,13 @@ TEST_CASE(
     }
 
     SECTION("resizeClone — null pointer throws on grow") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.resize_clone(3u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.resize_clone(3u, null), Gem::Common::GException);
     }
 
     SECTION("resizeNoclone") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const item = std::make_shared<TestBase>(8);
         c.resize_noclone(3u, item);
         REQUIRE(c.size() == 3u);
@@ -1037,7 +1037,7 @@ TEST_CASE(
     }
 
     SECTION("resizeNoclone — shrink path") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const item = std::make_shared<TestBase>(8);
         c.resize_noclone(4u, item);
         REQUIRE(c.size() == 4u);
@@ -1048,13 +1048,13 @@ TEST_CASE(
     }
 
     SECTION("resizeNoclone — null pointer throws on grow") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.resize_noclone(3u, null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.resize_noclone(3u, null), Gem::Common::GException);
     }
 
     SECTION("resizeEmpty") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.resize_empty(4u);
         REQUIRE(c.size() == 4u);
         for(auto &p : c) {
@@ -1065,7 +1065,7 @@ TEST_CASE(
     }
 
     SECTION("cloneAt — returns independent clone") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(42));
         auto cloned = c.clone_at<TestBase>(0);
         REQUIRE(cloned);
@@ -1074,7 +1074,7 @@ TEST_CASE(
     }
 
     SECTION("count — value comparison") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         auto const a = std::make_shared<TestBase>(5);
         auto const b = std::make_shared<TestBase>(5);
         auto const d = std::make_shared<TestBase>(9);
@@ -1086,7 +1086,7 @@ TEST_CASE(
     }
 
     SECTION("find — value comparison") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         c.push_back_noclone(std::make_shared<TestBase>(2));
         auto const ref = std::make_shared<TestBase>(2);
@@ -1096,25 +1096,25 @@ TEST_CASE(
     }
 
     SECTION("count — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.count<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("find — null pointer throws") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         std::shared_ptr<TestBase> const null;
-        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.find<TestBase>(null), Gem::Common::GException);
     }
 
     SECTION("crossOver — equal length") {
-        ConcretePtrVec a;
+        GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         a.push_back_noclone(std::make_shared<TestBase>(2));
         a.push_back_noclone(std::make_shared<TestBase>(3));
-        ConcretePtrVec b;
+        GConcretePtrVec b;
         b.push_back_noclone(std::make_shared<TestBase>(4));
         b.push_back_noclone(std::make_shared<TestBase>(5));
         b.push_back_noclone(std::make_shared<TestBase>(6));
@@ -1125,11 +1125,11 @@ TEST_CASE(
     }
 
     SECTION("crossOver — this longer than cp") {
-        ConcretePtrVec a;
+        GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         a.push_back_noclone(std::make_shared<TestBase>(2));
         a.push_back_noclone(std::make_shared<TestBase>(3));
-        ConcretePtrVec b;
+        GConcretePtrVec b;
         b.push_back_noclone(std::make_shared<TestBase>(4));
         b.push_back_noclone(std::make_shared<TestBase>(5));
         a.crossOver(b, 1);
@@ -1142,21 +1142,21 @@ TEST_CASE(
     }
 
     SECTION("crossOver — invalid position throws in debug build") {
-        ConcretePtrVec a;
+        GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         a.push_back_noclone(std::make_shared<TestBase>(2));
-        ConcretePtrVec b;
+        GConcretePtrVec b;
         b.push_back_noclone(std::make_shared<TestBase>(4));
         b.push_back_noclone(std::make_shared<TestBase>(5));
-        CHECK_THROWS_AS(a.crossOver(b, 2), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 2), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 1));
     }
 
     SECTION("crossOver — cp longer than this") {
-        ConcretePtrVec a;
+        GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
         a.push_back_noclone(std::make_shared<TestBase>(2));
-        ConcretePtrVec b;
+        GConcretePtrVec b;
         b.push_back_noclone(std::make_shared<TestBase>(4));
         b.push_back_noclone(std::make_shared<TestBase>(5));
         b.push_back_noclone(std::make_shared<TestBase>(6));
@@ -1170,14 +1170,14 @@ TEST_CASE(
     }
 
     SECTION("compare_base — equality") {
-        ConcretePtrVec a;
+        GConcretePtrVec a;
         a.push_back_noclone(std::make_shared<TestBase>(1));
-        ConcretePtrVec const b(a); // deep copy
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        GConcretePtrVec const b(a); // deep copy
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("getDataCopy — independent clones") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(7));
         c.push_back_noclone(std::make_shared<TestBase>(8));
         std::vector<std::shared_ptr<TestBase>> copy;
@@ -1188,7 +1188,7 @@ TEST_CASE(
     }
 
     SECTION("attachViewTo — filters by DerivedType") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         auto const d = std::make_shared<TestDerived>();
         d->val = 2;
@@ -1203,7 +1203,7 @@ TEST_CASE(
     }
 
     SECTION("filteredView — range over derived type only") {
-        ConcretePtrVec c;
+        GConcretePtrVec c;
         c.push_back_noclone(std::make_shared<TestBase>(1));
         auto const d1 = std::make_shared<TestDerived>();
         d1->derived_val = 42;
@@ -1238,13 +1238,13 @@ TEST_CASE(
     // and std::next(begin(), n) rather than operator[].
 
     SECTION("Default construction") {
-        ConcreteValueList const c;
+        GConcreteValueList const c;
         CHECK(c.empty());
         CHECK(c.empty());
     }
 
     SECTION("push_back and pop_back") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.push_back(10);
         c.push_back(20);
         c.push_back(30);
@@ -1256,7 +1256,7 @@ TEST_CASE(
     }
 
     SECTION("push_front and pop_front — HasFrontInsertion satisfied") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.push_back(2);
         c.push_front(1);
         CHECK(c.front() == 1);
@@ -1268,14 +1268,14 @@ TEST_CASE(
     }
 
     SECTION("emplace_back") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.emplace_back(42);
         REQUIRE(c.size() == 1u);
         CHECK(c.front() == 42);
     }
 
     SECTION("emplace_front — HasFrontInsertion + ValueStorage") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.push_back(2);
         c.emplace_front(1);
         CHECK(c.front() == 1);
@@ -1283,7 +1283,7 @@ TEST_CASE(
     }
 
     SECTION("assign from initializer_list") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({5, 6, 7, 8});
         REQUIRE(c.size() == 4u);
         CHECK(c.front() == 5);
@@ -1292,14 +1292,14 @@ TEST_CASE(
 
     SECTION("assign from iterator range") {
         std::list<int> src = {10, 20, 30};
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign(src.begin(), src.end());
         REQUIRE(c.size() == 3u);
         CHECK(*std::next(c.begin(), 1) == 20);
     }
 
     SECTION("assign from count + value") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign(4u, 99);
         REQUIRE(c.size() == 4u);
         for(auto const v : c) {
@@ -1308,7 +1308,7 @@ TEST_CASE(
     }
 
     SECTION("insert single and erase") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({1, 3});
         auto const it = std::next(c.begin(), 1); // points to 3
         c.insert(it, 2);                         // now {1, 2, 3}
@@ -1321,7 +1321,7 @@ TEST_CASE(
     }
 
     SECTION("erase range") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({1, 2, 3, 4, 5});
         auto const first = std::next(c.begin(), 1);
         auto const last = std::next(c.begin(), 4);
@@ -1332,7 +1332,7 @@ TEST_CASE(
     }
 
     SECTION("insert count copies") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.push_back(0);
         c.push_back(0);
         c.insert(c.begin(), 3u, 7); // insert 3 copies of 7 at front
@@ -1343,7 +1343,7 @@ TEST_CASE(
     }
 
     SECTION("iterators: begin/end/cbegin/cend/rbegin/rend") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({1, 2, 3});
         CHECK(*c.begin() == 1);
         CHECK(*c.cbegin() == 1);
@@ -1357,7 +1357,7 @@ TEST_CASE(
     }
 
     SECTION("size / empty / clear") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         CHECK(c.empty());
         c.assign({1, 2, 3});
         CHECK(c.size() == 3u);
@@ -1367,7 +1367,7 @@ TEST_CASE(
     }
 
     SECTION("resize (no value)") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({1, 2, 3});
         c.resize(5u);
         CHECK(c.size() == 5u);
@@ -1376,7 +1376,7 @@ TEST_CASE(
     }
 
     SECTION("resize with value") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.push_back(1);
         c.resize(4u, 9);
         REQUIRE(c.size() == 4u);
@@ -1385,19 +1385,19 @@ TEST_CASE(
     }
 
     SECTION("max_size") {
-        ConcreteValueList const c;
+        GConcreteValueList const c;
         CHECK(c.max_size() > 0u);
     }
 
     SECTION("count") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({1, 2, 2, 3});
         CHECK(c.count(2) == 2u);
         CHECK(c.count(9) == 0u);
     }
 
     SECTION("find") {
-        ConcreteValueList c;
+        GConcreteValueList c;
         c.assign({10, 20, 30});
         auto it = c.find(20);
         REQUIRE(it != c.end());
@@ -1406,81 +1406,81 @@ TEST_CASE(
     }
 
     SECTION("compare_base — equality") {
-        ConcreteValueList a;
+        GConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcreteValueList b;
+        GConcreteValueList b;
         b.assign({1, 2, 3});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("compare_base — inequality expectation met") {
-        ConcreteValueList a;
+        GConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcreteValueList b;
+        GConcreteValueList b;
         b.assign({4, 5, 6});
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::INEQUALITY, 0.0));
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::INEQUALITY, 0.0));
     }
 
     SECTION("compare_base — equality expectation violated throws") {
-        ConcreteValueList a;
+        GConcreteValueList a;
         a.assign({1, 2});
-        ConcreteValueList b;
+        GConcreteValueList b;
         b.assign({3, 4});
-        CHECK_THROWS(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        CHECK_THROWS(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("copy construction — independent storage") {
-        ConcreteValueList src;
+        GConcreteValueList src;
         src.assign({7, 8, 9});
-        ConcreteValueList dst(src);
+        GConcreteValueList dst(src);
         REQUIRE(dst.size() == 3u);
         src.front() = 99;
         CHECK(dst.front() == 7); // independent
     }
 
     SECTION("move construction") {
-        ConcreteValueList src;
+        GConcreteValueList src;
         src.assign({1, 2, 3});
         const int *const first = &src.front();
-        ConcreteValueList const dst(std::move(src));
+        GConcreteValueList const dst(std::move(src));
         CHECK(dst.size() == 3u);
         CHECK(&dst.front() == first); // the nodes were moved, not copied
     }
 
     SECTION("copy assignment") {
-        ConcreteValueList a;
+        GConcreteValueList a;
         a.assign({1, 2, 3});
-        ConcreteValueList b;
+        GConcreteValueList b;
         b = a;
         REQUIRE(b.size() == 3u);
         CHECK(b.front() == 1);
     }
 
     SECTION("move assignment") {
-        ConcreteValueList a;
+        GConcreteValueList a;
         a.assign({1, 2, 3});
         const int *const first = &a.front();
-        ConcreteValueList b;
+        GConcreteValueList b;
         b = std::move(a);
         CHECK(b.size() == 3u);
         CHECK(&b.front() == first); // the nodes were moved, not copied
     }
 
     SECTION("GArchive round-trip via GContainerT::serialize()") {
-        ConcreteValueList src;
+        GConcreteValueList src;
         src.assign({11, 22, 33, 44});
         *std::next(src.begin(), 2) = 99;
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueList loaded;
+        GConcreteValueList loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 4u);
         CHECK(loaded.front() == 11);
@@ -1494,7 +1494,7 @@ TEST_CASE(
 
 TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     SECTION("Empty container queries") {
-        ConcreteValueVec const c;
+        GConcreteValueVec const c;
         CHECK(c.empty());
         CHECK(c.empty());
         CHECK(c.cbegin() == c.cend());
@@ -1502,21 +1502,21 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("resize(0) on empty container") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         CHECK_NOTHROW(c.resize(0u));
         CHECK(c.empty());
     }
 
     SECTION("clear() on empty container") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         CHECK_NOTHROW(c.clear());
         CHECK(c.empty());
     }
 
     SECTION("crossOver at pos == 0") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({4, 5, 6});
         // All elements from pos 0 onward are swapped
         a.crossOver(b, 0);
@@ -1525,9 +1525,9 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("crossOver at pos == size-1 (equal-length)") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({4, 5, 6});
         a.crossOver(b, 2);
         CHECK(a[2] == 6);
@@ -1562,13 +1562,13 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("crossOver — invalid position throws") {
-        ConcreteValueVec a;
+        GConcreteValueVec a;
         a.assign({1, 2, 3});
-        ConcreteValueVec b;
+        GConcreteValueVec b;
         b.assign({4, 5, 6});
         // pos >= minSize(3) must throw
-        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(a.crossOver(b, 99), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(a.crossOver(b, 3), Gem::Common::GException);
+        CHECK_THROWS_AS(a.crossOver(b, 99), Gem::Common::GException);
         CHECK_NOTHROW(a.crossOver(b, 2));
     }
 
@@ -1584,9 +1584,9 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
     }
 
     SECTION("const compare_base — double instantiation") {
-        const ConcreteValueVecDouble a(3, 1.5);
-        const ConcreteValueVecDouble b(3, 1.5);
-        CHECK_NOTHROW(a.compare_base(b, Gem::Common::expectation::EQUALITY, 0.0));
+        const GConcreteValueVecDouble a(3, 1.5);
+        const GConcreteValueVecDouble b(3, 1.5);
+        CHECK_NOTHROW(a.compare_base(b, Gem::Common::Expectation::EQUALITY, 0.0));
     }
 
     SECTION("HasFrontInsertion is true for std::list") {
@@ -1610,8 +1610,8 @@ TEST_CASE("GContainerT: edge cases", "[GContainerT][edge]") {
 // ─────────────────────────── [serialization] ──────────────────────────────
 
 TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
-    // GContainerT is abstract. ConcreteValueVec inherits GContainerT<int, ValueStorage<int>>'s
-    // template serialize() method which archives data_cnt_ via archive_named.
+    // GContainerT is abstract. GConcreteValueVec inherits GContainerT<int, ValueStorage<int>>'s
+    // template serialize() method which archives data_cnt_ via archiveNamed.
     // These tests verify the full serialize/deserialize cycle for GValueContainerT.
     //
     // GPtrContainerT serialization (with cloneable, pointer-held elements) is covered indirectly
@@ -1619,20 +1619,20 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     // GUniquePtrContainerT and are exercised by the full serialization suite there.
 
     SECTION("GValueContainerT<int> — binary archive round-trip of a filled container") {
-        ConcreteValueVec src(5, 42);
+        GConcreteValueVec src(5, 42);
         src[2] = 99;
         src[4] = -1;
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueVec loaded;
+        GConcreteValueVec loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 5u);
         CHECK(loaded[0] == 42);
@@ -1643,19 +1643,19 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GValueContainerT<int> — JSON archive round-trip") {
-        ConcreteValueVec src;
+        GConcreteValueVec src;
         src.assign({10, 20, 30, 40});
 
         std::string blob;
         {
             Gem::Weft::GJsonOArchive oa;
-            oa &Gem::Weft::make_nvp("container", src);
+            oa &Gem::Weft::makeNvp("container", src);
             blob = oa.str();
         }
-        ConcreteValueVec loaded;
+        GConcreteValueVec loaded;
         {
             Gem::Weft::GJsonIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("container", loaded);
+            ia &Gem::Weft::makeNvp("container", loaded);
         }
         REQUIRE(loaded.size() == 4u);
         CHECK(loaded[0] == 10);
@@ -1663,19 +1663,19 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GValueContainerT<int> — binary archive round-trip") {
-        ConcreteValueVec src;
+        GConcreteValueVec src;
         src.assign({-5, 0, 5, 100, -100});
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueVec loaded;
+        GConcreteValueVec loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 5u);
         CHECK(loaded[0] == -5);
@@ -1684,19 +1684,19 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GValueContainerT<double> — binary archive round-trip") {
-        ConcreteValueVecDouble src(3, 3.14);
+        GConcreteValueVecDouble src(3, 3.14);
         src[1] = std::numbers::e;
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueVecDouble loaded;
+        GConcreteValueVecDouble loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 3u);
         CHECK(loaded[0] == Catch::Approx(3.14));
@@ -1705,18 +1705,18 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("Empty container round-trip preserves zero size") {
-        ConcreteValueVec const src;
+        GConcreteValueVec const src;
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcreteValueVec loaded;
+        GConcreteValueVec loaded;
         loaded.assign({1, 2, 3}); // pre-populate to ensure deserialization clears
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         CHECK(loaded.empty());
     }
@@ -1726,7 +1726,7 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     // handles shared_ptr<SerBase> directly (no polymorphic registration needed).
 
     SECTION("GPtrContainerT<SerBase> — binary archive round-trip of three elements") {
-        ConcretePtrSerializable src;
+        GConcretePtrSerializable src;
         src.push_back_noclone(std::make_shared<SerBase>(10));
         src.push_back_noclone(std::make_shared<SerBase>(20));
         src.push_back_noclone(std::make_shared<SerBase>(30));
@@ -1734,13 +1734,13 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcretePtrSerializable loaded;
+        GConcretePtrSerializable loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 3u);
         CHECK(loaded[0]->v == 10);
@@ -1750,20 +1750,20 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GPtrContainerT<SerBase> — JSON archive round-trip") {
-        ConcretePtrSerializable src;
+        GConcretePtrSerializable src;
         src.push_back_noclone(std::make_shared<SerBase>(5));
         src.push_back_noclone(std::make_shared<SerBase>(-5));
 
         std::string blob;
         {
             Gem::Weft::GJsonOArchive oa;
-            oa &Gem::Weft::make_nvp("container", src);
+            oa &Gem::Weft::makeNvp("container", src);
             blob = oa.str();
         }
-        ConcretePtrSerializable loaded;
+        GConcretePtrSerializable loaded;
         {
             Gem::Weft::GJsonIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("container", loaded);
+            ia &Gem::Weft::makeNvp("container", loaded);
         }
         REQUIRE(loaded.size() == 2u);
         CHECK(loaded[0]->v == 5);
@@ -1771,20 +1771,20 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GPtrContainerT<SerBase> — binary archive round-trip") {
-        ConcretePtrSerializable src;
+        GConcretePtrSerializable src;
         src.push_back_noclone(std::make_shared<SerBase>(100));
         src.push_back_noclone(std::make_shared<SerBase>(200));
 
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcretePtrSerializable loaded;
+        GConcretePtrSerializable loaded;
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         REQUIRE(loaded.size() == 2u);
         CHECK(loaded[0]->v == 100);
@@ -1792,18 +1792,18 @@ TEST_CASE("GContainerT: GArchive round-trips", "[GContainerT][serialization]") {
     }
 
     SECTION("GPtrContainerT<SerBase> — empty container round-trip") {
-        ConcretePtrSerializable const src;
+        GConcretePtrSerializable const src;
         std::string blob;
         {
             Gem::Weft::GBinaryOArchive oa;
-            oa &Gem::Weft::make_nvp("c", src);
+            oa &Gem::Weft::makeNvp("c", src);
             blob = oa.str();
         }
-        ConcretePtrSerializable loaded;
+        GConcretePtrSerializable loaded;
         loaded.push_back_noclone(std::make_shared<SerBase>(99));
         {
             Gem::Weft::GBinaryIArchive ia(blob);
-            ia &Gem::Weft::make_nvp("c", loaded);
+            ia &Gem::Weft::makeNvp("c", loaded);
         }
         CHECK(loaded.empty());
     }
@@ -1919,7 +1919,7 @@ TEST_CASE(
 
 TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT][ptr][unique]") {
     SECTION("push (move-in and clone-in), size, element access") {
-        ConcreteUniquePtrVec v;
+        GConcreteUniquePtrVec v;
         v.push_back_noclone(std::make_unique<TestBase>(1)); // move-in (sole ownership)
         auto proto = std::make_unique<TestBase>(2);
         v.push_back_clone(proto);                   // clone-in via clone()
@@ -1933,7 +1933,7 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
     }
 
     SECTION("clone-in keeps the dynamic type (no slicing)") {
-        ConcreteUniquePtrVec v;
+        GConcreteUniquePtrVec v;
         std::unique_ptr<TestBase> const base_handle = std::make_unique<TestDerived>(5, 6);
         v.push_back_clone(base_handle);
         REQUIRE(v.size() == 1);
@@ -1944,10 +1944,10 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
     }
 
     SECTION("deep copy construction is independent") {
-        ConcreteUniquePtrVec a;
+        GConcreteUniquePtrVec a;
         a.push_back_noclone(std::make_unique<TestBase>(10));
         a.push_back_noclone(std::make_unique<TestBase>(20));
-        ConcreteUniquePtrVec b = a; // copy-ctor -> StoragePolicy::deepCopy
+        GConcreteUniquePtrVec b = a; // copy-ctor -> StoragePolicy::deepCopy
         REQUIRE(b.size() == 2);
         CHECK(b[0]->val == 10);
         CHECK(b[0].get() != a[0].get()); // distinct objects
@@ -1956,9 +1956,9 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
     }
 
     SECTION("deep copy assignment resizes and stays independent") {
-        ConcreteUniquePtrVec a;
+        GConcreteUniquePtrVec a;
         a.push_back_noclone(std::make_unique<TestBase>(7));
-        ConcreteUniquePtrVec b;
+        GConcreteUniquePtrVec b;
         b.push_back_noclone(std::make_unique<TestBase>(0));
         b.push_back_noclone(std::make_unique<TestBase>(0));
         b = a; // operator= -> deepCopy (shrinks 2 -> 1)
@@ -1968,16 +1968,16 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
     }
 
     SECTION("move construction transfers ownership without cloning") {
-        ConcreteUniquePtrVec a;
+        GConcreteUniquePtrVec a;
         a.push_back_noclone(std::make_unique<TestBase>(42));
         TestBase const *raw = a[0].get();
-        ConcreteUniquePtrVec b = std::move(a);
+        GConcreteUniquePtrVec b = std::move(a);
         REQUIRE(b.size() == 1);
         CHECK(b[0].get() == raw); // the very same object, moved, not cloned
     }
 
     SECTION("getDataCopy produces a deep, independent copy") {
-        ConcreteUniquePtrVec a;
+        GConcreteUniquePtrVec a;
         a.push_back_noclone(std::make_unique<TestDerived>(1, 2));
         std::vector<std::unique_ptr<TestBase>> out;
         a.getDataCopy(out);
@@ -1987,7 +1987,7 @@ TEST_CASE("GContainerT: GUniquePtrContainerT populated container", "[GContainerT
     }
 
     SECTION("clear / empty") {
-        ConcreteUniquePtrVec v;
+        GConcreteUniquePtrVec v;
         v.push_back_noclone(std::make_unique<TestBase>(1));
         CHECK(!v.empty());
         v.clear();
@@ -2035,7 +2035,7 @@ TEST_CASE(
 namespace {
 
 struct ValuePolicyCase {
-    using container_type = ConcreteValueVec;
+    using container_type = GConcreteValueVec;
     static int item(int v) {
         return v;
     }
@@ -2045,7 +2045,7 @@ struct ValuePolicyCase {
 };
 
 struct SharedPolicyCase {
-    using container_type = ConcretePtrVec;
+    using container_type = GConcretePtrVec;
     static std::shared_ptr<TestBase> item(int v) {
         return std::make_shared<TestBase>(v);
     }
@@ -2055,7 +2055,7 @@ struct SharedPolicyCase {
 };
 
 struct UniquePolicyCase {
-    using container_type = ConcreteUniquePtrVec;
+    using container_type = GConcreteUniquePtrVec;
     static std::shared_ptr<TestBase> item(int v) {
         return std::make_shared<TestBase>(v);
     }
@@ -2096,8 +2096,8 @@ TEMPLATE_TEST_CASE(
         // A search value of a derived type matches only elements of that type
         CHECK(c.count(std::make_shared<TestDerived>(2, 0)) == 0);
         // An empty search value is refused
-        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(c.count(std::shared_ptr<TestBase>{}), Gem::Common::GException);
+        CHECK_THROWS_AS(c.find(std::shared_ptr<TestBase>{}), Gem::Common::GException);
     }
 }
 
@@ -2142,7 +2142,7 @@ TEST_CASE(
     "GContainerT: push_back of a shared_ptr into unique storage appends an independent clone",
     "[GContainerT][ptr][unique]"
 ) {
-    ConcreteUniquePtrVec v;
+    GConcreteUniquePtrVec v;
     std::shared_ptr<TestBase> const shared = std::make_shared<TestDerived>(4, 5);
     v.push_back(shared);
     REQUIRE(v.size() == 1);
@@ -2161,7 +2161,7 @@ TEST_CASE(
 // The public functions the catalogues above do not call.
 TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     SECTION("ValueStorage: assignment from the underlying container, by copy and by move") {
-        ConcreteValueVec c;
+        GConcreteValueVec c;
         // A derived class's own operator= hides these two; they are reached through the base
         Gem::Common::GValueContainerT<int> &base = c;
         std::vector<int> const values{1, 2, 3};
@@ -2176,7 +2176,7 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     }
 
     SECTION("deque: push_front of a moved value") {
-        ConcreteValueDeque c;
+        GConcreteValueDeque c;
         c.push_back(2);
         c.push_front(1); // an rvalue
         REQUIRE(c.size() == 2);
@@ -2184,8 +2184,8 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
     }
 
     SECTION("pointer storage: resize() shrinks and refuses to grow") {
-        ConcretePtrVec s;
-        ConcreteUniquePtrVec u;
+        GConcretePtrVec s;
+        GConcreteUniquePtrVec u;
         for(int i = 0; i < 3; ++i) {
             s.push_back(std::make_shared<TestBase>(i));
             u.push_back(std::make_unique<TestBase>(i));
@@ -2194,20 +2194,20 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
         u.resize(1);
         CHECK(s.size() == 1);
         CHECK(u.size() == 1);
-        CHECK_THROWS_AS(s.resize(2), Gem::Common::gem_exception);
-        CHECK_THROWS_AS(u.resize(2), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(s.resize(2), Gem::Common::GException);
+        CHECK_THROWS_AS(u.resize(2), Gem::Common::GException);
         CHECK(s.size() == 1);
         CHECK(u.size() == 1);
     }
 
     SECTION("clone_into_stored() clones the dynamic type for both pointer storages") {
         std::shared_ptr<TestBase> const s = std::make_shared<TestDerived>(1, 2);
-        auto const s_clone = ConcretePtrVec::clone_into_stored(s);
+        auto const s_clone = GConcretePtrVec::clone_into_stored(s);
         REQUIRE(dynamic_cast<TestDerived *>(s_clone.get()) != nullptr);
         CHECK(s_clone.get() != s.get());
 
         std::unique_ptr<TestBase> const u = std::make_unique<TestDerived>(3, 4);
-        auto const u_clone = ConcreteUniquePtrVec::clone_into_stored(u);
+        auto const u_clone = GConcreteUniquePtrVec::clone_into_stored(u);
         REQUIRE(dynamic_cast<TestDerived *>(u_clone.get()) != nullptr);
         CHECK(u_clone->val == 3);
         CHECK(u_clone.get() != u.get());
@@ -2215,25 +2215,25 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
 
     SECTION("viewCast_() co-owns for shared storage and only views for unique storage") {
         std::shared_ptr<TestBase> const s = std::make_shared<TestDerived>(1, 2);
-        auto const s_view = ConcretePtrVec::viewCast_<TestDerived>(s);
+        auto const s_view = GConcretePtrVec::viewCast_<TestDerived>(s);
         REQUIRE(s_view);
         CHECK(s.use_count() == 2); // co-owning
 
         std::unique_ptr<TestBase> const u = std::make_unique<TestDerived>(3, 4);
         {
-            auto const u_view = ConcreteUniquePtrVec::viewCast_<TestDerived>(u);
+            auto const u_view = GConcreteUniquePtrVec::viewCast_<TestDerived>(u);
             REQUIRE(u_view);
             CHECK(u_view.get() == u.get());
         } // the non-owning view ends without deleting the object
         CHECK(u->val == 3);
 
         std::unique_ptr<TestBase> const base = std::make_unique<TestBase>(5);
-        CHECK_FALSE(ConcreteUniquePtrVec::viewCast_<TestDerived>(base)); // no such dynamic type
-        CHECK_FALSE(ConcretePtrVec::viewCast_<TestDerived>(std::shared_ptr<TestBase>{}));
+        CHECK_FALSE(GConcreteUniquePtrVec::viewCast_<TestDerived>(base)); // no such dynamic type
+        CHECK_FALSE(GConcretePtrVec::viewCast_<TestDerived>(std::shared_ptr<TestBase>{}));
     }
 
     SECTION("unique storage: attachViewTo() and filteredView() see the derived elements") {
-        ConcreteUniquePtrVec u;
+        GConcreteUniquePtrVec u;
         u.push_back(std::make_unique<TestBase>(1));
         u.push_back(std::make_unique<TestDerived>(2, 3));
         std::vector<std::shared_ptr<TestDerived>> target;

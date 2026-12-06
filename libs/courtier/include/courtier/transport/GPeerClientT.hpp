@@ -71,30 +71,29 @@ namespace Gem::Courtier::Consumers {
 /** @brief How a GPeerClientT is set up. */
 struct GPeerClientOptions {
     std::string name = "GPeerClientT<processable_type>"; ///< Who this client is, for its log lines
-    Gem::Common::serializationMode mode =
-        Gem::Common::serializationMode::GEM_BINARY; ///< The wire format
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
+    Gem::Common::SerializationMode mode =
+        Gem::Common::SerializationMode::BINARY; ///< The wire format
     /**
      * n: how many work items the client holds at once -- the one(s) being evaluated and those
      * fetched ahead, so that the transfer of the next item overlaps the evaluation of the current
      * one (0 is treated as 1)
      */
-    std::size_t prefetchDepth = 1;
+    std::size_t prefetch_depth = 1;
     /**
      * m: how many of the items it holds the client evaluates at the same time; between 1 and
      * prefetchDepth, else the client is refused when it is built
      */
-    std::size_t parallelEvaluations = 1;
+    std::size_t parallel_evaluations = 1;
     /**
      * How long the client tries to reach a server before its first contact (a HELLO); 0: for as
      * long as it runs
      */
-    std::chrono::milliseconds firstContactLimit = GCLIENTFIRSTCONTACTLIMIT;
+    std::chrono::milliseconds first_contact_limit = CLIENT_FIRST_CONTACT_LIMIT;
     /**
      * How long the client tries to reach a server again, counted from the end of the last
      * connection on which it had contact; 0: for as long as it runs
      */
-    std::chrono::milliseconds reconnectLimit = GCLIENTRECONNECTLIMIT;
+    std::chrono::milliseconds reconnect_limit = CLIENT_RECONNECT_LIMIT;
     // NOLINTEND(readability-identifier-naming)
 };
 
@@ -117,8 +116,8 @@ struct GPeerClientOptions {
  *    being evaluated -- at the prefetch depth by sending PULLs. Every finished item goes back as a
  *    RESULT, which asks for nothing; a PULL follows it if there is room.
  *  - PAUSE: after a lost connection, or an attempt that failed, a random pause before the next
- *    attempt; it doubles with every attempt up to GCLIENTRECONNECTPAUSEMAX and starts again at
- *    GCLIENTRECONNECTPAUSEMIN after a contact.
+ *    attempt; it doubles with every attempt up to CLIENT_RECONNECT_PAUSE_MAX and starts again at
+ *    CLIENT_RECONNECT_PAUSE_MIN after a contact.
  *  - ENDING: after a halt condition (a time or an item limit, a close request), the end of the run
  *    (GPeerClose::RUN_ENDED), a message it cannot handle, a HELLO that does not match, or a limit
  *    without a server. The client asks for nothing more and starts no evaluation: what it holds,
@@ -169,7 +168,7 @@ public:
      *
      * @param connector How a connection to the server is made; the client owns it. Must not be null.
      * @param options The settings of this client
-     * @throws gem_exception if the parallel evaluations are 0 or above the prefetch depth
+     * @throws GException if the parallel evaluations are 0 or above the prefetch depth
      */
     GPeerClientT(std::unique_ptr<GConnectorI> connector, GPeerClientOptions options)
       : options_(checkedOptions_(std::move(options)))
@@ -265,10 +264,10 @@ private:
             peer->abort();
         }
         // The last lines are read by the speed-up benchmarks (testSpeedupTools.py)
-        GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->getNProcessed()
+        GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->nProcessed()
                    << " items in total" << '\n'
-                   << "prefetch depth was " << options_.prefetchDepth << '\n'
-                   << "parallel evaluations were " << options_.parallelEvaluations << '\n'
+                   << "prefetch depth was " << options_.prefetch_depth << '\n'
+                   << "parallel evaluations were " << options_.parallel_evaluations << '\n'
                    << GEM_LOGGING;
     }
 
@@ -311,7 +310,7 @@ private:
         const auto self = this->shared_from_this();
         peer->start(
             GPeerHandlers{
-                .onOpen =
+                .on_open =
                     [self] {
                         self->peer_opened_ = true;
                         ++self->n_connections_;
@@ -319,10 +318,10 @@ private:
                             self->max_message_bytes_ = opened->maxMessageBytes();
                         }
                     },
-                .onMessage = [self, connection](
-                                 std::string &&message
-                             ) { self->dispatchMessage_(std::move(message), connection); },
-                .onClosed =
+                .on_message = [self, connection](
+                                  std::string &&message
+                              ) { self->dispatchMessage_(std::move(message), connection); },
+                .on_closed =
                     [self](GPeerEnd end, GPeerClose how, std::string_view detail) {
                         self->whenClosed_(end, how, detail);
                     }
@@ -416,7 +415,7 @@ private:
     //-------------------------------------------------------------------------
     /** @brief Arms the poll of the halt conditions and of the limits without a server. */
     void armHaltTimer_() {
-        halt_timer_.expires_after(GCLIENTHALTPOLLINTERVAL);
+        halt_timer_.expires_after(CLIENT_HALT_POLL_INTERVAL);
         const auto self = this->shared_from_this();
         halt_timer_.async_wait([self](boost::system::error_code ec) {
             if(ec || self->state_ == LinkState::ENDING) {
@@ -440,15 +439,15 @@ private:
     void checkLimits_() {
         const auto now = clock::now();
         std::chrono::milliseconds limit{0};
-        if(not contact_ever_ && options_.firstContactLimit.count() > 0 &&
-           now - run_started_at_ >= options_.firstContactLimit) {
-            limit = options_.firstContactLimit;
+        if(not contact_ever_ && options_.first_contact_limit.count() > 0 &&
+           now - run_started_at_ >= options_.first_contact_limit) {
+            limit = options_.first_contact_limit;
         }
         else if(
-            contact_ever_ && options_.reconnectLimit.count() > 0 &&
-            now - last_contact_end_ >= options_.reconnectLimit
+            contact_ever_ && options_.reconnect_limit.count() > 0 &&
+            now - last_contact_end_ >= options_.reconnect_limit
         ) {
-            limit = options_.reconnectLimit;
+            limit = options_.reconnect_limit;
         }
         if(limit.count() == 0) {
             return;
@@ -641,7 +640,7 @@ private:
             this->beginEnding_(GPeerClose::NORMAL);
             return;
         }
-        if(computing_ < options_.parallelEvaluations) {
+        if(computing_ < options_.parallel_evaluations) {
             this->evaluate_(std::move(frame));
         }
         else {
@@ -707,8 +706,8 @@ private:
         try {
             std::string bytes = Gem::Courtier::wireEncode(frame, &wire_ctx_, options_.mode);
             if(bytes.size() > limit) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "the message of " << bytes.size()
                     << " bytes is longer than the transport can carry (" << limit << " bytes)"
                     << '\n'
@@ -757,7 +756,7 @@ private:
             this->finishIfIdle_();
             return;
         }
-        while(not held_.empty() && computing_ < options_.parallelEvaluations) {
+        while(not held_.empty() && computing_ < options_.parallel_evaluations) {
             auto next = std::move(held_.front());
             held_.pop_front();
             this->evaluate_(std::move(next));
@@ -785,7 +784,7 @@ private:
             this->beginEnding_(GPeerClose::NORMAL);
             return;
         }
-        while(pending_pulls_ + held_.size() + computing_ < options_.prefetchDepth) {
+        while(pending_pulls_ + held_.size() + computing_ < options_.prefetch_depth) {
             unanswered_.push_back(Entry{.bytes = pull_, .pull = true});
             ++pending_pulls_;
             this->send_(unanswered_.back());
@@ -851,18 +850,18 @@ private:
     /**
      * @brief Checks m against n (m between 1 and n; n of 0 is taken as 1)
      * @param options The options as given @return The options
-     * @throws gem_exception if m is 0 or above n
+     * @throws GException if m is 0 or above n
      */
     static GPeerClientOptions checkedOptions_(GPeerClientOptions options) {
-        options.prefetchDepth = std::max<std::size_t>(options.prefetchDepth, 1);
-        if(options.parallelEvaluations == 0 ||
-           options.parallelEvaluations > options.prefetchDepth) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        options.prefetch_depth = std::max<std::size_t>(options.prefetch_depth, 1);
+        if(options.parallel_evaluations == 0 ||
+           options.parallel_evaluations > options.prefetch_depth) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In " << options.name << ": Error!" << '\n'
-                << "The client is to evaluate " << options.parallelEvaluations
+                << "The client is to evaluate " << options.parallel_evaluations
                 << " items at the same time (parallel evaluations), but it holds at most "
-                << options.prefetchDepth << " (the prefetch depth). The parallel evaluations must "
+                << options.prefetch_depth << " (the prefetch depth). The parallel evaluations must "
                 << "lie between 1 and the prefetch depth." << '\n'
             );
         }
@@ -871,8 +870,8 @@ private:
 
     /** @brief @return The threads of the compute pool: m, and one more if m is below n */
     [[nodiscard]] std::size_t poolThreads_() const noexcept {
-        return options_.parallelEvaluations +
-               (options_.parallelEvaluations < options_.prefetchDepth ? 1 : 0);
+        return options_.parallel_evaluations +
+               (options_.parallel_evaluations < options_.prefetch_depth ? 1 : 0);
     }
 
     //-------------------------------------------------------------------------
@@ -900,8 +899,8 @@ private:
     clock::time_point run_started_at_;    ///< When run_() began
     clock::time_point last_contact_end_;  ///< The end of the last connection with contact
     Gem::Common::Concurrency::GBackoff pauses_{
-        GCLIENTRECONNECTPAUSEMIN,
-        GCLIENTRECONNECTPAUSEMAX
+        CLIENT_RECONNECT_PAUSE_MIN,
+        CLIENT_RECONNECT_PAUSE_MAX
     }; ///< The upper bounds of the pauses before the attempts (each drawn from its upper half)
     std::size_t max_message_bytes_ = std::numeric_limits<std::size_t>::max(); ///< The transport's
 
@@ -921,13 +920,13 @@ private:
     Gem::Courtier::GWireBlobRegistry wire_registry_;
     Gem::Courtier::GWireSerializationContext wire_ctx_;
     /// The PULL, encoded once and shared by every send
-    GMessage pull_ = makeMessage(container_to_string(frame_type{GFrameKind::PULL}, options_.mode));
+    GMessage pull_ = makeMessage(containerToString(frame_type{GFrameKind::PULL}, options_.mode));
 
     /// Decodes and evaluates; its threads are counted in the thread budget
     Gem::Common::Concurrency::GThreadPoolAsio compute_pool_{
         "client:compute",
         static_cast<unsigned int>(this->poolThreads_()),
-        Gem::Common::Concurrency::ThreadElasticity::Fixed
+        Gem::Common::Concurrency::ThreadElasticity::FIXED
     };
     /// Decodes the server's messages one at a time, in order, on the compute pool
     boost::asio::strand<Gem::Common::Concurrency::GThreadPoolAsio::executor_type> decode_strand_{

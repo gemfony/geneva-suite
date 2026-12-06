@@ -53,9 +53,6 @@ constexpr std::string_view TRUE_WORD = "true";
 constexpr std::string_view FALSE_WORD = "false";
 /** @brief A time stamp in a field, as std::format writes it: ISO 8601, in UTC */
 constexpr std::string_view TIME_STAMP_FIELD = "{:%FT%TZ}";
-/** @brief The same format as std::chrono::parse reads it: TIME_STAMP_FIELD without its braces */
-constexpr std::string_view TIME_STAMP_FORMAT =
-    TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3);
 
 /******************************************************************************/
 /**
@@ -153,25 +150,28 @@ std::vector<std::string> fieldsOf(std::string_view line) {
  * @param type The type of its column
  * @return The value; none if the field is no value of that type
  */
-std::optional<GValue> valueOf(std::string const &field, columnType type) {
+std::optional<GValue> valueOf(std::string const &field, ColumnType type) {
     switch(type) {
-    case columnType::INTEGER:
+    case ColumnType::INTEGER:
         return parseWhole<std::int64_t>(field);
-    case columnType::UNSIGNED:
+    case ColumnType::UNSIGNED:
         return parseWhole<std::uint64_t>(field);
-    case columnType::FLOATING:
+    case ColumnType::FLOATING:
         return parseWhole<double>(field);
-    case columnType::BOOLEAN:
+    case ColumnType::BOOLEAN:
         if(field == TRUE_WORD || field == FALSE_WORD) {
             return GValue(std::in_place_index<3>, field == TRUE_WORD);
         }
         return std::nullopt;
-    case columnType::TEXT:
+    case ColumnType::TEXT:
         return GValue(std::in_place_index<4>, field);
-    case columnType::TIMESTAMP: {
+    case ColumnType::TIMESTAMP: {
         std::istringstream in(field);
         GTimeStamp stamp;
-        in >> std::chrono::parse(std::string(TIME_STAMP_FORMAT), stamp);
+        in >> std::chrono::parse(
+                  std::string(TIME_STAMP_FIELD.substr(2, TIME_STAMP_FIELD.size() - 3)),
+                  stamp
+              );
         if(in.fail() || in.peek() != std::istringstream::traits_type::eof()) {
             return std::nullopt;
         }

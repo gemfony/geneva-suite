@@ -74,15 +74,15 @@ using Gem::Common::checkThat;
  * (n_fp_parms entries each); the one-byte block flags whether a previous gradient/direction exists. The
  * values are distinct from the adaption AuxKeys 1-7 and the swarm velocity key 8.
  */
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_PREV_GRADIENT = 9;
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_PREV_DIRECTION = 10;
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_HISTORY_VALID = 11;
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_PREV_GRADIENT = 9;
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_PREV_DIRECTION = 10;
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_HISTORY_VALID = 11;
 // L-BFGS quasi-Newton state (only installed in LBFGS mode): the last m (s, y) curvature pairs, the
 // previous parameter vector, and the live pair count.
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_LBFGS_S = 12; // m*n doubles (s = x_k - x_{k-1})
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_LBFGS_Y = 13; // m*n doubles (y = g_k - g_{k-1})
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_LBFGS_PREV_X = 14; // n doubles (x_{k-1})
-constexpr Gem::Geneva::Genome::AuxKey AUXKEY_CGD_LBFGS_COUNT =
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_S = 12; // m*n doubles (s = x_k - x_{k-1})
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_Y = 13; // m*n doubles (y = g_k - g_{k-1})
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_PREV_X = 14; // n doubles (x_{k-1})
+constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_LBFGS_COUNT =
     15; // 1 (number of stored pairs, 0..m)
 
 /******************************************************************************/
@@ -116,7 +116,7 @@ void GConjugateGradientDescentSettings::check() const {
  *
  * @return The error estimate produced by the last finalize() pass (its validity flags indicate whether it is usable)
  */
-GHesseErrorResult GConjugateGradientDescent::getLastErrorEstimate() const {
+GHesseErrorResult GConjugateGradientDescent::lastErrorEstimate() const {
     return last_error_estimate_;
 }
 
@@ -247,7 +247,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent.
     const bool periodic_restart =
-        (n_fp_parms_first_ > 0) && (this->getIteration() % n_fp_parms_first_ == 0);
+        (n_fp_parms_first_ > 0) && (this->iteration() % n_fp_parms_first_ == 0);
 
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
         auto const parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
@@ -259,7 +259,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             " is unprocessed or has errors"
         );
 
-        const double parent_fitness = minOnly_transformed_fitness((*population().at(i)));
+        const double parent_fitness = minOnlyTransformedFitness((*population().at(i)));
 
         // The conjugate-gradient memory for this starting point lives on its central individual's slot
         // scratch (position i); ensureGradientScratch_() installs any blocks a freshly spliced-in slot
@@ -267,10 +267,10 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         auto &cg_scratch = population().at(i)->scratch();
         this->ensureGradientScratch_(cg_scratch);
         std::span<double> const prev_gradient =
-            cg_scratch.metaRecords<double>(AUXKEY_CGD_PREV_GRADIENT);
+            cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_GRADIENT);
         std::span<double> const prev_direction =
-            cg_scratch.metaRecords<double>(AUXKEY_CGD_PREV_DIRECTION);
-        auto &cg_valid = cg_scratch.metaScalar<std::uint8_t>(AUXKEY_CGD_HISTORY_VALID);
+            cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_DIRECTION);
+        auto &cg_valid = cg_scratch.metaScalar<std::uint8_t>(AUX_KEY_CGD_HISTORY_VALID);
 
         // 1) Normalised finite-difference (proxy) gradient of this starting point.
         const std::vector<double> gradient = this->computeProxyGradient_(i, parent_fitness);
@@ -278,7 +278,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         // 2) Build the search direction: the L-BFGS quasi-Newton direction, or the plain
         //    steepest-descent / conjugate-gradient-family direction.
         const bool history_valid = (cg_valid != 0);
-        std::vector<double> direction = (settings_.gradient_method == gradientMethod::LBFGS)
+        std::vector<double> direction = (settings_.gradient_method == GradientMethod::LBFGS)
                                           ? this->lbfgsDirection_(
                                                 cg_scratch,
                                                 parm_vec,
@@ -352,44 +352,44 @@ void GConjugateGradientDescent::updateParentIndividuals() {
  * @param cg_scratch The central slot's scratch store the blocks are installed on
  */
 void GConjugateGradientDescent::ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
-    if(not cg_scratch.hasAux(AUXKEY_CGD_HISTORY_VALID)) {
+    if(not cg_scratch.hasAux(AUX_KEY_CGD_HISTORY_VALID)) {
         cg_scratch.installAuxBlock<double>(
-            AUXKEY_CGD_PREV_GRADIENT,
+            AUX_KEY_CGD_PREV_GRADIENT,
             n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         cg_scratch.installAuxBlock<double>(
-            AUXKEY_CGD_PREV_DIRECTION,
+            AUX_KEY_CGD_PREV_DIRECTION,
             n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         cg_scratch.installAuxBlock<std::uint8_t>(
-            AUXKEY_CGD_HISTORY_VALID,
+            AUX_KEY_CGD_HISTORY_VALID,
             1,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
     }
-    if(settings_.gradient_method == gradientMethod::LBFGS &&
-       not cg_scratch.hasAux(AUXKEY_CGD_LBFGS_COUNT)) {
+    if(settings_.gradient_method == GradientMethod::LBFGS &&
+       not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT)) {
         cg_scratch.installAuxBlock<double>(
-            AUXKEY_CGD_LBFGS_S,
+            AUX_KEY_CGD_LBFGS_S,
             settings_.lbfgs_memory * n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         cg_scratch.installAuxBlock<double>(
-            AUXKEY_CGD_LBFGS_Y,
+            AUX_KEY_CGD_LBFGS_Y,
             settings_.lbfgs_memory * n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         cg_scratch.installAuxBlock<double>(
-            AUXKEY_CGD_LBFGS_PREV_X,
+            AUX_KEY_CGD_LBFGS_PREV_X,
             n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         cg_scratch.installAuxBlock<std::uint32_t>(
-            AUXKEY_CGD_LBFGS_COUNT,
+            AUX_KEY_CGD_LBFGS_COUNT,
             1,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
     }
 }
@@ -423,9 +423,9 @@ std::vector<double> GConjugateGradientDescent::computeProxyGradient_(
         }
         const std::size_t fwd =
             settings_.n_starting_points + (starting_point * children_per_sp) + (j * n_probes);
-        const double f_fwd = minOnly_transformed_fitness((*population().at(fwd)));
+        const double f_fwd = minOnlyTransformedFitness((*population().at(fwd)));
         if(settings_.central_differences) {
-            const double f_bwd = minOnly_transformed_fitness((*population().at(fwd + 1)));
+            const double f_bwd = minOnlyTransformedFitness((*population().at(fwd + 1)));
             gradient[j] = (f_fwd - f_bwd) / (2. * h);
         }
         else {
@@ -460,12 +460,12 @@ std::vector<double> GConjugateGradientDescent::lbfgsDirection_(
     bool history_valid,
     bool periodic_restart
 ) const {
-    std::span<double> const s_hist = cg_scratch.metaRecords<double>(AUXKEY_CGD_LBFGS_S);
-    std::span<double> const y_hist = cg_scratch.metaRecords<double>(AUXKEY_CGD_LBFGS_Y);
-    std::span<double> const prev_x = cg_scratch.metaRecords<double>(AUXKEY_CGD_LBFGS_PREV_X);
+    std::span<double> const s_hist = cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_S);
+    std::span<double> const y_hist = cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_Y);
+    std::span<double> const prev_x = cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_PREV_X);
     std::span<double> const prev_gradient =
-        cg_scratch.metaRecords<double>(AUXKEY_CGD_PREV_GRADIENT);
-    auto &count = cg_scratch.metaScalar<std::uint32_t>(AUXKEY_CGD_LBFGS_COUNT);
+        cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_GRADIENT);
+    auto &count = cg_scratch.metaScalar<std::uint32_t>(AUX_KEY_CGD_LBFGS_COUNT);
     const std::size_t n = n_fp_parms_first_;
 
     // 2a) Curvature update from the previous step (skipped on the first iteration / after a
@@ -587,7 +587,7 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
     bool periodic_restart
 ) const {
     double beta = 0.;
-    const bool want_conjugate = (settings_.gradient_method != gradientMethod::STEEPEST_DESCENT) &&
+    const bool want_conjugate = (settings_.gradient_method != GradientMethod::STEEPEST_DESCENT) &&
                                 history_valid && not periodic_restart;
     if(want_conjugate) {
         long double g_dot_g = 0.L;         // g_k . g_k
@@ -618,19 +618,19 @@ std::vector<double> GConjugateGradientDescent::conjugateDirection_(
         long double num = 0.L;
         long double den = 0.L;
         switch(settings_.gradient_method) {
-        case gradientMethod::CONJUGATE_FR:
+        case GradientMethod::CONJUGATE_FR:
             num = g_dot_g;
             den = gprev_dot_gprev;
             break;
-        case gradientMethod::CONJUGATE_HS:
+        case GradientMethod::CONJUGATE_HS:
             num = g_dot_y;
             den = d_dot_y;
             break;
-        case gradientMethod::CONJUGATE_DY:
+        case GradientMethod::CONJUGATE_DY:
             num = g_dot_g;
             den = d_dot_y;
             break;
-        case gradientMethod::CONJUGATE_PR_PLUS:
+        case GradientMethod::CONJUGATE_PR_PLUS:
         default:
             num = g_dot_y;
             den = gprev_dot_gprev;
@@ -688,7 +688,7 @@ std::vector<double> GConjugateGradientDescent::evaluateProbes(
     std::vector<double> values;
     values.reserve(probes.size());
     for(auto const &probe : probes) {
-        values.push_back(minOnly_transformed_fitness(*probe));
+        values.push_back(minOnlyTransformedFitness(*probe));
     }
     return values;
 }
@@ -732,7 +732,7 @@ void GConjugateGradientDescent::init() {
     // evaluations looks ahead to, and its number of evaluations (MINOS profiles) is not bounded
     checkThat(
         0 == this->settings().max_evaluations ||
-            errorEstimationMode::NONE == settings_.error_estimation,
+            ErrorEstimationMode::NONE == settings_.error_estimation,
         "The limit max_evaluations (",
         this->settings().max_evaluations,
         ") cannot be kept with an error estimation, which evaluates after the run;",
@@ -810,42 +810,42 @@ void GConjugateGradientDescent::resetCGState() {
     for(std::size_t i = 0; i < settings_.n_starting_points && i < this->size(); ++i) {
         auto &scratch = population().at(i)->scratch();
         scratch.installAuxBlock<double>(
-            AUXKEY_CGD_PREV_GRADIENT,
+            AUX_KEY_CGD_PREV_GRADIENT,
             n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         scratch.installAuxBlock<double>(
-            AUXKEY_CGD_PREV_DIRECTION,
+            AUX_KEY_CGD_PREV_DIRECTION,
             n_fp_parms_first_,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         scratch.installAuxBlock<std::uint8_t>(
-            AUXKEY_CGD_HISTORY_VALID,
+            AUX_KEY_CGD_HISTORY_VALID,
             1,
-            Genome::AuxScope::PerIndividual
+            Genome::AuxScope::PER_INDIVIDUAL
         );
         // installAuxBlock zero-initialises, so the gradient/direction are 0 and the flag is false.
-        if(settings_.gradient_method == gradientMethod::LBFGS) {
+        if(settings_.gradient_method == GradientMethod::LBFGS) {
             // The L-BFGS curvature history (last m (s, y) pairs, previous x, live pair count) starts empty.
             scratch.installAuxBlock<double>(
-                AUXKEY_CGD_LBFGS_S,
+                AUX_KEY_CGD_LBFGS_S,
                 settings_.lbfgs_memory * n_fp_parms_first_,
-                Genome::AuxScope::PerIndividual
+                Genome::AuxScope::PER_INDIVIDUAL
             );
             scratch.installAuxBlock<double>(
-                AUXKEY_CGD_LBFGS_Y,
+                AUX_KEY_CGD_LBFGS_Y,
                 settings_.lbfgs_memory * n_fp_parms_first_,
-                Genome::AuxScope::PerIndividual
+                Genome::AuxScope::PER_INDIVIDUAL
             );
             scratch.installAuxBlock<double>(
-                AUXKEY_CGD_LBFGS_PREV_X,
+                AUX_KEY_CGD_LBFGS_PREV_X,
                 n_fp_parms_first_,
-                Genome::AuxScope::PerIndividual
+                Genome::AuxScope::PER_INDIVIDUAL
             );
             scratch.installAuxBlock<std::uint32_t>(
-                AUXKEY_CGD_LBFGS_COUNT,
+                AUX_KEY_CGD_LBFGS_COUNT,
                 1,
-                Genome::AuxScope::PerIndividual
+                Genome::AuxScope::PER_INDIVIDUAL
             );
         }
     }
@@ -882,13 +882,13 @@ std::optional<std::uint64_t> GConjugateGradientDescent::nextIterationEvaluations
 void GConjugateGradientDescent::finalize() {
     // Optional MINUIT-style parameter-error estimate at the converged minimum (opt-in). The curvature
     // probes are evaluated through the same consumer the algorithm uses, exactly like the line search.
-    if(settings_.error_estimation != errorEstimationMode::NONE && n_fp_parms_first_ > 0 &&
+    if(settings_.error_estimation != ErrorEstimationMode::NONE && n_fp_parms_first_ > 0 &&
        not this->empty()) {
         // Pick the best starting point (the lowest min-only fitness).
         std::size_t best = 0;
-        double best_fitness = minOnly_transformed_fitness((*population().at(0)));
+        double best_fitness = minOnlyTransformedFitness((*population().at(0)));
         for(std::size_t i = 1; i < settings_.n_starting_points && i < this->size(); ++i) {
-            const double f = minOnly_transformed_fitness((*population().at(i)));
+            const double f = minOnlyTransformedFitness((*population().at(i)));
             if(f < best_fitness) {
                 best_fitness = f;
                 best = i;
@@ -902,9 +902,9 @@ void GConjugateGradientDescent::finalize() {
         // FULL and MINOS both build the covariance (MINOS seeds its profile brackets from the
         // correlation-aware sigma); MINOS additionally computes the asymmetric profiled bounds.
         opts.full_covariance =
-            (settings_.error_estimation == errorEstimationMode::FULL ||
-             settings_.error_estimation == errorEstimationMode::MINOS);
-        opts.minos = (settings_.error_estimation == errorEstimationMode::MINOS);
+            (settings_.error_estimation == ErrorEstimationMode::FULL ||
+             settings_.error_estimation == ErrorEstimationMode::MINOS);
+        opts.minos = (settings_.error_estimation == ErrorEstimationMode::MINOS);
 
         const std::size_t best_point = best;
         // The difference-quotient step is uniform across parameters; the Hesse estimator takes a

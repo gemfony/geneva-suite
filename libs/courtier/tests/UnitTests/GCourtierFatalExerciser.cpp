@@ -73,7 +73,7 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
  * @brief A networked consumer without a transport, exposing dispatch_() so the size check at its
  * entry can be reached directly.
  */
-class OversizeProbe : public GNetworkedConsumerT<GFaultyContainer> {
+class GOversizeProbe : public GNetworkedConsumerT<GFaultyContainer> {
 public:
     using GNetworkedConsumerT<GFaultyContainer>::dispatch_;
 };
@@ -84,7 +84,7 @@ public:
  */
 int runScenario(const std::string &scenario) {
     auto consumer = std::make_shared<GStdThreadConsumerT<GFaultyContainer>>(
-        GStdThreadConsumerConfig{.nThreads = 4}
+        GStdThreadConsumerConfig{.n_threads = 4}
     );
     const auto work_on =
         [&consumer](std::vector<item_ptr> &batch, const GSubmissionPolicy &policy) {
@@ -134,8 +134,8 @@ int runScenario(const std::string &scenario) {
         // One slot more than the slot index of a correlation id can address: the networked consumer
         // must refuse the batch rather than let two slots share an id. The span holds null slots
         // only; the size check comes before any slot is looked at.
-        std::vector<item_ptr> batch(OversizeProbe::maxBatchSize() + 1);
-        OversizeProbe probe;
+        std::vector<item_ptr> batch(GOversizeProbe::maxBatchSize() + 1);
+        GOversizeProbe probe;
         probe.dispatch_(std::span<item_ptr>(batch.data(), batch.size()));
         std::cout << "fatal-oversized-batch: ERROR -- returned without terminating\n";
         return 0; // should be unreachable

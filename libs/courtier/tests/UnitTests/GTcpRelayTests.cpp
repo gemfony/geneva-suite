@@ -59,16 +59,16 @@ namespace {
 
 /******************************************************************************/
 /** @brief A server that sends back what it receives, on a thread of its own */
-class EchoServer {
+class GEchoServer {
 public:
-    EchoServer() {
+    GEchoServer() {
         acceptor_.open(tcp::v4());
         acceptor_.bind(tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
         acceptor_.listen();
         this->accept_();
         thread_ = std::jthread([this] { ctx_.run(); });
     }
-    ~EchoServer() {
+    ~GEchoServer() {
         try {
             boost::asio::post(ctx_, [this] {
                 boost::system::error_code ignored;
@@ -83,10 +83,10 @@ public:
         guard_.reset();
         thread_.join();
     }
-    EchoServer(const EchoServer &) = delete;
-    EchoServer(EchoServer &&) = delete;
-    EchoServer &operator=(const EchoServer &) = delete;
-    EchoServer &operator=(EchoServer &&) = delete;
+    GEchoServer(const GEchoServer &) = delete;
+    GEchoServer(GEchoServer &&) = delete;
+    GEchoServer &operator=(const GEchoServer &) = delete;
+    GEchoServer &operator=(GEchoServer &&) = delete;
 
     /** @brief @return Its port */
     [[nodiscard]] unsigned short port() const {
@@ -144,10 +144,10 @@ private:
 
 /******************************************************************************/
 /** @brief A client connection with operations that wait at most a given time */
-class Client {
+class GClient {
 public:
     /** @brief @param port Where it connects @param ok Set to whether the connect succeeded */
-    Client(unsigned short port, bool &ok) {
+    GClient(unsigned short port, bool &ok) {
         boost::system::error_code ec;
         std::ignore =
             socket_.connect(tcp::endpoint(boost::asio::ip::address_v4::loopback(), port), ec);
@@ -210,10 +210,10 @@ using Gem::Common::Testing::eventually;
 
 /******************************************************************************/
 TEST_CASE("GTcpRelay forwards a burst both ways", "[courtier][relay]") {
-    const EchoServer server;
+    const GEchoServer server;
     GTcpRelay relay(server.port());
     bool ok = false;
-    Client client(relay.port(), ok);
+    GClient client(relay.port(), ok);
     REQUIRE(ok);
     const std::string burst = pattern(200000);
     client.send(burst);
@@ -226,10 +226,10 @@ TEST_CASE("GTcpRelay forwards a burst both ways", "[courtier][relay]") {
 
 /******************************************************************************/
 TEST_CASE("GTcpRelay cuts after exactly n more bytes and resets both ends", "[courtier][relay]") {
-    const EchoServer server;
+    const GEchoServer server;
     GTcpRelay relay(server.port());
     bool ok = false;
-    Client client(relay.port(), ok);
+    GClient client(relay.port(), ok);
     REQUIRE(ok);
     const std::string first = pattern(500);
     client.send(first);
@@ -249,10 +249,10 @@ TEST_CASE(
     "GTcpRelay freezes a connection: it stays open and forwards nothing",
     "[courtier][relay]"
 ) {
-    const EchoServer server;
+    const GEchoServer server;
     GTcpRelay relay(server.port());
     bool ok = false;
-    Client client(relay.port(), ok);
+    GClient client(relay.port(), ok);
     REQUIRE(ok);
     REQUIRE(eventually([&] { return relay.nOpen() == 1; }));
     relay.freeze();
@@ -267,11 +267,11 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("GTcpRelay refuses while it does not accept and accepts again", "[courtier][relay]") {
-    const EchoServer server;
+    const GEchoServer server;
     GTcpRelay relay(server.port());
     relay.setAccepting(false);
     bool ok = true;
-    const Client refused(relay.port(), ok);
+    const GClient refused(relay.port(), ok);
     CHECK_FALSE(ok);
 
     // Meanwhile the port stays the relay's: nobody else can bind it
@@ -285,7 +285,7 @@ TEST_CASE("GTcpRelay refuses while it does not accept and accepts again", "[cour
     std::ignore = intruder.close(bound);
 
     relay.setAccepting(true);
-    Client accepted(relay.port(), ok);
+    GClient accepted(relay.port(), ok);
     REQUIRE(ok);
     accepted.send("again");
     CHECK(accepted.read(5, 5000ms) == "again");
@@ -295,7 +295,7 @@ TEST_CASE("GTcpRelay refuses while it does not accept and accepts again", "[cour
 TEST_CASE("GTcpRelay without an upstream accepts and closes at once", "[courtier][relay]") {
     GTcpRelay relay(0);
     bool ok = false;
-    Client client(relay.port(), ok);
+    GClient client(relay.port(), ok);
     REQUIRE(ok);
     CHECK(client.read(1, 5000ms).empty());
     CHECK(client.error()); // closed, not timed out
@@ -306,17 +306,17 @@ TEST_CASE("GTcpRelay without an upstream accepts and closes at once", "[courtier
 
 /******************************************************************************/
 TEST_CASE("GTcpRelay moves only new connections to a new upstream", "[courtier][relay]") {
-    const EchoServer first_server;
-    const EchoServer second_server;
+    const GEchoServer first_server;
+    const GEchoServer second_server;
     GTcpRelay relay(first_server.port());
     bool ok = false;
-    Client old_client(relay.port(), ok);
+    GClient old_client(relay.port(), ok);
     REQUIRE(ok);
     old_client.send("one");
     REQUIRE(old_client.read(3, 5000ms) == "one");
 
     relay.setUpstream(second_server.port());
-    Client new_client(relay.port(), ok);
+    GClient new_client(relay.port(), ok);
     REQUIRE(ok);
     new_client.send("two");
     CHECK(new_client.read(3, 5000ms) == "two");

@@ -70,8 +70,8 @@ class GMetaOptimizationMonitor // NOLINT(cppcoreguidelines-special-member-functi
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("n_best_", self.n_best_),
-            Gem::Common::make_member("stream_name_", self.stream_name_)
+            Gem::Common::makeMember("n_best_", self.n_best_),
+            Gem::Common::makeMember("stream_name_", self.stream_name_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -90,11 +90,11 @@ public:
     /** @brief Sets the name of the stream, which also names its files */
     void setStreamName(std::string stream_name);
     /** @brief The name of the stream */
-    [[nodiscard]] std::string getStreamName() const;
+    [[nodiscard]] std::string streamName() const;
     /** @brief Sets how many of the best candidates of an iteration are recorded (at least 1) */
     void setNBest(std::size_t n_best);
     /** @brief How many of the best candidates of an iteration are recorded */
-    [[nodiscard]] std::size_t getNBest() const;
+    [[nodiscard]] std::size_t nBest() const;
 
 private:
     /** @brief Declares the stream at the first INIT and records the best at ITERATION */

@@ -22,11 +22,11 @@ Canonical examples: `libs/geneva/project-template/` (a project of its own), `exa
 
 using namespace Gem::Geneva; // Genome:: for the genome, OA:: for the algorithms
 
-class MyProblem : public Genome::GGenomeT<MyProblem> {    // CRTP: pass yourself
+class GMyProblem : public Genome::GGenomeT<GMyProblem> {    // CRTP: pass yourself
 public:
     static constexpr bool genome_only = true;                      // no data members beyond the genome
     static constexpr std::string_view class_name = "MyProblem";   // its name, also its archive tag
-    MyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
+    GMyProblem() { buildGenome(); }                                 // build the STRUCTURE in the ctor
 
 protected:
     std::vector<double> evaluate() override {
@@ -59,7 +59,7 @@ decoder (see the example neural-network). The writers carry the same names with 
 `evaluate()` reads the sizes of the genome from the genome -- the number of values a reader returns,
 `countParameters<T>()`, the architecture view -- and assumes no constant of its own: the structure
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
-every call and throws a `gem_exception` that names N and the number of values the genome has.
+every call and throws a `GException` that names N and the number of values the genome has.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -86,7 +86,7 @@ the type of the parameter (`-5.f` for a float, `0` for an int32). A call that co
 not compile: a floating-point number as the count, numbers without the name that says what they are,
 a range for a bool. A count of 0 and a range with `lower > upper` are refused when the call runs.
 
-`GParameterHandle` modifiers (chainable, in any order):
+`GParameterHandleT` modifiers (chainable, in any order):
 
 - `.init(v)` or `.init(std::vector)` — start values, one for all or one per parameter. Without a
   start value a parameter starts in the middle of its init range (a bool as `false`); `randomInit()`
@@ -184,7 +184,7 @@ start of a run states the value chosen.
 `makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
 and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
 every active group an adaptor: a group left without one is refused at the start, naming the group and
-both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(adaptionMode::NEVER)` on the
+both ways out -- an adaptor, or `.fixed()` in the builder (`.adaptionMode(AdaptionMode::NEVER)` on the
 configuration) for a group meant to stay fixed.
 
 ## 4. Giving the configuration to the algorithm
@@ -212,9 +212,9 @@ the program gives it:
 int main(int argc, char **argv) {
     return Gem::Geneva::runOptimization(argc, argv, {.optimize = [](GOptimizer &go) {
         auto const factory =                                       // the problem of section 6
-            std::make_shared<Genome::GIndividualFactoryT<MyProblem>>();
+            std::make_shared<Genome::GIndividualFactoryT<GMyProblem>>();
         go.registerContentCreator(factory);
-        auto const best = go.optimize().getBestGlobalIndividual<MyProblem>();
+        auto const best = go.optimize().getBestGlobalIndividual<GMyProblem>();
         return 0;
     }});
 }
@@ -240,8 +240,8 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (EA, SA, or a loaded one deriving from `GParChild`) that has **no** adaption
 configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (`DEFAULTSIGMA` = 0.025 of the range and its
-neighbours in `GOptimizationEnums.hpp`, `DEFAULTFLIPADPROB` = 0.05) and automatic self-adaption rates
+adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
+values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates
 (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
 `GaussSettings` and a `FlipSettings`) is a quick way to a configuration for an algorithm object:
@@ -266,7 +266,7 @@ definition run serially, multi-threaded, over MPI or via websockets unchanged.
 A problem can reach an optimizer two ways, and one individual can be packaged **both** ways at once
 from a single source:
 
-- **Compiled in** — your program `#include`s the individual and constructs it (`new MyProblem(...)` /
+- **Compiled in** — your program `#include`s the individual and constructs it (`new GMyProblem(...)` /
   `GOptimizer::registerContentCreator`). This is the classic path and always available.
 - **Loaded at runtime** — the individual is a shared object (`libMyProblem.so`) that the generic
   optimizer `dlopen`s on request (`--individual path/to/libMyProblem.so`), reads its config, and runs.
@@ -299,7 +299,7 @@ handle or memory-map as a member and streams in `evaluate()`; `GLineFitIndividua
 
 The individual registers itself for checkpoints and the network, as a compiled-in one does: `GGenomeT`
 registers it under its `class_name` when the module is loaded. A module's glue may also carry the line
-`GEM_REGISTER_ARCHIVABLE(MyProblem)` (`weft/GArchivePolymorphic.hpp`); for a class derived from
+`GEM_REGISTER_ARCHIVABLE(GMyProblem)` (`weft/GArchivePolymorphic.hpp`); for a class derived from
 `GGenomeT` it registers the same tag and changes nothing. That line is meant for modules only; a class of
 a program does not write it.
 
@@ -311,11 +311,11 @@ The module adds one small **glue** TU carrying the fixed entry point the loader 
 #include "common/GModuleManifest.hpp"           // GemModuleManifest
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp"  // Gem::Geneva::individualManifest<>
-#include "MyProblem.hpp"
+#include "GMyProblem.hpp"
 
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest();
 extern "C" BOOST_SYMBOL_EXPORT const GemModuleManifest *gem_module_manifest() {
-    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<MyProblem>>();
+    return Gem::Geneva::individualManifest<Gem::Geneva::Genome::GIndividualFactoryT<GMyProblem>>();
 }
 ```
 
@@ -323,7 +323,7 @@ The `extern "C"` wrapper is the only irreducible boilerplate — its symbol name
 so no template can synthesize it. Everything else is the typed `individualManifest<>` helper, which
 stamps the module's toolchain-compatibility fingerprint and its module-ABI version (both validated before
 any C++ contribution runs) and one INDIVIDUAL contribution. The factory reads `./config/<class_name>.json`
-(written with the individual's defaults if absent), as `GIndividualFactoryT<MyProblem>()` does in a
+(written with the individual's defaults if absent), as `GIndividualFactoryT<GMyProblem>()` does in a
 program, and the module is named after the `class_name`; `individualManifest<Factory,
 "./config/other.json", "OtherName">()` names another file and name.
 
@@ -336,7 +336,7 @@ target types and **never modifies or generates any C++**:
 ```cmake
 GENEVA_DECLARE_MODULE(MyProblem
     MODE    both                       # load | compile | both
-    SOURCES MyProblem.cpp              # the individual (class + its archive tag); into both targets
+    SOURCES GMyProblem.cpp              # the individual (class + its archive tag); into both targets
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 ```
 

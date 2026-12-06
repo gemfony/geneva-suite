@@ -99,7 +99,7 @@ std::vector<double> GDelayIndividual::evaluate() {
     if(may_crash_ &&
        uniform_real_distribution(gr, std::uniform_real_distribution<double>::param_type(0., 1.)) <
            throw_likelihood_) {
-        throw fitnessException();
+        throw GFitnessException();
     }
 
     // Return a random value - we do not perform any real optimization
@@ -114,7 +114,7 @@ std::vector<double> GDelayIndividual::evaluate() {
  *
  * @return The current fixed sleep time, expressed as a duration in seconds
  */
-std::chrono::duration<double> GDelayIndividual::getFixedSleepTime() const {
+std::chrono::duration<double> GDelayIndividual::fixedSleepTime() const {
     return std::chrono::duration<double>(fixed_sleep_time_);
 }
 
@@ -153,7 +153,7 @@ void GDelayIndividual::setMayCrash(bool may_crash, double throw_probability) {
  *
  * @return true if the fitness function is configured to possibly throw, false otherwise
  */
-bool GDelayIndividual::getMayCrash() const {
+bool GDelayIndividual::mayCrash() const {
     return may_crash_;
 }
 
@@ -163,7 +163,7 @@ bool GDelayIndividual::getMayCrash() const {
  *
  * @return The configured throw probability, in the range [0, 1]
  */
-double GDelayIndividual::getCrashLikelihood() const {
+double GDelayIndividual::crashLikelihood() const {
     return throw_likelihood_;
 }
 
@@ -183,8 +183,8 @@ void GDelayIndividual::setRandomSleep(
     // Enforce that the sanity of the lower and upper boundaries
     if(std::get<0>(rand_sleep_boundaries) < 0. ||
        std::get<0>(rand_sleep_boundaries) >= std::get<1>(rand_sleep_boundaries)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Got invalid boundaries for the sleep time: " << std::get<0>(rand_sleep_boundaries)
             << " / " << std::get<1>(rand_sleep_boundaries) << '\n'
         );
@@ -199,7 +199,7 @@ void GDelayIndividual::setRandomSleep(
  *
  * @return true if random sleeping is enabled, false if a fixed sleep time is used
  */
-bool GDelayIndividual::getMaySleepRandomly() const {
+bool GDelayIndividual::maySleepRandomly() const {
     return sleep_randomly_;
 }
 
@@ -209,7 +209,7 @@ bool GDelayIndividual::getMaySleepRandomly() const {
  *
  * @return A (lower, upper) tuple bounding the random sleep period, in seconds
  */
-std::tuple<double, double> GDelayIndividual::getSleepWindow() const {
+std::tuple<double, double> GDelayIndividual::sleepWindow() const {
     return rand_sleep_boundaries_;
 };
 

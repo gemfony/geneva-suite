@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".gp"
  */
-std::string GnuplotEmitter::fileExtension() const {
+std::string GGnuplotEmitter::fileExtension() const {
     return {".gp"};
 }
 
@@ -112,8 +112,8 @@ const std::vector<double> &asDoubleColumn(const GPlotColumn &c) {
  * @brief gnuplot's dash pattern of a line style ("-" a short dash, "_" a long one, "." a dot);
  * empty for a solid line
  */
-std::string_view gnuplotDashType(gLineStyle line_style) {
-    // In the order of gLineStyle's values, straight (1) to longdashed (7)
+std::string_view gnuplotDashType(LineStyle line_style) {
+    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7)
     static constexpr std::array<std::string_view, 7> DASHES{"", "-", ".", "-.", "_.", "_..", "_"};
     return DASHES.at(static_cast<std::size_t>(line_style) - 1);
 }
@@ -177,20 +177,20 @@ std::string keyClause(const std::vector<GLegendEntry> &entries, std::size_t seri
 }
 
 /** @brief gnuplot's name of a legend corner ("bottom right", ...); AUTO has none */
-std::string_view gnuplotKeyPosition(legendPosition position) {
+std::string_view gnuplotKeyPosition(LegendPosition position) {
     switch(position) {
-    case legendPosition::TOP_LEFT:
+    case LegendPosition::TOP_LEFT:
         return "top left";
-    case legendPosition::TOP_RIGHT:
+    case LegendPosition::TOP_RIGHT:
         return "top right";
-    case legendPosition::BOTTOM_LEFT:
+    case LegendPosition::BOTTOM_LEFT:
         return "bottom left";
-    case legendPosition::BOTTOM_RIGHT:
+    case LegendPosition::BOTTOM_RIGHT:
         return "bottom right";
-    case legendPosition::CENTER_RIGHT:
+    case LegendPosition::CENTER_RIGHT:
         return "right center";
-    case legendPosition::AUTO:
-    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::AUTO:
+    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
     }
     return {};
@@ -281,14 +281,14 @@ void emitDatablocks(
                 << "$D" << db_idx << " << EOD" << '\n'
                 << datasetRows(
                        *dp,
-                       classifyForScript(*dp, false, "GnuplotEmitter::emitDocument()", "gnuplot"),
+                       classifyForScript(*dp, false, "GGnuplotEmitter::emitDocument()", "gnuplot"),
                        ""
                    )
                 << "EOD" << '\n';
             // A projected surface is drawn with pm3d, which needs gridded data: the scattered points
             // are interpolated onto a regular grid ONCE, into $Gn, and the gridding is switched off
             // again so that the pad's overlays keep their own points.
-            if(projectionOf(*dp) != surfaceProjection::NONE) {
+            if(projectionOf(*dp) != SurfaceProjection::NONE) {
                 const GPlotSpec spec = dp->plotSpec();
                 // gnuplot's "rows" run along x, its "columns" along y.
                 result << "set dgrid3d " << spec.n_bins_x.value_or(GNUPLOT_SURFACE_GRID) << ","
@@ -353,7 +353,7 @@ void emitMultiplot(
         }
 
         const ScriptKind k =
-            classifyForScript(*p, false, "GnuplotEmitter::emitDocument()", "gnuplot");
+            classifyForScript(*p, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
         const bool three_d = isThreeDimensionalScript(k);
 
         // Per-pad axis labels and title.
@@ -403,7 +403,7 @@ void emitMultiplot(
         // A projected surface: pm3d draws the gridded data as a coloured surface (s) and its colour
         // map on the base (b) or top (t) of the box. The z range is pinned to the data and the base
         // plane put at its minimum, so the map lies exactly at the data's minimum or maximum.
-        const surfaceProjection proj = projectionOf(*p);
+        const SurfaceProjection proj = projectionOf(*p);
         // The floor of the box, where shadows are drawn: the projected surface's minimum, else the
         // lowest z of the pad's 3-d data (gnuplot's autoscaled floor lies at or below it).
         double z_floor = 0.;
@@ -417,13 +417,13 @@ void emitMultiplot(
                 }
             }
         }
-        if(proj != surfaceProjection::NONE) {
+        if(proj != SurfaceProjection::NONE) {
             auto [z_lo, z_hi] = columnRange(p->dataColumns()[2]);
             if(not(z_hi > z_lo)) {
                 z_hi = z_lo + 1.;
             }
             z_floor = z_lo;
-            const char *where = (proj == surfaceProjection::FLOOR) ? "b" : "t";
+            const char *where = (proj == SurfaceProjection::FLOOR) ? "b" : "t";
             result << indent << "set pm3d at " << where << (drawsSurface(*p) ? "s" : "") << '\n'
                    << indent << "set zrange [" << z_lo << ":" << z_hi << "]" << '\n'
                    << indent << "set xyplane at " << z_lo << '\n';
@@ -432,7 +432,7 @@ void emitMultiplot(
         result << indent << (three_d ? "splot " : "plot ");
         for(std::size_t i = 0; i < pad.size(); ++i) {
             result << (i == 0 ? "" : ", ");
-            if(i == 0 && proj != surfaceProjection::NONE) {
+            if(i == 0 && proj != SurfaceProjection::NONE) {
                 result << "$G" << db_ref << " with pm3d " << keyClause(entries, i);
             }
             else {
@@ -448,7 +448,7 @@ void emitMultiplot(
                               classifyForScript(
                                   *pad[i],
                                   false,
-                                  "GnuplotEmitter::emitDocument()",
+                                  "GGnuplotEmitter::emitDocument()",
                                   "gnuplot"
                               ),
                               keyClause(entries, i)
@@ -461,7 +461,7 @@ void emitMultiplot(
             result << indent << "set key default" << '\n';
         }
 
-        if(proj != surfaceProjection::NONE) {
+        if(proj != SurfaceProjection::NONE) {
             // Restore the defaults for the next pad of the multiplot.
             result << indent << "unset pm3d" << '\n'
                    << indent << "set autoscale z" << '\n'
@@ -477,7 +477,7 @@ void emitMultiplot(
 /******************************************************************************/
 /**
  * Emits a gnuplot script for the graph plotters (GGraph2D / GGraph2ED / GGraph3D /
- * GGraph4D). Any other plotter type triggers a clear gem_exception. The script
+ * GGraph4D). Any other plotter type triggers a clear GException. The script
  * is terminal-agnostic (the caller / validity harness prepends `set terminal` and
  * `set output`): it lays the pads out as a `set multiplot` grid and, per pad, sets
  * the axis labels and title and emits a `plot`/`splot` with one inline dataset per
@@ -491,7 +491,7 @@ void emitMultiplot(
  * @param gpd The designer holding the graph plotters and canvas configuration
  * @return The complete gnuplot script as a string
  */
-std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GGnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -501,10 +501,10 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type (the gnuplot backend supports only
     // the graph plotters); a 2-d and a 3-d graph cannot share one pad.
-    validateScriptPads(gpd.plotters_cnt_, false, "GnuplotEmitter::emitDocument()", "gnuplot");
+    validateScriptPads(gpd.plotters_cnt_, false, "GGnuplotEmitter::emitDocument()", "gnuplot");
     warnPadOverflow(
-        "GnuplotEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        "GGnuplotEmitter::emitDocument()",
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -520,8 +520,8 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
         max_plots,
         rows,
         cols,
-        gpd.getCanvasLabel(),
-        gpd.getShowCanvasLabel(),
+        gpd.canvasLabel(),
+        gpd.showCanvasLabel(),
         gpd.indent()
     );
 

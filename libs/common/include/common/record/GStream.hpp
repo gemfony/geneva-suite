@@ -71,20 +71,17 @@ struct GStreamOptions {
      * crash, also a row cut in the middle) is dropped before the first append. Empty: only a last
      * row cut by a crash is dropped
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::string resumeColumn;
+    std::string resume_column;
     /**
      * With resume and resumeColumn: the last value whose rows are kept (for a run, the iteration of
      * its checkpoint)
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    double resumeAfter = 0.;
+    double resume_after = 0.;
     /**
      * The rows are handed to the sinks every this many rows, and when the stream closes; 1 (the
      * default) loses at most the row being written when a run crashes
      */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    std::size_t flushEvery = 1;
+    std::size_t flush_every = 1;
 };
 
 class GRecorder;
@@ -102,7 +99,7 @@ public:
     /** @brief A stream as declared */
     GStreamCore(
         GStreamInfo info,
-        withTime time,
+        WithTime time,
         GStreamOptions options,
         std::source_location declarer
     );
@@ -136,7 +133,7 @@ private:
 
     mutable std::mutex mutex_;                  ///< Guards everything below
     GStreamInfo info_;                          ///< Name, columns, directory, resume
-    withTime time_;                             ///< The time column
+    WithTime time_;                             ///< The time column
     std::vector<std::shared_ptr<GSink>> sinks_; ///< Where the rows go
     std::size_t flush_every_;                   ///< Rows per flush
     std::source_location declarer_;             ///< Where the stream was declared

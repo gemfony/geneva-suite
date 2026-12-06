@@ -72,9 +72,9 @@
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "dietrich/GPlotDesigner.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/individuals/GBenchmarkFunctions.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
@@ -92,8 +92,6 @@ constexpr double SCAN_RANGE = 4.;
 /** Grid nodes per axis. 81 x 81 = 6561 evaluations -- the "exhaustive" half of the picture. */
 constexpr std::size_t SCAN_NODES = 81;
 
-/** The searching half: a deliberately small population over few iterations, a short run. */
-constexpr std::size_t POPULATION_SIZE = 18;
 constexpr std::size_t N_PARENTS = 6;
 constexpr std::uint32_t MAX_ITERATIONS = 40;
 
@@ -197,14 +195,14 @@ private:
 
             path_log_->append(path_, x, y, fitness);
             progress_log_
-                ->append(spread_, static_cast<double>(algorithm.getIteration()), logFitness(fitness));
+                ->append(spread_, static_cast<double>(algorithm.iteration()), logFitness(fitness));
             ++n_recorded_;
         }
 
         // The algorithm's own record of the best result so far -- (raw, transformed).
         progress_log_->append(
             best_,
-            static_cast<double>(algorithm.getIteration()),
+            static_cast<double>(algorithm.iteration()),
             logFitness(algorithm.bestGlobalFitness().raw)
         );
     }
@@ -245,7 +243,7 @@ makeIndividual(const Individuals::GFunctionIndividual::Config &c) {
 
 // NOLINTNEXTLINE(readability-function-size) -- documentation program's main: a linear script of the scan and the figures it draws
 int main() {
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
 
     // ---------------------------------------------------------------------------------------
     // The problem: the Berlich noisy parabola, f(x) = (cos(|x|^2) + 2) |x|^2, in two dimensions.
@@ -253,7 +251,7 @@ int main() {
     problem.par_dim = 2;
     problem.min_var = -SCAN_RANGE;
     problem.max_var = SCAN_RANGE;
-    problem.demo_function = Individuals::solverFunction::NOISYPARABOLA;
+    problem.demo_function = Individuals::SolverFunction::NOISY_PARABOLA;
 
     //! [dietrich-scan-overlay#1]
     // ---------------------------------------------------------------------------------------
@@ -266,7 +264,7 @@ int main() {
     GDataLog scan_log(scan_title, 1, 1);
     scan_log.setShowCanvasLabel(false);
 
-    GPlotSpec landscape(plotKind::graph_3d);
+    GPlotSpec landscape(PlotKind::GRAPH_3D);
     landscape.name = "Berlich noisy parabola"; // its legend entry
     landscape.pad_title = scan_title;
     landscape.x_label = "x_{0}";
@@ -277,7 +275,7 @@ int main() {
     landscape.drawing_args = "SURF2Z";
     const auto landscape_id = scan_log.declareSeries(landscape);
 
-    GPlotSpec search(plotKind::graph_3d);
+    GPlotSpec search(PlotKind::GRAPH_3D);
     search.name = "individuals evaluated by the algorithm";
     search.columns = {"x", "y", "z"};
     const auto search_id = scan_log.overlaySeries(landscape_id, search);
@@ -310,22 +308,22 @@ int main() {
     GDataLog progress_log(progress_title, 1, 1);
     progress_log.setShowCanvasLabel(false);
 
-    GPlotSpec spread(plotKind::graph_2d);
-    spread.plot_mode = graphPlotMode::SCATTER; // the backend-independent intent ...
+    GPlotSpec spread(PlotKind::GRAPH_2D);
+    spread.plot_mode = GraphPlotMode::SCATTER; // the backend-independent intent ...
     spread.drawing_args = "A*";                // ... and ROOT's own refinement of it: star markers
     spread.name = "every individual the run evaluated";
     spread.pad_title = progress_title;
     // The run leaves no corner free: the cloud decays towards a plateau. The legend gets a band of
     // its own below the plateau, free by construction.
-    spread.legend = legendPosition::BOTTOM_RIGHT;
+    spread.legend = LegendPosition::BOTTOM_RIGHT;
     spread.legend_room = true;
     spread.x_label = "iteration";
     spread.y_label = "log_{10}(fitness)";
     spread.columns = {"x", "y"};
     const auto spread_id = progress_log.declareSeries(spread);
 
-    GPlotSpec best_so_far(plotKind::graph_2d);
-    best_so_far.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec best_so_far(PlotKind::GRAPH_2D);
+    best_so_far.plot_mode = GraphPlotMode::CURVE;
     best_so_far.drawing_args = "L,same"; // a bare line, into the pad the scatter already framed
     best_so_far.name = "best fitness known so far";
     best_so_far.columns = {"x", "y"};
@@ -339,7 +337,7 @@ int main() {
     auto parent = makeIndividual(problem);
 
     auto const pop = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    pop->settings().population_size = POPULATION_SIZE;
+    pop->settings().population_size = 18;
     pop->settings().n_parents = N_PARENTS;
     pop->settings().max_iterations = MAX_ITERATIONS;
     pop->settings().max_stall_iterations =
@@ -356,7 +354,7 @@ int main() {
 
     // One consumer per process (Invariant 5); a single thread is plenty for 720 evaluations.
     Gem::Courtier::buildConsumer<Genome::GGenome>(
-        Gem::Courtier::GStdThreadConsumerConfig{.nThreads = 1},
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         consumerModules()
     );
 
@@ -364,8 +362,8 @@ int main() {
 
     // ---------------------------------------------------------------------------------------
     // Write both canvases. The manual renders the macros; nothing here needs ROOT to be present.
-    scan_log.writeToFile("noisy-parabola-scan.C", plotBackend::ROOT);
-    progress_log.writeToFile("noisy-parabola-progress.C", plotBackend::ROOT);
+    scan_log.writeToFile("noisy-parabola-scan.C", PlotBackend::ROOT);
+    progress_log.writeToFile("noisy-parabola-progress.C", PlotBackend::ROOT);
 
     const double best = pop->bestGlobalFitness().raw;
     const double scan_mean = scan_sum / static_cast<double>(SCAN_NODES * SCAN_NODES);

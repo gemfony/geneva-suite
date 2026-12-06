@@ -71,7 +71,7 @@
 
 using namespace Gem::Geneva;
 using Gem::Courtier::GMPICascade;
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 
 namespace {
 
@@ -119,7 +119,7 @@ int main(int argc, char **argv) {
     // help text is answered before the cascade would start MPI (the long form of a main(), as the
     // launcher is given the leads' item processor below)
     GOptimizationDescription geneva;
-    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZERCONFIGFILE);
+    Gem::Courtier::GLauncherT<Genome::GGenome> launcher(argc, argv, GOPTIMIZER_CONFIG_FILE);
     if(launcher.helpRequested()) {
         return launcher.run(geneva, {});
     }
@@ -130,25 +130,25 @@ int main(int argc, char **argv) {
 
     // Declared before the cascade, so that it outlives it
     GParaboloidGroupMember member(
-        GParaboloidGroupIndividual::NPARAMETERS,
-        GParaboloidGroupIndividual::DELAYPERPARAMETER
+        GParaboloidGroupIndividual::N_PARAMETERS,
+        GParaboloidGroupIndividual::DELAY_PER_PARAMETER
     );
     GMPICascade cascade([] {
         auto config = Gem::Common::readSettings<Gem::Courtier::GMPICascadeConfig>(
-            std::string(Gem::Courtier::GMPICASCADECONFIGFILE)
+            std::string(Gem::Courtier::MPI_CASCADE_CONFIG_FILE)
         );
         config.layout = Gem::Courtier::GMPICascadeLayout::SUBMITTER_AND_GROUPS;
         return config;
     });
-    if(cascade.role() == processRole::BYSTANDER) { // a member, which runs no Geneva code
-        member.setPauses(cascade.config().pauseMin, cascade.config().pauseMax);
+    if(cascade.role() == ProcessRole::BYSTANDER) { // a member, which runs no Geneva code
+        member.setPauses(cascade.config().pause_min, cascade.config().pause_max);
         return cascade.serve(member);
     }
 
     // A lead: its client of the MPI consumer evaluates every item in a round of its group;
     // process() keeps the item's lifecycle (status, timing; an exception flags the item)
-    const auto pause_min = cascade.config().pauseMin;
-    const auto pause_max = cascade.config().pauseMax;
+    const auto pause_min = cascade.config().pause_min;
+    const auto pause_max = cascade.config().pause_max;
     launcher.registerItemProcessor([&cascade, pause_min, pause_max](Genome::GGenome &item) {
         std::ignore = item.process([&](const Genome::GGenome &candidate) -> std::vector<double> {
             auto const parameters = candidate.parameterValues<double>();
@@ -156,7 +156,7 @@ int main(int argc, char **argv) {
                 return leadHalf(
                     group,
                     parameters,
-                    GParaboloidGroupIndividual::DELAYPERPARAMETER,
+                    GParaboloidGroupIndividual::DELAY_PER_PARAMETER,
                     pause_min,
                     pause_max
                 );
@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
 
     const int rc = launcher.run(
         geneva,
-        {.prepare = [&cascade](processRole role) -> std::optional<int> {
+        {.prepare = [&cascade](ProcessRole role) -> std::optional<int> {
              // The consumer's role must be the cascade's (none under --update_configs, which
              // runs without MPI)
              if(not Gem::Common::GParserBuilder::updateInPlace()) {
@@ -180,10 +180,10 @@ int main(int argc, char **argv) {
                  return optimize(go);
              }}
     );
-    if(cascade.role() == processRole::CLIENT) { // also if the launcher ended before its role
+    if(cascade.role() == ProcessRole::CLIENT) { // also if the launcher ended before its role
         cascade.release();                      // the members leave serve()
     }
-    if(cascade.role() == processRole::SUBMITTER && rc != 0) {
+    if(cascade.role() == ProcessRole::SUBMITTER && rc != 0) {
         // A submitter that fails must end the job (GMPICascade, "A submitter that fails"):
         // returning would leave MPI_Finalize waiting for the leads. (Its leads fail alike, so a
         // test cannot make the wait certain; GSubClientOverheadGroups runs the case.)

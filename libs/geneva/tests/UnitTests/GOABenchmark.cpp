@@ -85,9 +85,9 @@ enum class BenchFn : int {
 
 constexpr auto gem_enum_names(BenchFn) {
     return std::to_array<std::pair<BenchFn, std::string_view>>(
-        {{BenchFn::SPHERE, "Sphere"},
-         {BenchFn::RASTRIGIN, "Rastrigin"},
-         {BenchFn::ROSENBROCK, "Rosenbrock"}}
+        {{BenchFn::SPHERE, "SPHERE"},
+         {BenchFn::RASTRIGIN, "RASTRIGIN"},
+         {BenchFn::ROSENBROCK, "ROSENBROCK"}}
     );
 }
 
@@ -135,14 +135,14 @@ double objective(BenchFn fn, const std::vector<double> &x) {
  * The start value is offset from the optimum so the run has somewhere to go.
  */
 template <std::size_t N, BenchFn FN>
-class BenchIndividual : public Genome::GGenomeT<BenchIndividual<N, FN>> {
+class GBenchIndividualT : public Genome::GGenomeT<GBenchIndividualT<N, FN>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
-        Gem::Common::templateClassName<"BenchIndividual", N, FN>();
+        Gem::Common::templateClassName<"GBenchIndividualT", N, FN>();
 
-    BenchIndividual() {
+    GBenchIndividualT() {
         Genome::GGenomeBuilder b;
         if constexpr(FN == BenchFn::ROSENBROCK) {
             b.addDoubles(N, Genome::Bounds{-5., 10.}).init(-1.0);
@@ -207,7 +207,7 @@ double timedRun(std::shared_ptr<oa_type> &pop, double budget_s, std::size_t &ite
     const auto t0 = std::chrono::steady_clock::now();
     pop->optimize();
     const auto t1 = std::chrono::steady_clock::now();
-    iterations_out = pop->getIteration();
+    iterations_out = pop->iteration();
     return std::chrono::duration<double>(t1 - t0).count();
 }
 
@@ -215,7 +215,7 @@ double timedRun(std::shared_ptr<oa_type> &pop, double budget_s, std::size_t &ite
 template <std::size_t N, BenchFn FN>
 // NOLINTNEXTLINE(readability-function-size) -- one gate-driven dispatcher running the full algorithm matrix (each `if(want(tag))` block is an independent, self-contained algorithm run); splitting per algorithm would scatter the shared Row/record()/table-printing machinery
 void runMatrix(double budget_s) {
-    using Ind = BenchIndividual<N, FN>;
+    using Ind = GBenchIndividualT<N, FN>;
     Ind const proto;
     std::vector<Row> rows;
 

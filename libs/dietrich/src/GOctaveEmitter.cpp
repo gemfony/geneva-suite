@@ -64,7 +64,7 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -74,7 +74,7 @@ using namespace Gem::Common;
  *
  * @return The string ".m"
  */
-std::string OctaveEmitter::fileExtension() const {
+std::string GOctaveEmitter::fileExtension() const {
     return {".m"};
 }
 
@@ -118,40 +118,40 @@ std::string lineWidthArgument(const GBasePlotter &p) {
 }
 
 /** @brief Octave's name of a legend corner ('southeast', ...); AUTO has none */
-std::string_view octaveLegendLocation(legendPosition position) {
+std::string_view octaveLegendLocation(LegendPosition position) {
     switch(position) {
-    case legendPosition::TOP_LEFT:
+    case LegendPosition::TOP_LEFT:
         return "northwest";
-    case legendPosition::TOP_RIGHT:
+    case LegendPosition::TOP_RIGHT:
         return "northeast";
-    case legendPosition::BOTTOM_LEFT:
+    case LegendPosition::BOTTOM_LEFT:
         return "southwest";
-    case legendPosition::BOTTOM_RIGHT:
+    case LegendPosition::BOTTOM_RIGHT:
         return "southeast";
-    case legendPosition::CENTER_RIGHT:
+    case LegendPosition::CENTER_RIGHT:
         return "east";
-    case legendPosition::AUTO:
-    case legendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
+    case LegendPosition::AUTO:
+    case LegendPosition::FREEST: // FREEST is resolved before (GBasePlotter::legendPlace())
         break;
     }
     return {};
 }
 
 /**
- * @brief Octave's line style of a gLineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
+ * @brief Octave's line style of a LineStyle: "-", "--", ":" or "-.". Octave has no long dashes,
  * so a long-dashed style is refused rather than drawn as a short one.
  */
-std::string_view octaveLineStyle(gLineStyle line_style) {
-    // In the order of gLineStyle's values, straight (1) to longdashed (7); empty: none in Octave
+std::string_view octaveLineStyle(LineStyle line_style) {
+    // In the order of LineStyle's values, straight (1) to LONG_DASHED (7); empty: none in Octave
     static constexpr std::array<std::string_view, 7> STYLES{"-", "--", ":", "-.", "", "", ""};
     if(const auto style = STYLES.at(static_cast<std::size_t>(line_style) - 1); not style.empty()) {
         return style;
     }
-    throw gem_exception(
-        g_error_streamer() << "OctaveEmitter: Octave has no line style \""
-                           << Gem::Common::enumName(line_style)
-                           << "\" (its styles are straight, shortdashed, dotted and shortdashdot)"
-                           << '\n'
+    throw GException(
+        GErrorStreamer() << "GOctaveEmitter: Octave has no line style \""
+                         << Gem::Common::enumName(line_style)
+                         << "\" (its styles are straight, SHORT_DASHED, dotted and SHORT_DASH_DOT)"
+                         << '\n'
     );
 }
 
@@ -206,7 +206,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
              << "c_ = get(h_, 'Color');" << '\n';
     } break;
     case ScriptKind::G3D: {
-        if(const surfaceProjection proj = projectionOf(p); proj != surfaceProjection::NONE) {
+        if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
             // range is pinned to the data so the map lies exactly at its minimum or maximum.
@@ -214,7 +214,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
             if(not(z_hi > z_lo)) {
                 z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
             }
-            const double plane = (proj == surfaceProjection::FLOOR) ? z_lo : z_hi;
+            const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             call << "x_ = " << bracketedRowCol(cols[0]) << ";" << '\n'
                  << "y_ = " << bracketedRowCol(cols[1]) << ";" << '\n'
                  << "z_ = " << bracketedRowCol(cols[2]) << ";" << '\n'
@@ -276,7 +276,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
         // A 1-d histogram of the raw samples (float64 or int32); same base call.
         // A histogram spec always carries its bin counts; the fallback is unreachable
         call << "hist(" << bracketedRowCol(cols[0]) << ", "
-             << spec.n_bins_x.value_or(DEFAULTNBINSGPD) << ");" << '\n'
+             << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD) << ");" << '\n'
              << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
              << '\n'
              // bars coloured from the colour map name no colour of their own
@@ -288,8 +288,8 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
         // -- it needs the statistics toolbox / package).
         call << "_x = " << bracketedRowCol(cols[0]) << "; _y = " << bracketedRowCol(cols[1]) << ";"
              << '\n'
-             << "_nbx = " << spec.n_bins_x.value_or(DEFAULTNBINSGPD)
-             << "; _nby = " << spec.n_bins_y.value_or(DEFAULTNBINSGPD) << ";" << '\n'
+             << "_nbx = " << spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD)
+             << "; _nby = " << spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD) << ";" << '\n'
              << "_ex = linspace(min(_x), max(_x), _nbx + 1); "
              << "_ey = linspace(min(_y), max(_y), _nby + 1);" << '\n'
              << "[~, _bx] = histc(_x, _ex); [~, _by] = histc(_y, _ey);" << '\n'
@@ -309,7 +309,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
  * Emits a self-contained Octave / MATLAB (.m) script for the graph plotters (GGraph2D /
  * GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters (GHistogram1D /
  * GHistogram1I / GHistogram2D). Any other plotter type (e.g. a function plotter) triggers a clear
- * gem_exception. The script creates a figure and one `subplot` per pad, sets each
+ * GException. The script creates a figure and one `subplot` per pad, sets each
  * pad's axis labels and title and plots the pad's primary-and-secondary plotters into it
  * (with `hold on`). Only base Octave-and-MATLAB functions are used. It deliberately ends
  * WITHOUT a `print` / `saveas`, so it is terminal-agnostic: a validity harness (or the
@@ -319,7 +319,7 @@ std::string octPlotCall(const GBasePlotter &p, ScriptKind k) {
  * @return The complete Octave / MATLAB script as a string
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one script, emitted line by line in the order Octave runs it
-std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
+std::string GOctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     const std::size_t cols = gpd.c_x_div_;
     const std::size_t rows = gpd.c_y_div_;
     const std::size_t max_plots = cols * rows;
@@ -329,10 +329,10 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Validate ALL plotters (and their secondaries) up front, so a partial script is
     // never produced for an unsupported plotter type; a 2-d and a 3-d plotter cannot
     // share one pad.
-    validateScriptPads(gpd.plotters_cnt_, true, "OctaveEmitter::emitDocument()", "Octave");
+    validateScriptPads(gpd.plotters_cnt_, true, "GOctaveEmitter::emitDocument()", "Octave");
     warnPadOverflow(
-        "OctaveEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        "GOctaveEmitter::emitDocument()",
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -340,7 +340,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Preamble: the canvas title as a leading comment (sgtitle is version-fragile, so it is
     // not emitted as a call; a figure that leaves the title out therefore looks the same), then
     // the figure.
-    result << "% Canvas: " << octaveEscape(gpd.getCanvasLabel()) << '\n'
+    result << "% Canvas: " << octaveEscape(gpd.canvasLabel()) << '\n'
            << "figure();" << '\n'
            << '\n';
 
@@ -350,7 +350,8 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         gpd.plotters_cnt_ | std::views::enumerate | std::views::take(max_plots)) {
         const std::size_t pad_idx = static_cast<std::size_t>(idx) + 1; // subplot indices start at 1
 
-        const ScriptKind k = classifyForScript(*p, true, "OctaveEmitter::emitDocument()", "Octave");
+        const ScriptKind k =
+            classifyForScript(*p, true, "GOctaveEmitter::emitDocument()", "Octave");
         const bool three_d = isThreeDimensionalScript(k);
 
         result << "subplot(" << rows << ", " << cols << ", " << pad_idx << "); hold on;" << '\n';
@@ -375,7 +376,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
         for(const auto &sp : p->secondaryPlotters()) {
             result << octPlotCall(
                           *sp,
-                          classifyForScript(*sp, true, "OctaveEmitter::emitDocument()", "Octave")
+                          classifyForScript(*sp, true, "GOctaveEmitter::emitDocument()", "Octave")
                       )
                    << "cs_{end + 1} = c_;" << '\n';
         }
@@ -388,7 +389,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
             result << "s_ = [];" << '\n';
             for(const auto &e : entries) {
                 const std::string colour = "cs_{" + std::to_string(e.series + 1) + "}";
-                if(e.sample == legendSample::FILL or e.sample == legendSample::COLOUR_MAP) {
+                if(e.sample == LegendSample::FILL or e.sample == LegendSample::COLOUR_MAP) {
                     // A filled square marker: with the gnuplot toolkit (the suite's and the manual's
                     // renderer) a patch without data never reaches the key, a line object does.
                     result << "s_(end + 1) = "
@@ -398,8 +399,8 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
                            << colour << ", 'MarkerEdgeColor', " << colour << ");" << '\n';
                 }
                 else {
-                    const bool line = e.sample != legendSample::MARKER;
-                    const bool marker = e.sample != legendSample::LINE;
+                    const bool line = e.sample != LegendSample::MARKER;
+                    const bool marker = e.sample != LegendSample::LINE;
                     result << "s_(end + 1) = "
                            << (three_d ? "plot3(NaN, NaN, NaN" : "plot(NaN, NaN")
                            << ", 'LineStyle', '" << (line ? octaveLineStyle(e.line_style) : "none")

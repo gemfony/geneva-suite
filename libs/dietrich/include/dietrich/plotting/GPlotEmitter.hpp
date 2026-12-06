@@ -48,8 +48,7 @@ class GPlotDesigner; // forward declaration
  * both covering graph plotters and histograms; DATA exports the raw series data (CSV text
  * or a numpy .npz archive) rather than a rendered plot. See the per-enumerator notes below.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class plotBackend {
+enum class PlotBackend {
     ROOT,       ///< Emit a ROOT macro (the default; every plot kind)
     GNUPLOT,    ///< Emit a gnuplot script (graph plotters only)
     MATPLOTLIB, ///< Emit a Python/matplotlib script (graph plotters and histograms)
@@ -58,13 +57,13 @@ enum class plotBackend {
 };
 
 /** @brief The names of the backends */
-constexpr auto gem_enum_names(plotBackend) {
-    return std::to_array<std::pair<plotBackend, std::string_view>>(
-        {{plotBackend::ROOT, "root"},
-         {plotBackend::GNUPLOT, "gnuplot"},
-         {plotBackend::MATPLOTLIB, "matplotlib"},
-         {plotBackend::OCTAVE, "octave"},
-         {plotBackend::DATA, "data"}}
+constexpr auto gem_enum_names(PlotBackend) {
+    return std::to_array<std::pair<PlotBackend, std::string_view>>(
+        {{PlotBackend::ROOT, "ROOT"},
+         {PlotBackend::GNUPLOT, "GNUPLOT"},
+         {PlotBackend::MATPLOTLIB, "MATPLOTLIB"},
+         {PlotBackend::OCTAVE, "OCTAVE"},
+         {PlotBackend::DATA, "DATA"}}
     );
 }
 
@@ -74,8 +73,7 @@ constexpr auto gem_enum_names(plotBackend) {
  * single, human-inspectable text file; NPZ is a single binary numpy `.npz` archive
  * that numpy.load() reads back as a dict of named float64 arrays (the "binary CSV").
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class dataFormat {
+enum class DataFormat {
     CSV, ///< One human-inspectable text file, one section per plotter (file extension ".csv")
     NPZ  ///< One binary numpy .npz archive of named float64 arrays (file extension ".npz")
 };
@@ -87,10 +85,10 @@ enum class dataFormat {
  * concrete emitter turns a fully-populated GPlotDesigner into a backend-specific
  * script (a ROOT macro, a gnuplot script, ...).
  */
-class IPlotEmitter {
+class GPlotEmitterI {
 public:
     /** @brief The (defaulted) virtual destructor */
-    virtual ~IPlotEmitter() = default;
+    virtual ~GPlotEmitterI() = default;
 
     /**
      * @brief Emits the complete backend document for a populated designer
@@ -114,7 +112,7 @@ public:
  * GPlotSpec, its data columns and its draw style (GBasePlotter::plotSpec(), dataColumns(),
  * drawStyle()) -- and supports every plot kind.
  */
-class GRootEmitter : public IPlotEmitter {
+class GRootEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete ROOT macro for a populated designer
@@ -131,7 +129,7 @@ public:
 /**
  * The gnuplot backend. emitDocument() supports ONLY the graph plotters
  * (GGraph2D / GGraph2ED / GGraph3D / GGraph4D); any other plotter type triggers a
- * clear gem_exception directing the caller to the ROOT backend. The emitted
+ * clear GException directing the caller to the ROOT backend. The emitted
  * script is terminal-agnostic (a validity harness prepends its own `set terminal`
  * / `set output`), laid out as a `set multiplot` grid of per-pad plots.
  *
@@ -142,7 +140,7 @@ public:
  * arguments is drawn as points (gnuplot's pm3d needs gridded data, which a projection gives), and a
  * projected surface or map shows gnuplot's own pm3d sample.
  */
-class GnuplotEmitter : public IPlotEmitter {
+class GGnuplotEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete gnuplot script for a populated designer
@@ -160,7 +158,7 @@ public:
  * The matplotlib backend. emitDocument() supports the graph plotters
  * (GGraph2D / GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters
  * (GHistogram1D / GHistogram1I / GHistogram2D); any other plotter type (e.g. a function plotter)
- * triggers a clear gem_exception directing the caller to the ROOT backend. The
+ * triggers a clear GException directing the caller to the ROOT backend. The
  * emitted script is a self-contained Python program that selects the headless Agg
  * backend, builds a `fig` with one Axes per pad and plots into it, but deliberately
  * ends WITHOUT `fig.savefig(...)` so it stays terminal-agnostic -- a validity
@@ -170,7 +168,7 @@ public:
  * it (scriptStyle()): a 1-d histogram always as bars and a 2-d histogram always as a colour map,
  * whatever ROOT draw option it carries.
  */
-class MatplotlibEmitter : public IPlotEmitter {
+class GMatplotlibEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete matplotlib (Python) script for a populated designer
@@ -188,7 +186,7 @@ public:
  * The Octave / MATLAB backend. emitDocument() supports the graph plotters
  * (GGraph2D / GGraph2ED / GGraph3D / GGraph4D) and the histogram plotters
  * (GHistogram1D / GHistogram1I / GHistogram2D); any other plotter type (e.g. a function plotter)
- * triggers a clear gem_exception directing the caller to the ROOT backend. The
+ * triggers a clear GException directing the caller to the ROOT backend. The
  * emitted script is a self-contained `.m` program using only the Octave-and-MATLAB
  * COMMON CORE (base functions, no toolboxes / packages): a `figure()` with one
  * `subplot` per pad. It deliberately ends WITHOUT a `print` / `saveas`, so it stays
@@ -200,7 +198,7 @@ public:
  * legend's samples are line objects without data, which the gnuplot toolkit keys (a patch without
  * data it does not; other toolkits were not tried); the plotted objects carry no name.
  */
-class OctaveEmitter : public IPlotEmitter {
+class GOctaveEmitter : public GPlotEmitterI {
 public:
     /**
      * @brief Emits the complete Octave / MATLAB (.m) script for a populated designer
@@ -231,14 +229,14 @@ public:
  *     numpy.load(). emitDocument() returns the raw bytes as a std::string; the file
  *     MUST be written in binary (GPlotDesigner::writeToFile keys off fileExtension()).
  */
-class GDataEmitter : public IPlotEmitter {
+class GDataEmitter : public GPlotEmitterI {
 public:
     /** @brief The default constructor selects CSV mode */
     GDataEmitter() = default;
     /**
      * @brief Constructs the emitter in the requested export format
      */
-    explicit GDataEmitter(dataFormat format);
+    explicit GDataEmitter(DataFormat format);
 
     /**
      * @brief Emits the raw series data for a populated designer
@@ -253,19 +251,19 @@ public:
     /**
      * @brief The export format this emitter was constructed with
      */
-    [[nodiscard]] dataFormat getDataFormat() const;
+    [[nodiscard]] DataFormat dataFormat() const;
 
 private:
-    dataFormat format_ = dataFormat::CSV; ///< The selected on-disk export format
+    DataFormat format_ = DataFormat::CSV; ///< The selected on-disk export format
 };
 
 /******************************************************************************/
 /**
  * @brief The standard emitter of a backend: what GPlotDesigner::setPlotBackend() installs, and
- * what tells a writer the extension of the backend's files (IPlotEmitter::fileExtension()); the
+ * what tells a writer the extension of the backend's files (GPlotEmitterI::fileExtension()); the
  * DATA backend in its default format, CSV
  */
-[[nodiscard]] std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend);
+[[nodiscard]] std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend);
 
 /******************************************************************************/
 

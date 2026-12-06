@@ -58,7 +58,7 @@
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/gpu/GGPUBackendFactory.hpp"
-#include "courtier/gpu/GGPUDeviceBackendI.hpp"
+#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 
@@ -157,7 +157,7 @@ TEST_CASE(
     for(auto const &[key, value] : cases) {
         INFO(key << " = " << boost::json::serialize(value));
         auto const cfg = configWith("refused.json", key, value);
-        CHECK_THROWS_AS(GImageIndividualFactory(cfg).get(), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(GImageIndividualFactory(cfg).get(), Gem::Common::GException);
         std::filesystem::remove(cfg);
     }
 }
@@ -186,7 +186,7 @@ TEST_CASE(
 static std::pair<std::size_t, std::size_t> trianglesOf(GImageIndividualFactory &f) {
     auto const ind = f.get_as<GImageIndividual>();
     REQUIRE(ind);
-    return {ind->getNTriangles(), ind->getTriangleData().size()};
+    return {ind->nTriangles(), ind->getTriangleData().size()};
 }
 
 TEST_CASE(
@@ -214,7 +214,7 @@ TEST_CASE(
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
         f.setConfigFile(zero);
-        CHECK_THROWS_AS(f.get(), Gem::Common::gem_exception);
+        CHECK_THROWS_AS(f.get(), Gem::Common::GException);
         std::filesystem::remove(zero);
     }
     std::filesystem::remove(five);
@@ -648,13 +648,13 @@ TEST_CASE("The parts of the sum are joined in a fixed tree", "[examples][monalis
 namespace {
 
 /** @brief The kernel for a fitness measure, compiled once, run on a canvas. */
-class Kernel {
+class GKernel {
 public:
     /**
      * @param block_x The block size the configuration sets (for one thread per item only)
      * @param measure The fitness measure the kernel is compiled for
      */
-    explicit Kernel(
+    explicit GKernel(
         unsigned int block_x = MonaLisa::TILE_PARTS,
         MonaLisa::FitnessMeasure measure = MonaLisa::FitnessMeasure::PIXEL
     )
@@ -670,8 +670,8 @@ public:
     }
 
     /** @brief The kernel compiled for @p measure, with the configuration's block size of an item */
-    explicit Kernel(MonaLisa::FitnessMeasure measure)
-      : Kernel(MonaLisa::TILE_PARTS, measure) { /* nothing */
+    explicit GKernel(MonaLisa::FitnessMeasure measure)
+      : GKernel(MonaLisa::TILE_PARTS, measure) { /* nothing */
     }
 
     /**
@@ -718,7 +718,7 @@ public:
     }
 
 private:
-    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendI<float>> backend_;
+    std::unique_ptr<Gem::Courtier::GPU::GGPUDeviceBackendIT<float>> backend_;
     MonaLisa::FitnessMeasure measure_;
 };
 
@@ -824,7 +824,7 @@ sizesFor(MonaLisa::FitnessMeasure measure, std::vector<std::pair<int, int>> size
 }
 
 void checkRepeatable(MonaLisa::FitnessMeasure measure) {
-    Kernel kernel(measure);
+    GKernel kernel(measure);
     auto const [width, height] = sizesFor(measure, {{120, 90}}).front();
     auto const canvas = canvasOf(width, height);
     auto genomes = randomGenomes(300, 16);
@@ -854,7 +854,7 @@ void checkRepeatable(MonaLisa::FitnessMeasure measure) {
  * @param measure The fitness measure
  */
 void checkParity(double relative, MonaLisa::FitnessMeasure measure) {
-    Kernel kernel(measure);
+    GKernel kernel(measure);
     for(auto const &[width, height] : sizesFor(measure, {{120, 90}, {37, 23}})) {
         auto const canvas = canvasOf(width, height);
         std::vector<std::vector<std::vector<float>>> batches{
@@ -944,7 +944,7 @@ void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
     auto const canvas = canvasOf(width, height);
     auto const genomes = randomGenomes(300, 3);
     const std::size_t needed = sharedFor(genomes.front().size(), measure);
-    Kernel kernel(measure);
+    GKernel kernel(measure);
     for(std::size_t const shared : {needed - 1, std::size_t{0}}) {
         INFO(shared << " bytes of shared memory");
         for(float const score : kernel.evaluate(genomes, canvas, shared)) {
@@ -972,7 +972,7 @@ void checkWrongLaunchGivesNaN(MonaLisa::FitnessMeasure measure) {
         }
     }
     INFO("a configured block size of 128");
-    auto const scores = Kernel(128, measure).evaluate(genomes, canvas, needed);
+    auto const scores = GKernel(128, measure).evaluate(genomes, canvas, needed);
     CHECK(scores == kernel.evaluate(genomes, canvas, needed));
     for(float const score : scores) {
         CHECK(not std::isnan(score));
@@ -997,7 +997,7 @@ void checkOtherLayoutGivesNaN() {
     auto const canvas = canvasOf(185, 177); // ms_ssim needs 176 x 176
     auto const genomes = randomGenomes(30, 2);
     for(auto const measure : BUILT_MEASURES) {
-        Kernel kernel(measure);
+        GKernel kernel(measure);
         const std::size_t shared = sharedFor(genomes.front().size(), measure);
         for(auto const layout : BUILT_MEASURES) {
             INFO(Gem::Common::enumName(measure) << " kernel, " << Gem::Common::enumName(layout));
@@ -1115,14 +1115,14 @@ TEST_CASE(
         gpb.loadFromDocument(doc);
         return measure;
     };
-    CHECK(read("multi_resolution") == FitnessMeasure::MULTI_RESOLUTION);
-    CHECK(read("pixel") == FitnessMeasure::PIXEL);
+    CHECK(read("MULTI_RESOLUTION") == FitnessMeasure::MULTI_RESOLUTION);
+    CHECK(read("PIXEL") == FitnessMeasure::PIXEL);
     CHECK_THROWS_WITH(
-        read("multi_resolutoin"),
-        ContainsSubstring("did you mean \"multi_resolution\"?")
+        read("MULTI_RESOLUTOIN"),
+        ContainsSubstring("did you mean \"MULTI_RESOLUTION\"?")
     );
-    CHECK(read("ssim") == FitnessMeasure::SSIM);
-    CHECK(read("ms_ssim") == FitnessMeasure::MS_SSIM);
+    CHECK(read("SSIM") == FitnessMeasure::SSIM);
+    CHECK(read("MS_SSIM") == FitnessMeasure::MS_SSIM);
     // ms_ssim needs a window at its coarsest scale, the image halved four times: 176 x 176 pixels
     CHECK_THROWS_WITH(
         MonaLisa::targetOf(
@@ -1131,7 +1131,7 @@ TEST_CASE(
             std::vector<float>(176UZ * 175 * 3, 0.5f),
             FitnessMeasure::MS_SSIM
         ),
-        ContainsSubstring("'ms_ssim' needs a target of at least 176 x 176 pixels") &&
+        ContainsSubstring("'MS_SSIM' needs a target of at least 176 x 176 pixels") &&
             ContainsSubstring("has 176 x 175")
     );
     CHECK_NOTHROW(
@@ -1258,12 +1258,12 @@ TEST_CASE("The GPU scores multi_resolution by its definition", "[examples][monal
     constexpr auto MR = MonaLisa::FitnessMeasure::MULTI_RESOLUTION;
     {
         auto const [canvas, genome] = oneWrongPixel(4, 4, 1, 2, 0.5, 0.7);
-        auto const scores = Kernel(MR).evaluate({genome}, canvas, sharedFor(3, MR));
+        auto const scores = GKernel(MR).evaluate({genome}, canvas, sharedFor(3, MR));
         CHECK(std::abs(scores.front() - handComputed()) < 1e-6);
     }
     // A uniform image against the background of its colour
     Canvas const grey{.width = 37, .height = 23, .rgb = std::vector<float>(37UZ * 23 * 3, 0.25f)};
-    CHECK(Kernel(MR).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, MR)).front() == 0.f);
+    CHECK(GKernel(MR).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, MR)).front() == 0.f);
 }
 
 /******************************************************************************/
@@ -1348,7 +1348,7 @@ TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") 
     constexpr auto SSIM = MonaLisa::FitnessMeasure::SSIM;
     {
         auto const [canvas, genome] = oneWrongPixel(11, 11, 5, 5, 0.5, 0.7);
-        auto const scores = Kernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM));
+        auto const scores = GKernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM));
         CHECK(std::abs(scores.front() - ssimHandComputed()) < 1e-6);
     }
     // A uniform image against the background of its colour, down to a single window
@@ -1360,7 +1360,7 @@ TEST_CASE("The GPU scores ssim by its definition", "[examples][monalisa][gpu]") 
             .rgb = std::vector<float>(static_cast<std::size_t>(width * height * 3), 0.25f)
         };
         CHECK(
-            Kernel(SSIM).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, SSIM)).front() == 0.f
+            GKernel(SSIM).evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, SSIM)).front() == 0.f
         );
     }
 }
@@ -1490,7 +1490,7 @@ double ssimByDefinition(
  * from its neighbours, so a tile, window or block that is lost, counted twice or read at the wrong
  * index changes the score by far more than @p relative.
  */
-void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, Kernel *kernel) {
+void checkAgainstDefinition(MonaLisa::FitnessMeasure measure, double relative, GKernel *kernel) {
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{37, 23}, {120, 90}}) {
         auto const canvas = canvasOf(width, height);
         std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
@@ -1552,7 +1552,7 @@ TEST_CASE(
     for(auto const measure :
         {MonaLisa::FitnessMeasure::MULTI_RESOLUTION, MonaLisa::FitnessMeasure::SSIM}) {
         INFO(Gem::Common::enumName(measure));
-        Kernel kernel(measure);
+        GKernel kernel(measure);
         checkAgainstDefinition(measure, DEFINITION_FLOAT, &kernel);
     }
 }
@@ -1646,7 +1646,7 @@ TEST_CASE("The GPU scores ssim exactly near the optimum", "[examples][monalisa][
         std::vector<double> const target(canvas.rgb.begin(), canvas.rgb.end());
         std::vector<double> const flat(target.size(), static_cast<double>(genome.front()));
         const double expected = ssimByDefinition(canvas.width, canvas.height, flat, target);
-        const double gpu = Kernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM)).front();
+        const double gpu = GKernel(SSIM).evaluate({genome}, canvas, sharedFor(3, SSIM)).front();
         CHECK(relativeTo(gpu, expected) <= NEAR_OPTIMUM);
         CHECK(gpu == static_cast<float>(cpuScore(genome, canvas, SSIM)));
     }
@@ -1786,7 +1786,7 @@ double msSsimByDefinition(int width, int height, std::vector<double> x, std::vec
  * another one. Every scale counts: a scale lost or computed from the wrong pixels changes the score
  * by far more than @p relative.
  */
-void checkMsSsimAgainstDefinition(double relative, Kernel *kernel) {
+void checkMsSsimAgainstDefinition(double relative, GKernel *kernel) {
     constexpr auto MS_SSIM = MonaLisa::FitnessMeasure::MS_SSIM;
     for(auto const &[width, height] : std::vector<std::pair<int, int>>{{185, 177}, {200, 190}}) {
         for(int pair = 0; pair < 2; ++pair) {
@@ -1850,7 +1850,7 @@ TEST_CASE("ms_ssim gives what its definition says", "[examples][monalisa]") {
 
 TEST_CASE("The GPU scores ms_ssim by its definition", "[examples][monalisa][gpu]") {
     constexpr auto MS_SSIM = MonaLisa::FitnessMeasure::MS_SSIM;
-    Kernel kernel(MS_SSIM);
+    GKernel kernel(MS_SSIM);
     checkMsSsimAgainstDefinition(DEFINITION_FLOAT, &kernel);
     // A uniform image against the background of its colour
     Canvas const grey{

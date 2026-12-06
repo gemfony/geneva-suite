@@ -62,12 +62,12 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 
 namespace Fs = std::filesystem;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 namespace Genome = Gem::Geneva::Genome;
-using Gem::Common::serializationMode;
+using Gem::Common::SerializationMode;
 using Gem::Geneva::Genome::GGenome;
 using Gem::Geneva::Genome::GGenomeBuilder;
 using Gem::Geneva::Genome::GGenomeT;
@@ -130,7 +130,7 @@ namespace {
 
 using Gem::Tests::SelfRegistration::GSelfRegisteredProblem;
 using Gem::Tests::SelfRegistration::GUnregisteredProblem;
-using registry = Gem::Weft::GPolymorphicRegistry<GGenome>;
+using registry = Gem::Weft::GPolymorphicRegistryT<GGenome>;
 
 /** @brief The parameters of every individual of an algorithm, sorted @param alg The algorithm @return They */
 std::vector<std::vector<double>> sortedParameters(OA::GEvolutionaryAlgorithm const &alg) {
@@ -212,10 +212,10 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
     };
     Courtier::GCommandContainerT<GGenome> received{Courtier::GFrameKind::NONE};
     REQUIRE_NOTHROW(
-        Courtier::container_from_string(
-            Courtier::container_to_string(work, serializationMode::GEM_BINARY),
+        Courtier::containerFromString(
+            Courtier::containerToString(work, SerializationMode::BINARY),
             received,
-            serializationMode::GEM_BINARY
+            SerializationMode::BINARY
         )
     );
     auto const item = received.releaseItem();
@@ -223,7 +223,7 @@ TEST_CASE("A self-registered class crosses the wire", "[selfreg][wire]") {
     REQUIRE(dynamic_cast<GSelfRegisteredProblem const *>(item.get()) != nullptr);
     CHECK_NOTHROW(item->compare(
         original,
-        Gem::Common::expectation::EQUALITY,
+        Gem::Common::Expectation::EQUALITY,
         Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
     ));
 }
@@ -254,12 +254,12 @@ TEST_CASE(
 
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = serializationMode::GEM_BINARY,
-        .nThreads = 2,
+        .serialization_mode = SerializationMode::BINARY,
+        .n_threads = 2,
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
     std::vector<std::thread> client_threads;
     std::atomic<bool> any_threw{false};
@@ -322,8 +322,8 @@ TEST_CASE(
         resumed.setAdaptionConfig(config_of());
         resumed.settings().checkpoint_interval = 0;
         resumed.settings().report_interval = 0;
-        resumed.settings().max_iterations = resumed.getIteration() + 2;
-        resumed.optimize(resumed.getIteration() + 1);
+        resumed.settings().max_iterations = resumed.iteration() + 2;
+        resumed.optimize(resumed.iteration() + 1);
         resumed_ok = true;
     }
 
@@ -339,7 +339,7 @@ TEST_CASE(
 
     REQUIRE_FALSE(final_cp.empty());
     REQUIRE(resumed_ok);
-    CHECK(resumed.getIteration() > first.getIteration());
+    CHECK(resumed.iteration() > first.iteration());
     CHECK(resumed.getBestGlobalIndividual<GSelfRegisteredProblem>() != nullptr);
     CHECK_FALSE(any_threw.load());
 }

@@ -54,7 +54,7 @@ struct GGPUConsumerConfig {
     std::string kernel_path;               ///< path to the kernel source / prebuilt module
     std::string kernel_entry = "evaluate"; ///< kernel entry-point name
     int device_id = 0;                     ///< which device
-    unsigned int block_x = Gem::Courtier::GGPUCONSUMERBLOCKX; ///< launch block size (x)
+    unsigned int block_x = Gem::Courtier::GPU_CONSUMER_BLOCK_X; ///< launch block size (x)
 
     /**
      * @brief The keys of the configuration file, read with Gem::Common::readSettings() (which
@@ -67,7 +67,7 @@ struct GGPUConsumerConfig {
             setting(
                 "backend",
                 &GGPUConsumerConfig::backend,
-                "GPU backend: cuda (device-only; use a CPU consumer such as --consumer stc for CPU "
+                "GPU backend: CUDA (device-only; use a CPU consumer such as --consumer stc for CPU "
                 "runs)"
             ),
             setting(

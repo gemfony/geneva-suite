@@ -49,7 +49,7 @@
 // Boost header files go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GErrorStreamer.hpp"
@@ -168,12 +168,12 @@ struct ValueStorage {
  * via the clone()/load() protocol required by the Gemfony common interface.
  *
  * @tparam T         The element type. Must expose the Gemfony common interface
- *                   (the concept gemfony_common_interface<T>).
+ *                   (the concept CommonInterface<T>).
  * @tparam container_type The underlying sequence container. Defaults to
  *                   std::vector<std::shared_ptr<T>>.
  */
 template <typename T, typename container_type = std::vector<std::shared_ptr<T>>>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 struct SharedPtrStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
@@ -209,7 +209,7 @@ struct SharedPtrStorage {
  * @tparam container_type The underlying sequence container; defaults to std::vector<std::unique_ptr<T>>.
  */
 template <typename T, typename container_type = std::vector<std::unique_ptr<T>>>
-    requires Gem::Common::gemfony_common_interface<T>
+    requires Gem::Common::CommonInterface<T>
 struct UniquePtrStorage {
     /** @brief The logical element type exposed by the container interface. */
     using ValueType = T;
@@ -261,7 +261,7 @@ struct UniquePtrStorage {
 template <typename T, typename storage_policy_type = ValueStorage<T>>
 class GContainerT {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief (De)serialises the underlying data container through a GArchive codec.
@@ -273,7 +273,7 @@ class GContainerT {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::archive_named(ar, "data_cnt_", data_cnt_);
+        Gem::Common::archiveNamed(ar, "data_cnt_", data_cnt_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -716,7 +716,7 @@ public:
      * Use resize_clone, resize_noclone, or resize_empty to grow SharedPtrStorage containers.
      *
      * @param amount The desired number of elements.
-     * @throws gem_exception when growing (would insert null shared_ptrs).
+     * @throws GException when growing (would insert null shared_ptrs).
      */
     void resize(size_type amount)
         requires (!std::same_as<StoredType, ValueType>)
@@ -1054,7 +1054,7 @@ public:
      * @tparam item_type A type derived from or equal to ValueType.
      * @param item A shared_ptr to the reference value.
      * @return The number of matching elements.
-     * @throws gem_exception when @p item is null.
+     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
@@ -1073,7 +1073,7 @@ public:
      * @tparam item_type A type derived from or equal to ValueType.
      * @param item A shared_ptr to the reference value.
      * @return A const_iterator to the found element, or end() if not found.
-     * @throws gem_exception when @p item is null.
+     * @throws GException when @p item is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     template <typename item_type>
@@ -1110,7 +1110,7 @@ public:
      * Changes to the original object after this call do not affect the stored copy.
      *
      * @param item_ptr A shared_ptr to the object to clone and append.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void push_back_clone(const StoredType &item_ptr)
@@ -1127,7 +1127,7 @@ public:
      * through the stored pointer.
      *
      * @param item_ptr A shared_ptr to the object to append.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void push_back_noclone(StoredType item_ptr)
@@ -1147,7 +1147,7 @@ public:
      * @param pos     An iterator pointing to the insertion position.
      * @param item_ptr The object to clone and insert.
      * @return An iterator to the inserted element.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     iterator insert_clone(const_iterator pos, const StoredType &item_ptr)
@@ -1163,7 +1163,7 @@ public:
      * @param pos     An iterator pointing to the insertion position.
      * @param count   The number of clones to insert.
      * @param item_ptr The object to clone and insert.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void insert_clone(const_iterator pos, size_type count, const StoredType &item_ptr)
@@ -1192,7 +1192,7 @@ public:
      * @param pos     An iterator pointing to the insertion position.
      * @param item_ptr The object to insert (not cloned).
      * @return An iterator to the inserted element.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     iterator insert_noclone(const_iterator pos, StoredType item_ptr)
@@ -1211,7 +1211,7 @@ public:
      * @param pos     An iterator pointing to the insertion position.
      * @param count   The number of elements to insert.
      * @param item_ptr The object to insert.
-     * @throws gem_exception when @p item_ptr is null.
+     * @throws GException when @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void insert_noclone(const_iterator pos, size_type count, StoredType item_ptr)
@@ -1248,7 +1248,7 @@ public:
      *
      * @param amount  The desired number of elements.
      * @param item_ptr The prototype object used to fill new slots.
-     * @throws gem_exception when growing and @p item_ptr is null.
+     * @throws GException when growing and @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void resize_clone(size_type amount, const StoredType &item_ptr)
@@ -1280,7 +1280,7 @@ public:
      *
      * @param amount  The desired number of elements.
      * @param item_ptr The prototype object used to fill new slots.
-     * @throws gem_exception when growing and @p item_ptr is null.
+     * @throws GException when growing and @p item_ptr is null.
      * @note Only available for pointer storage (SharedPtrStorage / UniquePtrStorage).
      */
     void resize_noclone(size_type amount, StoredType item_ptr)
@@ -1488,7 +1488,7 @@ public:
      * @param cp  The partner container.
      * @param pos The starting position of the cross-over.
      * @note Only available when ContainerType satisfies HasRandomAccess.
-     * @throws gem_exception when @p pos >= min(size(), cp.size()).
+     * @throws GException when @p pos >= min(size(), cp.size()).
      */
     void crossOver(GContainerT &cp, const std::size_t &pos)
         requires HasRandomAccess<ContainerType>
@@ -1523,18 +1523,18 @@ public:
     /**
      * @brief Compares this container against @p cp according to expectation @p e.
      *
-     * Uses the GToken / compare_t infrastructure so that results
+     * Uses the GToken / compareIdentity infrastructure so that results
      * participate in the standard reporting chain.
      *
      * @param cp    The container to compare against.
      * @param e     The expected outcome (EQUALITY, FP_SIMILARITY, INEQUALITY).
      * @param limit The tolerance used for floating-point similarity checks.
-     * @throws g_expectation_violation when the comparison result violates @p e.
+     * @throws GExpectationViolation when the comparison result violates @p e.
      */
     virtual void
-    compare_base(const GContainerT &cp, Gem::Common::expectation e, double limit) const {
+    compare_base(const GContainerT &cp, Gem::Common::Expectation e, double limit) const {
         Gem::Common::GToken token("GContainerT", e, limit);
-        Gem::Common::compare_t(
+        Gem::Common::compareIdentity(
             Gem::Common::getIdentity(
                 this->data_cnt_,
                 cp.data_cnt_,

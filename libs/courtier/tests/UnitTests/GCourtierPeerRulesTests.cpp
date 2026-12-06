@@ -89,17 +89,17 @@ using Gem::Courtier::Tests::GInProcessFaults;
 using Gem::Courtier::Tests::GInProcessListener;
 using Gem::Courtier::Tests::GInProcessPeer;
 using Gem::Courtier::Tests::GInProcessRoute;
+using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMPIFakeWorld;
-using Gem::Courtier::Tests::IoThreads;
+using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::makeRole;
-using Gem::Courtier::Tests::Role;
 #ifdef GCOURTIER_MQTT_BROKER_DIR
 using Gem::Courtier::Consumers::GMqttConnector;
 using Gem::Courtier::Consumers::GMqttOptions;
 using Gem::Courtier::Consumers::GMqttPeer;
-using Gem::Courtier::Tests::JoinableIo;
+using Gem::Courtier::Tests::GJoinableIo;
+using Gem::Courtier::Tests::GMqttServer;
 using Gem::Courtier::Tests::mqttConnect;
-using Gem::Courtier::Tests::MqttServer;
 using Gem::Courtier::Tests::mqttTestOptions;
 #endif
 using namespace std::chrono_literals;
@@ -127,7 +127,7 @@ auto pairOn(
  */
 
 /** @brief The in-process pair of GInProcessPeer.hpp */
-class InProcessTransport {
+class GInProcessTransport {
 public:
     using peer_type = GInProcessPeer;
 
@@ -154,7 +154,7 @@ public:
     }
 
 private:
-    IoThreads io_;                                          ///< The threads
+    GIoThreads io_;                                         ///< The threads
     std::shared_ptr<std::atomic<std::size_t>> handed_over_; ///< See arrived()
 };
 
@@ -163,16 +163,16 @@ private:
  * communicator of two ranks, each with its poll. The threads are joined before the polls are ended
  * (GMPIPollCore::shutdown()), and the context goes after them.
  */
-class MpiTransport {
+class GMpiTransport {
 public:
     using peer_type = GMPIPeer;
 
-    MpiTransport() {
+    GMpiTransport() {
         for(std::size_t i = 0; i < 4; ++i) {
             threads_.create_thread([this] { ctx_.run(); });
         }
     }
-    ~MpiTransport() {
+    ~GMpiTransport() {
         guard_.reset();
         ctx_.stop();
         threads_.join_all();
@@ -181,10 +181,10 @@ public:
         }
         ctx_.shutdown();
     }
-    MpiTransport(const MpiTransport &) = delete;
-    MpiTransport(MpiTransport &&) = delete;
-    MpiTransport &operator=(const MpiTransport &) = delete;
-    MpiTransport &operator=(MpiTransport &&) = delete;
+    GMpiTransport(const GMpiTransport &) = delete;
+    GMpiTransport(GMpiTransport &&) = delete;
+    GMpiTransport &operator=(const GMpiTransport &) = delete;
+    GMpiTransport &operator=(GMpiTransport &&) = delete;
 
     /** @brief @return The executor of the threads */
     boost::asio::any_io_executor executor() {
@@ -246,14 +246,14 @@ private:
  * them: the first end is a client's, from its connector, the second the server's end of the same
  * connection, from the listener. Every pair is a connection of its own (a new id, two MQTT
  * clients). The client's ends run on a strand of a context of their own; the server's handlers on
- * the listener's shell threads (MqttServer). The client's context is stopped first, the connector
+ * the listener's shell threads (GMqttServer). The client's context is stopped first, the connector
  * goes before it, the server last.
  */
-class MqttTransport {
+class GMqttTransport {
 public:
     using peer_type = GMqttPeer;
 
-    MqttTransport()
+    GMqttTransport()
       : options_(mqttTestOptions())
       , server_(options_)
       , connector_(options_) { /* nothing */
@@ -262,7 +262,7 @@ public:
      * @brief Closes the ends the cases left open, waits for them, then lets the client's context
      * run out of work
      */
-    ~MqttTransport() {
+    ~GMqttTransport() {
         for(const auto &weak : ends_) {
             if(const auto end = weak.lock()) {
                 end->close(GPeerClose::NORMAL);
@@ -276,10 +276,10 @@ public:
         });
         client_io_.join();
     }
-    MqttTransport(const MqttTransport &) = delete;
-    MqttTransport(MqttTransport &&) = delete;
-    MqttTransport &operator=(const MqttTransport &) = delete;
-    MqttTransport &operator=(MqttTransport &&) = delete;
+    GMqttTransport(const GMqttTransport &) = delete;
+    GMqttTransport(GMqttTransport &&) = delete;
+    GMqttTransport &operator=(const GMqttTransport &) = delete;
+    GMqttTransport &operator=(GMqttTransport &&) = delete;
 
     /** @brief @return The executor of the client's ends */
     boost::asio::any_io_executor executor() {
@@ -310,16 +310,16 @@ public:
 
 private:
     GMqttOptions options_;              ///< The broker, and a topic prefix of this transport's
-    MqttServer server_;                 ///< The listener, and the threads of its ends' handlers
-    JoinableIo client_io_{2};           ///< Where the client's ends run
+    GMqttServer server_;                ///< The listener, and the threads of its ends' handlers
+    GJoinableIo client_io_{2};          ///< Where the client's ends run
     GMqttConnector connector_;          ///< Makes the client's ends
     std::size_t n_pairs_ = 0;           ///< Connections made
     std::shared_ptr<GMqttPeer> second_; ///< The server's end of the last pair
     std::vector<std::weak_ptr<GMqttPeer>> ends_; ///< Every end made, closed at the end
 };
-#define GEM_PEER_RULE_TRANSPORTS InProcessTransport, MpiTransport, MqttTransport
+#define GEM_PEER_RULE_TRANSPORTS GInProcessTransport, GMpiTransport, GMqttTransport
 #else
-#define GEM_PEER_RULE_TRANSPORTS InProcessTransport, MpiTransport
+#define GEM_PEER_RULE_TRANSPORTS GInProcessTransport, GMpiTransport
 #endif
 
 /**
@@ -365,7 +365,7 @@ TEMPLATE_TEST_CASE(
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
-        role_a->when_open = [](Role &role) {
+        role_a->when_open = [](GRole &role) {
             role.send("m1");
             role.send("m2");
             role.send("m3");
@@ -391,7 +391,7 @@ TEMPLATE_TEST_CASE(
         const auto role_a = makeRole();
         const auto role_b = makeRole();
         std::atomic<bool> sent{false};
-        role_b->when_open = [&sent](Role &role) {
+        role_b->when_open = [&sent](GRole &role) {
             role.send("early");
             sent.store(true);
         };
@@ -427,8 +427,8 @@ TEMPLATE_TEST_CASE(
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
-        role_a->when_open = [](Role &role) { role.send("ping"); };
-        role_b->when_message = [](Role &role, const std::string &message) {
+        role_a->when_open = [](GRole &role) { role.send("ping"); };
+        role_b->when_message = [](GRole &role, const std::string &message) {
             role.send("echo " + message);
             role.close(GPeerClose::NORMAL);
         };
@@ -512,7 +512,7 @@ TEMPLATE_TEST_CASE(
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
-        role_a->when_open = [](Role &role) {
+        role_a->when_open = [](GRole &role) {
             for(int i = 0; i < N_MESSAGES; ++i) {
                 role.send(std::to_string(i));
             }
@@ -538,12 +538,12 @@ TEMPLATE_TEST_CASE(
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
-        role_a->when_open = [](Role &role) {
+        role_a->when_open = [](GRole &role) {
             for(std::size_t i = 0; i < N_MESSAGES; ++i) {
                 role.send(std::to_string(i));
             }
         };
-        role_b->when_message = [](Role &role, const std::string &) {
+        role_b->when_message = [](GRole &role, const std::string &) {
             if(role.nMessages() == CLOSE_AT) {
                 role.close(GPeerClose::NORMAL);
             }
@@ -617,7 +617,7 @@ TEMPLATE_TEST_CASE(
 /******************************************************************************/
 /** Rule 1, for the in-process pair: a peer that cannot be opened reports FAILED without onOpen. */
 TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[courtier][peer]") {
-    IoThreads io;
+    GIoThreads io;
     auto [a, b] = pairOn(io.executor(), GInProcessFaults{.fail_start = true});
     auto role_a = makeRole();
     role_a->start(a);
@@ -635,9 +635,9 @@ TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[c
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size)
 TEST_CASE("Peer rules (in-process): rule 4 -- ownership", "[courtier][peer]") {
     SECTION("roles and peers go when the connection has ended") {
-        IoThreads io;
-        std::weak_ptr<Role> weak_role_a;
-        std::weak_ptr<Role> weak_role_b;
+        GIoThreads io;
+        std::weak_ptr<GRole> weak_role_a;
+        std::weak_ptr<GRole> weak_role_b;
         std::weak_ptr<GPeerI> weak_a;
         std::weak_ptr<GPeerI> weak_b;
         {
@@ -679,23 +679,23 @@ TEST_CASE("Peer rules (in-process): rule 4 -- ownership", "[courtier][peer]") {
             returned.store(true);
         });
         /** Stops the context before the runner is joined, whatever the checks found */
-        class Stopper {
+        class GStopper {
         public:
-            explicit Stopper(boost::asio::io_context &ctx)
+            explicit GStopper(boost::asio::io_context &ctx)
               : ctx_(ctx) { /* nothing */
             }
-            Stopper(const Stopper &) = delete;
-            Stopper(Stopper &&) = delete;
-            Stopper &operator=(const Stopper &) = delete;
-            Stopper &operator=(Stopper &&) = delete;
-            ~Stopper() {
+            GStopper(const GStopper &) = delete;
+            GStopper(GStopper &&) = delete;
+            GStopper &operator=(const GStopper &) = delete;
+            GStopper &operator=(GStopper &&) = delete;
+            ~GStopper() {
                 ctx_.stop();
             }
 
         private:
             boost::asio::io_context &ctx_;
         };
-        const Stopper stopper{ctx};
+        const GStopper stopper{ctx};
 
         CHECK(eventually([&] { return role_b->events().size() == 1; }));
         // The context still runs handlers after both ends have opened: it has not run out of work
@@ -716,13 +716,13 @@ TEST_CASE("Peer rules (in-process): rule 4 -- ownership", "[courtier][peer]") {
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
 TEST_CASE("Peer rules (in-process): the close protocol and the switches", "[courtier][peer]") {
-    IoThreads io;
+    GIoThreads io;
 
     SECTION("an end that loses what comes after three messages") {
         auto [a, b] = pairOn(io.executor(), {}, GInProcessFaults{.deliver_at_most = 3});
         auto role_a = makeRole();
         auto role_b = makeRole();
-        role_a->when_open = [](Role &role) {
+        role_a->when_open = [](GRole &role) {
             for(int i = 0; i < 10; ++i) {
                 role.send(std::to_string(i));
             }
@@ -748,7 +748,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
     CHECK(listener->stopGrace() == 1500ms);
     // The connector goes after the threads its ends run on, the ends kept here before them
     GInProcessConnector connector(std::make_shared<GInProcessRoute>(listener));
-    IoThreads io;
+    GIoThreads io;
 
     std::mutex mutex;
     std::vector<std::pair<std::shared_ptr<GPeerI>, GWirePeerId>> server_ends;
@@ -782,7 +782,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
     // The two ends are connected.
     auto server_role = makeRole();
     auto client_role = makeRole();
-    client_role->when_open = [](Role &role) { role.send("hello"); };
+    client_role->when_open = [](GRole &role) { role.send("hello"); };
     {
         const std::scoped_lock lock(mutex);
         CHECK(server_ends.front().second == 1);
@@ -836,7 +836,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
  * does not post into the context that has gone.
  */
 TEST_CASE("Peer rules (in-process): an end does not outlive its io context", "[courtier][peer]") {
-    IoThreads server;
+    GIoThreads server;
     auto client_ctx = std::make_unique<boost::asio::io_context>();
     auto [server_end, client_end] =
         GInProcessPeer::makePair(server.executor(), {}, client_ctx->get_executor(), {});
@@ -886,9 +886,9 @@ TEST_CASE(
     std::size_t n_closed = 0;
     end->start(
         GPeerHandlers{
-            .onOpen = [&n_opened] { ++n_opened; },
-            .onMessage = {},
-            .onClosed = [&n_closed](GPeerEnd, GPeerClose, std::string_view) { ++n_closed; },
+            .on_open = [&n_opened] { ++n_opened; },
+            .on_message = {},
+            .on_closed = [&n_closed](GPeerEnd, GPeerClose, std::string_view) { ++n_closed; },
         }
     );
     other->start(GPeerHandlers{});
@@ -911,7 +911,7 @@ TEST_CASE("Peer rules (in-process): an on_peer that throws is counted out", "[co
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{
         .stop_bound = 5s,
     });
-    IoThreads io(1); // the server ends' handlers
+    GIoThreads io(1); // the server ends' handlers
 
     std::atomic<int> calls{0};
     listener->start(io.executor(), [&calls, standard](const std::shared_ptr<GPeerI> &, GWirePeerId) {
@@ -945,7 +945,7 @@ TEST_CASE("Peer rules (in-process): an on_peer that throws is counted out", "[co
  * over just before the cut and has not been delivered yet is not delivered.
  */
 TEST_CASE("Peer rules (in-process): a severed connection fails at both ends", "[courtier][peer]") {
-    IoThreads io;
+    GIoThreads io;
     auto [a, b] = pairOn(io.executor());
     auto role_a = makeRole();
     auto role_b = makeRole();
@@ -988,7 +988,7 @@ TEST_CASE("Peer rules (in-process): a route can be switched and cleared", "[cour
     const auto route = std::make_shared<GInProcessRoute>(first);
     // The connector goes after the threads its ends run on, the ends kept here before them
     GInProcessConnector connector(route);
-    IoThreads io;
+    GIoThreads io;
     std::mutex mutex;
     std::vector<std::shared_ptr<GPeerI>> server_ends;
     const auto keep = [&](std::shared_ptr<GPeerI> peer, GWirePeerId) {

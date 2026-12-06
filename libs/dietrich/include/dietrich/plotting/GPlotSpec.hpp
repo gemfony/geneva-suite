@@ -46,7 +46,7 @@
 #include <boost/json/object.hpp>
 
 #include "common/GJsonIO.hpp"               // prettyPrintJson()
-#include "dietrich/plotting/GPlotEnums.hpp" // graphPlotMode, surfaceProjection, legendPosition, gLineStyle
+#include "dietrich/plotting/GPlotEnums.hpp" // GraphPlotMode, SurfaceProjection, LegendPosition, LineStyle
 
 namespace Gem::Dietrich {
 
@@ -57,35 +57,33 @@ namespace Gem::Dietrich {
  * for an external renderer without deriving it from the plotter's class (GGraph2D
  * vs. GHistogram2D ...).
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
-enum class plotKind {
-    graph_2d,     ///< a 2-d (x, y) graph (GGraph2D)
-    graph_2d_err, ///< a 2-d graph with x/y error bars (GGraph2ED)
-    graph_3d,     ///< a 3-d (x, y, z) graph (GGraph3D)
-    graph_4d,     ///< a 4-d (x, y, z, w) graph (GGraph4D)
-    hist_1d,      ///< a 1-d histogram of double samples (GHistogram1D)
-    hist_1i,      ///< a 1-d histogram of integer samples (GHistogram1I)
-    hist_2d,      ///< a 2-d histogram (GHistogram2D)
-    function_1d,  ///< a sampled 1-d function plot (GFunctionPlotter1D)
-    function_2d   ///< a sampled 2-d function plot (GFunctionPlotter2D)
+enum class PlotKind {
+    GRAPH_2D,     ///< a 2-d (x, y) graph (GGraph2D)
+    GRAPH_2D_ERR, ///< a 2-d graph with x/y error bars (GGraph2ED)
+    GRAPH_3D,     ///< a 3-d (x, y, z) graph (GGraph3D)
+    GRAPH_4D,     ///< a 4-d (x, y, z, w) graph (GGraph4D)
+    HIST_1D,      ///< a 1-d histogram of double samples (GHistogram1D)
+    HIST_1I,      ///< a 1-d histogram of integer samples (GHistogram1I)
+    HIST_2D,      ///< a 2-d histogram (GHistogram2D)
+    FUNCTION_1D,  ///< a sampled 1-d function plot (GFunctionPlotter1D)
+    FUNCTION_2D   ///< a sampled 2-d function plot (GFunctionPlotter2D)
 };
-// NOLINTEND(readability-identifier-naming)
 
 /**
  * @brief The stable names of the plot kinds, used in the manifest JSON and the CSV section
  * header
  */
-constexpr auto gem_enum_names(plotKind) {
-    return std::to_array<std::pair<plotKind, std::string_view>>(
-        {{plotKind::graph_2d, "graph_2d"},
-         {plotKind::graph_2d_err, "graph_2d_err"},
-         {plotKind::graph_3d, "graph_3d"},
-         {plotKind::graph_4d, "graph_4d"},
-         {plotKind::hist_1d, "hist_1d"},
-         {plotKind::hist_1i, "hist_1i"},
-         {plotKind::hist_2d, "hist_2d"},
-         {plotKind::function_1d, "function_1d"},
-         {plotKind::function_2d, "function_2d"}}
+constexpr auto gem_enum_names(PlotKind) {
+    return std::to_array<std::pair<PlotKind, std::string_view>>(
+        {{PlotKind::GRAPH_2D, "GRAPH_2D"},
+         {PlotKind::GRAPH_2D_ERR, "GRAPH_2D_ERR"},
+         {PlotKind::GRAPH_3D, "GRAPH_3D"},
+         {PlotKind::GRAPH_4D, "GRAPH_4D"},
+         {PlotKind::HIST_1D, "HIST_1D"},
+         {PlotKind::HIST_1I, "HIST_1I"},
+         {PlotKind::HIST_2D, "HIST_2D"},
+         {PlotKind::FUNCTION_1D, "FUNCTION_1D"},
+         {PlotKind::FUNCTION_2D, "FUNCTION_2D"}}
     );
 }
 
@@ -98,23 +96,23 @@ constexpr auto gem_enum_names(plotKind) {
  * @param k The plot kind whose default role is requested
  * @return The default role string (e.g. "xy", "distribution", "function")
  */
-[[nodiscard]] inline std::string_view defaultRole(plotKind k) {
+[[nodiscard]] inline std::string_view defaultRole(PlotKind k) {
     switch(k) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         return "xy";
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         return "xy_err";
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         return "xyz";
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         return "xyzw";
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
         return "distribution";
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         return "distribution_2d";
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         return "function";
     }
     return "unknown";
@@ -131,7 +129,7 @@ constexpr auto gem_enum_names(plotKind) {
  * stored member to the plotters; see GBasePlotter::plotSpec().
  */
 struct GPlotSpec {
-    plotKind kind = plotKind::graph_2d; ///< what kind of plot this is
+    PlotKind kind = PlotKind::GRAPH_2D; ///< what kind of plot this is
 
     std::string role; ///< semantic intent; defaults from kind (see defaultRole())
 
@@ -176,10 +174,10 @@ struct GPlotSpec {
     /// 4-d graphs: only the n points of best w are drawn (absent or 0: all)
     std::optional<std::size_t> n_best;
 
-    std::optional<graphPlotMode>
+    std::optional<GraphPlotMode>
         plot_mode; ///< scatter vs. curve (2-d graphs; for a 3-d graph CURVE adds a line)
 
-    std::optional<surfaceProjection>
+    std::optional<SurfaceProjection>
         projection; ///< 3-d graphs only: draw a surface with its colour map on the floor or ceiling
 
     std::optional<bool>
@@ -190,14 +188,14 @@ struct GPlotSpec {
 
     std::string pad_title; ///< the title of the pad, apart from name (empty: name is the title)
 
-    std::optional<legendPosition>
+    std::optional<LegendPosition>
         legend; ///< where the pad's legend lies (absent: the backend's choice)
 
     std::optional<std::uint32_t>
         line_width; ///< 2-d graphs: the width of the line (absent: default)
 
     /// 2-d graphs and 1-d functions: the style of the line (absent: straight, a solid line)
-    std::optional<gLineStyle> line_style;
+    std::optional<LineStyle> line_style;
 
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)
@@ -206,7 +204,7 @@ struct GPlotSpec {
         legend_room; ///< true: the frame leaves the legend a band of its own (GBasePlotter::setLegendRoom())
 
     /***************************************************************************/
-    /** @brief Default constructor (kind=graph_2d, role defaulted from it) */
+    /** @brief Default constructor (kind=GRAPH_2D, role defaulted from it) */
     GPlotSpec()
       : role(defaultRole(kind)) { /* nothing */
     }
@@ -215,7 +213,7 @@ struct GPlotSpec {
      * @brief Constructs a spec for the given kind, defaulting the role from it.
      * @param k The plot kind this spec describes
      */
-    explicit GPlotSpec(plotKind k)
+    explicit GPlotSpec(PlotKind k)
       : kind(k)
       , role(defaultRole(k)) { /* nothing */
     }
@@ -329,8 +327,7 @@ struct GPlotSpec {
  * both, a box filled (or outlined) as the series' bars are, or a box in the middle colour of the
  * colour map a surface, a map or a 2-d histogram is drawn with.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class legendSample {
+enum class LegendSample {
     LINE,            ///< a line (a curve, a function)
     MARKER,          ///< markers alone (points, a scatter plot)
     LINE_AND_MARKER, ///< a line through markers
@@ -341,13 +338,13 @@ enum class legendSample {
 /**
  * @brief The stable names of the legend samples, as the data export's manifest carries them
  */
-constexpr auto gem_enum_names(legendSample) {
-    return std::to_array<std::pair<legendSample, std::string_view>>(
-        {{legendSample::LINE, "line"},
-         {legendSample::MARKER, "marker"},
-         {legendSample::LINE_AND_MARKER, "line_and_marker"},
-         {legendSample::FILL, "fill"},
-         {legendSample::COLOUR_MAP, "colour_map"}}
+constexpr auto gem_enum_names(LegendSample) {
+    return std::to_array<std::pair<LegendSample, std::string_view>>(
+        {{LegendSample::LINE, "LINE"},
+         {LegendSample::MARKER, "MARKER"},
+         {LegendSample::LINE_AND_MARKER, "LINE_AND_MARKER"},
+         {LegendSample::FILL, "FILL"},
+         {LegendSample::COLOUR_MAP, "COLOUR_MAP"}}
     );
 }
 
@@ -358,11 +355,11 @@ struct GLegendEntry {
     std::size_t series =
         0; ///< the series it names: 0 the pad's primary plotter, k its k-th secondary plotter
     std::string label;                        ///< the text: the series' plot label
-    legendSample sample = legendSample::LINE; ///< what the sample shows (legendSampleOf())
+    LegendSample sample = LegendSample::LINE; ///< what the sample shows (legendSampleOf())
     std::uint32_t line_width =
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)
-    gLineStyle line_style =
-        gLineStyle::straight; ///< the style of the series' line, which a line sample takes
+    LineStyle line_style =
+        LineStyle::STRAIGHT; ///< the style of the series' line, which a line sample takes
 };
 
 /**
@@ -387,14 +384,14 @@ struct GDrawStyle {
     bool colour_map = false;      ///< a surface or map coloured by the palette
     bool arrows = false;          ///< arrows between consecutive points (ROOT alone draws them)
     std::uint32_t line_width = 0; ///< the width of the line (0: the backend's default)
-    gLineStyle line_style = gLineStyle::straight; ///< the style of the line
+    LineStyle line_style = LineStyle::STRAIGHT; ///< the style of the line
 };
 
 /**
  * The one decision of how a series is drawn, for every plotter type, from its kind, its plot mode
  * (scatter or curve), its arrows, its projection, its line width and style, and its drawing
  * arguments where it has its own -- ROOT's draw options, which the plotters report in their spec
- * also where they choose them themselves (a 2-d histogram's set2DOpt()): "L"/"C" draw a line,
+ * also where they choose them themselves (a 2-d histogram's setDrawOption()): "L"/"C" draw a line,
  * "P"/"*" markers, "B"/"F" a fill, "E" error bars, "SURF", "COL", "CONT", "LEGO", "TRI" a colour
  * map, "BOX" boxes, "SCAT" points, "LINE" a 3-d line.
  *
@@ -427,14 +424,14 @@ struct GDrawStyle {
     const auto has = [&args](std::string_view token) { return args.contains(token); };
     const bool colour_map = has("SURF") or has("COL") or has("CONT") or has("LEGO") or has("TRI");
     const bool own_args = args.find_first_not_of(", ") != std::string::npos;
-    const bool curve = spec.plot_mode.value_or(graphPlotMode::CURVE) == graphPlotMode::CURVE;
+    const bool curve = spec.plot_mode.value_or(GraphPlotMode::CURVE) == GraphPlotMode::CURVE;
 
     GDrawStyle style;
     style.line_width = spec.line_width.value_or(0);
     switch(spec.kind) {
-    case plotKind::graph_2d:
-    case plotKind::graph_2d_err: {
-        style.error_bars = spec.kind == plotKind::graph_2d_err;
+    case PlotKind::GRAPH_2D:
+    case PlotKind::GRAPH_2D_ERR: {
+        style.error_bars = spec.kind == PlotKind::GRAPH_2D_ERR;
         if(own_args) {
             style.fill = has("B") or has("F");
             style.line = has("L") or has("C");
@@ -449,8 +446,8 @@ struct GDrawStyle {
             style.line = curve and not style.arrows; // arrows join the points instead
         }
     } break;
-    case plotKind::graph_3d: {
-        if(spec.projection.value_or(surfaceProjection::NONE) != surfaceProjection::NONE or
+    case PlotKind::GRAPH_3D: {
+        if(spec.projection.value_or(SurfaceProjection::NONE) != SurfaceProjection::NONE or
            colour_map) {
             style.colour_map = true;
         }
@@ -460,14 +457,14 @@ struct GDrawStyle {
         }
         else {
             style.markers = true;
-            style.line = spec.plot_mode == graphPlotMode::CURVE;
+            style.line = spec.plot_mode == GraphPlotMode::CURVE;
         }
     } break;
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         style.markers = true;
         break;
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
         if(has("P") or has("E")) {
             style.markers = true;
             style.error_bars = has("E");
@@ -476,7 +473,7 @@ struct GDrawStyle {
             style.fill = true;
         }
         break;
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         if(has("BOX")) {
             style.fill = true;
         }
@@ -487,21 +484,21 @@ struct GDrawStyle {
             style.colour_map = true; // ROOT's default for a 2-d histogram is COL
         }
         break;
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_2D:
         style.colour_map = true;
         break;
-    case plotKind::function_1d:
+    case PlotKind::FUNCTION_1D:
         style.markers = has("P");
         style.line = not style.markers;
         break;
     }
     // A line style dashes the line of a 2-d graph or a 1-d function; the line through the points
     // of a 3-d graph stays solid.
-    const bool two_d_line = spec.kind == plotKind::graph_2d or
-                            spec.kind == plotKind::graph_2d_err or
-                            spec.kind == plotKind::function_1d;
+    const bool two_d_line = spec.kind == PlotKind::GRAPH_2D or
+                            spec.kind == PlotKind::GRAPH_2D_ERR or
+                            spec.kind == PlotKind::FUNCTION_1D;
     if(style.line and two_d_line) {
-        style.line_style = spec.line_style.value_or(gLineStyle::straight);
+        style.line_style = spec.line_style.value_or(LineStyle::STRAIGHT);
     }
     return style;
 }
@@ -513,17 +510,17 @@ struct GDrawStyle {
  * @param style How the series is drawn
  * @return What its legend sample shows
  */
-[[nodiscard]] inline legendSample legendSampleOf(const GDrawStyle &style) {
+[[nodiscard]] inline LegendSample legendSampleOf(const GDrawStyle &style) {
     if(style.colour_map) {
-        return legendSample::COLOUR_MAP;
+        return LegendSample::COLOUR_MAP;
     }
     if(style.fill) {
-        return legendSample::FILL;
+        return LegendSample::FILL;
     }
     if(style.line and style.markers) {
-        return legendSample::LINE_AND_MARKER;
+        return LegendSample::LINE_AND_MARKER;
     }
-    return style.line ? legendSample::LINE : legendSample::MARKER;
+    return style.line ? LegendSample::LINE : LegendSample::MARKER;
 }
 
 /******************************************************************************/
@@ -537,18 +534,18 @@ struct GDrawStyle {
  * @return x1, y1, x2, y2
  */
 [[nodiscard]] inline std::tuple<double, double, double, double>
-legendBox(legendPosition position, std::size_t n_series) {
+legendBox(LegendPosition position, std::size_t n_series) {
     constexpr double WIDTH = 0.32;
     constexpr double ENTRY_HEIGHT = 0.065;
     constexpr double PADDING = 0.03;
     const double height =
         (ENTRY_HEIGHT * static_cast<double>(n_series == 0 ? 1 : n_series)) + PADDING;
     const bool left =
-        position == legendPosition::TOP_LEFT or position == legendPosition::BOTTOM_LEFT;
-    const bool top = position == legendPosition::TOP_LEFT or position == legendPosition::TOP_RIGHT;
+        position == LegendPosition::TOP_LEFT or position == LegendPosition::BOTTOM_LEFT;
+    const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
     const double x1 = left ? 0.12 : 0.88 - WIDTH;
     double y1 = top ? 0.88 - height : 0.13;
-    if(position == legendPosition::CENTER_RIGHT) {
+    if(position == LegendPosition::CENTER_RIGHT) {
         y1 = 0.5 - (height / 2.);
     }
     return {x1, y1, x1 + WIDTH, y1 + height};
@@ -561,21 +558,21 @@ legendBox(legendPosition position, std::size_t n_series) {
  * without descenders (g, j, p, q, y) came out smaller than one with them; with this size every label
  * has one size. A label too wide for its box at this size is drawn smaller.
  */
-constexpr double CANVASLABELTEXTSIZE = 0.75;
+inline constexpr double CANVAS_LABEL_TEXT_SIZE = 0.75;
 /** The text size of a legend placed in a corner, relative to the pad's height (ROOT) */
-constexpr double LEGENDTEXTSIZE = 0.045;
+inline constexpr double LEGEND_TEXT_SIZE = 0.045;
 /**
  * The smallest text size of a legend with a box of its own (ROOT): ROOT's default size of axis
  * labels, relative to the pad's height. A legend whose widest label does not fit its box at this
  * size gets a wider box rather than smaller text.
  */
-constexpr double LEGENDMINTEXTSIZE = 0.035;
+inline constexpr double LEGEND_MIN_TEXT_SIZE = 0.035;
 /**
  * The second, lower floor of a legend's text size (ROOT): the rows of a crowded band of a 3-d pad
  * (six or seven entries, see legendBox3D()) share its height at this size, and no legend's text
  * gets smaller.
  */
-constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
+inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
 
 /******************************************************************************/
 /**
@@ -623,7 +620,7 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
  * @return The freest of the five places
  */
 // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one computation: the lambdas share the pad's mapping and the samples of the series
-[[nodiscard]] inline legendPosition freestLegendCorner(
+[[nodiscard]] inline LegendPosition freestLegendCorner(
     const std::vector<std::vector<std::pair<double, double>>> &curves,
     const std::vector<std::vector<std::pair<double, double>>> &points,
     std::size_t n_series,
@@ -701,20 +698,20 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
             segments.push_back(std::move(segment));
         }
     }
-    legendPosition best = legendPosition::BOTTOM_RIGHT;
+    LegendPosition best = LegendPosition::BOTTOM_RIGHT;
     double fewest = std::numeric_limits<double>::max();
     for(const auto corner :
-        {legendPosition::BOTTOM_RIGHT,
-         legendPosition::CENTER_RIGHT,
-         legendPosition::TOP_LEFT,
-         legendPosition::BOTTOM_LEFT,
-         legendPosition::TOP_RIGHT}) {
+        {LegendPosition::BOTTOM_RIGHT,
+         LegendPosition::CENTER_RIGHT,
+         LegendPosition::TOP_LEFT,
+         LegendPosition::BOTTOM_LEFT,
+         LegendPosition::TOP_RIGHT}) {
         auto [x1, y1, x2, y2] = legendBox(corner, n_series);
         if(x2 - x1 <
            width) { // the box a long label grows, away from its side, at most to the frame
-            const bool right = corner == legendPosition::TOP_RIGHT or
-                               corner == legendPosition::BOTTOM_RIGHT or
-                               corner == legendPosition::CENTER_RIGHT;
+            const bool right = corner == LegendPosition::TOP_RIGHT or
+                               corner == LegendPosition::BOTTOM_RIGHT or
+                               corner == LegendPosition::CENTER_RIGHT;
             if(right) {
                 x1 = std::max(0.1, x2 - width);
             }
@@ -742,17 +739,17 @@ constexpr double LEGENDCROWDEDTEXTSIZE = 0.025;
 }
 
 /** The most rows the band of a 3-d pad shows (legendBox3D()); more series are summed up in the last */
-constexpr std::size_t LEGEND3DMAXROWS = 7;
+inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
 
 /**
- * The text size of the band of a 3-d pad for its number of rows: LEGENDMINTEXTSIZE for up to five,
- * which fill the band to its bottom, and LEGENDCROWDEDTEXTSIZE for six or seven, which share it.
+ * The text size of the band of a 3-d pad for its number of rows: LEGEND_MIN_TEXT_SIZE for up to five,
+ * which fill the band to its bottom, and LEGEND_CROWDED_TEXT_SIZE for six or seven, which share it.
  *
- * @param n_rows The number of rows (at most LEGEND3DMAXROWS)
+ * @param n_rows The number of rows (at most LEGEND_3D_MAX_ROWS)
  * @return The text size, relative to the pad's height
  */
 [[nodiscard]] inline double legendTextSize3D(std::size_t n_rows) {
-    return n_rows <= 5 ? LEGENDMINTEXTSIZE : LEGENDCROWDEDTEXTSIZE;
+    return n_rows <= 5 ? LEGEND_MIN_TEXT_SIZE : LEGEND_CROWDED_TEXT_SIZE;
 }
 
 /**
@@ -761,10 +758,10 @@ constexpr std::size_t LEGEND3DMAXROWS = 7;
  *         function drawn as a surface or lego plot
  */
 [[nodiscard]] inline bool isThreeDimensional(const GPlotSpec &spec) {
-    if(spec.kind == plotKind::graph_3d or spec.kind == plotKind::graph_4d) {
+    if(spec.kind == PlotKind::GRAPH_3D or spec.kind == PlotKind::GRAPH_4D) {
         return true;
     }
-    if(spec.kind == plotKind::hist_2d or spec.kind == plotKind::function_2d) {
+    if(spec.kind == PlotKind::HIST_2D or spec.kind == PlotKind::FUNCTION_2D) {
         std::string args;
         for(char const c : spec.drawing_args) {
             args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));

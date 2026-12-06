@@ -93,10 +93,6 @@ inline std::filesystem::path scratchPath(std::string const &name) {
 }
 
 /******************************************************************************/
-/** How long eventually() waits unless it is told: room for something that is due soon on a loaded host */
-constexpr std::chrono::milliseconds EVENTUALLYPATIENCE{std::chrono::seconds(10)};
-
-/******************************************************************************/
 /**
  * @brief Polls @p condition, once a millisecond, until it holds or @p patience has passed
  *
@@ -105,7 +101,10 @@ constexpr std::chrono::milliseconds EVENTUALLYPATIENCE{std::chrono::seconds(10)}
  * @return Whether the condition held in time
  */
 template <typename condition_type>
-bool eventually(condition_type condition, std::chrono::milliseconds patience = EVENTUALLYPATIENCE) {
+bool eventually(
+    condition_type condition,
+    std::chrono::milliseconds patience = std::chrono::milliseconds{std::chrono::seconds(10)}
+) {
     const auto give_up_at = std::chrono::steady_clock::now() + patience;
     while(std::chrono::steady_clock::now() < give_up_at) {
         if(condition()) {
@@ -142,14 +141,14 @@ inline std::vector<std::string> linesOf(std::filesystem::path const &file) {
  * The program name "prog" comes first; argv() ends with a null pointer. The pointers point into
  * the object's own strings, so it is neither copied nor moved.
  */
-class CommandLine {
+class GCommandLine {
 public:
     /**
      * @brief Builds the command line from its arguments
      *
      * @param args The words after the program name
      */
-    explicit CommandLine(std::vector<std::string> args)
+    explicit GCommandLine(std::vector<std::string> args)
       : args_(std::move(args)) {
         args_.insert(args_.begin(), "prog");
         pointers_.reserve(args_.size() + 1);
@@ -158,11 +157,11 @@ public:
         }
         pointers_.push_back(nullptr);
     }
-    CommandLine(CommandLine const &) = delete;
-    CommandLine(CommandLine &&) = delete;
-    CommandLine &operator=(CommandLine const &) = delete;
-    CommandLine &operator=(CommandLine &&) = delete;
-    ~CommandLine() = default;
+    GCommandLine(GCommandLine const &) = delete;
+    GCommandLine(GCommandLine &&) = delete;
+    GCommandLine &operator=(GCommandLine const &) = delete;
+    GCommandLine &operator=(GCommandLine &&) = delete;
+    ~GCommandLine() = default;
 
     /** @brief The number of words, the program name included */
     [[nodiscard]] int argc() const {

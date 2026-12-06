@@ -311,14 +311,14 @@ TEST_CASE(
     // std::system_error)
     GThreadGroup group;
     std::latch go{1};
-    std::atomic<int> outcome{0}; // 1: refused with gem_exception, 2: another exception, 3: returned
+    std::atomic<int> outcome{0}; // 1: refused with GException, 2: another exception, 3: returned
     group.create_thread([&group, &go, &outcome] {
         go.wait(); // until the thread is in the group
         try {
             group.join_all();
             outcome.store(3);
         }
-        catch(gem_exception const &) {
+        catch(GException const &) {
             outcome.store(1);
         }
         catch(...) {

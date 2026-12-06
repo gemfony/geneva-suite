@@ -45,9 +45,9 @@
 
 // Geneva headers go here
 #include "common/GChecks.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp" // ascendingNaNLast
+#include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
 #include "geneva/GOptimizationEnums.hpp"
-#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, maxMode)
+#include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, MaxMode)
 #include "geneva/genome/GGenome.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -64,7 +64,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * @brief Strict Pareto dominance: `a` dominates `b` iff `a` is no worse than `b` on @e every fitness
  * criterion and strictly better on @e at least one. Uses each criterion's transformed fitness and the
- * individual's maxMode (so it is correct for both minimisation and maximisation). Equal values on a
+ * individual's MaxMode (so it is correct for both minimisation and maximisation). Equal values on a
  * criterion count as neither worse nor better, so equal fitness vectors dominate neither way. A NaN
  * criterion is worse than every number and equal to another NaN (isStrictlyBetter()): an individual with a
  * NaN where the other has a number cannot dominate it.
@@ -76,7 +76,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 inline bool
 paretoDominates(const Gem::Geneva::Genome::GGenome &a, const Gem::Geneva::Genome::GGenome &b) {
     const std::size_t n_crit = a.numberOfResults();
-    const maxMode m = a.settings().max_mode;
+    const MaxMode m = a.settings().max_mode;
 
     bool strictly_better_somewhere = false;
     for(std::size_t c = 0; c < n_crit; ++c) {
@@ -117,7 +117,7 @@ crowdingDistances(const std::vector<const Gem::Geneva::Genome::GGenome *> &membe
         std::vector<std::size_t> by_c(n);
         std::ranges::iota(by_c, 0);
         const auto val = [&](std::size_t i) { return members[i]->transformedFitness(c); };
-        std::ranges::stable_sort(by_c, Gem::Common::ascendingNaNLast, val);
+        std::ranges::stable_sort(by_c, Gem::Common::ASCENDING_NAN_LAST, val);
         crowd[by_c.front()] = std::numeric_limits<double>::infinity();
         crowd[by_c.back()] = std::numeric_limits<double>::infinity();
         // An infinite (or NaN) value leaves no finite span: its criterion adds nothing in between
@@ -379,7 +379,7 @@ hypervolumeBelow(std::vector<std::vector<double>> points, std::vector<double> co
 /**
  * @brief The hypervolume of a set of points in criterion space: the volume of the region that at least
  * one point dominates and that the reference point bounds, all criteria minimized (an algorithm reads a
- * maximized criterion through minOnly_transformed_fitness(), which turns it into a minimized one).
+ * maximized criterion through minOnlyTransformedFitness(), which turns it into a minimized one).
  * Exact for every number of criteria: one, two and three by sweeps, more by the WFG algorithm
  * (Detail::hypervolumeBelow()). A point that does not lie below the reference on every criterion adds
  * nothing, and neither does a dominated or a repeated point.
@@ -415,7 +415,7 @@ hypervolume(std::vector<std::vector<double>> points, std::vector<double> const &
 /******************************************************************************/
 namespace Detail {
 /**
- * @brief The criteria of each member, all minimized (minOnly_transformed_fitness()).
+ * @brief The criteria of each member, all minimized (minOnlyTransformedFitness()).
  *
  * @param members The set (non-owning pointers; all with the same number of results)
  * @return One vector of criteria per member, in the order of @p members
@@ -427,7 +427,7 @@ minimizedCriteria(std::vector<const Gem::Geneva::Genome::GGenome *> const &membe
     for(auto const *member : members) {
         std::vector<double> p(member->numberOfResults());
         for(std::size_t c = 0; c < p.size(); ++c) {
-            p[c] = minOnly_transformed_fitness(*member, c);
+            p[c] = minOnlyTransformedFitness(*member, c);
         }
         points.push_back(std::move(p));
     }

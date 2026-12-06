@@ -44,7 +44,7 @@
 #include "common/GChecks.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
-#include "common/GSingletonT.hpp"              // for the gsingleton_never_destroy opt-in below
+#include "common/GSingletonT.hpp"              // for the SingletonNeverDestroy opt-in below
 #include "common/concurrency/GStoreCommon.hpp" // the KeyedStore concept
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp" // the shared thread-safe key->value store
 
@@ -105,12 +105,12 @@ public:
     /**
 	 * @brief Retrieves an option from the map, returning it as the function result.
 	 *
-	 * Like @c std::map::at, it throws @c gem_exception when the key does not exist,
+	 * Like @c std::map::at, it throws @c GException when the key does not exist,
 	 * and it never inserts a default-constructed value for a missing key.
 	 *
 	 * @param key The name of the option that should be retrieved
 	 * @return The value associated with the given key
-	 * @throw gem_exception if the key is not present in the option map
+	 * @throw GException if the key is not present in the option map
 	 */
     T at(const std::string &key) const {
         auto value = store_.get(key);
@@ -246,7 +246,7 @@ static_assert(Gem::Common::Concurrency::KeyedStore<GGlobalOptionsT<int>, std::st
  * @tparam T The option value type carried by the GGlobalOptionsT singleton
  */
 template <typename T>
-struct gsingleton_never_destroy<GGlobalOptionsT<T>> : std::true_type {};
+struct SingletonNeverDestroy<GGlobalOptionsT<T>> : std::true_type {};
 
 /******************************************************************************/
 

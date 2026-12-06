@@ -60,29 +60,26 @@ namespace Gem::Common {
  * @tparam T The type checked for being integral or floating-point
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept arithmetic = std::integral<T> || std::floating_point<T>;
+concept Arithmetic = std::integral<T> || std::floating_point<T>;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 // This simple class is used to simplify detection of classes that have the common
 // interface of Gemfony libraries.
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class gemfony_common_interface_indicator {};
+struct CommonInterfaceTag {};
 
 /**
  * A concept checking whether a class has the common interface of the Gemfony libraries. The simple
  * convention is that the base class of a hierarchy (we recommend) inherits from
- * gemfony_common_interface_indicator; T satisfies the concept iff it (indirectly) derives from it.
+ * CommonInterfaceTag; T satisfies the concept iff it (indirectly) derives from it.
  * (is_base_of, not std::derived_from, since the indicator is inherited privately and is therefore not
  * an accessible base.)
  *
  * @tparam T The type checked for carrying the Gemfony common interface
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-concept gemfony_common_interface = std::is_base_of_v<gemfony_common_interface_indicator, T>;
+concept CommonInterface = std::is_base_of_v<CommonInterfaceTag, T>;
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

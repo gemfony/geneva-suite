@@ -21,10 +21,10 @@ For each configured algorithm entry and each repetition the benchmark:
 4. A pluggable monitor (`GBenchmarkTerminationMonitor`) records the final fitness,
    iteration count, wall-clock time, and termination reason at the end of each run.
 5. After all repetitions of one algorithm tag, mean and standard deviation are computed
-   with `Gem::Common::GStandardDeviation`.
+   with `Gem::Common::standardDeviation`.
 6. Results are written to CSV files (see [Output](#output)).
 
-The consumer and the `GenevaInitializer` are set up once in `main()` and
+The consumer and the `GGenevaInitializer` are set up once in `main()` and
 shared across all algorithm runs, avoiding the repeated consumer-teardown problem that
 would arise if each run used its own `GOptimizer` instance.
 
@@ -148,19 +148,19 @@ this many consecutive iterations).
 
 ### Supported functions
 
-The `benchmark_function` key must match one of the `solverFunction` enum names, spelled exactly as in C++, from
+The `benchmark_function` key must match one of the `SolverFunction` enum names, spelled exactly as in C++, from
 `GFunctionIndividual`:
 
 | Name | Description |
 |------|-------------|
 | `PARABOLA` | Simple sum of squares; global minimum at origin |
-| `NOISYPARABOLA` | (cos(‖x‖²)+2)·‖x‖²: a parabola with a cosine overlay of local optima; deterministic |
+| `NOISY_PARABOLA` | (cos(‖x‖²)+2)·‖x‖²: a parabola with a cosine overlay of local optima; deterministic |
 | `ROSENBROCK` | Banana-shaped valley; challenging for gradient-free methods |
 | `ACKLEY` | Many local minima; tests global search ability |
 | `RASTRIGIN` | Highly multimodal; large number of local minima |
 | `SCHWEFEL` | Deceptive function; global minimum far from local minima |
 | `SALOMON` | Concentric rings of local minima |
-| `NEGPARABOLA` | Negated parabola (maximization test) |
+| `NEG_PARABOLA` | Negated parabola (maximization test) |
 | `ACKLEY_CANONICAL` | Canonical Ackley parametrisation |
 | `GRIEWANK` | Widely distributed local minima |
 | `LEVY` | Irregular oscillatory surface |
@@ -193,7 +193,7 @@ Columns:
 | `final_fitness` | Best fitness found at termination |
 | `iterations` | Number of iterations executed |
 | `wall_time_s` | Wall-clock time from `optimize()` start to end |
-| `termination_reason` | `max_iter`, `stall`, or `target_reached` |
+| `termination_reason` | `MAX_ITERATIONS`, `STALL_THRESHOLD`, `QUALITY_THRESHOLD` or `UNKNOWN` |
 | `target_reached` | `1` if a quality threshold was set and reached, else `0` |
 
 ### Summary CSV
@@ -220,7 +220,7 @@ A human-readable summary table is also printed to stdout at the end of the run.
 
 ```
 GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
-  main() — parses config, creates GenevaInitializer, builds a
+  main() — parses config, creates GGenevaInitializer, builds a
            Gem::Courtier::GPU::GGPUConsumerT<GGenome> + GBenchmarkGPUMarshaller
            and registers it as the process consumer (GConsumerRegistry)
            (the SAME unified GPU consumer example cuda-worker uses), runs
@@ -228,7 +228,7 @@ GCUDAOptBenchmarkMain.cpp   (C++23, compiled by GCC)
            No CUDA code is compiled at build time.
 
 GBenchmarkGPUMarshaller.hpp
-  GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableI marshaller: flattens a batch of
+  GBenchmarkGPUMarshaller — a Gem::Courtier::GPU::GGPUEvaluableIT marshaller: flattens a batch of
            GFunctionIndividuals into a row-major device buffer, passes the benchmark function id
            (read from the batch) as the opaque problem constant, and injects the device-computed
            fitness back via process(). The kernel reuses the shared function math
@@ -245,7 +245,7 @@ GAlgorithmBenchmarkRunner.hpp/.cpp   (C++23, CUDA-agnostic)
            termination reason, final fitness, and iteration count at END.
   GAlgorithmBenchmarkRunner — drives the nested run loop; creates algorithms
            via Geneva factories (not GOptimizer, to avoid repeated consumer teardown);
-           parses the benchmark-function name (or id) and calls GStandardDeviation
+           parses the benchmark-function name (or id) and calls standardDeviation
            for aggregation.
 
 GBenchmarkResultWriter.hpp/.cpp
@@ -259,7 +259,7 @@ GBenchmarkRunResult.hpp
 
 ### Consumer lifecycle
 
-`GenevaInitializer` is constructed once in `main()` and lives for the duration of
+`GGenevaInitializer` is constructed once in `main()` and lives for the duration of
 the process. The `GGPUConsumerT` is registered as the single process consumer
 (`GConsumerRegistry`) once, before any optimization starts. Algorithm instances are
 created per-run via Geneva factories (`GOptimizationAlgorithmFactoryT<…>`) and
@@ -283,8 +283,8 @@ each try to release the process consumer on destruction.
 
 1. Add the function implementation to `GBenchmarkFunctions.hpp` under a new
    `FUNC_*` integer constant and a corresponding `case` in `Benchmarks::eval()`.
-2. Ensure the `solverFunction` enum in `GFunctionIndividual.hpp` has a matching
-   entry at the same integer position, so that `getDemoFunction()` returns the
+2. Ensure the `SolverFunction` enum in `GFunctionIndividual.hpp` has a matching
+   entry at the same integer position, so that `demoFunction()` returns the
    correct `funcId` for the kernel.
-3. Use the new `solverFunction` name as the `benchmark_function` value in the
+3. Use the new `SolverFunction` name as the `benchmark_function` value in the
    top-level config.

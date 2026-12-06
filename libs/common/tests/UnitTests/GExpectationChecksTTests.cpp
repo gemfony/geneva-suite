@@ -57,14 +57,14 @@ using namespace Gem::Common;
 // GToken: counter / success / message accounting
 
 TEST_CASE("GToken: starts empty and reports zero counters", "[common][expectations][GToken]") {
-    GToken const t("MyClass", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK(t.getCallerName() == "MyClass");
-    CHECK(t.getExpectation() == expectation::EQUALITY);
-    CHECK(t.getLimit() == CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK(GToken("MyClass", expectation::FP_SIMILARITY, 1e-2).getLimit() == 1e-2);
-    CHECK_FALSE(t.getExpectationStr().empty());
-    CHECK(t.getTestCounter() == 0);
-    CHECK(t.getSuccessCounter() == 0);
+    GToken const t("MyClass", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    CHECK(t.callerName() == "MyClass");
+    CHECK(t.expectation() == Expectation::EQUALITY);
+    CHECK(t.limit() == CE_DEF_SIMILARITY_DIFFERENCE);
+    CHECK(GToken("MyClass", Expectation::FP_SIMILARITY, 1e-2).limit() == 1e-2);
+    CHECK_FALSE(t.expectationStr().empty());
+    CHECK(t.testCounter() == 0);
+    CHECK(t.successCounter() == 0);
     CHECK(t.expectationMet()); // zero/zero == met
     CHECK(static_cast<bool>(t));
 }
@@ -73,24 +73,24 @@ TEST_CASE(
     "GToken: incrTestCounter without matching success ⇒ expectationMet false",
     "[common][expectations][GToken]"
 ) {
-    GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.incrTestCounter();
-    CHECK(t.getTestCounter() == 1);
-    CHECK(t.getSuccessCounter() == 0);
+    CHECK(t.testCounter() == 1);
+    CHECK(t.successCounter() == 0);
     CHECK_FALSE(t.expectationMet());
 }
 
 TEST_CASE("GToken: equal increments produce a satisfied token", "[common][expectations][GToken]") {
-    GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.incrTestCounter();
     t.incrSuccessCounter();
     CHECK(t.expectationMet());
 }
 
 TEST_CASE("GToken: registerErrorMessage accumulates strings", "[common][expectations][GToken]") {
-    GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.registerErrorMessage("alpha");
-    t.registerErrorMessage(g_expectation_violation("beta"));
+    t.registerErrorMessage(GExpectationViolation("beta"));
     auto const msgs = t.getErrorMessages();
     CHECK(msgs.contains("alpha"));
     CHECK(msgs.contains("beta"));
@@ -102,7 +102,7 @@ TEST_CASE(
 ) {
     // toString() returns a short "Expectation was met" status while operator<<
     // emits the full counter dump; both must mention the caller name.
-    GToken t("MyClass", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken t("MyClass", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.incrTestCounter();
     t.incrSuccessCounter();
 
@@ -119,16 +119,16 @@ TEST_CASE(
     "GToken: evaluate() throws when expectation is not met",
     "[common][expectations][GToken]"
 ) {
-    GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.incrTestCounter(); // unmet test
-    CHECK_THROWS_AS(t.evaluate(), g_expectation_violation);
+    CHECK_THROWS_AS(t.evaluate(), GExpectationViolation);
 }
 
 TEST_CASE(
     "GToken: evaluate() does not throw when expectation is met",
     "[common][expectations][GToken]"
 ) {
-    GToken const t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken const t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     CHECK_NOTHROW(t.evaluate());
 }
 
@@ -136,25 +136,25 @@ TEST_CASE(
 // compare(): non-FP basic type
 
 TEST_CASE("compare<int>: equal values + EQUALITY do not throw", "[common][expectations][compare]") {
-    CHECK_NOTHROW(compare(5, 5, "a", "b", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(5, 5, "a", "b", Expectation::EQUALITY));
 }
 
 TEST_CASE(
-    "compare<int>: unequal values + EQUALITY throw g_expectation_violation",
+    "compare<int>: unequal values + EQUALITY throw GExpectationViolation",
     "[common][expectations][compare]"
 ) {
-    CHECK_THROWS_AS(compare(5, 6, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(5, 6, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<int>: unequal values + INEQUALITY do not throw",
     "[common][expectations][compare]"
 ) {
-    CHECK_NOTHROW(compare(5, 6, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(5, 6, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE("compare<int>: equal values + INEQUALITY throw", "[common][expectations][compare]") {
-    CHECK_THROWS_AS(compare(5, 5, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(5, 5, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -164,7 +164,7 @@ TEST_CASE(
     "compare<double>: within limit + FP_SIMILARITY does not throw",
     "[common][expectations][compare]"
 ) {
-    CHECK_NOTHROW(compare(1.0, 1.0 + 1e-7, "a", "b", expectation::FP_SIMILARITY, 1e-5));
+    CHECK_NOTHROW(compare(1.0, 1.0 + 1e-7, "a", "b", Expectation::FP_SIMILARITY, 1e-5));
 }
 
 TEST_CASE(
@@ -172,8 +172,8 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     CHECK_THROWS_AS(
-        compare(1.0, 1.5, "a", "b", expectation::FP_SIMILARITY, 1e-5),
-        g_expectation_violation
+        compare(1.0, 1.5, "a", "b", Expectation::FP_SIMILARITY, 1e-5),
+        GExpectationViolation
     );
 }
 
@@ -182,8 +182,8 @@ TEST_CASE(
 
 TEST_CASE("compare<duration>: equal durations + EQUALITY pass", "[common][expectations][compare]") {
     using D = std::chrono::seconds;
-    CHECK_NOTHROW(compare(D{5}, D{5}, "a", "b", expectation::EQUALITY));
-    CHECK_THROWS_AS(compare(D{5}, D{6}, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_NOTHROW(compare(D{5}, D{5}, "a", "b", Expectation::EQUALITY));
+    CHECK_THROWS_AS(compare(D{5}, D{6}, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -193,17 +193,17 @@ TEST_CASE(
     using TP = std::chrono::high_resolution_clock::time_point;
     TP const t1 = TP::clock::now();
     TP const t2 = t1;
-    CHECK_NOTHROW(compare(t1, t2, "a", "b", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(t1, t2, "a", "b", Expectation::EQUALITY));
 }
 
 // ---------------------------------------------------------------------------
 // compare(): an enum, compared as a value.
 
-TEST_CASE("compare<logType>: equal values + EQUALITY pass", "[common][expectations][compare]") {
-    CHECK_NOTHROW(compare(logType::WARNING, logType::WARNING, "a", "b", expectation::EQUALITY));
+TEST_CASE("compare<LogType>: equal values + EQUALITY pass", "[common][expectations][compare]") {
+    CHECK_NOTHROW(compare(LogType::WARNING, LogType::WARNING, "a", "b", Expectation::EQUALITY));
     CHECK_THROWS_AS(
-        compare(logType::WARNING, logType::FILE, "a", "b", expectation::EQUALITY),
-        g_expectation_violation
+        compare(LogType::WARNING, LogType::FILE, "a", "b", Expectation::EQUALITY),
+        GExpectationViolation
     );
 }
 
@@ -234,33 +234,33 @@ TEST_CASE("identity: stream-out names the items", "[common][expectations][identi
 }
 
 // ---------------------------------------------------------------------------
-// compare_t: hands off to compare() and bookkeeps the token
+// compareIdentity: hands off to compare() and bookkeeps the token
 
 TEST_CASE(
-    "compare_t<int>: matching values increment success counter",
-    "[common][expectations][compare_t]"
+    "compareIdentity<int>: matching values increment success counter",
+    "[common][expectations][compareIdentity]"
 ) {
-    GToken tok("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken tok("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     int const a = 7;
     int const b = 7;
-    compare_t(getIdentity(a, b, "a", "b"), tok);
-    CHECK(tok.getTestCounter() == 1);
-    CHECK(tok.getSuccessCounter() == 1);
+    compareIdentity(getIdentity(a, b, "a", "b"), tok);
+    CHECK(tok.testCounter() == 1);
+    CHECK(tok.successCounter() == 1);
     CHECK(tok.expectationMet());
 }
 
 TEST_CASE(
-    "compare_t<int>: mismatched values are recorded as failures instead of thrown",
-    "[common][expectations][compare_t]"
+    "compareIdentity<int>: mismatched values are recorded as failures instead of thrown",
+    "[common][expectations][compareIdentity]"
 ) {
-    // compare_t catches g_expectation_violation and records into the token —
+    // compareIdentity catches GExpectationViolation and records into the token —
     // the call must NOT propagate.
-    GToken tok("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken tok("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     int const a = 7;
     int const b = 8;
-    CHECK_NOTHROW(compare_t(getIdentity(a, b, "a", "b"), tok));
-    CHECK(tok.getTestCounter() == 1);
-    CHECK(tok.getSuccessCounter() == 0);
+    CHECK_NOTHROW(compareIdentity(getIdentity(a, b, "a", "b"), tok));
+    CHECK(tok.testCounter() == 1);
+    CHECK(tok.successCounter() == 0);
     CHECK_FALSE(tok.expectationMet());
     CHECK_FALSE(tok.getErrorMessages().empty());
 }
@@ -274,7 +274,7 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0, 3.0};
     std::vector<double> const b{1.0, 2.0, 3.0};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY));
 }
 
 TEST_CASE(
@@ -283,7 +283,7 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0};
     std::vector<double> const b{1.0, 2.0, 3.0};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -292,7 +292,7 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0};
     std::vector<double> const b{1.0 + 1e-7, 2.0 + 1e-7};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::FP_SIMILARITY, 1e-5));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::FP_SIMILARITY, 1e-5));
 }
 
 TEST_CASE(
@@ -302,8 +302,8 @@ TEST_CASE(
     std::vector<double> const a{1.0, 2.0};
     std::vector<double> const b{1.0, 2.5}; // diff > limit
     CHECK_THROWS_AS(
-        compare(a, b, "a", "b", expectation::FP_SIMILARITY, 1e-5),
-        g_expectation_violation
+        compare(a, b, "a", "b", Expectation::FP_SIMILARITY, 1e-5),
+        GExpectationViolation
     );
 }
 
@@ -313,7 +313,7 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0};
     std::vector<double> const b{1.0, 9.0};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE(
@@ -322,7 +322,7 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0};
     std::vector<double> const b{1.0, 2.0};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -336,17 +336,17 @@ TEST_CASE(
     std::vector<std::vector<double>> const near{{1.0 + 1e-7, 2.0}, {3.0}};
     std::vector<std::vector<double>> const far{{1.0, 2.0}, {3.5}};
     std::vector<std::vector<double>> const short_rows{{1.0, 2.0}};
-    CHECK_NOTHROW(compare(a, near, "a", "near", expectation::FP_SIMILARITY, 1e-5));
+    CHECK_NOTHROW(compare(a, near, "a", "near", Expectation::FP_SIMILARITY, 1e-5));
     CHECK_THROWS_AS(
-        compare(a, far, "a", "far", expectation::FP_SIMILARITY, 1e-5),
-        g_expectation_violation
+        compare(a, far, "a", "far", Expectation::FP_SIMILARITY, 1e-5),
+        GExpectationViolation
     );
     CHECK_THROWS_AS(
-        compare(a, short_rows, "a", "short_rows", expectation::EQUALITY),
-        g_expectation_violation
+        compare(a, short_rows, "a", "short_rows", Expectation::EQUALITY),
+        GExpectationViolation
     );
-    CHECK_NOTHROW(compare(a, far, "a", "far", expectation::INEQUALITY));
-    CHECK_THROWS_AS(compare(a, a, "a", "a", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_NOTHROW(compare(a, far, "a", "far", Expectation::INEQUALITY));
+    CHECK_THROWS_AS(compare(a, a, "a", "a", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -355,12 +355,12 @@ TEST_CASE(
 ) {
     std::vector<std::vector<bool>> const a{{true, false}, {false, false}};
     std::vector<std::vector<bool>> const b{{true, false}, {false, true}};
-    CHECK_NOTHROW(compare(a, a, "a", "a", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(a, a, "a", "a", Expectation::EQUALITY));
     try {
-        compare(a, b, "a", "b", expectation::EQUALITY);
+        compare(a, b, "a", "b", Expectation::EQUALITY);
         FAIL("the differing row was not found");
     }
-    catch(g_expectation_violation const &e) {
+    catch(GExpectationViolation const &e) {
         CHECK(std::string_view(e.what()).contains("a[1]"));
     }
 }
@@ -371,10 +371,10 @@ TEST_CASE(
 
 namespace {
 
-class CmpObj : public GCommonInterfaceT<CmpObj> {
+class GCmpObj : public GCommonInterfaceT<GCmpObj> {
 public:
-    CmpObj() = default;
-    explicit CmpObj(int v)
+    GCmpObj() = default;
+    explicit GCmpObj(int v)
       : v_(v) {
     }
     [[nodiscard]] int v() const {
@@ -382,21 +382,21 @@ public:
     }
 
 protected:
-    void load_(CmpObj const *cp) override {
+    void load_(GCmpObj const *cp) override {
         if(cp) {
             v_ = cp->v_;
         }
     }
-    void compare_(CmpObj const &cp, expectation const &e, double const &limit) const override {
+    void compare_(GCmpObj const &cp, Expectation const &e, double const &limit) const override {
         GToken token("CmpObj", e, limit);
-        compare_base_t<GCommonInterfaceT<CmpObj>>(*this, cp, token);
-        compare_t(Gem::Common::getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
+        compareBase<GCommonInterfaceT<GCmpObj>>(*this, cp, token);
+        compareIdentity(Gem::Common::getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] CmpObj *clone_() const override {
-        return new CmpObj(*this);
+    [[nodiscard]] GCmpObj *clone_() const override {
+        return new GCmpObj(*this);
     }
 
     int v_{0};
@@ -408,36 +408,36 @@ TEST_CASE(
     "compare<gem_type>: equal Geneva objects + EQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    CmpObj const a(5);
-    CmpObj const b(5);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
+    GCmpObj const a(5);
+    GCmpObj const b(5);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<gem_type>: unequal Geneva objects + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    CmpObj const a(5);
-    CmpObj const b(6);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    GCmpObj const a(5);
+    GCmpObj const b(6);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<gem_type>: unequal Geneva objects + INEQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    CmpObj const a(5);
-    CmpObj const b(6);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
+    GCmpObj const a(5);
+    GCmpObj const b(6);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<gem_type>: equal Geneva objects + INEQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    CmpObj const a(5);
-    CmpObj const b(5);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+    GCmpObj const a(5);
+    GCmpObj const b(5);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -447,36 +447,36 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: both null + EQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    std::shared_ptr<CmpObj> const a;
-    std::shared_ptr<CmpObj> const b;
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
+    std::shared_ptr<GCmpObj> const a;
+    std::shared_ptr<GCmpObj> const b;
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: one null one non-null + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    std::shared_ptr<CmpObj> const a;
-    auto const b = std::make_shared<CmpObj>(1);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    std::shared_ptr<GCmpObj> const a;
+    auto const b = std::make_shared<GCmpObj>(1);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: matching contents + EQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    auto const a = std::make_shared<CmpObj>(7);
-    auto const b = std::make_shared<CmpObj>(7);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
+    auto const a = std::make_shared<GCmpObj>(7);
+    auto const b = std::make_shared<GCmpObj>(7);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: differing contents + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    auto const a = std::make_shared<CmpObj>(7);
-    auto const b = std::make_shared<CmpObj>(9);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    auto const a = std::make_shared<GCmpObj>(7);
+    auto const b = std::make_shared<GCmpObj>(9);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -486,72 +486,72 @@ TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: identical contents + EQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: differing sizes + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{std::make_shared<CmpObj>(1)};
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{std::make_shared<GCmpObj>(1)};
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: element diff + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(99)
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(99)
     };
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: INEQUALITY satisfied when one differs",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(99)
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(99)
     };
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: nullptr vs non-null element + EQUALITY fail",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{
-        std::shared_ptr<CmpObj>(),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{
+        std::shared_ptr<GCmpObj>(),
+        std::make_shared<GCmpObj>(2)
     };
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -561,7 +561,7 @@ TEST_CASE(
     "compare<int>: FP_SIMILARITY on equal ints passes (treated as EQUALITY)",
     "[common][expectations][compare]"
 ) {
-    CHECK_NOTHROW(compare(7, 7, "a", "b", expectation::FP_SIMILARITY));
+    CHECK_NOTHROW(compare(7, 7, "a", "b", Expectation::FP_SIMILARITY));
 }
 
 // ---------------------------------------------------------------------------
@@ -572,7 +572,7 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     using D = std::chrono::seconds;
-    CHECK_NOTHROW(compare(D{5}, D{6}, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(D{5}, D{6}, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE(
@@ -580,10 +580,7 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     using D = std::chrono::seconds;
-    CHECK_THROWS_AS(
-        compare(D{5}, D{5}, "a", "b", expectation::INEQUALITY),
-        g_expectation_violation
-    );
+    CHECK_THROWS_AS(compare(D{5}, D{5}, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -596,7 +593,7 @@ TEST_CASE(
     using TP = std::chrono::high_resolution_clock::time_point;
     TP const t1 = TP::clock::now();
     TP const t2 = t1 + std::chrono::nanoseconds{1};
-    CHECK_NOTHROW(compare(t1, t2, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(t1, t2, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE(
@@ -606,7 +603,7 @@ TEST_CASE(
     using TP = std::chrono::high_resolution_clock::time_point;
     TP const t1 = TP::clock::now();
     TP const t2 = t1;
-    CHECK_THROWS_AS(compare(t1, t2, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(t1, t2, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -618,7 +615,7 @@ TEST_CASE(
 ) {
     std::vector<int> const a{1, 2, 3};
     std::vector<int> const b{1, 2, 3};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY));
 }
 
 TEST_CASE(
@@ -627,7 +624,7 @@ TEST_CASE(
 ) {
     std::vector<int> const a{1, 2};
     std::vector<int> const b{1, 2, 3};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -636,7 +633,7 @@ TEST_CASE(
 ) {
     std::vector<int> const a{1, 2, 3};
     std::vector<int> const b{1, 99, 3};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -645,7 +642,7 @@ TEST_CASE(
 ) {
     std::vector<int> const a{1, 2, 3};
     std::vector<int> const b{1, 99, 3};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE(
@@ -654,7 +651,7 @@ TEST_CASE(
 ) {
     std::vector<int> const a{1, 2, 3};
     std::vector<int> const b{1, 2, 3};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -663,7 +660,7 @@ TEST_CASE(
 TEST_CASE("compare<set<int>>: equal sets + EQUALITY pass", "[common][expectations][compare]") {
     std::set<int> const a{1, 2, 3};
     std::set<int> const b{1, 2, 3};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY));
 }
 
 TEST_CASE(
@@ -672,7 +669,7 @@ TEST_CASE(
 ) {
     std::set<int> const a{1, 2};
     std::set<int> const b{1, 2, 3};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -681,7 +678,7 @@ TEST_CASE(
 ) {
     std::set<int> const a{1, 2, 3};
     std::set<int> const b{1, 2, 4};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
 TEST_CASE(
@@ -690,13 +687,13 @@ TEST_CASE(
 ) {
     std::set<int> const a{1, 2, 3};
     std::set<int> const b{1, 2, 4};
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY));
 }
 
 TEST_CASE("compare<set<int>>: equal sets + INEQUALITY throw", "[common][expectations][compare]") {
     std::set<int> const a{1, 2, 3};
     std::set<int> const b{1, 2, 3};
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -706,36 +703,36 @@ TEST_CASE(
     "compare<shared_ptr<gem_type>>: both null + INEQUALITY throw",
     "[common][expectations][compare]"
 ) {
-    std::shared_ptr<CmpObj> const a;
-    std::shared_ptr<CmpObj> const b;
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+    std::shared_ptr<GCmpObj> const a;
+    std::shared_ptr<GCmpObj> const b;
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.), GExpectationViolation);
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: one null one non-null + INEQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    std::shared_ptr<CmpObj> const a;
-    auto const b = std::make_shared<CmpObj>(1);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
+    std::shared_ptr<GCmpObj> const a;
+    auto const b = std::make_shared<GCmpObj>(1);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: differing contents + INEQUALITY pass",
     "[common][expectations][compare]"
 ) {
-    auto const a = std::make_shared<CmpObj>(7);
-    auto const b = std::make_shared<CmpObj>(9);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY, 0.));
+    auto const a = std::make_shared<GCmpObj>(7);
+    auto const b = std::make_shared<GCmpObj>(9);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.));
 }
 
 TEST_CASE(
     "compare<shared_ptr<gem_type>>: matching contents + INEQUALITY throw",
     "[common][expectations][compare]"
 ) {
-    auto const a = std::make_shared<CmpObj>(7);
-    auto const b = std::make_shared<CmpObj>(7);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+    auto const a = std::make_shared<GCmpObj>(7);
+    auto const b = std::make_shared<GCmpObj>(7);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -745,15 +742,15 @@ TEST_CASE(
     "compare<vector<shared_ptr<gem_type>>>: identical containers + INEQUALITY throw",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::shared_ptr<CmpObj>> const a{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const a{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    std::vector<std::shared_ptr<CmpObj>> const b{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(2)
+    std::vector<std::shared_ptr<GCmpObj>> const b{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(2)
     };
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.), GExpectationViolation);
 }
 
 // ---------------------------------------------------------------------------
@@ -765,26 +762,26 @@ namespace {
 /** Checks that compare() of a and b meets EQUALITY and fails INEQUALITY. */
 template <typename T>
 void checkEqual(T const &a, T const &b) {
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY));
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::FP_SIMILARITY));
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY), g_expectation_violation);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY));
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::FP_SIMILARITY));
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
 }
 
 /** Checks that compare() of a and b fails EQUALITY and FP_SIMILARITY and meets INEQUALITY. */
 template <typename T>
 void checkDifferent(T const &a, T const &b) {
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::EQUALITY), g_expectation_violation);
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::FP_SIMILARITY), g_expectation_violation);
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::INEQUALITY));
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::FP_SIMILARITY), GExpectationViolation);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY));
 }
 
 /** Returns the message of the violation compare() of a and b throws under the expectation e. */
 template <typename T>
-std::string violationOf(T const &a, T const &b, expectation e, double limit) {
+std::string violationOf(T const &a, T const &b, Expectation e, double limit) {
     try {
         compare(a, b, "a", "b", e, limit);
     }
-    catch(g_expectation_violation const &g) {
+    catch(GExpectationViolation const &g) {
         return g.what();
     }
     return {};
@@ -814,9 +811,9 @@ TEST_CASE(
     std::deque<double> const d{1.0, 2.0};
     std::deque<double> const d_near{1.0, 2.0 + 1e-7};
     checkEqual(d, d);
-    CHECK_NOTHROW(compare(d, d_near, "a", "b", expectation::FP_SIMILARITY, 1e-5));
-    CHECK_THROWS_AS(compare(d, d_near, "a", "b", expectation::EQUALITY), g_expectation_violation);
-    CHECK_NOTHROW(compare(d, d_near, "a", "b", expectation::INEQUALITY));
+    CHECK_NOTHROW(compare(d, d_near, "a", "b", Expectation::FP_SIMILARITY, 1e-5));
+    CHECK_THROWS_AS(compare(d, d_near, "a", "b", Expectation::EQUALITY), GExpectationViolation);
+    CHECK_NOTHROW(compare(d, d_near, "a", "b", Expectation::INEQUALITY));
     checkDifferent(d, std::deque<double>{1.0, 3.0});
 
     std::list<float> const l{1.f, 2.f};
@@ -827,8 +824,8 @@ TEST_CASE(
     std::set<double> const s{1.0, 2.0};
     std::set<double> const s_near{1.0, 2.0 + 1e-7};
     checkEqual(s, std::set<double>{1.0, 2.0});
-    CHECK_NOTHROW(compare(s, s_near, "a", "b", expectation::FP_SIMILARITY, 1e-5));
-    CHECK_THROWS_AS(compare(s, s_near, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_NOTHROW(compare(s, s_near, "a", "b", Expectation::FP_SIMILARITY, 1e-5));
+    CHECK_THROWS_AS(compare(s, s_near, "a", "b", Expectation::EQUALITY), GExpectationViolation);
     checkDifferent(s, std::set<double>{1.0, 2.5});
 }
 
@@ -838,9 +835,9 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0, 3.0};
     std::vector<double> const b{1.0, 2.0, 3.5};
-    CHECK(violationOf(a, b, expectation::FP_SIMILARITY, 1e-5).contains("a[2]"));
-    CHECK(violationOf(a, b, expectation::EQUALITY, 1e-5).contains("b[2]"));
-    CHECK(violationOf(a, a, expectation::INEQUALITY, 1e-5).contains('a'));
+    CHECK(violationOf(a, b, Expectation::FP_SIMILARITY, 1e-5).contains("a[2]"));
+    CHECK(violationOf(a, b, Expectation::EQUALITY, 1e-5).contains("b[2]"));
+    CHECK(violationOf(a, a, Expectation::INEQUALITY, 1e-5).contains('a'));
 }
 
 TEST_CASE(
@@ -858,16 +855,16 @@ TEST_CASE(
     "compare<unique_ptr<gem_type>>: null and content are compared like a shared_ptr",
     "[common][expectations][compare]"
 ) {
-    std::unique_ptr<CmpObj> const null_a;
-    std::unique_ptr<CmpObj> const null_b;
-    CHECK_NOTHROW(compare(null_a, null_b, "a", "b", expectation::EQUALITY));
+    std::unique_ptr<GCmpObj> const null_a;
+    std::unique_ptr<GCmpObj> const null_b;
+    CHECK_NOTHROW(compare(null_a, null_b, "a", "b", Expectation::EQUALITY));
     CHECK_THROWS_AS(
-        compare(null_a, null_b, "a", "b", expectation::INEQUALITY),
-        g_expectation_violation
+        compare(null_a, null_b, "a", "b", Expectation::INEQUALITY),
+        GExpectationViolation
     );
-    auto const one = std::make_unique<CmpObj>(1);
-    auto const one_again = std::make_unique<CmpObj>(1);
-    auto const two = std::make_unique<CmpObj>(2);
+    auto const one = std::make_unique<GCmpObj>(1);
+    auto const one_again = std::make_unique<GCmpObj>(1);
+    auto const two = std::make_unique<GCmpObj>(2);
     checkEqual(one, one_again);
     checkDifferent(one, two);
     checkDifferent(one, null_a);
@@ -877,28 +874,28 @@ TEST_CASE(
     "compare<containers of smart pointers to gem_type>: pointees are compared",
     "[common][expectations][compare]"
 ) {
-    std::vector<std::unique_ptr<CmpObj>> u_a;
-    std::vector<std::unique_ptr<CmpObj>> u_b;
-    std::vector<std::unique_ptr<CmpObj>> u_c;
+    std::vector<std::unique_ptr<GCmpObj>> u_a;
+    std::vector<std::unique_ptr<GCmpObj>> u_b;
+    std::vector<std::unique_ptr<GCmpObj>> u_c;
     for(int const v : {1, 2}) {
-        u_a.push_back(std::make_unique<CmpObj>(v));
-        u_b.push_back(std::make_unique<CmpObj>(v));
-        u_c.push_back(std::make_unique<CmpObj>(v * 10));
+        u_a.push_back(std::make_unique<GCmpObj>(v));
+        u_b.push_back(std::make_unique<GCmpObj>(v));
+        u_c.push_back(std::make_unique<GCmpObj>(v * 10));
     }
     checkEqual(u_a, u_b);
     checkDifferent(u_a, u_c);
     u_b.push_back(nullptr);
     checkDifferent(u_a, u_b);
 
-    std::deque<std::shared_ptr<CmpObj>> const s_a{std::make_shared<CmpObj>(1), nullptr};
-    std::deque<std::shared_ptr<CmpObj>> const s_b{std::make_shared<CmpObj>(1), nullptr};
-    std::deque<std::shared_ptr<CmpObj>> const s_c{
-        std::make_shared<CmpObj>(1),
-        std::make_shared<CmpObj>(1)
+    std::deque<std::shared_ptr<GCmpObj>> const s_a{std::make_shared<GCmpObj>(1), nullptr};
+    std::deque<std::shared_ptr<GCmpObj>> const s_b{std::make_shared<GCmpObj>(1), nullptr};
+    std::deque<std::shared_ptr<GCmpObj>> const s_c{
+        std::make_shared<GCmpObj>(1),
+        std::make_shared<GCmpObj>(1)
     };
     checkEqual(s_a, s_b);
     checkDifferent(s_a, s_c);
-    CHECK(violationOf(s_a, s_c, expectation::EQUALITY, 0.).contains("a[1]"));
+    CHECK(violationOf(s_a, s_c, Expectation::EQUALITY, 0.).contains("a[1]"));
 }
 
 TEST_CASE(
@@ -906,12 +903,12 @@ TEST_CASE(
     "[common][expectations][compare]"
 ) {
     checkEqual(
-        std::vector<CmpObj>{CmpObj(1), CmpObj(2)},
-        std::vector<CmpObj>{CmpObj(1), CmpObj(2)}
+        std::vector<GCmpObj>{GCmpObj(1), GCmpObj(2)},
+        std::vector<GCmpObj>{GCmpObj(1), GCmpObj(2)}
     );
     checkDifferent(
-        std::vector<CmpObj>{CmpObj(1), CmpObj(2)},
-        std::vector<CmpObj>{CmpObj(1), CmpObj(3)}
+        std::vector<GCmpObj>{GCmpObj(1), GCmpObj(2)},
+        std::vector<GCmpObj>{GCmpObj(1), GCmpObj(3)}
     );
 }
 
@@ -923,8 +920,8 @@ TEST_CASE(
     checkDifferent(std::array<int, 3>{1, 2, 3}, std::array<int, 3>{1, 2, 4});
     std::array<double, 2> const a{1.0, 2.0};
     std::array<double, 2> const a_near{1.0, 2.0 + 1e-7};
-    CHECK_NOTHROW(compare(a, a_near, "a", "b", expectation::FP_SIMILARITY, 1e-5));
-    CHECK_THROWS_AS(compare(a, a_near, "a", "b", expectation::EQUALITY), g_expectation_violation);
+    CHECK_NOTHROW(compare(a, a_near, "a", "b", Expectation::FP_SIMILARITY, 1e-5));
+    CHECK_THROWS_AS(compare(a, a_near, "a", "b", Expectation::EQUALITY), GExpectationViolation);
     checkDifferent(a, std::array<double, 2>{1.0, 2.5});
 }
 
@@ -934,17 +931,17 @@ TEST_CASE(
 ) {
     std::vector<double> const a{1.0, 2.0};
     std::string const deviation =
-        violationOf(a, std::vector<double>{1.0, 2.5}, expectation::FP_SIMILARITY, 1e-5);
+        violationOf(a, std::vector<double>{1.0, 2.5}, Expectation::FP_SIMILARITY, 1e-5);
     CHECK(deviation.contains("limit"));
     CHECK(deviation.contains("deviation"));
-    std::string const sizes = violationOf(a, std::vector<double>{1.0}, expectation::EQUALITY, 0.);
+    std::string const sizes = violationOf(a, std::vector<double>{1.0}, Expectation::EQUALITY, 0.);
     CHECK(sizes.contains("a.size() = 2"));
     CHECK(sizes.contains("b.size() = 1"));
 }
 
-TEST_CASE("compare<logType>: an enum is compared as a value", "[common][expectations][compare]") {
-    checkEqual(logType::LOGGING, logType::LOGGING);
-    checkDifferent(logType::WARNING, logType::LOGGING);
+TEST_CASE("compare<LogType>: an enum is compared as a value", "[common][expectations][compare]") {
+    checkEqual(LogType::LOGGING, LogType::LOGGING);
+    checkDifferent(LogType::WARNING, LogType::LOGGING);
 }
 
 // ---------------------------------------------------------------------------
@@ -953,12 +950,12 @@ TEST_CASE("compare<logType>: an enum is compared as a value", "[common][expectat
 
 namespace {
 
-class LimitRoot : public GReflectiveInterfaceT<LimitRoot, GCommonInterfaceT<LimitRoot>> {
+class GLimitRoot : public GReflectiveInterfaceT<GLimitRoot, GCommonInterfaceT<GLimitRoot>> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("root_d_", self.root_d));
+        return std::make_tuple(makeMember("root_d_", self.root_d));
     }
 
 public:
@@ -967,40 +964,40 @@ public:
     double root_d = 1.0;
 };
 
-class LimitDerived : public GReflectiveInterfaceT<LimitDerived, LimitRoot> {
+class GLimitDerived : public GReflectiveInterfaceT<GLimitDerived, GLimitRoot> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("d_", self.d), make_member("v_", self.v));
+        return std::make_tuple(makeMember("d_", self.d), makeMember("v_", self.v));
     }
 
 public:
-    static constexpr std::string_view class_name = "LimitDerived";
+    static constexpr std::string_view class_name = "GLimitDerived";
 
     double d = 2.0;
     std::vector<double> v{3.0, 4.0};
 };
 
-class LimitContainer : public GValueContainerT<double> {
+class GLimitContainer : public GValueContainerT<double> {
 public:
-    explicit LimitContainer(std::vector<double> const &values) {
+    explicit GLimitContainer(std::vector<double> const &values) {
         for(double const v : values) {
             this->push_back(v);
         }
     }
-    ~LimitContainer() override = default;
+    ~GLimitContainer() override = default;
 };
 
 /** Checks that x and y, which deviate by 1e-3 in one place, are similar within 1e-2, not 1e-6. */
 template <typename T>
 void checkLimitApplied(T const &x, T const &y) {
-    CHECK_NOTHROW(x.compare(y, expectation::FP_SIMILARITY, 1e-2));
-    CHECK_THROWS_AS(x.compare(y, expectation::FP_SIMILARITY, 1e-6), g_expectation_violation);
-    CHECK_NOTHROW(compare(x, y, "x", "y", expectation::FP_SIMILARITY, 1e-2));
+    CHECK_NOTHROW(x.compare(y, Expectation::FP_SIMILARITY, 1e-2));
+    CHECK_THROWS_AS(x.compare(y, Expectation::FP_SIMILARITY, 1e-6), GExpectationViolation);
+    CHECK_NOTHROW(compare(x, y, "x", "y", Expectation::FP_SIMILARITY, 1e-2));
     CHECK_THROWS_AS(
-        compare(x, y, "x", "y", expectation::FP_SIMILARITY, 1e-6),
-        g_expectation_violation
+        compare(x, y, "x", "y", Expectation::FP_SIMILARITY, 1e-6),
+        GExpectationViolation
     );
 }
 
@@ -1010,22 +1007,22 @@ TEST_CASE(
     "compare: the limit a caller passes applies to every floating point member",
     "[common][expectations][compare][limit]"
 ) {
-    LimitDerived const x;
+    GLimitDerived const x;
 
     SECTION("a member of the class itself") {
-        LimitDerived y;
+        GLimitDerived y;
         y.d += 1e-3;
         checkLimitApplied(x, y);
     }
 
     SECTION("a member of the parent slice") {
-        LimitDerived y;
+        GLimitDerived y;
         y.root_d += 1e-3;
         checkLimitApplied(x, y);
     }
 
     SECTION("an element of a container member") {
-        LimitDerived y;
+        GLimitDerived y;
         y.v[1] += 1e-3;
         checkLimitApplied(x, y);
     }
@@ -1035,23 +1032,23 @@ TEST_CASE(
     "GContainerT::compare_base: the limit a caller passes applies to the elements",
     "[common][expectations][compare][limit]"
 ) {
-    LimitContainer const x({1.0, 2.0});
-    LimitContainer const y({1.0, 2.0 + 1e-3});
-    CHECK_NOTHROW(x.compare_base(y, expectation::FP_SIMILARITY, 1e-2));
-    CHECK_THROWS_AS(x.compare_base(y, expectation::FP_SIMILARITY, 1e-6), g_expectation_violation);
+    GLimitContainer const x({1.0, 2.0});
+    GLimitContainer const y({1.0, 2.0 + 1e-3});
+    CHECK_NOTHROW(x.compare_base(y, Expectation::FP_SIMILARITY, 1e-2));
+    CHECK_THROWS_AS(x.compare_base(y, Expectation::FP_SIMILARITY, 1e-6), GExpectationViolation);
 }
 
 TEST_CASE(
-    "compare_t: the comparison takes its limit from the token",
-    "[common][expectations][compare_t][limit]"
+    "compareIdentity: the comparison takes its limit from the token",
+    "[common][expectations][compareIdentity][limit]"
 ) {
     double const a = 1.0;
     double const b = 1.0 + 1e-3;
-    GToken wide("X", expectation::FP_SIMILARITY, 1e-2);
-    compare_t(getIdentity(a, b, "a", "b"), wide);
+    GToken wide("X", Expectation::FP_SIMILARITY, 1e-2);
+    compareIdentity(getIdentity(a, b, "a", "b"), wide);
     CHECK(wide.expectationMet());
-    GToken narrow_token("X", expectation::FP_SIMILARITY, 1e-6);
-    compare_t(getIdentity(a, b, "a", "b"), narrow_token);
+    GToken narrow_token("X", Expectation::FP_SIMILARITY, 1e-6);
+    compareIdentity(getIdentity(a, b, "a", "b"), narrow_token);
     CHECK_FALSE(narrow_token.expectationMet());
 }
 
@@ -1079,18 +1076,18 @@ TEST_CASE(
     "compare<double>: an object holding a NaN equals its copy",
     "[common][expectations][compare][nan]"
 ) {
-    LimitDerived x;
+    GLimitDerived x;
     x.d = std::numeric_limits<double>::quiet_NaN();
-    LimitDerived const copy(x);
-    CHECK_NOTHROW(x.compare(copy, expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE));
+    GLimitDerived const copy(x);
+    CHECK_NOTHROW(x.compare(copy, Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE));
     CHECK_THROWS_AS(
-        x.compare(copy, expectation::INEQUALITY, CE_DEF_SIMILARITY_DIFFERENCE),
-        g_expectation_violation
+        x.compare(copy, Expectation::INEQUALITY, CE_DEF_SIMILARITY_DIFFERENCE),
+        GExpectationViolation
     );
-    LimitDerived const number;
+    GLimitDerived const number;
     CHECK_THROWS_AS(
-        x.compare(number, expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE),
-        g_expectation_violation
+        x.compare(number, Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE),
+        GExpectationViolation
     );
 }
 
@@ -1155,7 +1152,7 @@ TEST_CASE(
     std::string const message = violationOf(
         a,
         std::map<int, std::string>{{1, "one"}, {2, "zwei"}},
-        expectation::EQUALITY,
+        Expectation::EQUALITY,
         0.
     );
     CHECK(message.contains("a[1]"));
@@ -1184,7 +1181,7 @@ TEST_CASE(
 ) {
     ViewDerived const a;
     ViewDerived const b;
-    auto const converted = static_cast<identity<ViewBase>>(getIdentity(a, b, "a", "b"));
+    auto const converted = static_cast<Identity<ViewBase>>(getIdentity(a, b, "a", "b"));
     CHECK(converted.x_name.contains("ViewBase"));
     CHECK(converted.x_name.ends_with(")a"));
     CHECK(converted.y_name.contains("ViewBase"));
@@ -1197,32 +1194,32 @@ TEST_CASE(
 // The remaining public parts of the comparison
 
 TEST_CASE("GToken: an empty error message is refused", "[common][expectations][GToken]") {
-    GToken t("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK_THROWS_AS(t.registerErrorMessage(std::string{}), gem_exception);
+    GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    CHECK_THROWS_AS(t.registerErrorMessage(std::string{}), GException);
 }
 
 TEST_CASE(
     "GToken: INEQUALITY is met by one success; toString() lists failures only for equality",
     "[common][expectations][GToken]"
 ) {
-    GToken inequality("X", expectation::INEQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken inequality("X", Expectation::INEQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     CHECK_FALSE(inequality.expectationMet());
     inequality.incrTestCounter();
     inequality.registerErrorMessage("first differs");
     CHECK_FALSE(inequality.expectationMet());
     CHECK(inequality.toString().contains("not met in X"));
     CHECK_FALSE(inequality.toString().contains("first differs"));
-    CHECK(inequality.getExpectationStr() == "INEQUALITY");
+    CHECK(inequality.expectationStr() == "INEQUALITY");
     inequality.incrTestCounter();
     inequality.incrSuccessCounter();
     CHECK(inequality.expectationMet());
     CHECK(inequality.toString().contains("met in X"));
 
-    GToken equality("Y", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    GToken equality("Y", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     equality.incrTestCounter();
     equality.registerErrorMessage("second differs");
     CHECK(equality.toString().contains("second differs"));
-    CHECK_THROWS_AS(equality.evaluate(), g_expectation_violation);
+    CHECK_THROWS_AS(equality.evaluate(), GExpectationViolation);
 }
 
 namespace {
@@ -1259,8 +1256,8 @@ TEST_CASE(
     CHECK(cast_id.x_name == "(const NamedBase&)a");
     CHECK(cast_id.y_name == "(const NamedBase&)b");
 
-    GToken token("X", expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
-    compare_t(getIdentity(base_id.x.value, base_id.y.value, "a.value", "b.value"), token);
+    GToken token("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
+    compareIdentity(getIdentity(base_id.x.value, base_id.y.value, "a.value", "b.value"), token);
     CHECK(token.expectationMet());
 }
 
@@ -1268,74 +1265,74 @@ TEST_CASE(
     "compare: the concepts sort types into pointers and ranges and values",
     "[common][expectations][compare]"
 ) {
-    STATIC_REQUIRE(GemPointer<std::shared_ptr<CmpObj>>);
-    STATIC_REQUIRE(GemPointer<std::unique_ptr<CmpObj>>);
+    STATIC_REQUIRE(GemPointer<std::shared_ptr<GCmpObj>>);
+    STATIC_REQUIRE(GemPointer<std::unique_ptr<GCmpObj>>);
     STATIC_REQUIRE_FALSE(GemPointer<std::shared_ptr<int>>);
     STATIC_REQUIRE(ComparedAsRange<std::vector<int>>);
     STATIC_REQUIRE(ComparedAsRange<std::set<double>>);
     STATIC_REQUIRE_FALSE(ComparedAsRange<std::string>);
-    STATIC_REQUIRE_FALSE(ComparedAsRange<CmpObj>);
+    STATIC_REQUIRE_FALSE(ComparedAsRange<GCmpObj>);
     STATIC_REQUIRE(ComparedByValue<int>);
     STATIC_REQUIRE(ComparedByValue<std::string>);
     STATIC_REQUIRE_FALSE(ComparedByValue<double>);
-    STATIC_REQUIRE_FALSE(ComparedByValue<CmpObj>);
+    STATIC_REQUIRE_FALSE(ComparedByValue<GCmpObj>);
     STATIC_REQUIRE_FALSE(ComparedByValue<std::vector<int>>);
-    STATIC_REQUIRE_FALSE(ComparedByValue<std::shared_ptr<CmpObj>>);
+    STATIC_REQUIRE_FALSE(ComparedByValue<std::shared_ptr<GCmpObj>>);
 }
 
 TEST_CASE(
     "valuesMeet / elementsMeet / valueViolation / byValueExpectationName",
     "[common][expectations][compare]"
 ) {
-    CHECK(valuesMeet(1.0, 1.0 + 1e-3, expectation::FP_SIMILARITY, 1e-2));
-    CHECK_FALSE(valuesMeet(1.0, 1.0 + 1e-3, expectation::FP_SIMILARITY, 1e-6));
-    CHECK_FALSE(valuesMeet(1.0, 1.0 + 1e-3, expectation::EQUALITY, 1e-2));
-    CHECK(valuesMeet(1.0, 1.0 + 1e-3, expectation::INEQUALITY, 1e-2));
-    CHECK(valuesMeet(3, 3, expectation::FP_SIMILARITY, 0.));
-    CHECK(valuesMeet(3, 4, expectation::INEQUALITY, 0.));
+    CHECK(valuesMeet(1.0, 1.0 + 1e-3, Expectation::FP_SIMILARITY, 1e-2));
+    CHECK_FALSE(valuesMeet(1.0, 1.0 + 1e-3, Expectation::FP_SIMILARITY, 1e-6));
+    CHECK_FALSE(valuesMeet(1.0, 1.0 + 1e-3, Expectation::EQUALITY, 1e-2));
+    CHECK(valuesMeet(1.0, 1.0 + 1e-3, Expectation::INEQUALITY, 1e-2));
+    CHECK(valuesMeet(3, 3, Expectation::FP_SIMILARITY, 0.));
+    CHECK(valuesMeet(3, 4, Expectation::INEQUALITY, 0.));
 
-    CHECK(elementsMeet(CmpObj(1), CmpObj(1), expectation::EQUALITY, 0.));
-    CHECK_FALSE(elementsMeet(CmpObj(1), CmpObj(2), expectation::EQUALITY, 0.));
-    CHECK(elementsMeet(std::vector<int>{1}, std::vector<int>{2}, expectation::INEQUALITY, 0.));
-    CHECK(elementsMeet(2.0, 2.0, expectation::EQUALITY, 0.));
+    CHECK(elementsMeet(GCmpObj(1), GCmpObj(1), Expectation::EQUALITY, 0.));
+    CHECK_FALSE(elementsMeet(GCmpObj(1), GCmpObj(2), Expectation::EQUALITY, 0.));
+    CHECK(elementsMeet(std::vector<int>{1}, std::vector<int>{2}, Expectation::INEQUALITY, 0.));
+    CHECK(elementsMeet(2.0, 2.0, Expectation::EQUALITY, 0.));
 
     std::string const message = valueViolation("EQUALITY", "a", 1, "b", 2);
     CHECK(message.contains("Expectation of EQUALITY was violated"));
     CHECK(message.contains("a = 1"));
     CHECK(message.contains("b = 2"));
 
-    CHECK(byValueExpectationName(expectation::INEQUALITY) == "INEQUALITY");
-    CHECK(byValueExpectationName(expectation::EQUALITY) == "FP_SIMILARITY / EQUALITY");
-    CHECK(byValueExpectationName(expectation::FP_SIMILARITY) == "FP_SIMILARITY / EQUALITY");
+    CHECK(byValueExpectationName(Expectation::INEQUALITY) == "INEQUALITY");
+    CHECK(byValueExpectationName(Expectation::EQUALITY) == "FP_SIMILARITY / EQUALITY");
+    CHECK(byValueExpectationName(Expectation::FP_SIMILARITY) == "FP_SIMILARITY / EQUALITY");
 }
 
 TEST_CASE(
-    "compare_base_t / g_compare_members: the slice and the member list are compared under the "
+    "compareBase / compareMembers: the slice and the member list are compared under the "
     "token",
-    "[common][expectations][compare_t]"
+    "[common][expectations][compareIdentity]"
 ) {
-    LimitDerived const x;
-    LimitDerived y;
+    GLimitDerived const x;
+    GLimitDerived y;
     y.root_d += 1e-3;
-    GToken wide("X", expectation::FP_SIMILARITY, 1e-2);
-    compare_base_t<LimitRoot>(x, y, wide);
-    CHECK(wide.getTestCounter() == 1);
+    GToken wide("X", Expectation::FP_SIMILARITY, 1e-2);
+    compareBase<GLimitRoot>(x, y, wide);
+    CHECK(wide.testCounter() == 1);
     CHECK(wide.expectationMet());
-    GToken narrow_token("X", expectation::FP_SIMILARITY, 1e-6);
-    compare_base_t<LimitRoot>(x, y, narrow_token);
+    GToken narrow_token("X", Expectation::FP_SIMILARITY, 1e-6);
+    compareBase<GLimitRoot>(x, y, narrow_token);
     CHECK_FALSE(narrow_token.expectationMet());
 
     double const d = 1.0;
     double const d_near = 1.0 + 1e-3;
     int const i = 4;
-    GToken members("X", expectation::FP_SIMILARITY, 1e-2);
-    g_compare_members(
-        std::make_tuple(make_member("d", d), make_member("i", i)),
-        std::make_tuple(make_member("d", d_near), make_member("i", i)),
+    GToken members("X", Expectation::FP_SIMILARITY, 1e-2);
+    compareMembers(
+        std::make_tuple(makeMember("d", d), makeMember("i", i)),
+        std::make_tuple(makeMember("d", d_near), makeMember("i", i)),
         members
     );
-    CHECK(members.getTestCounter() == 2);
-    CHECK(members.getSuccessCounter() == 2);
+    CHECK(members.testCounter() == 2);
+    CHECK(members.successCounter() == 2);
 }
 
 TEST_CASE("compare<time_point>: different time points differ", "[common][expectations][compare]") {
@@ -1356,9 +1353,9 @@ namespace {
 struct MemberCompared {
     double x = 0.;
 
-    void compare(MemberCompared const &cp, expectation const &e, double const &limit) const {
+    void compare(MemberCompared const &cp, Expectation const &e, double const &limit) const {
         GToken token("MemberCompared", e, limit);
-        compare_t(getIdentity(x, cp.x, "x", "cp.x"), token);
+        compareIdentity(getIdentity(x, cp.x, "x", "cp.x"), token);
         token.evaluate();
     }
 };
@@ -1378,33 +1375,30 @@ TEST_CASE(
     // Two objects with the same contents at different addresses are equal ...
     auto const a = std::make_shared<MemberCompared>(MemberCompared{1.});
     auto const b = std::make_shared<MemberCompared>(MemberCompared{1.});
-    CHECK_NOTHROW(compare(a, b, "a", "b", expectation::EQUALITY, 0.));
-    CHECK_THROWS_AS(compare(a, b, "a", "b", expectation::INEQUALITY, 0.), g_expectation_violation);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::INEQUALITY, 0.), GExpectationViolation);
 
     // ... and two with other contents differ, under the limit of FP_SIMILARITY
     auto const c = std::make_unique<MemberCompared>(MemberCompared{1.5});
     auto const d = std::make_unique<MemberCompared>(MemberCompared{1.});
-    CHECK_THROWS_AS(compare(c, d, "c", "d", expectation::EQUALITY, 0.), g_expectation_violation);
-    CHECK_NOTHROW(compare(c, d, "c", "d", expectation::INEQUALITY, 0.));
-    CHECK_NOTHROW(compare(c, d, "c", "d", expectation::FP_SIMILARITY, 1.));
+    CHECK_THROWS_AS(compare(c, d, "c", "d", Expectation::EQUALITY, 0.), GExpectationViolation);
+    CHECK_NOTHROW(compare(c, d, "c", "d", Expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(compare(c, d, "c", "d", Expectation::FP_SIMILARITY, 1.));
 
     // The null rules of the pointer overload: two empty pointers are equal, empty and full differ
     std::shared_ptr<MemberCompared> const empty_1;
     std::shared_ptr<MemberCompared> const empty_2;
-    CHECK_NOTHROW(compare(empty_1, empty_2, "e1", "e2", expectation::EQUALITY, 0.));
+    CHECK_NOTHROW(compare(empty_1, empty_2, "e1", "e2", Expectation::EQUALITY, 0.));
     CHECK_THROWS_AS(
-        compare(empty_1, a, "e1", "a", expectation::EQUALITY, 0.),
-        g_expectation_violation
+        compare(empty_1, a, "e1", "a", Expectation::EQUALITY, 0.),
+        GExpectationViolation
     );
-    CHECK_NOTHROW(compare(empty_1, a, "e1", "a", expectation::INEQUALITY, 0.));
+    CHECK_NOTHROW(compare(empty_1, a, "e1", "a", Expectation::INEQUALITY, 0.));
 
     // In a container, element by element through the member
     std::vector<std::shared_ptr<MemberCompared>> const v1{a, std::make_shared<MemberCompared>()};
     std::vector<std::shared_ptr<MemberCompared>> const v2{b, std::make_shared<MemberCompared>()};
     std::vector<std::shared_ptr<MemberCompared>> const v3{b, std::make_shared<MemberCompared>(*c)};
-    CHECK_NOTHROW(compare(v1, v2, "v1", "v2", expectation::EQUALITY, 0.));
-    CHECK_THROWS_AS(
-        compare(v1, v3, "v1", "v3", expectation::EQUALITY, 0.),
-        g_expectation_violation
-    );
+    CHECK_NOTHROW(compare(v1, v2, "v1", "v2", Expectation::EQUALITY, 0.));
+    CHECK_THROWS_AS(compare(v1, v3, "v1", "v3", Expectation::EQUALITY, 0.), GExpectationViolation);
 }

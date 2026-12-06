@@ -37,9 +37,9 @@
 #include <vector>
 
 #include "common/GLogger.hpp"
-#include "common/GScopeExit.hpp"
+#include "common/GScopeExitT.hpp"
 
-using Gem::Common::GScopeExit;
+using Gem::Common::GScopeExitT;
 
 namespace {
 
@@ -57,10 +57,13 @@ struct CapturingTarget : Gem::Common::GBaseLogTarget {
 } // anonymous namespace
 
 /******************************************************************************/
-TEST_CASE("GScopeExit: the callable runs when the scope is left normally", "[common][scope-exit]") {
+TEST_CASE(
+    "GScopeExitT: the callable runs when the scope is left normally",
+    "[common][scope-exit]"
+) {
     int runs = 0;
     {
-        const GScopeExit guard([&runs] { ++runs; });
+        const GScopeExitT guard([&runs] { ++runs; });
         CHECK(runs == 0);
     }
     CHECK(runs == 1);
@@ -68,12 +71,12 @@ TEST_CASE("GScopeExit: the callable runs when the scope is left normally", "[com
 
 /******************************************************************************/
 TEST_CASE(
-    "GScopeExit: the callable runs when an exception leaves the scope",
+    "GScopeExitT: the callable runs when an exception leaves the scope",
     "[common][scope-exit]"
 ) {
     int runs = 0;
     try {
-        const GScopeExit guard([&runs] { ++runs; });
+        const GScopeExitT guard([&runs] { ++runs; });
         throw std::runtime_error("leaves the scope");
     }
     catch(const std::runtime_error &) {
@@ -83,24 +86,24 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-TEST_CASE("GScopeExit: after release() the callable does not run", "[common][scope-exit]") {
+TEST_CASE("GScopeExitT: after release() the callable does not run", "[common][scope-exit]") {
     int runs = 0;
     {
-        GScopeExit guard([&runs] { ++runs; });
+        GScopeExitT guard([&runs] { ++runs; });
         guard.release();
     }
     CHECK(runs == 0);
 }
 
 /******************************************************************************/
-TEST_CASE("GScopeExit: a move hands the callable on; it runs once", "[common][scope-exit]") {
-    static_assert(not std::is_copy_constructible_v<GScopeExit<void (*)()>>);
-    static_assert(std::is_move_constructible_v<GScopeExit<void (*)()>>);
+TEST_CASE("GScopeExitT: a move hands the callable on; it runs once", "[common][scope-exit]") {
+    static_assert(not std::is_copy_constructible_v<GScopeExitT<void (*)()>>);
+    static_assert(std::is_move_constructible_v<GScopeExitT<void (*)()>>);
     int runs = 0;
     {
-        GScopeExit first([&runs] { ++runs; });
+        GScopeExitT first([&runs] { ++runs; });
         {
-            const GScopeExit second(std::move(first));
+            const GScopeExitT second(std::move(first));
             CHECK(runs == 0);
         }
         CHECK(runs == 1); // the new owner ran it
@@ -110,7 +113,7 @@ TEST_CASE("GScopeExit: a move hands the callable on; it runs once", "[common][sc
 
 /******************************************************************************/
 TEST_CASE(
-    "GScopeExit: an exception of the callable is logged and not thrown",
+    "GScopeExitT: an exception of the callable is logged and not thrown",
     "[common][scope-exit]"
 ) {
     auto const capture = std::make_shared<CapturingTarget>();
@@ -118,7 +121,7 @@ TEST_CASE(
 
     bool ran = false;
     CHECK_NOTHROW([&ran] {
-        const GScopeExit guard([&ran] {
+        const GScopeExitT guard([&ran] {
             ran = true;
             throw std::runtime_error("the clean-up failed");
         });

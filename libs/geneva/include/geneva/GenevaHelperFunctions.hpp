@@ -58,32 +58,31 @@ namespace Gem::Geneva {
  * returned value is always "better". Optimization algorithms should retrieve fitness only through
  * this function.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-double minOnly_transformed_fitness(const Genome::GGenome &item, std::size_t id = 0);
+double minOnlyTransformedFitness(const Genome::GGenome &item, std::size_t id = 0);
 
 /******************************************************************************/
 /**
  * @brief The order of two fitness values under an optimization direction (MAXIMIZE: larger is better).
  *
- * Gem::Common::isStrictlyBetter() and its three companions with the direction as a sortOrder: strict
+ * Gem::Common::isStrictlyBetter() and its three companions with the direction as a SortOrder: strict
  * means a tie is neither better nor worse; NaN is worse than every number and equal to another NaN;
  * isBetterOrEqual(x, y, m) is exactly not isStrictlyBetter(y, x, m).
  */
-[[nodiscard]] bool isStrictlyBetter(double x, double y, maxMode m);
+[[nodiscard]] bool isStrictlyBetter(double x, double y, MaxMode m);
 /** @brief Strictly worse: isStrictlyBetter(y, x, m) */
-[[nodiscard]] bool isStrictlyWorse(double x, double y, maxMode m);
+[[nodiscard]] bool isStrictlyWorse(double x, double y, MaxMode m);
 /** @brief Better or equal: not isStrictlyBetter(y, x, m) */
-[[nodiscard]] bool isBetterOrEqual(double x, double y, maxMode m);
+[[nodiscard]] bool isBetterOrEqual(double x, double y, MaxMode m);
 /** @brief Worse or equal: not isStrictlyBetter(x, y, m) */
-[[nodiscard]] bool isWorseOrEqual(double x, double y, maxMode m);
+[[nodiscard]] bool isWorseOrEqual(double x, double y, MaxMode m);
 
 /******************************************************************************/
 /**
  * @brief The order of two evaluated individuals by their main fitness criterion.
  *
- * Compares minOnly_transformed_fitness() of criterion 0 with the order of the values above, so a tie is
+ * Compares minOnlyTransformedFitness() of criterion 0 with the order of the values above, so a tie is
  * neither better nor worse and NaN is worse than every number. Both individuals must be evaluated and
- * share the same maxMode (checked).
+ * share the same MaxMode (checked).
  */
 [[nodiscard]] bool isStrictlyBetter(const Genome::GGenome &x, const Genome::GGenome &y);
 /** @brief Strictly worse: isStrictlyBetter(y, x) */

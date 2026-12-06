@@ -44,7 +44,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * stream when their columns are the same (the algorithm keeps its resume state until after
  * INIT), after cutting them back to the checkpoint: the rows whose chain_iteration is past the
  * checkpoint's -- the one before the resumed run's first, counted through the chain with the chain
- * offset the checkpoint holds (GOptimizationAlgorithmBase::getChainOffset()) -- are dropped
+ * offset the checkpoint holds (GOptimizationAlgorithmBase::chainOffset()) -- are dropped
  * (GStreamOptions::resumeColumn).
  *
  * @param name The name of the stream
@@ -58,23 +58,23 @@ void GMonitorStream::declare(
     GOptimizationAlgorithmBase const &goa,
     std::vector<std::shared_ptr<Gem::Common::Record::GSink>> sinks
 ) {
-    using Gem::Common::Record::columnType;
+    using Gem::Common::Record::ColumnType;
     using Gem::Common::Record::GColumn;
     const bool resumed = goa.resumedFromCheckpoint();
     columns.insert(
         columns.begin(),
-        {GColumn{.name = "algorithm", .type = columnType::TEXT},
-         GColumn{.name = "iteration", .type = columnType::UNSIGNED},
-         GColumn{.name = "chain_iteration", .type = columnType::UNSIGNED}}
+        {GColumn{.name = "algorithm", .type = ColumnType::TEXT},
+         GColumn{.name = "iteration", .type = ColumnType::UNSIGNED},
+         GColumn{.name = "chain_iteration", .type = ColumnType::UNSIGNED}}
     );
     stream_ = Gem::Common::Record::recorder().stream(
         name,
         std::move(columns),
-        Gem::Common::Record::withTime::none,
+        Gem::Common::Record::WithTime::NONE,
         {.sinks = std::move(sinks),
          .resume = resumed,
-         .resumeColumn = resumed ? "chain_iteration" : "",
-         .resumeAfter = static_cast<double>(chainIteration(goa)) - 1.}
+         .resume_column = resumed ? "chain_iteration" : "",
+         .resume_after = static_cast<double>(chainIteration(goa)) - 1.}
     );
 }
 
@@ -86,7 +86,7 @@ void GMonitorStream::declare(
  * @return Its name, its iteration and the iteration counted through the chain
  */
 Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &goa) {
-    return {goa.getAlgorithmName(), std::uint64_t{goa.getIteration()}, chainIteration(goa)};
+    return {goa.algorithmName(), std::uint64_t{goa.iteration()}, chainIteration(goa)};
 }
 
 /******************************************************************************/
@@ -97,7 +97,7 @@ Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &
  * @return Its iteration plus the iterations of the chain before it
  */
 std::uint64_t GMonitorStream::chainIteration(GOptimizationAlgorithmBase const &goa) {
-    return std::uint64_t{goa.getIteration()} + goa.getChainOffset();
+    return std::uint64_t{goa.iteration()} + goa.chainOffset();
 }
 
 /******************************************************************************/

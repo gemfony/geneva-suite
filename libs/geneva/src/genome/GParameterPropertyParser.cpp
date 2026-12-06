@@ -62,15 +62,15 @@ namespace Gem::Geneva::Genome {
 namespace {
 
 /**
- * @brief Aborts parsing by throwing a gem_exception that reports the offending fragment.
+ * @brief Aborts parsing by throwing a GException that reports the offending fragment.
  *
  * Marked [[noreturn]]: it always throws and never returns to the caller.
  *
  * @param raw The raw (sub)string that could not be parsed, included verbatim in the error message
  */
 [[noreturn]] void fail(const std::string &raw) {
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
         << "Could not parse parameter-property fragment: " << raw << '\n'
     );
 }
@@ -102,14 +102,14 @@ par_type readToken(const std::string &s, const std::string &raw) {
  * @param tok The comma-split argument tokens of the spec
  * @param first The position of the step count in @p tok
  * @param raw The raw fragment content, for the error messages
- * @return The step count, or GPP_DEF_NSTEPS if none is given
+ * @return The step count, or GPP_DEFAULT_N_STEPS if none is given
  */
 std::size_t
 readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::string &raw) {
     for(std::size_t k = first; k < tok.size(); ++k) {
         if(not Gem::Common::parseWhole<std::size_t>(tok[k])) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "\"" << tok[k] << "\" in (" << raw << ") is not a step count." << '\n'
                 << "A parameter-scan specification carries no label or name: a variable is"
                 << " addressed by its index (a progress plot names its variables with"
@@ -120,31 +120,32 @@ readNSteps(const std::vector<std::string> &tok, std::size_t first, const std::st
     if(tok.size() > first + 1) {
         fail(raw);
     }
-    return tok.size() == first + 1 ? readToken<std::size_t>(tok[first], raw) : GPP_DEF_NSTEPS;
+    return tok.size() == first + 1 ? readToken<std::size_t>(tok[first], raw) : GPP_DEFAULT_N_STEPS;
 }
 
 /**
- * @brief Builds a parPropSpec for a numeric (d/f/i) parameter from its argument tokens.
+ * @brief Builds a GParPropSpecT for a numeric (d/f/i) parameter from its argument tokens.
  *
  * Fills the index, lower/upper boundaries and step count of the spec. The first three tokens
  * are the mandatory index, lower boundary and upper boundary; an optional fourth is the step
- * count (GPP_DEF_NSTEPS when none is given). See readNSteps() for what else is refused.
+ * count (GPP_DEFAULT_N_STEPS when none is given). See readNSteps() for what else is refused.
  *
  * @tparam par_type The parameter value type of the spec (double, float or std::int32_t)
  * @param tok The comma-split argument tokens of the spec (at least index, lower, upper)
  * @param raw The raw fragment content, forwarded to fail() for error reporting
- * @return A fully populated parPropSpec<par_type> describing the parameter scan
+ * @return A fully populated GParPropSpecT<par_type> describing the parameter scan
  */
 template <typename par_type>
-parPropSpec<par_type> makeNumericSpec(const std::vector<std::string> &tok, const std::string &raw) {
+GParPropSpecT<par_type>
+makeNumericSpec(const std::vector<std::string> &tok, const std::string &raw) {
     if(tok.size() < 3) {
         fail(raw);
     }
-    parPropSpec<par_type> spec;
+    GParPropSpecT<par_type> spec;
     spec.index = readToken<std::size_t>(tok[0], raw);
-    spec.lowerBoundary = readToken<par_type>(tok[1], raw);
-    spec.upperBoundary = readToken<par_type>(tok[2], raw);
-    spec.nSteps = readNSteps(tok, 3, raw);
+    spec.lower_boundary = readToken<par_type>(tok[1], raw);
+    spec.upper_boundary = readToken<par_type>(tok[2], raw);
+    spec.n_steps = readNSteps(tok, 3, raw);
     return spec;
 }
 
@@ -168,7 +169,7 @@ GParameterPropertyParser::GParameterPropertyParser(std::string rw)
  *
  * @return The unparsed raw parameter-property string
  */
-std::string GParameterPropertyParser::getRawParameterDescription() const {
+std::string GParameterPropertyParser::rawParameterDescription() const {
     return raw_;
 }
 
@@ -229,8 +230,8 @@ void GParameterPropertyParser::parse() {
 
     // We only accept a single "simple-scan" entry. Complain, if more than one was found.
     if(s_spec_vec_.size() > 1) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Found " << s_spec_vec_.size() << " simple scan entries where a" << '\n'
             << "maximum of 1 is allowed" << '\n'
         );
@@ -325,8 +326,8 @@ void GParameterPropertyParser::applyFragment(char type, std::string const &conte
         if(tok.empty()) {
             fail(content);
         }
-        simpleScanSpec spec{};
-        spec.nItems = readToken<std::size_t>(tok[0], content);
+        SimpleScanSpec spec{};
+        spec.n_items = readToken<std::size_t>(tok[0], content);
         s_spec_vec_.push_back(spec);
     }
     else {
@@ -338,7 +339,7 @@ void GParameterPropertyParser::applyFragment(char type, std::string const &conte
 /**
  * @brief applyFragment() 'b' branch: parse a boolean parameter-scan spec.
  *
- * Layout: index[,lowerBoundary,upperBoundary][,nSteps]. nSteps (default GPP_DEF_NSTEPS) is the
+ * Layout: index[,lowerBoundary,upperBoundary][,nSteps]. nSteps (default GPP_DEFAULT_N_STEPS) is the
  * number of draws of a random scan; a grid scan visits the two boolean values whatever it says.
  * See readNSteps() for what else is refused.
  *
@@ -352,17 +353,17 @@ void GParameterPropertyParser::applyBoolFragment(
     if(tok.empty() || tok[0].empty()) {
         fail(content);
     }
-    parPropSpec<bool> spec;
+    GParPropSpecT<bool> spec;
     spec.index = readToken<std::size_t>(tok[0], content);
-    spec.lowerBoundary = false;
-    spec.upperBoundary = true;
+    spec.lower_boundary = false;
+    spec.upper_boundary = true;
     std::size_t n_steps_at = 1; // b(index[, nSteps])
     if(tok.size() >= 3) {       // b(index, lower, upper[, nSteps])
-        spec.lowerBoundary = readToken<bool>(tok[1], content);
-        spec.upperBoundary = readToken<bool>(tok[2], content);
+        spec.lower_boundary = readToken<bool>(tok[1], content);
+        spec.upper_boundary = readToken<bool>(tok[2], content);
         n_steps_at = 3;
     }
-    spec.nSteps = readNSteps(tok, n_steps_at, content);
+    spec.n_steps = readNSteps(tok, n_steps_at, content);
     b_spec_vec_.push_back(spec);
 }
 
@@ -375,7 +376,7 @@ void GParameterPropertyParser::applyBoolFragment(
  *
  * @return The nItems of the (single) simple-scan entry, or 0 if no simple-scan entry was specified
  */
-std::size_t GParameterPropertyParser::getNSimpleScanItems() const {
+std::size_t GParameterPropertyParser::nSimpleScanItems() const {
     if(s_spec_vec_.empty()) {
         return static_cast<std::size_t>(0);
     }
@@ -387,7 +388,7 @@ std::size_t GParameterPropertyParser::getNSimpleScanItems() const {
         " simple scan entries where at most 1 is allowed"
     );
 
-    return s_spec_vec_.front().nItems;
+    return s_spec_vec_.front().n_items;
 }
 
 /******************************************************************************/

@@ -74,8 +74,8 @@ public:
     explicit GStdThreadConsumerT(const config_type &config = {})
       : pool_(
             "consumer:stc",
-            config.nThreads,
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            config.n_threads,
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         ) {
         instances_constructed().fetch_add(1, std::memory_order_relaxed);
     }
@@ -116,13 +116,13 @@ protected:
         // evaluated (null/already-resolved slots are no-ops); an item that throws records its own failure
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
         pool_.blocking_for_each(items, [](item_ptr &it) {
-            if(it && it->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS) {
+            if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 try {
                     it->process();
                 }
                 // processBatch() reports equal messages of a batch once, with their count
                 // NOLINTNEXTLINE(bugprone-empty-catch): the item holds its failure and its message
-                catch(const Gem::Courtier::g_processing_exception &) {
+                catch(const Gem::Courtier::GProcessingException &) {
                 }
             }
         });

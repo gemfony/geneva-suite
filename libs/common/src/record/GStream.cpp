@@ -59,22 +59,22 @@ namespace Detail {
  */
 GStreamCore::GStreamCore(
     GStreamInfo info,
-    withTime time,
+    WithTime time,
     GStreamOptions options,
     std::source_location declarer
 )
   : info_(std::move(info))
   , time_(time)
   , sinks_(std::move(options.sinks))
-  , flush_every_(options.flushEvery)
+  , flush_every_(options.flush_every)
   , declarer_(declarer) {
     info_.resume = options.resume;
-    info_.resumeColumn = options.resumeColumn;
-    info_.resumeAfter = options.resumeAfter;
+    info_.resume_column = options.resume_column;
+    info_.resume_after = options.resume_after;
     // A plot sink of a resumed stream reads the earlier rows from the stream's own CSV file
     for(auto const &sink : sinks_) {
         if(auto const *csv = dynamic_cast<GCsvSink const *>(sink.get())) {
-            info_.csvFile = csv->fileFor(info_);
+            info_.csv_file = csv->fileFor(info_);
             break;
         }
     }
@@ -88,7 +88,7 @@ GStreamCore::GStreamCore(
  * @param row One value per column (the time column excepted), in column order
  */
 void GStreamCore::append(GRow row) {
-    const std::size_t offset = time_ == withTime::none ? 0 : 1;
+    const std::size_t offset = time_ == WithTime::NONE ? 0 : 1;
     checkThat(
         row.size() + offset == info_.columns.size(),
         "The stream \"",
@@ -120,10 +120,10 @@ void GStreamCore::append(GRow row) {
     const std::scoped_lock lk(mutex_);
     checkThat(not closed_, "The stream \"", info_.name, "\" is closed; it takes no further row");
     this->refuseAfterFailedOpen_();
-    if(time_ == withTime::wall) {
+    if(time_ == WithTime::WALL) {
         row.insert(row.begin(), GValue(std::chrono::system_clock::now()));
     }
-    else if(time_ == withTime::steady) {
+    else if(time_ == WithTime::STEADY) {
         row.insert(
             row.begin(),
             GValue(std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count())
@@ -261,9 +261,9 @@ void GStreamCore::flushLocked_() {
  */
 void GStreamCore::refuseAfterFailedOpen_() const {
     if(sinks_begun_ > 0 && not sinks_open_) {
-        throw gem_exception(
-            g_error_streamer() << "A sink of the stream \"" << info_.name
-                               << "\" failed to open; the stream takes no further row" << '\n'
+        throw GException(
+            GErrorStreamer() << "A sink of the stream \"" << info_.name
+                             << "\" failed to open; the stream takes no further row" << '\n'
         );
     }
 }

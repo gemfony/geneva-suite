@@ -63,7 +63,7 @@ using Gem::Tests::populationOf;
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Geneva::Tests::bestSphere;
-using Gem::Geneva::Tests::FlatSphere;
+using Gem::Geneva::Tests::GFlatSphereT;
 
 namespace {
 
@@ -75,14 +75,14 @@ namespace {
  * heavy-tailed visiting jumps and generalized acceptance that let GSA escape local optima.
  */
 template <std::size_t N_DIM>
-class RastriginGSA : public Genome::GGenomeT<RastriginGSA<N_DIM>> {
+class GRastriginGSAT : public Genome::GGenomeT<GRastriginGSAT<N_DIM>> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
-        Gem::Common::templateClassName<"RastriginGSA", N_DIM>();
+        Gem::Common::templateClassName<"GRastriginGSAT", N_DIM>();
 
-    RastriginGSA() {
+    GRastriginGSAT() {
         Genome::GGenomeBuilder b;
         b.addDoubles(N_DIM, Genome::Bounds{-5.12, 5.12})
             .init(3.0); // structure only; GSA needs no adaptor
@@ -102,7 +102,7 @@ protected:
 
 /** @brief Rastrigin value of the best individual, also asserting the constraints held. */
 template <std::size_t N_DIM>
-double bestRastrigin(const RastriginGSA<N_DIM> &best) {
+double bestRastrigin(const GRastriginGSAT<N_DIM> &best) {
     auto const v = best.template parameterValues<double>();
     double s = 10. * static_cast<double>(v.size());
     for(double const x : v) {
@@ -131,10 +131,10 @@ TEST_CASE(
         pop->settings().max_iterations = ITER;
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 100000;
-        pop->push_back(FlatSphere<5>().clone());
+        pop->push_back(GFlatSphereT<5>().clone());
         pop->optimize();
-        CHECK(pop->getIteration() <= ITER);
-        auto best = pop->getBestGlobalIndividual<FlatSphere<5>>();
+        CHECK(pop->iteration() <= ITER);
+        auto best = pop->getBestGlobalIndividual<GFlatSphereT<5>>();
         REQUIRE(best);
         return bestSphere(*best);
     };
@@ -155,10 +155,10 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the chains fully converge
     pop->settings().report_interval = 100000;
-    pop->push_back(FlatSphere<5>().clone());
+    pop->push_back(GFlatSphereT<5>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<FlatSphere<5>>();
+    auto best = pop->getBestGlobalIndividual<GFlatSphereT<5>>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 1.e-2); // far below the f = 5 * 9 = 45 start
 }
@@ -172,10 +172,10 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gs
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the chains fully converge
     pop->settings().report_interval = 100000;
-    pop->push_back(FlatSphere<10>().clone());
+    pop->push_back(GFlatSphereT<10>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<FlatSphere<10>>();
+    auto best = pop->getBestGlobalIndividual<GFlatSphereT<10>>();
     REQUIRE(best);
     // Soft bound with margin: archive-free SA keeps a heavy tail (isolated runs reach ~1.2, in-suite ~1.9
     // depending on the shared-RNG state), so a < 1.0 bound flaked. < 5.0 is still a strong convergence
@@ -200,9 +200,9 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
         pop->settings().max_iterations = ITER;
         pop->settings().max_stall_iterations = 0; // run the full budget
         pop->settings().report_interval = 100000;
-        pop->push_back(FlatSphere<N>().clone());
+        pop->push_back(GFlatSphereT<N>().clone());
         pop->optimize();
-        return bestSphere(*pop->getBestGlobalIndividual<FlatSphere<N>>());
+        return bestSphere(*pop->getBestGlobalIndividual<GFlatSphereT<N>>());
     };
 
     const double strict = run(1.0);     // faithful default: cools too fast at this dimension
@@ -230,9 +230,9 @@ TEST_CASE(
         pop->settings().reannealing_steps =
             400; // periodically re-open the cooling clock to escape local optima
         pop->settings().report_interval = 100000;
-        pop->push_back(RastriginGSA<5>().clone());
+        pop->push_back(GRastriginGSAT<5>().clone());
         pop->optimize();
-        auto best = pop->getBestGlobalIndividual<RastriginGSA<5>>();
+        auto best = pop->getBestGlobalIndividual<GRastriginGSAT<5>>();
         REQUIRE(best);
         return bestRastrigin<5>(*best);
     };
@@ -287,15 +287,15 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
 
 namespace {
 /** @brief Opens the acceptance step of one chain, laid out by a run of one iteration. */
-class SteppedGSA : public OA::GGeneralizedSimulatedAnnealing {
+class GSteppedGSA : public OA::GGeneralizedSimulatedAnnealing {
 public:
     using OA::GGeneralizedSimulatedAnnealing::applyAcceptance;
 
-    SteppedGSA() {
+    GSteppedGSA() {
         this->settings().n_chains = 1;
         this->settings().max_iterations = 1;
         this->settings().report_interval = 0;
-        this->push_back(FlatSphere<1>().clone());
+        this->push_back(GFlatSphereT<1>().clone());
         this->optimize();
         // The end of a run takes the personalities away; an accepted proposal records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
@@ -323,7 +323,7 @@ TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infin
     // difference of two equal infinities, NaN, failing that test and the uphill draw as well.
     for(double const energy :
         {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}) {
-        SteppedGSA gsa;
+        GSteppedGSA gsa;
         gsa.place(OA::GSA_CURRENT, 0.25, energy);
         gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
         auto const proposal = populationOf(gsa)

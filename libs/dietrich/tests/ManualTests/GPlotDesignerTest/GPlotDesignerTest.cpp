@@ -69,10 +69,10 @@ std::shared_ptr<GGraph2D> decadesGraph(const std::string &label) {
     g->setYAxisLogarithmic(true);
     auto const lower = std::make_shared<GGraph2D>();
     lower->setPlotLabel("a tenth of it");
-    lower->setLineStyle(gLineStyle::shortdashed);
+    lower->setLineStyle(LineStyle::SHORT_DASHED);
     auto const lowest = std::make_shared<GGraph2D>();
     lowest->setPlotLabel("a hundredth of it");
-    lowest->setLineStyle(gLineStyle::dotted);
+    lowest->setLineStyle(LineStyle::DOTTED);
     for(int i = 0; i <= 30; i++) {
         const double x = std::pow(10., -2. + (0.1 * static_cast<double>(i))); // 0.01 ... 10
         (*g) & std::tuple<double, double>(x, 100. * x * x);                   // 0.01 ... 10000
@@ -92,7 +92,7 @@ std::shared_ptr<GGraph2D> decadesGraph(const std::string &label) {
  * @param label The plot label
  * @return The surface plotter, with the path registered as its secondary plotter
  */
-std::shared_ptr<GGraph3D> projectedSurface(surfaceProjection where, const std::string &label) {
+std::shared_ptr<GGraph3D> projectedSurface(SurfaceProjection where, const std::string &label) {
     auto surface = std::make_shared<GGraph3D>();
     surface->setPlotLabel(label);
     surface->setXAxisLabel("x");
@@ -115,7 +115,7 @@ std::shared_ptr<GGraph3D> projectedSurface(surfaceProjection where, const std::s
     }
 
     // The path lies on the map: its z is the height at which the projection is drawn.
-    double const plane = (where == surfaceProjection::FLOOR) ? z_lo : z_hi;
+    double const plane = (where == SurfaceProjection::FLOOR) ? z_lo : z_hi;
     auto const path = std::make_shared<GGraph3D>();
     path->setPlotLabel("a path on the map");
     path->setDrawLines(true);
@@ -139,19 +139,19 @@ int main(int /*argc*/, char *const * /*argv*/) {
     std::tuple<double, double> const min_max_y(-std::numbers::pi, std::numbers::pi);
 
     auto const gsin_ptr = std::make_shared<GGraph2D>();
-    gsin_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    gsin_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     gsin_ptr->setPlotLabel("Sine and cosine functions, plotted through TGraph");
     gsin_ptr->setXAxisLabel("x");
     gsin_ptr->setYAxisLabel("sin(x) vs. cos(x)");
 
     auto const gcos_ptr = std::make_shared<GGraph2D>();
-    gcos_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    gcos_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     gcos_ptr->setPlotLabel("A cosine function, plotted through TGraph");
     gcos_ptr->setXAxisLabel("x");
     gcos_ptr->setYAxisLabel("cos(x)");
 
     auto const gcos_ptr_2 = std::make_shared<GGraph2D>();
-    gcos_ptr_2->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    gcos_ptr_2->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     gsin_ptr->registerSecondaryPlotter(gcos_ptr_2);
 
     for(std::size_t i = 0; i < 1000; i++) {
@@ -203,17 +203,17 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // The floor projection's legend is placed in a corner: its labels are longer than the box is
     // wide at the fixed text size of a placed legend, so ROOT must draw them smaller.
     auto const floor_projection =
-        projectedSurface(surfaceProjection::FLOOR, "a surface, its map on the floor");
-    floor_projection->setLegendPosition(legendPosition::TOP_LEFT);
+        projectedSurface(SurfaceProjection::FLOOR, "a surface, its map on the floor");
+    floor_projection->setLegendPosition(LegendPosition::TOP_LEFT);
     gpd.registerPlotter(floor_projection);
     gpd.registerPlotter(
-        projectedSurface(surfaceProjection::CEILING, "a surface, its map on the ceiling")
+        projectedSurface(SurfaceProjection::CEILING, "a surface, its map on the ceiling")
     );
     gpd.registerPlotter(decadesGraph("a power law with logarithmic axes"));
     // Labels too long for a legend: on a 3-d pad with a palette, where the band may grow only to
     // the palette, and in a 2-d corner, where even the grown box is too narrow for the label.
     {
-        auto const surface = projectedSurface(surfaceProjection::FLOOR, "a surface");
+        auto const surface = projectedSurface(SurfaceProjection::FLOOR, "a surface");
         surface->secondaryPlotters().front()->setPlotLabel(
             "a path whose label is far too long for the band at the top left of the pad"
         );
@@ -222,7 +222,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
             "a power law whose label is longer than any legend box can be, so that it has to be "
             "shortened at its end, marked with three dots"
         );
-        power->setLegendPosition(legendPosition::TOP_LEFT);
+        power->setLegendPosition(LegendPosition::TOP_LEFT);
         gpd.registerPlotter(power);
         // Two labelled 4-d graphs of different ranges in one pad: one frame for both, a marker
         // sample for each.
@@ -240,7 +240,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
         // Points that fill the whole frame and a curve along their bottom: no corner is free, so
         // the legend gets a band of its own below them.
         auto const everywhere = std::make_shared<GGraph2D>();
-        everywhere->setPlotMode(graphPlotMode::SCATTER);
+        everywhere->setPlotMode(GraphPlotMode::SCATTER);
         everywhere->setPlotLabel("points everywhere");
         auto const bottom = std::make_shared<GGraph2D>();
         bottom->setPlotLabel("a curve along the bottom");
@@ -251,7 +251,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
             (*bottom) & std::tuple<double, double>(i, 1.);
         }
         everywhere->registerSecondaryPlotter(bottom);
-        everywhere->setLegendPosition(legendPosition::BOTTOM_RIGHT);
+        everywhere->setLegendPosition(LegendPosition::BOTTOM_RIGHT);
         everywhere->setLegendRoom(true);
         gpd.registerPlotter(everywhere);
         // A 3-d pad of nine labelled series: the band shows six at its second, smaller text size
@@ -278,14 +278,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // backend supports only the graph plotters (GGraph2D/2ED/3D/4D), so this uses
     // a separate designer that registers only graphs (no functions / histograms).
     auto const gp_sin_ptr = std::make_shared<GGraph2D>();
-    gp_sin_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    gp_sin_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     gp_sin_ptr->setPlotLabel("sin(x), gnuplot");
     gp_sin_ptr->setXAxisLabel("x");
     gp_sin_ptr->setYAxisLabel("sin(x)");
 
     // A secondary plotter sharing the first pad (a second inline dataset).
     auto const gp_cos_ptr = std::make_shared<GGraph2D>();
-    gp_cos_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    gp_cos_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     gp_cos_ptr->setPlotLabel("cos(x), gnuplot");
     gp_sin_ptr->registerSecondaryPlotter(gp_cos_ptr);
 
@@ -305,14 +305,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     }
 
     GPlotDesigner gpd_gnuplot("Graphs through gnuplot", 2, 3);
-    gpd_gnuplot.setPlotBackend(Gem::Dietrich::plotBackend::GNUPLOT);
+    gpd_gnuplot.setPlotBackend(Gem::Dietrich::PlotBackend::GNUPLOT);
     gpd_gnuplot.registerPlotter(gp_sin_ptr);
     gpd_gnuplot.registerPlotter(gp_helix_ptr);
     gpd_gnuplot.registerPlotter(
-        projectedSurface(surfaceProjection::FLOOR, "a surface, its map on the floor, gnuplot")
+        projectedSurface(SurfaceProjection::FLOOR, "a surface, its map on the floor, gnuplot")
     );
     gpd_gnuplot.registerPlotter(
-        projectedSurface(surfaceProjection::CEILING, "a surface, its map on the ceiling, gnuplot")
+        projectedSurface(SurfaceProjection::CEILING, "a surface, its map on the ceiling, gnuplot")
     );
     // A pad with logarithmic axes, and a linear one after it: the scale must not carry over.
     gpd_gnuplot.registerPlotter(decadesGraph("a power law with logarithmic axes, gnuplot"));
@@ -325,14 +325,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // used because a plotter is registered into exactly one designer; the data is
     // identical to the gnuplot demo above.
     auto const mpl_sin_ptr = std::make_shared<GGraph2D>();
-    mpl_sin_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    mpl_sin_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     mpl_sin_ptr->setPlotLabel("sin(x), matplotlib");
     mpl_sin_ptr->setXAxisLabel("x");
     mpl_sin_ptr->setYAxisLabel("sin(x)");
 
     // A secondary plotter sharing the first pad (overlaid on the same axes).
     auto const mpl_cos_ptr = std::make_shared<GGraph2D>();
-    mpl_cos_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    mpl_cos_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     mpl_cos_ptr->setPlotLabel("cos(x), matplotlib");
     mpl_sin_ptr->registerSecondaryPlotter(mpl_cos_ptr);
 
@@ -380,14 +380,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     }
 
     GPlotDesigner gpd_mpl("Graphs and histograms through matplotlib", 2, 4);
-    gpd_mpl.setPlotBackend(Gem::Dietrich::plotBackend::MATPLOTLIB);
+    gpd_mpl.setPlotBackend(Gem::Dietrich::PlotBackend::MATPLOTLIB);
     gpd_mpl.registerPlotter(mpl_sin_ptr);
     gpd_mpl.registerPlotter(mpl_helix_ptr);
     gpd_mpl.registerPlotter(mpl_hist1d_ptr);
     gpd_mpl.registerPlotter(mpl_hist2d_ptr);
     gpd_mpl.registerPlotter(mpl_hist1i_ptr);
     gpd_mpl.registerPlotter(
-        projectedSurface(surfaceProjection::FLOOR, "a surface, its map on the floor, matplotlib")
+        projectedSurface(SurfaceProjection::FLOOR, "a surface, its map on the floor, matplotlib")
     );
     gpd_mpl.registerPlotter(decadesGraph("a power law with logarithmic axes, matplotlib"));
     gpd_mpl.writeToFile("result.py");
@@ -398,14 +398,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // functions). A fresh set of plotters is used because a plotter is registered into
     // exactly one designer; the data is identical to the matplotlib demo above.
     auto const oct_sin_ptr = std::make_shared<GGraph2D>();
-    oct_sin_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    oct_sin_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     oct_sin_ptr->setPlotLabel("sin(x), octave");
     oct_sin_ptr->setXAxisLabel("x");
     oct_sin_ptr->setYAxisLabel("sin(x)");
 
     // A secondary plotter sharing the first pad (overlaid via `hold on`).
     auto const oct_cos_ptr = std::make_shared<GGraph2D>();
-    oct_cos_ptr->setPlotMode(Gem::Dietrich::graphPlotMode::SCATTER);
+    oct_cos_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::SCATTER);
     oct_cos_ptr->setPlotLabel("cos(x), octave");
     oct_sin_ptr->registerSecondaryPlotter(oct_cos_ptr);
 
@@ -448,20 +448,20 @@ int main(int /*argc*/, char *const * /*argv*/) {
     }
 
     GPlotDesigner gpd_oct("Graphs and histograms through Octave", 2, 4);
-    gpd_oct.setPlotBackend(Gem::Dietrich::plotBackend::OCTAVE);
+    gpd_oct.setPlotBackend(Gem::Dietrich::PlotBackend::OCTAVE);
     gpd_oct.registerPlotter(oct_sin_ptr);
     gpd_oct.registerPlotter(oct_helix_ptr);
     gpd_oct.registerPlotter(oct_hist1d_ptr);
     gpd_oct.registerPlotter(oct_hist2d_ptr);
     gpd_oct.registerPlotter(oct_hist1i_ptr);
     gpd_oct.registerPlotter(
-        projectedSurface(surfaceProjection::CEILING, "a surface, its map on the ceiling, Octave")
+        projectedSurface(SurfaceProjection::CEILING, "a surface, its map on the ceiling, Octave")
     );
     gpd_oct.registerPlotter(decadesGraph("a power law with logarithmic axes, Octave"));
     // A labelled map without its surface under unlabelled points: the map is the legend's only
     // entry, a filled sample, which must reach Octave's key.
     {
-        auto const map = projectedSurface(surfaceProjection::FLOOR, "a map, Octave");
+        auto const map = projectedSurface(SurfaceProjection::FLOOR, "a map, Octave");
         map->setDrawSurface(false);
         map->secondaryPlotters().front()->setPlotLabel("");
         gpd_oct.registerPlotter(map);
@@ -497,7 +497,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // CSV mode -> result_data.csv (human-inspectable text).
     {
         GPlotDesigner gpd_csv("Series data (CSV)", 1, 2);
-        gpd_csv.setDataFormat(Gem::Dietrich::dataFormat::CSV);
+        gpd_csv.setDataFormat(Gem::Dietrich::DataFormat::CSV);
         gpd_csv.registerPlotter(data_g2d_ptr);
         gpd_csv.registerPlotter(data_hist1d_ptr);
         gpd_csv.writeToFile("result_data.csv");
@@ -524,15 +524,15 @@ int main(int /*argc*/, char *const * /*argv*/) {
 
     {
         GPlotDesigner gpd_npz("Series data (NPZ)", 1, 2);
-        gpd_npz.setDataFormat(Gem::Dietrich::dataFormat::NPZ);
+        gpd_npz.setDataFormat(Gem::Dietrich::DataFormat::NPZ);
         gpd_npz.registerPlotter(npz_g2d_ptr);
         gpd_npz.registerPlotter(npz_hist1d_ptr);
         gpd_npz.writeToFile("result_data.npz");
     }
 
     // A COMPREHENSIVE data export (result_data_full.npz) covering every kind the external
-    // renderer (scripts/gem_plot_render.py) understands -- graph_2d (+ a secondary
-    // overlay sharing the pad), graph_2d_err, graph_3d, graph_4d, hist_1d and hist_2d --
+    // renderer (scripts/gem_plot_render.py) understands -- GRAPH_2D (+ a secondary
+    // overlay sharing the pad), GRAPH_2D_ERR, GRAPH_3D, GRAPH_4D, HIST_1D and HIST_2D --
     // laid out on a 2x3 canvas. The render-validity ctest feeds this to the bundled Python
     // tool, exercising the (data + self-describing manifest) -> figure round-trip end to end.
     {
@@ -592,7 +592,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
         }
 
         GPlotDesigner gpd_full("Series data (render coverage)", 3, 3);
-        gpd_full.setDataFormat(Gem::Dietrich::dataFormat::NPZ);
+        gpd_full.setDataFormat(Gem::Dietrich::DataFormat::NPZ);
         gpd_full.registerPlotter(full_g2d);
         gpd_full.registerPlotter(full_g2ed);
         gpd_full.registerPlotter(full_g3d);

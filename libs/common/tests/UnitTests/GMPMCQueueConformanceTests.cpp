@@ -57,9 +57,9 @@
 
 using Gem::Common::Concurrency::GMPMCQueueT;
 using Gem::Common::Tests::DequeTag;
+using Gem::Common::Tests::GTracked;
 using Gem::Common::Tests::MoveOnly;
 using Gem::Common::Tests::PreallocTag;
-using Gem::Common::Tests::Tracked;
 using namespace std::chrono_literals;
 
 /******************************************************************************/
@@ -354,10 +354,10 @@ TEMPLATE_TEST_CASE(
 // Copy-vs-move semantics: lvalue push copies, rvalue push moves, pop moves out
 
 TEMPLATE_TEST_CASE("GMPMCQueueT copy vs. move semantics", "[GMPMCQueueT]", MPMC_BACKENDS) {
-    typename TestType::template queue<Tracked, 8> q;
+    typename TestType::template queue<GTracked, 8> q;
 
     SECTION("lvalue push -> copy into the queue; pop -> move out") {
-        Tracked const t(5);
+        GTracked const t(5);
         REQUIRE(q.try_push(t));
         REQUIRE(t.v == 5);
 
@@ -369,7 +369,7 @@ TEMPLATE_TEST_CASE("GMPMCQueueT copy vs. move semantics", "[GMPMCQueueT]", MPMC_
     }
 
     SECTION("rvalue push -> move into the queue; source is moved-from") {
-        Tracked t(6);
+        GTracked t(6);
         bool const pushed = q.try_push(std::move(t)); // rvalue: must be moved into the queue
         REQUIRE(pushed);
         // The moved-from source is what is tested

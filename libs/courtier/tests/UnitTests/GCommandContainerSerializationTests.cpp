@@ -54,8 +54,8 @@ using test_container_type = GCommandContainerT<GSimpleContainer>;
 
 /** @brief The two GArchive codecs a frame must survive unchanged */
 const auto ALL_MODES = {
-    Gem::Common::serializationMode::GEM_BINARY, // GArchive flat-binary wire codec
-    Gem::Common::serializationMode::GEM_JSON    // GArchive JSON wire codec
+    Gem::Common::SerializationMode::BINARY, // GArchive flat-binary wire codec
+    Gem::Common::SerializationMode::JSON    // GArchive JSON wire codec
 };
 
 /** @brief Builds a WORK frame carrying a work item, so the archive has real content */
@@ -69,18 +69,16 @@ test_container_type makeWorkFrame() {
 
 /******************************************************************************/
 /**
- * container_to_string() must return a non-empty document in every (GArchive) mode.
+ * containerToString() must return a non-empty document in every (GArchive) mode.
  */
 TEST_CASE(
-    "container_to_string emits a non-empty document in every mode",
+    "containerToString emits a non-empty document in every mode",
     "[courtier][serialization]"
 ) {
     const auto container = makeWorkFrame();
 
-    REQUIRE_FALSE(
-        container_to_string(container, Gem::Common::serializationMode::GEM_BINARY).empty()
-    );
-    REQUIRE_FALSE(container_to_string(container, Gem::Common::serializationMode::GEM_JSON).empty());
+    REQUIRE_FALSE(containerToString(container, Gem::Common::SerializationMode::BINARY).empty());
+    REQUIRE_FALSE(containerToString(container, Gem::Common::SerializationMode::JSON).empty());
 }
 
 /******************************************************************************/
@@ -97,17 +95,17 @@ TEST_CASE(
 
         const auto original = makeWorkFrame();
         REQUIRE(original.item() != nullptr);
-        const auto original_uuid = original.item()->getSubmissionUuid();
+        const auto original_uuid = original.item()->submissionUuid();
 
-        const std::string archive = container_to_string(original, mode);
+        const std::string archive = containerToString(original, mode);
 
         test_container_type restored{GFrameKind::NONE};
-        REQUIRE_NOTHROW(container_from_string(archive, restored, mode));
+        REQUIRE_NOTHROW(containerFromString(archive, restored, mode));
 
         CHECK(restored.kind() == GFrameKind::WORK);
         CHECK(restored.tag() == 7);
         REQUIRE(restored.item() != nullptr);
-        CHECK(restored.item()->getSubmissionUuid() == original_uuid);
+        CHECK(restored.item()->submissionUuid() == original_uuid);
     }
 }
 
@@ -128,7 +126,7 @@ TEST_CASE(
         {
             const test_container_type sent{GFrameKind::PULL};
             test_container_type got{GFrameKind::NONE};
-            REQUIRE_NOTHROW(container_from_string(container_to_string(sent, mode), got, mode));
+            REQUIRE_NOTHROW(containerFromString(containerToString(sent, mode), got, mode));
             CHECK(got.kind() == GFrameKind::PULL);
             CHECK(got.payloadEmpty());
         }
@@ -138,7 +136,7 @@ TEST_CASE(
             test_container_type sent{GFrameKind::NONE};
             sent.setHello("abc-test", "a program", std::chrono::milliseconds(2500), "1.2.3-test");
             test_container_type got{GFrameKind::NONE};
-            REQUIRE_NOTHROW(container_from_string(container_to_string(sent, mode), got, mode));
+            REQUIRE_NOTHROW(containerFromString(containerToString(sent, mode), got, mode));
             CHECK(got.kind() == GFrameKind::HELLO);
             CHECK(got.build() == "abc-test");
             CHECK(got.release() == "1.2.3-test");
@@ -151,7 +149,7 @@ TEST_CASE(
         {
             test_container_type sent{GFrameKind::RESULT};
             GProcessingOutcome outcome;
-            outcome.status = processingStatus::ERROR_FLAGGED;
+            outcome.status = ProcessingStatus::ERROR_FLAGGED;
             outcome.error_descriptions = "the worker complained";
             outcome.processing_time = 1.5;
             outcome.correlation_id = 0xABCDEF;
@@ -159,9 +157,9 @@ TEST_CASE(
             sent.setItem(std::make_unique<GSimpleContainer>(3));
 
             test_container_type got{GFrameKind::NONE};
-            REQUIRE_NOTHROW(container_from_string(container_to_string(sent, mode), got, mode));
+            REQUIRE_NOTHROW(containerFromString(containerToString(sent, mode), got, mode));
             CHECK(got.kind() == GFrameKind::RESULT);
-            CHECK(got.outcome().status == processingStatus::ERROR_FLAGGED);
+            CHECK(got.outcome().status == ProcessingStatus::ERROR_FLAGGED);
             CHECK(got.outcome().error_descriptions == "the worker complained");
             CHECK(got.outcome().processing_time == 1.5);
             CHECK(got.outcome().correlation_id == 0xABCDEF);
@@ -173,7 +171,7 @@ TEST_CASE(
         {
             test_container_type sent{GFrameKind::RESULT};
             GProcessingOutcome outcome;
-            outcome.status = processingStatus::PROCESSED;
+            outcome.status = ProcessingStatus::PROCESSED;
             outcome.processing_time = 0.25;
             outcome.correlation_id = 0x5150;
             outcome.submission_uuid = {0x1111'2222'3333'4444ULL, 77};
@@ -181,9 +179,9 @@ TEST_CASE(
             sent.setItem(std::make_unique<GSimpleContainer>(4));
 
             test_container_type got{GFrameKind::NONE};
-            REQUIRE_NOTHROW(container_from_string(container_to_string(sent, mode), got, mode));
+            REQUIRE_NOTHROW(containerFromString(containerToString(sent, mode), got, mode));
             CHECK(got.kind() == GFrameKind::RESULT);
-            CHECK(got.outcome().status == processingStatus::PROCESSED);
+            CHECK(got.outcome().status == ProcessingStatus::PROCESSED);
             CHECK(got.outcome().processing_time == 0.25);
             CHECK(got.outcome().correlation_id == 0x5150);
             CHECK(got.outcome().submission_uuid == outcome.submission_uuid);
@@ -204,23 +202,23 @@ TEST_CASE("A message whose kind is not a GFrameKind does not decode", "[courtier
 
         test_container_type sent{GFrameKind::PULL};
         sent.setKind(static_cast<GFrameKind>(42));
-        const std::string message = container_to_string(sent, mode);
+        const std::string message = containerToString(sent, mode);
 
         test_container_type got{GFrameKind::NONE};
-        CHECK_THROWS(container_from_string(message, got, mode));
+        CHECK_THROWS(containerFromString(message, got, mode));
 
         // A value below the highest kind that GFrameKind does not have is no frame either
         for(const auto gap : std::initializer_list<Gem::Common::ENUMBASETYPE>{2, 4, 5, 6, 7, 9}) {
             INFO("kind: " << gap);
             test_container_type unused{GFrameKind::PULL};
             unused.setKind(static_cast<GFrameKind>(gap));
-            CHECK_THROWS(container_from_string(container_to_string(unused, mode), got, mode));
+            CHECK_THROWS(containerFromString(containerToString(unused, mode), got, mode));
         }
 
         // The highest kind there is still decodes.
         test_container_type last{GFrameKind::NONE};
         last.setHello("build", "", std::chrono::milliseconds::zero(), "0.0.0");
-        REQUIRE_NOTHROW(container_from_string(container_to_string(last, mode), got, mode));
+        REQUIRE_NOTHROW(containerFromString(containerToString(last, mode), got, mode));
         CHECK(got.kind() == GFrameKind::HELLO);
     }
 }
@@ -242,7 +240,7 @@ TEST_CASE("The head of a frame is read by itself", "[courtier][serialization]") 
         named.correlation_id = 0x7777;
         named.submission_uuid = {5, 6};
         sent.setOutcome(named);
-        const std::string message = container_to_string(sent, mode);
+        const std::string message = containerToString(sent, mode);
 
         test_container_type got{GFrameKind::NONE};
         const std::string cut = message.substr(0, message.size() - 8);
@@ -268,14 +266,13 @@ TEST_CASE(
     "A frame refuses a serialization mode that is not one of the two",
     "[courtier][serialization]"
 ) {
-    const auto unknown = static_cast<Gem::Common::serializationMode>(99);
+    const auto unknown = static_cast<Gem::Common::SerializationMode>(99);
     const auto sent = makeWorkFrame();
-    CHECK_THROWS_AS(container_to_string(sent, unknown), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(containerToString(sent, unknown), Gem::Common::GException);
 
-    const std::string message =
-        container_to_string(sent, Gem::Common::serializationMode::GEM_BINARY);
+    const std::string message = containerToString(sent, Gem::Common::SerializationMode::BINARY);
     test_container_type got{GFrameKind::NONE};
-    CHECK_THROWS_AS(container_from_string(message, got, unknown), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(containerFromString(message, got, unknown), Gem::Common::GException);
     CHECK(got.kind() == GFrameKind::NONE);
 }
 
@@ -288,10 +285,10 @@ TEST_CASE(
  * stay the beginning of every HELLO (GFrameHead).
  */
 TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") {
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
     test_container_type sent{GFrameKind::NONE};
     sent.setHello("B1", "P2", std::chrono::milliseconds(0x0102), "V3");
-    const std::string message = container_to_string(sent, BIN);
+    const std::string message = containerToString(sent, BIN);
 
     const std::string head_fields{
         "\x0a\x00" // kind: HELLO (10)
@@ -334,7 +331,7 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
     later[0] = static_cast<char>(later_length & 0xFFU);
     later[1] = static_cast<char>((later_length >> 8) & 0xFFU);
     test_container_type got{GFrameKind::NONE};
-    REQUIRE_NOTHROW(container_from_string(later, got, BIN));
+    REQUIRE_NOTHROW(containerFromString(later, got, BIN));
     CHECK(got.kind() == GFrameKind::HELLO);
     CHECK(got.build() == "B1");
     CHECK(got.program() == "P2");
@@ -344,14 +341,14 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
 
 /******************************************************************************/
 // --- a message is built in one buffer ---------------------------------------------------------
-// container_to_string() runs once per message a client or a server sends. The payload (the work
+// containerToString() runs once per message a client or a server sends. The payload (the work
 // item, as large as the individual) is written behind the head into the buffer of the message;
 // before, it was copied out of its archive and then into the message. The allocations at least as
 // large as the payload are counted by replacing the global allocation functions in this executable.
 
 TEST_CASE("A binary message is built without copying its payload", "[courtier][serialization]") {
     using large_container_type = GCommandContainerT<GRandomNumberContainer>;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
     const large_container_type sent{
         GFrameKind::WORK,
         std::make_unique<GRandomNumberContainer>(100000)
@@ -360,7 +357,7 @@ TEST_CASE("A binary message is built without copying its payload", "[courtier][s
     REQUIRE(payload_size > 100000 * sizeof(double));
 
     allocationControl() = GAllocationControl{.counting = true, .min_size = payload_size};
-    const std::string message = container_to_string(sent, BIN);
+    const std::string message = containerToString(sent, BIN);
     const std::size_t counted = allocationControl().counted;
     allocationControl() = GAllocationControl{};
 
@@ -370,8 +367,8 @@ TEST_CASE("A binary message is built without copying its payload", "[courtier][s
     CHECK(message.substr(4 + head_size) == sent.payloadToString(BIN));
 
     large_container_type got{GFrameKind::NONE};
-    REQUIRE_NOTHROW(container_from_string(message, got, BIN));
+    REQUIRE_NOTHROW(containerFromString(message, got, BIN));
     CHECK(got.kind() == GFrameKind::WORK);
     REQUIRE(got.item() != nullptr);
-    CHECK(got.item()->getSubmissionUuid() == sent.item()->getSubmissionUuid());
+    CHECK(got.item()->submissionUuid() == sent.item()->submissionUuid());
 }

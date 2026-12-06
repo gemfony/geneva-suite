@@ -57,7 +57,6 @@ using namespace Gem::Common;
 using namespace Gem::Dietrich;
 using namespace boost;
 
-const std::size_t NENTRIES = 100000;
 const std::size_t NBINS = 100;
 
 // NOLINTNEXTLINE(readability-function-size) -- main() of a doc-program: builds the fixed set of dependent-distribution histograms, fills them in one sampling loop, and hands them to GPlotDesigner
@@ -71,7 +70,7 @@ int main() {
     double sum3 = NAN;
     double sum4 = NAN;
 
-    auto const gr_ptr = std::make_shared<GRandomT<randomSource::QUEUE>>();
+    auto const gr_ptr = std::make_shared<GRandomT<RandomSource::QUEUE>>();
     std::uniform_real_distribution<double> uniform_real_distribution;
 
     auto const x1_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 1.);
@@ -129,7 +128,7 @@ int main() {
     sum4_all_ptr->setYAxisLabel("Number of Entries");
     sum4_all_ptr->setPlotLabel("1.-(x_{1}+x_{2}+x_{3}+x_{4}), all");
 
-    for(std::size_t i = 0; i < NENTRIES; i++) {
+    for(std::size_t i = 0; i < 100000; i++) {
         x1 = uniform_real_distribution(*gr_ptr);
         x2 = uniform_real_distribution(*gr_ptr);
         x3 = uniform_real_distribution(*gr_ptr);

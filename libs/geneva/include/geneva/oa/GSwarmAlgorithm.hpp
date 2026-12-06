@@ -45,7 +45,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
-#include "geneva/oa/GSwarmAlgorithm_PersonalityTraits.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -55,20 +55,20 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * velocity update and the repulsion.
  */
 struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
-    std::size_t n_neighborhoods = DEFAULTNNEIGHBORHOODS; ///< The number of neighborhoods (>= 1)
+    std::size_t n_neighborhoods = DEFAULT_N_NEIGHBORHOODS; ///< The number of neighborhoods (>= 1)
     /// The number of individuals in each neighborhood (>= 2)
-    std::size_t n_neighborhood_members = DEFAULTNNEIGHBORHOODMEMBERS;
-    double c_personal = DEFAULTCPERSONAL;         ///< The factor of the personal best distances
-    double c_neighborhood = DEFAULTCNEIGHBORHOOD; ///< The factor of the neighborhood best distances
-    double c_global = DEFAULTCGLOBAL;             ///< The factor of the global best distances
-    double c_velocity = DEFAULTCVELOCITY;         ///< The factor of the velocities
+    std::size_t n_neighborhood_members = 10;
+    double c_personal = 1.49;     ///< The factor of the personal best distances
+    double c_neighborhood = 1.49; ///< The factor of the neighborhood best distances
+    double c_global = 1.;         ///< The factor of the global best distances
+    double c_velocity = 0.72;     ///< The factor of the velocities
     /// The fraction of a value range used for the initialization of the velocity, in ]0, 1]
-    double velocity_range_percentage = DEFAULTVELOCITYRANGEPERCENTAGE;
-    updateRule update_rule = DEFAULTUPDATERULE; ///< How the parameters are updated
+    double velocity_range_percentage = 0.15;
+    UpdateRule update_rule = DEFAULT_UPDATE_RULE; ///< How the parameters are updated
     /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
     bool random_fill_up = true;
     /// The number of stalls as of which the swarm repels instead of attracting (0: never)
-    std::uint32_t repulsion_threshold = DEFREPULSIONTHRESHOLD;
+    std::uint32_t repulsion_threshold = 0;
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -122,8 +122,8 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "update_rule",
                     &S::update_rule,
-                    "Specifies whether a linear (SWARM_UPDATERULE_LINEAR) or classical\n"
-                    "(SWARM_UPDATERULE_CLASSIC)\n"
+                    "Specifies whether a linear (LINEAR) or classical\n"
+                    "(CLASSIC)\n"
                     "update rule should be used"
                 ),
                 setting(
@@ -208,7 +208,7 @@ public:
      * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
      * of this algorithm.
      */
-    using personality_traits_type = GSwarmAlgorithm_PersonalityTraits;
+    using personality_traits_type = GSwarmAlgorithmPersonalityTraits;
 
 private:
     ///////////////////////////////////////////////////////////////////////
@@ -232,13 +232,13 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member(
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember(
                 "n_neighborhood_members_cnt_",
                 self.n_neighborhood_members_cnt_
             ),
-            Gem::Common::make_cloneable_member("global_best_ptr_", self.global_best_ptr_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeCloneableMember("global_best_ptr_", self.global_best_ptr_),
+            Gem::Common::makeCloneableContainerMember(
                 "neighborhood_bests_cnt_",
                 self.neighborhood_bests_cnt_
             )
@@ -281,7 +281,7 @@ public:
     /**
      * @brief Retrieves the current number of individuals in a given neighborhood.
      */
-    std::size_t getCurrentNNeighborhoodMembers(const std::size_t &neighborhood) const;
+    std::size_t currentNNeighborhoodMembers(const std::size_t &neighborhood) const;
 
     /**
      * @brief Allows to check whether neighborhoods are filled up with random individuals.
@@ -353,9 +353,9 @@ protected:
     /** @brief findBests() phase 1: (re)computes every individual's personal best. */
     void updateAllPersonalBests();
     /** @brief findBests() phase 2: sorts each neighborhood by fitness and refreshes its neighborhood best. */
-    void sortNeighborhoodsAndUpdateBests(maxMode mode);
+    void sortNeighborhoodsAndUpdateBests(MaxMode mode);
     /** @brief findBests() phase 3: picks the best neighborhood best and updates the global best. */
-    void updateGlobalBest(maxMode mode);
+    void updateGlobalBest(MaxMode mode);
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 
@@ -419,15 +419,15 @@ protected:
      * n_neighborhoods at the start of a run)
      */
     std::vector<std::size_t> n_neighborhood_members_cnt_ =
-        std::vector<std::size_t>(DEFAULTNNEIGHBORHOODS, 0);
+        std::vector<std::size_t>(DEFAULT_N_NEIGHBORHOODS, 0);
 
     std::shared_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
 
     /// The collection of best individuals from each neighborhood
     std::vector<std::shared_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
-        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULTNNEIGHBORHOODS);
+        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
-    //  key AUXKEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
+    //  key AUX_KEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
 
     /**
      * transient: the dimensionless velocity cap (a fraction of the normalized unit interval),

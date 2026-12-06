@@ -61,21 +61,21 @@
 #include <utility>
 #include <vector>
 
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<short>)                        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<std::int32_t>)                 // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<std::uint32_t>)                // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<float>)                        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarker<double>)                       // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_2D<double>)        // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<short>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<std::int32_t>)  // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<std::uint32_t>) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<float>)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer_3D<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<short>)                       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::int32_t>)                // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<std::uint32_t>)               // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<float>)                       // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GMarkerT<double>)                      // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer2DT<double>)        // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<short>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<std::int32_t>)  // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<std::uint32_t>) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<float>)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GDecoratorContainer3DT<double>)        // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1D)                          // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram1I)                          // NOLINT
 GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GHistogram2D)                          // NOLINT
@@ -90,7 +90,7 @@ GEM_REGISTER_ARCHIVABLE(Gem::Dietrich::GPlotDesigner)                         //
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
@@ -113,7 +113,7 @@ using namespace Gem::Common;
 GBasePlotter::GBasePlotter(const GBasePlotter &cp)
   : Gem::Common::
         GReflectiveInterfaceBaseT<GBasePlotter, Gem::Common::GCommonInterfaceT<GBasePlotter>>(cp) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -127,7 +127,7 @@ GBasePlotter::GBasePlotter(const GBasePlotter &cp)
 GBasePlotter &GBasePlotter::operator=(GBasePlotter const &cp) {
     if(this != &cp) {
         GCommonInterfaceT<GBasePlotter>::operator=(cp);
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
     return *this;
 }
@@ -291,14 +291,14 @@ std::string GBasePlotter::padTitleOrLabel() const {
  *
  * @param position A corner, or AUTO (the backend's own choice)
  */
-void GBasePlotter::setLegendPosition(legendPosition position) {
+void GBasePlotter::setLegendPosition(LegendPosition position) {
     legend_position_ = position;
 }
 
 /**
  * @return Where the legend of this plotter's pad lies
  */
-legendPosition GBasePlotter::getLegendPosition() const {
+LegendPosition GBasePlotter::legendPosition() const {
     return legend_position_;
 }
 
@@ -309,12 +309,12 @@ legendPosition GBasePlotter::getLegendPosition() const {
  *
  * @return The legend position, never FREEST
  */
-legendPosition GBasePlotter::legendPlace() const {
-    if(legend_position_ != legendPosition::FREEST) {
+LegendPosition GBasePlotter::legendPlace() const {
+    if(legend_position_ != LegendPosition::FREEST) {
         return legend_position_;
     }
     if(isThreeDimensional(this->plotSpec())) {
-        return legendPosition::AUTO;
+        return LegendPosition::AUTO;
     }
     std::vector<std::vector<std::pair<double, double>>> curves;
     std::vector<std::vector<std::pair<double, double>>> points;
@@ -327,7 +327,7 @@ legendPosition GBasePlotter::legendPlace() const {
             return; // nothing to place (a 1-d histogram, a function)
         }
         // x and y: a graph with errors stores (x, ex, y, ey)
-        const std::size_t y_col = p.plotSpec().kind == plotKind::graph_2d_err ? 2 : 1;
+        const std::size_t y_col = p.plotSpec().kind == PlotKind::GRAPH_2D_ERR ? 2 : 1;
         const std::size_t n = std::visit([](const auto *v) { return v->size(); }, cols[0]);
         std::vector<std::pair<double, double>> series;
         series.reserve(n);
@@ -350,7 +350,7 @@ legendPosition GBasePlotter::legendPlace() const {
         longest = std::max(longest, e.label.size());
     }
     const double width =
-        (static_cast<double>(longest) * 0.55 * LEGENDMINTEXTSIZE * 0.75 / 0.95) + 0.08;
+        (static_cast<double>(longest) * 0.55 * LEGEND_MIN_TEXT_SIZE * 0.75 / 0.95) + 0.08;
     return freestLegendCorner(
         curves,
         points,
@@ -398,16 +398,16 @@ std::uint32_t GBasePlotter::lineWidth() const {
  * Sets the style of the line this plotter draws, where it draws one through the points of a 2-d
  * graph or along a 1-d function; its legend sample follows it.
  *
- * @param line_style The style (gLineStyle::straight: a solid line, the default)
+ * @param line_style The style (LineStyle::STRAIGHT: a solid line, the default)
  */
-void GBasePlotter::setLineStyle(gLineStyle line_style) {
+void GBasePlotter::setLineStyle(LineStyle line_style) {
     line_style_ = line_style;
 }
 
 /**
  * @return The style of the line this plotter draws
  */
-gLineStyle GBasePlotter::lineStyle() const {
+LineStyle GBasePlotter::lineStyle() const {
     return line_style_;
 }
 
@@ -421,7 +421,7 @@ gLineStyle GBasePlotter::lineStyle() const {
  * @return A GPlotSpec describing this plotter
  */
 GPlotSpec GBasePlotter::plotSpec() const {
-    GPlotSpec spec; // kind defaults to graph_2d, role defaulted from it
+    GPlotSpec spec; // kind defaults to GRAPH_2D, role defaulted from it
     spec.name = plot_label_;
     spec.x_label = x_axis_label_;
     spec.y_label = y_axis_label_;
@@ -430,13 +430,13 @@ GPlotSpec GBasePlotter::plotSpec() const {
     spec.y_log = y_axis_logarithmic_;
     spec.drawing_args = drawing_arguments_;
     spec.pad_title = pad_title_;
-    if(legend_position_ != legendPosition::AUTO) {
+    if(legend_position_ != LegendPosition::AUTO) {
         spec.legend = legend_position_;
     }
     if(line_width_ > 0) {
         spec.line_width = line_width_;
     }
-    if(line_style_ != gLineStyle::straight) {
+    if(line_style_ != LineStyle::STRAIGHT) {
         spec.line_style = line_style_;
     }
     if(legend_room_) {
@@ -465,8 +465,8 @@ std::vector<GPlotColumn> GBasePlotter::dataColumns() const {
  * @param row Unused in the base; always rejected
  */
 void GBasePlotter::appendRow([[maybe_unused]] std::span<const double> row) {
-    throw gem_exception(
-        g_error_streamer() << getPlotterName() << " does not support generic row append." << '\n'
+    throw GException(
+        GErrorStreamer() << plotterName() << " does not support generic row append." << '\n'
     );
 }
 
@@ -492,19 +492,19 @@ void GBasePlotter::sortByFirstColumn() { /* nothing */
 std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     std::unique_ptr<GBasePlotter> p;
     switch(spec.kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         p = std::make_unique<GGraph2D>();
         break;
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         p = std::make_unique<GGraph2ED>();
         break;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         p = std::make_unique<GGraph3D>();
         break;
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         p = std::make_unique<GGraph4D>();
         break;
-    case plotKind::hist_1d:
+    case PlotKind::HIST_1D:
         // With a fixed range use the (n_bins, min, max) ctor; otherwise the single-bin-count
         // ctor auto-determines the value range from the data.
         if(spec.range_x.has_value()) {
@@ -514,7 +514,7 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             p = std::make_unique<GHistogram1D>(spec.n_bins_x.value_or(10));
         }
         break;
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         // A fixed range needs BOTH per-axis ranges (there is no mixed ctor); otherwise auto-range.
         if(spec.range_x.has_value() && spec.range_y.has_value()) {
             p = std::make_unique<GHistogram2D>(
@@ -531,44 +531,44 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
             );
         }
         break;
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1I:
         // GHistogram1I has no auto-range ctor, so it can only be reconstructed when the spec
         // carries an explicit value range.
         if(spec.range_x.has_value()) {
             p = std::make_unique<GHistogram1I>(spec.n_bins_x.value_or(10), *spec.range_x);
         }
         else {
-            throw gem_exception(
-                g_error_streamer()
+            throw GException(
+                GErrorStreamer()
                 << "an integer histogram (kind \"" << Gem::Common::enumName(spec.kind)
                 << "\") without a fixed value range cannot be reconstructed from a "
                 << "GPlotSpec -- an integer histogram has no auto-range form." << '\n'
             );
         }
         break;
-    case plotKind::function_1d:
-    case plotKind::function_2d: {
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D: {
         // A function needs its formula and the range it is drawn over.
-        const bool two_d = spec.kind == plotKind::function_2d;
+        const bool two_d = spec.kind == PlotKind::FUNCTION_2D;
         if(spec.function.empty() or not spec.range_x.has_value() or
            (two_d and not spec.range_y.has_value())) {
-            throw gem_exception(
-                g_error_streamer()
-                << "a function plotter (kind \"" << Gem::Common::enumName(spec.kind)
-                << "\") cannot be reconstructed from a GPlotSpec without its "
-                << "formula and the range it is drawn over." << '\n'
+            throw GException(
+                GErrorStreamer() << "a function plotter (kind \""
+                                 << Gem::Common::enumName(spec.kind)
+                                 << "\") cannot be reconstructed from a GPlotSpec without its "
+                                 << "formula and the range it is drawn over." << '\n'
             );
         }
         if(two_d) {
             auto f =
                 std::make_unique<GFunctionPlotter2D>(spec.function, *spec.range_x, *spec.range_y);
-            f->setNSamplesX(spec.n_bins_x.value_or(DEFNSAMPLES));
-            f->setNSamplesY(spec.n_bins_y.value_or(DEFNSAMPLES));
+            f->setNSamplesX(spec.n_bins_x.value_or(DEFAULT_N_SAMPLES));
+            f->setNSamplesY(spec.n_bins_y.value_or(DEFAULT_N_SAMPLES));
             p = std::move(f);
         }
         else {
             auto f = std::make_unique<GFunctionPlotter1D>(spec.function, *spec.range_x);
-            f->setNSamplesX(spec.n_bins_x.value_or(DEFNSAMPLES));
+            f->setNSamplesX(spec.n_bins_x.value_or(DEFAULT_N_SAMPLES));
             p = std::move(f);
         }
     } break;
@@ -581,18 +581,18 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     p->setXAxisLogarithmic(spec.x_log);
     p->setYAxisLogarithmic(spec.y_log);
     p->setDrawingArguments(spec.drawing_args);
-    // A 2-d histogram's spec reports its set2DOpt() choice as its drawing arguments; it is the
+    // A 2-d histogram's spec reports its setDrawOption() choice as its drawing arguments; it is the
     // choice again, not arguments of its own, so that an overlay keeps adding ",same".
     if(auto *h2 = dynamic_cast<GHistogram2D *>(p.get())) {
         if(const auto option = GHistogram2D::drawingOptionNamed(spec.drawing_args)) {
             h2->setDrawingArguments("");
-            h2->set2DOpt(*option);
+            h2->setDrawOption(*option);
         }
     }
     p->setPadTitle(spec.pad_title);
-    p->setLegendPosition(spec.legend.value_or(legendPosition::AUTO));
+    p->setLegendPosition(spec.legend.value_or(LegendPosition::AUTO));
     p->setLineWidth(spec.line_width.value_or(0));
-    p->setLineStyle(spec.line_style.value_or(gLineStyle::straight));
+    p->setLineStyle(spec.line_style.value_or(LineStyle::STRAIGHT));
     p->setLegendRoom(spec.legend_room.value_or(false));
 
     // The plot mode (scatter vs. curve) is a GGraph2D / GGraph2ED render choice; apply it
@@ -607,14 +607,15 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
         }
         else if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
             // For a 3-d graph a curve is a line through the points, in the plot box's own frame.
-            g3d->setDrawLines(*spec.plot_mode == graphPlotMode::CURVE);
+            g3d->setDrawLines(*spec.plot_mode == GraphPlotMode::CURVE);
         }
     }
 
     // The markers of a 4-d graph.
     if(auto *g4d = dynamic_cast<GGraph4D *>(p.get())) {
-        const auto [min_size, max_size] =
-            spec.marker_size.value_or(std::make_tuple(DEFMINMARKERSIZE, DEFMAXMARKERSIZE));
+        const auto [min_size, max_size] = spec.marker_size.value_or(
+            std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)
+        );
         g4d->setMinMarkerSize(min_size);
         g4d->setMaxMarkerSize(max_size);
         g4d->setSmallWLargeMarker(spec.small_w_large_marker.value_or(true));
@@ -623,16 +624,16 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
 
     // A surface projection is a 3-d-graph render choice; on any other kind it would silently mean
     // nothing, so it is refused.
-    if(spec.projection.has_value() && *spec.projection != surfaceProjection::NONE) {
+    if(spec.projection.has_value() && *spec.projection != SurfaceProjection::NONE) {
         if(auto *g3d = dynamic_cast<GGraph3D *>(p.get())) {
             g3d->setSurfaceProjection(*spec.projection);
         }
         else {
-            throw gem_exception(
-                g_error_streamer()
+            throw GException(
+                GErrorStreamer()
                 << "a surface projection was requested for a plot of kind \""
                 << Gem::Common::enumName(spec.kind)
-                << "\" -- only a 3-d graph (graph_3d) can be drawn as a projected surface." << '\n'
+                << "\" -- only a 3-d graph (GRAPH_3D) can be drawn as a projected surface." << '\n'
             );
         }
     }
@@ -641,11 +642,11 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     if(spec.surface.has_value() || spec.floor_shadow.has_value()) {
         auto *g3d = dynamic_cast<GGraph3D *>(p.get());
         if(g3d == nullptr) {
-            throw gem_exception(
-                g_error_streamer()
-                << R"("surface" or "floor_shadow" was given for a plot of kind ")"
-                << Gem::Common::enumName(spec.kind)
-                << "\" -- only a 3-d graph (graph_3d) has a surface or a floor." << '\n'
+            throw GException(
+                GErrorStreamer() << R"("surface" or "floor_shadow" was given for a plot of kind ")"
+                                 << Gem::Common::enumName(spec.kind)
+                                 << "\" -- only a 3-d graph (GRAPH_3D) has a surface or a floor."
+                                 << '\n'
             );
         }
         g3d->setDrawSurface(spec.surface.value_or(true));
@@ -689,15 +690,14 @@ std::string GBasePlotter::dsMarker() const {
 void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> &sp) {
     // Check that the secondary plot isn't empty
     if(not sp) {
-        throw gem_exception(g_error_streamer() << "Got empty secondary plot" << '\n');
+        throw GException(GErrorStreamer() << "Got empty secondary plot" << '\n');
     }
 
     // Check that the secondary plotter is compatible with us
     if(not this->isCompatible(sp)) {
-        throw gem_exception(
-            g_error_streamer() << "Received incompatible secondary plotter" << '\n'
-                               << sp->getPlotterName() << " in plotter " << this->getPlotterName()
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "Received incompatible secondary plotter" << '\n'
+                             << sp->plotterName() << " in plotter " << this->plotterName() << '\n'
         );
     }
 
@@ -715,7 +715,7 @@ void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> 
  * @return true if the other plotter is compatible (same plotter name by default), false otherwise
  */
 bool GBasePlotter::isCompatible(std::shared_ptr<GBasePlotter> const &other) const {
-    return (this->getPlotterName() == other->getPlotterName());
+    return (this->plotterName() == other->plotterName());
 }
 
 /******************************************************************************/
@@ -823,7 +823,7 @@ GPlotDesigner::GPlotDesigner(
  * The copy constructor. The members are copied through localMembers_() (the plotters are deep-cloned).
  * The backend selection (emitter_) is no serialized member, but it is the user's choice: the copy shares
  * the source's emitter, which is safe because an emitter is a const strategy object with no state of its
- * own (IPlotEmitter::emitDocument() is const).
+ * own (GPlotEmitterI::emitDocument() is const).
  *
  * @param cp A constant reference to another GPlotDesigner object to copy from
  */
@@ -831,7 +831,7 @@ GPlotDesigner::GPlotDesigner(const GPlotDesigner &cp)
   : Gem::Common::
         GReflectiveInterfaceT<GPlotDesigner, Gem::Common::GCommonInterfaceT<GPlotDesigner>>(cp)
   , emitter_(cp.emitter_) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/
@@ -879,7 +879,7 @@ void GPlotDesigner::writeToFile(const std::filesystem::path &file_name) const {
  *
  * @param backend The plotting backend to use (ROOT, the default; GNUPLOT; MATPLOTLIB; OCTAVE; DATA)
  */
-void GPlotDesigner::setPlotBackend(plotBackend backend) {
+void GPlotDesigner::setPlotBackend(PlotBackend backend) {
     emitter_ = makeEmitter(backend);
 }
 
@@ -890,17 +890,17 @@ void GPlotDesigner::setPlotBackend(plotBackend backend) {
  * @param backend The plotting backend (ROOT, GNUPLOT, MATPLOTLIB, OCTAVE, or DATA as CSV)
  * @return A new emitter of that backend
  */
-std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend) {
+std::shared_ptr<GPlotEmitterI> makeEmitter(PlotBackend backend) {
     switch(backend) {
-    case plotBackend::ROOT:
+    case PlotBackend::ROOT:
         return std::make_shared<GRootEmitter>();
-    case plotBackend::GNUPLOT:
-        return std::make_shared<GnuplotEmitter>();
-    case plotBackend::MATPLOTLIB:
-        return std::make_shared<MatplotlibEmitter>();
-    case plotBackend::OCTAVE:
-        return std::make_shared<OctaveEmitter>();
-    case plotBackend::DATA:
+    case PlotBackend::GNUPLOT:
+        return std::make_shared<GGnuplotEmitter>();
+    case PlotBackend::MATPLOTLIB:
+        return std::make_shared<GMatplotlibEmitter>();
+    case PlotBackend::OCTAVE:
+        return std::make_shared<GOctaveEmitter>();
+    case PlotBackend::DATA:
         return std::make_shared<GDataEmitter>();
     }
     return std::make_shared<GRootEmitter>();
@@ -914,7 +914,7 @@ std::shared_ptr<IPlotEmitter> makeEmitter(plotBackend backend) {
  *
  * @param format The on-disk format to export (CSV, the default, or NPZ)
  */
-void GPlotDesigner::setDataFormat(dataFormat format) {
+void GPlotDesigner::setDataFormat(DataFormat format) {
     emitter_ = std::make_shared<GDataEmitter>(format);
 }
 
@@ -925,9 +925,9 @@ void GPlotDesigner::setDataFormat(dataFormat format) {
  *
  * @param emitter The emitter to install (must not be empty)
  */
-void GPlotDesigner::setEmitter(std::shared_ptr<IPlotEmitter> emitter) {
+void GPlotDesigner::setEmitter(std::shared_ptr<GPlotEmitterI> emitter) {
     if(not emitter) {
-        throw gem_exception(g_error_streamer() << "Got empty emitter" << '\n');
+        throw GException(GErrorStreamer() << "Got empty emitter" << '\n');
     }
     emitter_ = std::move(emitter);
 }
@@ -960,7 +960,7 @@ std::string GPlotDesigner::plot(const std::filesystem::path &plot_name) const {
  * @param path The output file path
  * @param backend The rendering backend (defaults to ROOT)
  */
-void GDataLog::writeToFile(const std::filesystem::path &path, plotBackend backend) const {
+void GDataLog::writeToFile(const std::filesystem::path &path, PlotBackend backend) const {
     GPlotDesigner gpd = this->toDesigner();
     gpd.setPlotBackend(backend);
     gpd.writeToFile(path);
@@ -1012,8 +1012,6 @@ std::vector<std::vector<double>> const &GDataLog::rows(SeriesId id) const {
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-
-/******************************************************************************/
 /**
  * Allows to add a new plotter object
  *
@@ -1025,9 +1023,9 @@ void GPlotDesigner::registerPlotter(const std::shared_ptr<GBasePlotter> &plotter
         plotters_cnt_.push_back(plotter_ptr);
     }
     else {
-        throw gem_exception(
-            g_error_streamer() << "GPlotDesigner::registerPlotter(): Error!" << '\n'
-                               << "Got empty plotter" << '\n'
+        throw GException(
+            GErrorStreamer() << "GPlotDesigner::registerPlotter(): Error!" << '\n'
+                             << "Got empty plotter" << '\n'
         );
     }
 }
@@ -1063,7 +1061,7 @@ void GPlotDesigner::setCanvasDimensions(const std::tuple<std::uint32_t, std::uin
  *
  * @return A tuple holding the canvas width and height (in pixels)
  */
-std::tuple<std::uint32_t, std::uint32_t> GPlotDesigner::getCanvasDimensions() const {
+std::tuple<std::uint32_t, std::uint32_t> GPlotDesigner::canvasDimensions() const {
     return std::tuple<std::uint32_t, std::uint32_t>{c_x_dim_, c_y_dim_};
 }
 
@@ -1083,7 +1081,7 @@ void GPlotDesigner::setCanvasLabel(const std::string &canvas_label) {
  *
  * @return The label currently assigned to the output canvas
  */
-std::string GPlotDesigner::getCanvasLabel() const {
+std::string GPlotDesigner::canvasLabel() const {
     return canvas_label_;
 }
 
@@ -1103,7 +1101,7 @@ void GPlotDesigner::setAddPrintCommand(bool add_print_command) {
  *
  * @return true if a print command is appended to the emitted script, false otherwise
  */
-bool GPlotDesigner::getAddPrintCommand() const {
+bool GPlotDesigner::addPrintCommand() const {
     return add_print_command_;
 }
 
@@ -1121,7 +1119,7 @@ void GPlotDesigner::setShowCanvasLabel(bool show_canvas_label) {
 /**
  * @return Whether the figure shows the canvas label as its title
  */
-bool GPlotDesigner::getShowCanvasLabel() const {
+bool GPlotDesigner::showCanvasLabel() const {
     return show_canvas_label_;
 }
 
@@ -1141,7 +1139,7 @@ void GPlotDesigner::setNIndentionSpaces(const std::size_t &n_indention_spaces) {
  *
  * @return The number of space characters used for one level of indentation
  */
-std::size_t GPlotDesigner::getNIndentionSpaces() const {
+std::size_t GPlotDesigner::nIndentionSpaces() const {
     return n_indention_spaces_;
 }
 

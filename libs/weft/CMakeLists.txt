@@ -40,7 +40,7 @@
 #     GBinaryArchive.hpp                 compact little-endian binary value codec
 #     GByteOrder.hpp                     numbers in little-endian byte order
 #     GJsonArchive.hpp                   human-readable JSON value codec (Boost.JSON)
-#     GPolymorphicRegistry.hpp           content-addressed polymorphic type registry
+#     GPolymorphicRegistryT.hpp           content-addressed polymorphic type registry
 #     GArchivePolymorphic.hpp            polymorphic-pointer registry-thunk dispatch
 #     GWeftError.hpp                     dependency-free error facility
 #   weft/src/GWeft.cpp                 identity/version anchor for the shared object

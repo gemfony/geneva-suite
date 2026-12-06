@@ -29,7 +29,7 @@
 
 // The libFuzzer target of Weft's two readers. Every input is read as a binary and as a JSON archive
 // of a record that holds every value shape the readers walk. A reader refuses what it cannot read
-// with a weft_exception; anything else that leaves it (another exception, a crash, a read past the
+// with a GWeftException; anything else that leaves it (another exception, a crash, a read past the
 // end, undefined behaviour) ends the run and keeps the input. What a reader can read must also
 // write and read again to the same archive.
 //
@@ -127,9 +127,9 @@ struct Record {
         ar &GEM_NVP(variant) & GEM_NVP(bools) & GEM_NVP(deque) & GEM_NVP(list) & GEM_NVP(forward);
         ar &GEM_NVP(set) & GEM_NVP(map) & GEM_NVP(owned) & GEM_NVP(nodes);
         ar.member("raw");
-        ar &make_binary(raw.data(), raw.size());
+        ar &makeBinary(raw.data(), raw.size());
         ar.member("range");
-        ar &make_array(range.data(), range.size());
+        ar &makeArray(range.data(), range.size());
     }
 };
 
@@ -142,18 +142,18 @@ void check(std::string_view input) {
     Record first;
     try {
         I ia(input);
-        ia &make_nvp("record", first);
+        ia &makeNvp("record", first);
     }
-    catch(const weft_exception &) {
+    catch(const GWeftException &) {
         return; // refused
     }
     O once;
-    once &make_nvp("record", first);
+    once &makeNvp("record", first);
     Record second;
     I ia(once.str());
-    ia &make_nvp("record", second);
+    ia &makeNvp("record", second);
     O twice;
-    twice &make_nvp("record", second);
+    twice &makeNvp("record", second);
     if(twice.str() != once.str()) {
         std::abort(); // a read and a write that do not agree
     }
@@ -170,9 +170,9 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
     if(seeds != nullptr) {
         const Record r;
         GBinaryOArchive binary;
-        binary &make_nvp("record", r);
+        binary &makeNvp("record", r);
         GJsonOArchive json;
-        json &make_nvp("record", r);
+        json &makeNvp("record", r);
         std::ofstream(std::filesystem::path(seeds) / "record.bin", std::ios::binary)
             << binary.str();
         std::ofstream(std::filesystem::path(seeds) / "record.json") << json.str();

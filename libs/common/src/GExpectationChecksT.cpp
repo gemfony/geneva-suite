@@ -51,7 +51,7 @@ namespace Gem::Common {
  * @param limit The maximum deviation of two floating point values that are similar: the limit a
  * caller passed to compare(), handed on to every comparison made under this token
  */
-GToken::GToken(std::string caller, Gem::Common::expectation e, double limit)
+GToken::GToken(std::string caller, Gem::Common::Expectation e, double limit)
   : caller_(std::move(caller))
   , e_(e)
   , limit_(limit) { /* nothing */
@@ -79,7 +79,7 @@ void GToken::incrSuccessCounter() {
  *
  * @return The number of tests that have met the expectation so far
  */
-std::size_t GToken::getSuccessCounter() const {
+std::size_t GToken::successCounter() const {
     return success_counter_;
 }
 
@@ -89,7 +89,7 @@ std::size_t GToken::getSuccessCounter() const {
  *
  * @return The number of tests that have been performed so far
  */
-std::size_t GToken::getTestCounter() const {
+std::size_t GToken::testCounter() const {
     return test_counter_;
 }
 
@@ -101,14 +101,14 @@ std::size_t GToken::getTestCounter() const {
  */
 bool GToken::expectationMet() const {
     switch(e_) {
-    case Gem::Common::expectation::FP_SIMILARITY:
-    case Gem::Common::expectation::EQUALITY:
+    case Gem::Common::Expectation::FP_SIMILARITY:
+    case Gem::Common::Expectation::EQUALITY:
         if(test_counter_ == success_counter_) {
             return true;
         }
         break;
 
-    case Gem::Common::expectation::INEQUALITY:
+    case Gem::Common::Expectation::INEQUALITY:
         if(success_counter_ > 0) {
             return true;
         }
@@ -134,7 +134,7 @@ GToken::operator bool() const {
  *
  * @return The expectation (equality, similarity or inequality) this token enforces
  */
-Gem::Common::expectation GToken::getExpectation() const {
+Gem::Common::Expectation GToken::expectation() const {
     return e_;
 }
 
@@ -144,7 +144,7 @@ Gem::Common::expectation GToken::getExpectation() const {
  *
  * @return The limit this token was created with
  */
-double GToken::getLimit() const {
+double GToken::limit() const {
     return limit_;
 }
 
@@ -154,7 +154,7 @@ double GToken::getLimit() const {
  *
  * @return The name of the expectation ("FP_SIMILARITY", "EQUALITY" or "INEQUALITY")
  */
-std::string GToken::getExpectationStr() const {
+std::string GToken::expectationStr() const {
     return enumName(e_);
 }
 
@@ -164,7 +164,7 @@ std::string GToken::getExpectationStr() const {
  *
  * @return The name of the class / function that created this token
  */
-std::string GToken::getCallerName() const {
+std::string GToken::callerName() const {
     return caller_;
 }
 
@@ -185,7 +185,7 @@ void GToken::registerErrorMessage(std::string const &m) {
  *
  * @param g The expectation-violation exception whose description should be stored
  */
-void GToken::registerErrorMessage(g_expectation_violation const &g) {
+void GToken::registerErrorMessage(GExpectationViolation const &g) {
     error_messages_.emplace_back(g.what());
 }
 
@@ -211,7 +211,7 @@ std::string GToken::getErrorMessages() const {
  * @return A human-readable description of whether the expectation was met, plus any failure details
  */
 std::string GToken::toString() const {
-    std::string result = "Expectation of " + this->getExpectationStr() + " was ";
+    std::string result = "Expectation of " + this->expectationStr() + " was ";
 
     if(this->expectationMet()) {
         result += std::string("met in ") + caller_ + std::string("\n");
@@ -225,7 +225,7 @@ std::string GToken::toString() const {
         // Only the information "everything is equal while inequality was expected"
         // is important. If equality or similarity were expected, every single
         // deviation from equality is of interest.
-        if(Gem::Common::expectation::INEQUALITY != e_) {
+        if(Gem::Common::Expectation::INEQUALITY != e_) {
             for(auto const &error : error_messages_) {
                 result += error;
             }
@@ -241,7 +241,7 @@ std::string GToken::toString() const {
  */
 void GToken::evaluate() const {
     if(not this->expectationMet()) {
-        throw(g_expectation_violation(this->toString()));
+        throw(GExpectationViolation(this->toString()));
     }
 }
 
@@ -254,10 +254,10 @@ void GToken::evaluate() const {
  * @return A reference to the output stream, to allow chaining
  */
 std::ostream &operator<<(std::ostream &s, GToken const &g) {
-    s << "GToken for caller " << g.getCallerName() << " with expectation  " << g.getExpectationStr()
+    s << "GToken for caller " << g.callerName() << " with expectation  " << g.expectationStr()
       << ":" << '\n'
-      << "Test counter:     " << g.getTestCounter() << '\n'
-      << "Success counter:  " << g.getSuccessCounter() << '\n'
+      << "Test counter:     " << g.testCounter() << '\n'
+      << "Success counter:  " << g.successCounter() << '\n'
       << g.getErrorMessages() << '\n';
     return s;
 }

@@ -52,8 +52,8 @@ int main() {
     GDataLog log("Measured vs. fitted", 1, 1);
 
     // Primary series: the noisy measurements, shown as individual markers.
-    GPlotSpec measured(plotKind::graph_2d);
-    measured.plot_mode = graphPlotMode::SCATTER;
+    GPlotSpec measured(PlotKind::GRAPH_2D);
+    measured.plot_mode = GraphPlotMode::SCATTER;
     measured.name = "measured";
     measured.x_label = "x";
     measured.y_label = "y";
@@ -61,8 +61,8 @@ int main() {
     const auto mid = log.declareSeries(measured);
 
     // Secondary series: the fit, OVERLAID on the primary's pad as a smooth curve.
-    GPlotSpec fit(plotKind::graph_2d);
-    fit.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec fit(PlotKind::GRAPH_2D);
+    fit.plot_mode = GraphPlotMode::CURVE;
     fit.name = "fit: 2 sin(x)";
     fit.x_label = "x";
     fit.y_label = "y";
@@ -80,8 +80,8 @@ int main() {
         log.append(fid, x, 2. * std::sin(x));
     }
 
-    log.writeToFile("overlays.C", plotBackend::ROOT);
-    log.writeToFile("overlays.gp", plotBackend::GNUPLOT);
+    log.writeToFile("overlays.C", PlotBackend::ROOT);
+    log.writeToFile("overlays.gp", PlotBackend::GNUPLOT);
     //! [dietrich-overlays]
 
     std::cout << "overlays: wrote overlays.{C,gp}\n";

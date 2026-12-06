@@ -79,12 +79,12 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
      */
-    double amalgamation_probability = DEFAULTAMALGAMATIONLIKELIHOOD;
+    double amalgamation_probability = 0.;
     /// The size of the population (parents and children); a scheduled growth raises it in a run
-    std::size_t population_size = DEFAULTEAPOPULATIONSIZE;
-    std::size_t n_parents = DEFAULTEANPARENTS; ///< The number of parents
+    std::size_t population_size = 42;
+    std::size_t n_parents = 2; ///< The number of parents
     /// The recombination method
-    duplicationScheme recombination_method = duplicationScheme::RANDOMDUPLICATIONSCHEME;
+    DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
     /// The size up to which the population grows, if growth_rate is set
     std::size_t max_population_size = 0;
@@ -120,9 +120,9 @@ struct GParChildSettings : GOptimizationAlgorithmSettings {
                     "recombination_method",
                     &S::recombination_method,
                     "The recombination method. Options\n"
-                    "RANDOMDUPLICATIONSCHEME: random selection from available parents (the "
+                    "RANDOM: random selection from available parents (the "
                     "default)\n"
-                    "VALUEDUPLICATIONSCHEME: selection according to the parent's value"
+                    "BY_FITNESS: selection according to the parent's value"
                 ),
                 settingGroup(
                     "population_growth",
@@ -232,11 +232,11 @@ public:
     [[nodiscard]] const GParChildSettings &settings() const override = 0;
 
     /** @brief Retrieve the number of parents as set by the user */
-    std::size_t getNParents() const;
+    std::size_t nParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
-    std::size_t getNChildren() const;
+    std::size_t nChildren() const;
     /** @brief Retrieves the expected number of children (population size less parents) */
-    std::size_t getDefaultNChildren() const;
+    std::size_t defaultNChildren() const;
 
     /***************************************************************************/
     /**
@@ -250,17 +250,17 @@ public:
      */
     template <typename parent_type>
         requires std::derived_from<parent_type, Genome::GGenome>
-    std::shared_ptr<parent_type> getParentIndividual(std::size_t parent_id) {
+    std::shared_ptr<parent_type> parentIndividual(std::size_t parent_id) {
         Gem::Common::checkThat(
-            parent_id < this->getNParents(),
+            parent_id < this->nParents(),
             "no parent ",
             parent_id,
             " among ",
-            this->getNParents()
+            this->nParents()
         );
 
         // Does error checks on the conversion internally
-        return Gem::Common::g_ptr_conversion<Genome::GGenome, parent_type>(
+        return Gem::Common::ptrConversion<Genome::GGenome, parent_type>(
             *(population().begin() + parent_id)
         );
     }
@@ -293,7 +293,7 @@ public:
      * @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
      * @return A shared_ptr to the adaption configuration currently in effect
      */
-    std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const override {
+    std::shared_ptr<const GAdaptionConfig> adaptionConfig() const override {
         return adaption_config_;
     }
 
@@ -318,7 +318,7 @@ protected:
             return {0, this->size()};
         }
         auto const parents_end =
-            population().begin() + static_cast<std::ptrdiff_t>(this->getNParents());
+            population().begin() + static_cast<std::ptrdiff_t>(this->nParents());
         auto const first_due = std::find_if(population().begin(), parents_end, [](auto const &p) {
             return p->is_due_for_processing();
         });
@@ -369,7 +369,7 @@ protected:
     virtual void recombine();
 
     /** @brief Retrieves the adaption range in a given iteration and sorting scheme. */
-    std::tuple<std::size_t, std::size_t> getAdaptionRange() const;
+    std::tuple<std::size_t, std::size_t> adaptionRange() const;
 
     /** @brief This helper function marks parents as parents and children as children. */
     void markParents();
@@ -410,8 +410,6 @@ protected:
      * @return true if the population grows
      */
     [[nodiscard]] bool populationGrowthDue_() const;
-
-    /***************************************************************************/
 
     /***************************************************************************/
     /**
@@ -554,6 +552,4 @@ private:
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-
 /******************************************************************************/

@@ -276,7 +276,7 @@ double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
  *
  * @param c The configuration, which names the tuning description
  * @return The genome
- * @throws gem_exception if the tuning description is incomplete or wrong
+ * @throws GException if the tuning description is incomplete or wrong
  */
 Genome::GGenomeData GMetaOptimizerProgramIndividual::buildGenome(const Config &c) {
     Json::object const t = tuningOf(Gem::Common::loadTextDataFromFile(c.tuning_file));
@@ -403,7 +403,7 @@ std::vector<std::pair<std::string, double>> GMetaOptimizerProgramIndividual::kno
  *
  * @param meta_iteration The meta-iteration, for the budget
  * @return Path in the run directory (config/FILE) and content of each file
- * @throws gem_exception if an override names a key the file does not hold, or a file the base
+ * @throws GException if an override names a key the file does not hold, or a file the base
  *         directory does not hold
  */
 std::vector<std::pair<std::filesystem::path, std::string>>
@@ -484,10 +484,10 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 /**
  * The mean best fitness of n_runs_per_optimization runs of the program, one after the other, each
  * with the configuration files of this candidate and the budget of its meta-iteration
- * (getAssignedIteration()).
+ * (assignedIteration()).
  *
  * @return The mean best fitness
- * @throws gem_exception if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
+ * @throws GException if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
  */
 std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
     Json::object const t = tuningOf(tuning_);
@@ -501,11 +501,11 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
     if(auto const *dir = t.if_contains("template_directory")) {
         spec.link_from = std::string(dir->as_string());
     }
-    spec.inputs = this->configFiles(this->getAssignedIteration());
+    spec.inputs = this->configFiles(this->assignedIteration());
     spec.result = std::filesystem::path("records") / "best_fitness.csv";
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
-    spec.limits.time_limit = this->subRunTimeLimit(this->getAssignedIteration());
+    spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
 
     std::vector<double> bests;
     for(std::size_t run = 0; run < n_runs_per_optimization_; ++run) {
@@ -527,7 +527,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
         );
         bests.push_back(bestFitnessOf(result.result.value(), result.directory)); // checked above
     }
-    return {std::get<0>(Gem::Common::GStandardDeviation(bests))};
+    return {std::get<0>(Gem::Common::standardDeviation(bests))};
 }
 
 /******************************************************************************/

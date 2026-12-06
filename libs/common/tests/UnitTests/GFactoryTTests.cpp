@@ -60,13 +60,13 @@ struct Product {
     int payload{0};
 };
 
-class TestFactory : public GFactoryT<Product> {
+class GTestFactory : public GFactoryT<Product> {
 public:
     [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<TestFactory>(*this);
+        return std::make_shared<GTestFactory>(*this);
     }
 
-    explicit TestFactory(std::filesystem::path const &p)
+    explicit GTestFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
 
@@ -104,14 +104,14 @@ private:
 };
 
 // A factory derived from a cloneable one, with a clone() of its own: its clone is of its own type.
-class ClonableFactory : public TestFactory {
+class GClonableFactory : public GTestFactory {
 public:
-    explicit ClonableFactory(std::filesystem::path const &p)
-      : TestFactory(p) {
+    explicit GClonableFactory(std::filesystem::path const &p)
+      : GTestFactory(p) {
     }
 
     std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<ClonableFactory>(*this);
+        return std::make_shared<GClonableFactory>(*this);
     }
 };
 
@@ -142,14 +142,14 @@ std::filesystem::path unreachableConfig(std::string const &file_name) {
 
 TEST_CASE("GFactoryT: stores the config path verbatim", "[common][factory]") {
     auto p = makeConfig("ctor");
-    TestFactory const f(p);
+    GTestFactory const f(p);
     CHECK(f.configFile() == p);
 }
 
 TEST_CASE("GFactoryT::setConfigFile updates the stored path", "[common][factory]") {
     auto const p1 = makeConfig("set_a");
     auto p2 = makeConfig("set_b");
-    TestFactory f(p1);
+    GTestFactory f(p1);
     f.setConfigFile(p2);
     CHECK(f.configFile() == p2);
 }
@@ -160,11 +160,11 @@ TEST_CASE(
 ) {
     auto const p1 = makeConfig("loaded_a");
     auto const p2 = makeConfig("loaded_b");
-    TestFactory f(p1);
+    GTestFactory f(p1);
     CHECK(f.configuration_loaded_calls == 0);
     f.setConfigFile(p2);
     CHECK(f.configuration_loaded_calls == 1);
-    f.load(std::make_shared<TestFactory>(p1));
+    f.load(std::make_shared<GTestFactory>(p1));
     CHECK(f.configuration_loaded_calls == 2);
 }
 
@@ -175,7 +175,7 @@ TEST_CASE(
 
 TEST_CASE("GFactoryT::get() runs init→describe→getObject→postProcess", "[common][factory]") {
     auto const p = makeConfig("pipeline");
-    TestFactory f(p);
+    GTestFactory f(p);
 
     auto prod = f.get();
     REQUIRE(prod);
@@ -196,17 +196,17 @@ TEST_CASE("GFactoryT::get() runs init→describe→getObject→postProcess", "[c
 
 // The product has one owner, the caller; where it is to be shared, the caller converts it
 static_assert(
-    std::is_same_v<decltype(std::declval<TestFactory &>().get()), std::unique_ptr<Product>>
+    std::is_same_v<decltype(std::declval<GTestFactory &>().get()), std::unique_ptr<Product>>
 );
 static_assert(std::is_same_v<
-              decltype(std::declval<TestFactory &>().get_as<Product>()),
+              decltype(std::declval<GTestFactory &>().get_as<Product>()),
               std::unique_ptr<Product>>);
 
 TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[common][factory]") {
     // Point at a directory that cannot exist + lacks the .json extension. The
     // wrapper's parse step throws either way.
-    TestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    GTestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
+    CHECK_THROWS_AS(f.get(), GException);
 }
 
 // ---------------------------------------------------------------------------
@@ -220,13 +220,13 @@ struct DerivedProduct : PolyProduct {
     int extra = 7;
 };
 
-class DerivedFactory : public GFactoryT<PolyProduct> {
+class GDerivedFactory : public GFactoryT<PolyProduct> {
 public:
     [[nodiscard]] std::shared_ptr<GFactoryT<PolyProduct>> clone() const override {
-        return std::make_shared<DerivedFactory>(*this);
+        return std::make_shared<GDerivedFactory>(*this);
     }
 
-    explicit DerivedFactory(std::filesystem::path const &p)
+    explicit GDerivedFactory(std::filesystem::path const &p)
       : GFactoryT<PolyProduct>(p) {
     }
 
@@ -245,7 +245,7 @@ TEST_CASE(
     "[common][factory]"
 ) {
     auto const p = makeConfig("derived");
-    DerivedFactory f(p);
+    GDerivedFactory f(p);
     auto derived = f.get_as<DerivedProduct>();
     REQUIRE(derived);
     CHECK(derived->extra == 7);
@@ -257,7 +257,7 @@ TEST_CASE(
 namespace {
 
 /** @brief A factory without clone(): it cannot be made */
-class FactoryWithoutClone : public GFactoryT<Product> {
+class GFactoryWithoutClone : public GFactoryT<Product> {
 public:
     using GFactoryT<Product>::GFactoryT;
 
@@ -273,8 +273,8 @@ private:
 
 // A factory that does not supply clone() is abstract: it fails to compile where it is made, not at
 // run time where it is cloned
-static_assert(std::is_abstract_v<FactoryWithoutClone>);
-static_assert(not std::is_abstract_v<TestFactory>);
+static_assert(std::is_abstract_v<GFactoryWithoutClone>);
+static_assert(not std::is_abstract_v<GTestFactory>);
 
 } // namespace
 
@@ -283,7 +283,7 @@ TEST_CASE(
     "[common][factory]"
 ) {
     auto p = makeConfig("clone_ok");
-    ClonableFactory const f(p);
+    GClonableFactory const f(p);
     auto cp = f.clone();
     REQUIRE(cp);
     CHECK(cp->configFile() == p);
@@ -296,10 +296,10 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
     auto p1 = makeConfig("load_src");
     auto const p2 = makeConfig("load_dst");
 
-    auto const src = std::make_shared<TestFactory>(p1);
+    auto const src = std::make_shared<GTestFactory>(p1);
     static_cast<void>(src->get()); // trigger initialized_ = true
 
-    TestFactory dst(p2);
+    GTestFactory dst(p2);
     dst.load(src);
     CHECK(dst.configFile() == p1);
     // After load(), a subsequent get() must not re-run init_() (initialized_ copied).
@@ -310,8 +310,8 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
 
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
     // load() checks the pointer it is handed before it dereferences it.
-    TestFactory f(makeConfig("load_empty"));
-    CHECK_THROWS_AS(f.load(nullptr), gem_exception);
+    GTestFactory f(makeConfig("load_empty"));
+    CHECK_THROWS_AS(f.load(nullptr), GException);
     CHECK(f.configFile() == makeConfig("load_empty")); // unchanged
 }
 
@@ -323,24 +323,24 @@ TEST_CASE(
     "[common][factory]"
 ) {
     auto p = makeConfig("copy_ctor");
-    TestFactory const src(p);
+    GTestFactory const src(p);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- intentional copy: this test checks copy construction
-    TestFactory const dst(src);
+    GTestFactory const dst(src);
     CHECK(dst.configFile() == p);
 }
 
 TEST_CASE("GFactoryT: move construction transfers the config path", "[common][factory]") {
     auto p = makeConfig("move_ctor");
-    TestFactory src(p);
-    TestFactory const dst(std::move(src));
+    GTestFactory src(p);
+    GTestFactory const dst(std::move(src));
     CHECK(dst.configFile() == p);
 }
 
 TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
     auto p1 = makeConfig("assign_a");
     auto const p2 = makeConfig("assign_b");
-    TestFactory const a(p1);
-    TestFactory b(p2);
+    GTestFactory const a(p1);
+    GTestFactory b(p2);
     b = a;
     CHECK(b.configFile() == p1);
 }
@@ -348,8 +348,8 @@ TEST_CASE("GFactoryT: copy assignment is supported", "[common][factory]") {
 TEST_CASE("GFactoryT: move assignment is supported", "[common][factory]") {
     auto p1 = makeConfig("massign_a");
     auto const p2 = makeConfig("massign_b");
-    TestFactory a(p1);
-    TestFactory b(p2);
+    GTestFactory a(p1);
+    GTestFactory b(p2);
     b = std::move(a);
     CHECK(b.configFile() == p1);
 }
@@ -360,13 +360,13 @@ TEST_CASE("GFactoryT: move assignment is supported", "[common][factory]") {
 namespace {
 
 /** @brief A factory that reads one integer option, so the applied configuration is observable. */
-class ValueReadingFactory : public GFactoryT<Product> {
+class GValueReadingFactory : public GFactoryT<Product> {
 public:
     [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<ValueReadingFactory>(*this);
+        return std::make_shared<GValueReadingFactory>(*this);
     }
 
-    explicit ValueReadingFactory(std::filesystem::path const &p)
+    explicit GValueReadingFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
 
@@ -401,7 +401,7 @@ TEST_CASE(
     "[common][factory]"
 ) {
     auto const p = makeValueConfig("cache_reuse", 11);
-    ValueReadingFactory f(p);
+    GValueReadingFactory f(p);
 
     (void)f.get();
     CHECK(f.last_value == 11);
@@ -417,22 +417,22 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
     auto p_b = makeValueConfig("cache_key_b", 2);
 
     SECTION("copy assignment") {
-        ValueReadingFactory target(p_a);
+        GValueReadingFactory target(p_a);
         (void)target.get();
         REQUIRE(target.last_value == 1); // warms the cache with A's document
 
-        ValueReadingFactory const source(p_b);
+        GValueReadingFactory const source(p_b);
         target = source;
         (void)target.get();
         CHECK(target.last_value == 2); // A's cached document must not survive the re-keying
     }
 
     SECTION("move assignment") {
-        ValueReadingFactory target(p_a);
+        GValueReadingFactory target(p_a);
         (void)target.get();
         REQUIRE(target.last_value == 1);
 
-        ValueReadingFactory source(p_b);
+        GValueReadingFactory source(p_b);
         target = std::move(source);
         (void)target.get();
         CHECK(target.last_value == 2);
@@ -441,7 +441,7 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
     // setConfigFile() takes effect for the next produced object, also with a warm parse cache: the
     // document parsed from the previous file is not re-applied.
     SECTION("setConfigFile") {
-        ValueReadingFactory f(p_a);
+        GValueReadingFactory f(p_a);
         (void)f.get();
         REQUIRE(f.last_value == 1);
 
@@ -453,21 +453,21 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
     // load() takes the path of the other factory and the document parsed from it, so the next
     // product is configured from the file configFile() names.
     SECTION("load()") {
-        ValueReadingFactory target(p_a);
+        GValueReadingFactory target(p_a);
         (void)target.get();
         REQUIRE(target.last_value == 1);
 
-        target.load(std::make_shared<ValueReadingFactory>(p_b));
+        target.load(std::make_shared<GValueReadingFactory>(p_b));
         (void)target.get();
         CHECK(target.last_value == 2);
     }
 
     SECTION("deserialization") {
-        ValueReadingFactory target(p_a);
+        GValueReadingFactory target(p_a);
         (void)target.get();
         REQUIRE(target.last_value == 1);
 
-        ValueReadingFactory const source(p_b);
+        GValueReadingFactory const source(p_b);
         Gem::Weft::GBinaryOArchive oa;
         oa &static_cast<GFactoryT<Product> const &>(source);
         std::string const bytes = oa.str();
@@ -485,9 +485,9 @@ TEST_CASE(
 ) {
     // A file that does not exist: the parse throws out of the fill, which must leave the cache
     // empty rather than record a failure. (The load-once cell's throwing-producer contract.)
-    ValueReadingFactory f(unreachableConfig("gem_does_not_exist.json"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    GValueReadingFactory f(unreachableConfig("gem_does_not_exist.json"));
+    CHECK_THROWS_AS(f.get(), GException);
+    CHECK_THROWS_AS(f.get(), GException);
 
     // Once the factory is pointed at a readable file, the very next get() succeeds.
     auto const p = makeValueConfig("retry_after_failure", 5);
@@ -502,15 +502,15 @@ TEST_CASE(
 
 namespace {
 
-class CountedInitFactory : public GFactoryT<Product> {
+class GCountedInitFactory : public GFactoryT<Product> {
 public:
     [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<CountedInitFactory>(
+        return std::make_shared<GCountedInitFactory>(
             this->configFile()
         ); // the counter is not copied
     }
 
-    explicit CountedInitFactory(std::filesystem::path const &p)
+    explicit GCountedInitFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
     std::atomic<int> init_count{0};
@@ -535,7 +535,7 @@ TEST_CASE(
     "[common][factory][concurrency]"
 ) {
     auto const p = makeConfig("concurrent");
-    CountedInitFactory f(p);
+    GCountedInitFactory f(p);
 
     constexpr int N = 16;
     std::vector<std::thread> ts;
@@ -569,13 +569,13 @@ TEST_CASE(
 namespace {
 
 /** @brief A factory whose getObject_() produces nothing and whose configureProduct_() dereferences. */
-class EmptyProductFactory : public GFactoryT<Product> {
+class GEmptyProductFactory : public GFactoryT<Product> {
 public:
     [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<EmptyProductFactory>(*this);
+        return std::make_shared<GEmptyProductFactory>(*this);
     }
 
-    explicit EmptyProductFactory(std::filesystem::path const &p)
+    explicit GEmptyProductFactory(std::filesystem::path const &p)
       : GFactoryT<Product>(p) {
     }
 
@@ -601,14 +601,14 @@ TEST_CASE(
     "[common][factory]"
 ) {
     // An empty product is refused before configureProduct_(), which would dereference it.
-    EmptyProductFactory f(makeConfig("empty_product"));
-    CHECK_THROWS_AS(f.get(), gem_exception);
+    GEmptyProductFactory f(makeConfig("empty_product"));
+    CHECK_THROWS_AS(f.get(), GException);
 
     auto const out =
         Gem::Common::Testing::processScratchPath("gem_factory_tests") / "empty_product_out.json";
     std::filesystem::remove(out);
     f.setConfigFile(out);
-    CHECK_THROWS_AS(f.writeConfigFile("header"), gem_exception);
+    CHECK_THROWS_AS(f.writeConfigFile("header"), GException);
     CHECK_FALSE(std::filesystem::exists(out));
 }
 
@@ -641,7 +641,7 @@ std::filesystem::path freshOutput(std::string const &tag) {
 
 TEST_CASE("GFactoryT::writeConfigFile writes the registered options", "[common][factory]") {
     auto const out = freshOutput("write_options");
-    ValueReadingFactory writer(out);
+    GValueReadingFactory writer(out);
     writer.writeConfigFile("a header");
     REQUIRE(std::filesystem::exists(out));
     std::ifstream in(out);
@@ -650,7 +650,7 @@ TEST_CASE("GFactoryT::writeConfigFile writes the registered options", "[common][
     CHECK(text.contains("a header"));
 
     // The file written is one the factory reads: the default of the option is applied
-    ValueReadingFactory reader(out);
+    GValueReadingFactory reader(out);
     (void)reader.get();
     CHECK(reader.last_value == -1);
 }
@@ -661,7 +661,7 @@ TEST_CASE(
 ) {
     // The warning goes to the program's log targets, not to std::cout.
     auto const out = freshOutput("write_no_options");
-    TestFactory f(out);
+    GTestFactory f(out);
 
     auto const capture = std::make_shared<CapturingLogTarget>();
     GEM_LOGGER.addLogTarget(capture);
@@ -684,10 +684,10 @@ TEST_CASE(
 namespace {
 
 /** @brief A factory whose get_() yields nothing, which only a derived get_() can do */
-class EmptyGetFactory : public DerivedFactory {
+class GEmptyGetFactory : public GDerivedFactory {
 public:
-    explicit EmptyGetFactory(std::filesystem::path const &p)
-      : DerivedFactory(p) {
+    explicit GEmptyGetFactory(std::filesystem::path const &p)
+      : GDerivedFactory(p) {
     }
 
 protected:
@@ -701,11 +701,11 @@ protected:
 TEST_CASE("GFactoryT::get_as: the produced type itself and an empty product", "[common][factory]") {
     auto const p = makeConfig("get_as_more");
 
-    DerivedFactory f(p);
+    GDerivedFactory f(p);
     auto const same = f.get_as<PolyProduct>();
     REQUIRE(same);
     CHECK(dynamic_cast<DerivedProduct const *>(same.get()) != nullptr);
 
-    EmptyGetFactory e(p);
+    GEmptyGetFactory e(p);
     CHECK(e.get_as<DerivedProduct>() == nullptr);
 }

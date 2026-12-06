@@ -53,8 +53,7 @@ namespace Gem::Geneva::Individuals {
  * known Pareto front, so the quality of a set of trade-offs an algorithm found can be measured against
  * it. All criteria are minimized; every parameter lies in [0, 1).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class paretoBenchmark : Gem::Common::ENUMBASETYPE {
+enum class ParetoBenchmark : Gem::Common::ENUMBASETYPE {
     /**
      * ZDT1 (Zitzler, Deb, Thiele 2000), two criteria, n >= 2 parameters:
      * f1 = x1, g = 1 + 9/(n-1) Σᵢ₌₂ⁿ xᵢ, f2 = g·(1 - √(f1/g)).
@@ -78,11 +77,11 @@ enum class paretoBenchmark : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the multi-criterion benchmark problems */
-constexpr auto gem_enum_names(paretoBenchmark) {
-    return std::to_array<std::pair<paretoBenchmark, std::string_view>>(
-        {{paretoBenchmark::ZDT1, "ZDT1"},
-         {paretoBenchmark::ZDT2, "ZDT2"},
-         {paretoBenchmark::DTLZ2, "DTLZ2"}}
+constexpr auto gem_enum_names(ParetoBenchmark) {
+    return std::to_array<std::pair<ParetoBenchmark, std::string_view>>(
+        {{ParetoBenchmark::ZDT1, "ZDT1"},
+         {ParetoBenchmark::ZDT2, "ZDT2"},
+         {ParetoBenchmark::DTLZ2, "DTLZ2"}}
     );
 }
 
@@ -92,7 +91,7 @@ using Gem::Common::operator>>;
 /******************************************************************************/
 /**
  * @brief An individual that evaluates one of the multi-criterion benchmark problems ZDT1, ZDT2 or DTLZ2
- * (see paretoBenchmark): n double parameters in [0, 1), each its own adaption group, and two criteria
+ * (see ParetoBenchmark): n double parameters in [0, 1), each its own adaption group, and two criteria
  * (ZDT1, ZDT2) or any number from two on (DTLZ2), all minimized. It serves the measurement of multi-criterion algorithms and of their
  * archives against a known Pareto front.
  *
@@ -111,7 +110,7 @@ class GParetoBenchmarkIndividual : public Genome::GGenomeT<GParetoBenchmarkIndiv
     /** @brief Single declaration of this class'es local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("problem_", self.problem_));
+        return std::make_tuple(Gem::Common::makeMember("problem_", self.problem_));
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -125,28 +124,28 @@ public:
      * @brief Builds the genome of the problem: n_parameters doubles in [0, 1), the problem's
      * default number of criteria
      */
-    GParetoBenchmarkIndividual(paretoBenchmark problem, std::size_t n_parameters);
+    GParetoBenchmarkIndividual(ParetoBenchmark problem, std::size_t n_parameters);
     /** @brief Builds the genome of the problem: n_parameters doubles in [0, 1), n_criteria criteria */
     GParetoBenchmarkIndividual(
-        paretoBenchmark problem,
+        ParetoBenchmark problem,
         std::size_t n_parameters,
         std::size_t n_criteria
     );
     /** @brief The problem this individual evaluates */
-    [[nodiscard]] paretoBenchmark getProblem() const noexcept;
+    [[nodiscard]] ParetoBenchmark problem() const noexcept;
 
     /** @brief The default number of criteria of a problem */
-    [[nodiscard]] static std::size_t numberOfCriteria(paretoBenchmark problem);
+    [[nodiscard]] static std::size_t numberOfCriteria(ParetoBenchmark problem);
     /** @brief The smallest number of parameters a problem takes with a number of criteria */
     [[nodiscard]] static std::size_t
-    minNumberOfParameters(paretoBenchmark problem, std::size_t n_criteria);
+    minNumberOfParameters(ParetoBenchmark problem, std::size_t n_criteria);
 
 protected:
     /** @brief The evaluation: the problem's criteria at the current parameters */
     std::vector<double> evaluate() override;
 
 private:
-    paretoBenchmark problem_ = paretoBenchmark::ZDT1; ///< The problem this individual evaluates
+    ParetoBenchmark problem_ = ParetoBenchmark::ZDT1; ///< The problem this individual evaluates
 };
 
 /******************************************************************************/

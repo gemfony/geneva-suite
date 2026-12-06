@@ -54,18 +54,18 @@ namespace {
 /******************************************************************************/
 /**
  * @brief Maps a benchmark-function name (e.g. "PARABOLA", "ackley_canonical") to the corresponding
- * GFunctionIndividual demo function. The names are solverFunction's names (its gem_enum_names(): the
+ * GFunctionIndividual demo function. The names are SolverFunction's names (its gem_enum_names(): the
  * identifiers, and the Gem::Geneva::Benchmarks::FUNC_* ids, 0..14), spelled exactly as in C++, as
  * every enumerator a configuration file names. A plain integer id is also accepted. An unrecognised
  * value is a fatal config error.
  */
-Individuals::solverFunction parseBenchmarkFunction(const std::string &name) {
-    if(const auto function = Gem::Common::enumFromName<Individuals::solverFunction>(name)) {
+Individuals::SolverFunction parseBenchmarkFunction(const std::string &name) {
+    if(const auto function = Gem::Common::enumFromName<Individuals::SolverFunction>(name)) {
         return *function;
     }
     // Integer fallback: accept the numbers of the functions as well.
     std::istringstream number(name);
-    Individuals::solverFunction function{};
+    Individuals::SolverFunction function{};
     if(number >> function && number.peek() == std::char_traits<char>::eof()) {
         return function;
     }
@@ -102,7 +102,7 @@ GAlgorithmBenchmarkRunner::GAlgorithmBenchmarkRunner(BenchmarkConfig cfg)
 /**
  * @brief Runs the full benchmark over all algorithm entries.
  *
- * Assumes GenevaInitializer has been created and a consumer has been enrolled
+ * Assumes GGenevaInitializer has been created and a consumer has been enrolled
  * with GConsumerRegistryT::setConsumer() by the caller before this is invoked.
  */
 std::vector<GAlgorithmBenchmarkResult> GAlgorithmBenchmarkRunner::run() {
@@ -246,7 +246,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
                 .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
-                cgd->settings().gradient_method = OA::gradientMethod::STEEPEST_DESCENT;
+                cgd->settings().gradient_method = OA::GradientMethod::STEEPEST_DESCENT;
             }
         }
         return p;
@@ -258,7 +258,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
 
 /******************************************************************************/
 /**
- * @brief Aggregates per-run results using GStandardDeviation<double>.
+ * @brief Aggregates per-run results using standardDeviation<double>.
  */
 GAlgorithmBenchmarkResult GAlgorithmBenchmarkRunner::aggregate(
     const std::string &tag,
@@ -291,9 +291,9 @@ GAlgorithmBenchmarkResult GAlgorithmBenchmarkRunner::aggregate(
     const auto success_count =
         std::ranges::count_if(runs, [](const GBenchmarkRunResult &r) { return r.target_reached; });
 
-    auto [mf, sf] = Gem::Common::GStandardDeviation(fitness);
-    auto [mi, si] = Gem::Common::GStandardDeviation(iterations);
-    auto [mw, sw] = Gem::Common::GStandardDeviation(wall_time);
+    auto [mf, sf] = Gem::Common::standardDeviation(fitness);
+    auto [mi, si] = Gem::Common::standardDeviation(iterations);
+    auto [mw, sw] = Gem::Common::standardDeviation(wall_time);
 
     agg.mean_final_fitness = mf;
     agg.sigma_final_fitness = sf;

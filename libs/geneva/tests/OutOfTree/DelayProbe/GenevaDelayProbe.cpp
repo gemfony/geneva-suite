@@ -43,7 +43,7 @@ int main(int argc, char **argv) {
 
         go.push_back(gdi);
         go.optimize();
-        std::cout << "GenevaDelayProbe: " << go.getIteration() << " iterations\n";
+        std::cout << "GenevaDelayProbe: " << go.iteration() << " iterations\n";
         return 0;
     };
     return runOptimization(argc, argv, {.optimize = optimize});

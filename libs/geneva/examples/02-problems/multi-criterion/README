@@ -1,9 +1,9 @@
 This directory contains a simple use case of multi criterion optimization.
 A user-defined number of parabolas with adjustable location of their minimum represent 
 possibly opposing evaluation criteria. Geneva's EA implementation of pareto-front 
-optimization is used to tackle this problem. Make sure that the parameter "sortingMode"
-is set to 3 or 4 in config/GEvolutionaryAlgorithm.json (this is the default in 
-the configuration file provided with this example).
+optimization is used to tackle this problem. Make sure that the parameter "sorting_mode"
+is set to MU_PLUS_NU_PARETO or MU_COMMA_NU_PARETO in config/GEvolutionaryAlgorithm.json
+(the configuration file provided with this example sets MU_PLUS_NU_PARETO).
 
 The example has no main() of its own: it is a runtime-loadable module,
 libGMultiCriterionParabolaIndividual.so, that Geneva's generic optimizer, geneva-optimize, loads:

@@ -51,9 +51,9 @@ namespace Gem::Geneva {
 
 /******************************************************************************/
 /**
- * The individual of example mpi-subclients: a paraboloid of NPARAMETERS double parameters in [-10,
+ * The individual of example mpi-subclients: a paraboloid of N_PARAMETERS double parameters in [-10,
  * 10]. Its fitness is the sum of the squares of the parameter values, and every square stands for
- * an expensive calculation of DELAYPERPARAMETER. evaluate() computes it in one process (with
+ * an expensive calculation of DELAY_PER_PARAMETER. evaluate() computes it in one process (with
  * --consumer stc, say). A lead of an MPI cascade shares the calculation out over its group instead
  * (GParaboloidGroup.hpp, GMPISubClients.cpp). The individual itself knows nothing of MPI.
  */
@@ -71,11 +71,11 @@ public:
     /** @brief The class name, consumed by the generated name_() and compare token */
     static constexpr std::string_view class_name = "GParaboloidGroupIndividual";
     /** @brief The number of parameters */
-    static constexpr std::size_t NPARAMETERS = 64;
+    static constexpr std::size_t N_PARAMETERS = 64;
     /** @brief The simulated time of the calculation of the square of one parameter */
-    static constexpr std::chrono::milliseconds DELAYPERPARAMETER{50};
+    static constexpr std::chrono::milliseconds DELAY_PER_PARAMETER{50};
 
-    /** @brief The default constructor: NPARAMETERS parameters, randomly initialized */
+    /** @brief The default constructor: N_PARAMETERS parameters, randomly initialized */
     GParaboloidGroupIndividual();
     /** @brief The copy constructor */
     GParaboloidGroupIndividual(const GParaboloidGroupIndividual &) = default;

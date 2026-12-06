@@ -61,7 +61,7 @@ namespace Gem::Common::Record {
  * auto progress = recorder().stream<std::uint64_t, double>("progress", {"iteration", "best_fitness"});
  * progress.append(iteration, best);
  *
- * auto quotes = recorder().stream<std::string, double>("quotes", {"symbol", "price"}, withTime::wall);
+ * auto quotes = recorder().stream<std::string, double>("quotes", {"symbol", "price"}, WithTime::WALL);
  * quotes.append("ACME", 17.25);
  * @endcode
  *
@@ -111,11 +111,11 @@ public:
     [[nodiscard]] GStreamT<Ts...> stream(
         std::string name,
         std::array<std::string, sizeof...(Ts)> columns,
-        withTime time = withTime::none,
+        WithTime time = WithTime::NONE,
         GStreamOptions options = {},
         std::source_location declarer = std::source_location::current()
     ) {
-        constexpr std::array<columnType, sizeof...(Ts)> TYPES{columnTypeOf<Ts>()...};
+        constexpr std::array<ColumnType, sizeof...(Ts)> TYPES{columnTypeOf<Ts>()...};
         std::vector<GColumn> typed;
         typed.reserve(sizeof...(Ts));
         for(std::size_t i = 0; i < sizeof...(Ts); ++i) {
@@ -130,7 +130,7 @@ public:
     [[nodiscard]] GStream stream(
         std::string name,
         std::vector<GColumn> columns,
-        withTime time = withTime::none,
+        WithTime time = WithTime::NONE,
         GStreamOptions options = {},
         std::source_location declarer = std::source_location::current()
     );

@@ -69,8 +69,7 @@ namespace Gem::Geneva::Individuals {
 /**
  * An exception to be thrown by the fitness function in order to simulate crashes
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class fitnessException : public std::exception {
+class GFitnessException : public std::exception {
 public:
     using std::exception::exception;
 };
@@ -99,11 +98,11 @@ class GDelayIndividual : public Genome::GGenomeT<GDelayIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("fixed_sleep_time_", self.fixed_sleep_time_),
-            Gem::Common::make_member("may_crash_", self.may_crash_),
-            Gem::Common::make_member("throw_likelihood_", self.throw_likelihood_),
-            Gem::Common::make_member("sleep_randomly_", self.sleep_randomly_),
-            Gem::Common::make_member("rand_sleep_boundaries_", self.rand_sleep_boundaries_)
+            Gem::Common::makeMember("fixed_sleep_time_", self.fixed_sleep_time_),
+            Gem::Common::makeMember("may_crash_", self.may_crash_),
+            Gem::Common::makeMember("throw_likelihood_", self.throw_likelihood_),
+            Gem::Common::makeMember("sleep_randomly_", self.sleep_randomly_),
+            Gem::Common::makeMember("rand_sleep_boundaries_", self.rand_sleep_boundaries_)
         );
     }
 
@@ -123,7 +122,7 @@ public:
     /**
      * @brief Retrieval of the current value of the fixed_sleep_time_ variable
      */
-    std::chrono::duration<double> getFixedSleepTime() const;
+    std::chrono::duration<double> fixedSleepTime() const;
 
     /**
      * @brief Indicate that the fitness function may crash at the end of the sleep time
@@ -132,11 +131,11 @@ public:
     /**
      * @brief Check whether the fitness function may crash at the end of the sleep time
      */
-    bool getMayCrash() const;
+    bool mayCrash() const;
     /**
      * @brief Check the likelihood for a crash at the end of the sleep time
      */
-    double getCrashLikelihood() const;
+    double crashLikelihood() const;
 
     /**
      * @brief Indicates that the fitness function should sleep for a random time
@@ -145,11 +144,11 @@ public:
     /**
      * @brief Checks whether the fitness function has a random sleep schedule
      */
-    bool getMaySleepRandomly() const;
+    bool maySleepRandomly() const;
     /**
      * @brief Retrieves the time window for random sleeps
      */
-    std::tuple<double, double> getSleepWindow() const;
+    std::tuple<double, double> sleepWindow() const;
 
     /***************************************************************************/
     /**
@@ -246,7 +245,7 @@ public:
 
         /**
          * @brief Refuses a throw likelihood outside [0, 1] (it is not corrected)
-         * @throws gem_exception naming the key and the value
+         * @throws GException naming the key and the value
          */
         void check() const {
             Gem::Common::checkThat(
@@ -304,7 +303,7 @@ private:
  * The configuration file of GDelayIndividual, relative to the working directory, for the programs
  * that do not name another one.
  */
-inline constexpr std::string_view GDELAYINDIVIDUALCONFIGFILE = "./config/GDelayIndividual.json";
+inline constexpr std::string_view GDELAYINDIVIDUAL_CONFIG_FILE = "./config/GDelayIndividual.json";
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

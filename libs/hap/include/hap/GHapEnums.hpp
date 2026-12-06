@@ -49,11 +49,6 @@ namespace Gem::Hap {
 /******************************************************************************/
 // For bi_normal_distribution
 
-constexpr double DEF_BINORM_MEAN = 0.;
-constexpr double DEF_BINORM_SIGMA1 = 0.1;
-constexpr double DEF_BINORM_SIGMA2 = 0.1;
-constexpr double DEF_BINORM_DISTANCE = 0.5;
-
 /******************************************************************************/
 // The constants of the random factory (GRandomFactory). They are fixed here, not build switches:
 // the package size and the queue type are part of installed classes whose inline code a program
@@ -61,56 +56,51 @@ constexpr double DEF_BINORM_DISTANCE = 0.5;
 
 /**
  * The number of random words in one package (random_container, a std::array member). A QUEUE proxy
- * takes one package from the factory's queue per DEFAULTARRAYSIZE draws, so the size spreads the
+ * takes one package from the factory's queue per DEFAULT_ARRAY_SIZE draws, so the size spreads the
  * cost of the queue over many draws.
  */
-constexpr std::size_t DEFAULTARRAYSIZE = 10000;
+inline constexpr std::size_t DEFAULT_ARRAY_SIZE = 10000;
 
 /**
  * The capacity of the factory's buffers of packages. The producers FILL the fresh-package buffer
  * to capacity, so this is a deliberate hap-specific memory budget, NOT the generic queue default
- * (Gem::Common::DEFAULTBUFFERSIZE == 5000, which at DEFAULTARRAYSIZE doubles per package would pin
+ * (Gem::Common::DEFAULT_BUFFER_SIZE == 5000, which at DEFAULT_ARRAY_SIZE doubles per package would pin
  * ~400 MB of RSS). 64 packages (~5 MB) are ample head-room: consumers drain at most a handful of
  * packages per proxy refill while the producer pool refills continuously; a persistent shortfall
- * shows up in getNGetTimeouts() rather than being hidden by a huge buffer.
+ * shows up in nGetTimeouts() rather than being hidden by a huge buffer.
  */
-constexpr std::size_t DEFAULTFACTORYBUFFERSIZE = 64;
+inline constexpr std::size_t DEFAULT_FACTORY_BUFFER_SIZE = 64;
 
 /**
  * The MPMC-queue backend of the factory's package buffers: the std::deque-backed queue. The
  * preallocated ring buffer is an interface-identical alternative (see
  * Gem::Common::Concurrency::GMPMCQueueT); the choice is part of the factory's member types.
  */
-constexpr Gem::Common::Concurrency::QueueBackend FACTORYQUEUEBACKEND =
-    Gem::Common::Concurrency::QueueBackend::Deque;
+inline constexpr Gem::Common::Concurrency::QueueBackend FACTORY_QUEUE_BACKEND =
+    Gem::Common::Concurrency::QueueBackend::DEQUE;
 
 /**
  * How long, in milliseconds, getNewRandomContainer() waits for a package before it returns empty
  * and the proxy tries again: short enough that a draw finds out soon when no producer is left.
  */
-constexpr std::uint16_t DEFAULTFACTORYGETWAIT = 200;
-
-/// How long the call that starts producer threads waits for their start before it warns that it waits
-constexpr std::chrono::seconds PRODUCERSTARTFIRSTWARNING{10};
-/// How long that call waits between its later warnings
-constexpr std::chrono::seconds PRODUCERSTARTREPEATWARNING{60};
+inline constexpr std::uint16_t DEFAULT_FACTORY_GET_WAIT = 200;
 
 /**
  * How many seeds getSeed() makes from one batch of fresh entropy before it draws the next batch.
  */
-constexpr std::size_t DEFAULTSEEDVECTORSIZE = 2000;
+inline constexpr std::size_t DEFAULT_SEED_VECTOR_SIZE = 2000;
 
 /**
  * The fallback number of threads that simultaneously produce [0,1[ random numbers when the core
  * count cannot be determined, and the floor for the hardware-derived count (see
  * autoProducerThreadCount()).
  */
-constexpr std::uint16_t DEFAULT01PRODUCERTHREADS = 2;
+inline constexpr std::uint16_t DEFAULT_01_PRODUCER_THREADS = 2;
 
 /** @brief Divisor applied to Gem::Common::getNHardwareThreads() when auto-sizing the RNG producer pool. */
-constexpr unsigned int PRODUCERTHREADS_HW_DIVISOR = 4;
+inline constexpr unsigned int PRODUCER_THREADS_HW_DIVISOR = 4;
 /** @brief Upper clamp on the auto-sized producer count (bounds fresh-queue lock contention). */
-constexpr std::uint16_t MAXAUTOPRODUCERTHREADS = 8;
+inline constexpr std::uint16_t MAX_AUTO_PRODUCER_THREADS = 8;
 
 /******************************************************************************/
 /**
@@ -119,8 +109,7 @@ constexpr std::uint16_t MAXAUTOPRODUCERTHREADS = 8;
  * The integer values are fixed (QUEUE=0, LOCAL=1, STAGED=2, QUARANTINE=3), so a streamed or
  * serialized value keeps its meaning.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class randomSource : Gem::Common::ENUMBASETYPE {
+enum class RandomSource : Gem::Common::ENUMBASETYPE {
     QUEUE = 0, ///< numbers are taken from the central factory (the package queue) -- the default
     LOCAL = 1, ///< numbers are produced locally, from a per-proxy engine seeded by the factory
     STAGED =
@@ -130,12 +119,12 @@ enum class randomSource : Gem::Common::ENUMBASETYPE {
 };
 
 /** @brief The names of the random sources (see gem_enum_names() in GCommonEnums.hpp) */
-constexpr auto gem_enum_names(randomSource) {
-    return std::to_array<std::pair<randomSource, std::string_view>>(
-        {{randomSource::QUEUE, "QUEUE"},
-         {randomSource::LOCAL, "LOCAL"},
-         {randomSource::STAGED, "STAGED"},
-         {randomSource::QUARANTINE, "QUARANTINE"}}
+constexpr auto gem_enum_names(RandomSource) {
+    return std::to_array<std::pair<RandomSource, std::string_view>>(
+        {{RandomSource::QUEUE, "QUEUE"},
+         {RandomSource::LOCAL, "LOCAL"},
+         {RandomSource::STAGED, "STAGED"},
+         {RandomSource::QUARANTINE, "QUARANTINE"}}
     );
 }
 

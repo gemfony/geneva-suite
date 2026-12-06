@@ -41,7 +41,7 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GExpectationChecksT.hpp" // GToken / expectation / compare_base_t
+#include "common/GExpectationChecksT.hpp" // GToken / expectation / compareBase
 #include "courtier/GCourtierEnums.hpp"    // GSubmissionPolicy
 #include "geneva/GPersonalityTraits.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -54,16 +54,13 @@ class GParserBuilder;
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/** @brief The default population size of the random search */
-inline constexpr std::size_t GRSEARCH_DEF_POPSIZE = 100;
-
 /******************************************************************************/
 /**
  * @brief The settings of the random search: those of every algorithm, and the size of the population
  * (the number of random samples drawn per iteration).
  */
 struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
-    std::size_t population_size = GRSEARCH_DEF_POPSIZE; ///< The size of the population
+    std::size_t population_size = 100; ///< The size of the population
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -129,7 +126,7 @@ class GRandomSearch // NOLINT(cppcoreguidelines-special-member-functions)
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("settings_", self.settings_));
+        return std::make_tuple(Gem::Common::makeMember("settings_", self.settings_));
     }
     ///////////////////////////////////////////////////////////////////////
 

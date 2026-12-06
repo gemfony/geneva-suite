@@ -27,32 +27,61 @@
 #
 ################################################################################
 #
-# Driver for the test GenomeThisMembersCapped: the number of members a class derived from
-# GGenomeT sees on this-> (docs/api-surface/genome-this.txt, one member per line) may only fall.
-# It fails when the file has more lines than CEILING; a count below the ceiling passes, with a
-# reminder to lower the ceiling to it.
+# Driver of the ceiling tests: a count that may only fall.
+#
+#   GenomeThisMembersCapped    the number of members a class derived from GGenomeT sees on this->
+#                              (docs/api-surface/genome-this.txt, one member per line)
+#   FrozenNameMarkersCapped    the number of lines under libs/ that suppress readability-identifier-naming
+#                              with the reason "frozen public name" (CODING-STYLE.md, section 4.4)
+#
+# The driver counts either the lines of LIST_FILE, or the lines of the C++ sources under SOURCE_DIR that
+# match the regular expression PATTERN, and fails when the count is above CEILING. A count below the
+# ceiling passes, with a reminder to lower the ceiling to it.
 #
 # Input (passed via -D):
-#   LIST_FILE    the list to count
+#   LIST_FILE    the list to count, or
+#   SOURCE_DIR   the directory to search, with
+#   PATTERN      the regular expression a counted line matches
 #   CEILING      the largest number of lines allowed
+#   TEST_NAME    the name of the test, for the messages
+#   HINT         what to do when the ceiling is exceeded
 #
 ################################################################################
 
-IF(NOT LIST_FILE OR NOT DEFINED CEILING)
-	MESSAGE(FATAL_ERROR "CheckListCeiling.cmake needs -DLIST_FILE=<file> -DCEILING=<number>")
+IF(NOT DEFINED CEILING OR NOT (LIST_FILE OR (SOURCE_DIR AND PATTERN)))
+	MESSAGE(FATAL_ERROR "CheckListCeiling.cmake needs -DCEILING=<number> and -DLIST_FILE=<file>, "
+		"or -DSOURCE_DIR=<directory> -DPATTERN=<regular expression>")
 ENDIF()
 
-FILE(STRINGS "${LIST_FILE}" _lines)
+SET(_lines "")
+IF(LIST_FILE)
+	SET(_what "${LIST_FILE}")
+	FILE(STRINGS "${LIST_FILE}" _lines)
+ELSE()
+	SET(_what "${SOURCE_DIR}")
+	FILE(GLOB_RECURSE _sources
+		"${SOURCE_DIR}/*.cpp" "${SOURCE_DIR}/*.hpp" "${SOURCE_DIR}/*.h" "${SOURCE_DIR}/*.cu"
+		"${SOURCE_DIR}/*.cuh")
+	LIST(SORT _sources)
+	FOREACH(_file IN LISTS _sources)
+		FILE(STRINGS "${_file}" _found REGEX "${PATTERN}")
+		FOREACH(_line IN LISTS _found)
+			FILE(RELATIVE_PATH _rel "${SOURCE_DIR}" "${_file}")
+			STRING(STRIP "${_line}" _stripped)
+			LIST(APPEND _lines "${_rel}: ${_stripped}")
+		ENDFOREACH()
+	ENDFOREACH()
+ENDIF()
 LIST(LENGTH _lines _n_found)
 
 IF(_n_found GREATER CEILING)
-	MESSAGE(FATAL_ERROR "CheckListCeiling: ${LIST_FILE} has ${_n_found} lines, more than the ceiling of "
-		"${CEILING}. A public or protected member added to a class that problem classes inherit from is "
-		"offered on this-> in every problem: keep it out of that part of the class")
+	STRING(REPLACE ";" "\n  " _listed "${_lines}")
+	MESSAGE(FATAL_ERROR "${TEST_NAME}: ${_what} has ${_n_found} lines counted, more than the ceiling of "
+		"${CEILING}. ${HINT}\n  ${_listed}")
 ENDIF()
 IF(_n_found LESS CEILING)
-	MESSAGE(STATUS "CheckListCeiling: ${_n_found} line(s), below the ceiling of ${CEILING}: lower "
-		"the ceiling (CMakeLists.txt, test GenomeThisMembersCapped) to ${_n_found}")
+	MESSAGE(STATUS "${TEST_NAME}: ${_n_found} line(s), below the ceiling of ${CEILING}: lower the ceiling "
+		"(CMakeLists.txt, test ${TEST_NAME}) to ${_n_found}")
 ELSE()
-	MESSAGE(STATUS "CheckListCeiling: ${_n_found} line(s), at the ceiling")
+	MESSAGE(STATUS "${TEST_NAME}: ${_n_found} line(s), at the ceiling")
 ENDIF()

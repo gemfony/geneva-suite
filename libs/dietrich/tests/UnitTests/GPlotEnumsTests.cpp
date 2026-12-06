@@ -40,12 +40,12 @@ using namespace Gem::Dietrich;
 // together with the enum).
 
 TEST_CASE("dimensions: numeric round-trip preserves value", "[dietrich][enums]") {
-    for(auto d : {dimensions::Dim1, dimensions::Dim2, dimensions::Dim3, dimensions::Dim4}) {
+    for(auto d : {Dimensions::ONE, Dimensions::TWO, Dimensions::THREE, Dimensions::FOUR}) {
         std::ostringstream oss;
         oss << std::to_underlying(d);
         std::istringstream iss(oss.str());
         // Starts from another value, so that a read that changes nothing fails the check
-        dimensions out = d == dimensions::Dim1 ? dimensions::Dim2 : dimensions::Dim1;
+        Dimensions out = d == Dimensions::ONE ? Dimensions::TWO : Dimensions::ONE;
         iss >> out;
         CHECK(out == d);
     }
@@ -53,9 +53,9 @@ TEST_CASE("dimensions: numeric round-trip preserves value", "[dietrich][enums]")
 
 TEST_CASE("dimensions: round-trip through its stream operators", "[dietrich][enums][streaming]") {
     std::ostringstream os;
-    os << dimensions::Dim3;
+    os << Dimensions::THREE;
     std::istringstream is(os.str());
-    dimensions out = dimensions::Dim1;
+    Dimensions out = Dimensions::ONE;
     is >> out;
-    CHECK(out == dimensions::Dim3);
+    CHECK(out == Dimensions::THREE);
 }

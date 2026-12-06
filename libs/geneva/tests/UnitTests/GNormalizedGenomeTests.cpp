@@ -74,16 +74,16 @@ namespace Gem::Tests {
  * A flat individual: n constrained doubles in [lo, hi). Used to exercise the genome
  * read/write/round-trip contract under offset / narrow boxes.
  */
-class NgBoxIndividual : public GGenomeT<NgBoxIndividual> {
+class GNgBoxIndividual : public GGenomeT<GNgBoxIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "NgBoxIndividual";
+    static constexpr std::string_view class_name = "GNgBoxIndividual";
 
-    NgBoxIndividual() {
+    GNgBoxIndividual() {
         build(3, -10., 10.);
     }
-    NgBoxIndividual(std::size_t n, double lo, double hi) {
+    GNgBoxIndividual(std::size_t n, double lo, double hi) {
         build(n, lo, hi);
     }
 
@@ -121,16 +121,16 @@ private:
 
 /******************************************************************************/
 /** A flat individual with n_double doubles and n_float floats, both in [-2, 6). */
-class NgFpIndividual : public GGenomeT<NgFpIndividual> {
+class GNgFpIndividual : public GGenomeT<GNgFpIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "NgFpIndividual";
+    static constexpr std::string_view class_name = "GNgFpIndividual";
 
-    NgFpIndividual() {
+    GNgFpIndividual() {
         build(1, 0);
     }
-    NgFpIndividual(std::size_t n_double, std::size_t n_float) {
+    GNgFpIndividual(std::size_t n_double, std::size_t n_float) {
         build(n_double, n_float);
     }
 
@@ -155,13 +155,13 @@ private:
  * A flat individual mixing a constrained group and an unbounded (plain) group on ONE
  * genome -- exercising bounded/unbounded coexistence (§2.5).
  */
-class NgMixedIndividual : public GGenomeT<NgMixedIndividual> {
+class GNgMixedIndividual : public GGenomeT<GNgMixedIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "NgMixedIndividual";
+    static constexpr std::string_view class_name = "GNgMixedIndividual";
 
-    NgMixedIndividual() {
+    GNgMixedIndividual() {
         build();
     }
 
@@ -206,14 +206,14 @@ private:
  * A flat individual fed an externally-built genome, for exercising the GGenomeBuilder ergonomics
  * (vector-of-starts groups, random-init helpers).
  */
-class NgErgoIndividual : public GGenomeT<NgErgoIndividual> {
+class GNgErgoIndividual : public GGenomeT<GNgErgoIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "NgErgoIndividual";
+    static constexpr std::string_view class_name = "GNgErgoIndividual";
 
-    NgErgoIndividual() = default;
-    explicit NgErgoIndividual(const GGenomeData &g) {
+    GNgErgoIndividual() = default;
+    explicit GNgErgoIndividual(const GGenomeData &g) {
         this->setGenome(g);
     }
 
@@ -230,10 +230,10 @@ protected:
 
 } // namespace Gem::Tests
 
-using Gem::Tests::NgBoxIndividual;
-using Gem::Tests::NgErgoIndividual;
-using Gem::Tests::NgFpIndividual;
-using Gem::Tests::NgMixedIndividual;
+using Gem::Tests::GNgBoxIndividual;
+using Gem::Tests::GNgErgoIndividual;
+using Gem::Tests::GNgFpIndividual;
+using Gem::Tests::GNgMixedIndividual;
 
 namespace {
 
@@ -299,7 +299,7 @@ TEST_CASE(
         {-1., 1e4, {-0.9, 1234.5, 9999.0}},
     };
     for(const auto &bx : boxes) {
-        NgBoxIndividual ind(bx.vals.size(), bx.lo, bx.hi);
+        GNgBoxIndividual ind(bx.vals.size(), bx.lo, bx.hi);
         ind.setParameterValues<double>(bx.vals);
         auto const out = ind.parameterValues<double>();
         REQUIRE(out.size() == bx.vals.size());
@@ -318,7 +318,7 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("normalized-genome: bounded and unbounded coexist on one genome", "[normalized-genome]") {
-    NgMixedIndividual ind;
+    GNgMixedIndividual ind;
     REQUIRE(ind.countParameters<double>() == 4);
 
     // First two are bounded [-1,1); next two unbounded -- an unbounded value beyond its
@@ -337,7 +337,7 @@ TEST_CASE(
     "normalized-genome: randomInit keeps constrained values in range",
     "[normalized-genome]"
 ) {
-    NgBoxIndividual ind(64, -3., 7.);
+    GNgBoxIndividual ind(64, -3., 7.);
     ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 64);
@@ -429,7 +429,7 @@ TEST_CASE(
     // Box [-1, 10000): 9999 is accepted, 10000 (exactly the open upper) and 10001 both throw; below the
     // lower bound throws too. (Mirrors the §2.6 worked example.)
     //! [constraints:half-open]
-    NgBoxIndividual ind(1, -1., 10000.); // the half-open box [-1, 10000)
+    GNgBoxIndividual ind(1, -1., 10000.); // the half-open box [-1, 10000)
     CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{9999.0}));
     CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{-1.0}));   // lower: in
     CHECK_THROWS(ind.setParameterValues<double>(std::vector<double>{10000.0})); // upper: out
@@ -443,7 +443,7 @@ TEST_CASE(
     "normalized-genome: an unbounded EXTERNAL write never throws (no wall to violate)",
     "[normalized-genome]"
 ) {
-    NgMixedIndividual ind; // params 0,1 bounded [-1,1); params 2,3 unbounded (init range [-10,10])
+    GNgMixedIndividual ind; // params 0,1 bounded [-1,1); params 2,3 unbounded (init range [-10,10])
     // A value far outside the unbounded params' init range is legal; the bounded ones stay in range.
     CHECK_NOTHROW(ind.setParameterValues<double>(std::vector<double>{0.5, -0.5, 500.0, -500.0}));
     // But a bounded param out of range still throws, even mixed with legal unbounded values.
@@ -458,7 +458,7 @@ TEST_CASE(
 ) {
     // After an external write of in-range values, the raw internal store must lie in the canonical
     // interval; after randomInit it must too. GGenome exposes the raw internal span directly.
-    NgBoxIndividual ind(32, -3., 7.);
+    GNgBoxIndividual ind(32, -3., 7.);
     ind.setParameterValues<double>(std::vector<double>(32, 4.5)); // an interior value
     for(double const u : ind.internalDoubleValues()) {
         CHECK(u >= -0.5);
@@ -480,7 +480,7 @@ TEST_CASE(
     // The internal write is external-value-preserving: writing an internal coordinate that overshoots the
     // canonical interval folds it back in (never throws) and yields the SAME external value as folding by
     // hand. Box [-2, 6): scale = 8, anchor = 2.
-    NgBoxIndividual ind(1, -2., 6.);
+    GNgBoxIndividual ind(1, -2., 6.);
 
     // Read the current internal value, push it past the wall (+0.2 beyond 0.4999...), write it back
     // internally -- it must fold, and the external read must equal the affine image of the folded value.
@@ -514,7 +514,7 @@ TEST_CASE(
     b.addDoubles(3, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.1, 0.4, -0.2}); // bounded
     b.addDoubles(2, Genome::Unbounded{.init_range = {-2., 2.}})
         .init(std::vector<double>{5.0, -7.0}); // unbounded: starts beyond the init range
-    NgErgoIndividual const ind(b.build());
+    GNgErgoIndividual const ind(b.build());
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 5);
     const std::vector<double>
@@ -531,7 +531,7 @@ TEST_CASE(
 ) {
     GGenomeBuilder b;
     b.addDoubles(2, Genome::Bounds{-1., 1.}).init(std::vector<double>{0.0, 1.5}); // 1.5 is outside
-    CHECK_THROWS(NgErgoIndividual(b.build()));
+    CHECK_THROWS(GNgErgoIndividual(b.build()));
 }
 
 /******************************************************************************/
@@ -542,7 +542,7 @@ TEST_CASE(
     GGenomeBuilder b;
     b.addDouble(Genome::Bounds{-3., 7.});                    // bounded single, no start value
     b.addDouble(Genome::Unbounded{.init_range = {-2., 2.}}); // unbounded single, init range [-2, 2)
-    NgErgoIndividual ind(b.build());
+    GNgErgoIndividual ind(b.build());
     ind.randomInit(ActivityMode::ALL);
     auto const out = ind.parameterValues<double>();
     REQUIRE(out.size() == 2);
@@ -631,8 +631,8 @@ TEST_CASE(
             all.begin() + static_cast<std::ptrdiff_t>(n_double + n_float)
         );
 
-        NgFpIndividual combined(n_double, n_float);
-        NgFpIndividual parts(combined);
+        GNgFpIndividual combined(n_double, n_float);
+        GNgFpIndividual parts(combined);
         combined.setFpParameterValues(x);
         parts.setParameterValues<double>(
             std::vector<double>(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(n_double))

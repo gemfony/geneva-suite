@@ -70,7 +70,7 @@ const char THIS_LIBRARY = 0;
  *
  * @param named The value of --individual or of the key individual
  * @return The path of the module to load
- * @throws gem_exception if a plain name names no shipped module
+ * @throws GException if a plain name names no shipped module
  */
 std::filesystem::path individualModule(const std::string &named) {
     std::filesystem::path given(named); // not const: it is moved out by the return
@@ -106,7 +106,7 @@ std::filesystem::path individualModule(const std::string &named) {
 OA::GAlgorithmFiles namedFiles(
     const std::string &text,
     const std::string &mnemonic,
-    const std::function<Gem::Common::gem_exception(const std::string &)> &refuse
+    const std::function<Gem::Common::GException(const std::string &)> &refuse
 ) {
     OA::GAlgorithmFiles files;
     if(text.empty()) {
@@ -166,8 +166,8 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
     std::vector<GAlgorithmEntry> entries;
     for(const std::string &text : texts) {
         const auto refuse = [&](const std::string &why) {
-            return Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            return Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << source << " \"" << value << "\": the entry \""
                 << Gem::Common::trimWhitespace(text) << "\" " << why << '\n'
             );
@@ -200,7 +200,7 @@ parseAlgorithmList(const std::string &value, const std::string &source) {
                 factory->checkFileNames(entry.files);
             }
         }
-        catch(const Gem::Common::gem_exception &e) {
+        catch(const Gem::Common::GException &e) {
             throw refuse("is refused: " + Gem::Common::trimWhitespace(e.what()));
         }
         for(auto const &[name, path] : entry.files) {
@@ -349,8 +349,8 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
             return std::filesystem::weakly_canonical(a) == std::filesystem::weakly_canonical(b);
         };
         if(not taken_.individual or not same(named.front(), taken_.individual_module)) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "'" << named.front().string()
                 << "' was given as the optimization problem (--individual), but the module"
                 << " carries no individual." << '\n'
@@ -364,7 +364,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     std::string listing;
     const std::vector<std::string> keys = oaFactoryStore()->keys();
     for(const auto &key : keys) {
-        listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
+        listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->name());
     }
     gpb.beginCLSection("Optimization options");
     gpb.registerCLParameter(
@@ -415,16 +415,16 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
  * for its identity but not for the archive fails here, not at the first (possibly remote)
  * deserialization.
  */
-void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
+void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
     // A malformed entry of -a or of the key optimization_algorithms is refused at the start, not when the chain
     // is made, and before anything of the process is configured
-    if(role == Gem::Courtier::processRole::SUBMITTER) {
+    if(role == Gem::Courtier::ProcessRole::SUBMITTER) {
         (void)this->algorithms();
     }
     // Only the submitter takes GPU random numbers when they are chosen, before its first draw. A
     // client only evaluates and draws few random numbers; on the GPU each client would pay for a CUDA
     // context, and many clients on one machine exhaust the device's memory.
-    if(role == Gem::Courtier::processRole::SUBMITTER && gpu_random_numbers_) {
+    if(role == Gem::Courtier::ProcessRole::SUBMITTER && gpu_random_numbers_) {
         Gem::Hap::setUseGpuRandomNumbers(true);
     }
     static std::once_flag archive_check;
@@ -437,7 +437,7 @@ void GOptimizationDescription::configure(Gem::Courtier::processRole role) {
     });
     static std::once_flag random_numbers;
     std::call_once(random_numbers, [this] {
-        Gem::Hap::randomFactory()->setNProducerThreads(n_random_number_threads_);
+        Gem::Hap::randomFactory()->setNRandomNumberThreads(n_random_number_threads_);
     });
 }
 

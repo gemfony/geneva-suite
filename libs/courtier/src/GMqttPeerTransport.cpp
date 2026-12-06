@@ -75,12 +75,6 @@ constexpr char GONE = 2;  ///< The will: the other end's broker connection was l
  * MQTT's own maximum (268,435,455 bytes) would cost every client 256 MiB and 0.1 s.
  */
 constexpr std::uint32_t MQTT_MAX_PACKET = 2'000'000;
-/**
- * What a PUBLISH of QoS 0 adds to its topic and to the role's message: the fixed header (1), the
- * remaining length (at most 4), the topic's length (2), the properties' length (1) and the first
- * byte of the payload (1)
- */
-constexpr std::size_t PUBLISH_OVERHEAD = 9;
 /// How long stop() waits for the listener's strand, after the call of on_peer under way
 constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
@@ -189,7 +183,7 @@ void configure(client_type &client, const GMqttOptions &options) {
     client.brokers(options.host, options.port)
         .keep_alive(
             static_cast<std::uint16_t>(std::min<std::chrono::seconds::rep>(
-                options.keepAlive.count(),
+                options.keep_alive.count(),
                 std::numeric_limits<std::uint16_t>::max()
             ))
         )
@@ -221,17 +215,17 @@ std::string subscriptionError(const error_code &ec, const std::vector<Mqtt::reas
 /** @brief @param keep_alive An MQTT keep-alive @return The handshake limit that goes with it */
 std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
     return keep_alive.count() > 0 ? std::chrono::milliseconds(2 * keep_alive)
-                                  : std::chrono::milliseconds(GMQTTHANDSHAKETIMEOUT);
+                                  : std::chrono::milliseconds(std::chrono::seconds{30});
 }
 
 /**
  * @brief @param options What a user asked for @return The same, if its topic prefix can be
- * used @throws gem_exception if it is empty or holds a wildcard
+ * used @throws GException if it is empty or holds a wildcard
  */
 GMqttOptions checked(GMqttOptions options) {
     if(options.topic.empty() || options.topic.find_first_of("+#") != std::string::npos) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "In " << options.name << ": \"" << options.topic
             << "\" cannot be the prefix of the MQTT"
             << " topics (it must not be empty and must hold no wildcard)" << '\n'
@@ -298,7 +292,7 @@ GMqttPeer::GMqttPeer(
   , id_(std::move(id))
   , in_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/up" : "/down"))
   , out_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/down" : "/up"))
-  , limit_(limitFor(options_.keepAlive))
+  , limit_(limitFor(options_.keep_alive))
   , io_(std::move(io))
   , handler_strand_(
         handler_executor ? boost::asio::any_io_executor(boost::asio::make_strand(handler_executor))
@@ -399,7 +393,7 @@ void GMqttPeer::subscribed_(const std::string &error) {
         MQTT_MAX_PACKET,
         link_->client.connack_property(Mqtt::prop::maximum_packet_size).value_or(MQTT_MAX_PACKET)
     );
-    const std::size_t overhead = PUBLISH_OVERHEAD + out_topic_.size();
+    const std::size_t overhead = 9 + out_topic_.size();
     max_message_bytes_ = packet_max > overhead ? packet_max - overhead : 0;
     this->read_();
     if(side_ == GSide::SERVER) {
@@ -654,8 +648,8 @@ void GMqttPeer::started_() {
     opened_ = true;
     const auto self = this->shared_from_this();
     boost::asio::post(handler_strand_, [self] {
-        if(self->handlers_.onOpen) {
-            self->handlers_.onOpen();
+        if(self->handlers_.on_open) {
+            self->handlers_.on_open();
         }
     });
     for(auto &message : waiting_) {
@@ -669,8 +663,8 @@ void GMqttPeer::started_() {
 /******************************************************************************/
 /** On the handler strand: hands one message to the role. @param message The message */
 void GMqttPeer::deliver_(std::string &message) {
-    if(handlers_.onMessage) {
-        handlers_.onMessage(std::move(message));
+    if(handlers_.on_message) {
+        handlers_.on_message(std::move(message));
     }
 }
 
@@ -893,10 +887,10 @@ std::size_t GMqttPeer::maxMessageBytes() const {
  * @param interval The server's keep-alive interval
  */
 void GMqttPeer::setKeepAlive(std::chrono::milliseconds interval) {
-    if(interval != std::chrono::milliseconds(options_.keepAlive)) {
+    if(interval != std::chrono::milliseconds(options_.keep_alive)) {
         GEM_LOGGER << options_.name << ": the server's keep-alive is " << interval.count()
                    << " ms; this end's MQTT keep-alive stays "
-                   << std::chrono::milliseconds(options_.keepAlive).count()
+                   << std::chrono::milliseconds(options_.keep_alive).count()
                    << " ms, as it was when it connected to the broker" << '\n'
                    << GEM_LOGGING;
     }
@@ -1010,8 +1004,8 @@ void GMqttPeer::letGo_(GLetGo let_go) {
 void GMqttPeer::report_(GPeerEnd end, GPeerClose how, const std::string &detail) {
     GPeerHandlers handlers = std::move(handlers_);
     handlers_ = GPeerHandlers{};
-    if(handlers.onClosed) {
-        handlers.onClosed(end, how, detail);
+    if(handlers.on_closed) {
+        handlers.on_closed(end, how, detail);
     }
     owner_work_ = {};
 }
@@ -1031,7 +1025,10 @@ struct GMqttListener::GJoins {
     std::uint64_t generation = 0;
     boost::asio::steady_timer retry; ///< The pause before the next client is made
     /// Its lengths
-    Gem::Common::Concurrency::GBackoff pauses{GCLIENTRECONNECTPAUSEMIN, GCLIENTRECONNECTPAUSEMAX};
+    Gem::Common::Concurrency::GBackoff pauses{
+        CLIENT_RECONNECT_PAUSE_MIN,
+        CLIENT_RECONNECT_PAUSE_MAX
+    };
     bool down = false;    ///< The broker was lost and has not answered again (said once in the log)
     bool decided = false; ///< start() has its answer (strand only)
     std::string why;      ///< Why the client could not subscribe; empty if it did
@@ -1045,7 +1042,7 @@ struct GMqttListener::GJoins {
  * @param name The owner's name, for the log and for the thread budget ("<name>:io")
  * @param options Broker, prefix, and the keep-alive of the server's ends
  * @param stop_grace How long the shell waits for the connections to end at the end of a run
- * @throws gem_exception if the topic prefix cannot be used
+ * @throws GException if the topic prefix cannot be used
  */
 GMqttListener::GMqttListener(
     std::string name,
@@ -1078,7 +1075,7 @@ GMqttListener::~GMqttListener() {
  *
  * @param executor Where the ends' handlers run (the shell's session pool)
  * @param on_peer Called for every client that has joined, on the listener's strand
- * @throws gem_exception if the broker cannot be reached or the thread cannot be started
+ * @throws GException if the broker cannot be reached or the thread cannot be started
  */
 void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on_peer) {
     handler_executor_ = std::move(executor);
@@ -1091,7 +1088,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             name_ + ":io",
             1,
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         threads_.create_thread([this] { io_context_.run(); });
         running_.store(true);
@@ -1102,7 +1099,7 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     }
     if(why.empty()) {
         boost::asio::post(strand_, [this] { this->connect_(); });
-        const auto limit = limitFor(options_.keepAlive);
+        const auto limit = limitFor(options_.keep_alive);
         if(joins_->answered.wait_for(limit)) {
             why = joins_->why; // written on the strand before the latch was counted down
         }
@@ -1121,8 +1118,8 @@ void GMqttListener::start(boost::asio::any_io_executor executor, on_peer_type on
     joins_.reset();
     on_peer_ = nullptr;
     handler_executor_ = boost::asio::any_io_executor{};
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
         << "In " << name_ << ": no MQTT broker could be reached at " << options_.host << ":"
         << options_.port << ": " << why << '\n'
     );
@@ -1192,7 +1189,7 @@ void GMqttListener::connect_() {
  * On the strand: the listener's client has lost the broker (GLinkWatch), or the broker refused it
  * the subscription. The client stops. Before the first subscription start() is told why;
  * afterwards the log says once that no client can join, and a new client is made after a pause
- * that doubles from GCLIENTRECONNECTPAUSEMIN to GCLIENTRECONNECTPAUSEMAX, as a client's does
+ * that doubles from CLIENT_RECONNECT_PAUSE_MIN to CLIENT_RECONNECT_PAUSE_MAX, as a client's does
  * (without its random spread: there is one listener), until the broker answers or the listener
  * stops. @param generation The number of the client @param what What happened
  */
@@ -1403,7 +1400,7 @@ std::chrono::milliseconds GMqttListener::stopGrace() const {
 /******************************************************************************/
 /** @return The MQTT keep-alive of the server's ends, named to their clients in the HELLO */
 std::chrono::milliseconds GMqttListener::keepAlive() const {
-    return options_.keepAlive;
+    return options_.keep_alive;
 }
 
 /******************************************************************************/
@@ -1422,7 +1419,7 @@ struct GMqttConnector::GAttempt {
  * Prepares the connector; nothing happens before connect().
  *
  * @param options Broker, prefix and keep-alive of the client's ends
- * @throws gem_exception if the topic prefix cannot be used
+ * @throws GException if the topic prefix cannot be used
  */
 GMqttConnector::GMqttConnector(GMqttOptions options)
   : options_(checked(std::move(options))) { /* nothing */

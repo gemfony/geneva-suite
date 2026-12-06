@@ -46,7 +46,7 @@
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
-#include "weft/GPolymorphicRegistry.hpp"
+#include "weft/GPolymorphicRegistryT.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -78,7 +78,7 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
-        this->claimContentCreator_(individual, individualSource::LOADED);
+        this->claimContentCreator_(individual, IndividualSource::LOADED);
     }
     if(description.recordBestFitness()) {
         this->registerMonitor(std::make_shared<GFitnessMonitor>());
@@ -114,8 +114,8 @@ void GOptimizer::registerDefaultAlgorithm(
 ) {
     // Check that the pointer isn't empty
     if(not default_algorithm) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Got empty algorithm." << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Got empty algorithm." << '\n'
         );
     }
     refuseIndividualsIn_(*default_algorithm);
@@ -135,7 +135,7 @@ void GOptimizer::refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg)
     Gem::Common::checkThat(
         alg.empty(),
         "The algorithm object \"",
-        alg.getAlgorithmMnemonic(),
+        alg.algorithmMnemonic(),
         "\" given to GOptimizer carries ",
         alg.size(),
         " individual(s). The problem is given to GOptimizer, not to an algorithm: add start "
@@ -154,8 +154,8 @@ void GOptimizer::registerMonitor(const std::shared_ptr<OA::GMonitorBase> &plugga
         pluggable_monitors_cnt_.push_back(pluggable_om);
     }
     else {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Tried to register empty pluggable optimization monitor\n"
         );
     }
@@ -247,7 +247,7 @@ void GOptimizer::clear() noexcept {
  *
  * @return The number of optimization algorithms currently registered with this object
  */
-std::size_t GOptimizer::getNAlgorithms() const {
+std::size_t GOptimizer::nAlgorithms() const {
     return algorithms_cnt_.size();
 }
 
@@ -261,8 +261,8 @@ std::size_t GOptimizer::getNAlgorithms() const {
 void GOptimizer::addAlgorithm(const std::shared_ptr<OA::GOptimizationAlgorithmBase> &alg) {
     // Check that the pointer is not empty
     if(not alg) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer() << "Tried to register an empty pointer" << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Tried to register an empty pointer" << '\n'
         );
     }
 
@@ -327,7 +327,7 @@ void GOptimizer::registerContentCreator(
 ) {
     // A user-compiled-in individual: claim the single slot, so a later module load (or a second
     // registration) is refused by the one-individual-per-process guard.
-    this->claimContentCreator_(cc_ptr, individualSource::COMPILED_IN);
+    this->claimContentCreator_(cc_ptr, IndividualSource::COMPILED_IN);
 }
 
 /******************************************************************************/
@@ -341,13 +341,13 @@ void GOptimizer::registerContentCreator(
  */
 void GOptimizer::claimContentCreator_(
     const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &cc_ptr,
-    individualSource source
+    IndividualSource source
 ) {
-    const auto source_str = [](individualSource s) -> const char * {
+    const auto source_str = [](IndividualSource s) -> const char * {
         switch(s) {
-        case individualSource::COMPILED_IN:
+        case IndividualSource::COMPILED_IN:
             return "compiled in (registerContentCreator)";
-        case individualSource::LOADED:
+        case IndividualSource::LOADED:
             return "loaded from a module (--individual)";
         default:
             return "none";
@@ -355,16 +355,15 @@ void GOptimizer::claimContentCreator_(
     };
 
     if(not cc_ptr) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
-            << "Tried to register an empty content creator (source: " << source_str(source) << ")"
-            << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer() << "Tried to register an empty content creator (source: "
+                                          << source_str(source) << ")" << '\n'
         );
     }
 
-    if(content_creator_source_ != individualSource::NONE) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+    if(content_creator_source_ != IndividualSource::NONE) {
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "An optimization problem (individual) is already provided ("
             << source_str(content_creator_source_) << ");" << '\n'
             << "refusing to add another (" << source_str(source) << ")." << '\n'
@@ -386,7 +385,7 @@ void GOptimizer::claimContentCreator_(
  * have either been registered with the GOptimizer object or with the first algorithm
  * which has been added to the object. When no algorithm was added to the GOptimizer
  * object (either on the command line or by passing a mnemonic or smart pointer),
- * a default algorithm will be used. Check the @c \#define @c DEFAULTOPTALG for information
+ * a default algorithm will be used. Check the @c \#define @c "ea" for information
  * on the type of algorithm being used. The default algorithm may also be altered
  * by the user. A chain given with -a or the key optimization_algorithms replaces every algorithm set
  * in code, the default algorithm included (takeCommandLineChain_()).
@@ -441,7 +440,7 @@ void GOptimizer::refreshAllConfigs_() {
             (void)provider->provide();
         }
         catch(std::exception const &e) {
-            GEM_LOGGER << "could not refresh the \"" << provider->getMnemonic()
+            GEM_LOGGER << "could not refresh the \"" << provider->mnemonic()
                        << "\" algorithm config: " << e.what() << '\n'
                        << GEM_WARNING;
         }
@@ -507,7 +506,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         // added to the restored population (runAlgorithmChain()), beyond its size.
         seeds_.clear();
         // The first algorithm starts right after the iteration where the checkpoint file ended
-        return algorithms_cnt_[0]->getIteration() + 1;
+        return algorithms_cnt_[0]->iteration() + 1;
     }
 
     this->fillPopulationFromContentCreator();
@@ -527,8 +526,8 @@ void GOptimizer::checkIndividualHasParameters() const {
     if(first.countParameters<double>(all) + first.countParameters<float>(all) +
            first.countParameters<std::int32_t>(all) + first.countParameters<bool>(all) ==
        0) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The individual of class " << Gem::Common::typeName(typeid(first))
             << " has no parameters: there is nothing to optimize." << '\n'
             << "Add its parameters with a Genome::GGenomeBuilder and install the result with "
@@ -549,10 +548,10 @@ void GOptimizer::checkIndividualHasParameters() const {
  */
 void GOptimizer::checkIndividualRegistered() const {
     std::type_index const type{typeid(*seeds_.front())};
-    if(not Gem::Weft::GPolymorphicRegistry<Genome::GGenome>::registered(type)) {
+    if(not Gem::Weft::GPolymorphicRegistryT<Genome::GGenome>::registered(type)) {
         std::string const name = Gem::Common::typeName(typeid(*seeds_.front()));
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "The individual's class " << name
             << " is not registered for checkpoints and the network." << '\n'
             << "Derive it from Genome::GGenomeT<" << name << "> with a class_name of its own,"
@@ -569,10 +568,10 @@ void GOptimizer::checkIndividualRegistered() const {
  */
 void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
     if(cp_file_ && not algorithms_cnt_[0]->checkpointFits(*cp_file_)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Checkpoint file " << cp_file_->string() << " does not" << '\n'
-            << "fit requirements of first algorithm " << algorithms_cnt_[0]->getAlgorithmMnemonic()
+            << "fit requirements of first algorithm " << algorithms_cnt_[0]->algorithmMnemonic()
             << '\n'
         );
     }
@@ -598,8 +597,8 @@ void GOptimizer::fillPopulationFromContentCreator() {
         if(not seeds_.empty()) {
             return; // seeds only: the algorithm fills up from them
         }
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "No optimization problem (individual) is available: no content creator and no"
             << '\n'
             << "individuals have been registered. Provide one or both of:" << '\n'
@@ -629,8 +628,8 @@ void GOptimizer::createIndividualsFromContentCreator() {
         }
         else {                   // No valid item received, the factory has run empty
             if(seeds_.empty()) { // Still empty?
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The content creator did not deliver any individuals" << '\n'
                     << "and none have been registered so far." << '\n'
                     << "No way to continue." << '\n'
@@ -680,7 +679,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
         // loadCheckpoint() set and which only the algorithm's optimize() clears.
         if(alg_index == 0 and alg_ptr->resumedFromCheckpoint()) {
-            total_iterations_ = alg_ptr->getChainOffset();
+            total_iterations_ = alg_ptr->chainOffset();
         }
         else {
             alg_ptr->setChainOffset(total_iterations_);
@@ -697,7 +696,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // Count on through the chain: the next algorithm's chain offset, and getIteration_(). An
         // algorithm ends one past its last iteration, so this is the number of chain iterations
         // so far. It is not the next algorithm's start iteration, which is 0.
-        total_iterations_ += alg_ptr->getIteration();
+        total_iterations_ += alg_ptr->iteration();
 
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)
@@ -741,8 +740,8 @@ std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>>
 GOptimizer::provider_(std::string const &mnemonic) {
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
     if(not oaFactoryStore()->get(mnemonic, p)) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "Got invalid algorithm mnemonic \"" << mnemonic << "\"." << '\n'
             << availableAlgorithms()
         );
@@ -889,10 +888,10 @@ void GOptimizer::takeCommandLineChain_() {
     std::vector<std::string> replaced;
     replaced.reserve(algorithms_cnt_.size() + 1);
     for(auto const &alg : algorithms_cnt_) {
-        replaced.push_back(alg->getAlgorithmMnemonic());
+        replaced.push_back(alg->algorithmMnemonic());
     }
     if(default_algorithm_) {
-        replaced.push_back("the default algorithm " + default_algorithm_->getAlgorithmMnemonic());
+        replaced.push_back("the default algorithm " + default_algorithm_->algorithmMnemonic());
     }
     if(not replaced.empty()) {
         GEM_LOGGER << cl_algorithms_source_ << " names the chain of this run ("

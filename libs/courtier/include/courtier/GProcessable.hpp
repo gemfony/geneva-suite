@@ -47,12 +47,12 @@
 // Boost headers
 
 // Geneva headers
-#include "common/GArchiveNamed.hpp"  // archive_named (named-member emitter)
-#include "common/GErrorStreamer.hpp" // g_error_streamer
+#include "common/GArchiveNamed.hpp"  // archiveNamed (named-member emitter)
+#include "common/GErrorStreamer.hpp" // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
-#include "courtier/GCourtierEnums.hpp"     // processingStatus, dispatchState, the id typedefs
+#include "courtier/GCourtierEnums.hpp"     // ProcessingStatus, DispatchState, the id typedefs
 #include "courtier/GProcessingOutcome.hpp" // the transportable lifecycle record
 
 namespace Gem::Courtier {
@@ -174,9 +174,8 @@ class GBaseConsumerT;
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
 // throw and catch the SAME type.
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class g_processing_exception : public Gem::Common::gem_exception {
-    using Gem::Common::gem_exception::gem_exception;
+class GProcessingException : public Gem::Common::GException {
+    using Gem::Common::GException::GException;
 };
 
 /******************************************************************************/
@@ -207,7 +206,7 @@ class g_processing_exception : public Gem::Common::gem_exception {
  */
 class GProcessable {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     /**
      * The consumer's reconciliation (GBaseConsumerT::processBatch()) sets and clears the mark of a
      * substitute; nothing else may.
@@ -227,17 +226,17 @@ class GProcessable {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
+        using Gem::Common::archiveNamed;
         // The stable lineage id travels by value (its two 64-bit halves) so a wire / checkpoint round-trip
         // PRESERVES it -- see Detail::LineageId for why this preserves while clone() mints fresh.
-        archive_named(ar, "submission_uuid_hi", submission_uuid_.value[0]);
-        archive_named(ar, "submission_uuid_lo", submission_uuid_.value[1]);
-        archive_named(ar, "correlation_id_", correlation_id_);
-        archive_named(ar, "pre_processing_time_", pre_processing_time_);
-        archive_named(ar, "processing_time_", processing_time_);
-        archive_named(ar, "post_processing_time_", post_processing_time_);
-        archive_named(ar, "stored_error_descriptions_", stored_error_descriptions_);
-        archive_named(ar, "processing_status_", processing_status_);
+        archiveNamed(ar, "submission_uuid_hi", submission_uuid_.value[0]);
+        archiveNamed(ar, "submission_uuid_lo", submission_uuid_.value[1]);
+        archiveNamed(ar, "correlation_id_", correlation_id_);
+        archiveNamed(ar, "pre_processing_time_", pre_processing_time_);
+        archiveNamed(ar, "processing_time_", processing_time_);
+        archiveNamed(ar, "post_processing_time_", post_processing_time_);
+        archiveNamed(ar, "stored_error_descriptions_", stored_error_descriptions_);
+        archiveNamed(ar, "processing_status_", processing_status_);
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -253,39 +252,39 @@ public:
     // Processing status
 
     /** @brief @return The current processing status of this work item */
-    [[nodiscard]] processingStatus getProcessingStatus() const noexcept {
+    [[nodiscard]] ProcessingStatus processingStatus() const noexcept {
         return processing_status_;
     }
 
     /** @brief @return A string representation of the current processing status (debugging) */
-    [[nodiscard]] std::string getProcessingStatusAsStr() const noexcept {
+    [[nodiscard]] std::string processingStatusAsStr() const noexcept {
         return Gem::Common::enumName(processing_status_);
     }
 
     /** @brief @return true if the item carries the PROCESSED flag */
     [[nodiscard]] bool is_processed() const noexcept {
-        return (processingStatus::PROCESSED == this->getProcessingStatus());
+        return (ProcessingStatus::PROCESSED == this->processingStatus());
     }
 
     /** @brief @return true if the item is currently UNPROCESSED */
     [[nodiscard]] bool is_unprocessed() const noexcept {
-        return (processingStatus::UNPROCESSED == this->getProcessingStatus());
+        return (ProcessingStatus::UNPROCESSED == this->processingStatus());
     }
 
     /** @brief @return true if the item is due for processing (DO_PROCESS) */
     [[nodiscard]] bool is_due_for_processing() const noexcept {
-        return (processingStatus::DO_PROCESS == this->getProcessingStatus());
+        return (ProcessingStatus::DO_PROCESS == this->processingStatus());
     }
 
     /** @brief @return true if processing produced an error (caught exception or user-flagged) */
     [[nodiscard]] bool has_errors() const noexcept {
-        return (processingStatus::EXCEPTION_CAUGHT == processing_status_) ||
-               (processingStatus::ERROR_FLAGGED == processing_status_);
+        return (ProcessingStatus::EXCEPTION_CAUGHT == processing_status_) ||
+               (ProcessingStatus::ERROR_FLAGGED == processing_status_);
     }
 
     /** @brief @return true if an error was explicitly flagged by the user (ERROR_FLAGGED) */
     [[nodiscard]] bool error_flagged_by_user() const noexcept {
-        return (processingStatus::ERROR_FLAGGED == processing_status_);
+        return (ProcessingStatus::ERROR_FLAGGED == processing_status_);
     }
 
     /**
@@ -299,7 +298,7 @@ public:
      *
      * @param target_ps The desired new processing status
      */
-    void set_processing_status(processingStatus target_ps = processingStatus::UNPROCESSED) {
+    void set_processing_status(ProcessingStatus target_ps = ProcessingStatus::UNPROCESSED) {
         // The state it has already: nothing else changes, but a begun processing is forgotten all
         // the same (a re-submission with DO_PROCESS must be begun again before it is completed)
         if(target_ps == processing_status_) {
@@ -308,9 +307,9 @@ public:
         }
 
         // We do not accept setting a target state of PROCESSED via this function
-        if(target_ps == processingStatus::PROCESSED) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        if(target_ps == ProcessingStatus::PROCESSED) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "An attempt was made to set the processing state to PROCESSED" << '\n'
                 << "which is not allowed through this function." << '\n'
             );
@@ -320,7 +319,7 @@ public:
         // DO_PROCESS only UNPROCESSED (an un-submit), and from any terminal state (PROCESSED /
         // EXCEPTION_CAUGHT / ERROR_FLAGGED) the item may be recycled to UNPROCESSED or DO_PROCESS.
         const bool allowed = [&] {
-            using enum Gem::Courtier::processingStatus;
+            using enum Gem::Courtier::ProcessingStatus;
             switch(processing_status_) {
             case UNPROCESSED:
                 return target_ps == DO_PROCESS;
@@ -335,8 +334,8 @@ public:
         }();
 
         if(not allowed) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Got invalid target processing status " << Gem::Common::enumName(target_ps)
                 << '\n'
                 << "for the current state of " << Gem::Common::enumName(processing_status_) << '\n'
@@ -356,7 +355,7 @@ public:
      * forgotten, so the item is begun again before it is completed).
      */
     void mark_as_due_for_processing() {
-        this->assignStatus_(processingStatus::DO_PROCESS);
+        this->assignStatus_(ProcessingStatus::DO_PROCESS);
     }
 
     /**
@@ -364,7 +363,7 @@ public:
      * forgotten).
      */
     void mark_as_ignorable() {
-        this->assignStatus_(processingStatus::UNPROCESSED);
+        this->assignStatus_(ProcessingStatus::UNPROCESSED);
     }
 
     /***************************************************************************/
@@ -378,8 +377,8 @@ public:
      * finishes it with the results computed for the item (GProcessingContainerT, or another class
      * that derives GTypedProcessableT; the completion lives there because it takes that class's typed
      * results).
-     * @throws gem_exception if the item is not due for processing (the item is left untouched)
-     * @throws g_processing_exception if the pre-processing fails; the failure is recorded on the
+     * @throws GException if the item is not due for processing (the item is left untouched)
+     * @throws GProcessingException if the pre-processing fails; the failure is recorded on the
      *         item (EXCEPTION_CAUGHT), as a full processing records it
      */
     void beginProcessing() {
@@ -398,7 +397,7 @@ public:
         correlation_id_ = id;
     }
     /** @brief @return The transport correlation id stored on this work item (see setCorrelationId()) */
-    [[nodiscard]] CORRELATION_ID_TYPE getCorrelationId() const noexcept {
+    [[nodiscard]] CORRELATION_ID_TYPE correlationId() const noexcept {
         return correlation_id_;
     }
 
@@ -410,7 +409,7 @@ public:
      * after it has been resubmitted under a new correlation id.
      * @return This work item's 128-bit lineage id
      */
-    [[nodiscard]] SUBMISSION_UUID_TYPE getSubmissionUuid() const noexcept {
+    [[nodiscard]] SUBMISSION_UUID_TYPE submissionUuid() const noexcept {
         return submission_uuid_.value;
     }
     /**
@@ -432,11 +431,11 @@ public:
      * the slot is awaiting a client / in flight / done within one dispatch round.
      * @param s The new per-batch dispatch/scheduling state for this work item
      */
-    void setDispatchState(dispatchState s) noexcept {
+    void setDispatchState(DispatchState s) noexcept {
         dispatch_state_ = s;
     }
     /** @brief @return The current per-batch dispatch/scheduling state (see setDispatchState()) */
-    [[nodiscard]] dispatchState getDispatchState() const noexcept {
+    [[nodiscard]] DispatchState dispatchState() const noexcept {
         return dispatch_state_;
     }
 
@@ -445,7 +444,7 @@ public:
 
     /**
      * @brief Whether a consumer put this item into its slot in place of one whose evaluation failed or
-     * went missing: a copy of a successfully evaluated item of the same submission (on_unresolved::clone).
+     * went missing: a copy of a successfully evaluated item of the same submission (OnUnresolved::CLONE).
      * The consumer sets it; it is cleared when the item is submitted again. A copy of the item does not
      * carry it, and it is not serialized.
      * @return true if this item is a substitute from its last submission
@@ -476,7 +475,7 @@ public:
     // Timing
 
     /** @brief @return A tuple of (pre-processing, processing, post-processing) times in seconds */
-    [[nodiscard]] std::tuple<double, double, double> getProcessingTimes() const {
+    [[nodiscard]] std::tuple<double, double, double> processingTimes() const {
         return std::make_tuple(pre_processing_time_, processing_time_, post_processing_time_);
     }
 
@@ -488,14 +487,14 @@ public:
      * @param ps The desired new processing status to set after extracting the stored exceptions
      * @return The stored error descriptions that were present before clearing
      */
-    std::string get_and_clear_exceptions(processingStatus ps = processingStatus::UNPROCESSED) {
+    std::string get_and_clear_exceptions(ProcessingStatus ps = ProcessingStatus::UNPROCESSED) {
         std::string stored_exceptions = stored_error_descriptions_;
         this->set_processing_status(ps);
         return stored_exceptions;
     }
 
     /** @brief @return The accumulated error descriptions stored during processing */
-    [[nodiscard]] std::string getStoredErrorDescriptions() const {
+    [[nodiscard]] std::string storedErrorDescriptions() const {
         return stored_error_descriptions_;
     }
 
@@ -506,7 +505,7 @@ public:
      * @brief Grafts the retained state of @p original back onto this work item.
      *
      * A work item may hold state that deliberately does not travel on the wire: it stays with the
-     * submitter and is written only to a checkpoint or file (see ser_wire_omitted_ptr). A work item
+     * submitter and is written only to a checkpoint or file (see SerWireOmittedPtr). A work item
      * that has made a networked round-trip therefore comes back WITHOUT it. When a networked
      * consumer reconciles such a return against the originally-submitted item it still holds, it
      * calls this to take that state back from the original, so the submitter's item keeps it across
@@ -612,7 +611,7 @@ protected:
      * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
      * error/result reset, the timed pre -> core -> (guarded) post sequence, exception funneling
      * into EXCEPTION_CAUGHT, and the error epilogue that zeroes the timings, clears the results and
-     * raises g_processing_exception. The pre-processing step is the preProcess_() hook
+     * raises GProcessingException. The pre-processing step is the preProcess_() hook
      * (beginProcessing() on this class needs it); the other two class-specific steps arrive as
      * callables: @p core the actual evaluation/processing, @p post the post-processing step. The
      * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
@@ -635,7 +634,7 @@ protected:
      *        result vector) rather than evaluating the item in @p core
      * @param core A callable running the class-specific evaluation/processing
      * @param post A callable running the class-specific post-processing step
-     * @throws gem_exception if @p results_given and the item's processing was begun with
+     * @throws GException if @p results_given and the item's processing was begun with
      *         beginProcessing() (the item is left untouched)
      */
     template <typename core_fn_type, typename post_fn_type>
@@ -646,8 +645,8 @@ protected:
         post_fn_type &&post
     ) {
         if(results_given && processing_begun_.begun) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Results were given to an item whose processing was"
                 << " begun with beginProcessing()." << '\n'
                 << "Complete it with completeProcessing() instead; process() would run the"
@@ -678,12 +677,12 @@ protected:
      */
     void beginProcessingLifecycle_(std::string_view context) {
         // We only accept items that are due for processing
-        if(processingStatus::DO_PROCESS != processing_status_) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        if(ProcessingStatus::DO_PROCESS != processing_status_) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Function called while processing_status_ was set to "
                 << processing_status_ << '\n'
-                << "Expected " << processingStatus::DO_PROCESS << '\n'
+                << "Expected " << ProcessingStatus::DO_PROCESS << '\n'
             );
         }
 
@@ -699,11 +698,11 @@ protected:
 
             // An error flagged during pre-processing is the funnel's to handle. Any other change
             // of the status means the pre-processing step took the item out of processing.
-            if(processingStatus::DO_PROCESS != processing_status_ && not this->has_errors()) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+            if(ProcessingStatus::DO_PROCESS != processing_status_ && not this->has_errors()) {
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The pre-processing step changed the processing status to "
-                    << processing_status_ << "; expected " << processingStatus::DO_PROCESS << '\n'
+                    << processing_status_ << "; expected " << ProcessingStatus::DO_PROCESS << '\n'
                 );
             }
         });
@@ -731,9 +730,9 @@ protected:
         core_fn_type &&core,
         post_fn_type &&post
     ) {
-        if(processingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In " << context << ": Processing was completed without having been begun"
                 << " (processing_status_ is " << processing_status_ << ")" << '\n'
             );
@@ -751,7 +750,7 @@ protected:
             const double core_time = stopwatch.elapsedSeconds();
             stopwatch.restart();
             if(not this->has_errors()) {
-                processing_status_ = processingStatus::PROCESSED;
+                processing_status_ = ProcessingStatus::PROCESSED;
                 std::forward<post_fn_type>(post)();
             }
 
@@ -767,13 +766,13 @@ protected:
      * given (a completion adopts results; it never evaluates the item itself).
      * @param context The calling function's identity, used in the error text
      * @param results_given Whether a non-empty result vector was given
-     * @throws gem_exception if @p results_given is false (the item is left untouched)
+     * @throws GException if @p results_given is false (the item is left untouched)
      */
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "In " << context << ": Error!" << '\n'
-                                                << "No results were given" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                                              << "No results were given" << '\n'
             );
         }
     }
@@ -783,7 +782,7 @@ protected:
      * @brief Runs one step of the processing lifecycle with its exception funneling and error
      * epilogue: an exception out of @p step sets EXCEPTION_CAUGHT; if the item then has an error
      * (a caught exception or one the user flagged), the timings are zeroed, the results cleared,
-     * the error descriptions stored and g_processing_exception raised.
+     * the error descriptions stored and GProcessingException raised.
      *
      * @param context The calling function's identity, used in the error texts
      * @param step The step to run
@@ -797,7 +796,7 @@ protected:
         }
         catch(...) {
             // Let the audience know we had an error
-            processing_status_ = processingStatus::EXCEPTION_CAUGHT;
+            processing_status_ = ProcessingStatus::EXCEPTION_CAUGHT;
             std::ostringstream error_description_stream;
             error_description_stream << "In " << context << ":" << '\n'
                                      << "Processing has thrown an exception: "
@@ -817,13 +816,13 @@ protected:
             this->clearStoredResults_();
 
             // Store the exceptions for later reference
-            if(processingStatus::EXCEPTION_CAUGHT == processing_status_) {
+            if(ProcessingStatus::EXCEPTION_CAUGHT == processing_status_) {
                 // Error information added by the user might already be stored in this variable; hence +=
                 stored_error_descriptions_ += exception_description;
             }
 
-            throw g_processing_exception( // A specific exception type flagging errors during processing
-                Gem::Common::g_error_streamer() << stored_error_descriptions_
+            throw GProcessingException( // A specific exception type flagging errors during processing
+                Gem::Common::GErrorStreamer() << stored_error_descriptions_
             );
         }
     }
@@ -839,7 +838,7 @@ protected:
      * of the values it completes). The lifecycle's own steps assign the status directly.
      * @param ps The new processing status
      */
-    void assignStatus_(processingStatus ps) noexcept {
+    void assignStatus_(ProcessingStatus ps) noexcept {
         processing_status_ = ps;
         processing_begun_.begun = false;
     }
@@ -900,13 +899,13 @@ protected:
      */
     void force_set_error(const std::string &error_info) {
         if(error_info.empty()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Error info is empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "Error info is empty" << '\n'
             );
         }
         // There may already be information stored in this variable. Hence we attach via +=
         stored_error_descriptions_ += error_info;
-        this->assignStatus_(processingStatus::ERROR_FLAGGED);
+        this->assignStatus_(ProcessingStatus::ERROR_FLAGGED);
     }
 
     /***************************************************************************/
@@ -922,9 +921,9 @@ protected:
 
     /**
      * transient: server-side-only per-batch scheduling state of the networked consumers; the wire
-     * and a clone never need it (see dispatchState).
+     * and a clone never need it (see DispatchState).
      */
-    dispatchState dispatch_state_ = dispatchState::NONE;
+    DispatchState dispatch_state_ = DispatchState::NONE;
 
     double pre_processing_time_ = 0.;  ///< Time needed for pre-processing (seconds)
     double processing_time_ = 0.;      ///< Time needed for the actual processing step (seconds)
@@ -939,8 +938,8 @@ protected:
 
     std::string
         stored_error_descriptions_; ///< Stores exceptions that may have occurred during processing
-    processingStatus processing_status_ =
-        processingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
+    ProcessingStatus processing_status_ =
+        ProcessingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
 
 private:
     /**

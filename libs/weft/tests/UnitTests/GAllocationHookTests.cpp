@@ -45,7 +45,7 @@ using Gem::Weft::Testing::setAllocationObserver;
 
 namespace {
 /// Remembers the last allocation and release of the thread that created it
-class LastAllocation final : public GAllocationObserver {
+class GLastAllocation final : public GAllocationObserver {
 public:
     void allocated(void *p, std::size_t size) noexcept override {
         if(mine()) {
@@ -58,18 +58,18 @@ public:
             last_released = p;
         }
     }
-    LastAllocation() noexcept {
+    GLastAllocation() noexcept {
         mine() = true;
         setAllocationObserver(this);
     }
-    ~LastAllocation() {
+    ~GLastAllocation() {
         setAllocationObserver(nullptr);
         mine() = false;
     }
-    LastAllocation(const LastAllocation &) = delete;
-    LastAllocation(LastAllocation &&) = delete;
-    LastAllocation &operator=(const LastAllocation &) = delete;
-    LastAllocation &operator=(LastAllocation &&) = delete;
+    GLastAllocation(const GLastAllocation &) = delete;
+    GLastAllocation(GLastAllocation &&) = delete;
+    GLastAllocation &operator=(const GLastAllocation &) = delete;
+    GLastAllocation &operator=(GLastAllocation &&) = delete;
 
     void *last_allocated = nullptr; ///< The last allocation seen
     std::size_t last_size = 0;      ///< Its size
@@ -85,8 +85,6 @@ private:
 
 constexpr std::size_t SIZE = 24;
 constexpr std::align_val_t WIDE{256};
-constexpr std::size_t PLAIN_ALIGNMENT = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
-constexpr auto WIDE_ALIGNMENT = static_cast<std::size_t>(WIDE);
 
 /**
  * @brief Checks that the memory of @p allocate is counted, observed and aligned to @p alignment,
@@ -101,7 +99,7 @@ void checkPair(std::size_t alignment, allocate_type allocate, release_type relea
     void *released = nullptr;
     {
         // NOLINTNEXTLINE(misc-const-correctness): the hook changes it through the observer
-        LastAllocation seen;
+        GLastAllocation seen;
         allocationControl() = GAllocationControl{.counting = true};
         p = allocate();
         counted = allocationControl().counted;
@@ -140,8 +138,8 @@ TEST_CASE(
     "[weft][testing]"
 ) {
     const auto &nt = std::nothrow;
-    const std::size_t plain = PLAIN_ALIGNMENT;
-    const std::size_t wide = WIDE_ALIGNMENT;
+    const std::size_t plain = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+    const std::size_t wide = (static_cast<std::size_t>(WIDE));
     // new, sized delete and the array forms
     checkPair(plain, [] { return ::operator new(SIZE); }, [](void *p) { ::operator delete(p); });
     checkPair(

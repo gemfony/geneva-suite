@@ -70,7 +70,7 @@ namespace {
 using item_ptr = std::unique_ptr<GFaultyContainer>;
 // The wire codec exercised over the real socket: the GArchive flat-binary format (the networked
 // default). This carries a GEM-encoded work item end-to-end through the beast consumer/session path.
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 void runOverSockets(
     std::vector<item_ptr> &items,
@@ -80,13 +80,13 @@ void runOverSockets(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
-        .clientPrefetchDepth = prefetch_depth,
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = prefetch_depth,
     };
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort(); // the server chose a free port; its clients are told
+    config.port = consumer->port(); // the server chose a free port; its clients are told
 
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GFaultyContainer>>> clients;
     std::vector<std::jthread> client_threads;
@@ -208,7 +208,7 @@ std::size_t mostAtOnce(Courtier::GWebsocketConsumerConfig config) {
     constexpr std::size_t ITEMS = 18;
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
     const auto at_once = std::make_shared<AtOnce>();
     const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     client->setItemProcessor([at_once](GFaultyContainer &item) {
@@ -244,16 +244,16 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     const Courtier::GWebsocketConsumerConfig defaults;
-    CHECK(defaults.clientParallelEvaluations == 1);
+    CHECK(defaults.client_parallel_evaluations == 1);
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
-        .clientPrefetchDepth = 3,
+        .serialization_mode = BIN,
+        .n_threads = 2,
+        .client_prefetch_depth = 3,
     };
     CHECK(mostAtOnce(config) == 1);
 
-    config.clientParallelEvaluations = 2;
+    config.client_parallel_evaluations = 2;
     CHECK(mostAtOnce(config) == 2);
 }
 
@@ -269,12 +269,12 @@ TEST_CASE(
     constexpr std::size_t ITEMS = 8;
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2,
+        .serialization_mode = BIN,
+        .n_threads = 2,
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
 
     // The client counts every item it is sent, by the item's number
     const auto received = std::make_shared<std::vector<std::size_t>>(ITEMS, 0);
@@ -365,8 +365,8 @@ TEST_CASE(
         Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
-            .clientReconnectLimit = {std::chrono::seconds(2)}
+            .serialization_mode = BIN,
+            .client_reconnect_limit = {std::chrono::seconds(2)}
         }
     );
     std::atomic<bool> returned{false};
@@ -406,12 +406,12 @@ TEST_CASE(
     using boost::asio::ip::tcp;
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2
+        .serialization_mode = BIN,
+        .n_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
 
     boost::asio::io_context own;
     tcp::socket raw(own);
@@ -424,13 +424,13 @@ TEST_CASE(
         }
         return condition();
     };
-    REQUIRE(until([&] { return consumer->getNActiveSessions() == 1; }));
+    REQUIRE(until([&] { return consumer->nActiveSessions() == 1; }));
     CHECK(consumer->connectedClients() == std::optional<std::size_t>{0});
 
     const auto client = std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
     std::jthread client_thread([client] { client->run(); });
     REQUIRE(until([&] { return consumer->connectedClients() == 1U; }));
-    CHECK(consumer->getNActiveSessions() == 2);
+    CHECK(consumer->nActiveSessions() == 2);
 
     client->flagCloseRequested();
     client_thread.join();
@@ -458,13 +458,13 @@ TEST_CASE(
     for(const std::size_t prefetch_depth : {std::size_t{1}, std::size_t{3}}) {
         Courtier::GWebsocketConsumerConfig config{
             .ip = "127.0.0.1",
-            .serializationMode = BIN,
-            .nThreads = 2,
-            .clientPrefetchDepth = prefetch_depth,
+            .serialization_mode = BIN,
+            .n_threads = 2,
+            .client_prefetch_depth = prefetch_depth,
         };
         auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
         consumer->startServer();
-        config.port = consumer->getPort(); // the server chose a free port; its clients are told
+        config.port = consumer->port(); // the server chose a free port; its clients are told
 
         std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GFaultyContainer>>> clients;
         std::vector<std::jthread> client_threads;
@@ -517,10 +517,10 @@ TEST_CASE(
         // The clients are gone while their sessions were parked. The list of parked callers must
         // not keep a session alive: each one ends with its connection.
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        while(consumer->getNActiveSessions() != 0 && std::chrono::steady_clock::now() < deadline) {
+        while(consumer->nActiveSessions() != 0 && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
-        CHECK(consumer->getNActiveSessions() == 0);
+        CHECK(consumer->nActiveSessions() == 0);
 
         // Their entries are still in the list of parked callers, ahead of the client that comes
         // now. One item means one wake-up, and it must not be spent on a session that has ended.
@@ -577,7 +577,7 @@ TEST_CASE(
         Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = acceptor.local_endpoint().port(),
-            .serializationMode = BIN
+            .serialization_mode = BIN
         }
     );
     std::atomic<bool> returned{false};
@@ -603,12 +603,12 @@ TEST_CASE(
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
-        .serializationMode = BIN,
-        .nThreads = 2
+        .serialization_mode = BIN,
+        .n_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    Gem::Courtier::Tests::GTcpRelay relay(consumer->getPort());
+    Gem::Courtier::Tests::GTcpRelay relay(consumer->port());
     relay.setAccepting(false);
     config.port = relay.port();
 

@@ -31,7 +31,7 @@ SET ( OPTIMIZATIONSOURCES
 	interface/GRateableI.cpp
 	GenevaHelperFunctions.cpp
 	GFaultInjector.cpp
-	GenevaInitializer.cpp
+	GGenevaInitializer.cpp
 	GOptimizer.cpp
 	GOptimizationDescription.cpp
     oa/GAdaption.cpp
@@ -56,7 +56,7 @@ SET ( OPTIMIZATIONSOURCES
     oa/GGeneralizedSimulatedAnnealing.cpp
     oa/GSimulatedAnnealing.cpp
     oa/GSwarmAlgorithm.cpp
-    oa/GSwarmAlgorithm_PersonalityTraits.cpp
+    oa/GSwarmAlgorithmPersonalityTraits.cpp
     oa/GConjugateGradientDescent.cpp
     oa/GNelderMead.cpp
     oa/GParameterScan.cpp

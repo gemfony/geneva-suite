@@ -44,8 +44,6 @@
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
-const int NPROD = 1000;
-
 // All GRandom-related code is in the namespace Gem::Hap
 using namespace Gem::Hap;
 
@@ -63,7 +61,7 @@ double drawRealNumbers(
     GRandom &gr,
     std::uniform_real_distribution<double> &uniform_real_distribution,
     std::normal_distribution<double> &normal_distribution,
-    Gem::Hap::bi_normal_distribution<double> &bi_normal_distribution
+    Gem::Hap::GBiNormalDistributionT<double> &bi_normal_distribution
 ) {
     double sum = 0.;
 
@@ -145,7 +143,7 @@ int main() {
 
     std::uniform_real_distribution<double> uniform_real_distribution(0., 1.);
     std::normal_distribution<double> normal_distribution;
-    Gem::Hap::bi_normal_distribution<double>
+    Gem::Hap::GBiNormalDistributionT<double>
         bi_normal_distribution(1. /*mean*/, 2. /*sigma1*/, 1. /*sigma2*/, 3. /*distance*/);
     std::bernoulli_distribution uniform_bool;        // defaults to a probability of 0.5
     std::bernoulli_distribution weighted_bool(0.25); // 25% "true" values
@@ -155,7 +153,7 @@ int main() {
     double sum = 0.;
     std::int64_t n_true = 0;
 
-    for(int i = 0; i < NPROD; i++) {
+    for(int i = 0; i < 1000; i++) {
         sum += drawRealNumbers(
             gr,
             uniform_real_distribution,

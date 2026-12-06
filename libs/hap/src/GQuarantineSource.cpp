@@ -28,7 +28,7 @@
  ********************************************************************************/
 
 #include "hap/GQuarantineSource.hpp"
-#include "GRotatingPool.hpp" // the shared lock-free rotating-block pool
+#include "GRotatingPoolT.hpp" // the shared lock-free rotating-block pool
 
 #include <cstdint>
 
@@ -41,13 +41,13 @@ namespace Gem::Hap::Detail {
  * The pool is a function-local static, constructed on the first claim (after the
  * random factory exists) and shared by every QUARANTINE proxy. QUARANTINE reads
  * the span in place -- the lower-overhead, benign-race read mode of
- * Gem::Hap::Detail::GRotatingPool (see there for the ring and the conditions under which the
+ * Gem::Hap::Detail::GRotatingPoolT (see there for the ring and the conditions under which the
  * race does no harm).
  *
  * @return Pointer to a QUARANTINE_CHUNK_WORDS-word span inside a shared pool
  */
 const std::uint64_t *quarantineClaimSpan() {
-    static GRotatingPool<QUARANTINE_CHUNK_WORDS> pool; // thread-safe init (C++ magic statics)
+    static GRotatingPoolT<QUARANTINE_CHUNK_WORDS> pool; // thread-safe init (C++ magic statics)
     return pool.claimSpan();
 }
 

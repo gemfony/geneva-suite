@@ -40,7 +40,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "common/GArchiveNamed.hpp" // archive_named (named-member emitter)
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
@@ -60,12 +60,12 @@ namespace {
 // A category root that can be changed for the tests, and a derivative that adds a member: it calls the
 // root's function and changes its own.
 
-class Root : public GCommonInterfaceT<Root> {
+class GRoot : public GCommonInterfaceT<GRoot> {
 public:
-    Root() = default;
-    Root(const Root &) = default;
-    ~Root() override = default;
-    Root &operator=(const Root &) = default;
+    GRoot() = default;
+    GRoot(const GRoot &) = default;
+    ~GRoot() override = default;
+    GRoot &operator=(const GRoot &) = default;
 
     [[nodiscard]] int value() const {
         return v_;
@@ -78,33 +78,33 @@ public:
     }
 
 protected:
-    void load_(const Root *cp) override {
+    void load_(const GRoot *cp) override {
         ptrDifferenceCheck(cp, this); // loading from itself throws, as in generated load_()s
         v_ = cp->v_;
     }
 
-    void compare_(const Root &cp, const expectation &e, const double &limit) const override {
+    void compare_(const GRoot &cp, const Expectation &e, const double &limit) const override {
         GToken token("Root", e, limit);
-        compare_base_t<GCommonInterfaceT<Root>>(*this, cp, token);
-        compare_t(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
+        compareBase<GCommonInterfaceT<GRoot>>(*this, cp, token);
+        compareIdentity(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] Root *clone_() const override {
-        return new Root(*this);
+    [[nodiscard]] GRoot *clone_() const override {
+        return new GRoot(*this);
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        Gem::Common::archive_named(ar, "v_", v_);
+        Gem::Common::archiveNamed(ar, "v_", v_);
     }
 
     int v_ = 0;
 };
 
-class Derived : public Root {
+class GDerived : public GRoot {
 public:
     [[nodiscard]] std::string label() const {
         return label_;
@@ -113,37 +113,37 @@ public:
     /** @brief Changes the root's member and this class's own @return true */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
     bool modifyForTest() {
-        Root::modifyForTest();
+        GRoot::modifyForTest();
         label_ += "_m";
         return true;
     }
 
 protected:
-    void load_(const Root *cp) override {
-        Root::load_(cp);
-        label_ = dynamic_cast<const Derived &>(*cp).label_;
+    void load_(const GRoot *cp) override {
+        GRoot::load_(cp);
+        label_ = dynamic_cast<const GDerived &>(*cp).label_;
     }
 
-    void compare_(const Root &cp, const expectation &e, const double &limit) const override {
-        Root::compare_(cp, e, limit);
+    void compare_(const GRoot &cp, const Expectation &e, const double &limit) const override {
+        GRoot::compare_(cp, e, limit);
         GToken token("Derived", e, limit);
-        compare_t(
-            getIdentity(label_, dynamic_cast<const Derived &>(cp).label_, "label_", "cp.label_"),
+        compareIdentity(
+            getIdentity(label_, dynamic_cast<const GDerived &>(cp).label_, "label_", "cp.label_"),
             token
         );
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] Root *clone_() const override {
-        return new Derived(*this);
+    [[nodiscard]] GRoot *clone_() const override {
+        return new GDerived(*this);
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        Gem::Common::archive_named_base<Root>(ar, "Root", *this);
-        Gem::Common::archive_named(ar, "label_", label_);
+        Gem::Common::archiveNamedBase<GRoot>(ar, "Root", *this);
+        Gem::Common::archiveNamed(ar, "label_", label_);
     }
 
     std::string label_ = "derived";
@@ -153,30 +153,30 @@ private:
 // A reflective type without modifyForTest(), and one that hides it: a protected function is not part
 // of the public interface the harness looks for.
 
-class Unchangeable : public GCommonInterfaceT<Unchangeable> {
+class GUnchangeable : public GCommonInterfaceT<GUnchangeable> {
 protected:
-    void load_(const Unchangeable *cp) override {
+    void load_(const GUnchangeable *cp) override {
         ptrDifferenceCheck(cp, this);
     }
     void
-    compare_(const Unchangeable &cp, const expectation &e, const double &limit) const override {
+    compare_(const GUnchangeable &cp, const Expectation &e, const double &limit) const override {
         GToken token("Unchangeable", e, limit);
-        compare_base_t<GCommonInterfaceT<Unchangeable>>(*this, cp, token);
+        compareBase<GCommonInterfaceT<GUnchangeable>>(*this, cp, token);
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] Unchangeable *clone_() const override {
-        return new Unchangeable(*this);
+    [[nodiscard]] GUnchangeable *clone_() const override {
+        return new GUnchangeable(*this);
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize([[maybe_unused]] archive_type &ar, [[maybe_unused]] unsigned int version) {
     }
 };
 
-class HiddenModify {
+class GHiddenModify {
 protected:
     bool modifyForTest() {
         return true;
@@ -189,7 +189,7 @@ protected:
 // parse cache.
 
 template <bool RENEWS_CACHE>
-class CacheHolder : public GCommonInterfaceT<CacheHolder<RENEWS_CACHE>> {
+class GCacheHolderT : public GCommonInterfaceT<GCacheHolderT<RENEWS_CACHE>> {
 public:
     /** @brief Changes this object for the standard tests @return true */
     bool modifyForTest() {
@@ -207,7 +207,7 @@ public:
     }
 
 protected:
-    void load_(const CacheHolder *cp) override {
+    void load_(const GCacheHolderT *cp) override {
         ptrDifferenceCheck(cp, this);
         v_ = cp->v_;
         if constexpr(RENEWS_CACHE) {
@@ -215,40 +215,41 @@ protected:
         }
     }
 
-    void compare_(const CacheHolder &cp, const expectation &e, const double &limit) const override {
+    void
+    compare_(const GCacheHolderT &cp, const Expectation &e, const double &limit) const override {
         GToken token("CacheHolder", e, limit);
-        compare_base_t<GCommonInterfaceT<CacheHolder>>(*this, cp, token);
-        compare_t(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
+        compareBase<GCommonInterfaceT<GCacheHolderT>>(*this, cp, token);
+        compareIdentity(getIdentity(v_, cp.v_, "v_", "cp.v_"), token);
         token.evaluate();
     }
 
 private:
-    [[nodiscard]] CacheHolder *clone_() const override {
-        return new CacheHolder(*this);
+    [[nodiscard]] GCacheHolderT *clone_() const override {
+        return new GCacheHolderT(*this);
     }
 
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned int version) {
-        Gem::Common::archive_named(ar, "v_", v_);
+        Gem::Common::archiveNamed(ar, "v_", v_);
     }
 
     int v_ = 0;
     std::optional<int> cache_; ///< transient: derived from v_ on first use
 };
 
-using Cached = CacheHolder<true>;
-using StaleCache = CacheHolder<false>;
+using Cached = GCacheHolderT<true>;
+using StaleCache = GCacheHolderT<false>;
 
 /******************************************************************************/
 // A reflective type with a floating point member, for the limit of GEqualityPrinter
 
-class WithDouble : public GReflectiveInterfaceT<WithDouble, GCommonInterfaceT<WithDouble>> {
+class GWithDouble : public GReflectiveInterfaceT<GWithDouble, GCommonInterfaceT<GWithDouble>> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(make_member("d_", self.d));
+        return std::make_tuple(makeMember("d_", self.d));
     }
 
 public:
@@ -266,7 +267,7 @@ struct Plain {
 
 struct ThrowsGem {
     ThrowsGem() {
-        throw gem_exception("intentional from ThrowsGem");
+        throw GException("intentional from ThrowsGem");
     }
 };
 
@@ -278,10 +279,10 @@ struct ThrowsOther {
 
 } // namespace
 
-GEM_REGISTER_ARCHIVABLE(Root)         // NOLINT
-GEM_REGISTER_ARCHIVABLE(Derived)      // NOLINT
-GEM_REGISTER_ARCHIVABLE(Unchangeable) // NOLINT
-GEM_REGISTER_ARCHIVABLE(Cached)       // NOLINT
+GEM_REGISTER_ARCHIVABLE(GRoot)         // NOLINT
+GEM_REGISTER_ARCHIVABLE(GDerived)      // NOLINT
+GEM_REGISTER_ARCHIVABLE(GUnchangeable) // NOLINT
+GEM_REGISTER_ARCHIVABLE(Cached)        // NOLINT
 
 /******************************************************************************/
 
@@ -289,22 +290,22 @@ TEST_CASE(
     "GStandardTests: modifyForTest() is found when it is public",
     "[common][standard-tests]"
 ) {
-    STATIC_REQUIRE(ModifiableForTest<Root>);
-    STATIC_REQUIRE(ModifiableForTest<Derived>);
-    STATIC_REQUIRE_FALSE(ModifiableForTest<Unchangeable>);
-    STATIC_REQUIRE_FALSE(ModifiableForTest<HiddenModify>);
+    STATIC_REQUIRE(ModifiableForTest<GRoot>);
+    STATIC_REQUIRE(ModifiableForTest<GDerived>);
+    STATIC_REQUIRE_FALSE(ModifiableForTest<GUnchangeable>);
+    STATIC_REQUIRE_FALSE(ModifiableForTest<GHiddenModify>);
 }
 
 TEST_CASE(
     "GStandardTests: modifyForTestIfAvailable calls the type's own function",
     "[common][standard-tests]"
 ) {
-    Derived d;
+    GDerived d;
     CHECK(modifyForTestIfAvailable(d));
     CHECK(d.value() == 1);
     CHECK(d.label() == "derived_m");
 
-    Unchangeable u;
+    GUnchangeable u;
     CHECK_FALSE(modifyForTestIfAvailable(u));
 }
 
@@ -312,12 +313,12 @@ TEST_CASE(
     "GStandardTests: the standard tests pass for types with and without modifyForTest()",
     "[common][standard-tests]"
 ) {
-    checkRoundTrips<Root>();
-    checkRoundTrips<Derived>();
-    checkRoundTrips<Unchangeable>();
-    checkMisuse<Root>();
-    checkMisuse<Derived>();
-    checkMisuse<Unchangeable>();
+    checkRoundTrips<GRoot>();
+    checkRoundTrips<GDerived>();
+    checkRoundTrips<GUnchangeable>();
+    checkMisuse<GRoot>();
+    checkMisuse<GDerived>();
+    checkMisuse<GUnchangeable>();
 }
 
 /******************************************************************************/
@@ -332,21 +333,21 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "makeTestObject: a gem_exception from the constructor propagates unchanged",
+    "makeTestObject: a GException from the constructor propagates unchanged",
     "[common][standard-tests]"
 ) {
-    CHECK_THROWS_AS(makeTestObject<ThrowsGem>(), gem_exception);
+    CHECK_THROWS_AS(makeTestObject<ThrowsGem>(), GException);
 }
 
 TEST_CASE(
-    "makeTestObject: another exception is wrapped in a gem_exception that keeps its message",
+    "makeTestObject: another exception is wrapped in a GException that keeps its message",
     "[common][standard-tests]"
 ) {
     try {
         makeTestObject<ThrowsOther>();
-        FAIL("expected gem_exception to be thrown");
+        FAIL("expected GException to be thrown");
     }
-    catch(gem_exception const &g) {
+    catch(GException const &g) {
         std::string const what = g.what();
         CHECK(what.contains("not a gem exception"));
     }
@@ -361,8 +362,8 @@ TEST_CASE(
     "GEqualityPrinter: isSimilar() applies the limit it was made with",
     "[common][standard-tests][limit]"
 ) {
-    WithDouble const x;
-    WithDouble y;
+    GWithDouble const x;
+    GWithDouble y;
     y.d += 1e-3;
     GEqualityPrinter const wide("wide", 1e-2, not CE_WITH_MESSAGES);
     GEqualityPrinter const narrow_printer("narrow", 1e-6, not CE_WITH_MESSAGES);
@@ -378,13 +379,13 @@ TEST_CASE(
     "[common][standard-tests][use]"
 ) {
     STATIC_REQUIRE(UsableForTest<Cached>);
-    STATIC_REQUIRE_FALSE(UsableForTest<Root>);
+    STATIC_REQUIRE_FALSE(UsableForTest<GRoot>);
     checkRoundTrips<Cached>();
 
-    Root r;
+    GRoot r;
     useForTestIfAvailable(r); // a type without useForTest() is left alone
     CHECK(r.value() == 0);
-    Root r_copy(r);
+    GRoot r_copy(r);
     CHECK(usesAgree(r_copy, r));
 }
 
@@ -407,14 +408,14 @@ TEST_CASE(
 
 namespace {
 
-class HeldValues : public GValueContainerT<double> {
+class GHeldValues : public GValueContainerT<double> {
 public:
-    explicit HeldValues(std::vector<double> const &values) {
+    explicit GHeldValues(std::vector<double> const &values) {
         for(double const v : values) {
             this->push_back(v);
         }
     }
-    ~HeldValues() override = default;
+    ~GHeldValues() override = default;
 };
 
 } // namespace
@@ -423,7 +424,7 @@ TEST_CASE(
     "GEqualityPrinter: a container is compared with a vector of its values",
     "[common][standard-tests]"
 ) {
-    HeldValues const values({1.0, 2.0});
+    GHeldValues const values({1.0, 2.0});
     GEqualityPrinter const gep("value", 1e-2, not CE_WITH_MESSAGES);
     CHECK(gep.isEqual(values, std::vector<double>{1.0, 2.0}));
     CHECK_FALSE(gep.isEqual(values, std::vector<double>{1.0, 2.0 + 1e-3}));
@@ -436,30 +437,30 @@ TEST_CASE(
     "GStandardTests: the steps of the standard tests run one by one",
     "[common][standard-tests]"
 ) {
-    STATIC_REQUIRE(std::same_as<category_root_t<Derived>, Root>);
-    STATIC_REQUIRE(std::same_as<category_root_t<Root>, Root>);
+    STATIC_REQUIRE(std::same_as<category_root_t<GDerived>, GRoot>);
+    STATIC_REQUIRE(std::same_as<category_root_t<GRoot>, GRoot>);
 
-    std::shared_ptr<Derived> const changed = makeChangedForTest<Derived>();
+    std::shared_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
     CHECK(changed->value() == 1);
     CHECK(changed->label() == "derived_m");
     std::shared_ptr<Cached> const used = makeUsedTarget<Cached>();
     CHECK(used->useForTest() == 0);
 
     GEqualityPrinter const gep("steps", CE_DEF_SIMILARITY_DIFFERENCE, CE_WITH_MESSAGES);
-    std::shared_ptr<Root> const copy = std::make_shared<Derived>(*changed);
-    std::shared_ptr<Root> const original = std::make_shared<Derived>(*changed);
+    std::shared_ptr<GRoot> const copy = std::make_shared<GDerived>(*changed);
+    std::shared_ptr<GRoot> const original = std::make_shared<GDerived>(*changed);
     checkCopyOf(gep, copy, original);
 
-    testCopyConstruction<Derived>(gep);
-    testCloneToCategoryRoot<Derived>(gep);
-    testCloneToTarget<Derived>(gep);
-    testLoadThroughPointer<Derived>(gep);
-    testLoadThroughReference<Derived>(gep);
-    testCopyAssignment<Root>(gep);
-    for(auto const mode : {serializationMode::GEM_BINARY, serializationMode::GEM_JSON}) {
-        testOwnRoundTrip<Derived>(gep, mode);
-        testHelperRoundTrip<Derived>(gep, mode);
-        testOwnRoundTrip<Unchangeable>(gep, mode); // skipped, with a notice
+    testCopyConstruction<GDerived>(gep);
+    testCloneToCategoryRoot<GDerived>(gep);
+    testCloneToTarget<GDerived>(gep);
+    testLoadThroughPointer<GDerived>(gep);
+    testLoadThroughReference<GDerived>(gep);
+    testCopyAssignment<GRoot>(gep);
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        testOwnRoundTrip<GDerived>(gep, mode);
+        testHelperRoundTrip<GDerived>(gep, mode);
+        testOwnRoundTrip<GUnchangeable>(gep, mode); // skipped, with a notice
     }
-    reportSkippedRoundTrip<Unchangeable>("Internal", serializationMode::GEM_JSON);
+    reportSkippedRoundTrip<GUnchangeable>("Internal", SerializationMode::JSON);
 }

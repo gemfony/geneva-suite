@@ -66,12 +66,12 @@ namespace {
 using WebsocketConsumer = Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>;
 using item_ptr = std::unique_ptr<GFaultyContainer>;
 
-constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
 /** @brief Builds a started server on a port the system chooses. */
 std::shared_ptr<WebsocketConsumer> startedServer() {
     auto consumer = std::make_shared<WebsocketConsumer>(
-        Gem::Courtier::GWebsocketConsumerConfig{.serializationMode = BIN, .nThreads = 2}
+        Gem::Courtier::GWebsocketConsumerConfig{.serialization_mode = BIN, .n_threads = 2}
     );
     consumer->startServer();
     return consumer;
@@ -83,7 +83,7 @@ std::shared_ptr<GBaseClientT<GFaultyContainer>> matchingClient(unsigned short po
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .port = port,
-            .serializationMode = BIN,
+            .serialization_mode = BIN,
         }
     );
 }
@@ -104,7 +104,7 @@ TEST_CASE(
     "[courtier][lifecycle][net]"
 ) {
     auto consumer = startedServer();
-    const unsigned short port = consumer->getPort();
+    const unsigned short port = consumer->port();
     const std::weak_ptr<WebsocketConsumer> watch = consumer;
 
     // No stopServer(): the destructor has to do it. A pending accept that owned the consumer would
@@ -124,20 +124,20 @@ TEST_CASE(
 ) {
     WebsocketConsumer local(
         Gem::Courtier::GWebsocketConsumerConfig{
-            .listenAddress = "127.0.0.1",
-            .serializationMode = BIN,
-            .nThreads = 2
+            .listen_address = "127.0.0.1",
+            .serialization_mode = BIN,
+            .n_threads = 2
         }
     );
     local.startServer();
-    CHECK_FALSE(connectIsRefused(local.getPort()));
+    CHECK_FALSE(connectIsRefused(local.port()));
     local.stopServer();
 
     WebsocketConsumer named(
         Gem::Courtier::GWebsocketConsumerConfig{
-            .listenAddress = "localhost",
-            .serializationMode = BIN,
-            .nThreads = 2
+            .listen_address = "localhost",
+            .serialization_mode = BIN,
+            .n_threads = 2
         }
     );
     std::string message;
@@ -156,7 +156,7 @@ TEST_CASE(
     "[courtier][lifecycle][net]"
 ) {
     auto consumer = startedServer();
-    const unsigned short port = consumer->getPort();
+    const unsigned short port = consumer->port();
     const std::weak_ptr<WebsocketConsumer> watch = consumer;
 
     consumer->stopServer();
@@ -182,7 +182,7 @@ TEST_CASE(
     std::atomic<bool> any_threw{false};
     std::vector<std::jthread> client_threads;
     for(std::size_t c = 0; c < N_CLIENTS; ++c) {
-        clients.push_back(matchingClient(consumer->getPort()));
+        clients.push_back(matchingClient(consumer->port()));
         client_threads.emplace_back([client = clients.back(), &returned, &any_threw] {
             try {
                 client->run();
@@ -241,7 +241,7 @@ TEST_CASE(
     std::atomic<bool> any_threw{false};
     std::vector<std::jthread> client_threads;
     for(std::size_t c = 0; c < N_CLIENTS; ++c) {
-        clients.push_back(matchingClient(consumer->getPort()));
+        clients.push_back(matchingClient(consumer->port()));
         clients.back()->setItemProcessor([&calls](GFaultyContainer &item) {
             calls.fetch_add(1);
             if(item.get_stored_number() >= FAILING_FROM) {
@@ -273,7 +273,7 @@ TEST_CASE(
     };
     const auto all_marked = [](const std::vector<item_ptr> &items) {
         return std::ranges::all_of(items, [](const item_ptr &item) {
-            return item && item->is_processed() && not item->getStoredResult();
+            return item && item->is_processed() && not item->storedResult();
         });
     };
 

@@ -53,19 +53,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * The default offspring count (lambda) per generation. 0 means "use the textbook
- * default 4 + floor(3*ln(n))".
- */
-constexpr std::size_t DEFAULTSEPCMALAMBDA = 0;
-
-/******************************************************************************/
-/**
  * @brief The settings of the separable CMA evolution strategy: the base's, the numbers of offspring
  * and parents, the covariance adaptation, the selection and the initial step size.
  */
 struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
     /// The number of offspring per generation (0: the textbook default 4 + floor(3 ln n))
-    std::size_t lambda = DEFAULTSEPCMALAMBDA;
+    std::size_t lambda = 0;
     std::size_t mu = 0;           ///< The number of selected parents (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
     bool pareto_mode = false;     ///< Whether to use NSGA-II-style multi-objective selection
@@ -248,24 +241,24 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("lambda_", self.lambda_),
-            Gem::Common::make_member("mu_", self.mu_),
-            Gem::Common::make_member("n_", self.n_),
-            Gem::Common::make_member("sigma_", self.sigma_),
-            Gem::Common::make_member("m_", self.m_),
-            Gem::Common::make_member("C_", self.c_diag_),
-            Gem::Common::make_member("p_sigma_", self.p_sigma_),
-            Gem::Common::make_member("p_c_", self.p_c_),
-            Gem::Common::make_member("state_initialized_", self.state_initialized_),
-            Gem::Common::make_member("mu_eff_", self.mu_eff_),
-            Gem::Common::make_member("c_sigma_", self.c_sigma_),
-            Gem::Common::make_member("d_sigma_", self.d_sigma_),
-            Gem::Common::make_member("c_c_", self.c_c_),
-            Gem::Common::make_member("c_1_", self.c_1_),
-            Gem::Common::make_member("c_mu_", self.c_mu_),
-            Gem::Common::make_member("chi_n_", self.chi_n_),
-            Gem::Common::make_member("weights_", self.weights_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("lambda_", self.lambda_),
+            Gem::Common::makeMember("mu_", self.mu_),
+            Gem::Common::makeMember("n_", self.n_),
+            Gem::Common::makeMember("sigma_", self.sigma_),
+            Gem::Common::makeMember("m_", self.m_),
+            Gem::Common::makeMember("C_", self.c_diag_),
+            Gem::Common::makeMember("p_sigma_", self.p_sigma_),
+            Gem::Common::makeMember("p_c_", self.p_c_),
+            Gem::Common::makeMember("state_initialized_", self.state_initialized_),
+            Gem::Common::makeMember("mu_eff_", self.mu_eff_),
+            Gem::Common::makeMember("c_sigma_", self.c_sigma_),
+            Gem::Common::makeMember("d_sigma_", self.d_sigma_),
+            Gem::Common::makeMember("c_c_", self.c_c_),
+            Gem::Common::makeMember("c_1_", self.c_1_),
+            Gem::Common::makeMember("c_mu_", self.c_mu_),
+            Gem::Common::makeMember("chi_n_", self.chi_n_),
+            Gem::Common::makeMember("weights_", self.weights_)
         );
     }
 
@@ -304,7 +297,7 @@ public:
     }
 
     /** @brief Retrieves the current global step size (sigma). @return the current sigma */
-    double getSigma() const;
+    double sigma() const;
 
     /**
      * @brief Changes this algorithm for the standard tests: the base's change, the initial sigma and the
@@ -380,7 +373,7 @@ private:
     // User-facing strategy parameters (configured by the user / factory)
 
     /// The number of offspring per generation of this run (from the setting lambda)
-    std::size_t lambda_ = DEFAULTSEPCMALAMBDA;
+    std::size_t lambda_ = 0;
     std::size_t mu_ = 0; ///< The number of selected parents of this run (from the setting mu)
 
     /***************************************************************************/

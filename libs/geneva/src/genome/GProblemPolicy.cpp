@@ -40,7 +40,7 @@ namespace Gem::Geneva::Genome {
  * @param cp The policy to copy from
  */
 GProblemPolicy::GProblemPolicy(GProblemPolicy const &cp) {
-    Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
 }
 
 /******************************************************************************/

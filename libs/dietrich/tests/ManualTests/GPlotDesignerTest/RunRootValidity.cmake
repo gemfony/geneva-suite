@@ -170,12 +170,12 @@ if(_n_legends EQUAL 0)
 endif()
 # Every entry has the option that draws the sample the description gives it (a line "l", markers
 # "p", both "lp", a fill or a colour map "f"), and the object it names, in order.
-string(REGEX MATCHALL "// legend entry: [a-z_]+ [A-Za-z0-9_]+" _entries_wanted "${_macro}")
+string(REGEX MATCHALL "// legend entry: [A-Z_]+ [A-Za-z0-9_]+" _entries_wanted "${_macro}")
 string(REGEX REPLACE "// legend entry: " "" _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)line_and_marker " "\\1lp " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)line " "\\1l " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)marker " "\\1p " _entries_wanted "${_entries_wanted}")
-string(REGEX REPLACE "(^|;)(fill|colour_map) " "\\1f " _entries_wanted "${_entries_wanted}")
+string(REGEX REPLACE "(^|;)LINE_AND_MARKER " "\\1lp " _entries_wanted "${_entries_wanted}")
+string(REGEX REPLACE "(^|;)LINE " "\\1l " _entries_wanted "${_entries_wanted}")
+string(REGEX REPLACE "(^|;)MARKER " "\\1p " _entries_wanted "${_entries_wanted}")
+string(REGEX REPLACE "(^|;)(FILL|COLOUR_MAP) " "\\1f " _entries_wanted "${_entries_wanted}")
 string(REGEX MATCHALL "GPD-ENTRY [a-z]+ [A-Za-z0-9_]+" _entries_drawn "${_out}")
 string(REGEX REPLACE "GPD-ENTRY " "" _entries_drawn "${_entries_drawn}")
 if(NOT _entries_wanted)
@@ -230,7 +230,7 @@ endif()
 if("GPD-PLACED-LABEL overflows" IN_LIST _placed)
 	message(FATAL_ERROR "A label of a placed legend runs out of its box.\nstdout:\n${_out}")
 endif()
-# ... but no smaller than ROOT's default size of axis labels (LEGENDMINTEXTSIZE): a label that
+# ... but no smaller than ROOT's default size of axis labels (LEGEND_MIN_TEXT_SIZE): a label that
 # does not fit at that size widens the box.
 if(NOT _out MATCHES "GPD-CROWDED-BAND 7")
 	message(FATAL_ERROR "The generator's crowded 3-d band was not drawn with six series and a summing row.\nstdout:\n${_out}")

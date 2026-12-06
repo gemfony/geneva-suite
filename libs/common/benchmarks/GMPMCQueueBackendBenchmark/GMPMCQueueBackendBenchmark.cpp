@@ -30,7 +30,7 @@
 /**
  * @file
  * Throughput comparison of the two GMPMCQueueT backends -- the std::deque-backed queue
- * (QueueBackend::Deque) and the experimental preallocated ring (QueueBackend::Preallocated) -- as a
+ * (QueueBackend::DEQUE) and the experimental preallocated ring (QueueBackend::PREALLOCATED) -- as a
  * function of the number of concurrent readers and writers.
  *
  * For each thread count N from 1 to 16 it runs N producers AND N consumers (readers == writers, so
@@ -190,8 +190,8 @@ int main(int argc, char *const *argv) {
     std::println("-----+----------------+----------------+----------+---------");
 
     for(int n = 1; n <= max_n; ++n) {
-        const RunResult d = run<QueueBackend::Deque>(n, items);
-        const RunResult p = run<QueueBackend::Preallocated>(n, items);
+        const RunResult d = run<QueueBackend::DEQUE>(n, items);
+        const RunResult p = run<QueueBackend::PREALLOCATED>(n, items);
         const double dm = mitemsPerS(d);
         const double pm = mitemsPerS(p);
         const double ratio = (dm > 0.0) ? (pm / dm) : 0.0;

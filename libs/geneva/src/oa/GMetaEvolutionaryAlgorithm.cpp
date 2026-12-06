@@ -60,11 +60,11 @@ struct GIterationInterrupted {};
  * Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short.
  *
  * @param umbrella The class of the umbrella-individual, for the message
- * @throws gem_exception always
+ * @throws GException always
  */
 void throwSubRunInterrupted(std::string_view umbrella) {
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
         << std::string(umbrella)
         << ": a sub-run was interrupted by a stop request, so the candidate has no result" << '\n'
     );
@@ -98,7 +98,7 @@ GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgori
 
 /******************************************************************************/
 
-Gem::Courtier::submission_status_t
+Gem::Courtier::SubmissionStatus
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
     // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
@@ -116,7 +116,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
         orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(
             "meta:orchestration",
             n_threads,
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
     }
 
@@ -156,7 +156,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // with one message for all of them
     if(n_failed > 0 and Gem::Common::stopRequested()) {
         GEM_LOGGER << "A stop was requested: " << n_failed << " of " << (end - start)
-                   << " candidates of meta-iteration " << this->getIteration()
+                   << " candidates of meta-iteration " << this->iteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal no error handler may take
@@ -164,12 +164,12 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     }
     for(auto const &failure : failures) {
         if(not failure.empty()) {
-            GEM_LOGGER << "A candidate of meta-iteration " << this->getIteration()
+            GEM_LOGGER << "A candidate of meta-iteration " << this->iteration()
                        << " failed and is discarded:" << '\n'
                        << failure << GEM_WARNING;
         }
     }
-    return Gem::Courtier::submission_status_t{.is_complete = true, .has_errors = n_failed > 0};
+    return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = n_failed > 0};
 }
 
 /******************************************************************************/
@@ -212,7 +212,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
                        << GEM_LOGGING;
             first_iteration_dropped_ = true;
             this->settings().checkpoint_interval = 0;
-            double const worst = population().at(0)->getWorstCase();
+            double const worst = population().at(0)->worstCase();
             best = Fitness{.raw = worst, .transformed = worst};
         }
     }
@@ -260,7 +260,7 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
  */
 bool GMetaEvolutionaryAlgorithm::customHalt_() const {
     std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
-    std::uint32_t const next = this->getIteration();
+    std::uint32_t const next = this->iteration();
     if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
         return false;
     }

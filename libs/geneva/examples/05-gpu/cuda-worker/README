@@ -69,7 +69,7 @@ Running
 
 The GPU consumer is device-only, so a CPU run uses a CPU consumer (e.g. --consumer stc), evaluating
 through the individual's own evaluate() rather than the device kernel. (The "backend" key in
-config/GGPUConsumer.json only accepts "cuda".)
+config/GGPUConsumer.json only accepts "CUDA".)
 
 Example-specific settings are config-file keys in config/GImageGeneral.json (edit + re-run, no rebuild):
   target_image     The target image PNG (default ./pictures/ml-small.png); also sets the canvas size
@@ -77,8 +77,8 @@ Example-specific settings are config-file keys in config/GImageGeneral.json (edi
   log_images       Write the best candidate image per iteration (default true)
   emit_best_only   Only emit an image when the best result improved (default true)
   parity_check_n   If > 0: run a GPU/CPU parity check over this many random individuals and exit
-  fitness_measure  pixel (default), multi_resolution, ssim (an image of at least 11 x 11 pixels) or
-                   ms_ssim (at least 176 x 176 pixels: the five scales of Wang, Simoncelli and
+  fitness_measure  PIXEL (default), MULTI_RESOLUTION, SSIM (an image of at least 11 x 11 pixels) or
+                   MS_SSIM (at least 176 x 176 pixels: the five scales of Wang, Simoncelli and
                    Bovik 2003, each further scale the 2x2 means of the one before; per channel
                    1 - MS-SSIM, summed, so 0 to 3)
   start_population A file of start individuals, one per line; if it exists the run starts from
@@ -172,7 +172,7 @@ Configuration files (config/)
   GImageAdaption.json        how the EA changes the triangles: the Gauss adaptors of the centres
                              ("loc") and of everything else ("main"); GOptimizer.json names it for
                              the EA with its key optimization_algorithms, ea(adaption=config/GImageAdaption.json)
-  GGPUConsumer.json          GPU consumer: backend (cpu|cuda), kernel path/entry, launch sizes
+  GGPUConsumer.json          GPU consumer: backend (CUDA), kernel path/entry, launch sizes
 
 Files
 -----

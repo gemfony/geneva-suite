@@ -57,9 +57,9 @@ class GHistogram1D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -99,21 +99,21 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -166,9 +166,9 @@ class GHistogram1I
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -204,21 +204,21 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -272,13 +272,13 @@ class GHistogram2D
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            make_member("n_bins_x_", self.n_bins_x_),
-            make_member("n_bins_y_", self.n_bins_y_),
-            make_member("min_x_", self.min_x_),
-            make_member("max_x_", self.max_x_),
-            make_member("min_y_", self.min_y_),
-            make_member("max_y_", self.max_y_),
-            make_member("dropt_", self.dropt_)
+            makeMember("n_bins_x_", self.n_bins_x_),
+            makeMember("n_bins_y_", self.n_bins_y_),
+            makeMember("min_x_", self.min_x_),
+            makeMember("max_x_", self.max_x_),
+            makeMember("min_y_", self.min_y_),
+            makeMember("max_y_", self.max_y_),
+            makeMember("dropt_", self.dropt_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -329,33 +329,33 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
     /**
 	 * @brief Retrieve the number of bins in y-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsY() const;
+    [[nodiscard]] std::size_t nBinsY() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot in x-direction
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot in x-direction
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
     /**
 	 * @brief Retrieve the lower boundary of the plot in y-direction
 	 */
-    [[nodiscard]] double getMinY() const;
+    [[nodiscard]] double minY() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot in y-direction
 	 */
-    [[nodiscard]] double getMaxY() const;
+    [[nodiscard]] double maxY() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -365,16 +365,16 @@ public:
     /**
 	 * @brief Allows to specify 2d-drawing options
 	 */
-    void set2DOpt(tddropt dropt);
+    void setDrawOption(DrawOption2D dropt);
     /**
 	 * @brief Allows to retrieve 2d-drawing options
 	 */
-    [[nodiscard]] tddropt get2DOpt() const;
+    [[nodiscard]] DrawOption2D drawOption() const;
     /**
      * @brief The 2-d drawing option whose ROOT draw option is @p name ("BOX", "SURF1", ...), as a
-     * plot spec reports a histogram's set2DOpt() choice
+     * plot spec reports a histogram's setDrawOption() choice
      */
-    [[nodiscard]] static std::optional<tddropt> drawingOptionNamed(const std::string &name);
+    [[nodiscard]] static std::optional<DrawOption2D> drawingOptionNamed(const std::string &name);
 
 private:
     // load_(), compare_(), name_() and clone_() are generated by the
@@ -410,7 +410,7 @@ private:
     double min_y_ = 0.; ///< The lower boundary of the histogram in y-direction
     double max_y_ = 0.; ///< The upper boundary of the histogram in y-direction
 
-    tddropt dropt_ = tddropt::BOX; ///< The drawing options for 2-d histograms
+    DrawOption2D dropt_ = DrawOption2D::BOX; ///< The drawing options for 2-d histograms
 };
 
 } /* namespace Gem::Dietrich */

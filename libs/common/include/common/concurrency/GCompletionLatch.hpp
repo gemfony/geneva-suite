@@ -67,7 +67,7 @@ namespace Gem::Common::Concurrency {
  * @par Threads
  * count_down() may be called from any number of threads and wait() / wait_for() from any thread;
  * arm() only while no count_down() or wait() of a previous round is under way. A count_down()
- * beyond the armed count is refused with gem_exception (the count would wrap, and wait() would
+ * beyond the armed count is refused with GException (the count would wrap, and wait() would
  * not return).
  */
 class GCompletionLatch { // NOLINT(cppcoreguidelines-special-member-functions)
@@ -91,7 +91,7 @@ public:
 
     /**
      * @brief Records one completion. Must be called exactly @c n times after @c arm(n) (or construction
-     * with n); a further call is refused with gem_exception. @return true iff this call brought the
+     * with n); a further call is refused with GException. @return true iff this call brought the
      * count to zero (i.e. it was the last completion).
      */
     bool count_down() {

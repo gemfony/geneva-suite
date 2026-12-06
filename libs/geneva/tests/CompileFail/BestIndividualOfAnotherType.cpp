@@ -38,7 +38,7 @@
 
 using namespace Gem::Geneva;
 
-class Problem : public Genome::GGenomeT<Problem> {
+class GProblem : public Genome::GGenomeT<GProblem> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "Problem";
@@ -53,7 +53,7 @@ struct Result { // the values the user wants, but not a problem class
 
 void report(GOptimizer const &optimizer) {
 #ifdef GEM_COMPILE_FAIL_CONTROL
-    auto const best = optimizer.getBestGlobalIndividual<Problem>();
+    auto const best = optimizer.getBestGlobalIndividual<GProblem>();
 #else
     auto const best = optimizer.getBestGlobalIndividual<Result>();
 #endif

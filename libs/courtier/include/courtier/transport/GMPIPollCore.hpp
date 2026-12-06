@@ -62,17 +62,16 @@ namespace Gem::Courtier::Consumers {
  * shorten or lengthen them.
  */
 struct GMPIPollTiming {
-    // NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
     /// The pause after a look that found traffic; a started send resets the pause to it as well
-    std::chrono::microseconds pauseMin = GMPIPEERPOLLPAUSEMIN;
+    std::chrono::microseconds pause_min = MPI_PEER_POLL_PAUSE_MIN;
     /// The longest pause: without traffic the pause doubles up to it
-    std::chrono::microseconds pauseMax = GMPIPEERPOLLPAUSEMAX;
+    std::chrono::microseconds pause_max = MPI_PEER_POLL_PAUSE_MAX;
     /// How many messages one link of the chain receives before it lets other handlers run
-    int rounds = GMPIPEERPOLLROUNDS;
+    int rounds = 16;
     /// How long the chain waits, after the last receiver has ended, for sends to complete
-    std::chrono::milliseconds drainGrace = GMPIPEERDRAINGRACE;
+    std::chrono::milliseconds drain_grace = MPI_PEER_DRAIN_GRACE;
     /// The keep-alive interval the ticks start with (0: none; see setKeepAlive())
-    std::chrono::milliseconds keepAlive{0};
+    std::chrono::milliseconds keep_alive{0};
     // NOLINTEND(readability-identifier-naming)
 };
 

@@ -58,8 +58,8 @@ using Gem::Courtier::GCommandContainerT;
 using Gem::Courtier::GFaultyContainer;
 
 /******************************************************************************/
-// An item whose processing throws something other than a g_processing_exception -- here the
-// gem_exception the processing lifecycle throws for an item that is not due -- does not leave
+// An item whose processing throws something other than a GProcessingException -- here the
+// GException the processing lifecycle throws for an item that is not due -- does not leave
 // processWorkFrame() and end the worker. It is returned flagged instead; only a WORK frame without
 // an item is an error.
 
@@ -69,31 +69,31 @@ TEST_CASE(
 ) {
     using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
 
     SECTION("an item that was already processed comes back with an error") {
         auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
-        item->set_processing_status(processingStatus::DO_PROCESS);
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
         item->process();
         REQUIRE(item->is_processed());
 
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("could not be processed"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("could not be processed"));
     }
 
     SECTION("an item that already reports an error keeps it") {
         auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
-        item->set_processing_status(processingStatus::DO_PROCESS);
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS(item->process()); // the user's code fails: EXCEPTION_CAUGHT
-        REQUIRE(item->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        REQUIRE(item->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     }
 
     SECTION("a WORK frame without an item is a protocol error") {
@@ -115,7 +115,7 @@ TEST_CASE(
     using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
     using Gem::Courtier::GItemProcessorT;
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
 
     // GFaultyContainer's own process_() stores the result true; the marking processor stores false.
     int calls = 0;
@@ -126,7 +126,7 @@ TEST_CASE(
 
     const auto due_frame = [] {
         auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
-        item->set_processing_status(processingStatus::DO_PROCESS);
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
         return GCommandContainerT<GFaultyContainer>{GFrameKind::WORK, std::move(item)};
     };
 
@@ -135,7 +135,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", nullptr));
         REQUIRE(frame.item() != nullptr);
         REQUIRE(frame.item()->is_processed());
-        CHECK(frame.item()->getStoredResult());
+        CHECK(frame.item()->storedResult());
     }
 
     SECTION("a processor that marks") {
@@ -143,7 +143,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &marking));
         REQUIRE(frame.item() != nullptr);
         REQUIRE(frame.item()->is_processed());
-        CHECK_FALSE(frame.item()->getStoredResult());
+        CHECK_FALSE(frame.item()->storedResult());
         CHECK(calls == 1);
     }
 
@@ -154,8 +154,8 @@ TEST_CASE(
         auto frame = due_frame();
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &throwing));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("injected"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("injected"));
     }
 
     SECTION("a processor that throws something that is not a std::exception") {
@@ -165,13 +165,13 @@ TEST_CASE(
         auto frame = due_frame();
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &throwing));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("not a std::exception"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("not a std::exception"));
     }
 
     SECTION("an item that is not due does not reach the processor") {
         auto item = std::make_unique<GFaultyContainer>(0, FaultMode::NONE);
-        item->set_processing_status(processingStatus::DO_PROCESS);
+        item->set_processing_status(ProcessingStatus::DO_PROCESS);
         item->process();
         REQUIRE(item->is_processed());
 
@@ -179,7 +179,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &marking));
         CHECK(calls == 0);
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == processingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
     }
 
     SECTION("a WORK frame without an item does not reach the processor") {
@@ -199,8 +199,8 @@ TEST_CASE(
     "[courtier][client]"
 ) {
     using Gem::Courtier::GFrameKind;
-    using Gem::Courtier::processingStatus;
-    constexpr auto BIN = Gem::Common::serializationMode::GEM_BINARY;
+    using Gem::Courtier::ProcessingStatus;
+    constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
     Gem::Courtier::GProcessingOutcome named;
     named.correlation_id = 4711;
@@ -214,13 +214,13 @@ TEST_CASE(
     Gem::Courtier::makeFailedResult(frame, frame.outcome(), "it could not be read");
 
     GCommandContainerT<GFaultyContainer> got{GFrameKind::NONE};
-    Gem::Courtier::container_from_string(Gem::Courtier::container_to_string(frame, BIN), got, BIN);
+    Gem::Courtier::containerFromString(Gem::Courtier::containerToString(frame, BIN), got, BIN);
     CHECK(got.kind() == GFrameKind::RESULT);
     CHECK(got.tag() == 3);
     CHECK(got.payloadEmpty());
     CHECK(got.outcome().correlation_id == 4711);
     CHECK(got.outcome().submission_uuid == named.submission_uuid);
-    CHECK(got.outcome().status == processingStatus::ERROR_FLAGGED);
+    CHECK(got.outcome().status == ProcessingStatus::ERROR_FLAGGED);
     CHECK(got.outcome().error_descriptions.contains("it could not be read"));
 }
 
@@ -228,25 +228,25 @@ TEST_CASE(
 // A work item whose processing fails is reported once, where its task ends: by the worker that
 // returns it flagged, or by the thread pool of a local consumer -- in the log and in
 // GEM-EXCEPTION.log. The throw and the rethrow on the way (the item's processing lifecycle turns the
-// failure into a g_processing_exception) write nothing.
+// failure into a GProcessingException) write nothing.
 
 namespace {
 
 /** @brief Runs a test in a working directory of its own, where GEM-EXCEPTION.log is written */
-class ScratchDirectory {
+class GScratchDirectory {
 public:
-    explicit ScratchDirectory(std::string const &tag)
+    explicit GScratchDirectory(std::string const &tag)
       : previous_(std::filesystem::current_path())
       , path_(Gem::Common::Testing::processScratchPath("gem_courtier_error_report_" + tag)) {
         std::filesystem::remove_all(path_);
         std::filesystem::create_directories(path_);
         std::filesystem::current_path(path_);
     }
-    ScratchDirectory(ScratchDirectory const &) = delete;
-    ScratchDirectory(ScratchDirectory &&) = delete;
-    ScratchDirectory &operator=(ScratchDirectory const &) = delete;
-    ScratchDirectory &operator=(ScratchDirectory &&) = delete;
-    ~ScratchDirectory() {
+    GScratchDirectory(GScratchDirectory const &) = delete;
+    GScratchDirectory(GScratchDirectory &&) = delete;
+    GScratchDirectory &operator=(GScratchDirectory const &) = delete;
+    GScratchDirectory &operator=(GScratchDirectory &&) = delete;
+    ~GScratchDirectory() {
         std::error_code ec;
         std::filesystem::current_path(previous_, ec);
         std::filesystem::remove_all(path_, ec);
@@ -261,7 +261,7 @@ private:
 std::size_t recordedFailures() {
     std::ifstream in("GEM-EXCEPTION.log");
     const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    constexpr std::string_view FAILURE = "injected g_processing_exception";
+    constexpr std::string_view FAILURE = "injected GProcessingException";
     std::size_t n = 0;
     for(std::size_t pos = text.find(FAILURE); pos != std::string::npos;
         pos = text.find(FAILURE, pos + FAILURE.size())) {
@@ -278,20 +278,20 @@ TEST_CASE(
 ) {
     using Gem::Courtier::FaultMode;
     using Gem::Courtier::GFrameKind;
-    using Gem::Courtier::processingStatus;
+    using Gem::Courtier::ProcessingStatus;
 
-    const ScratchDirectory directory("worker");
+    const GScratchDirectory directory("worker");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
     auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
-    item->set_processing_status(processingStatus::DO_PROCESS);
+    item->set_processing_status(ProcessingStatus::DO_PROCESS);
     GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
     CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
     GEM_LOGGER.resetLogTargets();
 
-    CHECK(frame.item()->getProcessingStatus() == processingStatus::EXCEPTION_CAUGHT);
-    CHECK(log->messagesWith({"injected g_processing_exception", "ERROR"}).size() == 1);
+    CHECK(frame.item()->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+    CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);
 }
 
@@ -304,7 +304,7 @@ TEST_CASE(
     using Gem::Courtier::GStdThreadConsumerT;
     using Gem::Courtier::GSubmissionPolicy;
 
-    const ScratchDirectory directory("consumer");
+    const GScratchDirectory directory("consumer");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
 
@@ -318,7 +318,7 @@ TEST_CASE(
             )
         );
     }
-    GStdThreadConsumerT<GFaultyContainer> consumer(GStdThreadConsumerConfig{.nThreads = 2});
+    GStdThreadConsumerT<GFaultyContainer> consumer(GStdThreadConsumerConfig{.n_threads = 2});
     // One failed attempt, then the slot is refilled with a clone of a survivor
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
@@ -326,6 +326,6 @@ TEST_CASE(
     );
     GEM_LOGGER.resetLogTargets();
 
-    CHECK(log->messagesWith({"injected g_processing_exception", "ERROR"}).size() == 1);
+    CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);
 }

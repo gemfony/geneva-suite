@@ -75,7 +75,7 @@
  *   double Gem::Geneva::Benchmarks::eval(solverFunctionId id, const double* x, int n)
  *
  * dispatches to the correct function based on the integer function id (matching
- * the solverFunction enum values in GFunctionIndividual.hpp).
+ * the SolverFunction enum values in GFunctionIndividual.hpp).
  *
  * @{
  */
@@ -104,26 +104,25 @@ inline constexpr double GBM_PI = std::numbers::pi;
 inline constexpr double GBM_E = std::numbers::e;
 #endif
 
-// ── Integer IDs (mirror solverFunction enum, avoids including GFunctionIndividual.hpp from .cu) ──
+// ── Integer IDs (mirror SolverFunction enum, avoids including GFunctionIndividual.hpp from .cu) ──
 
 namespace Gem::Geneva::Benchmarks {
 
-constexpr int FUNC_PARABOLA = 0;
-constexpr int FUNC_NOISYPARABOLA = 1;
-constexpr int FUNC_ROSENBROCK = 2;
-constexpr int FUNC_ACKLEY = 3;
-constexpr int FUNC_RASTRIGIN = 4;
-constexpr int FUNC_SCHWEFEL = 5;
-constexpr int FUNC_SALOMON = 6;
-constexpr int FUNC_NEGPARABOLA = 7;
-constexpr int FUNC_ACKLEY_CANONICAL = 8;
-constexpr int FUNC_GRIEWANK = 9;
-constexpr int FUNC_LEVY = 10;
-constexpr int FUNC_STYBLINSKI_TANG = 11;
-constexpr int FUNC_ELLIPSOID = 12;
-constexpr int FUNC_MICHALEWICZ = 13;
-constexpr int FUNC_ZAKHAROV = 14;
-constexpr int FUNC_MAX = 14; ///< highest valid ID
+inline constexpr int FUNC_PARABOLA = 0;
+inline constexpr int FUNC_NOISY_PARABOLA = 1;
+inline constexpr int FUNC_ROSENBROCK = 2;
+inline constexpr int FUNC_ACKLEY = 3;
+inline constexpr int FUNC_RASTRIGIN = 4;
+inline constexpr int FUNC_SCHWEFEL = 5;
+inline constexpr int FUNC_SALOMON = 6;
+inline constexpr int FUNC_NEG_PARABOLA = 7;
+inline constexpr int FUNC_ACKLEY_CANONICAL = 8;
+inline constexpr int FUNC_GRIEWANK = 9;
+inline constexpr int FUNC_LEVY = 10;
+inline constexpr int FUNC_STYBLINSKI_TANG = 11;
+inline constexpr int FUNC_ELLIPSOID = 12;
+inline constexpr int FUNC_MICHALEWICZ = 13;
+inline constexpr int FUNC_ZAKHAROV = 14;
 
 // ── Individual function implementations ─────────────────────────────────────
 
@@ -444,7 +443,7 @@ G_CALLABLE inline double zakharov(const double *x, int n) {
  *
  * This is the single entry point used by both the CPU path in
  * GFunctionIndividual::evaluate() and the CUDA batch kernel.
- * func_id values match the solverFunction enum integers 0–14.
+ * func_id values match the SolverFunction enum integers 0–14.
  *
  * @param func_id  Integer function identifier (0=PARABOLA … 14=ZAKHAROV)
  * @param x       Pointer to n parameter values
@@ -456,7 +455,7 @@ G_CALLABLE inline double eval(int func_id, const double *x, int n) {
     switch(func_id) {
     case FUNC_PARABOLA:
         return parabola(x, n);
-    case FUNC_NOISYPARABOLA:
+    case FUNC_NOISY_PARABOLA:
         return noisyParabola(x, n);
         //! [appendix:benchmark-dispatch#2]
     case FUNC_ROSENBROCK:
@@ -469,7 +468,7 @@ G_CALLABLE inline double eval(int func_id, const double *x, int n) {
         return schwefel(x, n);
     case FUNC_SALOMON:
         return salomon(x, n);
-    case FUNC_NEGPARABOLA:
+    case FUNC_NEG_PARABOLA:
         return negParabola(x, n);
     case FUNC_ACKLEY_CANONICAL:
         return ackleyCanonical(x, n);

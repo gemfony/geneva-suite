@@ -75,10 +75,10 @@ namespace Gem::Geneva::Genome {
  * Usage (genome-only; the names of Gem::Geneva::Genome are written unqualified):
  * <!-- compiled: libs/geneva/docprograms/guide/class_comments.cpp [class-comment-genome-only] -->
  * @code
- *   class MyIndividual : public GGenomeT<MyIndividual> {
+ *   class GMyIndividual : public GGenomeT<GMyIndividual> {
  *   public:
  *       static constexpr bool genome_only = true; // opt into the generated empty member list
- *       MyIndividual() {
+ *       GMyIndividual() {
  *           GGenomeBuilder b;
  *           b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
  *           this->setGenome(b.build());
@@ -96,7 +96,7 @@ namespace Gem::Geneva::Genome {
  * @code
  *   friend struct Gem::Common::GReflectiveInterfaceAccess;
  *   template <typename self_type> auto localMembers_(this self_type &self) {
- *       return std::make_tuple(Gem::Common::make_member("my_extra_", self.my_extra_));
+ *       return std::make_tuple(Gem::Common::makeMember("my_extra_", self.my_extra_));
  *   }
  * @endcode
  *
@@ -112,7 +112,7 @@ class GGenomeT : public Gem::Common::GReflectiveInterfaceT<derived_type, GGenome
      * member list by declaring the public marker `static constexpr bool genome_only = true;` (which
      * satisfies the requires-clause below; the older form `using genome_only = void;` does too). The
      * GReflectiveInterfaceT mixin then generates clone_ / name_ / load_ / compare_ /
-     * serialize from it (serialize additionally emits base_object<GGenome>; clone_ returns GGenome*
+     * serialize from it (serialize additionally emits baseObject<GGenome>; clone_ returns GGenome*
      * covariantly). A leaf that genuinely adds non-genome members declares its OWN localMembers_() instead
      * (which hides this one) and MUST NOT declare the marker.
      *
@@ -187,7 +187,7 @@ private:
      */
     static bool registerForArchives_() noexcept {
         try {
-            Gem::Weft::register_archivable<derived_type>(archiveTag());
+            Gem::Weft::registerArchivable<derived_type>(archiveTag());
         }
         catch(std::exception const &e) {
             std::cerr << e.what() << "A class derived from GGenomeT travels under its class_name \""

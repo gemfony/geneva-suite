@@ -80,7 +80,7 @@ constexpr auto gem_enum_names(TargetFunction) {
 const std::size_t GFI_DEF_PARDIM = 2;
 const double GFI_DEF_MINVAR = -10.;
 const double GFI_DEF_MAXVAR = 10.;
-const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::GFM_PARABOLA;
+const TargetFunction GO_DEFAULT_TARGET_FUNCTION = TargetFunction::GFM_PARABOLA;
 
 /******************************************************************************/
 /**
@@ -99,7 +99,7 @@ class GFMinIndividual : public Genome::GGenomeT<GFMinIndividual> {
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("target_function_", self.target_function_));
+        return std::make_tuple(Gem::Common::makeMember("target_function_", self.target_function_));
     }
 
     /////////////////////////////////////////////////////////////////////////////
@@ -114,7 +114,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction getTargetFunction() const;
+    TargetFunction targetFunction() const;
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GFMinIndividual> hooks. The individual supplies the static hooks the generic
@@ -127,7 +127,7 @@ public:
         std::size_t par_dim = GFI_DEF_PARDIM;
         double min_var = GFI_DEF_MINVAR;
         double max_var = GFI_DEF_MAXVAR;
-        TargetFunction target_function = GO_DEF_TARGETFUNCTION;
+        TargetFunction target_function = GO_DEFAULT_TARGET_FUNCTION;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -176,7 +176,7 @@ protected:
 private:
     /***************************************************************************/
     TargetFunction target_function_ =
-        GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
+        GO_DEFAULT_TARGET_FUNCTION; ///< Specifies which demo function should be used
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */

@@ -70,7 +70,7 @@ class GCommonInterfaceT
   // The problem here is that GCommonInterfaceT<g_class_type> is usually the base class of g_class_type and thus an incomplete
   // type at the time type traits are applied. Hence we use another (trivial) base class that simplifies
   // detection.
-  : private gemfony_common_interface_indicator
+  : private CommonInterfaceTag
   // The configuration facet: addConfigurationOptions(), writeConfigFile(), readConfigFile() and the
   // hook addConfigurationOptions_()
   , public GConfigurableI {
@@ -103,7 +103,7 @@ public:
     void toStream(
         this const self_type &self,
         std::ostream &oarchive_stream,
-        Gem::Common::serializationMode ser_mod
+        Gem::Common::SerializationMode ser_mod
     ) {
         // With deducing this, `self` already IS the most-derived caller object, so taking its address
         // yields a g_class_type pointer by an implicit, compile-time-checked upcast. The object is
@@ -128,9 +128,9 @@ public:
      *
      * @param istr The stream from which the object should be loaded
      * @param ser_mod The desired serialization mode
-     * @throws gem_exception if the stream holds an empty pointer instead of an object
+     * @throws GException if the stream holds an empty pointer instead of an object
      */
-    void fromStream(std::istream &istr, Gem::Common::serializationMode ser_mod) {
+    void fromStream(std::istream &istr, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream ss;
         ss << istr.rdbuf();
         auto const loaded = Gem::Common::sharedPtrFromString<g_class_type>(ss.str(), ser_mod);
@@ -153,7 +153,7 @@ public:
      * @return A text-representation of this class (or its derivative)
      */
     template <typename self_type>
-    std::string toString(this const self_type &self, Gem::Common::serializationMode ser_mod) {
+    std::string toString(this const self_type &self, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream oarchive_stream;
         self.toStream(oarchive_stream, ser_mod);
         return oarchive_stream.str();
@@ -169,7 +169,7 @@ public:
      * @param descr The string representation from which the object should be initialized
      * @param ser_mod The desired serialization mode
      */
-    void fromString(const std::string &descr, Gem::Common::serializationMode ser_mod) {
+    void fromString(const std::string &descr, Gem::Common::SerializationMode ser_mod) {
         std::istringstream istr(descr);
         fromStream(istr, ser_mod);
     }
@@ -189,7 +189,7 @@ public:
     void toFile(
         this const self_type &self,
         const std::filesystem::path &p,
-        Gem::Common::serializationMode ser_mod
+        Gem::Common::SerializationMode ser_mod
     ) {
         Gem::Common::replaceFileAtomically(
             p,
@@ -205,20 +205,20 @@ public:
      * @param p The name of the file the object should be loaded from
      * @param ser_mod The desired serialization mode
      */
-    void fromFile(const std::filesystem::path &p, Gem::Common::serializationMode ser_mod) {
+    void fromFile(const std::filesystem::path &p, Gem::Common::SerializationMode ser_mod) {
         // Check that the file exists
         if(not std::filesystem::exists(p)) {
-            throw gem_exception(
-                g_error_streamer() << "Requested input file " << p.string() << '\n'
-                                   << "does not exist." << '\n'
+            throw GException(
+                GErrorStreamer() << "Requested input file " << p.string() << '\n'
+                                 << "does not exist." << '\n'
             );
         }
 
         std::ifstream ifstr(p);
 
         if(not ifstr) {
-            throw gem_exception(
-                g_error_streamer() << "Problem connecting to file " << p.string() << '\n'
+            throw GException(
+                GErrorStreamer() << "Problem connecting to file " << p.string() << '\n'
             );
         }
 
@@ -235,7 +235,7 @@ public:
      */
     template <typename self_type>
     std::string report(this const self_type &self) {
-        return self.toString(Gem::Common::serializationMode::GEM_JSON);
+        return self.toString(Gem::Common::SerializationMode::JSON);
     }
 
     /***************************************************************************/
@@ -261,7 +261,7 @@ public:
     void compare(
         const g_class_type &cp // the other object
         ,
-        Gem::Common::expectation e // the expectation for this object, e.g. equality
+        Gem::Common::Expectation e // the expectation for this object, e.g. equality
         ,
         double limit // the limit for allowed deviations of floating point types
     ) const {
@@ -390,8 +390,7 @@ protected:
 
     /***************************************************************************/
     /** @brief Allow access to this classes compare_ function */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    friend void compare_base_t<GCommonInterfaceT<g_class_type>>(
+    friend void compareBase<GCommonInterfaceT<g_class_type>>(
         GCommonInterfaceT<g_class_type> const &,
         GCommonInterfaceT<g_class_type> const &,
         GToken &
@@ -410,7 +409,7 @@ protected:
     virtual void compare_(
         const g_class_type &cp // the other object
         ,
-        const Gem::Common::expectation &e // the expectation for this object, e.g. equality
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
         const double &limit // the limit for allowed deviations of floating point types
     ) const = 0;
@@ -427,7 +426,7 @@ protected:
     void compare_(
         const GCommonInterfaceT<g_class_type> &cp // the other object
         ,
-        const Gem::Common::expectation &e // the expectation for this object, e.g. equality
+        const Gem::Common::Expectation &e // the expectation for this object, e.g. equality
         ,
         const double & /*limit*/ // the limit for allowed deviations of floating point types
     ) const {
@@ -443,8 +442,8 @@ protected:
         // We consider two instances of this class to be always equal, as they
         // do not have any local data and this is the base class. Hence
         // we throw an expectation violation for the expectation INEQUALITY.
-        if(expectation::INEQUALITY == e) {
-            throw g_expectation_violation(
+        if(Expectation::INEQUALITY == e) {
+            throw GExpectationViolation(
                 "In GCommonInterfaceT<g_class_type>: instance is empty and a base class, hence the "
                 "expectation of inequality is always violated."
             );

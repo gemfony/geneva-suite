@@ -82,7 +82,7 @@ double f(int id, double x0, double x1) {
 struct Envelope {
     std::string name;
     std::function<double(double)> bound;
-    gLineStyle style; ///< the upper envelope dashed, the lower one dotted
+    LineStyle style; ///< the upper envelope dashed, the lower one dotted
 };
 
 /** A radially symmetric function, drawn as a cut along the first axis through the origin. */
@@ -108,12 +108,6 @@ struct Landscape {
 
 /** Evaluations along a cut: fine enough for the shells of the noisy parabola near the edge. */
 constexpr std::size_t CUT_NODES = 1601;
-/**
- * An envelope is drawn through every 50th node of the cut (33 nodes, the origin among them), which
- * its smooth curve needs. ROOT's PNG output starts a dash pattern anew at every segment of a line,
- * so the line through all nodes, whose segments are a pixel or two long, would look solid.
- */
-constexpr std::size_t ENVELOPE_STRIDE = 50;
 
 /**
  * @brief Draws one cut, its envelopes and its minimum at the origin into a ROOT macro.
@@ -125,22 +119,22 @@ double drawCut(const Cut &c) {
     GDataLog log(title, 1, 1);
     log.setShowCanvasLabel(false); // a figure of one pad has one title, the pad's
 
-    GPlotSpec curve(plotKind::graph_2d);
-    curve.plot_mode = graphPlotMode::CURVE;
+    GPlotSpec curve(PlotKind::GRAPH_2D);
+    curve.plot_mode = GraphPlotMode::CURVE;
     curve.name = "f(x_{1}, 0)";
     curve.pad_title = title;
     curve.x_label = "x_{1}";
     curve.y_label = "f(x_{1}, 0)";
     curve.columns = {"x", "y"};
     curve.line_width = 2;
-    curve.legend = legendPosition::TOP_LEFT;
+    curve.legend = LegendPosition::TOP_LEFT;
     curve.legend_room = true; // the curve leaves no corner free
     const auto curve_id = log.declareSeries(curve);
 
     std::vector<GDataLog::SeriesId> envelope_ids;
     for(auto const &e : c.envelopes) {
-        GPlotSpec spec(plotKind::graph_2d);
-        spec.plot_mode = graphPlotMode::CURVE;
+        GPlotSpec spec(PlotKind::GRAPH_2D);
+        spec.plot_mode = GraphPlotMode::CURVE;
         spec.name = e.name;
         spec.columns = {"x", "y"};
         spec.line_width = 2;
@@ -152,20 +146,20 @@ double drawCut(const Cut &c) {
         const double x = -c.half_width + 2. * c.half_width * static_cast<double>(i) /
                                              static_cast<double>(CUT_NODES - 1);
         log.append(curve_id, x, f(c.id, x, 0.));
-        for(std::size_t e = 0; e < c.envelopes.size() and i % ENVELOPE_STRIDE == 0; ++e) {
+        for(std::size_t e = 0; e < c.envelopes.size() and i % 50 == 0; ++e) {
             log.append(envelope_ids[e], x, c.envelopes[e].bound(x));
         }
     }
 
     const double f_0 = f(c.id, 0., 0.);
-    GPlotSpec minimum(plotKind::graph_2d);
-    minimum.plot_mode = graphPlotMode::SCATTER;
+    GPlotSpec minimum(PlotKind::GRAPH_2D);
+    minimum.plot_mode = GraphPlotMode::SCATTER;
     minimum.drawing_args = "P*,same"; // a star, drawn onto the curve
     minimum.name = "global minimum, f(0, 0) = " + std::to_string(static_cast<int>(f_0));
     minimum.columns = {"x", "y"};
     log.append(log.overlaySeries(curve_id, minimum), 0., f_0);
 
-    log.writeToFile(c.file + ".C", plotBackend::ROOT);
+    log.writeToFile(c.file + ".C", PlotBackend::ROOT);
     return f_0;
 }
 
@@ -181,7 +175,7 @@ double drawLandscape(const Landscape &l) {
 
     const auto declare =
         [&](const std::string &pad_title, const char *how, std::size_t n, bool lg) {
-            GPlotSpec spec(plotKind::graph_3d);
+            GPlotSpec spec(PlotKind::GRAPH_3D);
             spec.name = l.name;
             spec.pad_title = pad_title;
             spec.x_label = "x_{1}";
@@ -216,7 +210,7 @@ double drawLandscape(const Landscape &l) {
     if(l.minimum.has_value()) {
         const auto [m0, m1] = *l.minimum;
         const double v = f(l.id, m0, m1);
-        GPlotSpec mark(plotKind::graph_3d);
+        GPlotSpec mark(PlotKind::GRAPH_3D);
         mark.name = std::format("global minimum, f = {:.2f}", v);
         mark.columns = {"x", "y", "z"};
         // On the surface, not the map: ROOT draws the points of a 3-d graph in a 3-d frame, which
@@ -224,7 +218,7 @@ double drawLandscape(const Landscape &l) {
         log.append(log.overlaySeries(surface_id, mark), m0, m1, v);
     }
 
-    log.writeToFile(l.file + ".C", plotBackend::ROOT);
+    log.writeToFile(l.file + ".C", PlotBackend::ROOT);
     return lowest;
 }
 
@@ -244,17 +238,17 @@ int main() {
          .name = "Parabola",
          .half_width = 8.,
          .envelopes = {}},
-        {.id = FUNC_NOISYPARABOLA,
+        {.id = FUNC_NOISY_PARABOLA,
          .file = "benchmark-noisy-parabola",
          .name = "Berlich noisy parabola",
          .half_width = 8.,
          .envelopes =
              {{.name = "upper envelope 3x_{1}^{2}",
                .bound = [](double x) { return 3. * x * x; },
-               .style = gLineStyle::shortdashed},
+               .style = LineStyle::SHORT_DASHED},
               {.name = "lower envelope x_{1}^{2}",
                .bound = [](double x) { return x * x; },
-               .style = gLineStyle::dotted}}},
+               .style = LineStyle::DOTTED}}},
         {.id = FUNC_SALOMON,
          .file = "benchmark-salomon",
          .name = "Salomon function",
@@ -262,10 +256,10 @@ int main() {
          .envelopes = {
              {.name = "upper envelope 2 + 0.1|x_{1}|",
               .bound = [](double x) { return 2. + 0.1 * std::abs(x); },
-              .style = gLineStyle::shortdashed},
+              .style = LineStyle::SHORT_DASHED},
              {.name = "lower envelope 0.1|x_{1}|",
               .bound = [](double x) { return 0.1 * std::abs(x); },
-              .style = gLineStyle::dotted}
+              .style = LineStyle::DOTTED}
          }},
     };
     // The rectangle drawn: [-h, h] in both parameters, or a box of its own.
@@ -302,7 +296,7 @@ int main() {
          .box = sq(500.),
          .nodes = 161,
          .surface_nodes = 81},
-        {.id = FUNC_NEGPARABOLA,
+        {.id = FUNC_NEG_PARABOLA,
          .file = "benchmark-negative-parabola",
          .name = "Negative parabola",
          .box = sq(10.),

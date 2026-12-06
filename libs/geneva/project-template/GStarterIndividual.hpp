@@ -65,7 +65,7 @@ namespace Gem::Geneva {
  */
 enum class TargetFunction : Gem::Common::ENUMBASETYPE {
     PARABOLA = 0,
-    NOISYPARABOLA = 1
+    NOISY_PARABOLA = 1
 };
 
 /**
@@ -74,7 +74,7 @@ enum class TargetFunction : Gem::Common::ENUMBASETYPE {
  */
 constexpr auto gem_enum_names(TargetFunction) {
     return std::to_array<std::pair<TargetFunction, std::string_view>>(
-        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISYPARABOLA, "NOISYPARABOLA"}}
+        {{TargetFunction::PARABOLA, "PARABOLA"}, {TargetFunction::NOISY_PARABOLA, "NOISY_PARABOLA"}}
     );
 }
 
@@ -84,7 +84,7 @@ constexpr auto gem_enum_names(TargetFunction) {
 
 /******************************************************************************/
 // A default setting for the factory
-const TargetFunction GO_DEF_TARGETFUNCTION = TargetFunction::PARABOLA;
+const TargetFunction GO_DEFAULT_TARGET_FUNCTION = TargetFunction::PARABOLA;
 
 /******************************************************************************/
 /**
@@ -113,7 +113,7 @@ class GStarterIndividual : public Genome::GGenomeT<GStarterIndividual> {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("target_function_", self.target_function_)
+            Gem::Common::makeMember("target_function_", self.target_function_)
         );
     }
     //! [weft-local-members#2]
@@ -135,7 +135,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction getTargetFunction() const;
+    TargetFunction targetFunction() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and the target function.
@@ -161,7 +161,7 @@ public:
         std::vector<double> start_values{1., 1., 1.};
         std::vector<double> lower_boundaries{0., 0., 0.};
         std::vector<double> upper_boundaries{2., 2., 2.};
-        TargetFunction target_function = GO_DEF_TARGETFUNCTION;
+        TargetFunction target_function = GO_DEFAULT_TARGET_FUNCTION;
 
         /**
          * @brief The keys of the configuration file, each bound to its member (common/GSettings.hpp)
@@ -198,7 +198,7 @@ public:
                     &Config::target_function,
                     "Specifies which target function should be used:\n"
                     "PARABOLA: a parabola\n"
-                    "NOISYPARABOLA: a parabola with superimposed noise"
+                    "NOISY_PARABOLA: a parabola with superimposed noise"
                 )
             );
         }
@@ -206,7 +206,7 @@ public:
         /**
          * @brief Refuses boundaries that do not fit the start values: one lower and one upper
          * boundary per start value, and lower <= start <= upper for each
-         * @throws gem_exception naming what is wrong
+         * @throws GException naming what is wrong
          */
         void check() const {
             Gem::Common::checkThat(
@@ -260,7 +260,7 @@ private:
     /***************************************************************************/
 
     TargetFunction target_function_ =
-        GO_DEF_TARGETFUNCTION; ///< Specifies which demo function should be used
+        GO_DEFAULT_TARGET_FUNCTION; ///< Specifies which demo function should be used
 
     /***************************************************************************/
     /** @brief A simple n-dimensional parabola */

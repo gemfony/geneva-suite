@@ -55,7 +55,7 @@ namespace Gem::Courtier {
  * launcher's default (GLauncherT: the configuration file's key "consumer", and so --consumer) and
  * the consumer ensureProcessConsumer() builds for a standalone submitter that was never given one.
  */
-inline constexpr std::string_view GDEFAULTCONSUMERMNEMONIC = "stc";
+inline constexpr std::string_view DEFAULT_CONSUMER_MNEMONIC = "stc";
 
 /******************************************************************************/
 /**
@@ -91,7 +91,7 @@ concept ConsumerConfig = std::copy_constructible<T> && requires {
  * @tparam config_type The configuration struct the caller's family reads
  * @param spec The consumer specification
  * @return A copy of @c spec.config, or a default-constructed @p config_type if the spec carries none
- * @throws gem_exception if @c spec.config holds another type; the message names the mnemonic,
+ * @throws GException if @c spec.config holds another type; the message names the mnemonic,
  *         the expected and the found type
  */
 template <typename config_type>
@@ -102,8 +102,8 @@ template <typename config_type>
     if(const auto *config = std::any_cast<config_type>(&spec.config)) {
         return *config;
     }
-    throw Gem::Common::gem_exception(
-        Gem::Common::g_error_streamer()
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
         << "The consumer \"" << spec.mnemonic << "\" is configured with a "
         << Gem::Common::typeName<config_type>() << "," << '\n'
         << "but its specification carries a " << Gem::Common::typeName(spec.config.type()) << "."

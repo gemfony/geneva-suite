@@ -67,11 +67,11 @@ int main(int argc, char **argv) {
             GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
 
             // Loop over all dimensions and the number of tests in each dimension
-            std::size_t const n_tests = gbc.getNTests();
+            std::size_t const n_tests = gbc.nTests();
             std::vector<xyWE> result_vec; // Will hold the results for each dimension
             std::vector<xyWE> timing_vec; // Will hold the results for each dimension
             std::vector<std::uint32_t> dim_vec =
-                gbc.getParDim(); // Will hold the dimensions for each test row
+                gbc.parDim(); // Will hold the dimensions for each test row
             std::vector<std::uint32_t>::iterator it;
             std::string function_name;
             std::string function_code;
@@ -148,11 +148,10 @@ int main(int argc, char **argv) {
                     // Extract the function name in the first test row
                     if(it == dim_vec.begin() && test == 0) {
                         function_name = Individuals::GFunctionIndividual::getStringRepresentation(
-                            p->getDemoFunction()
+                            p->demoFunction()
                         );
-                        function_code = Individuals::GFunctionIndividual::get2DROOTFunction(
-                            p->getDemoFunction()
-                        );
+                        function_code =
+                            Individuals::GFunctionIndividual::get2DROOTFunction(p->demoFunction());
                         var_boundaries =
                             std::tuple<double, double>{gfi_cfg.min_var, gfi_cfg.max_var};
                     }
@@ -167,8 +166,8 @@ int main(int argc, char **argv) {
                 }
 
                 // Post process the vector, extracting mean and sigma
-                std::tuple<double, double> result_y = GStandardDeviation<double>(best_result);
-                std::tuple<double, double> timing2 = GStandardDeviation<double>(time_consumed);
+                std::tuple<double, double> result_y = standardDeviation<double>(best_result);
+                std::tuple<double, double> timing2 = standardDeviation<double>(time_consumed);
 
                 std::cout << '\n'
                           << "best result = " << std::get<0>(result_y) << " +/- "
@@ -198,13 +197,13 @@ int main(int argc, char **argv) {
             // Create plots from the result vector
 
             auto const timing_ptr = std::make_shared<GGraph2ED>();
-            timing_ptr->setPlotMode(graphPlotMode::CURVE);
+            timing_ptr->setPlotMode(GraphPlotMode::CURVE);
             timing_ptr->setPlotLabel("Timings of optimization runs [s]");
             timing_ptr->setXAxisLabel("Function Dimension");
             timing_ptr->setYAxisLabel("Seconds consumed");
 
             auto const gopt_ptr = std::make_shared<GGraph2ED>();
-            gopt_ptr->setPlotMode(graphPlotMode::CURVE);
+            gopt_ptr->setPlotMode(GraphPlotMode::CURVE);
             gopt_ptr->setPlotLabel("Best measurements and errors");
             gopt_ptr->setXAxisLabel("Function Dimension");
             gopt_ptr->setYAxisLabel("Best Result");
@@ -224,7 +223,7 @@ int main(int argc, char **argv) {
             gpd.registerPlotter(gopt_ptr);
 
             // Emit the result file
-            gpd.writeToFile(gbc.getResultFileName());
+            gpd.writeToFile(gbc.resultFileName());
             return 0;
         }}
     );

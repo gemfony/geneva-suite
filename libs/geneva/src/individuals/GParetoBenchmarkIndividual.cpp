@@ -48,7 +48,7 @@ namespace Gem::Geneva::Individuals {
  * @param n_parameters The number of parameters, at least minNumberOfParameters()
  */
 GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
-    const paretoBenchmark problem,
+    const ParetoBenchmark problem,
     const std::size_t n_parameters
 )
   : GParetoBenchmarkIndividual(problem, n_parameters, numberOfCriteria(problem)) { /* nothing */
@@ -64,13 +64,13 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
  * @param n_criteria The number of criteria: 2 for ZDT1 and ZDT2, at least 2 for DTLZ2
  */
 GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
-    const paretoBenchmark problem,
+    const ParetoBenchmark problem,
     const std::size_t n_parameters,
     const std::size_t n_criteria
 )
   : problem_(problem) {
     Gem::Common::checkThat(
-        paretoBenchmark::DTLZ2 == problem ? n_criteria >= 2 : n_criteria == 2,
+        ParetoBenchmark::DTLZ2 == problem ? n_criteria >= 2 : n_criteria == 2,
         "the problem ",
         problem,
         " does not take ",
@@ -98,7 +98,7 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
  *
  * @return The problem
  */
-paretoBenchmark GParetoBenchmarkIndividual::getProblem() const noexcept {
+ParetoBenchmark GParetoBenchmarkIndividual::problem() const noexcept {
     return problem_;
 }
 
@@ -109,8 +109,8 @@ paretoBenchmark GParetoBenchmarkIndividual::getProblem() const noexcept {
  * @param problem The problem
  * @return 2 for ZDT1 and ZDT2, 3 for DTLZ2
  */
-std::size_t GParetoBenchmarkIndividual::numberOfCriteria(const paretoBenchmark problem) {
-    return paretoBenchmark::DTLZ2 == problem ? 3 : 2;
+std::size_t GParetoBenchmarkIndividual::numberOfCriteria(const ParetoBenchmark problem) {
+    return ParetoBenchmark::DTLZ2 == problem ? 3 : 2;
 }
 
 /******************************************************************************/
@@ -123,7 +123,7 @@ std::size_t GParetoBenchmarkIndividual::numberOfCriteria(const paretoBenchmark p
  * @return The number of criteria, for each of the problems
  */
 std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(
-    [[maybe_unused]] const paretoBenchmark problem,
+    [[maybe_unused]] const ParetoBenchmark problem,
     const std::size_t n_criteria
 ) {
     return n_criteria;
@@ -132,7 +132,7 @@ std::size_t GParetoBenchmarkIndividual::minNumberOfParameters(
 /******************************************************************************/
 /**
  * @brief The criteria of the problem at the current parameters, as the documentation of
- * paretoBenchmark states them.
+ * ParetoBenchmark states them.
  *
  * @return As many values as the individual has criteria, all to be minimized
  */
@@ -141,8 +141,8 @@ std::vector<double> GParetoBenchmarkIndividual::evaluate() {
     auto const n = static_cast<double>(x.size());
 
     switch(problem_) {
-    case paretoBenchmark::ZDT1:
-    case paretoBenchmark::ZDT2: {
+    case ParetoBenchmark::ZDT1:
+    case ParetoBenchmark::ZDT2: {
         double tail = 0.;
         for(std::size_t i = 1; i < x.size(); ++i) {
             tail += x[i];
@@ -150,11 +150,11 @@ std::vector<double> GParetoBenchmarkIndividual::evaluate() {
         double const f1 = x[0];
         double const g = 1. + (9. * tail / (n - 1.));
         double const h =
-            paretoBenchmark::ZDT1 == problem_ ? 1. - std::sqrt(f1 / g) : 1. - ((f1 / g) * (f1 / g));
+            ParetoBenchmark::ZDT1 == problem_ ? 1. - std::sqrt(f1 / g) : 1. - ((f1 / g) * (f1 / g));
         return {f1, g * h};
     }
 
-    case paretoBenchmark::DTLZ2: {
+    case ParetoBenchmark::DTLZ2: {
         std::size_t const m = this->numberOfResults();
         double g = 0.;
         for(std::size_t i = m - 1; i < x.size(); ++i) {

@@ -47,13 +47,13 @@
 
 // ── Function id constants (must match GBenchmarkFunctions.hpp) ──────────────────────────────────
 #define FUNC_PARABOLA         0
-#define FUNC_NOISYPARABOLA    1
+#define FUNC_NOISY_PARABOLA   1
 #define FUNC_ROSENBROCK       2
 #define FUNC_ACKLEY           3
 #define FUNC_RASTRIGIN        4
 #define FUNC_SCHWEFEL         5
 #define FUNC_SALOMON          6
-#define FUNC_NEGPARABOLA      7
+#define FUNC_NEG_PARABOLA     7
 #define FUNC_ACKLEY_CANONICAL 8
 #define FUNC_GRIEWANK         9
 #define FUNC_LEVY             10
@@ -199,7 +199,7 @@ __device__ inline double bm_eval(int fid, const double *x, int n) {
     switch(fid) {
     case FUNC_PARABOLA:
         return bm_parabola(x, n);
-    case FUNC_NOISYPARABOLA:
+    case FUNC_NOISY_PARABOLA:
         return bm_noisyParabola(x, n);
     case FUNC_ROSENBROCK:
         return bm_rosenbrock(x, n);
@@ -211,7 +211,7 @@ __device__ inline double bm_eval(int fid, const double *x, int n) {
         return bm_schwefel(x, n);
     case FUNC_SALOMON:
         return bm_salomon(x, n);
-    case FUNC_NEGPARABOLA:
+    case FUNC_NEG_PARABOLA:
         return -bm_parabola(x, n);
     case FUNC_ACKLEY_CANONICAL:
         return bm_ackleyCanonical(x, n);

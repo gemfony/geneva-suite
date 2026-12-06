@@ -63,10 +63,10 @@ using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
-using Gem::Courtier::processingStatus;
+using Gem::Courtier::ProcessingStatus;
 using Gem::Courtier::GPU::GGPUConsumerT;
-using Gem::Courtier::GPU::GGPUDeviceBackendI;
-using Gem::Courtier::GPU::GGPUEvaluableI;
+using Gem::Courtier::GPU::GGPUDeviceBackendIT;
+using Gem::Courtier::GPU::GGPUEvaluableIT;
 using Gem::Courtier::GPU::KernelSpec;
 using namespace std::chrono_literals;
 
@@ -89,9 +89,9 @@ struct Observations {
  * @brief A backend that "evaluates" on the host: the fitness of an item is its first parameter. It
  * stays inside evaluate() for a while, so two unserialized callers are certain to overlap.
  */
-class StandInBackend final : public GGPUDeviceBackendI<double> {
+class GStandInBackend final : public GGPUDeviceBackendIT<double> {
 public:
-    explicit StandInBackend(std::shared_ptr<Observations> seen)
+    explicit GStandInBackend(std::shared_ptr<Observations> seen)
       : seen_(std::move(seen)) { /* nothing */
     }
 
@@ -137,9 +137,9 @@ private:
  * @brief Marshals a GFaultyContainer as one parameter, its stored number, and checks on the way
  * back that each result is the one computed for its own item.
  */
-class StandInMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class GStandInMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
-    explicit StandInMarshaller(std::shared_ptr<Observations> seen)
+    explicit GStandInMarshaller(std::shared_ptr<Observations> seen)
       : seen_(std::move(seen)) { /* nothing */
     }
 
@@ -175,9 +175,9 @@ private:
  * @brief A backend that "evaluates" on the host (the fitness of an item is its first parameter)
  * and counts the items it was asked for.
  */
-class CountingBackend final : public GGPUDeviceBackendI<double> {
+class GCountingBackend final : public GGPUDeviceBackendIT<double> {
 public:
-    explicit CountingBackend(std::shared_ptr<std::size_t> n_evaluated)
+    explicit GCountingBackend(std::shared_ptr<std::size_t> n_evaluated)
       : n_evaluated_(std::move(n_evaluated)) { /* nothing */
     }
 
@@ -215,9 +215,9 @@ private:
  * result tells whether it was the first result given to that item. Null items are counted, not
  * touched.
  */
-class SelectiveMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class GSelectiveMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
-    explicit SelectiveMarshaller(std::size_t missing)
+    explicit GSelectiveMarshaller(std::size_t missing)
       : missing_(missing) { /* nothing */
     }
 
@@ -274,10 +274,10 @@ std::vector<std::string> &lifecycleLog() {
 }
 
 /** @brief A pre-processor of a GFaultyContainer that only logs "pre". */
-class LoggingPreProcessor final
+class GLoggingPreProcessor final
   : public Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> {
 public:
-    LoggingPreProcessor() = default;
+    GLoggingPreProcessor() = default;
 
 protected:
     bool process_(GFaultyContainer & /*p*/) override {
@@ -289,7 +289,7 @@ private:
     [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> *
     clone_() const override {
         // The raw return is the clone_() contract.
-        return new LoggingPreProcessor(*this);
+        return new GLoggingPreProcessor(*this);
     }
 };
 
@@ -297,7 +297,7 @@ private:
  * @brief A backend that logs "device", stays inside evaluate() for 20 ms and returns the first
  * parameter of each item.
  */
-class LoggingBackend final : public GGPUDeviceBackendI<double> {
+class GLoggingBackend final : public GGPUDeviceBackendIT<double> {
 public:
     void initialize(const KernelSpec & /*spec*/) override { /* nothing to compile */
     }
@@ -325,10 +325,10 @@ public:
 };
 
 /**
- * @brief A marshaller that keeps the processing rule of GGPUEvaluableI for a
+ * @brief A marshaller that keeps the processing rule of GGPUEvaluableIT for a
  * GProcessingContainerT item: flatten() begins each item, scatter() completes it.
  */
-class LifecycleMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class GLifecycleMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
         return 1;
@@ -341,7 +341,7 @@ public:
                 items[i]->beginProcessing();
             }
             // NOLINTNEXTLINE(bugprone-empty-catch): recorded on the item; it fails alone
-            catch(const Gem::Courtier::g_processing_exception &) {
+            catch(const Gem::Courtier::GProcessingException &) {
             }
             params_out[i] = static_cast<double>(items[i]->get_stored_number());
         }
@@ -360,7 +360,7 @@ public:
                 item->completeProcessing({true}, evaluation_time);
             }
             // NOLINTNEXTLINE(bugprone-empty-catch): recorded on the item; it fails alone
-            catch(const Gem::Courtier::g_processing_exception &) {
+            catch(const Gem::Courtier::GProcessingException &) {
             }
         }
     }
@@ -377,9 +377,9 @@ using scratch_log = std::vector<std::size_t>;
  * device memory per item); the fitness of an item is its first parameter. A block of its device
  * holds @p max_threads threads (0: it cannot tell).
  */
-class LaunchLoggingBackend final : public GGPUDeviceBackendI<double> {
+class GLaunchLoggingBackend final : public GGPUDeviceBackendIT<double> {
 public:
-    explicit LaunchLoggingBackend(
+    explicit GLaunchLoggingBackend(
         std::shared_ptr<launch_log> launches,
         int max_threads = 0,
         std::shared_ptr<scratch_log> scratch = nullptr
@@ -430,9 +430,9 @@ private:
  * (32 by default), @p bytes_per_parameter bytes of shared memory per parameter (100) and 1000 bytes
  * of device memory per item and parameter.
  */
-class SharedMemoryMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class GSharedMemoryMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
-    explicit SharedMemoryMarshaller(int threads = 32, std::size_t bytes_per_parameter = 100)
+    explicit GSharedMemoryMarshaller(int threads = 32, std::size_t bytes_per_parameter = 100)
       : threads_(threads)
       , bytes_per_parameter_(bytes_per_parameter) { /* nothing */
     }
@@ -476,9 +476,9 @@ private:
  * @brief A backend whose device evaluates four items at once; it logs the launch geometry it was
  * asked about and returns the first parameter of each item.
  */
-class FourPerWaveBackend final : public GGPUDeviceBackendI<double> {
+class GFourPerWaveBackend final : public GGPUDeviceBackendIT<double> {
 public:
-    explicit FourPerWaveBackend(std::shared_ptr<launch_log> asked)
+    explicit GFourPerWaveBackend(std::shared_ptr<launch_log> asked)
       : asked_(std::move(asked)) { /* nothing */
     }
 
@@ -541,8 +541,8 @@ TEST_CASE(
 
     const auto seen = std::make_shared<Observations>();
     GGPUConsumerT<GFaultyContainer, double> consumer(
-        std::make_unique<StandInBackend>(seen),
-        std::make_shared<StandInMarshaller>(seen)
+        std::make_unique<GStandInBackend>(seen),
+        std::make_shared<GStandInMarshaller>(seen)
     );
     CHECK(consumer.activeBackendName() == "stand-in");
 
@@ -588,9 +588,9 @@ TEST_CASE(
     constexpr std::size_t MISSING = 2;
 
     const auto n_evaluated = std::make_shared<std::size_t>(0);
-    const auto marshaller = std::make_shared<SelectiveMarshaller>(MISSING);
+    const auto marshaller = std::make_shared<GSelectiveMarshaller>(MISSING);
     GGPUConsumerT<GFaultyContainer, double> consumer(
-        std::make_unique<CountingBackend>(n_evaluated),
+        std::make_unique<GCountingBackend>(n_evaluated),
         marshaller
     );
 
@@ -614,9 +614,9 @@ TEST_CASE(
     CHECK(batch[1].get() == first_address); // the items stay in their slots
     for(std::size_t slot = 1; slot < batch.size(); ++slot) {
         REQUIRE(batch[slot]);
-        CHECK(batch[slot]->getProcessingStatus() == processingStatus::PROCESSED);
+        CHECK(batch[slot]->processingStatus() == ProcessingStatus::PROCESSED);
         // Evaluated once only: a processed slot was not evaluated again in the second round.
-        CHECK(batch[slot]->getStoredResult() == true);
+        CHECK(batch[slot]->storedResult() == true);
         CHECK(
             marshaller->scatter_visits[batch[slot]->get_stored_number()] ==
             (slot == MISSING ? 2U : 1U)
@@ -633,12 +633,12 @@ TEST_CASE(
     // GProcessingContainerT::completeProcessing().
     lifecycleLog().clear();
     GGPUConsumerT<GFaultyContainer, double> consumer(
-        std::make_unique<LoggingBackend>(),
-        std::make_shared<LifecycleMarshaller>()
+        std::make_unique<GLoggingBackend>(),
+        std::make_shared<GLifecycleMarshaller>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1);
     for(auto &item : batch) {
-        item->registerPreProcessor(std::make_shared<LoggingPreProcessor>());
+        item->registerPreProcessor(std::make_shared<GLoggingPreProcessor>());
     }
 
     consumer.processBatch(
@@ -648,31 +648,31 @@ TEST_CASE(
 
     CHECK(lifecycleLog() == std::vector<std::string>{"pre", "pre", "device"});
     for(const auto &item : batch) {
-        CHECK(item->getProcessingStatus() == processingStatus::PROCESSED);
-        CHECK(item->getStoredResult() == true);
-        CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // the device evaluation
+        CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
+        CHECK(item->storedResult() == true);
+        CHECK(std::get<1>(item->processingTimes()) >= 0.02); // the device evaluation
     }
 
     GFaultyContainer &item = *batch[0];
-    item.set_processing_status(processingStatus::DO_PROCESS);
+    item.set_processing_status(ProcessingStatus::DO_PROCESS);
     item.beginProcessing();
 
     // A copy of a begun item is not begun
     GFaultyContainer copy(item);
-    CHECK_THROWS_AS(copy.completeProcessing({true}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(copy.completeProcessing({true}), Gem::Common::GException);
 
     // Results given to a begun item belong to completeProcessing(): process() would run the
     // pre-processor a second time.
-    CHECK_THROWS_AS(item.process({true}), Gem::Common::gem_exception);
-    CHECK(item.getProcessingStatus() == processingStatus::DO_PROCESS);
+    CHECK_THROWS_AS(item.process({true}), Gem::Common::GException);
+    CHECK(item.processingStatus() == ProcessingStatus::DO_PROCESS);
     CHECK_NOTHROW(item.completeProcessing({true}));
-    CHECK(item.getProcessingStatus() == processingStatus::PROCESSED);
+    CHECK(item.processingStatus() == ProcessingStatus::PROCESSED);
 
     // A new submission of a begun item must be begun again
-    item.set_processing_status(processingStatus::DO_PROCESS);
+    item.set_processing_status(ProcessingStatus::DO_PROCESS);
     item.beginProcessing();
     item.mark_as_due_for_processing();
-    CHECK_THROWS_AS(item.completeProcessing({true}), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(item.completeProcessing({true}), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -680,14 +680,14 @@ TEST_CASE(
     "[courtier][gpu]"
 ) {
     // A marshaller that does not ask for shared memory or device memory per item gets none
-    CHECK(StandInMarshaller(std::make_shared<Observations>()).sharedMemoryPerBlock(7) == 0);
-    CHECK(StandInMarshaller(std::make_shared<Observations>()).scratchBytesPerItem(7) == 0);
+    CHECK(GStandInMarshaller(std::make_shared<Observations>()).sharedMemoryPerBlock(7) == 0);
+    CHECK(GStandInMarshaller(std::make_shared<Observations>()).scratchBytesPerItem(7) == 0);
 
     const auto launches = std::make_shared<launch_log>();
     const auto scratch = std::make_shared<scratch_log>();
     GGPUConsumerT<GFaultyContainer, double> consumer(
-        std::make_unique<LaunchLoggingBackend>(launches, 0, scratch),
-        std::make_shared<SharedMemoryMarshaller>()
+        std::make_unique<GLaunchLoggingBackend>(launches, 0, scratch),
+        std::make_shared<GSharedMemoryMarshaller>()
     );
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(
@@ -713,9 +713,9 @@ TEST_CASE(
     using Catch::Matchers::ContainsSubstring;
     const auto run = [](std::shared_ptr<launch_log> const &launches,
                         int max_threads,
-                        std::shared_ptr<SharedMemoryMarshaller> marshaller) {
+                        std::shared_ptr<GSharedMemoryMarshaller> marshaller) {
         GGPUConsumerT<GFaultyContainer, double> consumer(
-            std::make_unique<LaunchLoggingBackend>(launches, max_threads),
+            std::make_unique<GLaunchLoggingBackend>(launches, max_threads),
             std::move(marshaller)
         );
         std::vector<item_ptr> batch = makeBatch(2, 1);
@@ -728,19 +728,19 @@ TEST_CASE(
     const auto launches = std::make_shared<launch_log>();
 
     CHECK_THROWS_WITH(
-        run(launches, 16, std::make_shared<SharedMemoryMarshaller>(32)),
+        run(launches, 16, std::make_shared<GSharedMemoryMarshaller>(32)),
         ContainsSubstring("asks for 32 threads per item") &&
             ContainsSubstring("a block of this kernel holds at most 16")
     );
     CHECK_THROWS_WITH(
-        run(launches, 0, std::make_shared<SharedMemoryMarshaller>(32, MAX_SHARED / 3 + 1)),
+        run(launches, 0, std::make_shared<GSharedMemoryMarshaller>(32, MAX_SHARED / 3 + 1)),
         ContainsSubstring("asks for " + std::to_string(3 * (MAX_SHARED / 3 + 1)) + " bytes") &&
             ContainsSubstring("more than the 49152 bytes a launch gets")
     );
     CHECK(launches->empty()); // nothing reached the device
 
-    CHECK_NOTHROW(run(launches, 32, std::make_shared<SharedMemoryMarshaller>(32, MAX_SHARED / 3)));
-    CHECK_NOTHROW(run(launches, 0, std::make_shared<SharedMemoryMarshaller>(1024)));
+    CHECK_NOTHROW(run(launches, 32, std::make_shared<GSharedMemoryMarshaller>(32, MAX_SHARED / 3)));
+    CHECK_NOTHROW(run(launches, 0, std::make_shared<GSharedMemoryMarshaller>(1024)));
     CHECK(*launches == launch_log{{32, MAX_SHARED}, {1024, 300}});
 }
 
@@ -763,8 +763,8 @@ TEST_CASE(
     {
         const auto asked = std::make_shared<launch_log>();
         GGPUConsumerT<GFaultyContainer, double> fits(
-            std::make_unique<FourPerWaveBackend>(asked),
-            std::make_shared<SharedMemoryMarshaller>()
+            std::make_unique<GFourPerWaveBackend>(asked),
+            std::make_shared<GSharedMemoryMarshaller>()
         );
         run(fits, 4);
         run(fits, 1);
@@ -774,8 +774,8 @@ TEST_CASE(
     }
 
     GGPUConsumerT<GFaultyContainer, double> above(
-        std::make_unique<FourPerWaveBackend>(std::make_shared<launch_log>()),
-        std::make_shared<SharedMemoryMarshaller>()
+        std::make_unique<GFourPerWaveBackend>(std::make_shared<launch_log>()),
+        std::make_shared<GSharedMemoryMarshaller>()
     );
     run(above, 9);
     run(above, 13); // reported once
@@ -1022,7 +1022,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
  * @brief Marshals a GFaultyContainer as its stored number, asks for two preprocessor definitions
  * of the kernel and records the results it is given, in batch order.
  */
-class DefinitionsMarshaller final : public GGPUEvaluableI<GFaultyContainer, double> {
+class GDefinitionsMarshaller final : public GGPUEvaluableIT<GFaultyContainer, double> {
 public:
     [[nodiscard]] std::size_t itemDimension(const item_ptr & /*item*/) const override {
         return 1;
@@ -1085,7 +1085,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
                           << R"(" }, "block_x": { "value": 32 } })";
 
-    const auto marshaller = std::make_shared<DefinitionsMarshaller>();
+    const auto marshaller = std::make_shared<GDefinitionsMarshaller>();
     GGPUConsumerT<GFaultyContainer, double> consumer(config.string(), marshaller);
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(

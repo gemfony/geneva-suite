@@ -80,25 +80,23 @@ struct TunableParam {
  * always carries valid values, and derives the actual adaption settings from them (e.g.
  * max_sigma = min_sigma + sigma_range; start_sigma = min_sigma + sigma_range_pct * sigma_range).
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4), the knob names
-// are the configuration keys they spell
-namespace ea_tunable {
-inline constexpr const char *n_parents = "n_parents";       ///< Number of parents (int)
-inline constexpr const char *n_children = "n_children";     ///< Number of children (int)
-inline constexpr const char *amalgamation = "amalgamation"; ///< Cross-over likelihood
-inline constexpr const char *min_ad_prob = "min_ad_prob";   ///< Lower bound of ad_prob
-inline constexpr const char *ad_prob_range =
+// The knob names are the configuration keys they spell
+namespace EaTunable {
+inline constexpr const char *N_PARENTS = "n_parents";       ///< Number of parents (int)
+inline constexpr const char *N_CHILDREN = "n_children";     ///< Number of children (int)
+inline constexpr const char *AMALGAMATION = "amalgamation"; ///< Cross-over likelihood
+inline constexpr const char *MIN_AD_PROB = "min_ad_prob";   ///< Lower bound of ad_prob
+inline constexpr const char *AD_PROB_RANGE =
     "ad_prob_range"; ///< Range of ad_prob above its lower bound
-inline constexpr const char *ad_prob_start_pct =
+inline constexpr const char *AD_PROB_START_PCT =
     "ad_prob_start_pct"; ///< Start of ad_prob within its range [0,1]
-inline constexpr const char *adapt_ad_prob = "adapt_ad_prob"; ///< Strength of ad_prob self-adaption
-inline constexpr const char *min_sigma = "min_sigma";         ///< Lower bound of sigma
-inline constexpr const char *sigma_range = "sigma_range"; ///< Range of sigma above its lower bound
-inline constexpr const char *sigma_range_pct =
+inline constexpr const char *ADAPT_AD_PROB = "adapt_ad_prob"; ///< Strength of ad_prob self-adaption
+inline constexpr const char *MIN_SIGMA = "min_sigma";         ///< Lower bound of sigma
+inline constexpr const char *SIGMA_RANGE = "sigma_range"; ///< Range of sigma above its lower bound
+inline constexpr const char *SIGMA_RANGE_PCT =
     "sigma_range_pct";                                    ///< Start of sigma within its range [0,1]
-inline constexpr const char *sigma_sigma = "sigma_sigma"; ///< Strength of sigma self-adaption
-} /* namespace ea_tunable */
-// NOLINTEND(readability-identifier-naming)
+inline constexpr const char *SIGMA_SIGMA = "sigma_sigma"; ///< Strength of sigma self-adaption
+} /* namespace EaTunable */
 
 /******************************************************************************/
 

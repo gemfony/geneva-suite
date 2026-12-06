@@ -48,9 +48,6 @@ namespace Gem::Common {
 
 namespace Detail {
 
-/** @brief Room for the digits and the sign of any integer argument */
-inline constexpr std::size_t MAX_INTEGER_CHARS = 48;
-
 /**
  * @brief The number of characters of one template argument in a class name.
  * @param arg An integer, an enumerator (written as its number), or a pointer to a std::string_view
@@ -66,7 +63,7 @@ consteval std::size_t templateArgumentLength(T arg) {
         return templateArgumentLength(static_cast<int>(arg));
     }
     else if constexpr(std::integral<T>) {
-        std::array<char, MAX_INTEGER_CHARS> chars{};
+        std::array<char, 48> chars{};
         return static_cast<std::size_t>(
             std::to_chars(chars.data(), chars.data() + chars.size(), arg).ptr - chars.data()
         );
@@ -147,7 +144,7 @@ struct GTemplateClassNameStore {
 /**
  * @brief The class_name of an instantiation of a class template, built from its arguments at
  * compile time, so that every instantiation has a name of its own:
- * templateClassName<"HighDimSphere", N>() is "HighDimSphere<10>" for N = 10, and
+ * templateClassName<"GHighDimSphereT", N>() is "GHighDimSphereT<10>" for N = 10, and
  * templateClassName<"GWrapperT", &ind_type::class_name>() names the class_name of ind_type.
  *
  * @tparam NAME The name of the template

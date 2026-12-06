@@ -485,8 +485,8 @@ public:
 	  */
     [[nodiscard]] auto getMinMaxElements() const {
         if(this->currentSize() == 0) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Cannot determine the data range of an empty collector." << '\n'
             );
         }
@@ -536,7 +536,7 @@ public:
 	  * GPlotSpec without knowing its concrete type. Any collector whose axes are double
 	  * or int32 accepts rows this way (the same set dataColumns() exposes); an int32 axis
 	  * checked-narrows its value (range-checked, fraction truncated -- the same semantics
-	  * as the tuple insertion operators), so e.g. the integer histogram (hist_1i) is
+	  * as the tuple insertion operators), so e.g. the integer histogram (HIST_1I) is
 	  * fillable through GDataLog rather than throwing at realize time. A row of the wrong
 	  * width, an out-of-range value for an int32 axis, and any other axis type are rejected.
 	  *
@@ -545,8 +545,8 @@ public:
     void appendRow(std::span<const double> row) override {
         if constexpr(((std::is_same_v<Ts, double> || std::is_same_v<Ts, std::int32_t>) && ...)) {
             if(row.size() != N_AXES) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "row size " << row.size() << " != axis count " << N_AXES << '\n'
                 );
             }
@@ -604,7 +604,7 @@ protected:
     template <typename self_type, std::size_t... INDICES>
     static auto localMembersImpl_(self_type &self, std::index_sequence<INDICES...>) {
         return std::make_tuple(
-            make_member(columnName_<INDICES>(), std::get<INDICES>(self.columns_))...
+            makeMember(columnName_<INDICES>(), std::get<INDICES>(self.columns_))...
         );
     }
 

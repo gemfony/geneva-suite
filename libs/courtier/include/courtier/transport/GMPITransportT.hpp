@@ -88,7 +88,7 @@ public:
      * @param config Reads serializationMode, clientPrefetchDepth (n), clientParallelEvaluations
      *        (m; between 1 and n, else the client is refused) and clientFirstContactLimit.
      *        nHandlerThreads is the server's.
-     * @throws gem_exception if @p environment is null or the role of this process is not
+     * @throws GException if @p environment is null or the role of this process is not
      *         CLIENT
      */
     GMPIConsumerWorkerNodeT(std::shared_ptr<GMPIEnvironment> environment, const config_type &config)
@@ -99,10 +99,10 @@ public:
             ),
             GPeerClientOptions{
                 .name = "GMPIConsumerWorkerNodeT<processable_type>",
-                .mode = config.serializationMode,
-                .prefetchDepth = config.clientPrefetchDepth,
-                .parallelEvaluations = config.clientParallelEvaluations,
-                .firstContactLimit = config.clientFirstContactLimit.value
+                .mode = config.serialization_mode,
+                .prefetch_depth = config.client_prefetch_depth,
+                .parallel_evaluations = config.client_parallel_evaluations,
+                .first_contact_limit = config.client_first_contact_limit.value
             }
         ) { /* nothing */
     }
@@ -131,13 +131,13 @@ private:
     static std::shared_ptr<GMPIEnvironment>
     requireClient_(std::shared_ptr<GMPIEnvironment> environment) {
         if(not environment) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "The MPI environment must not be empty" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "The MPI environment must not be empty" << '\n'
             );
         }
-        if(environment->role() != Gem::Courtier::processRole::CLIENT) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+        if(environment->role() != Gem::Courtier::ProcessRole::CLIENT) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The MPI client is built on a process whose role is CLIENT only; this process "
                 << "has the role " << Gem::Common::enumName(environment->role()) << '\n'
             );

@@ -64,18 +64,17 @@ namespace Gem::Common::Record {
  * wall clock (a time stamp, std::chrono::system_clock); or the steady clock (the seconds since
  * the stream was declared, as a floating-point value).
  */
-enum class withTime { // NOLINT(readability-identifier-naming) -- names of the public record API
-    none,             // NOLINT(readability-identifier-naming)
-    wall,             // NOLINT(readability-identifier-naming)
-    steady            // NOLINT(readability-identifier-naming)
+enum class WithTime { // NOLINT(readability-identifier-naming) -- names of the public record API
+    NONE,             // NOLINT(readability-identifier-naming)
+    WALL,             // NOLINT(readability-identifier-naming)
+    STEADY            // NOLINT(readability-identifier-naming)
 };
 
 /******************************************************************************/
 /**
  * The type of a column. The order is that of the alternatives of GValue.
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class columnType {
+enum class ColumnType {
     INTEGER,  ///< A signed integer (std::int64_t)
     UNSIGNED, ///< An unsigned integer (std::uint64_t)
     FLOATING, ///< A floating-point value (double)
@@ -85,21 +84,21 @@ enum class columnType {
 };
 
 /** @brief The names of the column types, for messages */
-constexpr auto gem_enum_names(columnType) {
-    return std::to_array<std::pair<columnType, std::string_view>>(
-        {{columnType::INTEGER, "integer"},
-         {columnType::UNSIGNED, "unsigned"},
-         {columnType::FLOATING, "floating"},
-         {columnType::BOOLEAN, "boolean"},
-         {columnType::TEXT, "text"},
-         {columnType::TIMESTAMP, "timestamp"}}
+constexpr auto gem_enum_names(ColumnType) {
+    return std::to_array<std::pair<ColumnType, std::string_view>>(
+        {{ColumnType::INTEGER, "INTEGER"},
+         {ColumnType::UNSIGNED, "UNSIGNED"},
+         {ColumnType::FLOATING, "FLOATING"},
+         {ColumnType::BOOLEAN, "BOOLEAN"},
+         {ColumnType::TEXT, "TEXT"},
+         {ColumnType::TIMESTAMP, "TIMESTAMP"}}
     );
 }
 
 /** @brief A time stamp: a point in time of the wall clock */
 using GTimeStamp = std::chrono::system_clock::time_point;
 
-/** @brief One value of a row; the index of the alternative is its columnType */
+/** @brief One value of a row; the index of the alternative is its ColumnType */
 using GValue = std::variant<std::int64_t, std::uint64_t, double, bool, std::string, GTimeStamp>;
 
 /** @brief One row: one value per column, in column order */
@@ -111,7 +110,7 @@ using GRow = std::vector<GValue>;
  */
 struct GColumn {
     std::string name; ///< The name, e.g. the header of a CSV column
-    columnType type;  ///< The type of its values
+    ColumnType type;  ///< The type of its values
 
     /** @brief Two columns are equal if name and type are @return Whether they are */
     bool operator==(GColumn const &) const = default;
@@ -123,8 +122,8 @@ struct GColumn {
  * @param value The value
  * @return Its column type
  */
-[[nodiscard]] inline columnType typeOf(GValue const &value) {
-    return static_cast<columnType>(value.index());
+[[nodiscard]] inline ColumnType typeOf(GValue const &value) {
+    return static_cast<ColumnType>(value.index());
 }
 
 /******************************************************************************/
@@ -136,25 +135,25 @@ struct GColumn {
  * @return Its column type
  */
 template <typename T>
-[[nodiscard]] consteval columnType columnTypeOf() {
+[[nodiscard]] consteval ColumnType columnTypeOf() {
     using U = std::remove_cvref_t<T>;
     if constexpr(std::is_same_v<U, bool>) {
-        return columnType::BOOLEAN;
+        return ColumnType::BOOLEAN;
     }
     else if constexpr(std::is_integral_v<U> && std::is_signed_v<U>) {
-        return columnType::INTEGER;
+        return ColumnType::INTEGER;
     }
     else if constexpr(std::is_integral_v<U>) {
-        return columnType::UNSIGNED;
+        return ColumnType::UNSIGNED;
     }
     else if constexpr(std::is_floating_point_v<U>) {
-        return columnType::FLOATING;
+        return ColumnType::FLOATING;
     }
     else if constexpr(std::is_convertible_v<U const &, std::string_view>) {
-        return columnType::TEXT;
+        return ColumnType::TEXT;
     }
     else if constexpr(std::is_convertible_v<U const &, GTimeStamp>) {
-        return columnType::TIMESTAMP;
+        return ColumnType::TIMESTAMP;
     }
     else {
         static_assert(false, "This type cannot be a column of a stream");
@@ -170,20 +169,20 @@ template <typename T>
  */
 template <typename T>
 [[nodiscard]] GValue toValue(T const &value) {
-    constexpr columnType TYPE = columnTypeOf<T>();
-    if constexpr(TYPE == columnType::BOOLEAN) {
+    constexpr ColumnType TYPE = columnTypeOf<T>();
+    if constexpr(TYPE == ColumnType::BOOLEAN) {
         return GValue(std::in_place_index<static_cast<std::size_t>(TYPE)>, value);
     }
-    else if constexpr(TYPE == columnType::INTEGER) {
+    else if constexpr(TYPE == ColumnType::INTEGER) {
         return GValue(std::in_place_index<0>, static_cast<std::int64_t>(value));
     }
-    else if constexpr(TYPE == columnType::UNSIGNED) {
+    else if constexpr(TYPE == ColumnType::UNSIGNED) {
         return GValue(std::in_place_index<1>, static_cast<std::uint64_t>(value));
     }
-    else if constexpr(TYPE == columnType::FLOATING) {
+    else if constexpr(TYPE == ColumnType::FLOATING) {
         return GValue(std::in_place_index<2>, static_cast<double>(value));
     }
-    else if constexpr(TYPE == columnType::TEXT) {
+    else if constexpr(TYPE == ColumnType::TEXT) {
         return GValue(std::in_place_index<4>, std::string(std::string_view(value)));
     }
     else {

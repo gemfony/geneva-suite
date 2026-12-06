@@ -53,7 +53,7 @@ IF (GEM_GPU_CONSUMER_ENABLED)
     SET( COMMUNICATIONSOURCES
             ${COMMUNICATIONSOURCES}
             gpu/GGPUBackendFactory.cpp
-            gpu/GCUDABackend.cpp
+            gpu/GCUDABackendT.cpp
             gpu/GCUDADriver.cpp)
 ENDIF ()
 

@@ -72,6 +72,6 @@ mpiEnvironmentOn(const std::function<MPI_Comm()> &make_base);
  * The role of this process, without keeping the environment (builds it on MPI_COMM_WORLD if
  * none exists).
  */
-[[nodiscard]] processRole mpiProcessRole();
+[[nodiscard]] ProcessRole mpiProcessRole();
 
 } /* namespace Gem::Courtier */

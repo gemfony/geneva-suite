@@ -68,7 +68,7 @@ struct PayloadConcurrent {
 std::atomic<int> PayloadConcurrent::ctor_count{0};
 
 // A type without a default constructor — only reachable via a specialised
-// TFactory_GSingletonT<>. Tests the documented customisation point.
+// singletonFactory<>. Tests the documented customisation point.
 struct PayloadFactorySpecialised {
     explicit PayloadFactorySpecialised(int v)
       : value(v) {
@@ -96,14 +96,14 @@ concept ResettableSingleton = requires { GSingletonT<T>::reset(); };
 namespace Gem::Common {
 template <>
 // NOLINTNEXTLINE(readability-identifier-naming): specializes the library's customisation point, whose name is fixed
-std::shared_ptr<PayloadFactorySpecialised> TFactory_GSingletonT<PayloadFactorySpecialised>() {
+std::shared_ptr<PayloadFactorySpecialised> singletonFactory<PayloadFactorySpecialised>() {
     return std::make_shared<PayloadFactorySpecialised>(7);
 }
 
 // Opt PayloadLeaky into never-destroy semantics (PayloadLeakyOff stays at the
 // default false_type). The specialisation must live in the trait's namespace.
 template <>
-struct gsingleton_never_destroy<PayloadLeaky> : std::true_type {};
+struct SingletonNeverDestroy<PayloadLeaky> : std::true_type {};
 } // namespace Gem::Common
 
 // ---------------------------------------------------------------------------
@@ -155,9 +155,9 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// Customisation point: TFactory_GSingletonT<T> specialisation
+// Customisation point: singletonFactory<T> specialisation
 
-TEST_CASE("GSingletonT: honours TFactory_GSingletonT<T> specialisation", "[common][singleton]") {
+TEST_CASE("GSingletonT: honours singletonFactory<T> specialisation", "[common][singleton]") {
     auto sp = GSingletonT<PayloadFactorySpecialised>::instance();
     REQUIRE(sp);
     CHECK(sp->value == 7); // produced by the user-supplied factory above
@@ -213,17 +213,15 @@ TEST_CASE(
 // Never-destroy (leaky) lifetime policy: opt-in trait, disabled reset(), and
 // the extra leaked owning reference that pins the instance for the whole run.
 
-TEST_CASE("GSingletonT: gsingleton_never_destroy trait wiring is correct", "[common][singleton]") {
+TEST_CASE("GSingletonT: SingletonNeverDestroy trait wiring is correct", "[common][singleton]") {
     // Opt-in payload vs. default baseline.
-    static_assert(gsingleton_never_destroy<PayloadLeaky>::value);
-    static_assert(not gsingleton_never_destroy<PayloadLeakyOff>::value);
+    static_assert(SingletonNeverDestroy<PayloadLeaky>::value);
+    static_assert(not SingletonNeverDestroy<PayloadLeakyOff>::value);
 
     // The real singletons we enrolled.
-    static_assert(gsingleton_never_destroy<GLogger>::value);
-    static_assert(gsingleton_never_destroy<GGlobalOptionsT<std::string>>::value);
-    static_assert(
-        gsingleton_never_destroy<GGlobalOptionsT<int>>::value
-    ); // partial spec covers any T
+    static_assert(SingletonNeverDestroy<GLogger>::value);
+    static_assert(SingletonNeverDestroy<GGlobalOptionsT<std::string>>::value);
+    static_assert(SingletonNeverDestroy<GGlobalOptionsT<int>>::value); // partial spec covers any T
 
     SUCCEED("compile-time trait checks passed");
 }

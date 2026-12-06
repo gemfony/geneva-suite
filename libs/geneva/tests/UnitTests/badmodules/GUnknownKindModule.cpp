@@ -45,11 +45,8 @@
 
 namespace {
 
-/** A kind no library of the collection defines. */
-constexpr const char *UNKNOWN_KIND = "nowhere.something";
-
 const GemContribution CONTRIBUTION{
-    .kind = UNKNOWN_KIND,
+    .kind = "nowhere.something",
     .name_or_mnemonic = "SomethingElse",
     .make_factory = [] -> void * { return nullptr; }
 };

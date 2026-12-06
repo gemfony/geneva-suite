@@ -54,8 +54,8 @@ namespace Gem::Courtier::GPU {
  * j of item i); the kernel writes one result scalar_type per item. problemConstants() is an opaque
  * byte blob the kernel also receives (function id, target image, ...), uploaded once per launch.
  *
- * scalar_type defaults to double, so GGPUEvaluableI<MyProblem> is unchanged from before; pass float as
- * the second argument (GGPUEvaluableI<MyProblem, float>) for an FP32 device path.
+ * scalar_type defaults to double, so GGPUEvaluableIT<MyProblem> is unchanged from before; pass float as
+ * the second argument (GGPUEvaluableIT<MyProblem, float>) for an FP32 device path.
  *
  * The processing of an item on this path is the item's processing lifecycle split in two around the
  * device evaluation, so the device path keeps the contract of a CPU consumer's process():
@@ -67,7 +67,7 @@ namespace Gem::Courtier::GPU {
  *    post-processor). It does not write results back through process(results): that would run the
  *    pre-processor a second time, and process() refuses an item whose processing was begun.
  *  - An item whose processing fails (beginProcessing() or completeProcessing() throws
- *    g_processing_exception) keeps the failure recorded on it and fails alone; the others of the
+ *    GProcessingException) keeps the failure recorded on it and fails alone; the others of the
  *    batch are completed, and the consumer's reconciliation applies the submission policy.
  * A base class for a family of item types may implement both for its derived marshallers to
  * delegate to (a user such as Geneva's GBaseGPUMarshallerT does).
@@ -76,12 +76,12 @@ namespace Gem::Courtier::GPU {
  * @tparam scalar_type The flat-buffer element type for parameters and results (double for parity, float for FP32); defaults to double
  */
 template <typename processable_type, typename scalar_type = double>
-class GGPUEvaluableI {
+class GGPUEvaluableIT {
 public:
     using item_ptr = std::unique_ptr<processable_type>;
 
     /** @brief The virtual destructor. */
-    virtual ~GGPUEvaluableI() = default;
+    virtual ~GGPUEvaluableIT() = default;
 
     /**
      * @brief The number of scalar_type values one item flattens to -- i.e. its geometry. The GPU

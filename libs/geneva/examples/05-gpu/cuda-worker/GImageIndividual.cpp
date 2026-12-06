@@ -79,7 +79,7 @@ std::ostream &operator<<(std::ostream &os, const CircleTriangle &ct) {
  * Checks the values as the factory parsed them from the configuration file, before buildGenome() uses
  * them; the allowed ranges are those the comments of Config::keys() state.
  *
- * @throw gem_exception naming the first value out of range
+ * @throw GException naming the first value out of range
  */
 void GImageIndividual::Config::check() const {
     using namespace Gem::Common;
@@ -89,26 +89,26 @@ void GImageIndividual::Config::check() const {
                           bool lower_open,
                           bool upper_open,
                           std::string const &name) {
-        checkValueRange(value, lower, upper, lower_open, upper_open, GFNOWARNING, name);
+        checkValueRange(value, lower, upper, lower_open, upper_open, FP_NO_WARNING, name);
     };
 
     // [1,500]: the GPU kernel caches the triangles in the 48 KB of shared memory a block gets
     // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
     // in the kernel, and fewer triangles leave room for more blocks on a multiprocessor.
-    checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, GFNOWARNING, "n_triangles");
-    range(min_size, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_size");
-    range(max_size, min_size, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_size");
+    checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, FP_NO_WARNING, "n_triangles");
+    range(min_size, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_size");
+    range(max_size, min_size, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_size");
     if(start_size >= 0.) { // a value < 0 draws each radius at random in [min_size,max_size[
-        range(start_size, min_size, max_size, GFPLOWERCLOSED, GFPUPPEROPEN, "start_size");
+        range(start_size, min_size, max_size, FP_LOWER_CLOSED, FP_UPPER_OPEN, "start_size");
     }
-    range(min_opaqueness, 0., 1., GFPLOWERCLOSED, GFPUPPEROPEN, "min_opaqueness");
-    range(max_opaqueness, min_opaqueness, 1., GFPLOWEROPEN, GFPUPPERCLOSED, "max_opaqueness");
+    range(min_opaqueness, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_opaqueness");
+    range(max_opaqueness, min_opaqueness, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_opaqueness");
     for(auto const &[value, name] :
         {std::pair<double, char const *>{bg_red, "bg_red"},
          {bg_green, "bg_green"},
          {bg_blue, "bg_blue"}}) {
         if(value >= 0.) { // a value < 0 means a random background colour
-            range(value, 0., 1., GFPLOWERCLOSED, GFPUPPERCLOSED, name);
+            range(value, 0., 1., FP_LOWER_CLOSED, FP_UPPER_CLOSED, name);
         }
     }
 }
@@ -135,13 +135,13 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
     Genome::GGenomeBuilder bld;
 
     // Adds one constrained float parameter (the example's scalar, gimage_fp_t)
-    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandle<float> {
+    auto add_param = [&bld](float init, float lo, float hi) -> Genome::GParameterHandleT<float> {
         return bld.addFloat(Genome::Bounds{.lower = lo, .upper = hi}).init(init);
     };
     // The Gauss adaptors live on the OA-owned config (authored in applyConfig()), not the genome layout.
     // Tag each group with its adaptor class -- "main" (size / angles / colours / alpha / background) or
     // "loc" (centre x/y) -- so the config can author the matching adaptor onto them by label.
-    auto main_gauss = [](Genome::GParameterHandle<gimage_fp_t> &h) { h.label("main"); };
+    auto main_gauss = [](Genome::GParameterHandleT<gimage_fp_t> &h) { h.label("main"); };
 
     // Adds one parameter in [0, 1], starting at 0, tagged with the adaptor class @p label
     auto const add_unit = [&](const char *label) {
@@ -238,7 +238,7 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
 /**
 	 * Retrieves the number of triangles
 	 */
-std::size_t GImageIndividual::getNTriangles() const {
+std::size_t GImageIndividual::nTriangles() const {
     return n_triangles_;
 }
 
@@ -248,7 +248,7 @@ std::size_t GImageIndividual::getNTriangles() const {
 	 *
 	 * @return A boolean indicating whether background colors shall be changed
 	 */
-bool GImageIndividual::getChangeBGColor() const {
+bool GImageIndividual::changeBGColor() const {
     return change_bg_color_;
 }
 
@@ -258,7 +258,7 @@ bool GImageIndividual::getChangeBGColor() const {
 	 *
 	 * @return A boolean indicating whether the alpha-channel of triangles shall be mutated
 	 */
-bool GImageIndividual::getMutateAlphaChannel() const {
+bool GImageIndividual::mutateAlphaChannel() const {
     return mutate_alpha_channel_;
 }
 
@@ -330,10 +330,6 @@ std::vector<double> GImageIndividual::evaluate() {
         Gem::Geneva::MonaLisa::scoreAgainstTarget(par_vec.data(), static_cast<int>(par_vec.size()))
     };
 }
-
-/******************************************************************************/
-
-/******************************************************************************/
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

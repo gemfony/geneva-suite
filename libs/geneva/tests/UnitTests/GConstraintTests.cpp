@@ -44,18 +44,18 @@
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
-using Gem::Geneva::validityCheckCombinerPolicy;
+using Gem::Geneva::ValidityCheckCombinerPolicy;
 using Gem::Geneva::Individuals::GDoubleSumConstraint;
 using Gem::Geneva::Individuals::GSphereConstraint;
 
 namespace {
 /** Two double parameters at (3, 4): their norm is 5, their sum 7 */
-class ConstraintPoint : public Genome::GGenomeT<ConstraintPoint> {
+class GConstraintPoint : public Genome::GGenomeT<GConstraintPoint> {
 public:
     using genome_only = void;
     static constexpr std::string_view class_name = "ConstraintTestsPoint";
 
-    ConstraintPoint() {
+    GConstraintPoint() {
         Genome::GGenomeBuilder b;
         b.addDoubles(2, Genome::Bounds{-10., 10.});
         this->setGenome(b.build());
@@ -78,7 +78,7 @@ TEST_CASE(
 ) {
     // Guards against a second constraint replacing the first: a candidate that violates only the
     // first must stay invalid
-    ConstraintPoint point;
+    GConstraintPoint point;
     CHECK(point.checkConstraints() == 0.); // no constraint: valid
 
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
@@ -86,8 +86,8 @@ TEST_CASE(
     CHECK(point.checkConstraints() == 4.);
 
     point.addConstraint(GDoubleSumConstraint(3.5)); // 7 / 3.5 = 2
-    CHECK(point.checkConstraints() == 8.);          // MULTIPLYINVALID, the default
-    point.settings().constraint_combiner_policy = validityCheckCombinerPolicy::ADDINVALID;
+    CHECK(point.checkConstraints() == 8.);          // MULTIPLY_INVALID, the default
+    point.settings().constraint_combiner_policy = ValidityCheckCombinerPolicy::ADD_INVALID;
     CHECK(point.checkConstraints() == 6.);
 
     point.clearConstraints();
@@ -95,17 +95,17 @@ TEST_CASE(
 }
 
 TEST_CASE("a constraint combiner combines its group by a policy of its own", "[constraint]") {
-    ConstraintPoint point;
+    GConstraintPoint point;
     Genome::GConstraintCombiner combiner;
     combiner.addConstraint(GSphereConstraint(2.5));
     combiner.addConstraint(GDoubleSumConstraint(3.5));
-    combiner.setCombinerPolicy(validityCheckCombinerPolicy::ADDINVALID);
-    point.addConstraint(combiner); // the individual's own policy stays MULTIPLYINVALID
+    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID);
+    point.addConstraint(combiner); // the individual's own policy stays MULTIPLY_INVALID
     CHECK(point.checkConstraints() == 6.);
 
     // The individual holds a copy: a later change of the given combiner does not reach it
     combiner.addConstraint(GSphereConstraint(1.));
-    combiner.setCombinerPolicy(validityCheckCombinerPolicy::MULTIPLYINVALID);
+    combiner.setCombinerPolicy(ValidityCheckCombinerPolicy::MULTIPLY_INVALID);
     CHECK(point.checkConstraints() == 6.);
 }
 
@@ -120,12 +120,12 @@ TEST_CASE(
     "[constraint]"
 ) {
     Genome::GConstraintCombiner original;
-    original.setCombinerPolicy(validityCheckCombinerPolicy::ADDINVALID); // non-default
+    original.setCombinerPolicy(ValidityCheckCombinerPolicy::ADD_INVALID); // non-default
     original.addConstraint(GSphereConstraint(2.5));
     original.addConstraint(GDoubleSumConstraint(1.25));
 
     for(auto const mode :
-        {Gem::Common::serializationMode::GEM_BINARY, Gem::Common::serializationMode::GEM_JSON}) {
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         const std::string archived = original.toString(mode);
 
         Genome::GConstraintCombiner restored;
@@ -133,7 +133,7 @@ TEST_CASE(
 
         CHECK_NOTHROW(restored.compare(
             original,
-            Gem::Common::expectation::EQUALITY,
+            Gem::Common::Expectation::EQUALITY,
             Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
         ));
     }
@@ -146,8 +146,8 @@ TEST_CASE(
     "feasibility: the stored level against the computed level and a processed valid candidate",
     "[constraint]"
 ) {
-    ConstraintPoint point;
-    point.settings().eval_policy = Gem::Geneva::evaluationPolicy::USESIMPLEEVALUATION;
+    GConstraintPoint point;
+    point.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIMPLE;
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
     point.process();
     CHECK(point.validityLevel() == 4.);
@@ -157,7 +157,7 @@ TEST_CASE(
     point.setParameterValues<double>(std::vector<double>{0.3, 0.4}); // norm 0.5: feasible
     CHECK(point.checkConstraints() < 1.);                            // (0.5 / 2.5)^2
     CHECK_FALSE(point.isFeasible()); // still the level of the last evaluation
-    CHECK_THROWS_AS(point.isValid(), Gem::Common::gem_exception); // not processed since
+    CHECK_THROWS_AS(point.isValid(), Gem::Common::GException); // not processed since
 
     point.process();
     CHECK(point.isFeasible());

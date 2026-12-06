@@ -52,7 +52,7 @@ void GConfigurableI::addConfigurationOptions(Gem::Common::GParserBuilder &gpb) {
  *
  * @param config_file The name of the configuration file to be written
  * @param header A header to be prepended to the configuration file
- * @throws gem_exception if the file exists, cannot be written, or no option is registered
+ * @throws GException if the file exists, cannot be written, or no option is registered
  */
 void GConfigurableI::writeConfigFile(
     std::filesystem::path const &config_file,
@@ -70,7 +70,7 @@ void GConfigurableI::writeConfigFile(
  * defaults (GParserBuilder::parseConfigFile()).
  *
  * @param config_file The name of the configuration file to be parsed
- * @throws gem_exception if the file cannot be read or applied
+ * @throws GException if the file cannot be read or applied
  */
 void GConfigurableI::readConfigFile(std::filesystem::path const &config_file) {
     // Destroyed at the end of this function, together with its references to this object

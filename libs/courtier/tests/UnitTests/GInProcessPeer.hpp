@@ -236,8 +236,8 @@ public:
                     // Aborted before this ran: it does not open; the role hears the end now.
                     auto ended = std::move(self->handlers_);
                     self->handlers_ = Gem::Courtier::Consumers::GPeerHandlers{};
-                    if(ended.onClosed) {
-                        ended.onClosed(GPeerEnd::CLOSED_HERE, GPeerClose::NORMAL, "aborted");
+                    if(ended.on_closed) {
+                        ended.on_closed(GPeerEnd::CLOSED_HERE, GPeerClose::NORMAL, "aborted");
                     }
                     return;
                 }
@@ -420,8 +420,8 @@ private:
         });
         if(not close_requested_.load()) {
             role_open_ = true;
-            if(handlers_.onOpen) {
-                handlers_.onOpen();
+            if(handlers_.on_open) {
+                handlers_.on_open();
             }
         }
         else {
@@ -463,9 +463,9 @@ private:
             // Delivered until this end's close has gone out (it then ends), also after close()
             // (rule 6) -- but never to a role that was not told of the open (rule 1)
             if(state_ == State::OPEN && role_open_ &&
-               n_delivered_.load() < faults_.deliver_at_most && handlers_.onMessage) {
+               n_delivered_.load() < faults_.deliver_at_most && handlers_.on_message) {
                 n_delivered_.fetch_add(1);
-                handlers_.onMessage(std::move(payload));
+                handlers_.on_message(std::move(payload));
             }
             break;
 
@@ -508,8 +508,8 @@ private:
 
         Gem::Courtier::Consumers::GPeerHandlers handlers = std::move(handlers_);
         handlers_ = Gem::Courtier::Consumers::GPeerHandlers{};
-        if(handlers.onClosed) {
-            handlers.onClosed(end, how, detail);
+        if(handlers.on_closed) {
+            handlers.on_closed(end, how, detail);
         }
     }
 
@@ -879,7 +879,7 @@ private:
  * connection (a route without one refuses).
  *
  * The order a test keeps (rule 7): a connector is destroyed when no handler of its executor runs
- * any more, so it is declared before the IoThreads (or io context) its client ends run on and goes
+ * any more, so it is declared before the GIoThreads (or io context) its client ends run on and goes
  * after them. Likewise a test that holds an end (or a role that holds one) lets go of it before
  * that end's context goes: declare it after the context. The flag an attempt shares with the
  * connector is atomic all the same, so a connector destroyed early does not race with an attempt.

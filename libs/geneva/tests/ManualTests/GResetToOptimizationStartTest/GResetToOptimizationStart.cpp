@@ -44,7 +44,7 @@
 
 using namespace Gem::Geneva;
 
-const std::size_t NRESETS = 3; // The number of resets performed for each algorithm
+const std::size_t N_RESETS = 3; // The number of resets performed for each algorithm
 
 /**
  * This manual test checks the functionality of the
@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
                                    std::make_shared<Individuals::GFunctionIndividualFactory>();
 
                                // Check that algorithms were indeed registered and fix, if this was not the case.
-                               if(go.getNAlgorithms() == 0) {
+                               if(go.nAlgorithms() == 0) {
                                    GEM_LOGGER << "In GResetToOptimizationStart:" << '\n'
                                               << "No algorithms were registered." << '\n'
                                               << "We will add an Evolutionary Algorithm" << '\n'
@@ -77,14 +77,14 @@ int main(int argc, char **argv) {
                                          << '\n';
 
                                for(auto const &alg_ptr : algorithms_cnt) {
-                                   for(std::size_t reset_counter = 0; reset_counter < NRESETS;
+                                   for(std::size_t reset_counter = 0; reset_counter < N_RESETS;
                                        reset_counter++) {
                                        auto ind =
                                            gfif_ptr->get_as<Individuals::GFunctionIndividual>();
                                        alg_ptr->push_back(ind->clone());
                                        alg_ptr->optimize();
 
-                                       if(reset_counter < NRESETS) {
+                                       if(reset_counter < N_RESETS) {
                                            alg_ptr->resetToOptimizationStart();
                                            std::cout << "Algorithm was reset" << '\n';
                                        }

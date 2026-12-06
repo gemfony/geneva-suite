@@ -34,7 +34,7 @@
 // Boosrt headers go here
 
 // Geneva headers go here
-#include "common/GArchiveNamed.hpp" // archive_named / archive_named_base (named member / base emitters)
+#include "common/GArchiveNamed.hpp" // archiveNamed / archiveNamedBase (named member / base emitters)
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
@@ -53,18 +53,18 @@ class GGenome;
 class GGenomeFactory // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GFactoryT<GGenome> {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        Gem::Common::archive_named_base<Gem::Common::GFactoryT<GGenome>>(
+        using Gem::Common::archiveNamed;
+        Gem::Common::archiveNamedBase<Gem::Common::GFactoryT<GGenome>>(
             ar,
             "GFactoryT_GGenome",
             *this
         );
-        archive_named(ar, "pre_processor_", pre_processor_);
-        archive_named(ar, "post_processor_", post_processor_);
+        archiveNamed(ar, "pre_processor_", pre_processor_);
+        archiveNamed(ar, "post_processor_", post_processor_);
     }
     ///////////////////////////////////////////////////////////////////////
 

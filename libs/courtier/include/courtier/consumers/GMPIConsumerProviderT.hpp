@@ -64,7 +64,7 @@ class GMPIConsumerProviderT final
 public:
     /** @brief The consumer's class @return Its name */
     // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GMPIConsumerT";
     }
     /** @brief A networked consumer @return true */
@@ -79,7 +79,7 @@ public:
      * @brief The role of this process in the MPI environment; --client plays no part
      * @return The role of this process
      */
-    [[nodiscard]] processRole role(const ConsumerSpec &, bool) const override {
+    [[nodiscard]] ProcessRole role(const ConsumerSpec &, bool) const override {
         return mpiProcessRole();
     }
 
@@ -88,7 +88,7 @@ public:
      * @param spec Mnemonic and configuration @return It
      */
     base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
-        requireRole_(processRole::SUBMITTER, "setup");
+        requireRole_(ProcessRole::SUBMITTER, "setup");
         auto consumer = std::make_shared<GMPIConsumerT<processable_type>>(
             mpiEnvironment(),
             configOf<config_type>(spec)
@@ -101,7 +101,7 @@ public:
      * @return It
      */
     [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
-        requireRole_(processRole::CLIENT, "buildClient");
+        requireRole_(ProcessRole::CLIENT, "buildClient");
         return std::make_shared<Consumers::GMPIConsumerWorkerNodeT<processable_type>>(
             mpiEnvironment(),
             configOf<config_type>(spec)
@@ -114,11 +114,11 @@ private:
      * @brief Throws unless this process has the role @p wanted
      * @param wanted The role the caller is for @param caller The calling function
      */
-    static void requireRole_(processRole wanted, const char *caller) {
-        const processRole actual = mpiProcessRole();
+    static void requireRole_(ProcessRole wanted, const char *caller) {
+        const ProcessRole actual = mpiProcessRole();
         if(actual != wanted) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In GMPIConsumerProviderT::" << caller << "(): Error!" << '\n'
                 << "This process has the role " << Gem::Common::enumName(actual) << " in the MPI "
                 << "environment, but " << caller << "() is for the role "

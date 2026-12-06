@@ -45,9 +45,9 @@ using namespace Gem::Common;
 namespace {
 
 /** @brief An object with one configuration option, held in a member */
-class OneOption : public GConfigurableI {
+class GOneOption : public GConfigurableI {
 public:
-    explicit OneOption(int value)
+    explicit GOneOption(int value)
       : value_(value) {
     }
 
@@ -66,7 +66,7 @@ private:
 };
 
 /** @brief An object without configuration options */
-class NoOption : public GConfigurableI {};
+class GNoOption : public GConfigurableI {};
 
 /** @brief The path of a configuration file in the test directory that does not exist yet */
 std::filesystem::path freshConfig(std::string const &tag) {
@@ -82,11 +82,11 @@ std::filesystem::path freshConfig(std::string const &tag) {
 TEST_CASE("GConfigurableI writes a file from its options and reads it back", "[common][config]") {
     auto const path = freshConfig("round_trip");
 
-    OneOption writer(7);
+    GOneOption writer(7);
     writer.writeConfigFile(path, "a header");
     REQUIRE(std::filesystem::exists(path));
 
-    OneOption reader(0);
+    GOneOption reader(0);
     reader.readConfigFile(path);
     CHECK(reader.value() == 7);
 }
@@ -97,7 +97,7 @@ TEST_CASE(
 ) {
     auto const path = freshConfig("no_options");
 
-    NoOption object;
-    CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), gem_exception);
+    GNoOption object;
+    CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), GException);
     CHECK_FALSE(std::filesystem::exists(path));
 }

@@ -50,12 +50,10 @@ using namespace Gem::Common;
 using namespace Gem::Dietrich;
 using namespace Gem::Hap;
 
-const std::size_t NPOINTS = 10000;
+const std::size_t N_POINTS = 10000;
 const std::size_t NBINS = 100;
 
 const double SIGMA_START = 0.025; // The start value
-const double MIN_SIGMA = 0.;
-const double MAX_SIGMA = 1.;
 
 /******************************************************************************/
 /**
@@ -113,7 +111,7 @@ int main() {
     double fact_2_08 = NAN;
 
     std::shared_ptr<Gem::Hap::GRandomBase> const gr_ptr =
-        std::make_shared<GRandomT<randomSource::QUEUE>>();
+        std::make_shared<GRandomT<RandomSource::QUEUE>>();
 
     std::string const caption_dist =
         "Different random distributions for the adaption of sigma, varying sigmaSigma";
@@ -198,7 +196,7 @@ int main() {
     devel2_08_ptr->setPlotLabel("sigmaSigma = 0.8");
 
     // Fill data into plotters
-    for(std::size_t p = 0; p < NPOINTS; p++) {
+    for(std::size_t p = 0; p < N_POINTS; p++) {
         // Obtain the data points
         fact_1_02 = dist1(gr_ptr, 0.2);
         fact_1_04 = dist1(gr_ptr, 0.4);

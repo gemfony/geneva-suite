@@ -44,11 +44,11 @@
 #include "common/GStopwatch.hpp"              // GStopwatch, the time of a batch
 #include "common/concurrency/GThreadPool.hpp" // the one device thread
 #include "courtier/GBaseConsumerT.hpp"
-#include "courtier/GCourtierEnums.hpp" // processingStatus
+#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
 #include "courtier/gpu/GGPUBackendFactory.hpp"
 #include "courtier/gpu/GGPUConsumerConfig.hpp"
-#include "courtier/gpu/GGPUDeviceBackendI.hpp"
-#include "courtier/gpu/GGPUEvaluableI.hpp"
+#include "courtier/gpu/GGPUDeviceBackendIT.hpp"
+#include "courtier/gpu/GGPUEvaluableIT.hpp"
 
 namespace Gem::Courtier::GPU {
 
@@ -69,12 +69,12 @@ namespace Gem::Courtier::GPU {
  *
  * Two things are configurable:
  *   - the device-programming model (CUDA) -- chosen at run time from the config file, served by a
- *     swappable GGPUDeviceBackendI; the GPU consumer is DEVICE-ONLY (a CPU run uses a CPU consumer
+ *     swappable GGPUDeviceBackendIT; the GPU consumer is DEVICE-ONLY (a CPU run uses a CPU consumer
  *     such as --consumer stc, which runs the work item's own process());
  *   - the kernel code -- a path in the config file, runtime-compiled (NVRTC) or loaded as a prebuilt
  *     module.
  * The problem-specific marshalling (how a batch of items becomes flat device buffers and how
- * results are written back) is supplied as a GGPUEvaluableI, so one consumer serves any problem.
+ * results are written back) is supplied as a GGPUEvaluableIT, so one consumer serves any problem.
  *
  * GPU evaluation is deterministic and all-or-nothing, so a batch should be submitted under
  * GSubmissionPolicy::full_success_or_fatal.
@@ -104,7 +104,7 @@ public:
      */
     GGPUConsumerT(
         const std::string &config_file,
-        std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
+        std::shared_ptr<GGPUEvaluableIT<processable_type, scalar_type>> marshaller
     )
       : marshaller_(std::move(marshaller)) {
         cfg_ = Gem::Common::readSettings(config_file, cfg_);
@@ -120,8 +120,8 @@ public:
      * @param marshaller The problem-specific flatten/scatter helper (shared ownership)
      */
     GGPUConsumerT(
-        std::unique_ptr<GGPUDeviceBackendI<scalar_type>> backend,
-        std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>> marshaller
+        std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> backend,
+        std::shared_ptr<GGPUEvaluableIT<processable_type, scalar_type>> marshaller
     )
       : marshaller_(std::move(marshaller))
       , backend_(std::move(backend)) { /* nothing */
@@ -175,8 +175,7 @@ private:
      */
     void evaluateBatch_(std::span<item_ptr> items) {
         const auto is_due = [](const item_ptr &item) {
-            return item &&
-                   item->getProcessingStatus() == Gem::Courtier::processingStatus::DO_PROCESS;
+            return item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
         };
 
         due_slots_.clear();
@@ -235,8 +234,8 @@ private:
         const std::size_t dim_sz = marshaller_->itemDimension(items.front());
         for(std::size_t i = 1; i < items.size(); ++i) {
             if(marshaller_->itemDimension(items[i]) != dim_sz) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "The GPU consumer requires a UNIFORM item geometry across a batch, but item "
                     << i << " has " << marshaller_->itemDimension(items[i])
                     << " parameters while item 0"
@@ -287,21 +286,21 @@ private:
      * item (one block per item) than a block of the kernel may hold on the device, or more
      * dynamic shared memory per block than a launch gets. Runs on the device thread.
      *
-     * @param threads_per_item The threads of an item (GGPUEvaluableI::parallelWorkPerItem())
+     * @param threads_per_item The threads of an item (GGPUEvaluableIT::parallelWorkPerItem())
      * @param shared_memory_per_block The dynamic shared memory of each block, in bytes
      */
     void checkLaunch_(int threads_per_item, std::size_t shared_memory_per_block) const {
         const int max_threads = backend_->maxThreadsPerBlock();
         if(max_threads > 0 && threads_per_item > max_threads) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The GPU marshaller asks for " << threads_per_item << " threads per item (one"
                 << " block), but a block of this kernel holds at most " << max_threads << '\n'
             );
         }
         if(shared_memory_per_block > MAX_SHARED_MEMORY_PER_BLOCK) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The GPU marshaller asks for " << shared_memory_per_block << " bytes of shared"
                 << " memory per block, more than the " << MAX_SHARED_MEMORY_PER_BLOCK
                 << " bytes a launch gets" << '\n'
@@ -312,7 +311,7 @@ private:
     /***************************************************************************/
     /**
      * @brief Warns, once in the life of the consumer, when a batch is larger than the items the
-     * device evaluates at once with this kernel (GGPUDeviceBackendI::itemsPerWave()): such a batch
+     * device evaluates at once with this kernel (GGPUDeviceBackendIT::itemsPerWave()): such a batch
      * takes several waves, so a smaller batch would cost proportionally less time. Runs on
      * the device thread.
      *
@@ -354,8 +353,8 @@ private:
         }
         BackendKind const kind = cfg_.backendKind();
         if(not backendAvailable(kind)) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "The '" << Gem::Common::enumName(kind)
                 << "' backend was not compiled into this build (its"
                 << " toolkit was not found at configure time)." << '\n'
@@ -376,10 +375,10 @@ private:
     /// The dynamic shared memory a block of a launch gets at most (without an opt-in to more)
     static constexpr std::size_t MAX_SHARED_MEMORY_PER_BLOCK = std::size_t{48} * 1024;
 
-    std::shared_ptr<GGPUEvaluableI<processable_type, scalar_type>>
-        marshaller_;                                           ///< Problem-specific flatten/scatter
-    GGPUConsumerConfig cfg_;                                   ///< backend + kernel selection
-    std::unique_ptr<GGPUDeviceBackendI<scalar_type>> backend_; ///< The device backend (lazy)
+    std::shared_ptr<GGPUEvaluableIT<processable_type, scalar_type>>
+        marshaller_;         ///< Problem-specific flatten/scatter
+    GGPUConsumerConfig cfg_; ///< backend + kernel selection
+    std::unique_ptr<GGPUDeviceBackendIT<scalar_type>> backend_; ///< The device backend (lazy)
 
     std::vector<scalar_type>
         params_; ///< Reused host parameter buffer (avoids per-round reallocation)
@@ -403,7 +402,7 @@ private:
     mutable Gem::Common::Concurrency::GThreadPool device_thread_{
         "consumer:gpu",
         1,
-        Gem::Common::Concurrency::ThreadElasticity::Fixed
+        Gem::Common::Concurrency::ThreadElasticity::FIXED
     };
 };
 

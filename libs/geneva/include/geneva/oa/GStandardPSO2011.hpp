@@ -53,21 +53,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * Default values for the Standard PSO 2011 algorithm.
- */
-constexpr std::size_t DEFAULTSPSOSWARMSIZE = 40; ///< The default number of particles in the swarm
-constexpr std::size_t DEFAULTSPSOK = 3; ///< The default number of particles each particle informs
-
-/******************************************************************************/
-/**
  * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and its
  * informants.
  */
 struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     /// The number of particles (at least 2): the population size
-    std::size_t swarm_size = DEFAULTSPSOSWARMSIZE;
-    std::size_t n_informants =
-        DEFAULTSPSOK; ///< The number of particles each particle informs (> 0)
+    std::size_t swarm_size = 40;
+    std::size_t n_informants = 3; ///< The number of particles each particle informs (> 0)
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -242,12 +234,12 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("settings_", self.settings_),
-            Gem::Common::make_member("velocities_", self.velocities_),
-            Gem::Common::make_member("personal_bests_", self.personal_bests_),
-            Gem::Common::make_member("personal_best_fitness_", self.personal_best_fitness_),
-            Gem::Common::make_member("global_best_", self.global_best_),
-            Gem::Common::make_member("global_best_fitness_", self.global_best_fitness_)
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("velocities_", self.velocities_),
+            Gem::Common::makeMember("personal_bests_", self.personal_bests_),
+            Gem::Common::makeMember("personal_best_fitness_", self.personal_best_fitness_),
+            Gem::Common::makeMember("global_best_", self.global_best_),
+            Gem::Common::makeMember("global_best_fitness_", self.global_best_fitness_)
         );
     }
 

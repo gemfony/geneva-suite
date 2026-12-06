@@ -93,7 +93,7 @@ void writeFile(Fs::path const &path, std::string const &text) {
 
 /**
  * @brief An in-process umbrella whose sub-EA has the configuration @p sub_ea_config: one sub-run, one
- * parent and five children, the target "minimum number of solver calls" that no fitness ends early
+ * parent and five children, the target MIN_SOLVER_CALLS that no fitness ends early
  * (a fitness below -1 is never reached), so that its result counts the iterations of the sub-run
  */
 std::unique_ptr<meta_type>
@@ -102,7 +102,7 @@ inProcessUmbrella(Fs::path const &dir, std::string const &sub_ea_config) {
     writeFile(
         dir / "GMetaOptimizerIndividual.json",
         R"({ "n_runs_per_optimization": { "value": 1 }, "fitness_target": { "value": -1.0 },
-             "meta_optimization_target": { "value": "minimum number of solver calls" },
+             "meta_optimization_target": { "value": "MIN_SOLVER_CALLS" },
              "sub_ea_config": { "value": ")" +
             (dir / "GSubEvolutionaryAlgorithm.json").string() + R"(" },
              "init_n_parents": { "value": 1 }, "init_n_children": { "value": 5 } })"
@@ -161,7 +161,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        if(this->getAssignedIteration() >= g_stop_from) {
+        if(this->assignedIteration() >= g_stop_from) {
             Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
             OA::throwSubRunInterrupted(class_name);
         }
@@ -190,7 +190,7 @@ public:
 protected:
     Fitness cycleLogic_() override {
         Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
-        double const worst = this->population().at(0)->getWorstCase();
+        double const worst = this->population().at(0)->worstCase();
         return {worst, worst};
     }
     void updateGlobalBestsPQ_(
@@ -228,7 +228,7 @@ TEST_CASE(
     Individuals::GMetaOptimizerSettings values;
     values.n_runs_per_optimization = 3;
     values.fitness_target = -1.5;
-    values.mo_target = Individuals::metaOptimizationTarget::MINSOLVERCALLS;
+    values.mo_target = Individuals::MetaOptimizationTarget::MIN_SOLVER_CALLS;
     values.sub_ea_config = "./elsewhere/GSubEA.json";
     REQUIRE(not(values == Individuals::GMetaOptimizerSettings{}));
 
@@ -248,7 +248,7 @@ TEST_CASE(
         CHECK(umbrella->metaSettings().fitness_target == -1.);
         CHECK(
             umbrella->metaSettings().mo_target ==
-            Individuals::metaOptimizationTarget::MINSOLVERCALLS
+            Individuals::MetaOptimizationTarget::MIN_SOLVER_CALLS
         );
         CHECK(
             umbrella->metaSettings().sub_ea_config ==
@@ -259,14 +259,13 @@ TEST_CASE(
     SECTION("through the serialization of the individual") {
         meta_type meta;
         meta.setMetaSettings(values);
-        meta.settings().max_mode = Gem::Geneva::maxMode::MAXIMIZE; // the genome's settings, too
+        meta.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE; // the genome's settings, too
         for(const auto mode :
-            {Gem::Common::serializationMode::GEM_BINARY,
-             Gem::Common::serializationMode::GEM_JSON}) {
+            {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             meta_type restored;
             restored.fromString(meta.toString(mode), mode);
             CHECK(restored.metaSettings() == values);
-            CHECK(restored.settings().max_mode == Gem::Geneva::maxMode::MAXIMIZE);
+            CHECK(restored.settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE);
         }
     }
 }
@@ -284,7 +283,7 @@ TEST_CASE(
 
     // The multi-criterion target has two results, the others one
     Individuals::GMetaOptimizerSettings mc;
-    mc.mo_target = Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+    mc.mo_target = Individuals::MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS;
     meta.setMetaSettings(mc);
     CHECK(meta.numberOfResults() == 2);
     meta.setMetaSettings(Individuals::GMetaOptimizerSettings{});
@@ -310,7 +309,7 @@ TEST_CASE(
     // and so is a value that does not fit
     auto umbrella = inProcessUmbrella(dir.path(), "{}");
     umbrella->metaSettings().mo_target =
-        Individuals::metaOptimizationTarget::MC_MINSOLVER_BESTFITNESS;
+        Individuals::MetaOptimizationTarget::MC_MIN_SOLVER_BEST_FITNESS;
     CHECK_THROWS_WITH(umbrella->process(), ContainsSubstring("setMetaSettings()"));
     auto second = inProcessUmbrella(dir.path(), "{}");
     second->metaSettings().n_runs_per_optimization = 0;
@@ -343,7 +342,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 0;
-    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
+    meta->settings().sorting_mode = OA::SortingMode::MU_COMMA_NU_SINGLE;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
     meta->setAdaptionConfig(src.testAdaptionConfig());
@@ -354,7 +353,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     // comma selection would make that one the best parent)
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->getIteration() == 2);
+    CHECK(meta->iteration() == 2);
     REQUIRE(meta->size() == 4);
     for(auto const &ind : *meta) {
         CHECK(ind->is_processed());
@@ -446,7 +445,7 @@ programMetaEA(Individuals::GMetaOptimizerProgramIndividualFactory &factory) {
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().report_interval = 0;
-    meta->settings().sorting_mode = sortingMode::MUCOMMANU_SINGLEEVAL;
+    meta->settings().sorting_mode = OA::SortingMode::MU_COMMA_NU_SINGLE;
     auto const umbrella = factory.get_as<Individuals::GMetaOptimizerProgramIndividual>();
     meta->push_back(umbrella->clone());
     meta->setAdaptionConfig(
@@ -545,7 +544,7 @@ TEST_CASE(
     // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
     // again, which ends beyond 2 s by the look-ahead's estimate, so the run ends after the first.
     // Without the look-ahead the second (0.8 s) and the third (1.6 s) would run.
-    CHECK(meta->getIteration() == 1);
+    CHECK(meta->iteration() == 1);
 }
 
 /******************************************************************************/
@@ -678,7 +677,7 @@ TEST_CASE(
     meta_type::addContent(in_process, OA::GEvolutionaryAlgorithm::tunableManifest());
     auto const knobs = in_process.knobs();
     REQUIRE(knobs.size() == OA::GEvolutionaryAlgorithm::tunableManifest().size());
-    CHECK(knobs.front() == std::pair<std::string, double>{OA::ea_tunable::n_parents, 1.});
+    CHECK(knobs.front() == std::pair<std::string, double>{OA::EaTunable::N_PARENTS, 1.});
 }
 
 /******************************************************************************/
@@ -708,7 +707,7 @@ TEST_CASE(
     // The run ends cleanly on the stop request, with the population of the start and no checkpoint
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->getIteration() == 1);
+    CHECK(meta->iteration() == 1);
     CHECK(meta->size() == 4);
     CHECK(not Fs::exists(dir.path() / "checkpoints"));
     Gem::Common::Record::recorder().closeAll();

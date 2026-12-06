@@ -108,7 +108,7 @@
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GCourtierEnums.hpp" // processRole
+#include "courtier/GCourtierEnums.hpp" // ProcessRole
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GMPIConsumerT.hpp"
 #include "courtier/mpi/GMPIEnvironment.hpp"
@@ -149,7 +149,7 @@ int lowThreadLevel(int argc, char **argv) {
     try {
         const GMPIEnvironment environment(&argc, &argv);
     }
-    catch(const Gem::Common::gem_exception &) {
+    catch(const Gem::Common::GException &) {
         refused = true;
     }
     MPI_Finalize(); // this program initialized MPI, so it finalizes it
@@ -167,14 +167,14 @@ int lowThreadLevel(int argc, char **argv) {
 int refusal(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     bool refused = false;
-    if(environment->role() == Courtier::processRole::SUBMITTER) {
+    if(environment->role() == Courtier::ProcessRole::SUBMITTER) {
         try {
             std::ignore = std::make_shared<client_type>(
                 environment,
                 Courtier::Consumers::MPIConsumerConfig{}
             );
         }
-        catch(const Gem::Common::gem_exception &) {
+        catch(const Gem::Common::GException &) {
             refused = true;
         }
         return verdict(refused, "the submitter was refused the MPI client");
@@ -182,7 +182,7 @@ int refusal(int argc, char **argv) {
     try {
         const consumer_type consumer(environment);
     }
-    catch(const Gem::Common::gem_exception &) {
+    catch(const Gem::Common::GException &) {
         refused = true;
     }
     return verdict(refused, "a client was refused the MPI consumer");
@@ -340,7 +340,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
         auto first_items = makeItems(60, 5);
         const auto first = runBatch(consumer, first_items);
         const bool left = eventually(
-            [&] { return consumer.getNActiveSessions() == workers - 1; },
+            [&] { return consumer.nActiveSessions() == workers - 1; },
             std::chrono::seconds(20)
         );
         auto second_items = makeItems(60, 5);
@@ -351,7 +351,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
             "requeued={}",
             first,
             second,
-            consumer.getNActiveSessions(),
+            consumer.nActiveSessions(),
             workers,
             consumer.requeuedCount()
         );
@@ -381,17 +381,14 @@ int runClient(
     Courtier::Consumers::MPIConsumerConfig config{};
 
     if(scenario == "client-limits" && rank == 1) {
-        config.clientPrefetchDepth = 1;
+        config.client_prefetch_depth = 1;
         const auto client = std::make_shared<client_type>(environment, config);
         client->setProcessMax(5);
         client->run();
         return verdict(
-            client->getNProcessed() == 5 &&
+            client->nProcessed() == 5 &&
                 client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
-            std::format(
-                "rank 1 processed {} items with an item limit of 5",
-                client->getNProcessed()
-            )
+            std::format("rank 1 processed {} items with an item limit of 5", client->nProcessed())
         );
     }
     if(scenario == "client-time-limit" && rank == 1) {
@@ -402,12 +399,12 @@ int runClient(
         // the end of the run (CLOSED_THERE): an event, not a duration
         return verdict(
             client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE &&
-                client->getNProcessed() > 0,
+                client->nProcessed() > 0,
             std::format(
                 "rank 1 ended by its time limit (its own close: {}), having processed {} "
                 "items",
                 client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
-                client->getNProcessed()
+                client->nProcessed()
             )
         );
     }
@@ -520,7 +517,7 @@ int judgeBatch(
     }
     if(scenario == "item-processor") {
         const auto own = std::ranges::count_if(items, [](const auto &it) {
-            return not it || not it->is_processed() || it->getStoredResult();
+            return not it || not it->is_processed() || it->storedResult();
         });
         if(own != 0) {
             return verdict(
@@ -690,14 +687,14 @@ int main(int argc, char **argv) {
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     const auto workers = static_cast<std::size_t>(environment->size() - 1);
 
-    if(environment->role() == Courtier::processRole::CLIENT) {
+    if(environment->role() == Courtier::ProcessRole::CLIENT) {
         return runClient(environment, scenario, late_ms, leave_after);
     }
 
     // The keep-alive of the scenarios of a lost rank is short, so that the loss is found at once
     Courtier::Consumers::MPIConsumerConfig consumer_config{};
     if(scenario == "client-stops" || scenario == "submitter-stops") {
-        consumer_config.pingInterval.value = std::chrono::seconds(1);
+        consumer_config.ping_interval.value = std::chrono::seconds(1);
     }
     auto consumer = std::make_shared<consumer_type>(environment, consumer_config);
 

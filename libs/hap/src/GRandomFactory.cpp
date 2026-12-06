@@ -66,11 +66,11 @@ namespace Gem::Hap {
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_first_warning_ms{
-    std::chrono::duration_cast<std::chrono::milliseconds>(PRODUCERSTARTFIRSTWARNING).count()
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{10}).count()
 };
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_repeat_warning_ms{
-    std::chrono::duration_cast<std::chrono::milliseconds>(PRODUCERSTARTREPEATWARNING).count()
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{60}).count()
 };
 
 /**
@@ -174,10 +174,10 @@ void GRandomFactory::finalize() {
 /**
  * @brief Allows to retrieve the size of random number arrays.
  *
- * @return The size of a random number array (DEFAULTARRAYSIZE)
+ * @return The size of a random number array (DEFAULT_ARRAY_SIZE)
  */
-std::size_t GRandomFactory::getCurrentArraySize() {
-    return DEFAULTARRAYSIZE;
+std::size_t GRandomFactory::currentArraySize() {
+    return DEFAULT_ARRAY_SIZE;
 }
 
 /******************************************************************************/
@@ -186,10 +186,10 @@ std::size_t GRandomFactory::getCurrentArraySize() {
  *
  * The random buffer is the data structure holding the random number packages.
  *
- * @return The size of the random buffer (DEFAULTFACTORYBUFFERSIZE)
+ * @return The size of the random buffer (DEFAULT_FACTORY_BUFFER_SIZE)
  */
-std::size_t GRandomFactory::getBufferSize() {
-    return DEFAULTFACTORYBUFFERSIZE;
+std::size_t GRandomFactory::bufferSize() {
+    return DEFAULT_FACTORY_BUFFER_SIZE;
 }
 
 /******************************************************************************/
@@ -254,7 +254,7 @@ seed_type GRandomFactory::getSeed() {
  *
  * @param p An rvalue unique_ptr to a partially used work package; ownership is taken (moved into the return buffer or reset)
  */
-void GRandomFactory::returnUsedPackage(std::unique_ptr<random_container> &&p) {
+void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
     // We try to add the item to the p_ret_bfr_ queue.
     if(not p_ret_bfr_.try_push(std::move(p))) {
         p.reset();
@@ -275,9 +275,9 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<random_container> &&p) {
  *
  * @param n_producer_threads The requested number of threads simultaneously producing random numbers
  */
-void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads) {
+void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_threads) {
     // thread_creation_mutex_ orders this call against the lazy thread start in
-    // getNewRandomContainer() and against concurrent setNProducerThreads() calls.
+    // getNewRandomContainer() and against concurrent setNRandomNumberThreads() calls.
     std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
 
     // A request of 0 means "auto-size to the hardware" (not an error) -- see autoProducerThreadCount().
@@ -298,7 +298,7 @@ void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads
         }
 
         // Start the missing producer threads (a no-op if the count is unchanged). The wait holds
-        // thread_creation_mutex_, which only another setNProducerThreads() takes once the producers run:
+        // thread_creation_mutex_, which only another setNRandomNumberThreads() takes once the producers run:
         // a draw does not wait here.
         if(n_producer_threads_local > n_current) {
             const auto start =
@@ -329,11 +329,11 @@ void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads
  * merely draws starts nothing.
  *
  * @return A unique_ptr to a filled container, or a null pointer if none came within
- *   DEFAULTFACTORYGETWAIT milliseconds
- * @throws gem_exception if none came and no producer thread is left (each has ended with an error),
+ *   DEFAULT_FACTORY_GET_WAIT milliseconds
+ * @throws GException if none came and no producer thread is left (each has ended with an error),
  *   so that a caller does not wait for ever
  */
-std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
+std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     // Start the producer threads upon first access to this function
     if(not threads_started_) {
         std::shared_ptr<GProducerStart> start;
@@ -358,8 +358,8 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
         }
     }
 
-    std::unique_ptr<random_container> p; // empty
-    if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULTFACTORYGETWAIT))) {
+    std::unique_ptr<GRandomContainer> p; // empty
+    if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
         p = std::move(*popped);
     }
     else {
@@ -377,8 +377,8 @@ std::unique_ptr<random_container> GRandomFactory::getNewRandomContainer() {
                 std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
                 last_error = last_producer_error_;
             }
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "No producer thread of the random-number factory is left: each has ended with an"
                 << " error, so no further random numbers will come." << '\n'
                 << (last_error.empty() ? std::string("The error of the last one is not known.")
@@ -462,7 +462,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
     producer_budget_ = Gem::Common::Concurrency::threadBudget().reserve(
         "hap:producers",
         n_running,
-        Gem::Common::Concurrency::ThreadElasticity::Elastic
+        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
     );
 }
 
@@ -476,7 +476,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
  * libraries must not be shut down: they are unloaded at process exit before this library's
  * finalize() joins the producers, and a producer caught inside their start then hangs or aborts the
  * exit. By returning only after every start has finished, the call that starts producers -- the first
- * getNewRandomContainer() or a setNProducerThreads() that adds threads -- keeps its caller behind
+ * getNewRandomContainer() or a setNRandomNumberThreads() that adds threads -- keeps its caller behind
  * every start, and the end of main() only if that caller is the thread that ends the program
  * (getNewRandomContainer() states the contract). The first call therefore waits for the slowest
  * producer's start instead of the fastest; on the GPU they share the creation of the CUDA context
@@ -484,7 +484,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
  *
  * The wait has no time limit: a start that never ends cannot be left behind safely. So that a wedged
  * device is seen as such, a warning names how many producers are at which stage of their start after
- * PRODUCERSTARTFIRSTWARNING, and again every PRODUCERSTARTREPEATWARNING while the wait goes on.
+ * 10 s, and again every 60 s while the wait goes on.
  *
  * @param start The state of the start, as startProducers() returned it
  */
@@ -562,7 +562,7 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
     } report_start(std::move(start));
 
     // Keeps this producer's error for a draw that finds no producer left. The start is reported as
-    // finished first: setNProducerThreads() holds thread_creation_mutex_ while it waits for a start.
+    // finished first: setNRandomNumberThreads() holds thread_creation_mutex_ while it waits for a start.
     const auto keep_error = [&](std::string const &what) {
         report_start();
         std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
@@ -580,19 +580,19 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
         report_start.engineBuilt();
 
         // Fills (fresh=true) or refreshes (fresh=false) a container from the backend.
-        const auto fill = [&](std::unique_ptr<random_container> &cont, bool fresh) {
+        const auto fill = [&](std::unique_ptr<GRandomContainer> &cont, bool fresh) {
             if(fresh) {
                 // random_container's constructor is private to its friend, this factory, so
                 // make_unique cannot reach it.
                 // NOLINTNEXTLINE(modernize-make-unique)
-                cont.reset(new random_container(backend));
+                cont.reset(new GRandomContainer(backend));
             }
             else {
                 cont->refresh(backend);
             }
         };
 
-        std::unique_ptr<random_container> p;
+        std::unique_ptr<GRandomContainer> p;
 
         while(not threads_stop_requested_) {
             // First we try to retrieve a "recycled" item from the p_ret_bfr_ buffer. If this

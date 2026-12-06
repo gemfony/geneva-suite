@@ -68,14 +68,14 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::GJoinableIo;
+using Gem::Courtier::Tests::GMqttServer;
+using Gem::Courtier::Tests::GOwnBroker;
+using Gem::Courtier::Tests::GRole;
 using Gem::Courtier::Tests::GTcpRelay;
-using Gem::Courtier::Tests::JoinableIo;
 using Gem::Courtier::Tests::makeRole;
 using Gem::Courtier::Tests::mqttConnect;
-using Gem::Courtier::Tests::MqttServer;
 using Gem::Courtier::Tests::mqttTestOptions;
-using Gem::Courtier::Tests::OwnBroker;
-using Gem::Courtier::Tests::Role;
 using namespace std::chrono_literals;
 
 namespace {
@@ -98,9 +98,9 @@ std::pair<GPeerHandlers, std::future<Ended>> endWatch() {
     auto future = promise->get_future();
     return {
         GPeerHandlers{
-            .onOpen = [] {},
-            .onMessage = [](const std::string &) {},
-            .onClosed =
+            .on_open = [] {},
+            .on_message = [](const std::string &) {},
+            .on_closed =
                 [promise](GPeerEnd end, GPeerClose how, std::string_view detail) {
                     promise->set_value(
                         Ended{.end = end, .how = how, .detail = std::string(detail)}
@@ -129,9 +129,9 @@ std::size_t residentKiB() {
  * @brief A port that refuses connections for as long as this object lives: it is bound and does
  * not listen
  */
-class ClosedPort {
+class GClosedPort {
 public:
-    ClosedPort()
+    GClosedPort()
       : socket_(ctx_) {
         socket_.open(boost::asio::ip::tcp::v4());
         socket_.bind(boost::asio::ip::tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
@@ -162,8 +162,8 @@ TEST_CASE(
 ) {
     constexpr int N_MESSAGES = 200;
     const GMqttOptions options = mqttTestOptions();
-    MqttServer server(options);
-    JoinableIo client_io(1);
+    GMqttServer server(options);
+    GJoinableIo client_io(1);
     GMqttConnector connector(options);
 
     auto [client_end, error] =
@@ -178,8 +178,8 @@ TEST_CASE(
 
     auto client_role = makeRole();
     auto server_role = makeRole();
-    server_role->when_open = [](Role &role) { role.send("hello"); };
-    client_role->when_open = [](Role &role) {
+    server_role->when_open = [](GRole &role) { role.send("hello"); };
+    client_role->when_open = [](GRole &role) {
         for(int i = 0; i < N_MESSAGES; ++i) {
             role.send(std::to_string(i));
         }
@@ -215,11 +215,11 @@ TEST_CASE(
 ) {
     constexpr int N_MESSAGES = 200;
     constexpr std::size_t PAD = 1000; // more than the broker reads at once
-    OwnBroker broker;
+    GOwnBroker broker;
     GMqttOptions options = mqttTestOptions();
     options.port = broker.port();
-    MqttServer server(options);
-    JoinableIo client_io(1);
+    GMqttServer server(options);
+    GJoinableIo client_io(1);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -266,12 +266,12 @@ TEST_CASE(
 TEST_CASE("MQTT transport: a connection costs its ends a few megabytes", "[courtier][mqtt]") {
     constexpr std::size_t N_CONNECTIONS = 4;
     const GMqttOptions options = mqttTestOptions();
-    MqttServer server(options);
-    JoinableIo client_io(1);
+    GMqttServer server(options);
+    GJoinableIo client_io(1);
     GMqttConnector connector(options);
 
     const std::size_t before = residentKiB();
-    std::vector<std::shared_ptr<Role>> roles;
+    std::vector<std::shared_ptr<GRole>> roles;
     for(std::size_t i = 0; i < N_CONNECTIONS; ++i) {
         auto [client_end, error] =
             mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -302,12 +302,12 @@ TEST_CASE(
     "MQTT transport: without a broker the listener refuses to start and the connector fails",
     "[courtier][mqtt]"
 ) {
-    const ClosedPort closed;
+    const GClosedPort closed;
     GMqttOptions options = mqttTestOptions();
     options.port = closed.port();
     const std::string where = "127.0.0.1:" + std::to_string(closed.port());
 
-    JoinableIo handlers(1);
+    GJoinableIo handlers(1);
     GMqttListener listener("MQTT test listener", options);
     std::string refusal;
     try {
@@ -316,12 +316,12 @@ TEST_CASE(
             [](const std::shared_ptr<GPeerI> &, Gem::Courtier::GWirePeerId) {}
         );
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         refusal = e.what();
     }
     CHECK(refusal.contains(where));
 
-    JoinableIo client_io(1);
+    GJoinableIo client_io(1);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -342,11 +342,11 @@ TEST_CASE(
     "[courtier][mqtt]"
 ) {
     const GMqttOptions options = mqttTestOptions();
-    MqttServer server(options);
+    GMqttServer server(options);
     GTcpRelay relay(options.port);
     GMqttOptions through_relay = options;
     through_relay.port = relay.port();
-    JoinableIo client_io(1);
+    GJoinableIo client_io(1);
     GMqttConnector connector(through_relay);
 
     auto [client_end, error] =
@@ -355,7 +355,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return server.nPeers() == 1; }));
     auto server_role = makeRole();
     auto client_role = makeRole();
-    server_role->when_open = [](Role &role) { role.send("hello"); };
+    server_role->when_open = [](GRole &role) { role.send("hello"); };
     server_role->start(server.peer(0));
     client_role->start(client_end);
     REQUIRE(eventually([&] { return client_role->events().size() == 2; }));
@@ -388,8 +388,8 @@ TEST_CASE(
     "[courtier][mqtt]"
 ) {
     const GMqttOptions options = mqttTestOptions();
-    MqttServer server(options);
-    JoinableIo client_io(1);
+    GMqttServer server(options);
+    GJoinableIo client_io(1);
     GMqttConnector connector(options);
     auto [client_end, error] =
         mqttConnect(connector, boost::asio::make_strand(client_io.executor()));
@@ -433,9 +433,9 @@ TEST_CASE(
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
 TEST_CASE("MQTT transport: a client of another topic prefix is not taken on", "[courtier][mqtt]") {
     const GMqttOptions options = mqttTestOptions(1s);
-    MqttServer server(options);
+    GMqttServer server(options);
     GMqttOptions other = mqttTestOptions(1s);
-    JoinableIo client_io(1);
+    GJoinableIo client_io(1);
 
     GMqttConnector stranger(other);
     auto [stranger_end, stranger_error] =

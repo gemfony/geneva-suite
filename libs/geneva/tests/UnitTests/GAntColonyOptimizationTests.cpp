@@ -46,7 +46,7 @@
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
 using Gem::Geneva::Tests::bestSphere;
-using Gem::Geneva::Tests::FlatSphere;
+using Gem::Geneva::Tests::GFlatSphereT;
 
 /******************************************************************************/
 
@@ -58,10 +58,10 @@ TEST_CASE("Ant Colony Optimization optimizes a 5-dim flat sphere", "[acor]") {
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the archive fully converges
     pop->settings().report_interval = 100000;
-    pop->push_back(FlatSphere<5>().clone());
+    pop->push_back(GFlatSphereT<5>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<FlatSphere<5>>();
+    auto best = pop->getBestGlobalIndividual<GFlatSphereT<5>>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 1.e-2); // far below the f = 5 * 9 = 45 start
 }
@@ -76,10 +76,10 @@ TEST_CASE("Ant Colony Optimization optimizes a 10-dim flat sphere", "[acor]") {
     pop->settings().max_stall_iterations =
         0; // 0 == disabled: run the full budget so the archive fully converges
     pop->settings().report_interval = 100000;
-    pop->push_back(FlatSphere<10>().clone());
+    pop->push_back(GFlatSphereT<10>().clone());
     pop->optimize();
 
-    auto best = pop->getBestGlobalIndividual<FlatSphere<10>>();
+    auto best = pop->getBestGlobalIndividual<GFlatSphereT<10>>();
     REQUIRE(best);
     CHECK(bestSphere(*best) < 1.0); // well below the f = 10 * 9 = 90 start
 }

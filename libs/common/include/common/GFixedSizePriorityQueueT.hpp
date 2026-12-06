@@ -60,8 +60,8 @@
 
 namespace Gem::Common {
 // Some default values
-constexpr std::size_t GFSPQ_DEF_MAX_SIZE = 10;
-constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::sortOrder::LOWERISBETTER;
+inline constexpr std::size_t GFSPQ_DEF_MAX_SIZE = 10;
+inline constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::SortOrder::LOWER_IS_BETTER;
 
 /******************************************************************************/
 /**
@@ -144,8 +144,7 @@ public:
     using ContainerType = storage_policy_type::ContainerType;
 
     /** @brief True when items are held by value (ValueStorage), false for the pointer policies. */
-    // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-    static constexpr bool holds_values = std::same_as<StoredType, ValueType>;
+    static constexpr bool HOLDS_VALUES = std::same_as<StoredType, ValueType>;
 
     /**
      * @brief The iterator of the pointer policies: it walks the stored handles and hands out the
@@ -156,14 +155,14 @@ public:
      * object, so they cannot outlive the temporary view that begin() would have to make. A
      * forward iterator; an item is reached by its rank through at().
      */
-    class ItemIterator {
+    class GItemIterator {
     public:
         using value_type = ValueType;
         using reference = ValueType const &;
         using difference_type = std::ptrdiff_t;
         using iterator_category = std::forward_iterator_tag;
 
-        ItemIterator() = default;
+        GItemIterator() = default;
 
         /** @brief The item at the current position, read-only @return A reference to the item */
         reference operator*() const {
@@ -174,23 +173,23 @@ public:
             return std::addressof(itemOf_(*it_));
         }
         /** @brief Moves to the next item @return This iterator */
-        ItemIterator &operator++() {
+        GItemIterator &operator++() {
             ++it_;
             return *this;
         }
         /** @brief Moves to the next item @return The iterator before the move */
-        ItemIterator operator++(int) {
-            ItemIterator const previous = *this;
+        GItemIterator operator++(int) {
+            GItemIterator const previous = *this;
             ++it_;
             return previous;
         }
         /** @brief Two iterators are equal at the same position */
-        bool operator==(ItemIterator const &) const = default;
+        bool operator==(GItemIterator const &) const = default;
 
     private:
         friend class GFixedSizePriorityQueueT;
 
-        explicit ItemIterator(ContainerType::const_iterator it) noexcept
+        explicit GItemIterator(ContainerType::const_iterator it) noexcept
           : it_(it) {
             /* nothing */
         }
@@ -200,10 +199,10 @@ public:
 
     /**
      * @brief Read-only traversal of the items, best first: the container's own for value
-     * storage, ItemIterator for the pointer policies
+     * storage, GItemIterator for the pointer policies
      */
     using const_iterator =
-        std::conditional_t<holds_values, typename ContainerType::const_iterator, ItemIterator>;
+        std::conditional_t<HOLDS_VALUES, typename ContainerType::const_iterator, GItemIterator>;
 
 private:
     /***************************************************************************/
@@ -219,18 +218,18 @@ private:
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return std::make_tuple(
-                Gem::Common::make_member("max_size_", self.max_size_),
-                Gem::Common::make_member("sort_order_", self.sort_order_),
-                Gem::Common::make_member("data_cnt_", self.data_cnt_)
+                Gem::Common::makeMember("max_size_", self.max_size_),
+                Gem::Common::makeMember("sort_order_", self.sort_order_),
+                Gem::Common::makeMember("data_cnt_", self.data_cnt_)
             );
         }
         else {
             return std::make_tuple(
-                Gem::Common::make_member("max_size_", self.max_size_),
-                Gem::Common::make_member("sort_order_", self.sort_order_),
-                Gem::Common::make_cloneable_container_member("data_cnt_", self.data_cnt_)
+                Gem::Common::makeMember("max_size_", self.max_size_),
+                Gem::Common::makeMember("sort_order_", self.sort_order_),
+                Gem::Common::makeCloneableContainerMember("data_cnt_", self.data_cnt_)
             );
         }
     }
@@ -259,7 +258,7 @@ public:
      * @param max_size The maximum size of the queue (0 means unlimited)
      * @param sort_order Indicates whether the queue should minimize or maximize
      */
-    GFixedSizePriorityQueueT(const std::size_t &max_size, const sortOrder &sort_order)
+    GFixedSizePriorityQueueT(const std::size_t &max_size, const SortOrder &sort_order)
       : max_size_(max_size)
       , sort_order_(sort_order) {
         /* nothing */
@@ -276,7 +275,7 @@ public:
      * @param cp A constant reference to another object of the same type that is copied
      */
     GFixedSizePriorityQueueT(GFixedSizePriorityQueueT const &cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/
@@ -312,7 +311,7 @@ public:
      */
     GFixedSizePriorityQueueT &operator=(GFixedSizePriorityQueueT const &cp) {
         if(this != &cp) {
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
         return *this;
     }
@@ -384,7 +383,7 @@ public:
      * @param begin An iterator to the first item of the range to be moved in
      * @param end An iterator one past the last item of the range to be moved in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible (typically a
+     * @throw GException if not one item of a non-empty range is admissible (typically a
      * population handed over before it was evaluated); the queue is then left as it was, as it
      * is after any other exception
      */
@@ -414,7 +413,7 @@ public:
      * @param begin An iterator to the first item of the range to be copied in
      * @param end An iterator one past the last item of the range to be copied in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible (typically a
+     * @throw GException if not one item of a non-empty range is admissible (typically a
      * population handed over before it was evaluated); the queue is then left as it was, as it
      * is after any other exception (a clone that throws)
      */
@@ -433,10 +432,10 @@ public:
      * @param begin An iterator to the first item of the range to be copied in
      * @param end An iterator one past the last item of the range to be copied in
      * @param replace If true, the queue holds only the new items afterwards
-     * @throw gem_exception if not one item of a non-empty range is admissible
+     * @throw GException if not one item of a non-empty range is admissible
      */
     void addClone(const_iterator begin, const_iterator end, bool replace)
-        requires (not holds_values)
+        requires (not HOLDS_VALUES)
     {
         merge_(bulkCandidates_(begin.it_, end.it_), replace, cloneStored_);
     }
@@ -459,7 +458,7 @@ public:
      * or change the item copies it (clone() for the pointer policies).
      *
      * @return A constant reference to the best item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     [[nodiscard]] ValueType const &best() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -471,7 +470,7 @@ public:
      * @brief Gives read-only access to the worst item (the back of the queue)
      *
      * @return A constant reference to the worst item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     [[nodiscard]] ValueType const &worst() const {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -493,7 +492,7 @@ public:
      *
      * @param rank The zero-based position in the ordered sequence (0 == best)
      * @return A constant reference to the item at that rank
-     * @throw gem_exception if rank is out of range
+     * @throw GException if rank is out of range
      */
     [[nodiscard]] ValueType const &at(std::size_t rank) const {
         checkThat(
@@ -509,15 +508,15 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Allows to set the priority mode. A value of "HIGHERISBETTER" means that higher
-     * values are considered better, "LOWERISBETTER" means that lower values are
+     * @brief Allows to set the priority mode. A value of "HIGHER_IS_BETTER" means that higher
+     * values are considered better, "LOWER_IS_BETTER" means that lower values are
      * considered to be better.
      *
      * The items held are ordered anew at once; items of equal evaluation keep their order.
      *
      * @param sort_order The new sort order to be used for prioritizing items
      */
-    void setSortOrder(const sortOrder &sort_order) {
+    void setSortOrder(const SortOrder &sort_order) {
         sort_order_ = sort_order;
         std::ranges::stable_sort(data_cnt_, [this](StoredType const &x, StoredType const &y) {
             return this->precedes_(x, y);
@@ -530,7 +529,7 @@ public:
      *
      * @return The currently configured sort order
      */
-    [[nodiscard]] sortOrder getSortOrder() const {
+    [[nodiscard]] SortOrder sortOrder() const {
         return sort_order_;
     }
 
@@ -543,7 +542,7 @@ public:
      * storage moves the value out.
      *
      * @return The stored handle of the (now removed) best item
-     * @throw gem_exception if the queue is empty
+     * @throw GException if the queue is empty
      */
     StoredType pop() {
         checkThat(not data_cnt_.empty(), "Priority queue is empty.");
@@ -682,7 +681,7 @@ public:
      *
      * @return The maximum number of items the queue may hold (0 means unlimited)
      */
-    [[nodiscard]] std::size_t getMaxSize() const {
+    [[nodiscard]] std::size_t maxSize() const {
         return max_size_;
     }
 
@@ -714,7 +713,7 @@ protected:
      * @return A boolean indicating whether the item may be added
      */
     [[nodiscard]] virtual bool isValid(StoredType const &item) const {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return true;
         }
         else {
@@ -738,7 +737,7 @@ protected:
      * @return A boolean indicating whether item is the same entry as kept and is dropped
      */
     [[nodiscard]] virtual bool isSameEntry(StoredType const &kept, StoredType const &item) const {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return false;
         }
         else {
@@ -758,7 +757,7 @@ protected:
     /***************************************************************************/
 
     std::size_t max_size_{GFSPQ_DEF_MAX_SIZE}; ///< The maximum number of work-items
-    sortOrder sort_order_{sortOrder::LOWERISBETTER};
+    SortOrder sort_order_{SortOrder::LOWER_IS_BETTER};
     ///< Indicates whether higher evaluations of items indicate a higher priority
 
     ContainerType data_cnt_{}; ///< Holds the actual data. Empty at the beginning.
@@ -772,7 +771,7 @@ private:
      * @return The value itself (value storage) or the pointee (the pointer policies)
      */
     static ValueType const &itemOf_(StoredType const &item) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return item;
         }
         else {
@@ -790,7 +789,7 @@ private:
      * @return A fresh handle owning a deep copy (a plain value copy for value storage)
      */
     static StoredType cloneStored_(StoredType const &item) {
-        if constexpr(holds_values) {
+        if constexpr(HOLDS_VALUES) {
             return item;
         }
         else {
@@ -860,7 +859,7 @@ private:
      * @param begin An iterator to the first item of the range
      * @param end An iterator one past the last item of the range
      * @return The admissible items with their evaluations
-     * @throw gem_exception if not one item of a non-empty range is admissible
+     * @throw GException if not one item of a non-empty range is admissible
      */
     template <std::forward_iterator it_type>
     [[nodiscard]] auto bulkCandidates_(it_type begin, it_type end) const {

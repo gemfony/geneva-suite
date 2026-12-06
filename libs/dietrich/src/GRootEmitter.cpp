@@ -68,24 +68,14 @@
 namespace Gem::Dietrich {
 
 // The plotting library builds on common's facilities (logging, serialization helpers,
-// exception types, make_member, GClassicStream, ...); make them visible here without
+// exception types, makeMember, GClassicStream, ...); make them visible here without
 // per-name qualification. This affects lookup only within Gem::Dietrich.
 using namespace Gem::Common;
 
 namespace {
 
-/** @brief The marker of the points of a 2-d scatter plot: ROOT's small filled circle */
-constexpr int SCATTERMARKERSTYLE = 20;
-/** @brief The size of the marker of a 2-d scatter plot (ROOT's unit: about 8 pixels per 1) */
-constexpr double SCATTERMARKERSIZE = 0.5;
-/** @brief The offset of the x-axis title of a 3-d graph from its axis (ROOT's unit: the title size) */
-constexpr double GRAPH3DXTITLEOFFSET = 2.0;
-/** @brief The offset of the y-axis title of a 3-d graph; its tick labels stand further out */
-constexpr double GRAPH3DYTITLEOFFSET = 2.5;
 /** @brief The offset of an axis title of a 3-d graph seen from above (a colour map or contours) */
-constexpr double GRAPH3DFLATTITLEOFFSET = 1.25;
-/** @brief The right margin of a pad with a 3-d graph seen from above and its colour scale */
-constexpr std::string_view FLATPALETTEMARGIN = "0.17"; // as text: the stream writes 17 digits
+constexpr double GRAPH_3D_FLAT_TITLE_OFFSET = 1.25;
 
 /******************************************************************************/
 /**
@@ -131,11 +121,10 @@ std::size_t pointsOf(const RootSeries &s) {
 const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
     if(i >= s.columns.size() or
        not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
-        throw gem_exception(
-            g_error_streamer() << "GRootEmitter: column " << i << " of "
-                               << s.plotter->getPlotterName() << " (kind \""
-                               << Gem::Common::enumName(s.spec.kind)
-                               << "\") is missing or holds no doubles" << '\n'
+        throw GException(
+            GErrorStreamer() << "GRootEmitter: column " << i << " of " << s.plotter->plotterName()
+                             << " (kind \"" << Gem::Common::enumName(s.spec.kind)
+                             << "\") is missing or holds no doubles" << '\n'
         );
     }
     return *std::get<const std::vector<double> *>(s.columns[i]);
@@ -158,7 +147,7 @@ void markerLine(std::ostream &out, const RootSeries &s) {
  * @return true if a line joins its points
  */
 bool curveOf(const RootSeries &s) {
-    return s.spec.plot_mode == graphPlotMode::CURVE and pointsOf(s) >= 2;
+    return s.spec.plot_mode == GraphPlotMode::CURVE and pointsOf(s) >= 2;
 }
 
 /**
@@ -167,21 +156,21 @@ bool curveOf(const RootSeries &s) {
  * @param kind A plot kind
  * @return The number of data columns its series needs
  */
-std::size_t columnsNeeded(plotKind kind) {
+std::size_t columnsNeeded(PlotKind kind) {
     switch(kind) {
-    case plotKind::graph_2d:
-    case plotKind::hist_2d:
+    case PlotKind::GRAPH_2D:
+    case PlotKind::HIST_2D:
         return 2;
-    case plotKind::graph_2d_err:
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_2D_ERR:
+    case PlotKind::GRAPH_4D:
         return 4;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         return 3;
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
         return 1;
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         return 0;
     }
     return 0;
@@ -212,9 +201,9 @@ std::tuple<double, double> rangeHolding(const GPlotColumn &column, std::size_t n
  */
 void requireData(const RootSeries &s) {
     if(pointsOf(s) == 0) {
-        throw gem_exception(
-            g_error_streamer() << "Cannot determine the data range of the empty histogram \""
-                               << s.spec.name << "\"; give it a range or data" << '\n'
+        throw GException(
+            GErrorStreamer() << "Cannot determine the data range of the empty histogram \""
+                             << s.spec.name << "\"; give it a range or data" << '\n'
         );
     }
 }
@@ -231,26 +220,26 @@ void requireData(const RootSeries &s) {
 std::string legendObjectOf(const RootSeries &s) {
     const std::string suffix = suffixOf(s);
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         return "graph" + suffix;
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         return "graph_" + suffix;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         // A curve through the points has a sample object of its own (see graph3DFooter()).
         return (curveOf(s) ? "legend_graph_" : "graph_") + suffix;
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         // A 4-d graph draws one marker per point, the best one larger and blue; an ordinary point
         // is the sample, unless only the best one is drawn.
         return "pm3d_" + suffix + (s.spec.n_best.value_or(0) == 1 ? "_0" : "_1");
-    case plotKind::hist_1d:
+    case PlotKind::HIST_1D:
         return "histD" + suffix;
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1I:
         return "histI" + suffix;
-    case plotKind::hist_2d:
+    case PlotKind::HIST_2D:
         return "hist2D" + suffix;
-    case plotKind::function_1d:
+    case PlotKind::FUNCTION_1D:
         return "func1D" + suffix;
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_2D:
         return "func2D" + suffix;
     }
     return {};
@@ -266,8 +255,8 @@ std::string legendObjectOf(const RootSeries &s) {
 std::string drawOptionOf(const RootSeries &s) {
     const std::string &own = s.spec.drawing_args;
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
-    case plotKind::graph_2d_err: {
+    case PlotKind::GRAPH_2D:
+    case PlotKind::GRAPH_2D_ERR: {
         if(not own.empty()) {
             return own;
         }
@@ -276,28 +265,28 @@ std::string drawOptionOf(const RootSeries &s) {
         const std::string d_a = std::string(style.markers ? "P" : "") + (style.line ? "L" : "");
         return s.secondary ? d_a + ",same" : "A" + d_a;
     }
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         if(not own.empty()) {
             return own;
         }
         return s.secondary ? "P,same" : "P";
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         return {}; // drawn marker by marker
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
         if(not own.empty()) {
             return own;
         }
         return s.secondary ? "same" : "";
-    case plotKind::hist_2d:
-        // The spec reports a set2DOpt() choice as the drawing arguments: such a choice is laid over
+    case PlotKind::HIST_2D:
+        // The spec reports a setDrawOption() choice as the drawing arguments: such a choice is laid over
         // the pad's primary with "same"; arguments of the plotter's own are taken as they are.
         if(own.empty() or GHistogram2D::drawingOptionNamed(own).has_value()) {
             return s.secondary ? own + ",same" : own;
         }
         return own;
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         if(not s.secondary) {
             return own;
         }
@@ -316,13 +305,13 @@ std::string drawOptionOf(const RootSeries &s) {
 std::vector<std::string> arraysOf(const RootSeries &s) {
     std::vector<std::string> names;
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         names = {"x", "y"};
         break;
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         names = {"x", "ex", "y", "ey"};
         break;
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         names = {"x", "y", "z"};
         break;
     default:
@@ -360,7 +349,7 @@ std::string graphBody(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     markerLine(out, s);
     const auto names = arraysOf(s);
-    const bool point_per_line = s.spec.kind != plotKind::graph_2d_err;
+    const bool point_per_line = s.spec.kind != PlotKind::GRAPH_2D_ERR;
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
         for(const auto &[c, name] : names | std::views::enumerate) {
             const auto column = static_cast<std::size_t>(c);
@@ -408,8 +397,8 @@ void graph2DLook(
     // one pixel: a cloud of points came out faint and its legend sample invisible. A draw option of
     // the plotter's own that names ROOT's star marker ("*") still decides, in shape and size.
     if(style.markers and not style.line and not s.spec.drawing_args.contains('*')) {
-        out << indent << graph << "->SetMarkerStyle(" << SCATTERMARKERSTYLE << ");" << '\n'
-            << indent << graph << "->SetMarkerSize(" << SCATTERMARKERSIZE << ");" << '\n';
+        out << indent << graph << "->SetMarkerStyle(" << 20 << ");" << '\n'
+            << indent << graph << "->SetMarkerSize(" << 0.5 << ");" << '\n';
     }
 }
 
@@ -517,36 +506,35 @@ std::string projectedSurface(
     const std::string &indent
 ) {
     if(s.secondary) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "a surface projection was requested for an overlay -- only the primary plot of a "
                "pad "
             << "can be drawn as a projected surface" << '\n'
         );
     }
     if(not s.spec.drawing_args.empty()) {
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "a surface projection decides the drawing itself and cannot be combined with the "
             << "custom drawing arguments \"" << s.spec.drawing_args << "\"" << '\n'
         );
     }
     if(pointsOf(s) < 3) {
-        throw gem_exception(
-            g_error_streamer() << "a surface needs at least three points, got " << pointsOf(s)
-                               << '\n'
+        throw GException(
+            GErrorStreamer() << "a surface needs at least three points, got " << pointsOf(s) << '\n'
         );
     }
 
     const auto [z_min, z_max] = z_range;
-    const surfaceProjection projection = s.spec.projection.value_or(surfaceProjection::NONE);
+    const SurfaceProjection projection = s.spec.projection.value_or(SurfaceProjection::NONE);
     const bool surface = s.spec.surface.value_or(true);
 
     GClassicStream out;
     out << indent << graph << "->SetMinimum(" << z_min << ");" << '\n'
         << indent << graph << "->SetMaximum(" << z_max << ");" << '\n';
 
-    if(projection == surfaceProjection::CEILING && surface) {
+    if(projection == SurfaceProjection::CEILING && surface) {
         out << indent << graph << "->Draw(\"SURF3Z\");" << '\n';
         return out.str();
     }
@@ -555,7 +543,7 @@ std::string projectedSurface(
     // to obtain the view, draw the map, and paint the surface again on top if it is wanted. Without
     // the surface, the first paint draws invisible markers only -- it sets up the box and the view
     // without a surface and without the colour scale that comes with one.
-    const double plane = (projection == surfaceProjection::CEILING) ? z_max : z_min;
+    const double plane = (projection == SurfaceProjection::CEILING) ? z_max : z_min;
     const std::string h = "h_" + graph;
     const std::string v = "v_" + graph;
     if(surface) {
@@ -626,7 +614,7 @@ std::pair<double, double> zRangeOfPad(const std::vector<RootSeries> &pad) {
     }
     auto [z_lo, z_hi] = columnRange(pad.front().columns[2]);
     for(const auto &overlay : pad | std::views::drop(1)) {
-        if(overlay.spec.kind != plotKind::graph_3d or pointsOf(overlay) == 0) {
+        if(overlay.spec.kind != PlotKind::GRAPH_3D or pointsOf(overlay) == 0) {
             continue;
         }
         const auto [o_lo, o_hi] = columnRange(overlay.columns[2]);
@@ -724,9 +712,9 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     std::ranges::transform(view, view.begin(), [](unsigned char c) { return std::toupper(c); });
     const bool flat = view.starts_with("COL") or view.starts_with("CONT");
     if(flat and view.contains('Z') and not s.secondary) {
-        out << indent << "gPad->SetRightMargin(" << FLATPALETTEMARGIN << ");" << '\n';
+        out << indent << "gPad->SetRightMargin(" << "0.17" << ");" << '\n';
     }
-    if(s.spec.projection.value_or(surfaceProjection::NONE) == surfaceProjection::NONE) {
+    if(s.spec.projection.value_or(SurfaceProjection::NONE) == SurfaceProjection::NONE) {
         // The box of a primary is widened where an overlay's points lie below or above it; otherwise
         // ROOT keeps its own range.
         if(not s.secondary and n > 0) {
@@ -759,12 +747,12 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         << '\n'
         << indent << graph << "->GetXaxis()->CenterTitle();" << '\n'
         << indent << graph << "->GetXaxis()->SetTitleOffset("
-        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DXTITLEOFFSET) << ");" << '\n'
+        << (flat ? GRAPH_3D_FLAT_TITLE_OFFSET : 2.0) << ");" << '\n'
         << indent << graph << "->GetYaxis()->SetTitle(\"" << rootEscape(s.spec.y_label) << "\");"
         << '\n'
         << indent << graph << "->GetYaxis()->CenterTitle();" << '\n'
         << indent << graph << "->GetYaxis()->SetTitleOffset("
-        << (flat ? GRAPH3DFLATTITLEOFFSET : GRAPH3DYTITLEOFFSET) << ");" << '\n'
+        << (flat ? GRAPH_3D_FLAT_TITLE_OFFSET : 2.5) << ");" << '\n'
         << indent << graph << "->GetZaxis()->SetTitle(\"" << rootEscape(s.spec.z_label) << "\");"
         << '\n'
         << indent << graph << "->GetZaxis()->SetTitleOffset(1.5);" << '\n'
@@ -794,8 +782,9 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     const auto &z_col = doublesOf(s, 2);
     const auto &w_col = doublesOf(s, 3);
     const std::size_t data_size = pointsOf(s);
-    const auto [min_marker_size, max_marker_size] =
-        s.spec.marker_size.value_or(std::make_tuple(DEFMINMARKERSIZE, DEFMAXMARKERSIZE));
+    const auto [min_marker_size, max_marker_size] = s.spec.marker_size.value_or(
+        std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)
+    );
     const bool small_w_large_marker = s.spec.small_w_large_marker.value_or(true);
     const std::size_t n_best = s.spec.n_best.value_or(0);
     const std::string suffix = suffixOf(s);
@@ -815,9 +804,7 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
     }
 
     if(data_size < static_cast<std::size_t>(2)) {
-        throw gem_exception(
-            g_error_streamer() << "Got vector of invalid size " << data_size << '\n'
-        );
+        throw GException(GErrorStreamer() << "Got vector of invalid size " << data_size << '\n');
     }
     const auto [w_min_it, w_max_it] = std::ranges::minmax_element(w_col);
     const double w_min = *w_min_it;
@@ -918,7 +905,7 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string hist = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
-    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULTNBINSGPD);
+    const std::size_t n_x = s.spec.n_bins_x.value_or(DEFAULT_N_BINS_GPD);
     const auto range = [&s](
                            const std::optional<std::tuple<double, double>> &fixed,
                            std::size_t column,
@@ -930,8 +917,8 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
         requireData(s);
         return rangeHolding(s.columns[column], n_bins);
     };
-    if(s.spec.kind == plotKind::hist_2d) {
-        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULTNBINSGPD);
+    if(s.spec.kind == PlotKind::HIST_2D) {
+        const std::size_t n_y = s.spec.n_bins_y.value_or(DEFAULT_N_BINS_GPD);
         // A fixed range needs both axes; otherwise both come from the data.
         const bool fixed = s.spec.range_x.has_value() and s.spec.range_y.has_value();
         const auto [lo_x, hi_x] = range(fixed ? s.spec.range_x : std::nullopt, 0, n_x);
@@ -943,8 +930,8 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
     }
     else {
         const auto [lo_x, hi_x] = range(s.spec.range_x, 0, n_x);
-        out << indent << (s.spec.kind == plotKind::hist_1i ? "TH1I *" : "TH1D *") << hist
-            << " = new " << (s.spec.kind == plotKind::hist_1i ? "TH1I" : "TH1D") << "(\"" << hist
+        out << indent << (s.spec.kind == PlotKind::HIST_1I ? "TH1I *" : "TH1D *") << hist
+            << " = new " << (s.spec.kind == PlotKind::HIST_1I ? "TH1I" : "TH1D") << "(\"" << hist
             << "\", \"" << hist << "\"," << n_x << ", " << lo_x << ", " << hi_x << ");" << comment
             << '\n'
             << '\n';
@@ -965,10 +952,10 @@ std::string histogramBody(const RootSeries &s, const std::string &indent) {
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
         out << indent << hist << "->Fill(";
         switch(s.spec.kind) {
-        case plotKind::hist_1i:
+        case PlotKind::HIST_1I:
             std::visit([&out, i](const auto *values) { out << (*values)[i]; }, s.columns[0]);
             break;
-        case plotKind::hist_2d:
+        case PlotKind::HIST_2D:
             out << std::showpoint << doublesOf(s, 0)[i] << ", " << doublesOf(s, 1)[i];
             break;
         default:
@@ -1009,19 +996,19 @@ std::string histogramFooter(const RootSeries &s, const std::string &indent) {
  * @return The declaration of the function over its range
  */
 std::string functionHeader(const RootSeries &s, const std::string &indent) {
-    const bool two_d = s.spec.kind == plotKind::function_2d;
+    const bool two_d = s.spec.kind == PlotKind::FUNCTION_2D;
     if(s.spec.function.empty() or not s.spec.range_x.has_value() or
        (two_d and not s.spec.range_y.has_value())) {
-        throw gem_exception(
-            g_error_streamer() << "GRootEmitter: the function \"" << s.spec.name
-                               << "\" reports no formula or no range to draw it over" << '\n'
+        throw GException(
+            GErrorStreamer() << "GRootEmitter: the function \"" << s.spec.name
+                             << "\" reports no formula or no range to draw it over" << '\n'
         );
     }
     const auto [lo_x, hi_x] = *s.spec.range_x;
     if(lo_x >= hi_x) {
-        throw gem_exception(
-            g_error_streamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
-                               << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
+        throw GException(
+            GErrorStreamer() << "lower boundary" << (two_d ? "(x)" : "") << " >= upper boundary"
+                             << (two_d ? "(x)" : "") << ": " << lo_x << " / " << hi_x << '\n'
         );
     }
     GClassicStream out;
@@ -1032,9 +1019,9 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
     if(two_d) {
         const auto [lo_y, hi_y] = *s.spec.range_y;
         if(lo_y >= hi_y) {
-            throw gem_exception(
-                g_error_streamer()
-                << "lower boundary(y) >= upper boundary(y): " << lo_y << " / " << hi_y << '\n'
+            throw GException(
+                GErrorStreamer() << "lower boundary(y) >= upper boundary(y): " << lo_y << " / "
+                                 << hi_y << '\n'
             );
         }
         out << ", " << lo_y << ", " << hi_y;
@@ -1050,7 +1037,7 @@ std::string functionHeader(const RootSeries &s, const std::string &indent) {
  */
 std::string functionFooter(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
-    const bool two_d = s.spec.kind == plotKind::function_2d;
+    const bool two_d = s.spec.kind == PlotKind::FUNCTION_2D;
     const std::string function = legendObjectOf(s);
     const std::string comment = dsMarkerComment(s.plotter->dsMarker());
     out << indent << function << "->GetXaxis()->SetTitle(\"" << rootEscape(s.spec.x_label) << "\");"
@@ -1061,11 +1048,11 @@ std::string functionFooter(const RootSeries &s, const std::string &indent) {
         out << indent << function << "->GetZaxis()->SetTitle(\"" << rootEscape(s.spec.z_label)
             << "\");" << '\n';
     }
-    out << indent << function << "->SetNpx(" << s.spec.n_bins_x.value_or(DEFNSAMPLES) << ");"
+    out << indent << function << "->SetNpx(" << s.spec.n_bins_x.value_or(DEFAULT_N_SAMPLES) << ");"
         << '\n';
     if(two_d) {
-        out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFNSAMPLES) << ");"
-            << '\n';
+        out << indent << function << "->SetNpy(" << s.spec.n_bins_y.value_or(DEFAULT_N_SAMPLES)
+            << ");" << '\n';
     }
     emitRootLineStyle(out, indent, function, s.plotter->drawStyle().line_style);
     emitRootTitle(out, indent, function, s.spec.name);
@@ -1090,18 +1077,18 @@ std::string headerOf(
     const std::string &indent
 ) {
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
-    case plotKind::graph_2d_err:
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_2D:
+    case PlotKind::GRAPH_2D_ERR:
+    case PlotKind::GRAPH_3D:
         return graphHeader(s, indent);
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         return {}; // drawn point by point in the footer
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
-    case plotKind::hist_2d:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
+    case PlotKind::HIST_2D:
         return histogramHeader(s, indent);
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         return functionHeader(s, indent);
     }
     return {};
@@ -1119,17 +1106,17 @@ std::string bodyOf(
     const std::string &indent
 ) {
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
-    case plotKind::graph_2d_err:
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_2D:
+    case PlotKind::GRAPH_2D_ERR:
+    case PlotKind::GRAPH_3D:
         return graphBody(s, indent);
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
-    case plotKind::hist_2d:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
+    case PlotKind::HIST_2D:
         return histogramBody(s, indent);
-    case plotKind::graph_4d:
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::GRAPH_4D:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         return {}; // a 4-d graph is drawn point by point; ROOT samples a function itself
     }
     return {};
@@ -1144,20 +1131,20 @@ std::string bodyOf(
 std::string
 footerOf(const RootSeries &s, const std::vector<RootSeries> &pad, const std::string &indent) {
     switch(s.spec.kind) {
-    case plotKind::graph_2d:
+    case PlotKind::GRAPH_2D:
         return graph2DFooter(s, indent);
-    case plotKind::graph_2d_err:
+    case PlotKind::GRAPH_2D_ERR:
         return graph2EDFooter(s, indent);
-    case plotKind::graph_3d:
+    case PlotKind::GRAPH_3D:
         return graph3DFooter(s, pad, indent);
-    case plotKind::graph_4d:
+    case PlotKind::GRAPH_4D:
         return graph4DFooter(s, pad, indent);
-    case plotKind::hist_1d:
-    case plotKind::hist_1i:
-    case plotKind::hist_2d:
+    case PlotKind::HIST_1D:
+    case PlotKind::HIST_1I:
+    case PlotKind::HIST_2D:
         return histogramFooter(s, indent);
-    case plotKind::function_1d:
-    case plotKind::function_2d:
+    case PlotKind::FUNCTION_1D:
+    case PlotKind::FUNCTION_2D:
         return functionFooter(s, indent);
     }
     return {};
@@ -1195,11 +1182,11 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
     }
     for(const auto &s : pad) {
         if(s.columns.size() < columnsNeeded(s.spec.kind)) {
-            throw gem_exception(
-                g_error_streamer() << "GRootEmitter: " << s.plotter->getPlotterName() << " reports "
-                                   << s.columns.size() << " data columns; a plot of kind \""
-                                   << Gem::Common::enumName(s.spec.kind) << "\" needs "
-                                   << columnsNeeded(s.spec.kind) << '\n'
+            throw GException(
+                GErrorStreamer() << "GRootEmitter: " << s.plotter->plotterName() << " reports "
+                                 << s.columns.size() << " data columns; a plot of kind \""
+                                 << Gem::Common::enumName(s.spec.kind) << "\" needs "
+                                 << columnsNeeded(s.spec.kind) << '\n'
             );
         }
     }
@@ -1227,7 +1214,7 @@ std::string padSection(
         << of(pad[0], pad, indent);
     for(const auto &s : pad | std::views::drop(1)) {
         out << indent << "// " << section << " data for secondary plotter " << s.own_id << " of "
-            << pad[0].plotter->getPlotterName() << '\n'
+            << pad[0].plotter->plotterName() << '\n'
             << of(s, pad, indent) << '\n';
     }
     return out.str();
@@ -1275,11 +1262,11 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
     // Whether the frame leaves the legend a band of its own, for the same reader.
     out << indent << "// legend room: " << (room ? 1 : 0) << '\n';
     // The number of rows ROOT draws of the description (the band of a 3-d pad shows at most
-    // LEGEND3DMAXROWS), for a reader of the script that checks what ROOT drew (the validity test
+    // LEGEND_3D_MAX_ROWS), for a reader of the script that checks what ROOT drew (the validity test
     // of the plotting library).
-    const bool band = primary.legendPlace() == legendPosition::AUTO and three_d;
+    const bool band = primary.legendPlace() == LegendPosition::AUTO and three_d;
     out << indent << "// legend entries: "
-        << (band ? std::min(entries.size(), LEGEND3DMAXROWS) : entries.size()) << '\n';
+        << (band ? std::min(entries.size(), LEGEND_3D_MAX_ROWS) : entries.size()) << '\n';
     // A pad title set apart from the first series' label replaces that label as the title, once
     // the legend has taken the label.
     if(not spec.pad_title.empty()) {
@@ -1292,7 +1279,7 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
 /**
  * The canvas of the macro: ROOT's style, the canvas, its label (the title of the figure, in a box
  * above the pads; without it the pads take the whole canvas) and the pad divided into the grid of
- * the plots. The label's text has one size (CANVASLABELTEXTSIZE), whatever its letters, unless it is
+ * the plots. The label's text has one size (CANVAS_LABEL_TEXT_SIZE), whatever its letters, unless it is
  * too wide for the box: then it is drawn just small enough (ROOT measures it, as TPaveLabel would,
  * at the size TPaveLabel derives from the box's height in pixels).
  *
@@ -1323,7 +1310,7 @@ std::string canvasOf(
     if(show_label) {
         std::ostringstream size;
         size.imbue(std::locale::classic());
-        size << CANVASLABELTEXTSIZE;
+        size << CANVAS_LABEL_TEXT_SIZE;
         result << indent << "TPaveLabel* canvasTitle = new TPaveLabel(0.2,0.95,0.8,0.99, \""
                << rootEscape(label) << "\");" << '\n'
                << indent << "{ // one text size, whatever the letters; smaller only if too wide"
@@ -1400,7 +1387,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
 
     warnPadOverflow(
         "GRootEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );

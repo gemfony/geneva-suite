@@ -77,10 +77,10 @@ template <typename processable_type>
 std::string wireEncode(
     const GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    return container_to_string(container, ser_mode);
+    return containerToString(container, ser_mode);
 }
 
 /******************************************************************************/
@@ -98,10 +98,10 @@ void wireDecode(
     std::string_view descr,
     GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
-    container_from_string(descr, container, ser_mode);
+    containerFromString(descr, container, ser_mode);
 }
 
 /******************************************************************************/
@@ -119,7 +119,7 @@ void wireDecodePayload(
     std::string_view payload,
     GCommandContainerT<processable_type> &container,
     const GWireSerializationContext *ctx,
-    Gem::Common::serializationMode ser_mode
+    Gem::Common::SerializationMode ser_mode
 ) {
     GWireSerializationScope const scope(ctx);
     framePayloadFromString(payload, container, ser_mode);
@@ -140,7 +140,7 @@ void wireDecodePayload(
  */
 template <typename processable_type>
 std::string
-buildHello(Gem::Common::serializationMode ser_mode, std::chrono::milliseconds keep_alive) {
+buildHello(Gem::Common::SerializationMode ser_mode, std::chrono::milliseconds keep_alive) {
     GCommandContainerT<processable_type> hello{GFrameKind::NONE};
     hello.setHello(
         std::string(Gem::Common::gemCommit()),
@@ -148,7 +148,7 @@ buildHello(Gem::Common::serializationMode ser_mode, std::chrono::milliseconds ke
         keep_alive,
         std::string(GEM_VERSION_STRING)
     );
-    return container_to_string(hello, ser_mode);
+    return containerToString(hello, ser_mode);
 }
 
 /******************************************************************************/

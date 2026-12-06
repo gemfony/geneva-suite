@@ -51,7 +51,7 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/GMemberReflectionT.hpp" // make_member / serialize_members / g_load_members
+#include "common/GMemberReflectionT.hpp" // makeMember / serializeMembers / loadMembers
 #include "common/GParserBuilder.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp" // serialization of std::atomic<T>
 #include "common/GTypeToStringT.hpp"                 // typeName()
@@ -88,7 +88,7 @@ namespace Gem::Common {
 template <typename prod_type>
 class GFactoryT {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
 
     /**
      * @brief The single declaration of the factory's persistent members, from which serialize(), the
@@ -100,8 +100,8 @@ class GFactoryT {
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_member("configFile", self.config_path_),
-            Gem::Common::make_member("initialized_", self.initialized_)
+            Gem::Common::makeMember("configFile", self.config_path_),
+            Gem::Common::makeMember("initialized_", self.initialized_)
         );
     }
 
@@ -113,7 +113,7 @@ class GFactoryT {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
         if constexpr(not archive_type::is_saving) {
             this->membersLoaded_();
         }
@@ -155,7 +155,7 @@ public:
     GFactoryT(const GFactoryT<prod_type> &cp) {
         // No membersLoaded_(): the parse cache of a new object is cold already, and a derived factory
         // is not constructed yet, so configurationLoaded_() would not reach it (it starts fresh anyway).
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /** @brief The (virtual, defaulted) destructor */
@@ -170,7 +170,7 @@ public:
      */
     GFactoryT<prod_type> &operator=(GFactoryT<prod_type> const &cp) {
         if(this != &cp) {
-            Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+            Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
             this->membersLoaded_();
         }
         return *this;
@@ -214,7 +214,7 @@ public:
     template <typename target_type>
     [[nodiscard]] std::unique_ptr<target_type> get_as() {
         // An empty product (only a derived get_() can yield one) passes through as an empty pointer
-        return Gem::Common::g_ptr_conversion<prod_type, target_type>(this->get());
+        return Gem::Common::ptrConversion<prod_type, target_type>(this->get());
     }
 
     /***************************************************************************/
@@ -253,14 +253,14 @@ public:
 	  * configuration file, so the next produced object is configured from that file.
 	  *
 	  * @param cp A pointer to the factory whose data (config path and initialized flag) should be loaded;
-	  *        an empty pointer is refused with gem_exception
+	  *        an empty pointer is refused with GException
 	  */
     virtual void load(std::shared_ptr<GFactoryT<prod_type>> const &cp) {
         Gem::Common::checkThat(
             cp != nullptr,
             "GFactoryT::load(): the factory to load from is empty"
         );
-        Gem::Common::g_load_members(this->localMembers_(), cp->localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp->localMembers_());
         this->membersLoaded_();
     }
 
@@ -374,7 +374,7 @@ private:
      *
      * @param gpb The parser builder on which the factory and the object register their options
      * @return The produced object, not yet configured from the file; an empty pointer from
-     *         getObject_() is refused with gem_exception, before configureProduct_() could dereference it
+     *         getObject_() is refused with GException, before configureProduct_() could dereference it
      */
     std::unique_ptr<prod_type> produceUnconfigured_(Gem::Common::GParserBuilder &gpb) {
         // Does nothing when called more than once
@@ -415,7 +415,7 @@ private:
      * options.
      *
      * @return A newly created object of type prod_type; an empty pointer is refused
-     *         with gem_exception
+     *         with GException
      */
     virtual std::unique_ptr<prod_type> getObject_(Gem::Common::GParserBuilder &) = 0;
 

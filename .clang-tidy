@@ -68,7 +68,7 @@
 # - -clang-analyzer-optin.performance.Padding: it reports padding in classes made once
 #   per process (GLauncherT); the order of members follows their meaning.
 # - modernize-use-string-view stays on: a function that returns only literals returns
-#   std::string_view. A virtual interface (the getName() of the consumer providers)
+#   std::string_view. A virtual interface (the name() of the consumer providers)
 #   keeps std::string with a NOLINT and its reason: an override that builds its name
 #   would return a dangling view.
 
@@ -208,6 +208,8 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberCase: lower_case
   readability-identifier-naming.ProtectedMemberSuffix: _
   readability-identifier-naming.ClassCase: CamelCase
+  # A class has behaviour and begins with G (CODING-STYLE 4.3); a plain value is a struct.
+  readability-identifier-naming.ClassPrefix: G
   readability-identifier-naming.StructCase: CamelCase
   # Names that the standard library fixes: a distribution's nested param_type (the
   # RandomNumberDistribution requirement) and the std-style is_... type traits.
@@ -215,7 +217,7 @@ CheckOptions:
   readability-identifier-naming.StructIgnoredRegexp: '^(param_type|is_[a-z0-9_]+)$'
   readability-identifier-naming.UnionCase: CamelCase
   readability-identifier-naming.EnumCase: CamelCase
-  # Geneva enum constants are UPPER_CASE: TEXT, XML, BINARY, LOWERISBETTER, etc.
+  # Geneva enum constants are UPPER_CASE: TEXT, XML, BINARY, LOWER_IS_BETTER, etc.
   readability-identifier-naming.EnumConstantCase: UPPER_CASE
   readability-identifier-naming.ScopedEnumConstantCase: UPPER_CASE
   # Geneva 5.B / §4 STL carve-out: GContainerT (and its GValueContainerT /

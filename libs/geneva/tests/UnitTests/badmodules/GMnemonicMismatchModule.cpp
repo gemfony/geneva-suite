@@ -65,11 +65,11 @@ public:
     static constexpr std::string_view MNEMONIC = "manifest-says";
 
     /** @brief Not the mnemonic the manifest states. @return "provider-says" */
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "provider-says";
     }
     /** @brief The name of this provider. @return "GMnemonicMismatchModule" */
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GMnemonicMismatchModule";
     }
     /** @brief Registers no options. */

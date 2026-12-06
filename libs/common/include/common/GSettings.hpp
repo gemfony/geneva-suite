@@ -48,7 +48,7 @@
 #include "common/GCommonEnums.hpp" // VAR_IS_ESSENTIAL
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
-#include "weft/GArchive.hpp" // Gem::Weft::make_nvp (serializeSettings())
+#include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
 
 /******************************************************************************/
 /**
@@ -388,7 +388,7 @@ private:
      */
     template <typename archive_type, typename target_type>
     void serialize(archive_type &ar, target_type &settings) const {
-        ar &Gem::Weft::make_nvp(key_.c_str(), settings.*member_);
+        ar &Gem::Weft::makeNvp(key_.c_str(), settings.*member_);
     }
 
     std::string key_;                      ///< The key
@@ -893,7 +893,7 @@ void mergeGivenSettings(
  * @param defaults The values a missing key keeps (and a missing file is written with)
  * @param description The description (the struct's keys() by default, or a GSettingsListT)
  * @return The values read
- * @throws gem_exception if the file cannot be read, a value is not of its type, or check() refuses
+ * @throws GException if the file cannot be read, a value is not of its type, or check() refuses
  *         the values
  */
 template <typename settings_type, SettingsDescription description_type>

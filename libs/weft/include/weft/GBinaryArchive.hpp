@@ -204,7 +204,7 @@ public:
     void end_elem() {
     }
 
-    // Raw caller-managed range framing (make_array / make_binary): the count is
+    // Raw caller-managed range framing (makeArray / makeBinary): the count is
     // caller-managed and NOT written, so these carry no bytes in binary.
     void begin_raw(std::size_t /*n*/) {
     }
@@ -292,10 +292,10 @@ public:
     /** @brief Enters a nested object; one nested deeper than Detail::MAX_ARCHIVE_DEPTH throws. */
     void enter_object() {
         if(++depth_ > Detail::MAX_ARCHIVE_DEPTH) {
-            throw weft_exception(
-                weft_error_streamer() << "In GBinaryIArchive: the archive is nested deeper than "
-                                      << Detail::MAX_ARCHIVE_DEPTH << " objects (cursor at " << pos_
-                                      << "). Malformed archive." << '\n'
+            throw GWeftException(
+                GWeftErrorStreamer() << "In GBinaryIArchive: the archive is nested deeper than "
+                                     << Detail::MAX_ARCHIVE_DEPTH << " objects (cursor at " << pos_
+                                     << "). Malformed archive." << '\n'
             );
         }
     }
@@ -317,7 +317,7 @@ public:
     void end_elem() {
     }
 
-    // Raw caller-managed range framing (make_array / make_binary): no count read.
+    // Raw caller-managed range framing (makeArray / makeBinary): no count read.
     void begin_raw() {
     }
     void end_raw() {
@@ -334,8 +334,8 @@ private:
     void require(std::uint64_t n) const {
         const std::size_t remaining = data_.size() - pos_;
         if(n > remaining) {
-            throw weft_exception(
-                weft_error_streamer()
+            throw GWeftException(
+                GWeftErrorStreamer()
                 << "In GBinaryIArchive: attempt to read " << n << " byte(s) with only " << remaining
                 << " left in a " << data_.size() << "-byte stream (cursor at " << pos_
                 << "). Truncated or malformed archive." << '\n'

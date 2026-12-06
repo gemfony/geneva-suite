@@ -117,13 +117,13 @@ public:
     /**
      * @brief Logs a message of a given severity; unless overridden, as log(message)
      *
-     * GLogger calls this overload: GEM_LOGGING passes logType::LOGGING, GEM_WARNING logType::WARNING,
-     * GEM_ERROR logType::ERROR_REPORT and GEM_LOGEXIT logType::EXIT. A target that has a use for the severity overrides it.
+     * GLogger calls this overload: GEM_LOGGING passes LogType::LOGGING, GEM_WARNING LogType::WARNING,
+     * GEM_ERROR LogType::ERROR_REPORT and GEM_LOGEXIT LogType::EXIT. A target that has a use for the severity overrides it.
      *
      * @param message The log message to be emitted by the target
      * @param severity The kind of message
      */
-    virtual void log(std::string const &message, [[maybe_unused]] logType severity) const {
+    virtual void log(std::string const &message, [[maybe_unused]] LogType severity) const {
         this->log(message);
     }
 
@@ -138,7 +138,7 @@ public:
     virtual void logWithSource(
         std::string const &message,
         std::string const &extension,
-        [[maybe_unused]] logType severity
+        [[maybe_unused]] LogType severity
     ) const {
         this->logWithSource(message, extension);
     }
@@ -335,14 +335,14 @@ public:
 
     /***************************************************************************/
     /** @brief Hands a message to every registered log target, or to the default one */
-    void log(std::string const &message, logType severity = logType::LOGGING) const;
+    void log(std::string const &message, LogType severity = LogType::LOGGING) const;
 
     /***************************************************************************/
     /** @brief Hands a message and its source to every registered log target, or to the default one */
     void logWithSource(
         std::string const &message,
         std::string const &extension,
-        logType severity = logType::LOGGING
+        LogType severity = LogType::LOGGING
     ) const;
 
     /***************************************************************************/
@@ -424,7 +424,7 @@ private:
     /** @brief Locks the logger's mutex, unless this thread is handing a message to the targets */
     [[nodiscard]] std::unique_lock<std::mutex> lock_() const;
     /** @brief Calls the targets for log() and logWithSource() */
-    void deliver_(std::string const &message, std::string const *extension, logType severity) const;
+    void deliver_(std::string const &message, std::string const *extension, LogType severity) const;
 
     std::vector<std::shared_ptr<GBaseLogTarget>> log_cnt_; ///< Contains the log targets
     mutable std::mutex logger_mutex_; ///< Needed for concurrent access to the log targets
@@ -446,15 +446,15 @@ public:
     /**
      * @brief A constructor that stores the logging type only
      */
-    explicit GManipulator(logType lt);
+    explicit GManipulator(LogType lt);
     /**
      * @brief A constructor that stores both accompanying information and the logging type
      */
-    GManipulator(std::string accomp_info, logType lt);
+    GManipulator(std::string accomp_info, LogType lt);
     /**
-     * @brief A constructor that additionally stores a process return code (for logType::EXIT)
+     * @brief A constructor that additionally stores a process return code (for LogType::EXIT)
      */
-    GManipulator(std::string accomp_info, logType lt, int return_code);
+    GManipulator(std::string accomp_info, LogType lt, int return_code);
 
     /*************************************************************************/
     // Deleted and defaulted constructors, destructor and assignment operators.
@@ -472,24 +472,24 @@ public:
     /**
      * @brief Retrieves the stored logging type
      */
-    [[nodiscard]] logType getLogType() const;
+    [[nodiscard]] LogType logType() const;
     /**
      * @brief Retrieves stored accompanying information (if any)
      */
-    [[nodiscard]] std::string getAccompInfo() const;
+    [[nodiscard]] std::string accompInfo() const;
     /**
      * @brief Checks whether any accompanying information is available
      */
     [[nodiscard]] bool hasAccompInfo() const;
     /**
-     * @brief Retrieves the stored process return code (meaningful for logType::EXIT)
+     * @brief Retrieves the stored process return code (meaningful for LogType::EXIT)
      */
-    [[nodiscard]] int getReturnCode() const;
+    [[nodiscard]] int returnCode() const;
 
 private:
     std::string accomp_info_; ///< Holds accompanying information
-    logType log_type_; ///< Holds the type of logging event used for instantiating the manipulator
-    int return_code_ = 0; ///< Process return code, used by logType::EXIT
+    LogType log_type_; ///< Holds the type of logging event used for instantiating the manipulator
+    int return_code_ = 0; ///< Process return code, used by LogType::EXIT
 };
 
 /******************************************************************************/
@@ -571,7 +571,7 @@ public:
     /**
      * @brief The content of the extension_ string
      */
-    std::string getExtension() const;
+    std::string extension() const;
     /**
      * @brief Checks whether a log file name has been registered
      */
@@ -579,7 +579,7 @@ public:
     /**
      * @brief The name of the manually specified file
      */
-    std::filesystem::path getOneTimeLogFile() const;
+    std::filesystem::path oneTimeLogFile() const;
 
     /****************************************************************************/
     /**
@@ -655,7 +655,7 @@ inline GLogStreamer GLogger::toFile(std::filesystem::path path) {
  * use-after-free hazard structurally.
  */
 template <>
-struct gsingleton_never_destroy<GLogger> : std::true_type {};
+struct SingletonNeverDestroy<GLogger> : std::true_type {};
 
 /******************************************************************************/
 /**
@@ -712,24 +712,24 @@ void recordError(std::string_view where, std::string_view what);
 // Reports an error where it is finally handled -- where it ends a task or the program: through the
 // log targets, and appended to GEM-EXCEPTION.log (see Gem::Common::recordError()). It does not throw.
 #define GEM_ERROR                                                                                  \
-    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::logType::ERROR_REPORT)
+    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::LogType::ERROR_REPORT)
 #define GEM_TERMINATION                                                                            \
-    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::logType::TERMINATION)
+    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::LogType::TERMINATION)
 #define GEM_WARNING                                                                                \
-    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::logType::WARNING)
-#define GEM_LOGGING Gem::Common::GManipulator(Gem::Common::logType::LOGGING)
-#define GEM_FILE    Gem::Common::GManipulator(Gem::Common::logType::FILE)
+    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::LogType::WARNING)
+#define GEM_LOGGING Gem::Common::GManipulator(Gem::Common::LogType::LOGGING)
+#define GEM_FILE    Gem::Common::GManipulator(Gem::Common::LogType::FILE)
 // Logs the streamed message and then exits the process CLEANLY with the given return code
 // (std::exit, no core dump) -- the graceful counterpart to GEM_TERMINATION, e.g. for command-line
 // errors or other deliberate early exits.
 #define GEM_LOGEXIT(returncode)                                                                    \
     Gem::Common::GManipulator(                                                                     \
         Gem::Common::locationString(),                                                             \
-        Gem::Common::logType::EXIT,                                                                \
+        Gem::Common::LogType::EXIT,                                                                \
         (returncode)                                                                               \
     )
-#define GEM_STDOUT Gem::Common::GManipulator(Gem::Common::logType::STDOUT)
+#define GEM_STDOUT Gem::Common::GManipulator(Gem::Common::LogType::STDOUT)
 #define GEM_STDERR                                                                                 \
-    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::logType::STDERR)
+    Gem::Common::GManipulator(Gem::Common::locationString(), Gem::Common::LogType::STDERR)
 
 /******************************************************************************/

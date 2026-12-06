@@ -55,10 +55,10 @@ namespace GenomeOnlyExample {
 // clang-format off
 // NOLINTBEGIN(modernize-use-designated-initializers)
 //! [class-comment-genome-only]
-class MyIndividual : public GGenomeT<MyIndividual> {
+class GMyIndividual : public GGenomeT<GMyIndividual> {
 public:
     static constexpr bool genome_only = true; // opt into the generated empty member list
-    MyIndividual() {
+    GMyIndividual() {
         GGenomeBuilder b;
         b.addDouble(Bounds{-10., 10.}).init(0.); // structure only; adaptors on the OA config
         this->setGenome(b.build());
@@ -74,10 +74,10 @@ protected:
 } // namespace GenomeOnlyExample
 
 namespace ExtraStateExample {
-class MyIndividual : public GGenomeT<MyIndividual> {
+class GMyIndividual : public GGenomeT<GMyIndividual> {
 public:
     static constexpr std::string_view class_name = "MyIndividualWithState";
-    MyIndividual() {
+    GMyIndividual() {
         this->setGenome(GGenomeBuilder().build());
     }
 
@@ -85,7 +85,7 @@ public:
     //! [class-comment-extra-state]
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     template <typename self_type> auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::make_member("my_extra_", self.my_extra_));
+        return std::make_tuple(Gem::Common::makeMember("my_extra_", self.my_extra_));
     }
     //! [class-comment-extra-state]
     // clang-format on
@@ -104,12 +104,12 @@ namespace FactoryExample {
 // clang-format off
 // NOLINTBEGIN(modernize-use-designated-initializers)
 //! [class-comment-factory]
-class MyConfiguredIndividual : public GGenomeT<MyConfiguredIndividual> {
+class GMyConfiguredIndividual : public GGenomeT<GMyConfiguredIndividual> {
 public:
     static constexpr bool genome_only = true;   // the genome is all its state
     static constexpr std::string_view class_name = "MyConfiguredIndividual";
 
-    MyConfiguredIndividual() = default;   // genome is installed by the factory
+    GMyConfiguredIndividual() = default;   // genome is installed by the factory
 
     struct Config {
         std::size_t par_dim = 5;
@@ -135,8 +135,8 @@ protected:
 };
 
 auto makeIndividual() {
-    GIndividualFactoryT<MyConfiguredIndividual> f; // reads ./config/<class_name>.json
-    return f.get_as<MyConfiguredIndividual>();
+    GIndividualFactoryT<GMyConfiguredIndividual> f; // reads ./config/<class_name>.json
+    return f.get_as<GMyConfiguredIndividual>();
 }
 //! [class-comment-factory]
 // NOLINTEND(modernize-use-designated-initializers)
@@ -189,8 +189,8 @@ struct MySerialized {
 int main() {
     const auto individual = FactoryExample::makeIndividual();
     const auto settings = SettingsExample::load();
-    const GenomeOnlyExample::MyIndividual only;
-    const ExtraStateExample::MyIndividual extra;
+    const GenomeOnlyExample::GMyIndividual only;
+    const ExtraStateExample::GMyIndividual extra;
     std::cout << "The class comments' examples hold " << individual->countParameters<double>()
               << ", " << settings.par_dim << ", " << only.countParameters<double>() << " and "
               << extra.countParameters<double>() << "\n";

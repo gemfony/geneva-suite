@@ -63,8 +63,8 @@
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GCourtierEnums.hpp"     // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
-#include "courtier/GSubmissionStatusT.hpp" // submission_status_t (workOn's return type)
+#include "courtier/GCourtierEnums.hpp"    // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
+#include "courtier/GSubmissionStatus.hpp" // SubmissionStatus (workOn's return type)
 // --- Submission goes through the one process-wide consumer (GConsumerRegistry): the algorithm is
 //     transport-agnostic, it just reads that consumer and calls processBatch(), see workOn ---
 #include "courtier/GBaseConsumerT.hpp"
@@ -83,8 +83,11 @@ class GOptimizer; // a friend of the algorithm base (checkpointFits(), the popul
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
+/// The general default population size
+inline constexpr std::size_t DEFAULT_POPULATION_SIZE = 100;
+
 // Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
-// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD gradientMethod).
+// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD GradientMethod).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -115,46 +118,46 @@ struct GOptimizationAlgorithmSettings {
      * MPI ranks
      */
     std::uint16_t n_adaption_threads = 0;
-    std::uint32_t max_iterations = DEFAULTMAXIT; ///< The maximum number of iterations (0: none)
+    std::uint32_t max_iterations = 1000; ///< The maximum number of iterations (0: none)
     /**
      * The minimum number of iterations (0: none). It comes first: until it is reached, only a stop
      * request and the termination file end the run; the maxima of iterations, evaluations and
      * duration, the stall limit and the quality threshold wait for it
      */
-    std::uint32_t min_iterations = DEFAULTMINIT;
+    std::uint32_t min_iterations = 0;
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
-    std::uint32_t max_stall_iterations = DEFAULTMAXSTALLIT;
+    std::uint32_t max_stall_iterations = 20;
     /**
      * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
      * would exceed it, never within one. min_iterations and min_duration come first: until both are
      * reached the run goes on, beyond this limit if need be
      */
-    std::uint64_t max_evaluations = DEFAULTMAXEVALUATIONS;
+    std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
     std::optional<std::filesystem::path> termination_file;
     /// The time-to-live (in dispatch rounds) of an entry of a networked consumer's late-return buffer
-    std::uint64_t late_return_ttl = DEFAULTLATERETURNTTL;
+    std::uint64_t late_return_ttl = 2;
     /**
      * The capacity of a networked consumer's late-return buffer, as a multiple of the population
      * size (0: no late-return buffering)
      */
-    double late_return_cap_factor = DEFAULTLATERETURNCAPFACTOR;
+    double late_return_cap_factor = 2.0;
     /// The number of iterations after which a report is issued (0: none)
-    std::uint32_t report_interval = DEFAULTREPORTITER;
+    std::uint32_t report_interval = 1;
     /**
      * The number of best individuals recorded: the capacity of the global and of the iteration archive
      * (0: no limit; the global archive then keeps every distinct individual offered to it)
      */
-    std::size_t n_record_best_individuals = DEFNRECORDBESTINDIVIDUALS;
+    std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
     /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
-    std::int32_t checkpoint_interval = DEFAULTCHECKPOINTIT;
+    std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
-    std::filesystem::path checkpoint_directory = DEFAULTCPDIR;
+    std::filesystem::path checkpoint_directory = "./checkpoints/";
     std::string checkpoint_base_name =
-        DEFAULTCPBASENAME;            ///< The significant part of a checkpoint's file name
+        "geneva.cp";                  ///< The significant part of a checkpoint's file name
     bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
-    Gem::Common::serializationMode checkpoint_format = DEFAULTCPSERMODE;
+    Gem::Common::SerializationMode checkpoint_format = Gem::Common::SerializationMode::JSON;
     /**
      * A raw fitness at or beyond which the run stops: equal to it or better in the direction of the
      * optimization (not set: none)
@@ -172,7 +175,7 @@ struct GOptimizationAlgorithmSettings {
      */
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
-    bool emit_termination_reason = DEFAULTEMITTERMINATIONREASON;
+    bool emit_termination_reason = true;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -278,7 +281,7 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "format",
                     &S::checkpoint_format,
-                    "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                    "The format of the checkpoint files: BINARY or JSON"
                 )
             ),
             setting(
@@ -366,7 +369,7 @@ class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-func
   , public Interface::GOptimizerIT<GOptimizationAlgorithmBase> {
 private:
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     // The test-access point: the unit tests pin the boundaries of the halt criteria and of the stall
     // action on a hand-set run state, and the calls of the run loop; no public function reaches them.
@@ -378,18 +381,18 @@ private:
     /**
      * Single declaration of this class'es local data members. This drives the
      * GReflectiveInterfaceBaseT-generated serialize(), load_(), compare_() and name_() from one
-     * place. Plain members use make_member(); the cloneable pointer container
-     * pluggable_monitors_cnt_ uses make_cloneable_container_member() (deep-cloned on load);
-     * the atomic halted_ uses make_atomic_member() (loaded via .store(.load()), compared via
+     * place. Plain members use makeMember(); the cloneable pointer container
+     * pluggable_monitors_cnt_ uses makeCloneableContainerMember() (deep-cloned on load);
+     * the atomic halted_ uses makeAtomicMember() (loaded via .store(.load()), compared via
      * its loaded value, serialised through the std::atomic<bool> free serialization).
      *
      * The two members that are NOT plain-and-serialized are expressed through their own
      * descriptor kinds, so the whole class still derives from this one list:
-     *  - the population population_ uses make_cloneable_container_member() (deep-cloned on load,
+     *  - the population population_ uses makeCloneableContainerMember() (deep-cloned on load,
      *    element-wise compared);
      *  - best_iteration_individuals_pq_ is transient (per iteration) and must never be
      *    persisted, yet two live algorithms are only equal if they agree on it, so it uses
-     *    make_transient_member() (skipped by serialize, copied on load, still compared).
+     *    makeTransientMember() (skipped by serialize, copied on load, still compared).
      *
      * The settings are not in this list: the most derived class holds them (settings()) and
      * lists them as one member of its own.
@@ -399,33 +402,33 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_container_member("population_", self.population_),
-            Gem::Common::make_member("iteration_", self.iteration_),
-            Gem::Common::make_member("offset_", self.offset_),
-            Gem::Common::make_member("chain_offset_", self.chain_offset_),
-            Gem::Common::make_member("n_evaluations_", self.n_evaluations_),
-            Gem::Common::make_member(
+            Gem::Common::makeCloneableContainerMember("population_", self.population_),
+            Gem::Common::makeMember("iteration_", self.iteration_),
+            Gem::Common::makeMember("offset_", self.offset_),
+            Gem::Common::makeMember("chain_offset_", self.chain_offset_),
+            Gem::Common::makeMember("n_evaluations_", self.n_evaluations_),
+            Gem::Common::makeMember(
                 "best_global_individuals_pq_",
                 self.best_global_individuals_pq_
             ),
-            Gem::Common::make_member("default_population_size_", self.default_population_size_),
-            Gem::Common::make_member(
+            Gem::Common::makeMember("default_population_size_", self.default_population_size_),
+            Gem::Common::makeMember(
                 "best_known_primary_fitness_",
                 self.best_known_primary_fitness_
             ),
-            Gem::Common::make_member(
+            Gem::Common::makeMember(
                 "best_current_primary_fitness_",
                 self.best_current_primary_fitness_
             ),
-            Gem::Common::make_member("stall_counter_", self.stall_counter_),
-            Gem::Common::make_member("cp_last_", self.cp_last_),
-            Gem::Common::make_atomic_member("halted_", self.halted_),
-            Gem::Common::make_cloneable_container_member(
+            Gem::Common::makeMember("stall_counter_", self.stall_counter_),
+            Gem::Common::makeMember("cp_last_", self.cp_last_),
+            Gem::Common::makeAtomicMember("halted_", self.halted_),
+            Gem::Common::makeCloneableContainerMember(
                 "pluggable_monitors_cnt_",
                 self.pluggable_monitors_cnt_
             ),
             // Transient per-iteration best set: not persisted, but part of comparable identity (see above).
-            Gem::Common::make_transient_member(
+            Gem::Common::makeTransientMember(
                 "best_iteration_individuals_pq_",
                 self.best_iteration_individuals_pq_
             )
@@ -485,10 +488,10 @@ private:
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        Gem::Common::serialize_members(ar, this->localMembers_());
+        Gem::Common::serializeMembers(ar, this->localMembers_());
         if constexpr(not archive_type::is_saving) {
             // The transient iteration archive is not in the archive: it takes the loaded capacity
-            best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.getMaxSize());
+            best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.maxSize());
         }
     }
 
@@ -566,7 +569,7 @@ public:
      *  is registered, and what a post-processor's allow-list names.
      * @return The mnemonic of this algorithm
      */
-    [[nodiscard]] std::string getAlgorithmMnemonic() const {
+    [[nodiscard]] std::string algorithmMnemonic() const {
         return this->getAlgorithmMnemonic_();
     }
 
@@ -596,7 +599,7 @@ public:
      *
      * @return The OA-owned adaption configuration in effect for this run, or null if there is none
      */
-    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
+    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const {
         return {};
     }
 
@@ -688,22 +691,22 @@ public:
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
      */
-    [[nodiscard]] std::uint64_t getNEvaluations() const;
+    [[nodiscard]] std::uint64_t nEvaluations() const;
 
     /**
      * @brief Returns the current offset used to calculate the current iteration.
      */
-    [[nodiscard]] std::uint32_t getStartIteration() const;
+    [[nodiscard]] std::uint32_t startIteration() const;
 
     /** @brief Sets the number of iterations of a GOptimizer chain that ran before this algorithm */
     void setChainOffset(std::uint32_t chain_offset);
     /** @brief The number of iterations of a GOptimizer chain that ran before this algorithm */
-    [[nodiscard]] std::uint32_t getChainOffset() const;
+    [[nodiscard]] std::uint32_t chainOffset() const;
 
     /**
      * @brief Retrieves the current number of failed optimization attempts.
      */
-    [[nodiscard]] std::uint32_t getStallCounter() const;
+    [[nodiscard]] std::uint32_t stallCounter() const;
 
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
@@ -723,7 +726,7 @@ public:
      * @tparam T The concrete individual type (GGenome itself, or a class derived from it)
      * @param pos The position in the population
      * @return The individual at @p pos
-     * @throws gem_exception if @p pos is not a position of the population, or (in a build
+     * @throws GException if @p pos is not a position of the population, or (in a build
      *         without NDEBUG) if the individual is not a T
      */
     template <typename T>
@@ -736,7 +739,7 @@ public:
             this->size()
         );
         const Genome::GGenome *const individual = population_.at(pos).get();
-        return *Gem::Common::g_ptr_conversion<Genome::GGenome, T>(individual);
+        return *Gem::Common::ptrConversion<Genome::GGenome, T>(individual);
     }
 
     /***************************************************************************/
@@ -850,7 +853,7 @@ protected:
      *  every change of an individual marks it due -- and reconciles the span in place; an unchanged
      *  individual keeps its result and is not counted as an evaluation.
      */
-    Gem::Courtier::submission_status_t workOn(
+    Gem::Courtier::SubmissionStatus workOn(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end
@@ -862,7 +865,7 @@ protected:
      * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
      * move-back, the scratch rides along on each individual untouched.
      */
-    Gem::Courtier::submission_status_t workOnPopulation(std::size_t start, std::size_t end);
+    Gem::Courtier::SubmissionStatus workOnPopulation(std::size_t start, std::size_t end);
 
     /**
      * @brief Erases the individuals an evaluation outside courtier left unusable (still due for
@@ -872,7 +875,7 @@ protected:
      * substitute marked as such. An algorithm that evaluates on its own (the meta-EA runs its
      * individuals on a pool of its own) reports what it got in @p status.
      */
-    void discardUnusableItems_(const Gem::Courtier::submission_status_t &status);
+    void discardUnusableItems_(const Gem::Courtier::SubmissionStatus &status);
 
     /**
      * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE
@@ -1294,26 +1297,30 @@ private:
         population_;              ///< The individuals of the run (population())
     std::uint32_t iteration_ = 0; ///< The current iteration
     std::uint32_t offset_ =
-        DEFAULTOFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
-    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (getChainOffset())
+        DEFAULT_OFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
+    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
     /**
      * A priority queue with the best individuals found so far; a run sizes it to the setting
      * n_record_best_individuals at its start
      */
-    Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
+    Genome::GGenomeFixedSizePriorityQueue best_global_individuals_pq_{
+        DEFAULT_N_RECORD_BEST_INDIVIDUALS
+    };
     /**
      * A priority queue with the best individuals of a given iteration, of the same capacity as the
      * global one
      */
-    Genome::GGenomeFixedSizePriorityQueue best_iteration_individuals_pq_{DEFNRECORDBESTINDIVIDUALS};
+    Genome::GGenomeFixedSizePriorityQueue best_iteration_individuals_pq_{
+        DEFAULT_N_RECORD_BEST_INDIVIDUALS
+    };
 
     /**
      * The nominal size of the population of an algorithm whose size follows from the genome, set
      * by its run (see configuredPopulationSize_())
      */
-    std::size_t default_population_size_ = DEFAULTPOPULATIONSIZE;
+    std::size_t default_population_size_ = DEFAULT_POPULATION_SIZE;
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
     Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 
@@ -1346,7 +1353,7 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
-    Gem::Courtier::submission_status_t workOnViaConsumer_(
+    Gem::Courtier::SubmissionStatus workOnViaConsumer_(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end

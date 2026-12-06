@@ -83,7 +83,7 @@ using Gem::Common::GNumberOrAuto;
  * gauss(), biGauss() or int32Gauss(): the adapting algorithm chooses the rate when it adopts the
  * configuration. A configuration file writes it "auto".
  */
-using Gem::Common::automatic;
+using Gem::Common::AUTOMATIC;
 
 /******************************************************************************/
 /**
@@ -95,7 +95,7 @@ using Gem::Common::automatic;
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
- *                       (DEFAULTSIGMASIGMA).
+ *                       (DEFAULT_SIGMA_SIGMA).
  * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
  *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
  *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
@@ -111,8 +111,7 @@ using Gem::Common::automatic;
  *
  * An int32 group self-adapts with its own rate in every mode (automatic: 0.2).
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-enum class stepControl : std::uint8_t {
+enum class StepControl : std::uint8_t {
     SELF_ADAPT = 0,
     SELF_ADAPT_SCALED = 1,
     ONE_FIFTH = 2,
@@ -122,16 +121,16 @@ enum class stepControl : std::uint8_t {
 /**
  * @brief The names of the step-size controls, as a configuration file holds them
  */
-constexpr auto gem_enum_names(stepControl) {
-    return std::to_array<std::pair<stepControl, std::string_view>>(
-        {{stepControl::SELF_ADAPT, "SELF_ADAPT"},
-         {stepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
-         {stepControl::ONE_FIFTH, "ONE_FIFTH"},
-         {stepControl::CSA, "CSA"}}
+constexpr auto gem_enum_names(StepControl) {
+    return std::to_array<std::pair<StepControl, std::string_view>>(
+        {{StepControl::SELF_ADAPT, "SELF_ADAPT"},
+         {StepControl::SELF_ADAPT_SCALED, "SELF_ADAPT_SCALED"},
+         {StepControl::ONE_FIFTH, "ONE_FIFTH"},
+         {StepControl::CSA, "CSA"}}
     );
 }
 
-// stepControl streams as its integer code through the shared machinery of
+// StepControl streams as its integer code through the shared machinery of
 // GCommonEnums.hpp (its values are those of its name table). Re-export the
 // operators so ADL finds them in this namespace even when this header is
 // included on its own.
@@ -214,15 +213,15 @@ checkProbability(std::string_view adaptor, double p, double min_p, double max_p,
  * adaption file (GAdaptionRules) gives the same fields under the same names (keys()).
  */
 struct GaussSettings {
-    double sigma = DEFAULTSIGMA;           ///< the start sigma, a fraction of the parameter's range
-    GNumberOrAuto sigma_sigma = automatic; ///< the self-adaption rate of sigma, or automatic
-    double min_sigma = DEFAULTMINSIGMA;    ///< the lower bound of sigma (fraction of the range)
-    double max_sigma = DEFAULTMAXSIGMA;    ///< the upper bound of sigma (fraction of the range)
-    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
+    double sigma = 0.025;                  ///< the start sigma, a fraction of the parameter's range
+    GNumberOrAuto sigma_sigma = AUTOMATIC; ///< the self-adaption rate of sigma, or automatic
+    double min_sigma = 0.001;              ///< the lower bound of sigma (fraction of the range)
+    double max_sigma = 1;                  ///< the upper bound of sigma (fraction of the range)
+    double adaption_probability = 1.0;     ///< the probability that a value is changed
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
-    std::uint32_t adaption_threshold = DEFAULTADAPTIONTHRESHOLD; ///< sigma adapts every that many
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    std::uint32_t adaption_threshold = DEFAULT_ADAPTION_THRESHOLD; ///< sigma adapts every that many
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
 
@@ -231,7 +230,7 @@ struct GaussSettings {
      * [min_sigma, max_sigma], bounds below 0 or inverted, probabilities outside [0, 1] or outside
      * their bounds, negative self-adaption rates
      * @param adaptor The adaptor, for the message: gauss() or int32Gauss()
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check(std::string_view adaptor = "gauss()") const {
         Detail::checkSetting(adaptor, "sigma", sigma, DBL_MIN, HUGE_VAL);
@@ -265,7 +264,7 @@ struct GaussSettings {
                 "The self-adaption rate of adaption_probability"
             ),
             setting("adaption_threshold", &S::adaption_threshold, "Sigma adapts every that many"),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
                 &S::min_adaption_probability,
@@ -293,32 +292,32 @@ using Int32GaussSettings = GaussSettings;
  * delta are fractions of the parameter's range.
  */
 struct BiGaussSettings {
-    double sigma1 = DEFAULTSIGMA;                ///< the start sigma of the first Gaussian
-    GNumberOrAuto sigma_sigma1 = automatic;      ///< the self-adaption rate of sigma1, or automatic
-    double min_sigma1 = DEFAULTMINSIGMA;         ///< the lower bound of sigma1
-    double max_sigma1 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma1
-    double sigma2 = DEFAULTSIGMA;                ///< the start sigma of the second Gaussian
-    GNumberOrAuto sigma_sigma2 = automatic;      ///< the self-adaption rate of sigma2, or automatic
-    double min_sigma2 = DEFAULTMINSIGMA;         ///< the lower bound of sigma2
-    double max_sigma2 = DEFAULTMAXSIGMA;         ///< the upper bound of sigma2
-    double delta = DEFAULTDELTA;                 ///< the start distance of the two peaks
-    GNumberOrAuto sigma_delta = automatic;       ///< the self-adaption rate of delta, or automatic
-    double min_delta = 0.;                       ///< the lower bound of delta
-    double max_delta = DEFAULTMAXSIGMA;          ///< the upper bound of delta
-    double adaption_probability = DEFAULTADPROB; ///< the probability that a value is changed
-    bool use_symmetric_sigmas = false;           ///< whether both Gaussians use sigma1
+    double sigma1 = 0.025;                  ///< the start sigma of the first Gaussian
+    GNumberOrAuto sigma_sigma1 = AUTOMATIC; ///< the self-adaption rate of sigma1, or automatic
+    double min_sigma1 = 0.001;              ///< the lower bound of sigma1
+    double max_sigma1 = 1;                  ///< the upper bound of sigma1
+    double sigma2 = 0.025;                  ///< the start sigma of the second Gaussian
+    GNumberOrAuto sigma_sigma2 = AUTOMATIC; ///< the self-adaption rate of sigma2, or automatic
+    double min_sigma2 = 0.001;              ///< the lower bound of sigma2
+    double max_sigma2 = 1;                  ///< the upper bound of sigma2
+    double delta = 0.5;                     ///< the start distance of the two peaks
+    GNumberOrAuto sigma_delta = AUTOMATIC;  ///< the self-adaption rate of delta, or automatic
+    double min_delta = 0.;                  ///< the lower bound of delta
+    double max_delta = 1;                   ///< the upper bound of delta
+    double adaption_probability = 1.0;      ///< the probability that a value is changed
+    bool use_symmetric_sigmas = false;      ///< whether both Gaussians use sigma1
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t adaption_threshold =
-        DEFAULTADAPTIONTHRESHOLD;                      ///< the sigmas adapt every that many
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+        DEFAULT_ADAPTION_THRESHOLD;                     ///< the sigmas adapt every that many
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
 
     /**
      * @brief Refuses numbers that do not fit together (see GaussSettings::check()), for sigma1,
      * sigma2 and delta alike
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check() const {
         Detail::checkSetting("biGauss()", "sigma1", sigma1, DBL_MIN, HUGE_VAL);
@@ -368,7 +367,7 @@ struct BiGaussSettings {
                 &S::adaption_threshold,
                 "The sigmas adapt every that many"
             ),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER"),
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
             setting(
                 "min_adaption_probability",
                 &S::min_adaption_probability,
@@ -388,17 +387,17 @@ struct BiGaussSettings {
  * default as its initializer (see GaussSettings): flip({.adaption_probability = 0.1})
  */
 struct FlipSettings {
-    double adaption_probability = DEFAULTFLIPADPROB; ///< the probability that a value is flipped
+    double adaption_probability = 0.05; ///< the probability that a value is flipped
     double adapt_adaption_probability =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
-    adaptionMode mode = adaptionMode::WITHPROBABILITY; ///< always / with probability / never
+    AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
 
     /**
      * @brief Refuses probabilities outside [0, 1] or outside their bounds, and a negative
      * self-adaption rate
-     * @throws gem_exception naming the field
+     * @throws GException naming the field
      */
     void check() const {
         Detail::checkProbability(
@@ -435,7 +434,7 @@ struct FlipSettings {
                 &S::max_adaption_probability,
                 "The upper bound of adaption_probability"
             ),
-            setting("mode", &S::mode, "ALWAYS, WITHPROBABILITY or NEVER")
+            setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER")
         );
     }
 };
@@ -450,7 +449,7 @@ struct FlipSettings {
  * @tparam T The channel's parameter type (double, float, std::int32_t or bool)
  */
 template <typename T>
-class GGroupConfigHandle {
+class GGroupConfigHandleT {
     // Only the configuration hands out handles (groupDouble() etc., forLabel())
     friend class GAdaptionConfig;
 
@@ -462,7 +461,7 @@ class GGroupConfigHandle {
      *
      * @param groups Non-owning pointers to the GroupSpec objects this handle will configure (must outlive the handle)
      */
-    explicit GGroupConfigHandle(std::vector<GroupSpec<T> *> groups)
+    explicit GGroupConfigHandleT(std::vector<GroupSpec<T> *> groups)
       : groups_(std::move(groups)) {
         /* nothing */
     }
@@ -474,7 +473,7 @@ public:
      * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &gauss(const GaussSettings &g) {
+    GGroupConfigHandleT &gauss(const GaussSettings &g) {
         static_assert(
             std::is_floating_point_v<T>,
             "gauss() is only available for floating point groups"
@@ -489,7 +488,7 @@ public:
      * @param b The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &biGauss(const BiGaussSettings &b) {
+    GGroupConfigHandleT &biGauss(const BiGaussSettings &b) {
         static_assert(
             std::is_floating_point_v<T>,
             "biGauss() is only available for floating point groups"
@@ -526,7 +525,7 @@ public:
      * @param g The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &int32Gauss(const Int32GaussSettings &g) {
+    GGroupConfigHandleT &int32Gauss(const Int32GaussSettings &g) {
         static_assert(
             std::is_same_v<T, std::int32_t>,
             "int32Gauss() is only available for int32 groups"
@@ -542,7 +541,7 @@ public:
      * @param f The numbers; those not given are the library defaults
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &flip(const FlipSettings &f) {
+    GGroupConfigHandleT &flip(const FlipSettings &f) {
         static_assert(
             std::is_integral_v<T>,
             "flip() is only available for integer / boolean groups"
@@ -565,12 +564,12 @@ public:
      * @param mode The adaption mode to apply to every adaptor kind of the spanned groups
      * @return A reference to this handle, for fluent chaining
      */
-    GGroupConfigHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
+    GGroupConfigHandleT &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         for(GroupSpec<T> *g : groups_) {
             g->gauss.mode = mode;
             g->bigauss.mode = mode;
             g->flip.mode = mode;
-            g->active = (mode != adaptionMode::NEVER);
+            g->active = (mode != AdaptionMode::NEVER);
         }
         return *this;
     }
@@ -614,7 +613,7 @@ private:
      */
     static void setRate(adaption_value_type &field, bool &is_automatic, GNumberOrAuto rate) {
         is_automatic = rate.isAutomatic();
-        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULTSIGMASIGMA));
+        field = static_cast<adaption_value_type>(rate.valueOr(DEFAULT_SIGMA_SIGMA));
     }
 
     std::vector<GroupSpec<T> *> groups_;
@@ -640,10 +639,10 @@ class GLabelConfigHandle {
      * @param b The handle spanning the labelled bool groups
      */
     GLabelConfigHandle(
-        GGroupConfigHandle<double> d,
-        GGroupConfigHandle<float> f,
-        GGroupConfigHandle<std::int32_t> i,
-        GGroupConfigHandle<bool> b
+        GGroupConfigHandleT<double> d,
+        GGroupConfigHandleT<float> f,
+        GGroupConfigHandleT<std::int32_t> i,
+        GGroupConfigHandleT<bool> b
     )
       : d_(std::move(d))
       , f_(std::move(f))
@@ -698,7 +697,7 @@ public:
      * @param mode The adaption mode to apply to all labelled groups
      * @return A reference to this handle, for fluent chaining
      */
-    GLabelConfigHandle &adaptionMode(Gem::Geneva::adaptionMode mode) {
+    GLabelConfigHandle &adaptionMode(Gem::Geneva::AdaptionMode mode) {
         d_.adaptionMode(mode);
         f_.adaptionMode(mode);
         i_.adaptionMode(mode);
@@ -707,10 +706,10 @@ public:
     }
 
 private:
-    GGroupConfigHandle<double> d_;
-    GGroupConfigHandle<float> f_;
-    GGroupConfigHandle<std::int32_t> i_;
-    GGroupConfigHandle<bool> b_;
+    GGroupConfigHandleT<double> d_;
+    GGroupConfigHandleT<float> f_;
+    GGroupConfigHandleT<std::int32_t> i_;
+    GGroupConfigHandleT<bool> b_;
 };
 
 /******************************************************************************/
@@ -741,7 +740,7 @@ public:
      * @param genome The genome whose (structure-only) layout is snapshotted into this config
      */
     explicit GAdaptionConfig(const GGenome &genome) {
-        initFrom(*genome.getLayout());
+        initFrom(*genome.layout());
     }
     /**
      * @brief Builds a config describing exactly the groups of the passed layout.
@@ -777,7 +776,7 @@ public:
      * @param index The position of the target group within the double channel
      * @return A handle spanning that single double group (throws if index is out of range)
      */
-    GGroupConfigHandle<double> groupDouble(std::size_t index) {
+    GGroupConfigHandleT<double> groupDouble(std::size_t index) {
         return oneHandle(d_, index, "double");
     }
     /**
@@ -786,7 +785,7 @@ public:
      * @param index The position of the target group within the float channel
      * @return A handle spanning that single float group (throws if index is out of range)
      */
-    GGroupConfigHandle<float> groupFloat(std::size_t index) {
+    GGroupConfigHandleT<float> groupFloat(std::size_t index) {
         return oneHandle(f_, index, "float");
     }
     /**
@@ -795,7 +794,7 @@ public:
      * @param index The position of the target group within the int32 channel
      * @return A handle spanning that single int32 group (throws if index is out of range)
      */
-    GGroupConfigHandle<std::int32_t> groupInt32(std::size_t index) {
+    GGroupConfigHandleT<std::int32_t> groupInt32(std::size_t index) {
         return oneHandle(i_, index, "int32");
     }
     /**
@@ -804,7 +803,7 @@ public:
      * @param index The position of the target group within the bool channel
      * @return A handle spanning that single bool group (throws if index is out of range)
      */
-    GGroupConfigHandle<bool> groupBool(std::size_t index) {
+    GGroupConfigHandleT<bool> groupBool(std::size_t index) {
         return oneHandle(b_, index, "bool");
     }
 
@@ -817,8 +816,8 @@ public:
     GLabelConfigHandle forLabel(const std::string &name) {
         const std::int32_t id = labelId(name);
         if(id < 0) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Label \"" << name << "\" is not present in the genome." << '\n'
             );
         }
@@ -826,8 +825,8 @@ public:
             h(labelHandle(d_, id), labelHandle(f_, id), labelHandle(i_, id), labelHandle(b_, id));
         if(d_labelEmpty(id) && f_labelEmpty(id) && i_labelEmpty(id) && b_labelEmpty(id)) {
             // Defensive: a registered label string with no group carrying its id (should not happen).
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Label \"" << name << "\" resolves to no group." << '\n'
             );
         }
@@ -843,7 +842,7 @@ public:
      * @param genome The genome whose layout is cross-checked against this config's group structure
      */
     void checkConsistency(const GGenome &genome) const {
-        checkConsistency(*genome.getLayout());
+        checkConsistency(*genome.layout());
     }
 
     /**
@@ -888,10 +887,10 @@ public:
         if(id < 0) {
             return out;
         }
-        collect(d_, ChannelTag::Double, id, out);
-        collect(f_, ChannelTag::Float, id, out);
-        collect(i_, ChannelTag::Int32, id, out);
-        collect(b_, ChannelTag::Bool, id, out);
+        collect(d_, ChannelTag::DOUBLE, id, out);
+        collect(f_, ChannelTag::FLOAT, id, out);
+        collect(i_, ChannelTag::INT32, id, out);
+        collect(b_, ChannelTag::BOOL, id, out);
         return out;
     }
 
@@ -930,7 +929,7 @@ public:
         max_unsuccessful_adaptions_ = max_unsuccessful_adaptions;
     }
     /** @brief @return The max consecutive unsuccessful adaptions per adaption */
-    [[nodiscard]] std::size_t getMaxUnsuccessfulAdaptions() const {
+    [[nodiscard]] std::size_t maxUnsuccessfulAdaptions() const {
         return max_unsuccessful_adaptions_;
     }
 
@@ -942,7 +941,7 @@ public:
         max_retries_until_valid_ = max_retries_until_valid;
     }
     /** @brief @return The max adaption retries until a valid solution is found */
-    [[nodiscard]] std::size_t getMaxRetriesUntilValid() const {
+    [[nodiscard]] std::size_t maxRetriesUntilValid() const {
         return max_retries_until_valid_;
     }
 
@@ -1069,17 +1068,17 @@ private:
      * @return A handle spanning the one selected group
      */
     template <typename T>
-    static GGroupConfigHandle<T>
+    static GGroupConfigHandleT<T>
     oneHandle(std::vector<GroupSpec<T>> &groups, std::size_t index, const char *channel) {
         if(index >= groups.size()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "In GAdaptionConfig::group" << channel << "(): Error!" << '\n'
                 << "Group index " << index << " is out of range (" << groups.size() << " groups)."
                 << '\n'
             );
         }
-        return GGroupConfigHandle<T>(std::vector<GroupSpec<T> *>{&groups[index]});
+        return GGroupConfigHandleT<T>(std::vector<GroupSpec<T> *>{&groups[index]});
     }
 
     /**
@@ -1091,14 +1090,14 @@ private:
      * @return A handle spanning all matching groups (possibly empty)
      */
     template <typename T>
-    static GGroupConfigHandle<T> labelHandle(std::vector<GroupSpec<T>> &groups, std::int32_t id) {
+    static GGroupConfigHandleT<T> labelHandle(std::vector<GroupSpec<T>> &groups, std::int32_t id) {
         std::vector<GroupSpec<T> *> targets;
         for(GroupSpec<T> &g : groups) {
             if(g.label_id == id) {
                 targets.push_back(&g);
             }
         }
-        return GGroupConfigHandle<T>(std::move(targets));
+        return GGroupConfigHandleT<T>(std::move(targets));
     }
 
     /**
@@ -1141,16 +1140,16 @@ private:
         const char *channel
     ) {
         if(cfg.size() != layout.size()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Group count mismatch on the " << channel << " channel: config has "
                 << cfg.size() << ", genome has " << layout.size() << '\n'
             );
         }
         for(auto const &[gi, c, l] : std::views::zip(std::views::iota(0uz), cfg, layout)) {
             if(c.start != l.start || c.len != l.len || c.label_id != l.label_id) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "Structural mismatch on the " << channel << " channel, group " << gi << '\n'
                 );
             }
@@ -1201,10 +1200,10 @@ private:
     // Adaption-retry policy (moved off the individual: the retry loop is an OA-owned adaption concern,
     // not per-individual data). Bounds the "guarantee a change, then a valid solution" loop in
     // adaptIndividual(). Defaults reproduce the previous per-individual values.
-    std::size_t max_unsuccessful_adaptions_ = Gem::Geneva::
-        DEFMAXUNSUCCESSFULADAPTIONS; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
-    std::size_t max_retries_until_valid_ = Gem::Geneva::
-        DEFMAXRETRIESUNTILVALID; ///< Max adaption retries until a valid solution is found (0 disables)
+    std::size_t max_unsuccessful_adaptions_ =
+        1000; ///< Max consecutive unsuccessful adaptions per adaption (0 disables)
+    std::size_t max_retries_until_valid_ =
+        10; ///< Max adaption retries until a valid solution is found (0 disables)
 };
 
 /******************************************************************************/

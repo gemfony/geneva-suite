@@ -79,7 +79,7 @@ public:
      * @brief The standard constructor -- initialization with class name, expectation and the
      * limit of floating point similarity.
      */
-    GToken(std::string caller, Gem::Common::expectation e, double limit);
+    GToken(std::string caller, Gem::Common::Expectation e, double limit);
 
     /*************************************************************************/
     // Defaulted or deleted constructors, destructor and assignment operators
@@ -102,11 +102,11 @@ public:
     /**
      * @brief Allows to retrieve the current state of the success counter.
      */
-    [[nodiscard]] std::size_t getSuccessCounter() const;
+    [[nodiscard]] std::size_t successCounter() const;
     /**
      * @brief Allows to retrieve the current state of the test counter.
      */
-    [[nodiscard]] std::size_t getTestCounter() const;
+    [[nodiscard]] std::size_t testCounter() const;
 
     /**
      * @brief Allows to check whether the expectation was met.
@@ -120,20 +120,20 @@ public:
     /**
      * @brief Allows to retrieve the expectation token.
      */
-    [[nodiscard]] Gem::Common::expectation getExpectation() const;
+    [[nodiscard]] Gem::Common::Expectation expectation() const;
     /**
      * @brief Allows to retrieve the maximum deviation of two floating point values that are
      * similar (FP_SIMILARITY).
      */
-    [[nodiscard]] double getLimit() const;
+    [[nodiscard]] double limit() const;
     /**
      * @brief Allows to retrieve the expectation token as a string.
      */
-    [[nodiscard]] std::string getExpectationStr() const;
+    [[nodiscard]] std::string expectationStr() const;
     /**
      * @brief Allows to retrieve the name of the caller.
      */
-    [[nodiscard]] std::string getCallerName() const;
+    [[nodiscard]] std::string callerName() const;
 
     /**
      * @brief Allows to register an error message e.g. obtained from a failed check.
@@ -142,7 +142,7 @@ public:
     /**
      * @brief Allows to register an exception obtained from a failed check.
      */
-    void registerErrorMessage(g_expectation_violation const &g);
+    void registerErrorMessage(GExpectationViolation const &g);
 
     /**
      * @brief Allows to retrieve the currently registered error messages.
@@ -168,7 +168,7 @@ private:
     /** @brief The name of the calling class */
     const std::string caller_;
     /** @brief The expectation to be met */
-    const Gem::Common::expectation e_ = Gem::Common::expectation::INEQUALITY;
+    const Gem::Common::Expectation e_ = Gem::Common::Expectation::INEQUALITY;
     /** @brief The maximum deviation of two floating point values that meet FP_SIMILARITY */
     const double limit_;
 };
@@ -186,13 +186,12 @@ std::ostream &operator<<(std::ostream &s, GToken const &g);
 /**
  * This struct facilitates transfer of comparable items to comparators. The expectation and the
  * limit of floating point similarity come from the GToken the items are compared under (see
- * compare_t()).
+ * compareIdentity()).
  *
  * @tparam T The type of the two items (held by const reference) to be compared
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-struct identity // NOLINT(cppcoreguidelines-special-member-functions)
+struct Identity // NOLINT(cppcoreguidelines-special-member-functions)
 {
 public:
     /***************************************************************************/
@@ -204,7 +203,7 @@ public:
      * @param x_name_var A human-readable name for the first item (moved into the struct)
      * @param y_name_var A human-readable name for the second item (moved into the struct)
      */
-    identity(T const &x_var, T const &y_var, std::string x_name_var, std::string y_name_var)
+    Identity(T const &x_var, T const &y_var, std::string x_name_var, std::string y_name_var)
       : x(x_var)
       , y(y_var)
       , x_name(std::move(x_name_var))
@@ -214,16 +213,16 @@ public:
     /***************************************************************************/
     // Deleted and defaulted functions / rule of five
 
-    identity() = delete;
-    identity(identity const &) = default;
-    identity(identity &&) = default;
+    Identity() = delete;
+    Identity(Identity const &) = default;
+    Identity(Identity &&) = default;
 
     // identity holds reference and const members, so the assignment operators
     // are implicitly deleted by the language. Declare the deletion explicitly
     // to surface that fact (a previous `= default` was misleading: defaulted
     // assignment on such a class is implicitly deleted, not user-provided).
-    identity &operator=(identity const &) = delete;
-    identity &operator=(identity &&) = delete;
+    Identity &operator=(Identity const &) = delete;
+    Identity &operator=(Identity &&) = delete;
 
     /***************************************************************************/
     /**
@@ -237,7 +236,7 @@ public:
      * @return An identity object whose items are the base-class views of this object's items
      */
     template <typename base_type>
-    explicit operator identity<base_type>() const {
+    explicit operator Identity<base_type>() const {
         // We use an internal function for the actual conversion
         // so we may check whether base_type is an actual base of T
         return to<base_type>();
@@ -261,7 +260,7 @@ private:
      */
     template <typename base_type>
         requires std::is_base_of_v<base_type, T>
-    [[nodiscard]] identity<base_type> to() const {
+    [[nodiscard]] Identity<base_type> to() const {
         auto const &x_conv = dynamic_cast<base_type const &>(x);
         auto const &y_conv = dynamic_cast<base_type const &>(y);
 
@@ -269,7 +268,7 @@ private:
         std::string const x_name_conv = "(" + base_name + ")" + x_name;
         std::string const y_name_conv = "(" + base_name + ")" + y_name;
 
-        return identity<base_type>(x_conv, y_conv, x_name_conv, y_name_conv);
+        return Identity<base_type>(x_conv, y_conv, x_name_conv, y_name_conv);
     }
 };
 
@@ -285,7 +284,7 @@ private:
  * @return A reference to the (modified) output stream, for chaining
  */
 template <typename T>
-std::ostream &operator<<(std::ostream &s, identity<T> const &i) {
+std::ostream &operator<<(std::ostream &s, Identity<T> const &i) {
     s << "Identity:" << '\n' << "x_name = " << i.x_name << '\n' << "y_name = " << i.y_name << '\n';
     return s;
 }
@@ -303,13 +302,13 @@ std::ostream &operator<<(std::ostream &s, identity<T> const &i) {
  * @return An identity object wrapping the two items and their names
  */
 template <typename T>
-identity<T> getIdentity(
+Identity<T> getIdentity(
     T const &x_var,
     T const &y_var,
     std::string const &x_name_var,
     std::string const &y_name_var
 ) {
-    return identity<T>(x_var, y_var, x_name_var, y_name_var);
+    return Identity<T>(x_var, y_var, x_name_var, y_name_var);
 }
 
 /******************************************************************************/
@@ -332,7 +331,7 @@ identity<T> getIdentity(
  * @return An identity object holding the base-class views of the two items
  */
 template <typename T, typename base_type>
-identity<base_type> getBaseIdentity(
+Identity<base_type> getBaseIdentity(
     T const &x_var,
     T const &y_var,
     std::string const &x_name_var,
@@ -341,7 +340,7 @@ identity<base_type> getBaseIdentity(
     auto const &x_var_base = dynamic_cast<const base_type &>(x_var);
     auto const &y_var_base = dynamic_cast<const base_type &>(y_var);
 
-    return identity<base_type>(x_var_base, y_var_base, x_name_var, y_name_var);
+    return Identity<base_type>(x_var_base, y_var_base, x_name_var, y_name_var);
 }
 
 /******************************************************************************/
@@ -368,8 +367,8 @@ identity<base_type> getBaseIdentity(
  */
 template <typename T>
 concept ComparedThroughMember =
-    gemfony_common_interface<T> ||
-    requires(T const &x, T const &y, Gem::Common::expectation e, double limit) {
+    CommonInterface<T> ||
+    requires(T const &x, T const &y, Gem::Common::Expectation e, double limit) {
         x.compare(y, e, limit);
     };
 
@@ -428,19 +427,19 @@ concept ComparedByValue =
  */
 template <typename T>
 [[nodiscard]] bool
-valuesMeet(T const &x, T const &y, Gem::Common::expectation e, [[maybe_unused]] double limit) {
+valuesMeet(T const &x, T const &y, Gem::Common::Expectation e, [[maybe_unused]] double limit) {
     if constexpr(std::floating_point<T>) {
         bool const equal = x == y || (std::isnan(x) && std::isnan(y));
         switch(e) {
-        case Gem::Common::expectation::FP_SIMILARITY:
+        case Gem::Common::Expectation::FP_SIMILARITY:
             return equal || std::abs(x - y) < Gem::Common::narrow<T>(limit);
-        case Gem::Common::expectation::EQUALITY:
+        case Gem::Common::Expectation::EQUALITY:
             return equal;
-        case Gem::Common::expectation::INEQUALITY:
+        case Gem::Common::Expectation::INEQUALITY:
             return not equal;
         }
     }
-    if(Gem::Common::expectation::INEQUALITY == e) {
+    if(Gem::Common::Expectation::INEQUALITY == e) {
         return x != y;
     }
     return x == y;
@@ -487,8 +486,8 @@ template <typename printable_type>
  * @param e The expectation
  * @return "INEQUALITY" or "FP_SIMILARITY / EQUALITY"
  */
-[[nodiscard]] inline std::string_view byValueExpectationName(Gem::Common::expectation e) {
-    return Gem::Common::expectation::INEQUALITY == e ? "INEQUALITY" : "FP_SIMILARITY / EQUALITY";
+[[nodiscard]] inline std::string_view byValueExpectationName(Gem::Common::Expectation e) {
+    return Gem::Common::Expectation::INEQUALITY == e ? "INEQUALITY" : "FP_SIMILARITY / EQUALITY";
 }
 
 /******************************************************************************/
@@ -496,7 +495,7 @@ template <typename printable_type>
  * This function checks whether two values fulfill a given expectation. It assumes that x and y
  * understand the == and != operators and may be streamed. A check for similarity is treated the same
  * as a check for equality. Floating point values, objects with their own compare() member, pointers
- * to them and ranges have overloads of their own. The function will throw a g_expectation_violation
+ * to them and ranges have overloads of their own. The function will throw a GExpectationViolation
  * exception if the expectation was violated.
  *
  * @tparam basic_type The type of the items being compared (see ComparedByValue)
@@ -516,11 +515,11 @@ void compare(
     basic_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
-        throw g_expectation_violation(
+        throw GExpectationViolation(
             valueViolation(byValueExpectationName(e), x_name, x, y_name, y)
         );
     }
@@ -530,7 +529,7 @@ void compare(
 /**
  * This function checks whether two std::chrono::time_point types fulfill a given
  * expectation. A check for similarity is treated the same as a check for
- * equality. The function will throw a g_expectation_violation exception if the expectation
+ * equality. The function will throw a GExpectationViolation exception if the expectation
  * was violated. The message shows the time points as counts since the epoch.
  *
  * @tparam clock_type The clock type of the compared time points
@@ -550,11 +549,11 @@ void compare(
     std::chrono::time_point<clock_type, duration_type> const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
-        throw g_expectation_violation(valueViolation(
+        throw GExpectationViolation(valueViolation(
             byValueExpectationName(e),
             x_name,
             x.time_since_epoch().count(),
@@ -568,7 +567,7 @@ void compare(
 /**
  * This function checks whether two std::chrono::duration types fulfill a given
  * expectation. A check for similarity is treated the same as a check for
- * equality. The function will throw a g_expectation_violation exception if the expectation
+ * equality. The function will throw a GExpectationViolation exception if the expectation
  * was violated. The message shows the durations as counts of their ticks.
  *
  * @tparam rep_type The arithmetic representation type of the compared durations
@@ -588,11 +587,11 @@ void compare(
     std::chrono::duration<rep_type, period_type> const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     [[maybe_unused]] double limit = 0.
 ) {
     if(not valuesMeet(x, y, e, limit)) {
-        throw g_expectation_violation(
+        throw GExpectationViolation(
             valueViolation(byValueExpectationName(e), x_name, x.count(), y_name, y.count())
         );
     }
@@ -601,7 +600,7 @@ void compare(
 /******************************************************************************/
 /**
  * This function checks whether two floating point types meet a given expectation.
- * The function will throw a g_expectation_violation exception if the expectation
+ * The function will throw a GExpectationViolation exception if the expectation
  * was violated; under FP_SIMILARITY its message also shows the limit and the deviation.
  *
  * @tparam fp_type The floating point type of the two values being compared
@@ -618,21 +617,21 @@ void compare(
     fp_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     if(valuesMeet(x, y, e, limit)) {
         return;
     }
-    if(Gem::Common::expectation::FP_SIMILARITY == e) {
+    if(Gem::Common::Expectation::FP_SIMILARITY == e) {
         std::ostringstream deviation;
         deviation << "limit = " << Gem::Common::narrow<fp_type>(limit)
                   << ", deviation = " << std::abs(x - y) << '\n';
-        throw g_expectation_violation(
+        throw GExpectationViolation(
             valueViolation(Gem::Common::enumName(e), x_name, x, y_name, y) + deviation.str()
         );
     }
-    throw g_expectation_violation(valueViolation(Gem::Common::enumName(e), x_name, x, y_name, y));
+    throw GExpectationViolation(valueViolation(Gem::Common::enumName(e), x_name, x, y_name, y));
 }
 
 /******************************************************************************/
@@ -656,20 +655,20 @@ void compare(
     gem_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     try {
         x.compare(y, e, limit);
     }
-    catch(g_expectation_violation const &g) {
+    catch(GExpectationViolation const &g) {
         std::ostringstream error;
         error << "Content of " << x_name << " and " << y_name
-              << (Gem::Common::expectation::INEQUALITY == e ? " are equal/similar." : " differ.")
+              << (Gem::Common::Expectation::INEQUALITY == e ? " are equal/similar." : " differ.")
               << '\n'
               << "Thus the expectation of " << byValueExpectationName(e) << " was violated:" << '\n'
               << g.what() << '\n';
-        throw g_expectation_violation(error.str());
+        throw GExpectationViolation(error.str());
     }
 }
 
@@ -694,7 +693,7 @@ void compare(
     pointer_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 ) {
     if(x && y) {
@@ -703,7 +702,7 @@ void compare(
     }
 
     bool const both_empty = not x && not y;
-    bool const inequality_expected = Gem::Common::expectation::INEQUALITY == e;
+    bool const inequality_expected = Gem::Common::Expectation::INEQUALITY == e;
     if(both_empty != inequality_expected) {
         return; // Two empty pointers are equal, an empty and a full one differ
     }
@@ -717,7 +716,7 @@ void compare(
               << y_name << (x ? " does not." : " does.") << '\n';
     }
     error << "Thus the expectation of " << byValueExpectationName(e) << " was violated" << '\n';
-    throw g_expectation_violation(error.str());
+    throw GExpectationViolation(error.str());
 }
 
 /******************************************************************************/
@@ -732,7 +731,7 @@ void compare(
     range_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 );
 
@@ -751,7 +750,7 @@ void compare(
  * @return true if the two elements meet the expectation
  */
 template <typename T>
-[[nodiscard]] bool elementsMeet(T const &x, T const &y, Gem::Common::expectation e, double limit) {
+[[nodiscard]] bool elementsMeet(T const &x, T const &y, Gem::Common::Expectation e, double limit) {
     if constexpr(std::floating_point<T> || ComparedByValue<T>) {
         return valuesMeet(x, y, e, limit);
     }
@@ -760,7 +759,7 @@ template <typename T>
             compare(x, y, std::string{}, std::string{}, e, limit);
             return true;
         }
-        catch(g_expectation_violation const &) {
+        catch(GExpectationViolation const &) {
             return false;
         }
     }
@@ -777,7 +776,7 @@ template <typename T>
  * nested ranges by this function, all others as values. An unordered container (std::unordered_set,
  * std::unordered_map and their multi forms) has no order of its own: two equal ones may iterate in
  * different orders, so it is compared with its == (exactly, also under FP_SIMILARITY). The function
- * will throw a g_expectation_violation exception if the expectation was violated.
+ * will throw a GExpectationViolation exception if the expectation was violated.
  *
  * @tparam range_type The type of the two ranges
  * @param x The first range to be compared
@@ -794,7 +793,7 @@ void compare(
     range_type const &y,
     std::string const &x_name,
     std::string const &y_name,
-    Gem::Common::expectation e,
+    Gem::Common::Expectation e,
     double limit
 ) {
     using element_type = std::ranges::range_value_t<range_type const>;
@@ -811,30 +810,30 @@ void compare(
 
     if constexpr(requires { typename range_type::hasher; }) {
         bool const equal = x == y;
-        if(equal == (Gem::Common::expectation::INEQUALITY == e)) {
-            throw g_expectation_violation(
+        if(equal == (Gem::Common::Expectation::INEQUALITY == e)) {
+            throw GExpectationViolation(
                 violation() + (equal ? ": they do not differ\n" : ": they differ\n")
             );
         }
     }
     else {
-        if(Gem::Common::expectation::INEQUALITY == e) {
+        if(Gem::Common::Expectation::INEQUALITY == e) {
             auto const differ = [limit](auto const &xy) {
                 return elementsMeet<element_type>(
                     std::get<0>(xy),
                     std::get<1>(xy),
-                    Gem::Common::expectation::INEQUALITY,
+                    Gem::Common::Expectation::INEQUALITY,
                     limit
                 );
             };
             if(x_size != y_size || std::ranges::any_of(std::views::zip(x, y), differ)) {
                 return;
             }
-            throw g_expectation_violation(violation() + ": they do not differ\n");
+            throw GExpectationViolation(violation() + ": they do not differ\n");
         }
 
         if(x_size != y_size) {
-            throw g_expectation_violation(
+            throw GExpectationViolation(
                 std::format(
                     "{}: different sizes {}.size() = {}, {}.size() = {}\n",
                     violation(),
@@ -870,7 +869,7 @@ void compare(
  * It increments the token's test counter, delegates to the appropriate compare() overload using
  * the items and names held by the identity struct and the expectation and limit taken from the
  * token, and records either success or a registered error message on the token. Non-expectation
- * exceptions are re-thrown as a gem_exception.
+ * exceptions are re-thrown as a GException.
  *
  * @tparam T The type of the two items wrapped by the identity struct
  * @param data The identity struct holding the two items and their names
@@ -878,20 +877,19 @@ void compare(
  * counts and error messages
  */
 template <typename T>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void compare_t(identity<T> const &data, GToken &token) {
+void compareIdentity(Identity<T> const &data, GToken &token) {
     try {
         token.incrTestCounter();
-        compare(data.x, data.y, data.x_name, data.y_name, token.getExpectation(), token.getLimit());
+        compare(data.x, data.y, data.x_name, data.y_name, token.expectation(), token.limit());
         token.incrSuccessCounter();
     }
-    catch(const g_expectation_violation &g) {
+    catch(const GExpectationViolation &g) {
         token.registerErrorMessage(g);
     }
     catch(...) {
-        throw gem_exception(
-            g_error_streamer() << "Caught an exception with message" << '\n'
-                               << describeException(std::current_exception()) << '\n'
+        throw GException(
+            GErrorStreamer() << "Caught an exception with message" << '\n'
+                             << describeException(std::current_exception()) << '\n'
         );
     }
 }
@@ -903,7 +901,7 @@ void compare_t(identity<T> const &data, GToken &token) {
  * It forces the use of base_type's own compare_() member (so only the base-class slice is
  * compared) under the token's expectation and limit, incrementing the token's test counter and
  * recording success or a registered error message on the token. Non-expectation exceptions are
- * re-thrown as a gem_exception.
+ * re-thrown as a GException.
  *
  * @tparam base_type The base class whose compare_() member is invoked for the comparison
  * @param x The first object whose base_type slice is compared
@@ -911,34 +909,33 @@ void compare_t(identity<T> const &data, GToken &token) {
  * @param token The token holding the expectation and accumulating test / success counts and error messages
  */
 template <typename base_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
+void compareBase(base_type const &x, base_type const &y, GToken &token) {
     try {
         token.incrTestCounter();
         x.base_type::compare_( // Force usage of the base-type compare_ function
             y
-            , token.getExpectation()
-            , token.getLimit()
+            , token.expectation()
+            , token.limit()
         );
         token.incrSuccessCounter();
     }
-    catch(const g_expectation_violation &g) {
+    catch(const GExpectationViolation &g) {
         token.registerErrorMessage(g);
     }
     catch(...) {
-        throw gem_exception(
-            g_error_streamer() << "Caught an exception with message" << '\n'
-                               << describeException(std::current_exception()) << '\n'
+        throw GException(
+            GErrorStreamer() << "Caught an exception with message" << '\n'
+                             << describeException(std::current_exception()) << '\n'
         );
     }
 }
 
 /******************************************************************************/
 /**
- * The member-reflection machinery -- member_t / make_member() and the tagged
- * cloneable/atomic variants, plus g_load_members() and serialize_members() --
+ * The member-reflection machinery -- member_t / makeMember() and the tagged
+ * cloneable/atomic variants, plus loadMembers() and serializeMembers() --
  * lives in GMemberReflectionT.hpp (included above). The compare derivation below
- * stays here because it depends on the comparison DSL (compare_t / getIdentity /
+ * stays here because it depends on the comparison DSL (compareIdentity / getIdentity /
  * GToken) declared earlier in this header.
  */
 
@@ -949,9 +946,9 @@ void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
  * The compare axis is represented in GMemberReflectionT.hpp by opaque tag types (the compare
  * operation depends on the DSL declared in THIS header), so the dispatch happens here:
  *
- *  - cmp_value  : feeds the referenced values and names to compare_t() / getIdentity();
- *  - cmp_atomic : compares the LOADED values of a std::atomic member rather than the atomic objects;
- *  - cmp_skip   : compares nothing (the member is not part of the object's comparable identity).
+ *  - CmpValue  : feeds the referenced values and names to compareIdentity() / getIdentity();
+ *  - CmpAtomic : compares the LOADED values of a std::atomic member rather than the atomic objects;
+ *  - CmpSkip   : compares nothing (the member is not part of the object's comparable identity).
  *
  * The two descriptors carry the same three policies (they come from the same localMembers()
  * declaration), but the referenced type differs (const vs non-const context), so A and B are
@@ -967,21 +964,20 @@ void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
  * @param token The token holding the expectation and recording the comparison result
  */
 template <typename A, typename B, typename ser_type, typename load_type, typename cmp_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_compare_one(
-    const member_desc<A, ser_type, load_type, cmp_type> &a,
-    const member_desc<B, ser_type, load_type, cmp_type> &b,
+void compareOne(
+    const MemberDesc<A, ser_type, load_type, cmp_type> &a,
+    const MemberDesc<B, ser_type, load_type, cmp_type> &b,
     GToken &token
 ) {
-    if constexpr(std::same_as<cmp_type, cmp_skip>) {
+    if constexpr(std::same_as<cmp_type, CmpSkip>) {
         // skipped: excluded from comparable identity
     }
-    else if constexpr(std::same_as<cmp_type, cmp_atomic>) {
+    else if constexpr(std::same_as<cmp_type, CmpAtomic>) {
         // Compare the loaded values rather than the atomic objects themselves.
-        compare_t(getIdentity(a.ref.load(), b.ref.load(), a.name, b.name), token);
+        compareIdentity(getIdentity(a.ref.load(), b.ref.load(), a.name, b.name), token);
     }
-    else { // cmp_value
-        compare_t(getIdentity(a.ref, b.ref, a.name, b.name), token);
+    else { // CmpValue
+        compareIdentity(getIdentity(a.ref, b.ref, a.name, b.name), token);
     }
 }
 
@@ -999,14 +995,13 @@ void g_compare_one(
  *       drive the comparison fold; it has no runtime value.
  */
 template <typename a_tuple_type, typename b_tuple_type, std::size_t... I>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_compare_members_impl(
+void compareMembersImpl(
     const a_tuple_type &a,
     const b_tuple_type &b,
     GToken &token,
     [[maybe_unused]] std::index_sequence<I...> indices
 ) {
-    (g_compare_one(std::get<I>(a), std::get<I>(b), token), ...);
+    (compareOne(std::get<I>(a), std::get<I>(b), token), ...);
 }
 
 /**
@@ -1019,18 +1014,12 @@ void g_compare_members_impl(
  * @param token The token holding the expectation and accumulating the per-member comparison results
  */
 template <typename a_tuple_type, typename b_tuple_type>
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-void g_compare_members(a_tuple_type a, b_tuple_type b, GToken &token) {
+void compareMembers(a_tuple_type a, b_tuple_type b, GToken &token) {
     static_assert(
         std::tuple_size_v<a_tuple_type> == std::tuple_size_v<b_tuple_type>,
-        "g_compare_members: localMembers() arity mismatch"
+        "compareMembers: localMembers() arity mismatch"
     );
-    g_compare_members_impl(
-        a,
-        b,
-        token,
-        std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{}
-    );
+    compareMembersImpl(a, b, token, std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{});
 }
 
 /******************************************************************************/

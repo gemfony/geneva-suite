@@ -67,13 +67,13 @@ namespace Gem::Tests {
  * sharing the interned label "position", one unlabelled FP group, an int32 group with an integer Gauss
  * adaptor labelled "count", and a bool group with a flip adaptor.
  */
-class AdaptCfgIndividual : public GGenomeT<AdaptCfgIndividual> {
+class GAdaptCfgIndividual : public GGenomeT<GAdaptCfgIndividual> {
 public:
     using genome_only =
         void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
-    static constexpr std::string_view class_name = "AdaptCfgIndividual";
+    static constexpr std::string_view class_name = "GAdaptCfgIndividual";
 
-    AdaptCfgIndividual() {
+    GAdaptCfgIndividual() {
         buildGenome();
     }
 
@@ -102,15 +102,15 @@ private:
 
 } // namespace Gem::Tests
 
-using Gem::Tests::AdaptCfgIndividual;
+using Gem::Tests::GAdaptCfgIndividual;
 
 /******************************************************************************/
 /**
- * Builds the OA config for AdaptCfgIndividual: a Gauss adaptor (seed 0.5) on each of the three FP groups,
+ * Builds the OA config for GAdaptCfgIndividual: a Gauss adaptor (seed 0.5) on each of the three FP groups,
  * an integer Gauss adaptor on the int group and a flip adaptor on the bool group -- the settings the
  * adaption needs, authored on the (structure-derived) config.
  */
-static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
+static OA::GAdaptionConfig authoredConfig(const GAdaptCfgIndividual &ind) {
     OA::GAdaptionConfig cfg(ind); // structure skeleton from the genome
     cfg.groupDouble(0).gauss(
         {.sigma = 0.5,
@@ -146,7 +146,7 @@ static OA::GAdaptionConfig authoredConfig(const AdaptCfgIndividual &ind) {
 
 /******************************************************************************/
 TEST_CASE("GAdaptionConfig: built from a genome it addresses existing groups", "[flat][adaptcfg]") {
-    AdaptCfgIndividual const ind;
+    GAdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);
 
     // Mirrors the genome's group structure.
@@ -162,13 +162,13 @@ TEST_CASE("GAdaptionConfig: built from a genome it addresses existing groups", "
          .max_sigma = 2.,
          .adaption_probability = 1.}
     ));
-    CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::gem_exception);
-    CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.groupDouble(3), Gem::Common::GException);
+    CHECK_THROWS_AS(cfg.groupInt32(5), Gem::Common::GException);
 }
 
 /******************************************************************************/
 TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]") {
-    AdaptCfgIndividual const ind;
+    GAdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);
 
     // "position" tags the two FP groups; "count" the one int group; an absent label resolves to none.
@@ -177,7 +177,7 @@ TEST_CASE("GAdaptionConfig: label resolution is one-to-many", "[flat][adaptcfg]"
     CHECK(cfg.groupsForLabel("absent").empty());
 
     // Authoring by an absent label throws; by a present one spans every tagged group.
-    CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.forLabel("absent"), Gem::Common::GException);
     CHECK_NOTHROW(cfg.forLabel("position")
                       .gauss(
                           {.sigma = 0.3,
@@ -198,7 +198,7 @@ TEST_CASE(
     "GAdaptionConfig: checkConsistency accepts the authoring genome and rejects a different one",
     "[flat][adaptcfg]"
 ) {
-    AdaptCfgIndividual const ind;
+    GAdaptCfgIndividual const ind;
     auto const cfg = authoredConfig(ind);
 
     // Same structure -> ok.
@@ -208,7 +208,7 @@ TEST_CASE(
     GGenomeBuilder other;
     other.addDouble(Genome::Bounds{-1., 1.}).init(0.); // structure only
     std::shared_ptr<const GGenomeLayout> const other_layout = other.buildLayout();
-    CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::gem_exception);
+    CHECK_THROWS_AS(cfg.checkConsistency(*other_layout), Gem::Common::GException);
 }
 
 /******************************************************************************/
@@ -217,11 +217,11 @@ TEST_CASE(
     "GAdaption: runAdaptionKernels mutates within bounds (config-driven)",
     "[flat][adaptcfg]"
 ) {
-    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
     // Robust over repeats -- stochastic adaption must keep producing in-bounds changes.
     for(int rep = 0; rep < 20; ++rep) {
-        AdaptCfgIndividual ind;
+        GAdaptCfgIndividual ind;
         auto const cfg = authoredConfig(ind);
 
         // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
@@ -277,9 +277,9 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[flat][adaptcfg]") {
-    Gem::Hap::GRandomT<Gem::Hap::randomSource::QUEUE> gr;
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
-    AdaptCfgIndividual ind;
+    GAdaptCfgIndividual ind;
     auto const cfg = authoredConfig(ind);
 
     // The per-group adaption STATE is OA-owned scratch (on the slot in a live run); here a standalone
@@ -320,7 +320,7 @@ TEST_CASE("GAdaption: readAdaptionSigmas + resetAdaptionState round-trip", "[fla
 
 /******************************************************************************/
 TEST_CASE("GAdaptionConfig: seedAdaptionState seeds the per-group state", "[flat][adaptcfg]") {
-    AdaptCfgIndividual const ind;
+    GAdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);
 
     // Author a distinct seed, install it into a scratch store, and read it back through the sigma reader.
@@ -346,7 +346,7 @@ TEST_CASE("GAdaptionConfig: seedAdaptionState seeds the per-group state", "[flat
 // forwards gauss/int32Gauss/flip/adaptionMode. biGauss through forLabel() must author every FP
 // group carrying the label.
 TEST_CASE("GAdaptionConfig: biGauss is authorable by label", "[flat][adaptcfg]") {
-    AdaptCfgIndividual const ind;
+    GAdaptCfgIndividual const ind;
     auto cfg = authoredConfig(ind);
 
     CHECK_NOTHROW(cfg.forLabel("position")
@@ -386,12 +386,12 @@ namespace Gem::Tests {
  * double groups labelled "position", an unlabelled double group, a bool group labelled "flags"
  * and an unlabelled bool group
  */
-class RuleIndividual : public GGenomeT<RuleIndividual> {
+class GRuleIndividual : public GGenomeT<GRuleIndividual> {
 public:
     using genome_only = void;
-    static constexpr std::string_view class_name = "RuleIndividual";
+    static constexpr std::string_view class_name = "GRuleIndividual";
 
-    RuleIndividual() {
+    GRuleIndividual() {
         GGenomeBuilder b;
         b.addDoubles(3, Genome::Bounds{-5., 5.}).label("position");
         b.addDoubles(2, Genome::Bounds{-5., 5.}).label("position");
@@ -408,12 +408,12 @@ protected:
 };
 
 /** @brief A genome of two float groups, the second labelled "fine" */
-class FloatRuleIndividual : public GGenomeT<FloatRuleIndividual> {
+class GFloatRuleIndividual : public GGenomeT<GFloatRuleIndividual> {
 public:
     using genome_only = void;
-    static constexpr std::string_view class_name = "FloatRuleIndividual";
+    static constexpr std::string_view class_name = "GFloatRuleIndividual";
 
-    FloatRuleIndividual() {
+    GFloatRuleIndividual() {
         GGenomeBuilder b;
         b.addFloats(2, Genome::Bounds<float>{-1.f, 1.f});
         b.addFloats(3, Genome::Bounds<float>{-1.f, 1.f}).label("fine");
@@ -446,8 +446,8 @@ TEST_CASE(
     "GAdaptionRules: an adaption file gives the configuration gauss() and flip() give in code",
     "[flat][adaptcfg][adaptionfile]"
 ) {
-    using Gem::Tests::RuleIndividual;
-    const RuleIndividual ind;
+    using Gem::Tests::GRuleIndividual;
+    const GRuleIndividual ind;
     const OA::GAdaptionRules rules(adaptionFile("full.json", R"({
       "defaults": {
         "double": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.2 },
@@ -472,12 +472,12 @@ TEST_CASE(
     in_code.forLabel("position")
         .gauss(
             {.sigma = 0.11,
-             .sigma_sigma = OA::automatic,
+             .sigma_sigma = OA::AUTOMATIC,
              .min_sigma = 0.01,
              .max_sigma = 0.9,
              .adaption_probability = 0.0041,
              .adaption_threshold = 2,
-             .mode = adaptionMode::NEVER}
+             .mode = AdaptionMode::NEVER}
         );
     const OA::GaussSettings unlabelled{
         .sigma = 0.2,
@@ -493,9 +493,9 @@ TEST_CASE(
          .adapt_adaption_probability = 0.1,
          .min_adaption_probability = 0.05,
          .max_adaption_probability = 0.6,
-         .mode = adaptionMode::ALWAYS}
+         .mode = AdaptionMode::ALWAYS}
     );
-    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    in_code.groupBool(1).flip({.adaption_probability = 0.07, .mode = AdaptionMode::ALWAYS});
     in_code.setMaxUnsuccessfulAdaptions(7);
     in_code.setMaxRetriesUntilValid(3);
 
@@ -514,13 +514,13 @@ TEST_CASE(
          .adapt_adaption_probability = 0.,
          .adaption_threshold = 2}
     );
-    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = adaptionMode::ALWAYS});
+    named.groupBool(1).flip({.adaption_probability = 0.07, .mode = AdaptionMode::ALWAYS});
     positional.groupBool(1).flip(
         {.adaption_probability = 0.07,
          .adapt_adaption_probability = 0.,
          .min_adaption_probability = 0.,
          .max_adaption_probability = 1.,
-         .mode = adaptionMode::ALWAYS}
+         .mode = AdaptionMode::ALWAYS}
     );
     CHECK(named == positional);
     CHECK_FALSE(named == OA::GAdaptionConfig(ind));
@@ -540,8 +540,8 @@ TEST_CASE(
     "[flat][adaptcfg][adaptionfile]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    using Gem::Tests::RuleIndividual;
-    const RuleIndividual ind;
+    using Gem::Tests::GRuleIndividual;
+    const GRuleIndividual ind;
 
     SECTION("an unknown key, at the root and in an entry") {
         CHECK_THROWS_WITH(
@@ -657,9 +657,9 @@ TEST_CASE(
     "GAdaptionRules: an adaption file configures every value type and adaptor",
     "[flat][adaptcfg][adaptionfile]"
 ) {
-    // AdaptCfgIndividual: double groups 0 and 1 labelled "position", an unlabelled double group 2,
+    // GAdaptCfgIndividual: double groups 0 and 1 labelled "position", an unlabelled double group 2,
     // an int32 group labelled "count", an unlabelled bool group
-    const AdaptCfgIndividual ind;
+    const GAdaptCfgIndividual ind;
     const OA::GAdaptionRules rules(adaptionFile("all.json", R"({
       "defaults": {
         "double": { "sigma": { "value": 0.3 } },
@@ -678,7 +678,7 @@ TEST_CASE(
     in_code.forLabel("position").biGauss({.delta = 0.2, .use_symmetric_sigmas = true});
     in_code.groupDouble(2).gauss({.sigma = 0.3});
     in_code.forLabel("count").int32Gauss({.sigma = 0.4});
-    in_code.groupBool(0).flip({.mode = adaptionMode::ALWAYS});
+    in_code.groupBool(0).flip({.mode = AdaptionMode::ALWAYS});
     CHECK(rules.resolve(ind) == in_code);
 
     // One group is resolved from its value type and label alone, as one met later in a run would be
@@ -709,7 +709,7 @@ TEST_CASE(
     "GAdaptionRules: float groups take the numbers narrowed",
     "[flat][adaptcfg][adaptionfile]"
 ) {
-    const Gem::Tests::FloatRuleIndividual ind;
+    const Gem::Tests::GFloatRuleIndividual ind;
     const OA::GAdaptionRules rules(adaptionFile("float.json", R"({
       "defaults": { "float": { "sigma": { "value": 0.2 }, "max_sigma": { "value": 0.7 } } },
       "labels": { "fine": { "sigma": { "value": 0.01 } } }
@@ -740,7 +740,7 @@ TEST_CASE(
 ) {
     // Guards against numbers no adaptor can work with reaching the kernels, from code or a file
     using Catch::Matchers::ContainsSubstring;
-    const AdaptCfgIndividual ind; // double groups, an int32 group, a bool group
+    const GAdaptCfgIndividual ind; // double groups, an int32 group, a bool group
     OA::GAdaptionConfig cfg(ind);
     auto const refused = [](auto &&author, std::string const &message) {
         CHECK_THROWS_WITH(author(), ContainsSubstring(message));
@@ -821,16 +821,16 @@ TEST_CASE("GAdaptionConfig: only the configuration makes a handle", "[flat][adap
     // A handle points into the groups of a configuration; only groupDouble() etc. and forLabel()
     // hand one out
     STATIC_REQUIRE_FALSE(
-        std::is_constructible_v<OA::GGroupConfigHandle<double>, std::vector<GroupSpec<double> *>>
+        std::is_constructible_v<OA::GGroupConfigHandleT<double>, std::vector<GroupSpec<double> *>>
     );
     STATIC_REQUIRE_FALSE(
         std::is_constructible_v<
             OA::GLabelConfigHandle,
-            OA::GGroupConfigHandle<double>,
-            OA::GGroupConfigHandle<float>,
-            OA::GGroupConfigHandle<std::int32_t>,
-            OA::GGroupConfigHandle<bool>>
+            OA::GGroupConfigHandleT<double>,
+            OA::GGroupConfigHandleT<float>,
+            OA::GGroupConfigHandleT<std::int32_t>,
+            OA::GGroupConfigHandleT<bool>>
     );
-    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandle<double>>);
+    STATIC_REQUIRE(std::is_copy_constructible_v<OA::GGroupConfigHandleT<double>>);
     STATIC_REQUIRE(std::is_copy_constructible_v<OA::GLabelConfigHandle>);
 }

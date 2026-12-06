@@ -50,12 +50,6 @@ namespace {
 constexpr const char *CUDA_DRIVER_LIBRARY = "libcuda.so.1";
 
 /**
- * The exported name of cuGetProcAddress in the signature cuda.h declares (cuda.h maps the plain name
- * to this one with a macro, which a symbol lookup by string does not see).
- */
-constexpr const char *CUDA_GET_PROC_ADDRESS = "cuGetProcAddress_v2";
-
-/**
  * @brief Loads the driver library and fills the function table.
  * @return The function table
  */
@@ -69,8 +63,8 @@ GCUDADriver loadDriver() {
         library->load(CUDA_DRIVER_LIBRARY, boost::dll::load_mode::search_system_folders);
     }
     catch(const std::exception &e) {
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "GCUDADriver: the CUDA driver library " << CUDA_DRIVER_LIBRARY
             << " could not be loaded (" << e.what() << ")." << '\n'
             << "The GPU consumer needs an NVIDIA driver on this machine; the CPU consumers do not."
@@ -79,7 +73,7 @@ GCUDADriver loadDriver() {
     }
 
     using get_proc_address_t = std::remove_pointer_t<decltype(&::cuGetProcAddress)>;
-    auto &get_proc_address = library->get<get_proc_address_t>(CUDA_GET_PROC_ADDRESS);
+    auto &get_proc_address = library->get<get_proc_address_t>("cuGetProcAddress_v2");
 
     GCUDADriver driver;
     const auto resolve = [&get_proc_address](const char *name, auto &function) {
@@ -88,8 +82,8 @@ GCUDADriver loadDriver() {
         const CUresult result =
             get_proc_address(name, &address, CUDA_VERSION, CU_GET_PROC_ADDRESS_DEFAULT, &status);
         if(result != CUDA_SUCCESS || status != CU_GET_PROC_ADDRESS_SUCCESS || address == nullptr) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "GCUDADriver: the installed CUDA driver does not provide " << name
                 << " in the version of CUDA " << CUDA_VERSION / 1000 << '.'
                 << (CUDA_VERSION % 1000) / 10

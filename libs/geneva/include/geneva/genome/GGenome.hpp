@@ -116,11 +116,11 @@ namespace Gem::Geneva::Genome {
  * steps of an optimization (feasibility, the evaluation policy, multi-criterion fitness).
  */
 class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
-  : public Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>
+  : public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
   , public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
   , public Interface::GRateableI {
     ///////////////////////////////////////////////////////////////////////
-    friend struct Gem::Weft::access;
+    friend struct Gem::Weft::GAccess;
     friend struct Gem::Common::GReflectiveInterfaceAccess;
     /**
      * The wire-protocol seam (GGenomeWireProtocol.hpp) writes a returned evaluation onto a live
@@ -129,24 +129,24 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
 
     /** @brief The typed half this class derives (result store and pre-/post-processors) */
-    using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, individual_processing_result>;
+    using typed_base = Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>;
 
     /**
      * @brief Single declaration of ALL this class's data, feeding the GReflectiveInterfaceBaseT-generated
      * name_()/load_()/compare_() as well as save()/load() below.
      *
      * - the typed base (GTypedProcessableT: the GProcessable lifecycle, the result store and the
-     *   pre-/post-processors with their vetoes) rides make_base_object_member<>: serialized and loaded
+     *   pre-/post-processors with their vetoes) rides makeBaseObjectMember<>: serialized and loaded
      *   as a whole, not compared;
      * - the two vetoes are object state and are compared: the base lists them as compare-only
      *   descriptors (vetoMembersForCompare_()), which it serializes and loads itself;
-     * - the two plain feasibility members are ordinary make_member (serialized + loaded + compared);
+     * - the two plain feasibility members are ordinary makeMember (serialized + loaded + compared);
      * - the shared 1:N policy is state but not per-individual identity (serialized + loaded, not
      *   compared);
      * - the OA scratch is copy-loaded and not compared, and its wire form (serialized on a checkpoint,
-     *   omitted on the wire) rides make_wire_omitted_ptr_member;
+     *   omitted on the wire) rides makeWireOmittedPtrMember;
      * - the four value channels are plain members;
-     * - the shared structural layout_ is a load-only member (make_load_only_member): plain-assigned on
+     * - the shared structural layout_ is a load-only member (makeLoadOnlyMember): plain-assigned on
      *   load (it is SHARED, not value-copied) and excluded from compare_() (it is problem metadata, not
      *   per-individual identity) and from the folded serialize() -- save()/load() below emit it through
      *   the bespoke send-once wire protocol.
@@ -158,19 +158,19 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     auto localMembers_(this self_type &self) {
         return std::tuple_cat(
             std::make_tuple(
-                Gem::Common::make_base_object_member<typed_base>("GTypedProcessableT", self)
+                Gem::Common::makeBaseObjectMember<typed_base>("GTypedProcessableT", self)
             ),
             self.vetoMembersForCompare_(),
             std::make_tuple(
-                Gem::Common::make_member("assigned_iteration_", self.assigned_iteration_),
-                Gem::Common::make_member("validity_level_", self.validity_level_),
-                Gem::Common::make_uncompared_member("policy_", self.policy_),
-                Gem::Courtier::make_wire_omitted_ptr_member("scratch_", self.scratch_),
-                Gem::Common::make_member("dv_", self.dv_),
-                Gem::Common::make_member("fv_", self.fv_),
-                Gem::Common::make_member("iv_", self.iv_),
-                Gem::Common::make_member("bv_", self.bv_),
-                Gem::Common::make_load_only_member("layout_", self.layout_)
+                Gem::Common::makeMember("assigned_iteration_", self.assigned_iteration_),
+                Gem::Common::makeMember("validity_level_", self.validity_level_),
+                Gem::Common::makeUncomparedMember("policy_", self.policy_),
+                Gem::Courtier::makeWireOmittedPtrMember("scratch_", self.scratch_),
+                Gem::Common::makeMember("dv_", self.dv_),
+                Gem::Common::makeMember("fv_", self.fv_),
+                Gem::Common::makeMember("iv_", self.iv_),
+                Gem::Common::makeMember("bv_", self.bv_),
+                Gem::Common::makeLoadOnlyMember("layout_", self.layout_)
             )
         );
     }
@@ -196,8 +196,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      */
     template <typename archive_type>
     void save(archive_type &ar, [[maybe_unused]] const unsigned int version) const {
-        using Gem::Common::archive_named;
-        Gem::Common::serialize_members(ar, localMembers_());
+        using Gem::Common::archiveNamed;
+        Gem::Common::serializeMembers(ar, localMembers_());
 
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
 
@@ -207,23 +207,23 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         // peer only the first time the id is seen). A leading `layout_interned` tag is self-describing.
         bool interned = (ctx != nullptr) && ctx->enabled && ctx->may_intern_blobs &&
                         (ctx->registry != nullptr) && (layout_ != nullptr);
-        archive_named(ar, "layout_interned", interned);
+        archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
             GGenomeLayout layout_copy = layout_ ? *layout_ : GGenomeLayout{};
-            archive_named(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", layout_copy);
             return;
         }
 
         Gem::Courtier::GWireBlobId wid = layout_->layoutId();
-        archive_named(ar, "blob_id_hi", wid.hi);
-        archive_named(ar, "blob_id_lo", wid.lo);
+        archiveNamed(ar, "blob_id_hi", wid.hi);
+        archiveNamed(ar, "blob_id_lo", wid.lo);
         // Cached if new, the peer marked as holding it, and whether it is sent: one step
         bool layout_present =
             ctx->registry->internFor(ctx->peer, wid, [this] { return layoutToWireBlob(*layout_); });
-        archive_named(ar, "layout_present", layout_present);
+        archiveNamed(ar, "layout_present", layout_present);
         if(layout_present) {
             GGenomeLayout layout_copy = *layout_;
-            archive_named(ar, "layout_", layout_copy);
+            archiveNamed(ar, "layout_", layout_copy);
         }
     }
 
@@ -238,28 +238,28 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
     template <typename archive_type>
     // NOLINTNEXTLINE(readability-function-size) -- one coherent serialization sweep: the self-describing wire-format tag dispatch (by-value / interned-by-id) must stay in lockstep with save()'s tag order; splitting would scatter tightly coupled archive-decode branches
     void load(archive_type &ar, [[maybe_unused]] const unsigned int version) {
-        using Gem::Common::archive_named;
-        Gem::Common::serialize_members(ar, localMembers_());
+        using Gem::Common::archiveNamed;
+        Gem::Common::serializeMembers(ar, localMembers_());
 
         bool interned = false;
-        archive_named(ar, "layout_interned", interned);
+        archiveNamed(ar, "layout_interned", interned);
         if(not interned) {
             auto fresh = std::make_shared<GGenomeLayout>();
-            archive_named(ar, "layout_", *fresh);
+            archiveNamed(ar, "layout_", *fresh);
             this->setLayout(std::move(fresh));
             return;
         }
 
         Gem::Courtier::GWireBlobId wid{};
-        archive_named(ar, "blob_id_hi", wid.hi);
-        archive_named(ar, "blob_id_lo", wid.lo);
+        archiveNamed(ar, "blob_id_hi", wid.hi);
+        archiveNamed(ar, "blob_id_lo", wid.lo);
         bool layout_present = false;
-        archive_named(ar, "layout_present", layout_present);
+        archiveNamed(ar, "layout_present", layout_present);
 
         const auto *ctx = Gem::Courtier::GWireSerializationScope::current();
         if(layout_present) {
             const auto fresh = std::make_shared<GGenomeLayout>();
-            archive_named(ar, "layout_", *fresh);
+            archiveNamed(ar, "layout_", *fresh);
             this->setLayout(fresh);
             if(ctx != nullptr && ctx->registry != nullptr && not ctx->registry->contains(wid)) {
                 ctx->registry->set(wid, layoutToWireBlob(*fresh));
@@ -273,8 +273,8 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
         const bool have =
             (ctx != nullptr) && (ctx->registry != nullptr) && ctx->registry->get(wid, blob);
         if(not have || blob.empty()) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "An id-only layout reference could not be resolved: the layout is not held here."
                 << '\n'
             );
@@ -324,7 +324,7 @@ public:
      * @brief Direct, shared access to the structural layout (problem metadata).
      * @return A shared handle to the immutable layout describing bounds, grouping and adaption config
      */
-    [[nodiscard]] std::shared_ptr<const GGenomeLayout> getLayout() const noexcept {
+    [[nodiscard]] std::shared_ptr<const GGenomeLayout> layout() const noexcept {
         return layout_;
     }
 
@@ -367,7 +367,7 @@ public:
      * @param dst The destination buffer, at least countParameters<par_type>(am) values long
      * @param am The activity mode selecting which parameters are written
      * @return The number of values written into dst
-     * @throws gem_exception if dst is shorter than the number of values (nothing is written)
+     * @throws GException if dst is shorter than the number of values (nothing is written)
      */
     template <typename par_type>
     std::size_t
@@ -595,8 +595,8 @@ private:
             const bool below = x < ch.lower[k];
             const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
-                throw Gem::Common::gem_exception(
-                    Gem::Common::g_error_streamer()
+                throw Gem::Common::GException(
+                    Gem::Common::GErrorStreamer()
                     << "External value " << x << " is outside the "
                     << (allow_upper_bound ? "range [" : "half-open range [") << ch.lower[k] << ", "
                     << ch.upper[k] << (allow_upper_bound ? "]" : ")") << " of bounded parameter "
@@ -960,11 +960,11 @@ public:
      * adopted after the pre-processor has run here, so they must not depend on its effect; an
      * environment that computes them from the pre-processed values begins the processing with
      * beginProcessing() and completes it with completeProcessing(), and process(res_vec) refuses
-     * an item so begun (gem_exception, the candidate is left untouched).
+     * an item so begun (GException, the candidate is left untouched).
      */
-    individual_processing_result process(
-        const std::vector<individual_processing_result> &res_vec =
-            std::vector<individual_processing_result>()
+    GIndividualProcessingResult process(
+        const std::vector<GIndividualProcessingResult> &res_vec =
+            std::vector<GIndividualProcessingResult>()
     );
 
     /**
@@ -973,12 +973,12 @@ public:
      * pre-processor -- feasibility gate, adoption of the results, evaluation-policy transform,
      * PROCESSED, post-processor. The processing time is @p evaluation_time plus the time of the
      * adoption.
-     * @throws gem_exception if @p res_vec is empty or the processing was not begun (the
+     * @throws GException if @p res_vec is empty or the processing was not begun (the
      *         candidate is left untouched)
-     * @throws g_processing_exception as process() does
+     * @throws GProcessingException as process() does
      */
-    individual_processing_result completeProcessing(
-        const std::vector<individual_processing_result> &res_vec,
+    GIndividualProcessingResult completeProcessing(
+        const std::vector<GIndividualProcessingResult> &res_vec,
         double evaluation_time = 0.
     );
 
@@ -999,9 +999,9 @@ public:
      * the candidate with the EXCEPTION_CAUGHT status and is rethrown as a processing exception;
      * the post-processor runs afterwards. This is how an execution environment that evaluates
      * differently (a process group, a device) stays inside the lifecycle.
-     * @throws gem_exception if @p evaluation is empty (the candidate is left untouched)
+     * @throws GException if @p evaluation is empty (the candidate is left untouched)
      */
-    individual_processing_result process(evaluation_function evaluation);
+    GIndividualProcessingResult process(evaluation_function evaluation);
 
     /***************************************************************************/
     // Fitness accessors / multi-criterion support.
@@ -1028,9 +1028,9 @@ public:
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
     /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
-    void setPolicy(std::shared_ptr<GProblemPolicy> policy);
+    void setSharedPolicy(std::shared_ptr<GProblemPolicy> policy);
     /** @brief @return The shared problem policy referenced by this candidate */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> getPolicy() const {
+    [[nodiscard]] std::shared_ptr<GProblemPolicy> sharedPolicy() const {
         return policy_;
     }
 
@@ -1051,12 +1051,12 @@ public:
         policy_->settings().check();
     }
     /** @brief @return The worst-case evaluation value for the current direction */
-    [[nodiscard]] virtual double getWorstCase() const {
-        return policy_->getWorstCase();
+    [[nodiscard]] virtual double worstCase() const {
+        return policy_->worstCase();
     }
     /** @brief @return The best-case evaluation value for the current direction */
-    [[nodiscard]] virtual double getBestCase() const {
-        return policy_->getBestCase();
+    [[nodiscard]] virtual double bestCase() const {
+        return policy_->bestCase();
     }
 
     /**
@@ -1076,7 +1076,7 @@ public:
     /**
      * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
      * changed since, and inside its constraints
-     * @throws gem_exception if the candidate is not processed or its evaluation failed
+     * @throws GException if the candidate is not processed or its evaluation failed
      */
     [[nodiscard]] bool isValid() const;
 
@@ -1090,7 +1090,7 @@ public:
         assigned_iteration_ = parent_alg_iteration;
     }
     /** @brief @return The parent algorithm's current iteration */
-    [[nodiscard]] std::uint32_t getAssignedIteration() const {
+    [[nodiscard]] std::uint32_t assignedIteration() const {
         return assigned_iteration_;
     }
 
@@ -1098,8 +1098,8 @@ public:
      * @brief @return The number of adaptions performed during the last adaption (read from the OA
      * scratch, where the adaption machinery records it; 0 if no scratch is attached)
      */
-    [[nodiscard]] std::size_t getNAdaptions() const {
-        return scratch_ ? scratch_->getNAdaptions() : 0;
+    [[nodiscard]] std::size_t nAdaptions() const {
+        return scratch_ ? scratch_->nAdaptions() : 0;
     }
 
     /**
@@ -1154,14 +1154,14 @@ public:
      *
      * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
      * @return A reference to the personality traits as personality_type
-     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     * @throw GException if no personality is set (and, without NDEBUG, if the traits are not a
      *        personality_type)
      */
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
-    personality_type &getPersonalityTraits() {
-        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
-            &getPersonalityTraits()
+    personality_type &personalityTraits() {
+        return *Gem::Common::ptrConversion<GPersonalityTraits, personality_type>(
+            &personalityTraits()
         );
     }
 
@@ -1169,14 +1169,14 @@ public:
      * @brief The personality traits as the desired type (const). See the non-const overload.
      * @tparam personality_type The concrete personality-traits type (must derive from GPersonalityTraits)
      * @return A const reference to the personality traits as personality_type
-     * @throw gem_exception if no personality is set (and, without NDEBUG, if the traits are not a
+     * @throw GException if no personality is set (and, without NDEBUG, if the traits are not a
      *        personality_type)
      */
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
-    [[nodiscard]] const personality_type &getPersonalityTraits() const {
-        return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
-            &getPersonalityTraits()
+    [[nodiscard]] const personality_type &personalityTraits() const {
+        return *Gem::Common::ptrConversion<GPersonalityTraits, personality_type>(
+            &personalityTraits()
         );
     }
 
@@ -1184,9 +1184,9 @@ public:
      * @brief The personality traits through their base type. The reference stays valid as long as
      * the one of the typed overload does.
      * @return A reference to this entity's GPersonalityTraits
-     * @throw gem_exception if no personality is set
+     * @throw GException if no personality is set
      */
-    GPersonalityTraits &getPersonalityTraits() {
+    GPersonalityTraits &personalityTraits() {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
             "Empty personality pointer found"
@@ -1197,9 +1197,9 @@ public:
     /**
      * @brief The personality traits through their base type (const).
      * @return A const reference to this entity's GPersonalityTraits
-     * @throw gem_exception if no personality is set
+     * @throw GException if no personality is set
      */
-    [[nodiscard]] const GPersonalityTraits &getPersonalityTraits() const {
+    [[nodiscard]] const GPersonalityTraits &personalityTraits() const {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
             "Empty personality pointer found"
@@ -1210,12 +1210,12 @@ public:
     /**
      * @brief Sets the personality of this entity.
      * @param gpt The personality-traits object to install (must be non-null)
-     * @throw gem_exception if gpt is empty
+     * @throw GException if gpt is empty
      */
     void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer() << "Empty personality pointer passed" << '\n'
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "Empty personality pointer passed" << '\n'
             );
         }
         scratch_->personalityRef() = std::move(gpt);
@@ -1230,7 +1230,7 @@ public:
      * @brief A string identifier for the current personality.
      * @return The personality's name(), or "PERSONALITY_NONE" if no personality is set
      */
-    [[nodiscard]] std::string getPersonality() const {
+    [[nodiscard]] std::string personality() const {
         if(scratch_->personalityRef()) {
             return scratch_->personalityRef()->name();
         }
@@ -1253,7 +1253,7 @@ public:
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
-     * @throws gem_exception if the genome has no parameter of type par_type
+     * @throws GException if the genome has no parameter of type par_type
      */
     template <typename par_type>
     [[nodiscard]] std::vector<par_type> parameterValues(ActivityMode am = ActivityMode::ALL) const {
@@ -1284,7 +1284,7 @@ public:
      * @tparam N The number of parameters of this type the caller expects
      * @param am The activity mode controlling which parameters are included
      * @return The values, in the order of the parameters in the genome
-     * @throws gem_exception if the genome has no parameter of type par_type, or not N of them (the
+     * @throws GException if the genome has no parameter of type par_type, or not N of them (the
      *         message names N and the number the genome has)
      */
     template <typename par_type, std::size_t N>
@@ -1308,12 +1308,12 @@ public:
 
     /**
      * @brief The external values of the parameters of type par_type whose group carries a label
-     * (GParameterHandle::label()), in the order of the parameters in the genome.
+     * (GParameterHandleT::label()), in the order of the parameters in the genome.
      * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
      * @param label The label
      * @param am The activity mode controlling which parameters are included
      * @return The values; empty if no parameter of this type carries the label
-     * @throws gem_exception if no group of the genome carries the label
+     * @throws GException if no group of the genome carries the label
      */
     template <typename par_type>
     [[nodiscard]] std::vector<par_type>
@@ -1361,7 +1361,7 @@ public:
      * span (a std::vector converts to it), for bool the std::vector<bool> parameterValues<bool>()
      * returns
      * @param am The activity mode controlling which parameters are written
-     * @throws gem_exception if the number of values is not the number of parameters am selects, or a
+     * @throws GException if the number of values is not the number of parameters am selects, or a
      *         value lies outside the bounds of its parameter
      */
     template <typename par_type>
@@ -1435,7 +1435,7 @@ public:
     /**
      * @brief Writes external values, ordered as fpParameterValues() returns them, to the FP parameters.
      * @param values The values of the double and then the float parameters. @param am The activity mode
-     * @throws gem_exception as setParameterValues() does
+     * @throws GException as setParameterValues() does
      */
     void setFpParameterValues(std::span<const double> values, ActivityMode am = ActivityMode::ALL) {
         const std::size_t n_double = countParameters<double>(am);
@@ -1605,11 +1605,11 @@ private:
 
     /** @brief @param id The criterion index. @return The stored raw fitness for that criterion */
     [[nodiscard]] double rawFitness_(std::size_t id) const final {
-        return this->getStoredResult(id).rawFitness();
+        return this->storedResult(id).rawFitness();
     }
     /** @brief @param id The criterion index. @return The stored transformed fitness for that criterion */
     [[nodiscard]] double transformedFitness_(std::size_t id) const final {
-        return this->getStoredResult(id).transformedFitness();
+        return this->storedResult(id).transformedFitness();
     }
     /** @brief @return A vector of all stored raw fitness results */
     [[nodiscard]] std::vector<double> rawFitnesses_() const final;
@@ -1659,8 +1659,8 @@ private:
     // Evaluation internals.
 
     /** @brief The body of both process() overloads. */
-    individual_processing_result processWith_(
-        const std::vector<individual_processing_result> &res_vec,
+    GIndividualProcessingResult processWith_(
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1669,7 +1669,7 @@ private:
      * runEvaluation_(). Shared by process() and completeProcessing().
      */
     void processingCore_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1678,7 +1678,7 @@ private:
      * adoption + the evaluation-policy transform.
      */
     void runEvaluation_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1687,7 +1687,7 @@ private:
      * transform (or worst-case the surface if the user flagged an error).
      */
     void finalizeFeasibleEvaluation_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1698,7 +1698,7 @@ private:
      * Worst-cases the whole surface and rethrows on any failure. Extracted from runEvaluation_().
      */
     double adoptRawResults_(
-        const std::vector<individual_processing_result> &res_vec,
+        const std::vector<GIndividualProcessingResult> &res_vec,
         evaluation_function *evaluation
     );
 
@@ -1743,7 +1743,7 @@ private:
 } /* namespace Gem::Geneva::Genome */
 
 /******************************************************************************/
-// The wire-protocol seam: what a courtier message MEANS to Geneva (the geneva_command vocabulary and
+// The wire-protocol seam: what a courtier message MEANS to Geneva (the GenevaCommand vocabulary and
 // the GWireProtocolT<GGenome> specialization). Included HERE, at the end of the type's own header, so
 // that no translation unit can instantiate a courtier transport for a Geneva individual without the
 // specialization being visible -- the primary template must never be picked up by accident.

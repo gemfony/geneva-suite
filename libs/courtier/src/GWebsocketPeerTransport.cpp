@@ -71,7 +71,7 @@ constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
  * @param name The owner's name, for the log and for the thread budget ("<name>:io")
  * @param listen_address The IP address to listen on, IPv4 or IPv6 ("0.0.0.0": every IPv4
  *        interface); checked by start()
- * @param port The port to listen on; 0 lets the system choose (see getPort())
+ * @param port The port to listen on; 0 lets the system choose (see port())
  * @param options How the peer of every connection is set up (name, frame type, control-frame
  *        logging, ping interval)
  * @param n_threads The number of I/O threads; 0 means one per hardware thread assigned to the
@@ -122,15 +122,15 @@ GWebsocketListener::~GWebsocketListener() {
  *
  * @param executor Where the peers' handlers run (the shell's session pool)
  * @param on_peer Called for every accepted connection, on the accept strand (an I/O thread)
- * @throws gem_exception if the address is no IP address, if the acceptor cannot be opened, bound
+ * @throws GException if the address is no IP address, if the acceptor cannot be opened, bound
  *         or set to listen, or if the I/O threads cannot be started
  */
 void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_type on_peer) {
     const auto fail = [this](std::string_view what, const error_code &ec) {
         error_code ignored;
         std::ignore = acceptor_.close(ignored);
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "In " << name_ << ": " << what << ": " << ec.message() << '\n'
         );
     };
@@ -170,7 +170,7 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         budget_ = Gem::Common::Concurrency::threadBudget().reserve(
             name_ + ":io",
             static_cast<unsigned int>(n_threads_),
-            Gem::Common::Concurrency::ThreadElasticity::Elastic
+            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
         );
         for(std::size_t t = 0; t < n_threads_; ++t) {
             threads_.create_thread([this] { io_context_.run(); });
@@ -190,8 +190,8 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
         std::ignore = acceptor_.close(ignored);
         on_peer_ = nullptr;
         handler_executor_ = boost::asio::any_io_executor{};
-        throw Gem::Common::gem_exception(
-            Gem::Common::g_error_streamer()
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
             << "In " << name_ << ": could not start the I/O threads: " << why << '\n'
         );
     }
@@ -249,7 +249,7 @@ void GWebsocketListener::whenAccepted_(const error_code &ec, GWebsocketPeer::soc
         GEM_LOGGER << "In " << name_ << ": " << ec.message() << " -- pausing before the next accept"
                    << '\n'
                    << GEM_WARNING;
-        retry_timer_.expires_after(Gem::Courtier::GCONSUMERACCEPTRETRYPAUSE);
+        retry_timer_.expires_after(std::chrono::milliseconds{100});
         retry_timer_.async_wait(boost::asio::bind_executor(accept_strand_, [this](error_code tec) {
             if(not tec && not stopped_.load()) {
                 this->accept_();
@@ -352,12 +352,12 @@ std::chrono::milliseconds GWebsocketListener::stopGrace() const {
 /******************************************************************************/
 /** @return The ping interval of the server's ends, named to their clients in the HELLO */
 std::chrono::milliseconds GWebsocketListener::keepAlive() const {
-    return options_.pingInterval;
+    return options_.ping_interval;
 }
 
 /******************************************************************************/
 /** @return The port asked for before start(), the bound one afterwards */
-unsigned short GWebsocketListener::getPort() const noexcept {
+unsigned short GWebsocketListener::port() const noexcept {
     return port_.load();
 }
 

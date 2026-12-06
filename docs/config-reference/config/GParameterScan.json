@@ -124,14 +124,14 @@
         },
         "format": {
             "comment": [
-                "The format of the checkpoint files: GEM_BINARY or GEM_JSON"
+                "The format of the checkpoint files: BINARY or JSON"
             ],
             "names": [
-                "GEM_BINARY",
-                "GEM_JSON"
+                "BINARY",
+                "JSON"
             ],
-            "default": "GEM_JSON",
-            "value": "GEM_JSON"
+            "default": "JSON",
+            "value": "JSON"
         }
     },
     "quality_threshold": {
@@ -195,24 +195,24 @@
     "scan_mode": {
         "comment": [
             "How the points are chosen. Options",
-            "random: each point draws every scanned parameter uniformly in its range",
-            "grid: the points of the full grid, each once",
-            "around_start: each point scatters every scanned parameter around the",
+            "RANDOM: each point draws every scanned parameter uniformly in its range",
+            "GRID: the points of the full grid, each once",
+            "AROUND_START: each point scatters every scanned parameter around the",
             "start individual: a numeric one normally distributed (scan_sigma),",
             "reflected at the ends of its range, a boolean one flipped with",
             "scan_flip_probability"
         ],
         "names": [
-            "random",
-            "grid",
-            "around_start"
+            "RANDOM",
+            "GRID",
+            "AROUND_START"
         ],
-        "default": "random",
-        "value": "random"
+        "default": "RANDOM",
+        "value": "RANDOM"
     },
     "scan_sigma": {
         "comment": [
-            "around_start: the standard deviation of each numeric parameter, a",
+            "AROUND_START: the standard deviation of each numeric parameter, a",
             "fraction of its range (or, with scan_sigma_absolute, in its own",
             "units); integers at least 0.5"
         ],
@@ -221,7 +221,7 @@
     },
     "scan_sigma_absolute": {
         "comment": [
-            "around_start: whether scan_sigma is in the parameters' own units (true)",
+            "AROUND_START: whether scan_sigma is in the parameters' own units (true)",
             "or a fraction of each parameter's range (false). Use true when the bounds",
             "are only nominal (e.g. +/-1e100)"
         ],
@@ -230,7 +230,7 @@
     },
     "scan_flip_probability": {
         "comment": [
-            "around_start: the probability with which each boolean parameter is",
+            "AROUND_START: the probability with which each boolean parameter is",
             "flipped"
         ],
         "default": 1E-1,

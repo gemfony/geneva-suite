@@ -81,10 +81,10 @@ struct InPeerCall {
  * when it is opened or gets a message is up to the test. Like the real roles it is owned by its
  * peer's handlers and refers to the peer weakly.
  */
-class Role : public std::enable_shared_from_this<Role> {
+class GRole : public std::enable_shared_from_this<GRole> {
 public:
-    std::function<void(Role &)> when_open;                         ///< Done on onOpen
-    std::function<void(Role &, const std::string &)> when_message; ///< Done on onMessage
+    std::function<void(GRole &)> when_open;                         ///< Done on onOpen
+    std::function<void(GRole &, const std::string &)> when_message; ///< Done on onMessage
 
     /** @brief @return Handlers that report to this role (and own it) */
     Gem::Courtier::Consumers::GPeerHandlers handlers() {
@@ -92,14 +92,14 @@ public:
         using Gem::Courtier::Consumers::GPeerEnd;
         const auto self = this->shared_from_this();
         return Gem::Courtier::Consumers::GPeerHandlers{
-            .onOpen =
+            .on_open =
                 [self] {
                     self->note_("open");
                     if(self->when_open) {
                         self->when_open(*self);
                     }
                 },
-            .onMessage =
+            .on_message =
                 [self](std::string &&message) {
                     const std::string text{std::move(message)};
                     self->note_("msg:" + text);
@@ -107,7 +107,7 @@ public:
                         self->when_message(*self, text);
                     }
                 },
-            .onClosed =
+            .on_closed =
                 [self](GPeerEnd end, GPeerClose how, std::string_view) {
                     self->note_(
                         "closed:" + Gem::Common::enumName(end) + ":" + Gem::Common::enumName(how)
@@ -183,8 +183,8 @@ private:
 };
 
 /** @brief @return A role, owned by the caller until its peer takes it over */
-inline std::shared_ptr<Role> makeRole() {
-    return std::make_shared<Role>();
+inline std::shared_ptr<GRole> makeRole() {
+    return std::make_shared<GRole>();
 }
 
 /******************************************************************************/

@@ -53,12 +53,10 @@ namespace Gem::Common::Concurrency {
  * correct at any worker count; Fixed pools (e.g. a client compute pool sized to
  * its prefetch depth) need exactly what they requested to make progress.
  */
-// NOLINTBEGIN(readability-identifier-naming): frozen public names (CODING-STYLE 4.4)
 enum class ThreadElasticity : std::uint8_t {
-    Fixed,
-    Elastic
+    FIXED,
+    ELASTIC
 };
-// NOLINTEND(readability-identifier-naming)
 
 /******************************************************************************/
 /**
@@ -88,18 +86,18 @@ public:
      * reservation must outlive the threads it accounts for -- hold it as a
      * member released after the workers are joined.
      */
-    class Reservation {
+    class GReservation {
         friend class GThreadBudget;
 
     public:
         /** @brief Default constructor: an empty (no-op) reservation */
-        Reservation() = default;
+        GReservation() = default;
 
         /**
          * @brief Move constructor: takes over the other handle's reservation
          * @param other The handle to take the reservation from (left empty)
          */
-        Reservation(Reservation &&other) noexcept
+        GReservation(GReservation &&other) noexcept
           : budget_(std::exchange(other.budget_, nullptr))
           , key_(std::exchange(other.key_, 0))
           , granted_(std::exchange(other.granted_, 0)) { /* nothing */
@@ -110,7 +108,7 @@ public:
          * @param other The handle to take the reservation from (left empty)
          * @return A reference to this handle
          */
-        Reservation &operator=(Reservation &&other) noexcept {
+        GReservation &operator=(GReservation &&other) noexcept {
             if(this != &other) {
                 release();
                 budget_ = std::exchange(other.budget_, nullptr);
@@ -121,12 +119,12 @@ public:
         }
 
         /** @brief The destructor returns the reservation to the budget */
-        ~Reservation() {
+        ~GReservation() {
             release();
         }
 
-        Reservation(const Reservation &) = delete;
-        Reservation &operator=(const Reservation &) = delete;
+        GReservation(const GReservation &) = delete;
+        GReservation &operator=(const GReservation &) = delete;
 
         /**
          * @brief The number of threads the pool should actually start
@@ -152,7 +150,7 @@ public:
          * @param key The registry key of this reservation
          * @param granted The granted thread count
          */
-        Reservation(GThreadBudget *budget, std::size_t key, unsigned int granted)
+        GReservation(GThreadBudget *budget, std::size_t key, unsigned int granted)
           : budget_(budget)
           , key_(key)
           , granted_(granted) { /* nothing */
@@ -177,7 +175,7 @@ public:
      * @param elasticity Whether the pool could correctly run smaller (recorded for diagnostics)
      * @return An RAII handle holding the reservation; the pool starts granted() threads
      */
-    [[nodiscard]] Reservation
+    [[nodiscard]] GReservation
     reserve(std::string_view source, unsigned int desired, ThreadElasticity elasticity) {
         const unsigned int granted = std::max(1u, desired);
 
@@ -196,7 +194,7 @@ public:
             total = reserved_;
 
             const unsigned int threshold = warnThreshold_();
-            if(reserved_ > threshold && not warned_ && n_warnings_ < MAX_WARNINGS) {
+            if(reserved_ > threshold && not warned_ && n_warnings_ < 3) {
                 warned_ = true;
                 ++n_warnings_;
                 warn = true;
@@ -220,7 +218,7 @@ public:
                 << GEM_WARNING;
         }
 
-        return Reservation{this, key, granted};
+        return GReservation{this, key, granted};
     }
 
     /***************************************************************************/
@@ -320,12 +318,6 @@ private:
     }
 
     /***************************************************************************/
-    /**
-     * The warning re-arms when the total drops back below the threshold, but fires at most
-     * this often per process -- a run whose pool churn oscillates around the threshold (e.g. a
-     * meta-optimization constructing sub-pools per generation) must not spam the log.
-     */
-    static constexpr unsigned int MAX_WARNINGS = 3;
 
     mutable std::mutex mutex_;             ///< Guards all bookkeeping below
     std::map<std::size_t, Entry> entries_; ///< Live reservations by key

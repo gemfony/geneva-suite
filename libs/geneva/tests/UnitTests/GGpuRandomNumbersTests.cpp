@@ -53,7 +53,7 @@
 #include "geneva/GOptimizationDescription.hpp"
 #include "hap/GRandomFactory.hpp"
 
-using Gem::Courtier::processRole;
+using Gem::Courtier::ProcessRole;
 using Gem::Geneva::GOptimizationDescription;
 
 namespace {
@@ -77,7 +77,7 @@ struct GParsedDescription {
         gpb.loadFromDocument(boost::json::parse(config));
         geneva.addEarlyOptions(gpb);
         geneva.addOptions(gpb);
-        Gem::Common::Testing::CommandLine command_line(std::move(args));
+        Gem::Common::Testing::GCommandLine command_line(std::move(args));
         (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
     }
 };
@@ -104,7 +104,7 @@ bool drawUntil(pred_type done, std::size_t n_min = 1) {
 
 /** @brief Draws enough containers that every producer has started and refilled several times */
 void drawMany() {
-    std::ignore = drawUntil([] { return true; }, 4 * Gem::Hap::GRandomFactory::getBufferSize());
+    std::ignore = drawUntil([] { return true; }, 4 * Gem::Hap::GRandomFactory::bufferSize());
 }
 
 } // namespace
@@ -119,7 +119,7 @@ TEST_CASE("The key is read from the file and the option overrides it", "[option-
 
 TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitter-default]") {
     GParsedDescription parsed("{}", {});
-    parsed.geneva.configure(processRole::SUBMITTER);
+    parsed.geneva.configure(ProcessRole::SUBMITTER);
     CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
     CHECK(Gem::Hap::nGpuRandomSources() == 0);
@@ -127,7 +127,7 @@ TEST_CASE("A submitter that does not choose the GPU draws on the CPU", "[submitt
 
 TEST_CASE("A client stays on the CPU although the option is given", "[client-stays-on-cpu]") {
     GParsedDescription parsed("{}", {"--gpu_random_numbers"});
-    parsed.geneva.configure(processRole::CLIENT);
+    parsed.geneva.configure(ProcessRole::CLIENT);
     CHECK_FALSE(Gem::Hap::usesGpuRandomNumbers());
     drawMany();
     CHECK(Gem::Hap::nGpuRandomSources() == 0);
@@ -135,7 +135,7 @@ TEST_CASE("A client stays on the CPU although the option is given", "[client-sta
 
 TEST_CASE("A submitter that chooses the GPU draws on it", "[submitter-chooses-gpu]") {
     GParsedDescription parsed("{}", {"--gpu_random_numbers"});
-    parsed.geneva.configure(processRole::SUBMITTER);
+    parsed.geneva.configure(ProcessRole::SUBMITTER);
     CHECK(Gem::Hap::usesGpuRandomNumbers());
     CHECK(drawUntil([] { return Gem::Hap::nGpuRandomSources() > 0; }));
 }

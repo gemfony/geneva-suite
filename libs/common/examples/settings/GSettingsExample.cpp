@@ -196,7 +196,7 @@ int main(int argc, char **argv) {
                       << (priorities.contains(source) ? priorities.at(source) : 1U) << '\n';
         }
     }
-    catch(const Gem::Common::gem_exception &e) {
+    catch(const Gem::Common::GException &e) {
         std::cerr << e.what() << '\n';
         return 1;
     }

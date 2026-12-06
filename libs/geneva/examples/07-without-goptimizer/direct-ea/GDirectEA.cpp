@@ -59,8 +59,8 @@
 #include "courtier/GLauncherT.hpp"
 #include "courtier/consumers/GStdThreadConsumerConfig.hpp"
 #include "courtier/consumers/GWebsocketConsumerConfig.hpp"
+#include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
-#include "geneva/GenevaInitializer.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
@@ -85,7 +85,7 @@ struct ProgramOptions {
     bool server_mode = false;
     std::string ip = "localhost";
     unsigned short port = 10000;
-    Gem::Common::serializationMode ser_mode = Gem::Common::serializationMode::GEM_BINARY;
+    Gem::Common::SerializationMode ser_mode = Gem::Common::SerializationMode::BINARY;
     std::uint16_t n_random_number_threads = 10;
     std::uint16_t n_evaluation_threads = 4;
     std::size_t population_size = 100;
@@ -93,8 +93,8 @@ struct ProgramOptions {
     std::uint32_t max_iterations = 200;
     std::uint32_t report_iteration = 1;
     long max_minutes = 10;
-    duplicationScheme r_scheme = duplicationScheme::VALUEDUPLICATIONSCHEME;
-    sortingMode smode = sortingMode::MUCOMMANU_SINGLEEVAL;
+    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
+    OA::SortingMode smode = OA::SortingMode::MU_COMMA_NU_SINGLE;
 
     /** @brief The options, on the command line and in its help text @return The description */
     static auto keys() {
@@ -195,7 +195,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Initialization of Geneva
-    GenevaInitializer const gi;
+    GGenevaInitializer const gi;
 
     /****************************************************************************/
     // --update_configs: materialize the configuration files this binary owns, then exit. This
@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     //! [hap-factory-tuning#2]
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_random_number_threads);
+    randomFactory()->setNRandomNumberThreads(options.n_random_number_threads);
     //! [hap-factory-tuning#2]
 
     /****************************************************************************/
@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
             GWebsocketConsumerConfig{
                 .ip = options.ip,
                 .port = options.port,
-                .serializationMode = options.ser_mode,
+                .serialization_mode = options.ser_mode,
             },
             consumerModules()
         );
@@ -302,14 +302,14 @@ int main(int argc, char **argv) {
     switch(options.parallelization_mode) {
     //----------------------------------------------------------------------------
     case PM_SERIAL: // Serial (single-threaded) execution
-        buildConsumer<Genome::GGenome>(GStdThreadConsumerConfig{.nThreads = 1}, consumerModules());
+        buildConsumer<Genome::GGenome>(GStdThreadConsumerConfig{.n_threads = 1}, consumerModules());
         break;
 
         //----------------------------------------------------------------------------
     case PM_MULTITHREADED: // Multi-threaded local execution
         buildConsumer<Genome::GGenome>(
             GStdThreadConsumerConfig{
-                .nThreads = static_cast<unsigned int>(options.n_evaluation_threads)
+                .n_threads = static_cast<unsigned int>(options.n_evaluation_threads)
             },
             consumerModules()
         );
@@ -320,7 +320,7 @@ int main(int argc, char **argv) {
         // Build a courtier websocket server via the shared factory; the clients started above
         // (built by buildConsumerClient from the same configuration struct) connect to it.
         buildConsumer<Genome::GGenome>(
-            GWebsocketConsumerConfig{.port = options.port, .serializationMode = options.ser_mode},
+            GWebsocketConsumerConfig{.port = options.port, .serialization_mode = options.ser_mode},
             consumerModules()
         );
         break;

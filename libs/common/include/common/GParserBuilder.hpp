@@ -178,7 +178,7 @@ std::string cfgExpectedValue() {
     else if constexpr(std::is_floating_point_v<T>) {
         return "a number";
     }
-    else if constexpr(named_enum<T>) {
+    else if constexpr(NamedEnum<T>) {
         return "one of the names " + enumNameList<T>();
     }
     else if constexpr(IntegralDuration<T>) {
@@ -209,7 +209,7 @@ std::string cfgExpectedValue() {
  * @param s The string to parse
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The parsed value
- * @throws gem_exception if @p s is not a value of type T
+ * @throws GException if @p s is not a value of type T
  */
 template <typename T>
 T cfgScalarFromString(std::string const &s, std::string const &key) {
@@ -243,7 +243,7 @@ T cfgScalarFromString(std::string const &s, std::string const &key) {
 template <typename T>
 boost::json::value cfgScalarToJson(T const &v) {
     static_assert(
-        not std::is_enum_v<T> || named_enum<T>,
+        not std::is_enum_v<T> || NamedEnum<T>,
         "An enumeration in a configuration file is written by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
@@ -261,7 +261,7 @@ boost::json::value cfgScalarToJson(T const &v) {
         // A string, a bool or another arithmetic type has a native JSON form
         return boost::json::value(v);
     }
-    else if constexpr(named_enum<T>) {
+    else if constexpr(NamedEnum<T>) {
         return boost::json::value(enumName(v));
     }
     else if constexpr(IntegralDuration<T>) {
@@ -285,17 +285,17 @@ boost::json::value cfgScalarToJson(T const &v) {
  * @param key The key as it stands in the file (a group's sub-key as "group/key")
  * @param expected The form the key needs, with an example
  * @param found The entry found under the key
- * @throws gem_exception always
+ * @throws GException always
  */
 [[noreturn]] inline void cfgRefuseEntry(
     std::string const &key,
     std::string const &expected,
     boost::json::value const &found
 ) {
-    throw gem_exception(
-        g_error_streamer() << "The configuration entry \"" << key
-                           << "\" has the wrong form: " << boost::json::serialize(found) << '\n'
-                           << "Expected " << expected << '\n'
+    throw GException(
+        GErrorStreamer() << "The configuration entry \"" << key
+                         << "\" has the wrong form: " << boost::json::serialize(found) << '\n'
+                         << "Expected " << expected << '\n'
     );
 }
 
@@ -306,7 +306,7 @@ boost::json::value cfgScalarToJson(T const &v) {
  * @param parent The enclosing JSON object
  * @param key The group label to look up
  * @return A pointer to the group object, or nullptr if @p key is absent
- * @throws gem_exception if the entry under @p key is not an object (see cfgRefuseEntry())
+ * @throws GException if the entry under @p key is not an object (see cfgRefuseEntry())
  */
 inline boost::json::object const *
 cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
@@ -337,7 +337,7 @@ cfgGroupEntry(boost::json::object const &parent, std::string const &key) {
  *        the key in the error text)
  * @param nullable Whether a scalar "value" may be null (a std::optional parameter: not set)
  * @return A pointer to the entry's "value", or nullptr if @p key is absent
- * @throws gem_exception if the entry is not of that form (see cfgRefuseEntry())
+ * @throws GException if the entry is not of that form (see cfgRefuseEntry())
  */
 inline boost::json::value const *cfgEntryValue(
     boost::json::object const &parent,
@@ -392,10 +392,10 @@ inline std::string cfgValueToString(boost::json::value const &v) {
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The value read
- * @throws gem_exception if @p v is neither a name nor the number of a value of T; the text lists
+ * @throws GException if @p v is neither a name nor the number of a value of T; the text lists
  *         the names and proposes the nearest one, if one is close
  */
-template <named_enum T>
+template <NamedEnum T>
 T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
     if(v.is_string()) {
         const std::string_view name(v.get_string().data(), v.get_string().size());
@@ -408,8 +408,8 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             names.emplace_back(entry.second);
         }
         const std::optional<std::string> nearest = nearestName(name, names);
-        throw gem_exception(
-            g_error_streamer()
+        throw GException(
+            GErrorStreamer()
             << "The configuration entry \"" << key << "\" has the name "
             << boost::json::serialize(v) << ", which is not one of the names " << enumNameList<T>()
             << (nearest ? "; did you mean \"" + *nearest + "\"?" : std::string())
@@ -425,11 +425,10 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
             }
         }
     }
-    throw gem_exception(
-        g_error_streamer() << "The configuration entry \"" << key << "\" has the value "
-                           << boost::json::serialize(v) << ", which is not "
-                           << cfgExpectedValue<T>() << " (or the number of one, without quotes)"
-                           << '\n'
+    throw GException(
+        GErrorStreamer() << "The configuration entry \"" << key << "\" has the value "
+                         << boost::json::serialize(v) << ", which is not " << cfgExpectedValue<T>()
+                         << " (or the number of one, without quotes)" << '\n'
     );
 }
 
@@ -446,13 +445,13 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
  * @return The value read
- * @throws gem_exception if @p v is a string for a number or a boolean, or is not a value of type
+ * @throws GException if @p v is a string for a number or a boolean, or is not a value of type
  *         T
  */
 template <typename T>
 T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
     static_assert(
-        not std::is_enum_v<T> || named_enum<T>,
+        not std::is_enum_v<T> || NamedEnum<T>,
         "An enumeration in a configuration file is read by name: give it a name table "
         "(gem_enum_names(), see common/GCommonEnums.hpp)"
     );
@@ -479,7 +478,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
         }
         return T(std::move(value));
     }
-    else if constexpr(named_enum<T>) {
+    else if constexpr(NamedEnum<T>) {
         return cfgEnumFromJson<T>(v, key);
     }
     else if constexpr(IntegralDuration<T>) {
@@ -500,7 +499,7 @@ T cfgScalarFromJson(boost::json::value const &v, std::string const &key) {
     else if constexpr(std::is_same_v<T, GNumberOrAuto>) {
         // A JSON number, or the string "auto"; a number in quotes is refused as for every number
         if(v.is_string() && v.get_string() == GNumberOrAuto::AUTO_TEXT) {
-            return automatic;
+            return AUTOMATIC;
         }
         checkThat(
             v.is_number(),
@@ -566,7 +565,7 @@ void cfgWriteEnumNames(boost::json::object &target) {
     if constexpr(is_optional_v<T>) {
         cfgWriteEnumNames<typename T::value_type>(target);
     }
-    else if constexpr(named_enum<T>) {
+    else if constexpr(NamedEnum<T>) {
         boost::json::array names;
         for(auto const &[value, name] : enum_names_v<T>) {
             names.emplace_back(name);
@@ -579,12 +578,12 @@ void cfgWriteEnumNames(boost::json::object &target) {
 
 /******************************************************************************/
 // Indicates whether help was requested using the -h or --help switch on the command line
-constexpr bool GCL_HELP_REQUESTED = true;
-constexpr bool GCL_NO_HELP_REQUESTED = false;
+inline constexpr bool GCL_HELP_REQUESTED = true;
+inline constexpr bool GCL_NO_HELP_REQUESTED = false;
 
 // Indicates whether implicit values are allowed (such as in --server vs. --server=true)
-constexpr bool GCL_IMPLICIT_ALLOWED = true;
-constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
+inline constexpr bool GCL_IMPLICIT_ALLOWED = true;
+inline constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
 
 /******************************************************************************/
 /**
@@ -594,11 +593,11 @@ constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
  * not catch it ends through the fatal report (common/GFatalReport.hpp) with its message and the exit
  * code 1; a caller that catches it can print usage(), the text --help prints, and return.
  */
-class GCommandLineError : public gem_exception {
+class GCommandLineError : public GException {
 public:
     /** @brief Stores the message (what()) and the text --help prints */
     GCommandLineError(std::string const &message, std::string usage)
-      : gem_exception(message)
+      : GException(message)
       , usage_(std::move(usage)) { /* nothing */
     }
 
@@ -618,27 +617,27 @@ private:
  * A manipulator object that allows to identify the id of the comment to be
  * added
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class commentLevel { // NOLINT(cppcoreguidelines-special-member-functions)
+class GCommentLevel { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
     /** @brief Enforce setting of the comment level */
-    explicit commentLevel(std::size_t cl);
+    explicit GCommentLevel(std::size_t cl);
 
     /*************************************************************************/
     // Defaulted or deleted functions functions
 
-    commentLevel() = delete;
+    GCommentLevel() = delete;
 
-    commentLevel(commentLevel const &) = default;
-    commentLevel(commentLevel &&) = delete; // enforce explicit settinf of comment level
+    GCommentLevel(GCommentLevel const &) = default;
+    GCommentLevel(GCommentLevel &&) = delete; // enforce explicit settinf of comment level
 
-    commentLevel &operator=(commentLevel const &) = default;
-    commentLevel &operator=(commentLevel &&) = delete; // enforce explicit settinf of comment level
+    GCommentLevel &operator=(GCommentLevel const &) = default;
+    GCommentLevel &
+    operator=(GCommentLevel &&) = delete; // enforce explicit settinf of comment level
 
     /*************************************************************************/
 
-    /** @brief Retrieves the current commentLevel */
-    [[nodiscard]] std::size_t getCommentLevel() const;
+    /** @brief Retrieves the current GCommentLevel */
+    [[nodiscard]] std::size_t commentLevel() const;
 
 private:
     std::size_t comment_level_; ///< The id of the comment inside of GParsableI
@@ -650,11 +649,10 @@ private:
 /**
  * A manipulator object that increments the comment level
  */
-// NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-class nextComment {
+class GNextComment {
 public:
     /** @brief The default constructor */
-    nextComment() = default;
+    GNextComment() = default;
 };
 
 /******************************************************************************/
@@ -722,9 +720,9 @@ public:
     /** @brief Needed for std::ostringstream */
     GParsableI &operator<<(std::ios_base &(*val)(std::ios_base &));
     /** @brief Allows to indicate the current comment level */
-    GParsableI &operator<<(commentLevel const &cl);
+    GParsableI &operator<<(GCommentLevel const &cl);
     /** @brief Allows to switch to the next comment level */
-    GParsableI &operator<<(nextComment const &nc);
+    GParsableI &operator<<(GNextComment const &nc);
 
 protected:
     /***************************************************************************/
@@ -2246,8 +2244,7 @@ private:
     struct CLSection {
         std::string caption; ///< The heading of the options --help lists
         std::string
-            // NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)
-            hiddenCaption; ///< The heading of the hidden options; empty: listed under caption
+            hidden_caption; ///< The heading of the hidden options; empty: listed under caption
     };
     std::vector<CLSection>
         cl_sections_; ///< The sections of the help text, in the order they were begun

@@ -153,7 +153,7 @@ public:
 	  */
     template <typename target_type = oa_type>
     std::unique_ptr<target_type> get() {
-        return Gem::Common::g_ptr_conversion<oa_type, target_type>(
+        return Gem::Common::ptrConversion<oa_type, target_type>(
             Gem::Common::GFactoryT<oa_type>::get()
         );
     }
@@ -169,8 +169,8 @@ public:
             pluggable_om_ = pluggable_om;
         }
         else {
-            throw Gem::Common::gem_exception(
-                Gem::Common::g_error_streamer()
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
                 << "Tried to register empty pluggable optimization monitor" << '\n'
             );
         }
@@ -190,7 +190,7 @@ public:
 	  *
 	  * @return The short mnemonic identifying the algorithm (e.g. "ea")
 	  */
-    [[nodiscard]] std::string getMnemonic() const override = 0;
+    [[nodiscard]] std::string mnemonic() const override = 0;
 
     /***************************************************************************/
     /**
@@ -198,18 +198,18 @@ public:
 	  *
 	  * @return A human-readable, clear-text name of the algorithm
 	  */
-    [[nodiscard]] virtual std::string getAlgorithmName() const = 0;
+    [[nodiscard]] virtual std::string algorithmName() const = 0;
 
     /***************************************************************************/
     /**
-	  * The provider interface's spelling of getAlgorithmName(). Final, so the algorithm's clear-text name
-	  * has exactly one author-supplied source (getAlgorithmName()) no matter which of the two names a
+	  * The provider interface's spelling of algorithmName(). Final, so the algorithm's clear-text name
+	  * has exactly one author-supplied source (algorithmName()) no matter which of the two names a
 	  * caller uses.
 	  *
 	  * @return A human-readable, clear-text name of the algorithm
 	  */
-    [[nodiscard]] std::string getName() const final {
-        return this->getAlgorithmName();
+    [[nodiscard]] std::string name() const final {
+        return this->algorithmName();
     }
 
     /***************************************************************************/
@@ -265,7 +265,7 @@ public:
                 std::ranges::contains(names, name),
                 std::format(
                     R"(The algorithm "{}" takes no file named "{}"; it takes {})",
-                    this->getMnemonic(),
+                    this->mnemonic(),
                     name,
                     names | std::views::join_with(std::string(", ")) |
                         std::ranges::to<std::string>()
@@ -310,7 +310,7 @@ protected:
     /***************************************************************************/
     /**
       * Triggers the creation of objects of the desired type with the preset
-      * parallelization mode. An empty product is refused by GFactoryT::get_() with gem_exception.
+      * parallelization mode. An empty product is refused by GFactoryT::get_() with GException.
       *
       * @return An object of the desired algorithm type
       */
@@ -363,7 +363,7 @@ private:
     template <typename self_type>
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
-            Gem::Common::make_cloneable_member("pluggable_om_", self.pluggable_om_)
+            Gem::Common::makeCloneableMember("pluggable_om_", self.pluggable_om_)
         );
     }
 
@@ -373,7 +373,7 @@ private:
      * @param cp The factory to copy from
      */
     void copyMembers_(const GOAFactoryT<oa_type> &cp) {
-        Gem::Common::g_load_members(this->localMembers_(), cp.localMembers_());
+        Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
     }
 
     /***************************************************************************/

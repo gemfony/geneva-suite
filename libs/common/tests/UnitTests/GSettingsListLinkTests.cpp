@@ -50,7 +50,7 @@ using namespace Gem::Common;
 
 namespace {
 
-using Gem::Common::Testing::CommandLine;
+using Gem::Common::Testing::GCommandLine;
 
 /** The struct a run-time description reads into: one value of the type under test */
 template <typename value_type>
@@ -134,7 +134,7 @@ TEMPLATE_TEST_CASE(
     One<value_type> one;
     GParserBuilder gpb;
     registerCLSettings(gpb, one, list);
-    CommandLine argv({"--value", std::string(Sample<value_type>::text())});
+    GCommandLine argv({"--value", std::string(Sample<value_type>::text())});
     (void)gpb.parseCommandLine(argv.argc(), argv.argv());
     CHECK(one.value == Sample<value_type>::value());
 }

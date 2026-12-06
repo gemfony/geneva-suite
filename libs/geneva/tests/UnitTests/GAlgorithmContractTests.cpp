@@ -64,13 +64,13 @@ namespace {
  * The quick start's bowl, f(x, y) = (x - 1)^2 + (y + 2)^2 on [-5, 5)^2, started at (4, 4) (f = 45).
  * Maximized, it reports -f, so the optimum is the same point.
  */
-class ContractBowl final : public Genome::GGenomeT<ContractBowl> {
+class GContractBowl final : public Genome::GGenomeT<GContractBowl> {
 public:
     using genome_only = void;
-    static constexpr std::string_view class_name = "ContractBowl";
+    static constexpr std::string_view class_name = "GContractBowl";
 
-    explicit ContractBowl(Gem::Geneva::maxMode mode = Gem::Geneva::maxMode::MINIMIZE)
-      : sign_(mode == Gem::Geneva::maxMode::MAXIMIZE ? -1. : 1.) {
+    explicit GContractBowl(Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE)
+      : sign_(mode == Gem::Geneva::MaxMode::MAXIMIZE ? -1. : 1.) {
         Genome::GGenomeBuilder builder;
         builder.addDoubles(2, Genome::Bounds{-5., 5.}).init(4.);
         this->setGenome(builder.build());
@@ -99,7 +99,7 @@ struct ContractResult {
  * settings file (written with the defaults into a directory of the test's own), the iterations
  * capped for a short run, no adaption configuration.
  */
-ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode mode) {
+ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode mode) {
     namespace Fs = std::filesystem;
     const Fs::path settings =
         Gem::Common::Testing::processScratchPath("geneva-algorithm-contract") /
@@ -108,11 +108,11 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::maxMode m
     Fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<ContractBowl>(mode));
+    go.push_back(std::make_shared<GContractBowl>(mode));
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = 200;
 
-    auto const best = go.optimize().getBestGlobalIndividual<ContractBowl>();
+    auto const best = go.optimize().getBestGlobalIndividual<GContractBowl>();
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
     auto const [x, y] = best->parameterValues<double, 2>();
@@ -127,15 +127,15 @@ TEST_CASE(
     "every registered algorithm started by mnemonic minimizes and maximizes the bowl",
     "[contract]"
 ) {
-    using Gem::Geneva::maxMode;
+    using Gem::Geneva::MaxMode;
     auto const providers = Gem::Geneva::oaFactoryStore()->values();
     REQUIRE(providers.size() >= 10);
 
     for(auto const &provider : providers) {
-        std::string const mnemonic = provider->getMnemonic();
-        for(maxMode const mode : {maxMode::MINIMIZE, maxMode::MAXIMIZE}) {
-            CAPTURE(mnemonic, mode == maxMode::MAXIMIZE);
-            double const sign = mode == maxMode::MAXIMIZE ? -1. : 1.;
+        std::string const mnemonic = provider->mnemonic();
+        for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
+            CAPTURE(mnemonic, mode == MaxMode::MAXIMIZE);
+            double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;
 
             bool near_optimum = false;
             for(std::size_t attempt = 0; attempt < 3 and not near_optimum; ++attempt) {
