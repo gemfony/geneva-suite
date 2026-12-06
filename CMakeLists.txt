@@ -111,6 +111,36 @@ set_property(CACHE GEM_BUILD_WITH_GPU_CONSUMER PROPERTY STRINGS auto on off)
 # (CMakeModules/CommonGemBuild.cmake, once Boost is found, which also sets GEM_MQTT_CONSUMER_ENABLED).
 option(GEM_BUILD_WITH_MQTT_CONSUMER "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic" ON)
 
+# The C++ standard library (genevaConfig.gcfg: STDLIB): empty for the compiler's own (libstdc++ on
+# Linux), or libc++, LLVM's, with clang only. Every library, program and module of the build is compiled
+# and linked against it, and a program of a user against an installed Geneva as well (weft's interface,
+# libs/weft/src/CMakeLists.txt). Boost and, for the tests, Catch2 must be compiled against the same
+# libc++ (INSTALL, "Building against libc++ on Linux").
+set(GEM_STDLIB "" CACHE STRING "The C++ standard library: empty (the compiler's own) or libc++")
+set_property(CACHE GEM_STDLIB PROPERTY STRINGS "" libc++)
+IF(GEM_STDLIB STREQUAL "libc++")
+	IF(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+		MESSAGE(FATAL_ERROR "GEM_STDLIB=libc++ (genevaConfig.gcfg: STDLIB) needs clang; the C++ compiler "
+			"is ${CMAKE_CXX_COMPILER_ID}. Choose COMPILER=\"clang\" in genevaConfig.gcfg.")
+	ENDIF()
+	MESSAGE(STATUS "Building against libc++: Boost and Catch2 must be compiled against the same libc++, "
+		"or the programs do not link or fail at run time (INSTALL, \"Building against libc++ on Linux\")")
+	# nvcc compiles host code with its host compiler and libstdc++, which cannot join a libc++ build
+	IF(NOT GEM_SKIP_CUDA)
+		MESSAGE(STATUS "Building against libc++: no CUDA code is built (as with GEM_SKIP_CUDA)")
+		SET(GEM_SKIP_CUDA ON)
+	ENDIF()
+	# On the compile and on the link line of every C++ target and check; a link of C stays as it is
+	STRING(APPEND CMAKE_CXX_FLAGS " -stdlib=libc++")
+ELSEIF(NOT GEM_STDLIB STREQUAL "")
+	MESSAGE(FATAL_ERROR "GEM_STDLIB (genevaConfig.gcfg: STDLIB) is empty or libc++, not '${GEM_STDLIB}'")
+ENDIF()
+# Whether the build uses libc++, chosen here or by flags of its own (CMAKE_CXX_FLAGS); see
+# libs/common/src/CMakeLists.txt for what depends on it
+INCLUDE(CheckCXXSourceCompiles)
+CHECK_CXX_SOURCE_COMPILES("#include <version>\n#ifndef _LIBCPP_VERSION\n#error not libc++\n#endif\nint main() {}"
+	GEM_STDLIB_IS_LIBCXX)
+
 # Selects the source the default Gem::Hap::GRandom proxy draws from (compile-time only -- exactly
 # one backend exists in a given build):
 #   queue      -> the central factory package queue (the default; producers may bulk-fill via cuRAND/SIMD)
@@ -928,6 +958,7 @@ IF (GEM_BUILD_TESTS)
 	#   MpiOnWithoutMpi     the MPI consumer required (on), but no MPI found
 	#   MpiNotAutoOnOff     GEM_BUILD_WITH_MPI_CONSUMER other than auto, on or off
 	#   CxxStandard98       a C++ standard below 23 whose number is larger (98)
+	#   StdlibUnknown       GEM_STDLIB other than empty or libc++
 	SET(_refuse_MpiWithoutLauncher
 		"-DGEM_BUILD_WITH_MPI_CONSUMER=ON|-DGEM_BUILD_TESTS=ON|-DMPIEXEC_EXECUTABLE=" "openmpi-bin")
 	SET(_refuse_OtherSystem "-DCMAKE_SYSTEM_NAME=FreeBSD" "not on FreeBSD")
@@ -937,8 +968,9 @@ IF (GEM_BUILD_TESTS)
 		"GEM_BUILD_WITH_MPI_CONSUMER=on, but no MPI for C.. was found .Debian/Ubuntu: libopenmpi-dev")
 	SET(_refuse_MpiNotAutoOnOff "-DGEM_BUILD_WITH_MPI_CONSUMER=maybe" "GEM_BUILD_WITH_MPI_CONSUMER must be auto.on.off, got 'maybe'")
 	SET(_refuse_CxxStandard98 "-DCMAKE_CXX_STANDARD=98" "Geneva requires C..23 or newer, but CMAKE_CXX_STANDARD=98 was requested")
+	SET(_refuse_StdlibUnknown "-DGEM_STDLIB=libstdc" "GEM_STDLIB .genevaConfig.gcfg: STDLIB. is empty or libc.., not 'libstdc'")
 	FOREACH(_case MpiWithoutLauncher OtherSystem MqttNotOnOrOff GemBuildType MpiOnWithoutMpi MpiNotAutoOnOff
-			CxxStandard98)
+			CxxStandard98 StdlibUnknown)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
 		ADD_TEST(
@@ -1001,7 +1033,14 @@ IF (GEM_BUILD_TESTS)
 		ENDIF()
 	ENDIF()
 	SET(GEM_RUN_CLANG_TIDY "${_tidy_runner}" CACHE INTERNAL "run-clang-tidy beside GEM_CLANG_TIDY")
-	IF(_tidy_version STREQUAL _tidy_major AND _tidy_runner AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+	IF(GEM_STDLIB STREQUAL "libc++")
+		# The maintainer's choice of the tests of this build: clang-tidy's findings depend on the
+		# standard library (which of its functions are noexcept, what its headers declare), and the
+		# tree is kept clean against the compiler's own one. The fallbacks that only a libc++ build
+		# uses are linted there through the unit tests that call them directly.
+		MESSAGE(STATUS "TidyClean not registered: a build against libc++ (GEM_STDLIB) is not linted; "
+			"clang-tidy runs in a build against the compiler's own standard library")
+	ELSEIF(_tidy_version STREQUAL _tidy_major AND _tidy_runner AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 		# Compile commands for the project template, which is a project of its own; nothing builds this target
 		FILE(GLOB _template_sources ${PROJECT_SOURCE_DIR}/libs/geneva/project-template/*.cpp
 			${PROJECT_SOURCE_DIR}/libs/geneva/project-template/Tests/UnitTests/*.cpp)
@@ -1360,7 +1399,10 @@ IF (GEM_BUILD_TESTS)
 		ENDFOREACH()
 	ENDFOREACH()
 	ADD_LIBRARY(HeadersCompileAlone OBJECT EXCLUDE_FROM_ALL ${_alone_sources})
-	TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>)
+	# The headers below testing/ include Catch2's, which are not in the compiler's own search path
+	# everywhere (Homebrew's prefix on macOS)
+	TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+		$<COMPILE_ONLY:Catch2::Catch2>)
 	IF(TARGET ${COURTIER_MPI_LIBNAME})
 		TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
 	ELSE()

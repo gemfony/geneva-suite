@@ -57,6 +57,13 @@ TARGET_COMPILE_DEFINITIONS(
     WEFT_VERSION_STRING="${GEM_VERSION_FULL}"
 )
 
+# A build against libc++ (GEM_STDLIB): what links the collection, a program of a user against the
+# installed package as well, is compiled and linked against libc++ too
+IF(GEM_STDLIB STREQUAL "libc++")
+	TARGET_COMPILE_OPTIONS(${WEFT_LIBNAME} INTERFACE -stdlib=libc++)
+	TARGET_LINK_OPTIONS(${WEFT_LIBNAME} INTERFACE -stdlib=libc++)
+ENDIF()
+
 # Publish the include directory through the target so that both the in-tree build
 # and downstream consumers (via the exported Geneva::weft target) pick up the Weft
 # headers. PUBLIC so the requirement propagates to every library that links weft.

@@ -49,6 +49,12 @@ CMAKE="/usr/bin/cmake"
 # Default is 'clang'. Geneva is C++23 and requires GCC >= 15 or Clang >= 22.
 COMPILER="clang"
 
+# The C++ standard library: '' (the default: the compiler's own) or 'libc++' (LLVM's, clang only).
+# On Linux the recommended choice is the default, libstdc++, with gcc and with clang. libc++ is an
+# option for checking portability, for example toward macOS, and needs Boost and Catch2 compiled
+# against it: see INSTALL, "Building against libc++ on Linux".
+STDLIB=""
+
 #
 # The Boost location: the installation prefix of the Boost to build with (the
 # directory with include/boost and lib). Empty lets CMake search the system,
@@ -81,7 +87,8 @@ VERBOSEMAKEFILE="0"
 # Where the Geneva library shall go
 INSTALLDIR="/opt/geneva"
 
-# Further linker parameters you might want to provide
+# Further linker parameters you might want to provide; they are passed to the linking of programs,
+# shared libraries and loadable modules alike
 LINKEREXTRAFLAGS=""
 
 # Whether to build the MPI consumer. It is built as a module of its own, libgemfony-geneva-mpi,
