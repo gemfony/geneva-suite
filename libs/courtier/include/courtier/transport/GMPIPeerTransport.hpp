@@ -52,7 +52,6 @@
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "common/concurrency/GThreadSafeKeyedStoreT.hpp"
 #include "courtier/GCourtierEnums.hpp"
@@ -132,7 +131,7 @@ namespace Gem::Courtier::Consumers {
  * the times.
  */
 struct GMPIPeerOptions {
-    /// Who the transport works for, for the log and the thread budget
+    /// Who the transport works for, for the log
     std::string name = "GMPIPeer";
     /// The longest message the peer sends; MPI counts in int
     std::size_t max_message_bytes = static_cast<std::size_t>(INT_MAX);
@@ -295,8 +294,8 @@ private:
  * The submitter's side of the MPI transport (a GListenerI): a peer for every other rank of
  * courtier's communicator, all made in start(), and the poll that receives for them.
  *
- * Threads. The poll runs on an io context of the listener's own with one thread (accounted in the
- * thread budget as "<name>:poll"), so that no session holds it up, and on_peer is called there,
+ * Threads. The poll runs on an io context of the listener's own with one thread, so that no
+ * session holds it up, and on_peer is called there,
  * once for every rank (GListenerI::start()); the peers' handlers run on strands of the executor
  * the shell hands to start() (GPeerI.hpp, rule 2).
  *
@@ -374,8 +373,6 @@ private:
     /// The peers made by start(), to be told the end of the work (tellEnds_()); start() and endWork()
     std::vector<std::weak_ptr<GMPIPeer>> peers_;
 
-    /// The poll thread's reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup thread_; ///< The poll's thread
     std::atomic<bool> running_{false};              ///< The poll's thread runs
     std::atomic<bool> stopped_{false};              ///< stop() was called

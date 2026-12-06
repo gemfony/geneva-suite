@@ -163,9 +163,6 @@ void GRandomFactory::finalize() {
     // Wait for all threads to return
     producer_threads_.join_all();
 
-    // The producers are joined -- return their reservation to the thread budget.
-    producer_budget_.release();
-
     // Let the audience know
     finalized_.store(true);
 }
@@ -305,7 +302,6 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
                 startProducers(static_cast<std::uint16_t>(n_producer_threads_local - n_current));
             // Only the producers that could be started run and are counted
             const auto n_running = static_cast<std::uint16_t>(n_current + start->n_producers);
-            accountProducers(n_running);
             n_producer_threads_ = n_running;
             awaitStart(*start);
         }
@@ -346,8 +342,6 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
                 // producers it got, and the start counts as done.
                 start = startProducers(n_producer_threads_.load());
                 n_producer_threads_ = start->n_producers;
-                // Account the producers in the process-wide thread budget for their lifetime.
-                accountProducers(start->n_producers);
                 //---------------------------------------------------------
 
                 threads_started_.store(true);
@@ -447,23 +441,6 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
         std::ignore = start->finished.count_down();
     }
     return start;
-}
-
-/******************************************************************************/
-/**
- * @brief Makes the producers' reservation in the process-wide thread budget fit the producers that run.
- *
- * Must be called with thread_creation_mutex_ held.
- *
- * @param n_running The number of producer threads that run
- */
-void GRandomFactory::accountProducers(std::uint16_t n_running) {
-    producer_budget_.release();
-    producer_budget_ = Gem::Common::Concurrency::threadBudget().reserve(
-        "hap:producers",
-        n_running,
-        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-    );
 }
 
 /******************************************************************************/

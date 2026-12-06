@@ -72,11 +72,7 @@ public:
      *        process has hardware threads assigned, Gem::Common::getNHardwareThreads())
      */
     explicit GStdThreadConsumerT(const config_type &config = {})
-      : pool_(
-            "consumer:threads",
-            config.n_threads,
-            Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-        ) {
+      : pool_(config.n_threads) {
         instances_constructed().fetch_add(1, std::memory_order_relaxed);
     }
 

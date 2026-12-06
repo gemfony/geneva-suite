@@ -75,7 +75,6 @@ gem_common_test(GCompletionLatchTests          S  GCompletionLatchTests.cpp)
 gem_common_test(GContentAddressedStoreTTests   S  GContentAddressedStoreTTests.cpp)
 gem_common_test(GContentIdTests                S  GContentIdTests.cpp)
 gem_common_test(GSPMCStagingRingTTests         S  GSPMCStagingRingTTests.cpp)
-gem_common_test(GThreadBudgetTests             S  GThreadBudgetTests.cpp)
 gem_common_test(GThreadSafeKeyedStoreTTests    S  GThreadSafeKeyedStoreTTests.cpp)
 gem_common_test(GThreadSafeSetTTests           S  GThreadSafeSetTTests.cpp)
 gem_common_test(GChecksTests                   S  GChecksTests.cpp GChecksDebugActiveTests.cpp

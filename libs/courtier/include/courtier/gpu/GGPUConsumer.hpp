@@ -399,11 +399,7 @@ private:
      * and it alone touches the members above after construction. Declared last, so it is joined
      * before they are destroyed.
      */
-    mutable Gem::Common::Concurrency::GThreadPool device_thread_{
-        "consumer:gpu",
-        1,
-        Gem::Common::Concurrency::ThreadElasticity::FIXED
-    };
+    mutable Gem::Common::Concurrency::GThreadPool device_thread_{1};
 };
 
 /******************************************************************************/

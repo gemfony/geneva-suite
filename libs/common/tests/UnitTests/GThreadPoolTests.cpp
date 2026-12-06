@@ -49,7 +49,6 @@
 // Geneva headers go here
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
@@ -81,10 +80,10 @@ TEST_CASE(
     "GThreadPool asked for 0 threads starts the assigned hardware threads",
     "[common][thread-pool]"
 ) {
-    // Both constructors and setNThreads() start the hardware default for a request of 0, not
+    // The constructor and setNThreads() start the hardware default for a request of 0, not
     // DEFAULT_N_HARDWARE_THREADS (2).
-    GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::ELASTIC);
-    CHECK(budgeted.nThreads() == Gem::Common::getNHardwareThreads());
+    GThreadPool const zero(0);
+    CHECK(zero.nThreads() == Gem::Common::getNHardwareThreads());
 
     GThreadPool resized(3);
     resized.setNThreads(0);
@@ -383,80 +382,6 @@ TEST_CASE(
     std::vector<int> empty;
     pool.blocking_for_each(std::span<int>(empty), [](int &x) { x += 1; });
     CHECK(empty.empty());
-}
-
-/******************************************************************************/
-/**
- * A budgeted pool's reservation must follow setNThreads().
- *
- * budget_reservation_ is taken in the budgeted constructor and resized with the worker set. Guards
- * against a pool that, after pool.setNThreads(6) on a pool built with 2, leaves the process-wide
- * ledger at 2 while 6 workers run -- making reserved() and oversubscribed() wrong for the rest of
- * the pool's life.
- *
- * The budget is a process-global shared by every other pool in the test binary, so this asserts
- * DELTAS against a baseline taken at entry, never absolute totals.
- */
-TEST_CASE(
-    "GThreadPool: a budgeted pool's reservation tracks setNThreads",
-    "[common][concurrency][threadpool][budget]"
-) {
-    using Gem::Common::Concurrency::threadBudget;
-    using Gem::Common::Concurrency::ThreadElasticity;
-
-    const unsigned int baseline = threadBudget().reserved();
-
-    {
-        GThreadPool pool("test:resize", 2, ThreadElasticity::FIXED);
-        CHECK(pool.nThreads() == 2);
-        CHECK(threadBudget().reserved() == baseline + 2);
-
-        // Grow: the ledger must follow upwards...
-        pool.setNThreads(6);
-        CHECK(pool.nThreads() == 6);
-        CHECK(threadBudget().reserved() == baseline + 6);
-
-        // ...and the pool must still work after the re-reservation.
-        auto f = pool.async_schedule([] { return 7; });
-        CHECK(f.get() == 7);
-
-        // Shrink: and downwards (this path recreates the queue, so it is worth its own check).
-        pool.setNThreads(3);
-        CHECK(pool.nThreads() == 3);
-        CHECK(threadBudget().reserved() == baseline + 3);
-
-        // A no-op resize must not double-count.
-        pool.setNThreads(3);
-        CHECK(threadBudget().reserved() == baseline + 3);
-    }
-
-    // The handle is returned in full when the pool dies -- no leak, no residue.
-    CHECK(threadBudget().reserved() == baseline);
-}
-
-/******************************************************************************/
-/**
- * The unbudgeted constructor takes no reservation, so resizing such a pool must leave the
- * ledger completely untouched (an empty handle must not be turned into a live one).
- */
-TEST_CASE(
-    "GThreadPool: an unbudgeted pool never touches the thread budget",
-    "[common][concurrency][threadpool][budget]"
-) {
-    using Gem::Common::Concurrency::threadBudget;
-
-    const unsigned int baseline = threadBudget().reserved();
-
-    {
-        GThreadPool pool(2);
-        CHECK(threadBudget().reserved() == baseline);
-
-        pool.setNThreads(5);
-        CHECK(pool.nThreads() == 5);
-        CHECK(threadBudget().reserved() == baseline);
-    }
-
-    CHECK(threadBudget().reserved() == baseline);
 }
 
 /******************************************************************************/

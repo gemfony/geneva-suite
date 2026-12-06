@@ -32,8 +32,6 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 
-#include "common/concurrency/GThreadBudget.hpp"
-
 // Standard headers go here
 #include <atomic>
 #include <chrono>
@@ -299,13 +297,6 @@ private:
     std::vector<std::vector<word_type>> pools_; ///< N_POOLS rotating pools
     std::atomic<std::uint64_t> chunk_seq_{0};   ///< monotonic claim cursor (chunk index)
     std::atomic<std::uint64_t> filled_seq_{0};  ///< highest pool generation filled
-    /**
-     * This ring's one background refill producer, accounted in the process-wide thread
-     * budget for the ring's lifetime (Fixed: the design needs exactly one producer).
-     */
-    GThreadBudget::GReservation producer_budget_{
-        threadBudget().reserve("staging-ring", 1, ThreadElasticity::FIXED)
-    };
     /**
      * The single refill thread (never waits on readers). The last member, so that it is stopped
      * and joined before the pools it fills are destroyed.

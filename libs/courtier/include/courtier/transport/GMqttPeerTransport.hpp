@@ -52,7 +52,6 @@
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
-#include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
@@ -301,8 +300,7 @@ private:
  * The server side of the MQTT transport (a GListenerI): its own MQTT client, subscribed to P/join,
  * makes a server's end for every client that joins (see the file comment).
  *
- * Threads. The listener owns an I/O context with one thread of its own (accounted in the thread
- * budget as "<name>:io"); its MQTT client and every end's MQTT client run on strands of it, and so
+ * Threads. The listener owns an I/O context with one thread of its own; its MQTT client and every end's MQTT client run on strands of it, and so
  * do the calls of on_peer, on the listener's strand. The ends' handlers -- the sessions -- run on
  * strands of the executor the shell hands to start() (GPeerI.hpp, rule 2).
  *
@@ -353,7 +351,7 @@ private:
     void joinIo_();
     void letClientsGo_();
 
-    std::string name_;                     ///< The owner's name, for the log and the thread budget
+    std::string name_;                     ///< The owner's name, for the log
     GMqttOptions options_;                 ///< Broker, prefix, keep-alive
     std::chrono::milliseconds stop_grace_; ///< What stopGrace() answers
 
@@ -371,8 +369,6 @@ private:
      */
     std::unordered_map<std::string, std::weak_ptr<GMqttPeer>> ends_;
 
-    /// The I/O thread's reservation in the process-wide thread budget
-    Gem::Common::Concurrency::GThreadBudget::GReservation budget_;
     Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O thread
     std::atomic<bool> running_{false};               ///< The I/O thread runs
     std::atomic<bool> stopped_{false};               ///< stop() was called

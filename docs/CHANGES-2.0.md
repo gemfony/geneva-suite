@@ -896,12 +896,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   ended in a `std::system_error` and in a latch that never opened again).
 - **A `GThreadPool` that Boost.Asio can post to** (`GThreadPoolAsio` in
   `common/concurrency/GThreadPoolAsio.hpp`, the only header of common that includes asio): an
-  asio execution context that owns one budgeted `GThreadPool`. Its executor submits to the pool
+  asio execution context that owns one `GThreadPool`. Its executor submits to the pool
   and never runs a handler inline, so `boost::asio::post()`, `dispatch()` and `make_strand()`
   work on it. A handler that throws ends the program, as on `boost::asio::thread_pool`. The
   destructor runs the handlers still queued, then joins the workers. The networked client
-  decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
-  budget by hand).
+  decodes and evaluates on it (it used `boost::asio::thread_pool`).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
   `QueueBackend::PREALLOCATED`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
@@ -1475,11 +1474,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GPlotSpec::toJsonObject()` returns the spec as a `boost::json::object`; `toJson()` is its
   text, indented as `Gem::Common::prettyPrintJson()` writes it. **Removed:**
   `GPlotSpec::jsonEscape()`.
-- **A process-wide thread budget now accounts every pool** (`GThreadBudget` in
-  `common/concurrency/`). The budget does accounting only — every reservation is granted in
-  full.
-- **No warning about the number of threads.** The thread budget no longer warns when the pools
-  together hold more threads than the hardware has: users choose the thread counts.
+- **Pools start the threads asked for.** Every pool starts the number of threads it is given (0:
+  one per hardware thread); nothing counts them across pools or warns about their sum — users
+  choose the thread counts.
 - **courtier: no pause of a worker after NO_WORK.** A worker's request waits at the server, so
   there is no NO_WORK and no pause after it: `GMPICONSUMERWORKERNODERETRYINTERVALLOWERBOUNDARYMSEC`
   / `...UPPERBOUNDARYMSEC` are **removed**. The pauses, time limits and defaults of the networked

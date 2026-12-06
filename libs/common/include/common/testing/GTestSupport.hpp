@@ -31,8 +31,8 @@
  * @file GTestSupport.hpp
  *
  * @brief Small helpers that test programs of every library share: paths to write to of their own,
- * a bounded wait for a condition, the lines of a file, a command line to parse and an environment
- * variable set for a scope. They need neither Catch2 nor anything of the collection, so a test
+ * a bounded wait for a condition, the lines of a file, the number of threads of the process, a
+ * command line to parse and an environment variable set for a scope. They need neither Catch2 nor anything of the collection, so a test
  * program and a helper program that a test starts may both include this header.
  */
 
@@ -40,6 +40,7 @@
 
 // Standard header files go here
 #include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -132,6 +133,26 @@ inline std::vector<std::string> linesOf(std::filesystem::path const &file) {
         lines.push_back(line);
     }
     return lines;
+}
+
+/******************************************************************************/
+/**
+ * @brief The number of threads this process has now, as Linux lists them in /proc/self/task
+ *
+ * A thread that has ended is no longer listed, a moment after its join has returned (wait for a
+ * fall with eventually()), so a test can see whether threads were started or joined.
+ *
+ * @return The number of threads, the calling one included (0 if the list cannot be read)
+ */
+inline std::size_t nThreadsOfProcess() {
+    std::error_code ec;
+    std::size_t n = 0;
+    for(auto it = std::filesystem::directory_iterator("/proc/self/task", ec);
+        not ec and it != std::filesystem::directory_iterator();
+        it.increment(ec)) {
+        ++n;
+    }
+    return ec ? 0 : n;
 }
 
 /******************************************************************************/

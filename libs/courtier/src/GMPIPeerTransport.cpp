@@ -506,8 +506,7 @@ void GMPIPeer::finish_(GPeerEnd end, GPeerClose how, std::string_view detail) {
  * Prepares the listener; nothing happens before start().
  *
  * @param calls The MPI calls on courtier's communicator; must not be null
- * @param options How the peers and the poll are set up (the name is the owner's, for the log and
- *        the thread budget)
+ * @param options How the peers and the poll are set up (the name is the owner's, for the log)
  * @throws GException if @p calls is null
  */
 GMPIListener::GMPIListener(std::shared_ptr<GMPICallsI> calls, GMPIPeerOptions options)
@@ -631,11 +630,6 @@ std::vector<std::shared_ptr<GMPIPeer>> GMPIListener::makePeers_(
  */
 void GMPIListener::startPoll_() {
     work_guard_.emplace(poll_context_.get_executor());
-    budget_ = Gem::Common::Concurrency::threadBudget().reserve(
-        options_.name + ":poll",
-        1,
-        Gem::Common::Concurrency::ThreadElasticity::ELASTIC
-    );
     thread_.create_thread([this] { poll_context_.run(); });
     running_.store(true);
 }
@@ -796,7 +790,7 @@ void GMPIListener::tellEnds_() {
 }
 
 /******************************************************************************/
-/** Stops the poll's context, joins its thread and gives back its reservation. */
+/** Stops the poll's context and joins its thread. */
 void GMPIListener::joinPoll_() {
     if(not running_.exchange(false)) {
         return;
@@ -804,7 +798,6 @@ void GMPIListener::joinPoll_() {
     work_guard_.reset();
     poll_context_.stop();
     thread_.join_all();
-    budget_.release();
 }
 
 /******************************************************************************/
