@@ -354,8 +354,7 @@ private:
     /**
      * The reservation's source name and elasticity, retained from the budgeted constructor so
      * setNThreads() can re-reserve at the new worker count. Without them the budget would keep
-     * counting the pool's ORIGINAL size for the rest of its life, and the oversubscription
-     * warning would be computed from a stale total.
+     * counting the pool's ORIGINAL size for the rest of its life.
      */
     std::string budget_source_;
     ThreadElasticity budget_elasticity_ = ThreadElasticity::FIXED;

@@ -1477,9 +1477,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GPlotSpec::jsonEscape()`.
 - **A process-wide thread budget now accounts every pool** (`GThreadBudget` in
   `common/concurrency/`). The budget does accounting only — every reservation is granted in
-  full; its single behavioral effect is a warning (at most three per process) when the
-  reserved thread total crosses 2x the hardware ceiling, naming the largest reservations —
-  previously oversubscription was silent.
+  full.
+- **No warning about the number of threads.** The thread budget no longer warns when the pools
+  together hold more threads than the hardware has: users choose the thread counts.
 - **courtier: no pause of a worker after NO_WORK.** A worker's request waits at the server, so
   there is no NO_WORK and no pause after it: `GMPICONSUMERWORKERNODERETRYINTERVALLOWERBOUNDARYMSEC`
   / `...UPPERBOUNDARYMSEC` are **removed**. The pauses, time limits and defaults of the networked

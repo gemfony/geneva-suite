@@ -39,10 +39,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "common/GCommonHelperFunctions.hpp" // getNHardwareThreads
-#include "common/GLogger.hpp"
 
 namespace Gem::Common::Concurrency {
 
@@ -65,13 +63,11 @@ enum class ThreadElasticity : std::uint8_t {
  * A process creates threads from many independent, mutually-unaware sources
  * (the libraries it links and its own code); this is the one place that sums them.
  *
- * The budget does ACCOUNTING AND ADVICE, not scheduling: reserve() never blocks
- * and never refuses a request (it allocates its bookkeeping, so it may throw std::bad_alloc). Every reservation is granted in
- * full and the budget's only behavioural surface is a rate-limited warning,
- * naming the largest reservations, when the reserved total crosses a multiple
- * of the hardware ceiling. The
- * recorded ThreadElasticity is advisory metadata: it documents whether a pool
- * could correctly run smaller than requested, without affecting the grant.
+ * The budget does ACCOUNTING, not scheduling: reserve() never blocks and never refuses a
+ * request (it allocates its bookkeeping, so it may throw std::bad_alloc), and it does not warn:
+ * every reservation is granted in full, and how many threads a pool gets is the user's choice.
+ * The recorded ThreadElasticity is advisory metadata: it documents whether a pool could
+ * correctly run smaller than requested, without affecting the grant.
  *
  * Thread-safe; all operations are short mutex-protected critical sections taken
  * at pool construction/teardown, never on a hot path.
@@ -167,8 +163,7 @@ public:
      *
      * Advisory: never blocks, never refuses (may throw std::bad_alloc). The grant always
      * equals max(1, desired) regardless of elasticity -- a pool always gets
-     * at least one worker. Crossing the warning threshold (ceiling x factor)
-     * emits one rate-limited warning naming the largest reservations.
+     * at least one worker.
      *
      * @param source A short name identifying the reserving component (e.g. "oa:tp")
      * @param desired The number of threads the pool wants to start
@@ -179,45 +174,13 @@ public:
     reserve(std::string_view source, unsigned int desired, ThreadElasticity elasticity) {
         const unsigned int granted = std::max(1u, desired);
 
-        std::size_t key = 0;
-        bool warn = false;
-        unsigned int total = 0;
-        std::vector<std::pair<std::string, unsigned int>> top;
-        {
-            std::scoped_lock const lk(mutex_);
-            key = next_key_++;
-            entries_.emplace(
-                key,
-                Entry{.source = std::string(source), .count = granted, .elasticity = elasticity}
-            );
-            reserved_ += granted;
-            total = reserved_;
-
-            const unsigned int threshold = warnThreshold_();
-            if(reserved_ > threshold && not warned_ && n_warnings_ < 3) {
-                warned_ = true;
-                ++n_warnings_;
-                warn = true;
-                top = topReservations_(3);
-            }
-        }
-
-        if(warn) {
-            std::string top_txt;
-            for(const auto &[name, count] : top) {
-                top_txt += "  " + name + ": " + std::to_string(count) + '\n';
-            }
-            GEM_LOGGER
-                << "the process-wide reserved thread count (" << total << ") now exceeds "
-                << OVERSUBSCRIPTION_FACTOR << "x the hardware ceiling (" << ceiling() << ")."
-                << '\n'
-                << "The largest reservations are:" << '\n'
-                << top_txt
-                << "Collectively these pools oversubscribe the cores and every pool slows down."
-                << '\n'
-                << GEM_WARNING;
-        }
-
+        std::scoped_lock const lk(mutex_);
+        const std::size_t key = next_key_++;
+        entries_.emplace(
+            key,
+            Entry{.source = std::string(source), .count = granted, .elasticity = elasticity}
+        );
+        reserved_ += granted;
         return GReservation{this, key, granted};
     }
 
@@ -247,15 +210,6 @@ public:
         return reserved() > ceiling();
     }
 
-    /***************************************************************************/
-    /**
-     * The warning fires when the reserved total exceeds ceiling() times this factor. A factor
-     * above 1 is deliberate: a compute pool and an io pool legitimately overlap (io threads
-     * mostly block), so ~2x the core count is normal -- the warning should catch pathology,
-     * not the default configuration (~1.3x with the fixed organizational-pool default).
-     */
-    static constexpr double OVERSUBSCRIPTION_FACTOR = 2.0;
-
 private:
     /***************************************************************************/
     /** @brief One live reservation's bookkeeping record */
@@ -267,8 +221,7 @@ private:
     };
 
     /**
-     * @brief Returns a reservation to the budget (called by Reservation only). It does not throw:
-     * reserve() asked ceiling() first, which returns its cached value from then on.
+     * @brief Returns a reservation to the budget (called by GReservation only)
      * @param key The registry key handed out by reserve()
      */
     void release_(std::size_t key) noexcept {
@@ -277,44 +230,6 @@ private:
             reserved_ -= it->second.count;
             entries_.erase(it);
         }
-        // Re-arm the warning once the total has dropped back below the threshold.
-        if(reserved_ <= warnThreshold_()) {
-            warned_ = false;
-        }
-    }
-
-    /**
-     * @brief The reserved total above which the warning fires (mutex_ must be held or irrelevant)
-     * @return ceiling() x OVERSUBSCRIPTION_FACTOR, as an integer count
-     */
-    [[nodiscard]] unsigned int warnThreshold_() const {
-        return static_cast<unsigned int>(static_cast<double>(ceiling()) * OVERSUBSCRIPTION_FACTOR);
-    }
-
-    /**
-     * @brief The n largest live reservations, aggregated by source name (mutex_ must be held)
-     * @param n The maximum number of (source, count) pairs to return
-     * @return The aggregated reservations, largest first
-     */
-    [[nodiscard]] std::vector<std::pair<std::string, unsigned int>>
-    topReservations_(std::size_t n) const {
-        std::map<std::string, unsigned int> by_source;
-        for(const auto &[key, e] : entries_) {
-            by_source[e.source] += e.count;
-        }
-        std::vector<std::pair<std::string, unsigned int>> sorted(
-            by_source.begin(),
-            by_source.end()
-        );
-        std::ranges::sort(
-            sorted,
-            std::ranges::greater{},
-            &std::pair<std::string, unsigned int>::second
-        );
-        if(sorted.size() > n) {
-            sorted.resize(n);
-        }
-        return sorted;
     }
 
     /***************************************************************************/
@@ -323,8 +238,6 @@ private:
     std::map<std::size_t, Entry> entries_; ///< Live reservations by key
     std::size_t next_key_ = 1;             ///< The next registry key to hand out
     unsigned int reserved_ = 0;            ///< Current sum of granted thread counts
-    bool warned_ = false;         ///< Whether the warning has fired for the current excursion
-    unsigned int n_warnings_ = 0; ///< How often the warning has fired in this process
 };
 
 /******************************************************************************/

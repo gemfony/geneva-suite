@@ -34,6 +34,7 @@
 #include <utility>
 #include <vector>
 
+#include "common/GLogger.hpp"
 #include "common/concurrency/GThreadBudget.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 
@@ -192,7 +193,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The oversubscription warning
+// No message about the number of threads
 
 namespace {
 
@@ -209,31 +210,27 @@ struct CapturingTarget : Gem::Common::GBaseLogTarget {
 
 } // anonymous namespace
 
+/**
+ * The pools of a default single-process run -- an evaluation pool and an algorithm pool of one
+ * thread per hardware thread, and the random-number producers -- reserve without any message,
+ * although together they hold more threads than the hardware has.
+ */
 TEST_CASE(
-    "GThreadBudget: crossing the warning threshold emits one warning naming the source",
+    "GThreadBudget: the pools of a default run reserve without a message",
     "[common][concurrency][thread-budget]"
 ) {
     auto &budget = threadBudget();
+    (void)budget.ceiling(); // a first call may log about the hardware threads; not under test
 
     auto const capture = std::make_shared<CapturingTarget>();
     GEM_LOGGER.addLogTarget(capture);
-
     {
-        // Push the total past ceiling * factor in one reservation; the warning must fire once.
-        const auto excess = static_cast<unsigned int>(
-            static_cast<double>(budget.ceiling()) * GThreadBudget::OVERSUBSCRIPTION_FACTOR
-        );
-        auto const r =
-            budget.reserve("test:overflow", excess + budget.ceiling(), ThreadElasticity::FIXED);
-
-        bool found = false;
-        for(const auto &m : capture->messages) {
-            if(m.contains("test:overflow") && m.contains("GThreadBudget")) {
-                found = true;
-            }
-        }
-        CHECK(found);
+        auto const consumer =
+            budget.reserve("consumer:threads", budget.ceiling(), ThreadElasticity::ELASTIC);
+        auto const algorithm = budget.reserve("oa:tp", budget.ceiling(), ThreadElasticity::ELASTIC);
+        auto const producers = budget.reserve("hap:producers", 8, ThreadElasticity::ELASTIC);
+        CHECK(budget.oversubscribed());
     }
-
     GEM_LOGGER.resetLogTargets();
+    CHECK(capture->messages.empty());
 }

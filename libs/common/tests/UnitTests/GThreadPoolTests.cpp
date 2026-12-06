@@ -391,8 +391,8 @@ TEST_CASE(
  *
  * budget_reservation_ is taken in the budgeted constructor and resized with the worker set. Guards
  * against a pool that, after pool.setNThreads(6) on a pool built with 2, leaves the process-wide
- * ledger at 2 while 6 workers run -- making reserved() and the oversubscription warning derived
- * from it wrong for the rest of the pool's life.
+ * ledger at 2 while 6 workers run -- making reserved() and oversubscribed() wrong for the rest of
+ * the pool's life.
  *
  * The budget is a process-global shared by every other pool in the test binary, so this asserts
  * DELTAS against a baseline taken at entry, never absolute totals.
