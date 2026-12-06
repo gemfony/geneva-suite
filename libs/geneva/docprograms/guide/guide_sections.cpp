@@ -117,10 +117,10 @@ protected:
  * @return The configuration
  */
 OA::GAdaptionConfig authorAdaption() {
-    using MyProblem = GBuilderTour; // the structure section 3 reads is the one section 2 built
+    using GMyProblem = GBuilderTour; // the structure of section 2, not that of section 1
     // clang-format off
     //! [guide-adaption]
-    MyProblem const proto;                                             // a prototype: the structure of section 2
+    GMyProblem const proto;                                            // a prototype: the structure of section 2
     auto cfg = OA::makeAdaptionConfig(proto);
     cfg.groupDouble(0).gauss({.sigma = 0.5, .max_sigma = 2.});        // Gauss; the fields not named keep their defaults
     cfg.groupInt32(0).int32Gauss({.sigma = 0.5, .max_sigma = 2.});    // integer Gaussian

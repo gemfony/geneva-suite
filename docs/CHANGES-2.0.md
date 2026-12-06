@@ -106,8 +106,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the entity slice no longer travels under its own archive tag.
 - **An individual's constraints are added, not registered** (a behaviour change):
   `GGenome::addConstraint()` appends a constraint, `clearConstraints()` removes them; several are
-  combined by the individual's setting `constraint_combiner_policy` (`MULTIPLYINVALID`, the default,
-  or `ADDINVALID`). Before, a second `registerConstraint()` replaced the first without a word. A
+  combined by the individual's setting `constraint_combiner_policy` (`MULTIPLY_INVALID`, the default,
+  or `ADD_INVALID`). Before, a second `registerConstraint()` replaced the first without a word. A
   constraint derives from `Genome::GConstraint`; `Genome::GConstraintCombiner` (`addConstraint()`,
   `setCombinerPolicy()`) combines a group by a policy of its own. *Migration:* `registerConstraint`
   becomes `addConstraint`; `GPreEvaluationValidityCheckT<GGenome>` and `GGenomeConstraint` become
@@ -191,7 +191,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
 - **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
   (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`, `sigma_delta` of `biGauss()`) is a number or
-  automatic: `OA::automatic` in place of the number in `gauss()`, `biGauss()`, `int32Gauss()` (a
+  automatic: `OA::AUTOMATIC` in place of the number in `gauss()`, `biGauss()`, `int32Gauss()` (a
   `Gem::Common::GNumberOrAuto`), `"auto"` in a configuration file. Under the EA's default
   `step_control` `SELF_ADAPT_SCALED` every given rate was replaced by one computed rate; it is now
   used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
@@ -267,8 +267,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
   as the number 5, but refuses it with a message that names the key and what is expected.
-- **Enumerations are written and read by name**: `"sorting_mode": "MUCOMMANU_SINGLEEVAL"`,
-  `"cp_serialization_mode": "GEM_JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
+- **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
+  `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`recombination_method`, `step_control`, `gradient_method`, `error_estimation`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`, the GPU consumer's `backend`). The number of a value, without quotes,
@@ -364,7 +364,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
   (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
   `max_mode`) lives in the problem policy an individual shares with its clones, so a change through
-  one reaches them all; `ind.settings().max_mode = maxMode::MAXIMIZE;` sets a value (one way: there
+  one reaches them all; `ind.settings().max_mode = MaxMode::MAXIMIZE;` sets a value (one way: there
   is no `setSettings()`), `ind.checkSettings()` checks the values at once, the start of a run checks
   them anyway.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
@@ -391,7 +391,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   starts, the algorithm states the evaluations it will request (exactly, or an upper bound for
   gradient descent's line searches and Nelder-Mead), and the run ends instead if they would exceed the limit --
   with 2 parents, 20 children and a limit of 123 after 6 iterations and 122 evaluations. The
-  count (`getNEvaluations()`) holds every individual that is evaluated (an unchanged one is not),
+  count (`nEvaluations()`) holds every individual that is evaluated (an unchanged one is not),
   whatever the consumer; a consumer's resubmission of one is not counted again. It is kept in
   the checkpoint, and the limit is that of the resuming job. A limit that leaves no room for the
   first iteration, a limit together with gradient descent's error estimation, and a limit on an
@@ -488,11 +488,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   empty by default (was `"d(0, -10., 10., 100), d(1, -10., 10., 100)"`, the first two doubles from
   -10 to 10 whatever their bounds); empty scans every active parameter within its declared bounds
   (without bounds: its initialization range): in the modes that draw their points (`scan_mode`
-  `random`, the default, and `around_start`) 10000 points (`DEFAULTPARSCANPOINTS`), each drawing
-  every parameter, on a `grid` the full grid, whatever its size -- 100 points per floating-point
+  `RANDOM`, the default, and `AROUND_START`) 10000 points (`DEFAULT_PAR_SCAN_POINTS`), each drawing
+  every parameter, on a `GRID` the full grid, whatever its size -- 100 points per floating-point
   parameter, every integer value, both booleans. An own specification is used as before.
-- **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `random`,
-  `grid` or `around_start`): `around_start` scatters the points around the start individual -- the
+- **The parameter scan's `scan_mode` replaces `scan_randomly`** (`ScanMode`; in a file `RANDOM`,
+  `GRID` or `AROUND_START`): `AROUND_START` scatters the points around the start individual -- the
   first one given, the best of those a chain hands over -- a numeric parameter normally distributed
   with the standard deviation `scan_sigma` (0.05 of its range; with `scan_sigma_absolute` in its own
   units, for bounds that are only nominal; integers at least 0.5, rounded), reflected at the ends of
@@ -686,7 +686,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of a run every client is told; nothing waits for an answer to that close (a close proves
   nothing; what a client held is put back by the lease). A send that is still under way when the
   work ends (a large item for a rank that has left, say) is waited for up to 2 s
-  (`GMPIPEERDRAINGRACE`) and then given up. The consumer answers
+  (`MPI_PEER_DRAIN_GRACE`) and then given up. The consumer answers
   `connectedClients()` (the clients that have asked for work), so the launcher's
   `--wait_for_clients` works for MPI. The default depth is 2 for MPI and 1 for websocket. The submitter serves waiting requests oldest
   first and does not ask whether their client is evaluating. While items are pending no request
@@ -779,9 +779,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A socket server lives as long as it is referenced.** Dropping the last reference stops and
   tears down the server; `stopServer()` joins the io threads and frees the listening port.
 - **A websocket server tells its clients that the run has ended.** `stopServer()` closes every
-  connection with the close code 4000 (`GCONSUMERCLOSECODERUNENDED`), also those of clients that
+  connection with the close code 4000 (`CONSUMER_CLOSE_CODE_RUN_ENDED`), also those of clients that
   evaluate or wait for work, and waits for the connections to end, at most a grace
-  (`GWEBSOCKETCONSUMERSTOPGRACE`, 10 s; the second argument of the consumer's constructor). A
+  (`WEBSOCKET_CONSUMER_STOP_GRACE`, 10 s; the second argument of the consumer's constructor). A
   client that is told so ends. A client that reaches a time or an item limit starts no further
   evaluation, sends the results of those that run as they finish, and closes when none runs; the
   server keeps these results (the processed count may pass an item limit by them). A client that
@@ -876,7 +876,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   decodes and evaluates on it (it used `boost::asio::thread_pool` and reserved the threads in the
   budget by hand).
 - **`close()` of the preallocated queue keeps every item it accepted.** With
-  `QueueBackend::Preallocated`, an item whose `push()` was under way when `close()` came was
+  `QueueBackend::PREALLOCATED`, an item whose `push()` was under way when `close()` came was
   reported as accepted, but a consumer could see the end of the stream before the item was
   stored, and the item stayed behind. Now an item is either stored before `close()` returns and
   then consumed, or refused, as with the default backend.
@@ -886,8 +886,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A new foundation library, `gemfony-weft`, carries Geneva's serialization engine, and
   Boost.Serialization has been removed entirely.** `Gem::Weft` (public headers under `weft/`)
   is a small, standalone serialization codec — an intrusive/non-intrusive `serialize` contract
-  with a compact flat-binary codec (`GEM_BINARY`, the networked-wire default) and a
-  human-readable JSON codec (`GEM_JSON`, the checkpoint default) — that depends on nothing from
+  with a compact flat-binary codec (`BINARY`, the networked-wire default) and a
+  human-readable JSON codec (`JSON`, the checkpoint default) — that depends on nothing from
   Geneva and only on Boost.JSON. It is the deepest layer of the collection: `gemfony-common`
   links it, and it is now Geneva's **only** wire and checkpoint codec. Geneva no longer links
   `libboost_serialization` (dropped from the build, the installed package, and the
@@ -895,7 +895,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   API are unaffected); a hand-written `serialize()` uses `Gem::Common::archive_named` /
   `archive_named_base` and a polymorphic wire/checkpoint type is registered with
   `GEM_REGISTER_ARCHIVABLE` (replacing `BOOST_CLASS_EXPORT`). The old Boost text/XML/binary
-  serialization modes are gone; only `GEM_BINARY` and `GEM_JSON` remain. Downstream consumers link
+  serialization modes are gone; only `BINARY` and `JSON` remain. Downstream consumers link
   Weft automatically through the exported `Geneva::` targets.
 - **Geneva's Boost link footprint is now Boost.JSON, Boost.ProgramOptions and Boost.Process.**
   Beyond Boost.Serialization (above), **Boost.Filesystem has also been dropped**: Geneva's own
@@ -1003,12 +1003,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   factory *is* the scaffold: write `GOptimizationAlgorithmFactoryT<GTheAlgorithm>` where the old type
   name stood, and include the algorithm's header and `geneva/oa/GOptimizationAlgorithmFactoryT.hpp`;
   a user-written factory that derived from one of the removed types derives from the instantiation
-  instead. `GOAFactoryT` gains `provide()` and a `final` `getName()` (the provider-interface
-  spelling of `getAlgorithmName()`).
+  instead. `GOAFactoryT` gains `provide()` and a `final` `name()` (the provider-interface
+  spelling of `algorithmName()`).
 - **An algorithm states its identity once, on itself.** Next to `class_name` and
   `oa_algorithm_name` an algorithm declares its command-line mnemonic,
   `static constexpr std::string_view oa_mnemonic = "foo";`; the factory scaffold, the module
-  registration and `GOptimizationAlgorithmBase::getAlgorithmMnemonic()` (new) read it there. The
+  registration and `GOptimizationAlgorithmBase::algorithmMnemonic()` (new) read it there. The
   personality traits carry per-individual scratch only: their static `nickname` and the virtual
   `GPersonalityTraits::getMnemonic()` are gone, and `GOptimizationAlgorithmFactoryT` has no second
   template argument. `GPositionPersonalityTraits` is concrete, and the algorithms whose individuals
@@ -1127,7 +1127,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it (a progress plot names its variables with `setVariableNames()`). With the label the
   remainder of the by-name addressing left: `parPropSpec<T>::index` replaces the
   `(mode, name, index)` tuple `var` (and the `NAMEANDIDTYPE` alias),
-  `GScanParInterface::getVarIndex()` replaces `getVarAddress()`.
+  `GScanParInterface::varIndex()` replaces `getVarAddress()`.
 
 - **The genome-only marker is `static constexpr bool genome_only = true;`** (was
   `using gemfony_flat_individual = void;`, then `using genome_only = void;`, which stays valid
@@ -1152,8 +1152,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   smart-pointer `operator<<` overloads of the example/library individuals take a
   `const std::unique_ptr<T>&`, and `GExternalEvaluatorIndividual::archive()` takes a
   `std::vector<std::unique_ptr<GExternalEvaluatorIndividual>>`.
-- **`GGenome::getPersonalityTraits()` returns a reference** (source-breaking): the typed form
-  `getPersonalityTraits<T>()` returns `T &` and the untyped form `GPersonalityTraits &`, each with a
+- **`GGenome::personalityTraits()` returns a reference** (source-breaking): the typed form
+  `personalityTraits<T>()` returns `T &` and the untyped form `GPersonalityTraits &`, each with a
   const overload; they returned a `std::shared_ptr` by value, which every call copied (an atomic
   count, e.g. in each comparison of a sort). The traits stay owned by the individual: the reference
   is valid until the personality is replaced or reset or the individual is destroyed. *Migration*:
@@ -1221,7 +1221,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   threshold ends a run when the best fitness equals it (it had to be better, so a threshold set to a
   known optimum was never reached); the one-fifth rule counts a child as good as its parent as a
   success (the (1+1)-ES rule f(child) <= f(parent); sigma no longer shrinks on a plateau); in
-  `MUNU1PRETAIN_SINGLEEVAL` a child as good as the best parent replaces it, as in `MUPLUSNU_SINGLEEVAL`;
+  `MU_COMMA_NU_KEEP_BEST_SINGLE` a child as good as the best parent replaces it, as in `MU_PLUS_NU_SINGLE`;
   the stall action (`stall_counter_threshold`) fires when the counter reaches the setting, as
   `max_stall_iterations` does (it fired one iteration later).
 - **Nelder-Mead breaks ties by the age of a vertex; the NSGA-II order within a front is stable**
@@ -1255,7 +1255,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Fitness comparisons have four explicit names** (source-breaking): `Gem::Common::isBetter()` and
   geneva's `isBetter()` / `isWorse()` (all overloads) are removed. Use `isStrictlyBetter()`,
   `isStrictlyWorse()`, `isBetterOrEqual()` or `isWorseOrEqual()`, each for two values under a
-  `sortOrder` (common) or a `maxMode` (geneva), and in geneva also for two individuals by reference
+  `SortOrder` (common) or a `MaxMode` (geneva), and in geneva also for two individuals by reference
   (their main criterion); `GBestFirst` sorts individuals best first. A tie is neither strictly better
   nor strictly worse (`isWorse()` was "not better", so a tie counted as worse); NaN is worse than every
   number and equal to NaN. The protected `isBetter()` overloads of `GFixedSizePriorityQueueT` are
@@ -1353,14 +1353,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   code that took the address of one of the old operator functions needs adjusting. Every enum
   with a name table (below) streams this way; its values are those of the table, and the
   reader fails on a number that is none of them. courtier's own `operator>>` for
-  `processingStatus`, which took any number, is gone.
+  `ProcessingStatus`, which took any number, is gone.
 - **The names of an enum's values are written once, in a table next to the enum**: a
   `constexpr` function `gem_enum_names(E)` in the enum's own namespace, found by
   argument-dependent lookup (`GCommonEnums.hpp`), read by `enumName(value)` and
   `enumFromName<E>(text)`; the per-enum functions that spelled the names out again are gone.
   The printed names are unchanged. Removed: `Gem::Common::serModeToString()`,
-  `Gem::Common::Record::to_string(columnType)`, courtier's `psToStr()`, `fkToStr()` and
-  `GPU::toString(BackendKind)`, dietrich's `to_string(plotKind)` and `to_string(legendSample)`,
+  `Gem::Common::Record::to_string(ColumnType)`, courtier's `psToStr()`, `fkToStr()` and
+  `GPU::toString(BackendKind)`, dietrich's `to_string(PlotKind)` and `to_string(LegendSample)`,
   and the meta-optimizer's protected `getClearTextMOT()` -- call `Gem::Common::enumName()`
   instead. A number cast to an
   enum that is none of its values prints as `<invalid value N>`. A user-defined enum gets names
@@ -1427,7 +1427,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **dietrich: ROOT draws from the plot spec, as every other backend.** `GRootEmitter` writes
   the macro from what a plotter reports -- `plotSpec()`, `dataColumns()`, `drawStyle()` -- so a
   plot is described once for ROOT, gnuplot, matplotlib, Octave and the data export. A plotter of
-  one's own reports a `plotKind` and its columns and is drawn as that kind. `GPlotSpec` gained
+  one's own reports a `PlotKind` and its columns and is drawn as that kind. `GPlotSpec` gained
   `function` (a function's formula; its range and sampling are `range_x`/`range_y` and
   `n_bins_x`/`n_bins_y`) and, for a 4-d graph, `marker_size`, `small_w_large_marker` and
   `n_best`; `makePlotter()` now rebuilds functions and 4-d graphs. **Removed** (the plotters'
@@ -1519,7 +1519,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `NO_LOG`, `timeAndPlace()`) are gone. Nothing is logged at the throw: an error a caller handles
   prints nothing, and one is written to the log and to `GEM-EXCEPTION.log` once, where it ends a
   task (the new manipulator `GEM_ERROR`, which does not throw) or the program (the fatal report).
-  `logType::EXCEPTION` is now `logType::ERROR_REPORT`.
+  `LogType::EXCEPTION` is now `LogType::ERROR_REPORT`.
 - **common: a check is written one way, and the `DEBUG` macro is gone.** A check calls
   `Gem::Common::checkThat(condition, message...)` from `common/GChecks.hpp`, which checks in every
   build, or `GEM_DEBUG_CHECK(condition, message...)`, which checks only without `NDEBUG`; both throw
@@ -1568,7 +1568,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is refused instead of being cut short. A failing `--finalize` is reported instead of ending the
   program. Error messages name the command, say whether the program exited or was ended by a
   signal or the time limit, and carry the last lines of its output instead of all of it. New
-  accessors `setEvaluationTimeLimit()` / `getEvaluationTimeLimit()`.
+  accessors `setEvaluationTimeLimit()` / `evaluationTimeLimit()`.
 - **geneva: `Go2` is `GOptimizer`** (source-breaking; the behaviour is unchanged). The "2" of the
   old name was a pun on `goto`, not a version. What a user changes:
   - the class `Gem::Geneva::Go2` is `Gem::Geneva::GOptimizer`, its header `geneva/Go2.hpp` is
@@ -1629,7 +1629,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the free `compare()` used 1e-5 for every floating-point member, whatever `limit` said; the limit
   now reaches every member, the parent slices, the elements of container members and
   `GContainerT::compare_base()`. 1e-5 (`CE_DEF_SIMILARITY_DIFFERENCE`) stays the default. The limit
-  travels in the token: `GToken` takes it as a third constructor argument (`getLimit()` returns it),
+  travels in the token: `GToken` takes it as a third constructor argument (`limit()` returns it),
   and `compare_t()` compares under it. A hand-written `compare_()` creates its token with the
   `limit` it receives, `GToken token("MyClass", e, limit)`; `identity` no longer carries a limit
   (its constructor takes the two items and their names). `GEqualityPrinter` of the standard tests
@@ -1673,7 +1673,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `toStream()` and `toFile()` of an object of the common interface write the text
   `sharedPtrToString()` writes for a pointer to it, so `fromString()` reads a string of
   `sharedPtrToString()` and `sharedPtrFromString<>()` one of `toString()`. Both free functions refuse
-  a serialization mode other than `GEM_BINARY` and `GEM_JSON` with a `gem_exception`
+  a serialization mode other than `BINARY` and `JSON` with a `gem_exception`
   (`sharedPtrFromString()` returned an empty pointer). `fromString()`, `fromStream()` and
   `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
@@ -1682,8 +1682,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   codecs know under the name given, in the codec the serialization mode names, and read it back;
   the file is replaced as a whole. `sharedPtrToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
-  written with them; their bytes are unchanged. A serialization mode other than `GEM_BINARY` and
-  `GEM_JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
+  written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
+  `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
   the binary codec, a checkpoint for JSON. A missing training-data file is reported by
   `networkData::loadFromDisk()` with the same message as one it cannot decode.
 - **common: its names live in `Gem::Common`, its macros begin with `GEM_`, the logger names its two streamers.** The exception classes, the error streamer, the
@@ -1727,9 +1727,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   |---|---|
   | `glogger(std::string{"name"})` | `GEM_LOGGER.withSource("name")` |
   | `glogger(std::filesystem::path{"file"})` | `GEM_LOGGER.toFile("file")` |
-- **dietrich: `dimensions` and `DEFAULTNBINSGPD` moved from common to dietrich**
-  (source-breaking). Only plotting used them; they are now `Gem::Dietrich::dimensions` and
-  `Gem::Dietrich::DEFAULTNBINSGPD` in `dietrich/plotting/GPlotEnums.hpp` (were
+- **dietrich: `Dimensions` and `DEFAULT_N_BINS_GPD` moved from common to dietrich**
+  (source-breaking). Only plotting used them; they are now `Gem::Dietrich::Dimensions` and
+  `Gem::Dietrich::DEFAULT_N_BINS_GPD` in `dietrich/plotting/GPlotEnums.hpp` (were
   `Gem::Common::...` in `common/GCommonEnums.hpp`); values and streaming are unchanged.
 - **common: the command-line part of the parser builder has a header of its own,
   `common/GCommandLineParser.hpp`** (source-breaking for programs that register command-line
@@ -1793,7 +1793,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **weft: `Gem::Weft::version()` returns `std::string_view`** (`weft/GWeft.hpp`), a view of the
   version literal stamped in at build time, valid for the whole run of the program. *Migration*
   (source-breaking where a `std::string` is needed): `std::string{Gem::Weft::version()}`.
-- **dietrich: `Gem::Dietrich::defaultRole(plotKind)` returns `std::string_view`**
+- **dietrich: `Gem::Dietrich::defaultRole(PlotKind)` returns `std::string_view`**
   (`dietrich/plotting/GPlotSpec.hpp`), a view of a literal, valid for the whole run of the
   program. *Migration* (source-breaking where a `std::string` is initialized from it):
   `std::string{defaultRole(kind)}`; an assignment to a `std::string` compiles unchanged.
@@ -1846,7 +1846,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   resumes from a checkpoint. A `max_duration` below `min_duration` is refused by the settings'
   check(); `00:00:00` means no limit.
 - **common: small types and functions that several libraries wrote for themselves.**
-  `GScopeExit` (`common/GScopeExit.hpp`): runs a callable when its scope is left, also by an
+  `GScopeExitT` (`common/GScopeExitT.hpp`): runs a callable when its scope is left, also by an
   exception, unless `release()` was called; an exception of the callable is logged as a warning,
   not thrown; move-only. `GClassicStream`
   (`common/GClassicStream.hpp`): a `std::ostringstream` in the classic locale with the full
@@ -1902,11 +1902,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
   | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
   | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
-  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `RANDOMDUPLICATIONSCHEME`, which it meant and which is the default now |
+  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `DuplicationScheme::RANDOM`, which it meant and which is the default now |
   | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning a `GAdaptionConfig` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
-  | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `maxMode::MAXIMIZE`, `maxMode::MINIMIZE` (the default) |
+  | the `bool` constants `MAXIMIZE`, `MINIMIZE`, `DEFAULTMAXMODE` | `MaxMode::MAXIMIZE`, `MaxMode::MINIMIZE` (the default) |
   | `GGenome(n)` / `GGenomeT(n)` (the number of criteria), `GGenome::setNStoredResults(n)` | `setNumberOfResults(n)`, one way; a floating-point number does not compile |
   | `GGenome::getNStoredResults()` | `numberOfResults()` |
   | courtier's `GTypedProcessableT::getNStoredResults()`, `setNStoredResults(n)`, `setNStoredResults(n, value)` | `numberOfResults()`, `setNumberOfResults(n)`, `setNumberOfResults(n, value)`; GGenome inherits them (one name for the number of results in both libraries) |
@@ -1972,8 +1972,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
   lower end (behaviour change: an individual given as a seed no longer sits in a corner).
-  - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandle`
-    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandle` and `OA::GLabelConfigHandle`
+  - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandleT`
+    (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GLabelConfigHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not
     take in the layout types they were made of. The member type `adfp` of both handle templates is
     gone.
@@ -1999,7 +1999,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   - The list of the public members that a program names (`docs/api-surface/members.txt`) takes in
     the monitors (`OA::GMonitorBase` and the monitors of Geneva), the constraint classes
     `Genome::GConstraint` and `Genome::GConstraintCombiner` and courtier's `GLauncherT`, with the
-    enumerations `InfoMode` and `validityCheckCombinerPolicy`.
+    enumerations `InfoMode` and `ValidityCheckCombinerPolicy`.
   - Three more generated lists in `docs/api-surface/`: `genome-this.txt` (every member a class derived from
     `GGenomeT` sees on `this->`; the test `GenomeThisMembersCapped` lets its count only fall),
     `who-calls-what.md` (the members by the role of the user who calls them), and the `@code` examples of
@@ -2017,7 +2017,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GAllSolutionsMonitor`: `setBoundaries(v)`, `getBoundaries()`, `boundariesActive()`, `setBoundariesInactive()` | `setFitnessThresholds(std::optional<std::vector<double>>)` (null: every solution), `fitnessThresholds()` |
   | `GAllSolutionsMonitor`: `setUseTrueFitness()` / `getUseTrueFitness()`, `setPrintInitial()` / `getPrintInitial()` | `setUseRawFitness()` / `usesRawFitness()`, `setRecordInitial()` / `recordsInitial()` |
   | `setCanvasDimensions(std::tuple)` of the plotting monitors | `setCanvasDimensions(x, y)` only |
-  | `Genome::ParamHandle`, `OA::GroupConfigHandle`, `OA::StandaloneAdapter` | `Genome::GParameterHandle`, `OA::GGroupConfigHandle`, `OA::GStandaloneAdaptor` (classes with behaviour carry G, CODING-STYLE 4.3) |
+  | `Genome::ParamHandle`, `OA::GroupConfigHandle`, `OA::StandaloneAdapter` | `Genome::GParameterHandleT`, `OA::GGroupConfigHandleT`, `OA::GStandaloneAdaptor` (classes with behaviour carry G, CODING-STYLE 4.3) |
   | `Genome::GIndividualFactory<T>`, header `geneva/genome/GIndividualFactory.hpp` | `Genome::GIndividualFactoryT<T>`, `geneva/genome/GIndividualFactoryT.hpp` (a template ends in T) |
   | `groupInt32(i).intGauss({...})`, `forLabel(l).intGauss({...})` | `int32Gauss({...})` |
   | `Genome::GenomeData` with the public members `dv`, `fv`, `iv`, `bv` (bytes) and `layout` | `Genome::GGenomeData`, written only by the builder; read with `doubles()`, `floats()`, `int32s()`, `bools()` (a `std::vector<bool>`) and `layout()` |
@@ -2155,7 +2155,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The result store of a work item exists once: courtier's `GTypedProcessableT`**
   (`courtier/GTypedProcessableT.hpp`). It derives `GProcessable` and holds what depends on the
   item's types: the stored results, the pre-/post-processors and their vetoes, with their
-  accessors (`getStoredResult()`, `getStoredResults()`, `setNumberOfResults()`, ...).
+  accessors (`storedResult()`, `storedResults()`, `setNumberOfResults()`, ...).
   `GProcessingContainerT` and `GGenome` both derive it and keep only their own `process()`; a
   work item with a processing of its own derives it instead of `GProcessable`. These members
   are serialized one level deeper, inside a `GTypedProcessableT` object (their names stay), so
@@ -2231,7 +2231,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (before, the next rows went to sinks that were never opened), and the end of a handle and
   `closeAll()` report a failure of a sink of any type through the log.
 - **The log file is a stream.** `GRecordLogTarget` (columns time, severity, source, text; plain
-  text with `GTextSink`) replaces `GFileLogger`; a target may override `log(message, logType)`.
+  text with `GTextSink`) replaces `GFileLogger`; a target may override `log(message, LogType)`.
 - **courtier's end-of-run report.** When the launcher releases a consumer that counts something,
   the consumer appends one row of its counters to the stream `courtier`
   (`GBaseConsumerT::recordEndOfRun()`, `endOfRunFigures()`): a networked consumer its connected

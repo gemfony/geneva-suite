@@ -134,7 +134,7 @@ public:
     GGPUConsumerT &operator=(const GGPUConsumerT &) = delete;
 
     /**
-     * @brief The backend actually in use (after the first dispatch_), e.g. "cuda".
+     * @brief The backend actually in use (after the first dispatch_), e.g. "CUDA".
      * @return The backend name, or "(uninitialised)" before the first dispatch_
      */
     [[nodiscard]] std::string activeBackendName() const {

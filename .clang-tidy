@@ -182,8 +182,9 @@ CheckOptions:
   # Identifier naming.
   # ------------------------------------------------------------------
   # CODING-STYLE 4 (the rules for members, namespaces, globals and the exempt
-  # names). The 'G' prefix and the 'T' / 'I' suffixes (4.3) are binding but NOT
-  # enforced: whether a class has behaviour is a judgment clang-tidy cannot make.
+  # names). The 'G' prefix of a class (4.3) is checked by ClassPrefix below; whether a
+  # type is a class or a struct is a judgment clang-tidy cannot make. The 'T' of a class
+  # template is checked by the test ClassTemplatesEndInT, the 'I' of an interface not at all.
   readability-identifier-naming.FunctionCase: camelBack
   readability-identifier-naming.MethodCase: camelBack
   # A mutable global, static or thread_local variable is snake_case; a g_ / t_
@@ -389,10 +390,10 @@ CheckOptions:
 #    allowed in a function body and at file scope of a source file.)
 # - Prefer 'typename' over 'class' in template parameter lists.
 #   (modernize-use-using covers part of this; full check requires custom.)
-# - Classes with behaviour starting with 'G', class templates ending with 'T',
-#   interface classes ending with 'I' (CODING-STYLE 4.3).
-#   (readability-identifier-naming .ClassPrefix / .ClassSuffix cannot tell a
-#    class with behaviour from a plain value struct, which carries no 'G'.)
+# - Whether a type is a class (with behaviour, begins with 'G', checked by
+#   .ClassPrefix) or a struct (a plain value, no 'G'): a judgment. The 'T' of class
+#   templates is checked by the test ClassTemplatesEndInT, the 'I' of interface
+#   classes (CODING-STYLE 4.3) is not checked.
 # - File extension and one-main-class-per-file rules.
 #   (Filesystem-level check, outside of clang-tidy's scope.)
 #

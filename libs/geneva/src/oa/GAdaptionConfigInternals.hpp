@@ -307,7 +307,7 @@ void seedBlock(
 
 /******************************************************************************/
 /**
- * @brief Writes the number of every automatic self-adaption rate (one left OA::automatic, or
+ * @brief Writes the number of every automatic self-adaption rate (one left OA::AUTOMATIC, or
  * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
  * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
  * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise; an automatic

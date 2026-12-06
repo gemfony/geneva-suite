@@ -54,6 +54,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/gpu/GGPUBackendFactory.hpp"
@@ -787,6 +788,22 @@ TEST_CASE(
             CHECK(m.contains("population 9 needs 3 waves of 4 candidates"));
         }
     }
+}
+
+// The backend names itself as a configuration spells it: the name of its BackendKind. No device is
+// needed to ask; a build without the CUDA toolkit has no such backend and nothing to check.
+TEST_CASE(
+    "courtier(gpu): the CUDA backend is named as the configuration names it",
+    "[courtier][gpu]"
+) {
+    using Gem::Courtier::GPU::BackendKind;
+    if(!Gem::Courtier::GPU::backendAvailable(BackendKind::CUDA)) {
+        SUCCEED("CUDA is not compiled into this build");
+        return;
+    }
+    const auto backend = Gem::Courtier::GPU::makeBackend<double>(BackendKind::CUDA);
+    CHECK(backend->name() == "CUDA");
+    CHECK(backend->name() == Gem::Common::enumName(BackendKind::CUDA));
 }
 
 // The CUDA backend on a device: each block of a launch gets the dynamic shared memory asked for (a

@@ -965,7 +965,7 @@ inline double msSsimDissimilarity(const MsSsimSums &sums, int w, int h) {
 
 /**
  * @brief The measure ms_ssim of the image @p rendered against the target @p target_rgb (both
- * @p w x @p h, at least (static_cast<int>(static_cast<unsigned>(SSIM_EDGE) << (MS_SSIM_SCALES - 1U))) on each side) with the target's statistics @p stats: per
+ * @p w x @p h, at least minimumEdge(FitnessMeasure::MS_SSIM) on each side) with the target's statistics @p stats: per
  * channel 1 - MS-SSIM (msSsimDissimilarity()), summed, so in [0, 3]. Scale 1 is the image, each
  * further one the one before halved(); at scales 1 to 4 a window adds 1 - c s
  * (windowContrastDissimilarity()), at scale 5 1 - SSIM (windowDissimilarity()), each to the part of

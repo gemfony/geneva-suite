@@ -90,7 +90,7 @@ using Gem::Common::AUTOMATIC;
  * The step-size control of the evolutionary algorithm ("ea"), a setting of the EA
  * (GEvolutionaryAlgorithmSettings::step_control), applied to the per-group Gauss adaptors of the
  * configuration it adopts. A self-adaption rate (sigma_sigma) given as a number is used as written by
- * the two self-adaptive modes; one left automatic (OA::automatic, "auto" in a file) is chosen by the
+ * the two self-adaptive modes; one left automatic (OA::AUTOMATIC, "auto" in a file) is chosen by the
  * mode when the EA adopts the configuration.
  *
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma

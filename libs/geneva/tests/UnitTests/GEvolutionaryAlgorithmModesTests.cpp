@@ -118,7 +118,7 @@ public:
 
     /**
      * @brief A Gauss config, by default with the CLASSIC fixed sigma_sigma=0.8 (what the stock EA
-     * uses); OA::automatic leaves the rate to the step control
+     * uses); OA::AUTOMATIC leaves the rate to the step control
      * @param sigma_sigma The rate @return The config
      */
     [[nodiscard]] OA::GAdaptionConfig

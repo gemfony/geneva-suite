@@ -195,7 +195,7 @@ std::pair<std::string, std::string> splitLabel(const std::string &argument) {
 /**
  * Translates a backend name of the command line.
  *
- * @param name root, gnuplot, matplotlib or octave
+ * @param name ROOT, GNUPLOT, MATPLOTLIB or OCTAVE
  * @return The dietrich backend
  */
 PlotBackend backendFromName(const std::string &name) {
@@ -346,7 +346,7 @@ std::optional<Arguments> parseArguments(int argc, char **argv) {
         "backend",
         args.backend,
         args.backend,
-        "root, gnuplot, matplotlib or octave"
+        "ROOT, GNUPLOT, MATPLOTLIB or OCTAVE"
     );
     parser.registerCLRepeatableParameter<double>(
         "zoom",
