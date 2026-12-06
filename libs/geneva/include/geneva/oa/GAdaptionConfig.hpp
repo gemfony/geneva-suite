@@ -67,9 +67,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 using Gem::Geneva::Genome::adaption_fp_t;
 using Gem::Geneva::Genome::BiGaussConfig;
 using Gem::Geneva::Genome::ChannelTag;
-using Gem::Geneva::Genome::containerIdIn;
 using Gem::Geneva::Genome::ContainerStructure;
-using Gem::Geneva::Genome::containerSubtreeIn;
 using Gem::Geneva::Genome::FlipConfig;
 using Gem::Geneva::Genome::GaussConfig;
 using Gem::Geneva::Genome::GAuxiliaryStore;
@@ -844,14 +842,15 @@ public:
      * @return A handle aggregating, across all channels, every group of the container's subtree
      */
     GLabelConfigHandle forContainer(std::string_view path) {
-        const auto id = containerIdIn(containers_, path);
+        const auto id = Genome::Detail::containerIdIn(containers_, path);
         if(not id) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "Container \"" << path << "\" is not present in the genome." << '\n'
             );
         }
-        const std::vector<std::uint8_t> inside = containerSubtreeIn(containers_, *id);
+        const std::vector<std::uint8_t> inside =
+            Genome::Detail::containerSubtreeIn(containers_, *id);
         return {
             subtreeHandle(d_, inside),
             subtreeHandle(f_, inside),
@@ -1134,7 +1133,7 @@ private:
      *
      * @tparam T The channel's parameter type
      * @param groups The channel's group spec vector
-     * @param inside Per container, 1 if its groups are wanted (containerSubtreeIn())
+     * @param inside Per container, 1 if its groups are wanted (Genome::Detail::containerSubtreeIn())
      * @return A handle spanning all marked groups (possibly empty)
      */
     template <typename T>

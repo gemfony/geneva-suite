@@ -666,9 +666,12 @@ struct ContainerPath {
     std::string path; ///< the path, e.g. "encoder/layer1"
 };
 
+namespace Detail {
+
 /******************************************************************************/
 // The container tree's paths, over the table itself, so that the layout and an adaption configuration
-// that copies the table resolve a path the same way. A path names a container by the names on the way
+// that copies the table resolve a path the same way. They are the machinery under
+// GGenomeLayout::containerId() / containerPath() / groupsInContainer(), which users call. A path names a container by the names on the way
 // down from the root, joined by '/' ("encoder/layer1"); the root itself has no path.
 
 /**
@@ -743,6 +746,8 @@ containerSubtreeIn(const std::vector<ContainerStructure> &tree, std::uint32_t id
     }
     return inside;
 }
+
+} // namespace Detail
 
 /******************************************************************************/
 /**
@@ -938,7 +943,7 @@ public:
     }
 
     /***************************************************************************/
-    // The container tree (ContainerStructure); a path as for containerIdIn().
+    // The container tree (ContainerStructure); a path as for Detail::containerIdIn().
 
     /**
      * @brief The index of the container a path names.
@@ -947,7 +952,7 @@ public:
      * which would be the root, included).
      */
     [[nodiscard]] std::optional<std::uint32_t> containerId(std::string_view path) const {
-        return containerIdIn(containers, path);
+        return Detail::containerIdIn(containers, path);
     }
 
     /**
@@ -956,7 +961,7 @@ public:
      * @return The names from a child of the root down to the container, joined by '/'.
      */
     [[nodiscard]] std::string containerPath(std::uint32_t id) const {
-        return containerPathIn(containers, id);
+        return Detail::containerPathIn(containers, id);
     }
 
     /**
@@ -971,7 +976,7 @@ public:
         if(not id) {
             return out;
         }
-        const std::vector<std::uint8_t> inside = containerSubtreeIn(containers, *id);
+        const std::vector<std::uint8_t> inside = Detail::containerSubtreeIn(containers, *id);
         collectGroupsIn(d, ChannelTag::DOUBLE, inside, out);
         collectGroupsIn(f, ChannelTag::FLOAT, inside, out);
         collectGroupsIn(i, ChannelTag::INT32, inside, out);
@@ -1005,7 +1010,7 @@ private:
     /**
      * @brief Appends a GroupRef for every group in one channel whose container is marked.
      * @tparam T The channel's value type. @param ch The channel. @param tag Its tag.
-     * @param inside Per container, 1 if its groups are wanted (containerSubtreeIn()). @param out Appended to.
+     * @param inside Per container, 1 if its groups are wanted (Detail::containerSubtreeIn()). @param out Appended to.
      */
     template <typename T>
     static void collectGroupsIn(

@@ -556,6 +556,7 @@ Gem::Geneva::GStandardMonitor: public ~GStandardMonitor() override=default
 Gem::Geneva::Genome::Bounds: public bool operator==(const Bounds&) const =default
 Gem::Geneva::Genome::Bounds: public variable T lower
 Gem::Geneva::Genome::Bounds: public variable T upper
+Gem::Geneva::Genome::ContainerPath: public variable std::string path
 Gem::Geneva::Genome::GConstraint: base public Gem::Common::GReflectiveInterfaceBaseT<GConstraint, Gem::Common::GCommonInterfaceT<GConstraint>>
 Gem::Geneva::Genome::GConstraint: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::Genome::GConstraint: protected GConfigurableI (from Gem::Common::GConfigurableI)
@@ -616,6 +617,9 @@ Gem::Geneva::Genome::GConstraintCombiner: public static variable std::string_vie
 Gem::Geneva::Genome::GConstraintCombiner: public void addConstraint(const GConstraint&)
 Gem::Geneva::Genome::GConstraintCombiner: public void setCombinerPolicy(ValidityCheckCombinerPolicy)
 Gem::Geneva::Genome::GConstraintCombiner: public ~GConstraintCombiner() override=default
+Gem::Geneva::Genome::GContainerHandle: base public Gem::Geneva::Genome::GParameterAdderT<GContainerHandle>
+Gem::Geneva::Genome::GContainerHandle: public GContainerHandle addContainer(const std::string&)
+Gem::Geneva::Genome::GContainerHandle: public add (from Gem::Geneva::Genome::GParameterAdderT)
 Gem::Geneva::Genome::GGenome: base public Gem::Common::GReflectiveInterfaceBaseT<GGenome, Gem::Common::GCommonInterfaceT<GGenome>>
 Gem::Geneva::Genome::GGenome: base public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
 Gem::Geneva::Genome::GGenome: base public Gem::Geneva::Interface::GRateableI
@@ -700,6 +704,10 @@ Gem::Geneva::Genome::GIndividualFactoryT: public writeConfigFile (from Gem::Comm
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GFactoryT (from Gem::Common::GFactoryT)
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GGenomeFactory (from Gem::Geneva::Genome::GGenomeFactory)
 Gem::Geneva::Genome::GIndividualFactoryT: public ~GIndividualFactoryT() override
+Gem::Geneva::Genome::GParameterAdderT: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(ParameterCount auto, const S&)
+Gem::Geneva::Genome::GParameterAdderT: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(const S&)
+Gem::Geneva::Genome::GParameterAdderT: public template<typename T> GParameterHandleT<bool> add()
+Gem::Geneva::Genome::GParameterAdderT: public template<typename T> GParameterHandleT<bool> add(ParameterCount auto)
 Gem::Geneva::Genome::GParameterHandleT: public GParameterHandleT& fixed()
 Gem::Geneva::Genome::GParameterHandleT: public GParameterHandleT& init(T)
 Gem::Geneva::Genome::GParameterHandleT: public GParameterHandleT& init(const std::vector<T>&)

@@ -244,7 +244,9 @@ ENTRIES = {
     GENEVA: ("runOptimization", "individualManifest", "MaxMode", "ActivityMode", "AdaptionMode",
              "EvaluationPolicy", "InfoMode", "ValidityCheckCombinerPolicy", "GProgressPlotMonitor"),
     f"{GENEVA}::Fitness": None,
-    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterHandleT": None, f"{GENOME}::Bounds": None,
+    f"{GENOME}::GGenomeBuilder": None, f"{GENOME}::GParameterAdderT": None,
+    f"{GENOME}::GContainerHandle": None, f"{GENOME}::ContainerPath": None,
+    f"{GENOME}::GParameterHandleT": None, f"{GENOME}::Bounds": None,
     f"{GENOME}::Unbounded": None, f"{GENOME}::GGenomeData": None, f"{GENOME}::GGenomeT": None,
     f"{GENOME}::GGenomeSettings": None, f"{GENOME}::GIndividualFactoryT": None,
     f"{GENOME}::GGenome": ("setGenome", "parameterValues", "fpParameterValues",
@@ -281,7 +283,8 @@ ENTRIES = {
 PROBLEM, PROGRAM, MONITOR, ALGORITHMIST = ("problem author", "program author", "monitor author",
                                            "algorithm author")
 ROLES = {
-    **{f"{GENOME}::{c}": PROBLEM for c in ("GGenomeBuilder", "GParameterHandleT", "Bounds", "Unbounded",
+    **{f"{GENOME}::{c}": PROBLEM for c in ("GGenomeBuilder", "GParameterAdderT", "GContainerHandle",
+                                           "ContainerPath", "GParameterHandleT", "Bounds", "Unbounded",
                                            "GGenomeData", "GGenomeT", "GGenomeSettings",
                                            "GIndividualFactoryT", "GGenome", "GConstraint",
                                            "GConstraintCombiner")},
