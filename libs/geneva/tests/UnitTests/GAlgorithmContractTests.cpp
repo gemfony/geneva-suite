@@ -65,7 +65,7 @@ namespace {
 
 /******************************************************************************/
 /**
- * The quick start's bowl, f(x, y) = (x - 1)^2 + (y + 2)^2 on [-5, 5)^2, started at (4, 4) (f = 45).
+ * A bowl like the quick start's, f(x, y) = (x - 1)^2 + (y + 2)^2 on [-5, 5)^2, started at (4, 4) (f = 45).
  * Maximized, it reports -f, so the optimum is the same point.
  */
 class GContractBowl final : public Genome::GGenomeT<GContractBowl> {
