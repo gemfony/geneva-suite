@@ -143,6 +143,18 @@ ENDIF()
 # library of the collection). Its path reaches the test as a compile definition.
 _geneva_add_individual_module(GTwoContributionsModule modules/GTwoContributionsModule.cpp)
 ADD_DEPENDENCIES(GModuleLoaderTests GTwoContributionsModule)
+# Modules with one defect of the manifest each (modules/GBrokenManifestModule.cpp, built once per
+# defect; the number is the one the source names)
+SET(_manifest_defects COMPAT_LAYOUT 1 OTHER_COMPILER 2 NO_MANIFEST 3 NO_KIND 4)
+WHILE(_manifest_defects)
+	LIST(POP_FRONT _manifest_defects _defect _defect_number)
+	SET(_module GBrokenManifest_${_defect}_Module)
+	_geneva_add_individual_module(${_module} modules/GBrokenManifestModule.cpp)
+	TARGET_COMPILE_DEFINITIONS(${_module} PRIVATE GEM_BROKEN_MANIFEST_DEFECT=${_defect_number})
+	ADD_DEPENDENCIES(GModuleLoaderTests ${_module})
+	TARGET_COMPILE_DEFINITIONS(GModuleLoaderTests PRIVATE
+		"GEM_TEST_MODULE_${_defect}=\"$<TARGET_FILE:${_module}>\"")
+ENDWHILE()
 TARGET_COMPILE_DEFINITIONS(GModuleLoaderTests PRIVATE
 	"GEM_TEST_MODULE_TWO_CONTRIBUTIONS=\"$<TARGET_FILE:GTwoContributionsModule>\""
 	# A shared library that is no module: common's own.

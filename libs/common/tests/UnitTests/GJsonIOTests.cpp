@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -45,6 +46,7 @@
 
 using namespace Gem::Common;
 namespace Json = boost::json;
+using Catch::Matchers::ContainsSubstring;
 
 namespace {
 using Gem::Common::Testing::scratchPath;
@@ -144,6 +146,15 @@ TEST_CASE("parseJsonString: tolerates comments and trailing commas", "[common][j
 
 TEST_CASE("parseJsonString: throws a GException on malformed input", "[common][json-io][error]") {
     CHECK_THROWS_AS(parseJsonString("{ not valid ", "bad"), GException);
+    // The text names the source and what the parser found
+    CHECK_THROWS_WITH(
+        parseJsonString("{ not valid ", "bad.json"),
+        ContainsSubstring("Could not parse JSON from bad.json: ")
+    );
+    CHECK_THROWS_WITH(
+        parseJsonString("{ not valid ", ""),
+        ContainsSubstring("Could not parse JSON: ")
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +208,26 @@ TEST_CASE("writeJsonFile: a failed write is a GException", "[common][json-io][er
 
 TEST_CASE("parseJsonFile: throws a GException for a missing file", "[common][json-io][error]") {
     CHECK_THROWS_AS(parseJsonFile(scratchPath("does_not_exist.json")), GException);
+    CHECK_THROWS_WITH(
+        parseJsonFile(scratchPath("does_not_exist.json")),
+        ContainsSubstring("Could not open JSON file ") &&
+            ContainsSubstring("does_not_exist.json") && ContainsSubstring(" for reading")
+    );
+}
+
+TEST_CASE("parseJsonFile: a file without read permission is refused", "[common][json-io][error]") {
+    if(::geteuid() == 0) {
+        SKIP("run as root: a file without read permission is read all the same");
+    }
+    const auto path = scratchPath("unreadable.json");
+    std::ofstream(path) << "{}\n";
+    std::filesystem::permissions(path, std::filesystem::perms::none);
+    CHECK_THROWS_WITH(parseJsonFile(path), ContainsSubstring("Could not open JSON file "));
+    std::filesystem::permissions(
+        path,
+        std::filesystem::perms::owner_read | std::filesystem::perms::owner_write
+    );
+    CHECK_NOTHROW(parseJsonFile(path));
 }
 
 // ---------------------------------------------------------------------------
@@ -311,6 +342,12 @@ TEST_CASE(
         applyConfigOverrides(cfg, Json::parse(R"({ "no_such_param": 1 })")),
         GException
     );
+    CHECK_THROWS_WITH(
+        applyConfigOverrides(cfg, Json::parse(R"({ "no_such_param": 1 })")),
+        ContainsSubstring(
+            "The override names the parameter \"no_such_param\", which the configuration"
+        )
+    );
 }
 
 TEST_CASE(
@@ -320,6 +357,10 @@ TEST_CASE(
     Json::value cfg = sampleConfig();
     // checkpoint is a group; a scalar override cannot target it.
     CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint": 3 })")), GException);
+    CHECK_THROWS_WITH(
+        applyConfigOverrides(cfg, Json::parse(R"({ "checkpoint": 3 })")),
+        ContainsSubstring("The override for \"checkpoint\" does not match the structure")
+    );
 }
 
 TEST_CASE(
@@ -328,4 +369,13 @@ TEST_CASE(
 ) {
     Json::value cfg = sampleConfig();
     CHECK_THROWS_AS(applyConfigOverrides(cfg, Json::value(42)), GException);
+    CHECK_THROWS_WITH(
+        applyConfigOverrides(cfg, Json::value(42)),
+        ContainsSubstring("The override document must be a JSON object")
+    );
+    Json::value not_an_object(42);
+    CHECK_THROWS_WITH(
+        applyConfigOverrides(not_an_object, Json::object{}),
+        ContainsSubstring("The configuration to overlay onto must be a JSON object")
+    );
 }
