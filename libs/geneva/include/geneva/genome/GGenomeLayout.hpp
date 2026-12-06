@@ -37,7 +37,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <ranges>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -267,6 +270,8 @@ struct GroupStructure {
         -1; ///< interned label index into GGenomeLayout::labels (-1 = unlabeled)
     bool active =
         true; ///< false ⇔ GParameterHandleT::fixed() (the group is never adapted / mutated)
+    std::uint32_t container_id =
+        0; ///< the index of the group's container in GGenomeLayout::containers (0: the root)
 
     /** @brief Field-wise structural equality (the basis of the layout's collision-safe id compare). */
     bool operator==(const GroupStructure &) const = default;
@@ -411,6 +416,103 @@ struct GroupRef {
 
 /******************************************************************************/
 /**
+ * One named container of a layout's tree: its name and the container that holds it. Containers give
+ * the groups of a genome a structure -- the layers of a neural network, say -- that evaluate() reads by
+ * path and the adaption file addresses; the algorithms never see it. The table of them is
+ * GGenomeLayout::containers, the root at index 0; every other container comes after its parent (so the
+ * tree has no cycle), and the children of one container are ordered by their index.
+ */
+struct ContainerStructure {
+    std::string name;         ///< unique among the children of one parent; "" for the root
+    std::uint32_t parent = 0; ///< the index of the container that holds it (the root: 0, itself)
+
+    /** @brief Equal names and parents are equal containers. */
+    bool operator==(const ContainerStructure &) const = default;
+};
+
+/** @brief The separator of the names in a container's path ("encoder/layer1"). */
+inline constexpr char CONTAINER_PATH_SEPARATOR = '/';
+
+/******************************************************************************/
+// The container tree's paths, over the table itself, so that the layout and an adaption configuration
+// that copies the table resolve a path the same way. A path names a container by the names on the way
+// down from the root, joined by '/' ("encoder/layer1"); the root itself has no path.
+
+/**
+ * @brief The index of the container a path names.
+ * @param tree The containers, the root at index 0 and every other one after its parent.
+ * @param path The names from a child of the root down to the container, joined by '/'.
+ * @return The index into @p tree, or nothing if no container has this path (the empty path, which would
+ * be the root, included).
+ */
+[[nodiscard]] inline std::optional<std::uint32_t>
+containerIdIn(const std::vector<ContainerStructure> &tree, std::string_view path) {
+    if(path.empty()) {
+        return std::nullopt;
+    }
+    std::uint32_t current = 0;
+    for(const auto part : std::views::split(path, CONTAINER_PATH_SEPARATOR)) {
+        const std::string_view name(part.begin(), part.end());
+        std::optional<std::uint32_t> child;
+        for(std::size_t k = current + 1; k < tree.size(); ++k) {
+            if(tree[k].parent == current and tree[k].name == name) {
+                child = static_cast<std::uint32_t>(k);
+                break;
+            }
+        }
+        if(not child) {
+            return std::nullopt;
+        }
+        current = *child;
+    }
+    return current;
+}
+
+/**
+ * @brief The path of a container.
+ * @param tree The containers.
+ * @param id The index into @p tree; the root (0) and an index out of range give "".
+ * @return The names from a child of the root down to the container, joined by '/'.
+ */
+[[nodiscard]] inline std::string
+containerPathIn(const std::vector<ContainerStructure> &tree, std::uint32_t id) {
+    std::vector<std::string_view> names; // the innermost first
+    while(id != 0 and id < tree.size()) {
+        names.emplace_back(tree[id].name);
+        id = tree[id].parent;
+    }
+    std::string path;
+    for(const auto name : names | std::views::reverse) {
+        if(not path.empty()) {
+            path += CONTAINER_PATH_SEPARATOR;
+        }
+        path += name;
+    }
+    return path;
+}
+
+/**
+ * @brief Per container, whether it lies in the subtree of a container (that container included). One
+ * pass suffices, because every container comes after its parent.
+ * @param tree The containers.
+ * @param id The index of the container whose subtree is asked for.
+ * @return One entry per container: 1 inside the subtree, 0 outside (all 0 for an index out of range).
+ */
+[[nodiscard]] inline std::vector<std::uint8_t>
+containerSubtreeIn(const std::vector<ContainerStructure> &tree, std::uint32_t id) {
+    std::vector<std::uint8_t> inside(tree.size(), 0);
+    if(id >= tree.size()) {
+        return inside;
+    }
+    inside[id] = 1;
+    for(std::size_t k = id + 1; k < tree.size(); ++k) {
+        inside[k] = inside[tree[k].parent];
+    }
+    return inside;
+}
+
+/******************************************************************************/
+/**
  * The 128-bit content id of a genome layout (common's GContentId128): a strong structural hash of the
  * (structure-only) layout.
  * It is the key the transport layer uses to send a layout once and reference it by id thereafter
@@ -436,6 +538,11 @@ using LayoutId = Gem::Common::Concurrency::GContentId128;
  * tags every cx/cy group in an image problem), so a per-label adaption setting applies to all of them
  * while each group keeps its own evolving state. Labels let a (later, OA-owned) adaption config address
  * groups by name; structureless problems carry no labels and address by index.
+ *
+ * Every group also belongs to exactly one container of a tree (`containers`, ContainerStructure): the root,
+ * unless the builder put it into a named container (GGenomeBuilder::addContainer()). The tree is
+ * structure only -- evaluate() reads a container's values by its path and the adaption file addresses its
+ * groups; the algorithms ignore it.
  */
 class GGenomeLayout {
 public:
@@ -446,6 +553,9 @@ public:
 
     std::vector<std::string>
         labels; ///< the interned, distinct group-label strings (label_id indexes this)
+    std::vector<ContainerStructure> containers{
+        ContainerStructure{}
+    }; ///< the tree of named containers, the root at index 0 (GroupStructure::container_id indexes it)
 
 private:
     // The non-intrusive serializer reads the member list
@@ -467,7 +577,8 @@ private:
             makeMember("f", self.f),
             makeMember("i", self.i),
             makeMember("b", self.b),
-            makeMember("labels", self.labels)
+            makeMember("labels", self.labels),
+            makeMember("containers", self.containers)
         );
     }
 
@@ -480,7 +591,8 @@ public:
     /**
      * @brief The layout's 128-bit content id: a strong structural hash, computed once and cached.
      *
-     * Two layouts with identical structure (channels, per-value bounds/kind/active, groups and labels)
+     * Two layouts with identical structure (channels, per-value bounds/kind/active, groups, labels and
+     * containers)
      * produce the same id; any structural difference produces (with overwhelming probability) a
      * different id. The id is used by the transport layer to send a layout once and reference it by id.
      * Computed lazily and thread-safely on this (immutable) layout, so concurrent first calls are safe.
@@ -494,7 +606,7 @@ public:
     /**
      * @brief Drops the cached content id, so the next layoutId() recomputes it from the current structure.
      *
-     * The structural members (`d`, `f`, `i`, `b`, `labels`) are public and therefore mutable from outside;
+     * The structural members (`d`, `f`, `i`, `b`, `labels`, `containers`) are public and therefore mutable from outside;
      * a caller that changes them after layoutId() has already been read must say so with this call, or the
      * layout keeps reporting the id of the structure it used to have. Copy and move assignment and the
      * non-intrusive deserializer do it for their own wholesale replacements. This matters beyond tidiness:
@@ -512,7 +624,7 @@ public:
      * @brief Exact structural equality -- the collision-safe compare backing the content id.
      *
      * Compares every structural member (members_()): the per-value arrays and groups of each channel
-     * and the interned label table. Two layouts compare equal iff they are structurally identical.
+     * the interned label table and the container tree. Two layouts compare equal iff they are structurally identical.
      *
      * @param o The other layout to compare against.
      * @return true iff the two layouts have identical structure.
@@ -588,6 +700,48 @@ public:
         return out;
     }
 
+    /***************************************************************************/
+    // The container tree (ContainerStructure); a path as for containerIdIn().
+
+    /**
+     * @brief The index of the container a path names.
+     * @param path The names from a child of the root down to the container, joined by '/'.
+     * @return The index into `containers`, or nothing if no container has this path (the empty path,
+     * which would be the root, included).
+     */
+    [[nodiscard]] std::optional<std::uint32_t> containerId(std::string_view path) const {
+        return containerIdIn(containers, path);
+    }
+
+    /**
+     * @brief The path of a container.
+     * @param id The index into `containers`; the root (0) and an index out of range give "".
+     * @return The names from a child of the root down to the container, joined by '/'.
+     */
+    [[nodiscard]] std::string containerPath(std::uint32_t id) const {
+        return containerPathIn(containers, id);
+    }
+
+    /**
+     * @brief Every group in the subtree of a container (the container and those it holds, at any
+     * depth), across all channels, in channel order and in the order of the groups within a channel.
+     * @param path The path of the container.
+     * @return The groups; empty if no container has this path.
+     */
+    [[nodiscard]] std::vector<GroupRef> groupsInContainer(std::string_view path) const {
+        std::vector<GroupRef> out;
+        const auto id = containerId(path);
+        if(not id) {
+            return out;
+        }
+        const std::vector<std::uint8_t> inside = containerSubtreeIn(containers, *id);
+        collectGroupsIn(d, ChannelTag::DOUBLE, inside, out);
+        collectGroupsIn(f, ChannelTag::FLOAT, inside, out);
+        collectGroupsIn(i, ChannelTag::INT32, inside, out);
+        collectGroupsIn(b, ChannelTag::BOOL, inside, out);
+        return out;
+    }
+
 private:
     /**
      * @brief Appends a GroupRef for every group in one channel that carries the given label id.
@@ -609,6 +763,91 @@ private:
                 out.push_back(GroupRef{.channel = tag, .index = gi});
             }
         }
+    }
+
+    /**
+     * @brief Appends a GroupRef for every group in one channel whose container is marked.
+     * @tparam T The channel's value type. @param ch The channel. @param tag Its tag.
+     * @param inside Per container, 1 if its groups are wanted (containerSubtreeIn()). @param out Appended to.
+     */
+    template <typename T>
+    static void collectGroupsIn(
+        const ChannelLayout<T> &ch,
+        ChannelTag tag,
+        const std::vector<std::uint8_t> &inside,
+        std::vector<GroupRef> &out
+    ) {
+        for(std::size_t gi = 0; gi < ch.groups.size(); ++gi) {
+            if(inside.at(ch.groups[gi].container_id) != 0) {
+                out.push_back(GroupRef{.channel = tag, .index = gi});
+            }
+        }
+    }
+
+    /**
+     * @brief Refuses a container tree the builder could not have made (a layout loaded from the wire or
+     * a file): a root with a name or a parent, a parent that does not come before its child, an empty
+     * name or one with '/', two children of one container with the same name, a group in a container
+     * the layout does not have.
+     */
+    void checkContainers() const {
+        using Gem::Common::checkThat;
+        checkThat(not containers.empty(), "The genome layout has no root container");
+        checkThat(
+            containers[0].name.empty() and containers[0].parent == 0,
+            "The root container of the genome layout has a name or a parent"
+        );
+        for(std::size_t k = 1; k < containers.size(); ++k) {
+            const ContainerStructure &c = containers[k];
+            checkThat(
+                c.parent < k,
+                "Container ",
+                k,
+                " of the genome layout names the parent ",
+                c.parent,
+                ", which does not come before it"
+            );
+            checkThat(
+                not c.name.empty(),
+                "Container ",
+                k,
+                " of the genome layout has an empty name"
+            );
+            checkThat(
+                not c.name.contains(CONTAINER_PATH_SEPARATOR),
+                "The name \"",
+                c.name,
+                "\" of container ",
+                k,
+                " of the genome layout contains '/'"
+            );
+            for(std::size_t j = 1; j < k; ++j) {
+                checkThat(
+                    containers[j].parent != c.parent or containers[j].name != c.name,
+                    "The name \"",
+                    c.name,
+                    "\" appears twice among the children of container ",
+                    c.parent,
+                    " of the genome layout"
+                );
+            }
+        }
+        const auto check_groups = [this](const auto &ch, const char *type) {
+            for(const auto &g : ch.groups) {
+                Gem::Common::checkThat(
+                    g.container_id < containers.size(),
+                    "A ",
+                    type,
+                    " group of the genome layout belongs to container ",
+                    g.container_id,
+                    ", which the layout does not have"
+                );
+            }
+        };
+        check_groups(d, "double");
+        check_groups(f, "float");
+        check_groups(i, "int32");
+        check_groups(b, "bool");
     }
 
     /***************************************************************************/
@@ -643,6 +882,16 @@ private:
             h.value<std::uint32_t>(g.len);
             h.value<std::int32_t>(g.label_id);
             h.value<std::uint8_t>(g.active ? std::uint8_t{1} : std::uint8_t{0});
+            h.value<std::uint32_t>(g.container_id);
+        }
+    }
+
+    /** @brief Folds the container tree into the hasher. @param h The hasher. @param t The tree */
+    static void hashMember(content_hasher &h, const std::vector<ContainerStructure> &t) {
+        h.value<std::uint64_t>(t.size());
+        for(const ContainerStructure &c : t) {
+            h.string(c.name);
+            h.value<std::uint32_t>(c.parent);
         }
     }
 

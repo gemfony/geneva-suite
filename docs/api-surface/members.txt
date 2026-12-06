@@ -639,12 +639,11 @@ Gem::Geneva::Genome::GGenome: public void addConstraint(const GConstraint&)
 Gem::Geneva::Genome::GGenome: public void checkSettings() const
 Gem::Geneva::Genome::GGenome: public void clearConstraints()
 Gem::Geneva::Genome::GGenome: public void setGenome(GGenomeData const&)
+Gem::Geneva::Genome::GGenomeBuilder: base public Gem::Geneva::Genome::GParameterAdderT<GGenomeBuilder>
+Gem::Geneva::Genome::GGenomeBuilder: public GContainerHandle addContainer(const std::string&)
 Gem::Geneva::Genome::GGenomeBuilder: public GGenomeData build() const
+Gem::Geneva::Genome::GGenomeBuilder: public add (from Gem::Geneva::Genome::GParameterAdderT)
 Gem::Geneva::Genome::GGenomeBuilder: public std::shared_ptr<const GGenomeLayout> buildLayout() const
-Gem::Geneva::Genome::GGenomeBuilder: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(ParameterCount auto, const S&)
-Gem::Geneva::Genome::GGenomeBuilder: public template<RangedParameter, ParameterSpec<T>> GParameterHandleT<T> add(const S&)
-Gem::Geneva::Genome::GGenomeBuilder: public template<typename T> GParameterHandleT<bool> add()
-Gem::Geneva::Genome::GGenomeBuilder: public template<typename T> GParameterHandleT<bool> add(ParameterCount auto)
 Gem::Geneva::Genome::GGenomeData: public const std::shared_ptr<const GGenomeLayout>& layout() const noexcept
 Gem::Geneva::Genome::GGenomeData: public const std::vector<double>& doubles() const noexcept
 Gem::Geneva::Genome::GGenomeData: public const std::vector<float>& floats() const noexcept

@@ -302,14 +302,10 @@ public:
         separate.reserve(this->parameterCount());
         this->forEachGroup([&](GroupStructure<T> const &g) {
             for(std::uint32_t k = 0; k < g.len; ++k) {
-                separate.push_back(
-                    GroupStructure<T>{
-                        .start = g.start + k,
-                        .len = 1,
-                        .label_id = g.label_id,
-                        .active = g.active
-                    }
-                );
+                GroupStructure<T> one = g; // label, fixed() and container stay
+                one.start = g.start + k;
+                one.len = 1;
+                separate.push_back(one);
             }
         });
         ch_->groups.resize(gi_);
@@ -420,10 +416,9 @@ private:
 
 /******************************************************************************/
 /**
- * The imperative authoring API for a flat genome: the user declares the parameters once and calls build()
- * to obtain a GGenomeData (value arrays + shared layout).
- *
- * One template adds the parameters of every type, and the range says what its numbers are:
+ * The add calls of a genome builder, in one place: GGenomeBuilder adds through them to the root of the
+ * genome, a GContainerHandle to its container. One template adds the parameters of every type, and the
+ * range says what its numbers are:
  *
  *     builder.add<double>(2, Genome::Bounds{-5., 5.}).init(4.);           // two doubles in [-5, 5), both 4
  *     builder.add<double>(8, Genome::Unbounded{.init_range = {-1., 1.}}); // eight doubles without bounds
@@ -434,8 +429,12 @@ private:
  * add<T>(n, spec) adds n parameters of type T (double, float or std::int32_t) that share one adaption group,
  * add<T>(spec) adds one; add<bool>(n) and add<bool>() take no range. The handle they return gives start
  * values (init()), an adaption group per parameter (separateGroups()), a label and fixed().
+ *
+ * @tparam derived_type The class that adds (GGenomeBuilder or GContainerHandle); its private
+ * addGroup_(n, lower, upper, fold) appends one group of n parameters to its container.
  */
-class GGenomeBuilder {
+template <typename derived_type>
+class GParameterAdderT {
 public:
     /***************************************************************************/
     // The add calls: one template, the type of the parameters as its argument
@@ -453,7 +452,7 @@ public:
     template <RangedParameter T, ParameterSpec<T> S>
     GParameterHandleT<T> add(ParameterCount auto n, const S &spec) {
         if constexpr(std::same_as<S, Bounds<T>>) {
-            return this->addGroup_<T>(n, spec.lower, spec.upper, /*fold=*/true);
+            return this->derived().template addGroup_<T>(n, spec.lower, spec.upper, /*fold=*/true);
         }
         else {
             Gem::Common::checkThat(
@@ -467,7 +466,8 @@ public:
                 "a fraction of this width, so the parameters would never move; give a range of "
                 "non-zero width (Genome::Bounds{v, v} fixes a parameter at v)"
             );
-            return this->addGroup_<T>(n, spec.init_range[0], spec.init_range[1], /*fold=*/false);
+            return this->derived()
+                .template addGroup_<T>(n, spec.init_range[0], spec.init_range[1], /*fold=*/false);
         }
     }
 
@@ -492,7 +492,7 @@ public:
     template <typename T>
         requires std::same_as<T, bool>
     GParameterHandleT<bool> add(ParameterCount auto n) {
-        return this->addGroup_<bool>(n, false, true, /*fold=*/false);
+        return this->derived().template addGroup_<bool>(n, false, true, /*fold=*/false);
     }
 
     /**
@@ -503,16 +503,64 @@ public:
     template <typename T>
         requires std::same_as<T, bool>
     GParameterHandleT<bool> add() {
-        return this->addGroup_<bool>(1, false, true, /*fold=*/false);
+        return this->derived().template addGroup_<bool>(1, false, true, /*fold=*/false);
     }
+
+private:
+    // Only the classes that add derive from it
+    friend derived_type;
+    /** @brief The default constructor, for the derived class only. */
+    GParameterAdderT() = default;
+
+    /** @brief @return The class that adds */
+    derived_type &derived() {
+        return static_cast<derived_type &>(*this);
+    }
+};
+
+class GContainerHandle;
+
+/******************************************************************************/
+/**
+ * The imperative authoring API for a genome: the user declares the parameters once and calls build()
+ * to obtain a GGenomeData (value arrays + shared layout).
+ *
+ * The add calls (GParameterAdderT) add parameters to the genome. A genome with structure -- the layers of
+ * a neural network, say -- puts them into named containers instead, which may hold containers in turn:
+ *
+ *     auto hidden = builder.addContainer("hidden");
+ *     hidden.add<double>(8, Genome::Bounds{-2., 2.}).label("weights");
+ *     hidden.addContainer("bias").add<double>(4, Genome::Bounds{-2., 2.});
+ *
+ * evaluate() reads the parameters of a container by its path ("hidden", "hidden/bias"), and the adaption
+ * file addresses them by it; the algorithms see the parameters as they see those of every genome. A
+ * genome without containers keeps all its parameters in the root of the tree.
+ */
+class GGenomeBuilder : public GParameterAdderT<GGenomeBuilder> {
+    // The add calls reach addGroup_(), a container handle addGroupIn_() and addContainerIn_()
+    friend class GParameterAdderT<GGenomeBuilder>;
+    friend class GContainerHandle;
+
+public:
+    /***************************************************************************/
+    /**
+     * @brief Adds a container to the root of the genome.
+     * @param name Its name: not empty, without '/' (which separates the names of a path), and not the
+     * name of another container in the root.
+     * @return A handle to the container, which adds parameters and containers to it; it must not
+     * outlive the builder.
+     */
+    GContainerHandle addContainer(const std::string &name);
 
     /***************************************************************************/
     /**
-     * @brief Produces the value arrays + an interned, shared adaption layout.
+     * @brief Produces the value arrays + an interned, shared adaption layout. A container without
+     * parameters (none of its own and none in the containers it holds) is refused.
      * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
     [[nodiscard]] GGenomeData build() const {
+        this->checkContainersHoldParameters();
         GGenomeData g;
         g.doubles_ = startValues(layout_.d, dv_, given_[0]);
         g.floats_ = startValues(layout_.f, fv_, given_[1]);
@@ -530,6 +578,7 @@ public:
      * @return A std::shared_ptr<const GGenomeLayout> to a freshly interned copy of the built structure.
      */
     [[nodiscard]] std::shared_ptr<const GGenomeLayout> buildLayout() const {
+        this->checkContainersHoldParameters();
         return std::make_shared<const GGenomeLayout>(layout_);
     }
 
@@ -584,10 +633,22 @@ private:
     }
 
     /**
-     * @brief The one place that checks the count and the range and appends one group of n parameters to the channel of T,
-     * extending its per-value arrays; without init() a parameter starts in the middle of its init range
-     * (build()), a bool as false.
+     * @brief Appends one group of n parameters to the root of the genome (the add calls' hook).
+     * @tparam T The type of the parameters. @param n The number of parameters.
+     * @param lower The lower end of the range. @param upper The upper end of the range.
+     * @param fold Whether the parameters fold into the range. @return A handle to the new group.
+     */
+    template <typename T>
+    GParameterHandleT<T> addGroup_(ParameterCount auto n, T lower, T upper, bool fold) {
+        return this->addGroupIn_<T>(0, n, lower, upper, fold);
+    }
+
+    /**
+     * @brief Checks the count and the range and appends one group of n parameters, in a container, to
+     * the channel of T, extending its per-value arrays; without init() a parameter starts in the middle
+     * of its init range (build()), a bool as false.
      * @tparam T The type of the parameters (double, float, std::int32_t or bool).
+     * @param container The index of the container the group belongs to (0: the root).
      * @param n The number of parameters; 0 or a negative number throws.
      * @param lower The lower end of the range; a range with lower > upper throws, and so does a
      * floating-point range whose ends or width are not finite.
@@ -596,7 +657,8 @@ private:
      * @return A handle to the new group.
      */
     template <typename T>
-    GParameterHandleT<T> addGroup_(ParameterCount auto n, T lower, T upper, bool fold) {
+    GParameterHandleT<T>
+    addGroupIn_(std::uint32_t container, ParameterCount auto n, T lower, T upper, bool fold) {
         Gem::Common::checkThat(
             n > 0,
             "GGenomeBuilder: an add call was asked for ",
@@ -632,6 +694,7 @@ private:
         GroupStructure<T> group;
         group.start = static_cast<std::uint32_t>(ch.size());
         group.len = static_cast<std::uint32_t>(n);
+        group.container_id = container;
         for(std::uint32_t k = 0; k < group.len; ++k) {
             // [lower, upper] is the hard bound when folding. For a parameter without bounds it is only
             // the range of the random start and the scale of an adaptor's step. The region of the random
@@ -649,6 +712,43 @@ private:
         return GParameterHandleT<T>(&ch, &values, &given, ch.groups.size() - 1, &layout_);
     }
 
+    /**
+     * @brief Adds a container to a container (addContainer() of the builder and of a handle).
+     * @param parent The index of the container that holds the new one.
+     * @param name Its name: not empty, without '/', and no other child of the parent has it.
+     * @return A handle to the new container.
+     */
+    GContainerHandle addContainerIn_(std::uint32_t parent, const std::string &name);
+
+    /** @brief Refuses a container without parameters, of its own or in the containers it holds. */
+    void checkContainersHoldParameters() const {
+        const auto &containers = layout_.containers;
+        std::vector<std::uint8_t> holds(containers.size(), 0);
+        const auto mark = [&holds](const auto &ch) {
+            for(const auto &g : ch.groups) {
+                holds.at(g.container_id) = 1;
+            }
+        };
+        mark(layout_.d);
+        mark(layout_.f);
+        mark(layout_.i);
+        mark(layout_.b);
+        // A child comes after its parent: from the last container back, each passes its mark upwards
+        for(std::size_t k = containers.size(); k-- > 1;) {
+            holds[containers[k].parent] |= holds[k];
+        }
+        for(std::size_t k = 1; k < containers.size(); ++k) {
+            Gem::Common::checkThat(
+                holds[k] != 0,
+                "GGenomeBuilder: the container \"",
+                layout_.containerPath(static_cast<std::uint32_t>(k)),
+                "\" holds no parameter, neither its own nor in a container it holds; add "
+                "parameters to "
+                "it or leave it out"
+            );
+        }
+    }
+
     /***************************************************************************/
     // The layout under construction and the matching start-value arrays.
     GGenomeLayout layout_;
@@ -659,6 +759,94 @@ private:
     /** Per channel (double, float, int32, bool) and value: 1 if init() gave its start value */
     std::array<std::vector<std::uint8_t>, 4> given_;
 };
+
+/******************************************************************************/
+/**
+ * A handle to one container of a GGenomeBuilder, returned by addContainer(). It adds parameters to the
+ * container (the add calls of GParameterAdderT) and containers into it:
+ *
+ *     auto encoder = builder.addContainer("encoder");
+ *     encoder.addContainer("layer1").add<double>(16, Genome::Bounds{-1., 1.});
+ *
+ * Every group belongs to the container whose handle added it, and a container exists only inside the one
+ * that added it, so the tree has no cycle. The handle is a thin view onto the builder; it must not outlive
+ * it.
+ */
+class GContainerHandle : public GParameterAdderT<GContainerHandle> {
+    // Only the builder hands out handles; the add calls reach addGroup_()
+    friend class GGenomeBuilder;
+    friend class GParameterAdderT<GContainerHandle>;
+
+    /**
+     * @brief A handle to a container of a builder.
+     * @param builder The builder (not owned). @param container The index of the container.
+     */
+    GContainerHandle(GGenomeBuilder *builder, std::uint32_t container)
+      : builder_(builder)
+      , container_(container) {
+    }
+
+public:
+    /**
+     * @brief Adds a container to this container.
+     * @param name Its name: not empty, without '/' (which separates the names of a path), and not the
+     * name of another container in this one.
+     * @return A handle to the new container.
+     */
+    GContainerHandle addContainer(const std::string &name) {
+        return builder_->addContainerIn_(container_, name);
+    }
+
+private:
+    /**
+     * @brief Appends one group of n parameters to this container (the add calls' hook).
+     * @tparam T The type of the parameters. @param n The number of parameters.
+     * @param lower The lower end of the range. @param upper The upper end of the range.
+     * @param fold Whether the parameters fold into the range. @return A handle to the new group.
+     */
+    template <typename T>
+    GParameterHandleT<T> addGroup_(ParameterCount auto n, T lower, T upper, bool fold) {
+        return builder_->addGroupIn_<T>(container_, n, lower, upper, fold);
+    }
+
+    GGenomeBuilder *builder_; ///< the builder the container is built in (not owned)
+    std::uint32_t container_; ///< the index of the container in the layout under construction
+};
+
+/******************************************************************************/
+inline GContainerHandle GGenomeBuilder::addContainer(const std::string &name) {
+    return this->addContainerIn_(0, name);
+}
+
+/******************************************************************************/
+inline GContainerHandle
+GGenomeBuilder::addContainerIn_(std::uint32_t parent, const std::string &name) {
+    auto &containers = layout_.containers;
+    Gem::Common::checkThat(
+        not name.empty(),
+        "GGenomeBuilder::addContainer(): the name of a container is empty; give it a name"
+    );
+    Gem::Common::checkThat(
+        not name.contains(CONTAINER_PATH_SEPARATOR),
+        "GGenomeBuilder::addContainer(): the name \"",
+        name,
+        "\" contains '/', which separates the names of a container's path"
+    );
+    Gem::Common::checkThat(
+        std::ranges::none_of(
+            containers,
+            [&](const ContainerStructure &c) { return c.parent == parent and c.name == name; }
+        ),
+        "GGenomeBuilder::addContainer(): ",
+        parent == 0 ? std::string("the root")
+                    : "the container \"" + layout_.containerPath(parent) + "\"",
+        " already holds a container \"",
+        name,
+        "\""
+    );
+    containers.push_back(ContainerStructure{.name = name, .parent = parent});
+    return {this, static_cast<std::uint32_t>(containers.size() - 1)};
+}
 
 /******************************************************************************/
 

@@ -125,7 +125,7 @@ void gem_archive_serialize(archive_type &ar, FlipConfig &g) {
 // The genome layout holds structure-only groups. The adaptor configuration lives on the (transient,
 // non-serialized) OA-owned GAdaptionConfig, so only the structure is serialized here.
 /**
- * @brief Serializes a GroupStructure (structure only: start / len / label_id / active).
+ * @brief Serializes a GroupStructure (structure only: start / len / label_id / active / container_id).
  * @tparam archive_type The GArchive codec type.
  * @tparam T The group's value type.
  * @param ar The archive to read from / write to.
@@ -138,6 +138,20 @@ void gem_archive_serialize(archive_type &ar, GroupStructure<T> &g) {
     archiveNamed(ar, "len", g.len);
     archiveNamed(ar, "label_id", g.label_id);
     archiveNamed(ar, "active", g.active);
+    archiveNamed(ar, "container_id", g.container_id);
+}
+
+/**
+ * @brief Serializes a ContainerStructure (one container of the layout's tree: its name and parent).
+ * @tparam archive_type The GArchive codec type.
+ * @param ar The archive to read from / write to.
+ * @param c The ContainerStructure to serialize.
+ */
+template <class archive_type>
+void gem_archive_serialize(archive_type &ar, ContainerStructure &c) {
+    using Gem::Common::archiveNamed;
+    archiveNamed(ar, "name", c.name);
+    archiveNamed(ar, "parent", c.parent);
 }
 
 /******************************************************************************/
@@ -306,9 +320,10 @@ void gem_archive_serialize(archive_type &ar, ChannelLayout<T> &c) {
 
 /**
  * @brief Serializes a whole GGenomeLayout: every member of its member list (the four value channels
- * d / f / i / b and the interned labels).
+ * d / f / i / b, the interned labels and the container tree).
  *
- * Loading replaces the structure wholesale, so the target's cached content id is dropped afterwards: a
+ * Loading refuses a container tree the builder could not have made, and it replaces the structure
+ * wholesale, so the target's cached content id is dropped afterwards: a
  * layout that had already answered layoutId() would otherwise keep reporting the id of the structure it
  * held before the load, and that id is exactly what the transport's send-once machinery keys on.
  *
@@ -322,6 +337,7 @@ void gem_archive_serialize(archive_type &ar, GGenomeLayout &l) {
     Gem::Common::serializeMembers(ar, l.members_());
 
     if constexpr(not archive_type::is_saving) {
+        l.checkContainers();
         l.invalidateId();
     }
 }

@@ -399,8 +399,8 @@ TEST_CASE("GGenomeLayout::layoutId is a stable content hash", "[flat][layoutid]"
 
 /******************************************************************************/
 /**
- * The content id of a fixed layout is pinned: the hasher moved from geneva into common
- * (GContentHasher128), and the id it gives a layout must be the one it gave before the move.
+ * The content id of a fixed layout is pinned, so that a change of the hasher or of what the id covers
+ * shows here; a deliberate change of either updates the two numbers.
  */
 TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]") {
     GGenomeBuilder b;
@@ -408,8 +408,8 @@ TEST_CASE("GGenomeLayout: the id of a fixed layout is pinned", "[flat][layoutid]
     b.add<std::int32_t>(2, Genome::Bounds{-5, 5});
     b.add<bool>(3).separateGroups();
     const LayoutId id = b.build().layout()->layoutId();
-    CHECK(id.hi == 0x3ab2f5c7d557a43bULL);
-    CHECK(id.lo == 0x36f5220c4a8d4ea3ULL);
+    CHECK(id.hi == 0x16ae7745e53dd7daULL);
+    CHECK(id.lo == 0x2dab6ecd35e10db9ULL);
 }
 
 /******************************************************************************/
