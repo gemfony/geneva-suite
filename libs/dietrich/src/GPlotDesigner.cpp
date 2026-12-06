@@ -34,6 +34,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -768,7 +769,7 @@ std::vector<GLegendEntry> GBasePlotter::legendEntries() const {
         }
     };
     add(*this, 0);
-    for(const auto &[pos, sp] : secondary_plotter_ | std::views::enumerate) {
+    for(const auto &[pos, sp] : Gem::Common::enumerate(secondary_plotter_)) {
         add(*sp, static_cast<std::size_t>(pos) + 1);
     }
     return entries;

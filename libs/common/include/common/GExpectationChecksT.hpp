@@ -56,6 +56,7 @@
 // Gemfony headers go here
 #include "common/GCommonEnums.hpp"
 #include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -845,7 +846,7 @@ void compare(
             );
         }
 
-        for(auto const &[index, xy] : std::views::zip(x, y) | std::views::enumerate) {
+        for(auto const &[index, xy] : Gem::Common::enumerate(std::views::zip(x, y))) {
             element_type const &x_element = std::get<0>(xy);
             element_type const &y_element = std::get<1>(xy);
             if(not elementsMeet(x_element, y_element, e, limit)) {

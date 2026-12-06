@@ -33,6 +33,7 @@
 #include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonInterfaceT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
@@ -331,7 +332,7 @@ std::vector<std::string> arraysOf(const RootSeries &s) {
 std::string graphHeader(const RootSeries &s, const std::string &indent) {
     GClassicStream out;
     const std::string n = to_string(pointsOf(s));
-    for(const auto &[c, name] : arraysOf(s) | std::views::enumerate) {
+    for(const auto &[c, name] : Gem::Common::enumerate(arraysOf(s))) {
         out << indent << "double " << name << "[" << n << "];"
             << (c == 0 ? dsMarkerComment(s.plotter->dsMarker()) : std::string{}) << '\n';
     }
@@ -351,7 +352,7 @@ std::string graphBody(const RootSeries &s, const std::string &indent) {
     const auto names = arraysOf(s);
     const bool point_per_line = s.spec.kind != PlotKind::GRAPH_2D_ERR;
     for(std::size_t i = 0; i < pointsOf(s); ++i) {
-        for(const auto &[c, name] : names | std::views::enumerate) {
+        for(const auto &[c, name] : Gem::Common::enumerate(names)) {
             const auto column = static_cast<std::size_t>(c);
             out << ((point_per_line and column > 0) ? std::string("\t") : indent) << name << "["
                 << i << "] = " << doublesOf(s, column)[i] << ";" << (point_per_line ? "" : "\n");
@@ -1169,7 +1170,7 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
          .own_id = primary.id(),
          .shares_pad = not overlays.empty()}
     );
-    for(const auto &[pos, overlay] : overlays | std::views::enumerate) {
+    for(const auto &[pos, overlay] : Gem::Common::enumerate(overlays)) {
         pad.push_back(
             {.plotter = overlay.get(),
              .spec = overlay->plotSpec(),
@@ -1421,7 +1422,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
 
     result << indent << "//===================  Plot Section ======================" << '\n'
            << '\n';
-    for(const auto &[idx, pad] : pads | std::views::enumerate) {
+    for(const auto &[idx, pad] : Gem::Common::enumerate(pads)) {
         const GPlotSpec &spec = pad[0].spec;
         result << indent << "graphPad->cd(" << static_cast<std::size_t>(idx) + 1 << ");"
                << '\n'; /* cd starts at 1 */

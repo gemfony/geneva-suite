@@ -34,6 +34,7 @@
 #include <ranges>
 
 // Geneva headers go here
+#include "common/GEnumerate.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "dietrich/plotting/GPlotEnums.hpp"
 
@@ -514,7 +515,7 @@ public:
     [[nodiscard]] virtual std::string decoratorData(const std::string &indent) const {
         std::string result;
 
-        for(auto const &[pos, decorator_ptr] : *this | std::views::enumerate) {
+        for(auto const &[pos, decorator_ptr] : Gem::Common::enumerate(*this)) {
             result += decorator_ptr->decoratorData(indent, static_cast<std::size_t>(pos));
         }
 
@@ -541,7 +542,7 @@ public:
     ) const {
         std::string result;
 
-        for(auto const &[pos, decorator_ptr] : *this | std::views::enumerate) {
+        for(auto const &[pos, decorator_ptr] : Gem::Common::enumerate(*this)) {
             result += decorator_ptr->decoratorData(
                 x_axis_range,
                 y_axis_range,
@@ -707,7 +708,7 @@ public:
     [[nodiscard]] virtual std::string decoratorData(const std::string &indent) const {
         std::string result;
 
-        for(auto const &[pos, decorator_ptr] : *this | std::views::enumerate) {
+        for(auto const &[pos, decorator_ptr] : Gem::Common::enumerate(*this)) {
             result += decorator_ptr->decoratorData(indent, static_cast<std::size_t>(pos));
         }
 
@@ -736,7 +737,7 @@ public:
     ) const {
         std::string result;
 
-        for(auto const &[pos, decorator_ptr] : *this | std::views::enumerate) {
+        for(auto const &[pos, decorator_ptr] : Gem::Common::enumerate(*this)) {
             result += decorator_ptr->decoratorData(
                 x_axis_range,
                 y_axis_range,

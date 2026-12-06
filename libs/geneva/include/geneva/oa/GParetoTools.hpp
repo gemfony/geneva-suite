@@ -46,6 +46,7 @@
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp" // ASCENDING_NAN_LAST
+#include "common/GEnumerate.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp" // isStrictlyBetter(double, double, MaxMode)
 #include "geneva/genome/GGenome.hpp"
@@ -597,7 +598,7 @@ inline std::vector<std::size_t> hypervolumeRemovalOrder(
     std::vector<std::size_t> finite;
     std::vector<std::size_t> best;
     std::vector<std::vector<double>> finite_points;
-    for(auto const &[i, p] : std::views::enumerate(minimizedCriteria(members))) {
+    for(auto const &[i, p] : Gem::Common::enumerate(minimizedCriteria(members))) {
         auto const pos = static_cast<std::size_t>(i);
         if(std::ranges::any_of(p, [](double f) {
                return not(f <= std::numeric_limits<double>::max());

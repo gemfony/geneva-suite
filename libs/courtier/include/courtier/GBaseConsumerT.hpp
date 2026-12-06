@@ -50,6 +50,7 @@
 #include <concepts>
 
 // Geneva headers (reused from the common + courtier libraries)
+#include "common/GEnumerate.hpp"
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
@@ -216,7 +217,7 @@ public:
 
         // Only a slot that is due is processed. A processed one keeps its result untouched, and any
         // other status is the submitter's mistake, refused before a slot is changed.
-        for(auto &&[pos, item] : std::views::enumerate(items)) {
+        for(auto &&[pos, item] : Gem::Common::enumerate(items)) {
             if(item && not item->is_due_for_processing() && not item->is_processed()) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()

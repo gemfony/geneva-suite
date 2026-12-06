@@ -50,6 +50,7 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
+#include "common/GEnumerate.hpp"
 #include "common/GParserBuilder.hpp"
 #include "geneva/GFaultInjector.hpp" // the pluggable, process-global evaluation fault injector
 #include <chrono>
@@ -643,7 +644,7 @@ double GGenome::adoptRawResults_(
 
             main_raw_result = res_vec.begin()->rawFitness();
 
-            for(const auto &[i, res] : res_vec | std::views::enumerate) {
+            for(const auto &[i, res] : Gem::Common::enumerate(res_vec)) {
                 auto const pos = static_cast<std::size_t>(i);
                 require_number(res.rawFitness(), pos);
                 if(pos != 0) { // the main raw result is stored above
