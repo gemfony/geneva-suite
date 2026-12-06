@@ -186,7 +186,7 @@ public:
 
     /** @brief @return The bound port */
     [[nodiscard]] unsigned short port() const {
-        return listener_.getPort();
+        return listener_.port();
     }
     /** @brief @return How many peers it was handed */
     [[nodiscard]] std::size_t nPeers() {
@@ -276,9 +276,9 @@ TEST_CASE(
         const std::scoped_lock lock(mutex);
         server_end = std::move(peer);
     });
-    REQUIRE(listener.getPort() != 0);
+    REQUIRE(listener.port() != 0);
 
-    GWebsocketConnector connector("localhost", listener.getPort(), withPing(1s));
+    GWebsocketConnector connector("localhost", listener.port(), withPing(1s));
     boost::asio::post(client.executor(), [&] {
         connector.connect(
             client.executor(),
@@ -426,7 +426,7 @@ TEST_CASE(
     REQUIRE(eventually([&] { return holding.load(); }));
     const auto hold_until = std::chrono::steady_clock::now() + HOLD;
 
-    GWebsocketConnector connector("localhost", listener.getPort(), withPing(PING));
+    GWebsocketConnector connector("localhost", listener.port(), withPing(PING));
     boost::asio::post(client.executor(), [&] {
         connector.connect(
             client.executor(),
@@ -555,7 +555,7 @@ TEST_CASE(
     });
 
     boost::asio::io_context ctx;
-    const tcp::endpoint server{boost::asio::ip::address_v4::loopback(), listener.getPort()};
+    const tcp::endpoint server{boost::asio::ip::address_v4::loopback(), listener.port()};
     std::vector<tcp::socket> sockets;
     for(int c = 0; c < 3; ++c) {
         sockets.emplace_back(ctx).connect(server);
@@ -620,7 +620,7 @@ TEST_CASE(
     );
     token.reset();
 
-    GWebsocketConnector connector("localhost", listener.getPort(), withPing(1s));
+    GWebsocketConnector connector("localhost", listener.port(), withPing(1s));
     boost::asio::post(client.executor(), [&] {
         connector.connect(
             client.executor(),
@@ -826,7 +826,7 @@ TEST_CASE(
         // The connection waits in the backlog; the listener has no descriptor to accept it with
         boost::system::error_code ec;
         std::ignore =
-            client.connect({boost::asio::ip::address_v4::loopback(), listener.getPort()}, ec);
+            client.connect({boost::asio::ip::address_v4::loopback(), listener.port()}, ec);
         if(ec) {
             ::_exit(4);
         }

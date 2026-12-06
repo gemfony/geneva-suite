@@ -176,7 +176,7 @@ void GRandomFactory::finalize() {
  *
  * @return The size of a random number array (DEFAULTARRAYSIZE)
  */
-std::size_t GRandomFactory::getCurrentArraySize() {
+std::size_t GRandomFactory::currentArraySize() {
     return DEFAULTARRAYSIZE;
 }
 
@@ -188,7 +188,7 @@ std::size_t GRandomFactory::getCurrentArraySize() {
  *
  * @return The size of the random buffer (DEFAULTFACTORYBUFFERSIZE)
  */
-std::size_t GRandomFactory::getBufferSize() {
+std::size_t GRandomFactory::bufferSize() {
     return DEFAULTFACTORYBUFFERSIZE;
 }
 
@@ -275,9 +275,9 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<random_container> &&p) {
  *
  * @param n_producer_threads The requested number of threads simultaneously producing random numbers
  */
-void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads) {
+void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_threads) {
     // thread_creation_mutex_ orders this call against the lazy thread start in
-    // getNewRandomContainer() and against concurrent setNProducerThreads() calls.
+    // getNewRandomContainer() and against concurrent setNRandomNumberThreads() calls.
     std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);
 
     // A request of 0 means "auto-size to the hardware" (not an error) -- see autoProducerThreadCount().
@@ -298,7 +298,7 @@ void GRandomFactory::setNProducerThreads(const std::uint16_t &n_producer_threads
         }
 
         // Start the missing producer threads (a no-op if the count is unchanged). The wait holds
-        // thread_creation_mutex_, which only another setNProducerThreads() takes once the producers run:
+        // thread_creation_mutex_, which only another setNRandomNumberThreads() takes once the producers run:
         // a draw does not wait here.
         if(n_producer_threads_local > n_current) {
             const auto start =
@@ -476,7 +476,7 @@ void GRandomFactory::accountProducers(std::uint16_t n_running) {
  * libraries must not be shut down: they are unloaded at process exit before this library's
  * finalize() joins the producers, and a producer caught inside their start then hangs or aborts the
  * exit. By returning only after every start has finished, the call that starts producers -- the first
- * getNewRandomContainer() or a setNProducerThreads() that adds threads -- keeps its caller behind
+ * getNewRandomContainer() or a setNRandomNumberThreads() that adds threads -- keeps its caller behind
  * every start, and the end of main() only if that caller is the thread that ends the program
  * (getNewRandomContainer() states the contract). The first call therefore waits for the slowest
  * producer's start instead of the fastest; on the GPU they share the creation of the CUDA context
@@ -562,7 +562,7 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
     } report_start(std::move(start));
 
     // Keeps this producer's error for a draw that finds no producer left. The start is reported as
-    // finished first: setNProducerThreads() holds thread_creation_mutex_ while it waits for a start.
+    // finished first: setNRandomNumberThreads() holds thread_creation_mutex_ while it waits for a start.
     const auto keep_error = [&](std::string const &what) {
         report_start();
         std::unique_lock<std::mutex> const tc_lk(thread_creation_mutex_);

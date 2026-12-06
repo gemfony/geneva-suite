@@ -311,7 +311,7 @@ TEST_CASE(
         NewSphere restored;
         restored.fromString(ind.toString(mode), mode);
         // Structure preserved
-        CHECK(restored.getLayout()->layoutId() == ind.getLayout()->layoutId());
+        CHECK(restored.layout()->layoutId() == ind.layout()->layoutId());
         CHECK(restored.countParameters<double>() == ind.countParameters<double>());
         CHECK(restored.countParameters<std::int32_t>() == ind.countParameters<std::int32_t>());
         CHECK(restored.countParameters<bool>() == ind.countParameters<bool>());
@@ -527,7 +527,7 @@ TEST_CASE(
 
     // ... and must NOT be clobbered into PROCESSED by the terminal status assignment
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
+    CHECK(ind.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
     CHECK_FALSE(ind.is_processed());
 }
 
@@ -753,7 +753,7 @@ TEST_CASE(
             ++evaluation_calls;
             return std::vector<double>{42.};
         });
-        CHECK(ind.getProcessingStatus() == ProcessingStatus::PROCESSED);
+        CHECK(ind.processingStatus() == ProcessingStatus::PROCESSED);
         CHECK(ind.rawFitness(0) == 42.);
         CHECK(evaluation_calls == 1);
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
@@ -780,7 +780,7 @@ TEST_CASE(
             return std::vector<double>{1.};
         }));
         CHECK(evaluation_calls == 0);
-        CHECK(ind.rawFitness(0) == ind.getWorstCase());
+        CHECK(ind.rawFitness(0) == ind.worstCase());
     }
 
     SECTION("the timing") {
@@ -788,7 +788,7 @@ TEST_CASE(
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             return std::vector<double>{1.};
         });
-        CHECK(std::get<1>(ind.getProcessingTimes()) >= 0.02);
+        CHECK(std::get<1>(ind.processingTimes()) >= 0.02);
     }
 
     SECTION("an exception") {
@@ -798,8 +798,8 @@ TEST_CASE(
             }),
             g_processing_exception
         );
-        CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
-        CHECK(ind.getStoredErrorDescriptions().contains("injected"));
+        CHECK(ind.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        CHECK(ind.storedErrorDescriptions().contains("injected"));
     }
 
     SECTION("a wrong number of results") {
@@ -807,12 +807,12 @@ TEST_CASE(
             ind.process([](const GGenome &) { return std::vector<double>{1., 2.}; }),
             g_processing_exception
         );
-        CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        CHECK(ind.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     }
 
     SECTION("an empty evaluation") {
         CHECK_THROWS_AS(ind.process(GGenome::evaluation_function{}), Gem::Common::GException);
-        CHECK(ind.getProcessingStatus() == ProcessingStatus::DO_PROCESS);
+        CHECK(ind.processingStatus() == ProcessingStatus::DO_PROCESS);
     }
 
     SECTION("an item that is not due") {
@@ -1076,9 +1076,9 @@ TEST_CASE(
             std::vector<std::string>{"pre", "pre", "pre", "device", "post", "post", "post"}
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
+            CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
             CHECK(item->rawFitness(0) == 12.); // the device saw the pre-processed 2.0, not 1.0
-            CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02); // covers the device evaluation
+            CHECK(std::get<1>(item->processingTimes()) >= 0.02); // covers the device evaluation
         }
         CHECK(supplied_evaluation_log.evaluate_calls == 0);
     }
@@ -1091,10 +1091,10 @@ TEST_CASE(
         }
         consumer.processBatch(batch, GSubmissionPolicy::full_success_or_fatal());
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
-            CHECK(std::get<1>(item->getProcessingTimes()) >= 0.02);
-            CHECK(std::get<1>(item->getProcessingTimes()) < 0.15);
-            CHECK(std::get<2>(item->getProcessingTimes()) >= 0.2);
+            CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
+            CHECK(std::get<1>(item->processingTimes()) >= 0.02);
+            CHECK(std::get<1>(item->processingTimes()) < 0.15);
+            CHECK(std::get<2>(item->processingTimes()) >= 0.2);
         }
     }
 #endif /* GEM_BUILD_WITH_GPU_CONSUMER */
@@ -1129,7 +1129,7 @@ TEST_CASE(
         CHECK(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre"}
         ); // not run a second time
-        CHECK(batch[0]->getProcessingStatus() == ProcessingStatus::DO_PROCESS);
+        CHECK(batch[0]->processingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_NOTHROW(batch[0]->completeProcessing({individual_processing_result(12.)}));
     }
 
@@ -1149,7 +1149,7 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("device failed")
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == ProcessingStatus::DO_PROCESS); // begun, not done
+            CHECK(item->processingStatus() == ProcessingStatus::DO_PROCESS); // begun, not done
         }
 
         // Un-submitted and submitted again, an item is not begun any more
@@ -1167,7 +1167,7 @@ TEST_CASE(
             supplied_evaluation_log.order == std::vector<std::string>{"pre", "pre", "pre", "device"}
         );
         for(const auto &item : batch) {
-            CHECK(item->getProcessingStatus() == ProcessingStatus::PROCESSED);
+            CHECK(item->processingStatus() == ProcessingStatus::PROCESSED);
         }
     }
 #endif /* GEM_BUILD_WITH_GPU_CONSUMER */
@@ -1191,11 +1191,11 @@ TEST_CASE(
         GEM_LOGGER.resetLogTargets();
         CHECK(reports->count == 2);
 
-        CHECK(batch[0]->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
-        CHECK(batch[0]->getStoredErrorDescriptions().contains("processor failed"));
-        CHECK(batch[1]->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
-        CHECK(batch[1]->getStoredErrorDescriptions().contains("processor failed"));
-        CHECK(batch[2]->getProcessingStatus() == ProcessingStatus::PROCESSED);
+        CHECK(batch[0]->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        CHECK(batch[0]->storedErrorDescriptions().contains("processor failed"));
+        CHECK(batch[1]->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        CHECK(batch[1]->storedErrorDescriptions().contains("processor failed"));
+        CHECK(batch[2]->processingStatus() == ProcessingStatus::PROCESSED);
         CHECK(batch[2]->rawFitness(0) == 3.);
     }
 
@@ -1206,9 +1206,9 @@ TEST_CASE(
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_THROWS_AS(item.completeProcessing({}), Gem::Common::GException);
-        CHECK(item.getProcessingStatus() == ProcessingStatus::DO_PROCESS);
+        CHECK(item.processingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_NOTHROW(item.completeProcessing(res));
-        CHECK(item.getProcessingStatus() == ProcessingStatus::PROCESSED);
+        CHECK(item.processingStatus() == ProcessingStatus::PROCESSED);
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException); // not twice
 
         // A begun item that is un-submitted and submitted again must be begun again
@@ -1227,7 +1227,7 @@ TEST_CASE(
         item.set_processing_status(ProcessingStatus::DO_PROCESS);
         item.beginProcessing();
         auto copy = item.clone();
-        CHECK(copy->getProcessingStatus() == ProcessingStatus::DO_PROCESS);
+        CHECK(copy->processingStatus() == ProcessingStatus::DO_PROCESS);
         CHECK_THROWS_AS(copy->completeProcessing(res), Gem::Common::GException);
         CHECK_NOTHROW(item.completeProcessing(res));
 
@@ -1250,7 +1250,7 @@ TEST_CASE(
         CHECK_THROWS_AS(item.completeProcessing(res), Gem::Common::GException);
         item.beginProcessing();
         CHECK_NOTHROW(item.completeProcessing(res));
-        CHECK(item.getProcessingStatus() == ProcessingStatus::PROCESSED);
+        CHECK(item.processingStatus() == ProcessingStatus::PROCESSED);
     }
 }
 
@@ -1418,8 +1418,8 @@ TEST_CASE(
     item.registerPreProcessor(std::make_shared<Gem::Tests::UnsubmittingPreProcessor>());
     item.set_processing_status(ProcessingStatus::DO_PROCESS);
     CHECK_THROWS_AS(item.process(), Gem::Courtier::g_processing_exception);
-    CHECK(item.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
-    CHECK(item.getStoredErrorDescriptions().contains("changed the processing status"));
+    CHECK(item.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+    CHECK(item.storedErrorDescriptions().contains("changed the processing status"));
 }
 
 /******************************************************************************/
@@ -1541,8 +1541,8 @@ TEST_CASE("GGenome: cross-over in place equals the cross-over of a copy", "[cand
 
         // The scratch and the parent id are those of the best parent; the child is due for processing
         CHECK(child->is_due_for_processing());
-        CHECK(child->scratch().getNAdaptions() == 9);
-        CHECK(child->getPersonalityTraits<ParChild>().getParentId() == 3);
+        CHECK(child->scratch().nAdaptions() == 9);
+        CHECK(child->personalityTraits<ParChild>().parentId() == 3);
 
         // The copying form gives the same
         auto const copy = best.crossOverWith(*other);

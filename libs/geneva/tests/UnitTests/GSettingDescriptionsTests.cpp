@@ -160,10 +160,10 @@ TEST_CASE("No comment line of a library setting ends in a semicolon", "[geneva][
             );
         REQUIRE(factory != nullptr);
         auto const copy = factory->clone();
-        const auto path = scratchPath(provider->getMnemonic() + ".json");
+        const auto path = scratchPath(provider->mnemonic() + ".json");
         copy->setConfigFile(path);
         copy->writeConfigFile("");
-        collectLines(Gem::Common::parseJsonFile(path), provider->getMnemonic(), found);
+        collectLines(Gem::Common::parseJsonFile(path), provider->mnemonic(), found);
     }
 
     // The optimizer's own file

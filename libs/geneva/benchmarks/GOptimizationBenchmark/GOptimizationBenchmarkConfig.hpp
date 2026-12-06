@@ -123,7 +123,7 @@ public:
 	 *
 	 * @return The name of the result file
 	 */
-    [[nodiscard]] const std::string &getResultFileName() const {
+    [[nodiscard]] const std::string &resultFileName() const {
         return result_file_;
     }
 
@@ -133,7 +133,7 @@ public:
 	 *
 	 * @return A vector holding the parameter space dimensions to be tested
 	 */
-    [[nodiscard]] const std::vector<std::uint32_t> &getParDim() const {
+    [[nodiscard]] const std::vector<std::uint32_t> &parDim() const {
         return par_dim_;
     }
 
@@ -143,7 +143,7 @@ public:
 	 *
 	 * @return The number of tests to be performed for each dimension
 	 */
-    [[nodiscard]] std::size_t getNTests() const {
+    [[nodiscard]] std::size_t nTests() const {
         return n_tests_;
     }
 

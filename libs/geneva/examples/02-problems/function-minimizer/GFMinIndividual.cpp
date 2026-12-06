@@ -57,7 +57,7 @@ void GFMinIndividual::setTargetFunction(TargetFunction target_function) {
  *
  * @return The id of the currently selected demo function
  */
-TargetFunction GFMinIndividual::getTargetFunction() const {
+TargetFunction GFMinIndividual::targetFunction() const {
     return target_function_;
 }
 

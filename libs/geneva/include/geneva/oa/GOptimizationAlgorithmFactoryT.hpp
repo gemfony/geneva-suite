@@ -53,7 +53,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /**
  * A CRTP-style scaffold for the per-algorithm factories. It generates the boilerplate every standard
  * optimization-algorithm factory repeats: the three constructors (the default one derives the config
- * path "./config/<class_name>.json"), getMnemonic() (= the algorithm's oa_mnemonic), getAlgorithmName()
+ * path "./config/<class_name>.json"), mnemonic() (= the algorithm's oa_mnemonic), algorithmName()
  * (= the algorithm's human-readable name) and getObject_() (construct the algorithm and register its
  * configuration options).
  *
@@ -108,7 +108,7 @@ public:
      *
      * @return The algorithm's mnemonic (oa_type::oa_mnemonic), the key it is registered under.
      */
-    std::string getMnemonic() const override {
+    std::string mnemonic() const override {
         return std::string(oa_type::oa_mnemonic);
     }
     /**
@@ -116,7 +116,7 @@ public:
      *
      * @return The human-readable algorithm name taken from oa_type::oa_algorithm_name.
      */
-    std::string getAlgorithmName() const override {
+    std::string algorithmName() const override {
         return std::string(oa_type::oa_algorithm_name);
     }
 

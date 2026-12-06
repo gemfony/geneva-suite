@@ -368,9 +368,9 @@ TEMPLATE_TEST_CASE(
     GFSPQ_ALL_HOLDERS
 ) {
     TestType pq(5);
-    CHECK(pq.getSortOrder() == SortOrder::LOWER_IS_BETTER);
+    CHECK(pq.sortOrder() == SortOrder::LOWER_IS_BETTER);
     pq.setSortOrder(SortOrder::HIGHER_IS_BETTER);
-    CHECK(pq.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
+    CHECK(pq.sortOrder() == SortOrder::HIGHER_IS_BETTER);
 }
 
 // ---------------------------------------------------------------------------
@@ -443,7 +443,7 @@ TEMPLATE_TEST_CASE(
 
     pq.setMaxSize(4);
     CHECK(pq.size() == 4);
-    CHECK(pq.getMaxSize() == 4);
+    CHECK(pq.maxSize() == 4);
     CHECK(valueOf(pq.best()) == 0.0);
     CHECK(valueOf(pq.worst()) == 3.0);
 }
@@ -635,14 +635,14 @@ TEMPLATE_TEST_CASE(
 
     TestType const dst(std::move(src));
     CHECK(dst.size() == 2);
-    CHECK(dst.getMaxSize() == 7);
-    CHECK(dst.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
+    CHECK(dst.maxSize() == 7);
+    CHECK(dst.sortOrder() == SortOrder::HIGHER_IS_BETTER);
 
     // The reset state of the moved-from queue is the contract
     // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     CHECK(src.empty());
-    CHECK(src.getMaxSize() == GFSPQ_DEF_MAX_SIZE);
-    CHECK(src.getSortOrder() == GFSPQ_DEF_SORT_ORDER);
+    CHECK(src.maxSize() == GFSPQ_DEF_MAX_SIZE);
+    CHECK(src.sortOrder() == GFSPQ_DEF_SORT_ORDER);
     // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 
@@ -667,8 +667,8 @@ TEMPLATE_TEST_CASE(
     TestType dst(1); // deliberately different capacity and sort order
     dst.fromString(s, mode);
 
-    CHECK(dst.getMaxSize() == 4);
-    CHECK(dst.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
+    CHECK(dst.maxSize() == 4);
+    CHECK(dst.sortOrder() == SortOrder::HIGHER_IS_BETTER);
     REQUIRE(dst.size() == 3);
     CHECK(valueOf(dst.best()) == 9.0);
     CHECK(valueOf(dst.worst()) == 1.0);
@@ -1393,7 +1393,7 @@ TEMPLATE_TEST_CASE(
         CloneFailure const failure(1); // the second clone throws
         CHECK_THROWS_AS(pq.addClone(batch, replace), std::runtime_error);
     }
-    CHECK(pq.getMaxSize() == 3);
+    CHECK(pq.maxSize() == 3);
     CHECK(valuesOf(pq) == std::vector<double>{5.0, 6.0, 7.0});
 
     // The queue goes on working
@@ -1526,8 +1526,8 @@ TEMPLATE_TEST_CASE(
 
     TestType copied(10);
     copied = src;
-    CHECK(copied.getMaxSize() == 3);
-    CHECK(copied.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
+    CHECK(copied.maxSize() == 3);
+    CHECK(copied.sortOrder() == SortOrder::HIGHER_IS_BETTER);
     REQUIRE(copied.size() == 3);
     CHECK(valueOf(copied.best()) == 3.0);
     CHECK_NOTHROW(copied.compare(src, Expectation::EQUALITY, 0.));
@@ -1538,14 +1538,14 @@ TEMPLATE_TEST_CASE(
     TestType moved_from(src);
     TestType moved(10);
     moved = std::move(moved_from);
-    CHECK(moved.getMaxSize() == 3);
-    CHECK(moved.getSortOrder() == SortOrder::HIGHER_IS_BETTER);
+    CHECK(moved.maxSize() == 3);
+    CHECK(moved.sortOrder() == SortOrder::HIGHER_IS_BETTER);
     CHECK(moved.size() == 3);
     // The reset state of the moved-from queue is the contract
     // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     CHECK(moved_from.empty());
-    CHECK(moved_from.getMaxSize() == GFSPQ_DEF_MAX_SIZE);
-    CHECK(moved_from.getSortOrder() == GFSPQ_DEF_SORT_ORDER);
+    CHECK(moved_from.maxSize() == GFSPQ_DEF_MAX_SIZE);
+    CHECK(moved_from.sortOrder() == GFSPQ_DEF_SORT_ORDER);
     // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 

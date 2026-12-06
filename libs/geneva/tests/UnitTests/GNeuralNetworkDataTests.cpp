@@ -98,8 +98,8 @@ TEST_CASE("networkData: copy and assignment are deep and complete", "[individual
     // Copy construction: deep training sets, geometry and init range all travel
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     networkData const copy(n_d);
-    CHECK(copy.getNInputNodes() == 2);
-    CHECK(copy.getNOutputNodes() == 1);
+    CHECK(copy.nInputNodes() == 2);
+    CHECK(copy.nOutputNodes() == 1);
     REQUIRE(copy.initRangeSet()); // a copy keeps init_range_
     CHECK(copy.getInitRange() == n_d.getInitRange());
     auto orig_set = n_d.getTrainingSet(0);
@@ -130,8 +130,8 @@ TEST_CASE("networkData: disk round-trip preserves all data", "[individuals][nn]"
     networkData const loaded(file);
     std::filesystem::remove(file);
 
-    CHECK(loaded.getNInputNodes() == 2);
-    CHECK(loaded.getNOutputNodes() == 1);
+    CHECK(loaded.nInputNodes() == 2);
+    CHECK(loaded.nOutputNodes() == 1);
     REQUIRE(loaded.initRangeSet());
     CHECK(loaded.getInitRange() == n_d.getInitRange());
     for(std::size_t pos = 0; pos < 3; pos++) {
@@ -158,8 +158,8 @@ TEST_CASE(
     const networkData n_d = makeSampleData();
 
     auto const verify = [&](const networkData &loaded) {
-        CHECK(loaded.getNInputNodes() == 2);
-        CHECK(loaded.getNOutputNodes() == 1);
+        CHECK(loaded.nInputNodes() == 2);
+        CHECK(loaded.nOutputNodes() == 1);
         REQUIRE(loaded.initRangeSet());
         CHECK(loaded.getInitRange() == n_d.getInitRange());
         for(std::size_t pos = 0; pos < 3; pos++) {

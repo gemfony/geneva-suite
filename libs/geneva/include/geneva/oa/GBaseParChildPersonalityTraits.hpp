@@ -111,7 +111,7 @@ public:
     /**
      * @brief Retrieves the parent id's value.
      */
-    [[nodiscard]] std::size_t getParentId() const;
+    [[nodiscard]] std::size_t parentId() const;
     /**
      * @brief Checks whether a parent id has been set.
      */

@@ -492,7 +492,7 @@ TEST_CASE("courtier(park): an item that is put back wakes one parked caller", "[
     });
     REQUIRE(second_caller.parked);
 
-    consumer.requeue(first->getCorrelationId());
+    consumer.requeue(first->correlationId());
     CHECK(woken.load() == 1); // one item, one wake-up: the caller that has waited longer
     CHECK(second_woken.load() == 0);
 
@@ -605,7 +605,7 @@ TEST_CASE("courtier(park): a late return is kept when its caller parks next", "[
             late = std::move(p); // the slow worker keeps it
             continue;
         }
-        if(p->getCorrelationId() == late->getCorrelationId()) {
+        if(p->correlationId() == late->correlationId()) {
             continue; // the same slot handed out again after its lease: never returned either
         }
         evaluateAndReturn(consumer, std::move(p));

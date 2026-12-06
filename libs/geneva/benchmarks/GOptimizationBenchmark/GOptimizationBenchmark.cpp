@@ -67,11 +67,11 @@ int main(int argc, char **argv) {
             GOptimizationBenchmarkConfig const gbc("./config/GOptimizationBenchmark.json");
 
             // Loop over all dimensions and the number of tests in each dimension
-            std::size_t const n_tests = gbc.getNTests();
+            std::size_t const n_tests = gbc.nTests();
             std::vector<xyWE> result_vec; // Will hold the results for each dimension
             std::vector<xyWE> timing_vec; // Will hold the results for each dimension
             std::vector<std::uint32_t> dim_vec =
-                gbc.getParDim(); // Will hold the dimensions for each test row
+                gbc.parDim(); // Will hold the dimensions for each test row
             std::vector<std::uint32_t>::iterator it;
             std::string function_name;
             std::string function_code;
@@ -148,11 +148,10 @@ int main(int argc, char **argv) {
                     // Extract the function name in the first test row
                     if(it == dim_vec.begin() && test == 0) {
                         function_name = Individuals::GFunctionIndividual::getStringRepresentation(
-                            p->getDemoFunction()
+                            p->demoFunction()
                         );
-                        function_code = Individuals::GFunctionIndividual::get2DROOTFunction(
-                            p->getDemoFunction()
-                        );
+                        function_code =
+                            Individuals::GFunctionIndividual::get2DROOTFunction(p->demoFunction());
                         var_boundaries =
                             std::tuple<double, double>{gfi_cfg.min_var, gfi_cfg.max_var};
                     }
@@ -224,7 +223,7 @@ int main(int argc, char **argv) {
             gpd.registerPlotter(gopt_ptr);
 
             // Emit the result file
-            gpd.writeToFile(gbc.getResultFileName());
+            gpd.writeToFile(gbc.resultFileName());
             return 0;
         }}
     );

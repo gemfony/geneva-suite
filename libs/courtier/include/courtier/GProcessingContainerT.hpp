@@ -140,7 +140,7 @@ public:
         );
 
         // This part of the code is only reached on success (the lifecycle throws on any error)
-        return this->getStoredResults().at(0);
+        return this->storedResults().at(0);
     }
 
     /***************************************************************************/
@@ -173,7 +173,7 @@ public:
         );
 
         // This part of the code is only reached on success (the lifecycle throws on any error)
-        return this->getStoredResults().at(0);
+        return this->storedResults().at(0);
     }
 
 protected:

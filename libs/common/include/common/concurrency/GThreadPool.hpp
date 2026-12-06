@@ -80,7 +80,7 @@ namespace Gem::Common::Concurrency {
  * both void and non-void return types. When the outcome need not be observed, the
  * fire-and-forget post() schedules a task without allocating a promise/future.
  * wait() blocks until the pool has run empty. Workers are started eagerly in the
- * constructor, so getNThreads() always reports the live worker count.
+ * constructor, so nThreads() always reports the live worker count.
  *
  * Note: tasks are type-erased through std::move_only_function, so the submitted
  * callable plus its bound arguments only need to be movable, not copyable. The single-owner task
@@ -126,7 +126,7 @@ public:
     /**
      * @brief Retrieves the current number of worker threads
      */
-    [[nodiscard]] unsigned int getNThreads() const;
+    [[nodiscard]] unsigned int nThreads() const;
 
     /** @brief Blocks until all submitted tasks have been processed */
     void wait();

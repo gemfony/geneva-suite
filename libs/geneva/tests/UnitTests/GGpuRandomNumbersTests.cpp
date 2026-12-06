@@ -104,7 +104,7 @@ bool drawUntil(pred_type done, std::size_t n_min = 1) {
 
 /** @brief Draws enough containers that every producer has started and refilled several times */
 void drawMany() {
-    std::ignore = drawUntil([] { return true; }, 4 * Gem::Hap::GRandomFactory::getBufferSize());
+    std::ignore = drawUntil([] { return true; }, 4 * Gem::Hap::GRandomFactory::bufferSize());
 }
 
 } // namespace

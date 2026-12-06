@@ -162,7 +162,7 @@ TEST_CASE(
 
     {
         GThreadPool const pool("test:pool", 3, ThreadElasticity::ELASTIC);
-        CHECK(pool.getNThreads() == 3);
+        CHECK(pool.nThreads() == 3);
         CHECK(budget.reserved() == base + 3);
     }
 

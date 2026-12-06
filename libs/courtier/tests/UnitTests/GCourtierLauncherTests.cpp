@@ -401,7 +401,7 @@ public:
 private:
     void dispatch_(std::span<item_ptr> items) override {
         for(auto &item : items) {
-            if(item && item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+            if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
             }
         }
@@ -865,7 +865,7 @@ public:
 private:
     void dispatch_(std::span<item_ptr> items) override {
         for(auto &item : items) {
-            if(item && item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+            if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
             }
         }
@@ -954,11 +954,11 @@ public:
       , witness_(witness) { /* nothing */
     }
     /** @brief The name it gives itself @return It */
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return name_;
     }
     /** @brief A name for listings @return "GProbeConsumerProvider" */
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GProbeConsumerProvider";
     }
     /** @brief Registers no options */

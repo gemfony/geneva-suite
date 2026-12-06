@@ -165,7 +165,7 @@ public:
      * @brief Retrieves the position of the scanned variable
      * @return The position of the variable in the value channel of its type
      */
-    [[nodiscard]] virtual std::size_t getVarIndex() const = 0;
+    [[nodiscard]] virtual std::size_t varIndex() const = 0;
     /**
      * @brief Advances to the next grid position, rewinding to the start at the end
      * @return true if a warp (rewind to the first position) has taken place, false otherwise
@@ -175,12 +175,12 @@ public:
      * @brief Retrieves the number of positions before the traversal wraps
      * @return The number of positions of this parameter
      */
-    [[nodiscard]] virtual std::size_t getNPositions() const = 0;
+    [[nodiscard]] virtual std::size_t nPositions() const = 0;
     /**
      * @brief Retrieves the current position in the traversal
      * @return The current step index
      */
-    [[nodiscard]] virtual std::size_t getCurrentItemPos() const = 0;
+    [[nodiscard]] virtual std::size_t currentItemPos() const = 0;
     /**
      * @brief Checks whether the current position is past the last grid item
      * @return true if the position is at (or beyond) the terminal position, false otherwise
@@ -197,7 +197,7 @@ public:
      * @brief Retrieves a textual identifier for the scanned type
      * @return A string descriptor of the parameter type
      */
-    [[nodiscard]] virtual std::string getTypeDescriptor() const = 0;
+    [[nodiscard]] virtual std::string typeDescriptor() const = 0;
 };
 
 /******************************************************************************/
@@ -308,7 +308,7 @@ public:
      * @brief Retrieve the position of the scanned variable
      * @return The position of the variable in the value channel of its type
      */
-    std::size_t getVarIndex() const override {
+    std::size_t varIndex() const override {
         return index_;
     }
 
@@ -331,17 +331,23 @@ public:
      * @brief Retrieves the current item position in the grid
      * @return The current step index
      */
-    [[nodiscard]] std::size_t getCurrentItemPos() const override {
+    [[nodiscard]] std::size_t currentItemPos() const override {
         return step_;
     }
 
     /***************************************************************************/
     /**
-     * @brief Retrieves the number of positions before the traversal wraps (see nPositions())
-     * @return The number of positions of this parameter
+     * @brief The number of positions a traversal steps through.
+     *
+     * A scan that draws its items draws n_steps_ of them. A grid scan visits the items of its
+     * pre-computed grid, whose size is the number of values fillWithData() produced -- equal to
+     * n_steps_ for the numeric types, but always two for a boolean, whatever step count its spec
+     * carries.
+     *
+     * @return The number of positions before the traversal wraps
      */
-    [[nodiscard]] std::size_t getNPositions() const override {
-        return nPositions();
+    [[nodiscard]] std::size_t nPositions() const override {
+        return ScanMode::GRID == mode_ ? this->size() : n_steps_;
     }
 
     /***************************************************************************/
@@ -407,7 +413,7 @@ public:
      * @brief Retrieve the type descriptor
      * @return A string identifier for the parameter type
      */
-    std::string getTypeDescriptor() const override {
+    std::string typeDescriptor() const override {
         return type_description_;
     }
 
@@ -502,21 +508,6 @@ protected:
     }
 
 private:
-    /***************************************************************************/
-    /**
-     * @brief The number of positions a traversal steps through.
-     *
-     * A scan that draws its items draws n_steps_ of them. A grid scan visits the items of its
-     * pre-computed grid, whose size is the number of values fillWithData() produced -- equal to
-     * n_steps_ for the numeric types, but always two for a boolean, whatever step count its spec
-     * carries.
-     *
-     * @return The number of positions before the traversal wraps
-     */
-    [[nodiscard]] std::size_t nPositions() const {
-        return ScanMode::GRID == mode_ ? this->size() : n_steps_;
-    }
-
     /// transient: boolean random numbers with an even distribution, stateless between draws
     mutable std::bernoulli_distribution uniform_bool_;
     /// transient: uniformly distributed float numbers, stateless between draws
@@ -1035,9 +1026,9 @@ public:
      * @brief Retrieves the number of simple scans of the run (or 0, if disabled): an "s(N)" of the
      * setting parameter_options, read at the start of a new run
      */
-    std::size_t getNSimpleScans() const;
+    std::size_t nSimpleScans() const;
     /** @brief Retrieves the number of scans performed so far */
-    std::size_t getNScansPerformed() const;
+    std::size_t nScansPerformed() const;
 
 protected:
     /***************************************************************************/

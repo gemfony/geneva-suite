@@ -123,7 +123,7 @@ TEST_CASE(
     };
     auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
     auto client = std::make_shared<HaltingClient>(config);
     // Shared with the processor, which may run after this test has left (see GCompletionLatch)
     const auto arrived = std::make_shared<GCompletionLatch>(1); // the evaluation has begun

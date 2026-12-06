@@ -238,7 +238,7 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
 /**
 	 * Retrieves the number of triangles
 	 */
-std::size_t GImageIndividual::getNTriangles() const {
+std::size_t GImageIndividual::nTriangles() const {
     return n_triangles_;
 }
 
@@ -248,7 +248,7 @@ std::size_t GImageIndividual::getNTriangles() const {
 	 *
 	 * @return A boolean indicating whether background colors shall be changed
 	 */
-bool GImageIndividual::getChangeBGColor() const {
+bool GImageIndividual::changeBGColor() const {
     return change_bg_color_;
 }
 
@@ -258,7 +258,7 @@ bool GImageIndividual::getChangeBGColor() const {
 	 *
 	 * @return A boolean indicating whether the alpha-channel of triangles shall be mutated
 	 */
-bool GImageIndividual::getMutateAlphaChannel() const {
+bool GImageIndividual::mutateAlphaChannel() const {
     return mutate_alpha_channel_;
 }
 

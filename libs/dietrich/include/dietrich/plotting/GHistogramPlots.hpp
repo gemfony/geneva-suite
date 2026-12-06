@@ -99,21 +99,21 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -204,21 +204,21 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -329,33 +329,33 @@ public:
     /**
 	 * @brief Retrieve the number of bins in x-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsX() const;
+    [[nodiscard]] std::size_t nBinsX() const;
     /**
 	 * @brief Retrieve the number of bins in y-direction
 	 */
-    [[nodiscard]] std::size_t getNBinsY() const;
+    [[nodiscard]] std::size_t nBinsY() const;
 
     /**
 	 * @brief Retrieve the lower boundary of the plot in x-direction
 	 */
-    [[nodiscard]] double getMinX() const;
+    [[nodiscard]] double minX() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot in x-direction
 	 */
-    [[nodiscard]] double getMaxX() const;
+    [[nodiscard]] double maxX() const;
     /**
 	 * @brief Retrieve the lower boundary of the plot in y-direction
 	 */
-    [[nodiscard]] double getMinY() const;
+    [[nodiscard]] double minY() const;
     /**
 	 * @brief Retrieve the upper boundary of the plot in y-direction
 	 */
-    [[nodiscard]] double getMaxY() const;
+    [[nodiscard]] double maxY() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -365,14 +365,14 @@ public:
     /**
 	 * @brief Allows to specify 2d-drawing options
 	 */
-    void set2DOpt(DrawOption2D dropt);
+    void setDrawOption(DrawOption2D dropt);
     /**
 	 * @brief Allows to retrieve 2d-drawing options
 	 */
-    [[nodiscard]] DrawOption2D get2DOpt() const;
+    [[nodiscard]] DrawOption2D drawOption() const;
     /**
      * @brief The 2-d drawing option whose ROOT draw option is @p name ("BOX", "SURF1", ...), as a
-     * plot spec reports a histogram's set2DOpt() choice
+     * plot spec reports a histogram's setDrawOption() choice
      */
     [[nodiscard]] static std::optional<DrawOption2D> drawingOptionNamed(const std::string &name);
 

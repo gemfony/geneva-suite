@@ -588,7 +588,7 @@ TEST_CASE(
 
         REQUIRE_NOTHROW(restored.load(original));
 
-        CHECK(restored.getAssignedIteration() == 7);
+        CHECK(restored.assignedIteration() == 7);
         CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
 
         GEqualityPrinter const gep(
@@ -606,7 +606,7 @@ TEST_CASE(
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
 
-        CHECK(restored.getAssignedIteration() == 7);
+        CHECK(restored.assignedIteration() == 7);
         CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
 
         GEqualityPrinter const gep("GGenome-roundtrip", pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
@@ -786,7 +786,7 @@ void checkScanParRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
         leaf_type restored(other, OA::ScanMode::RANDOM);
         REQUIRE_NOTHROW(restored.fromString(original.toString(ser_mode), ser_mode));
         CHECK(gep.isSimilar(restored, original));
-        CHECK(restored.getCurrentItemPos() == 1);
+        CHECK(restored.currentItemPos() == 1);
         CHECK(restored.getSpec().lowerBoundary == lower);
         if(OA::ScanMode::AROUND_START == mode) {
             // The draws of the restored leaf scatter around the centre with the spread 0.3 (the
@@ -1023,10 +1023,10 @@ TEST_CASE(
     OA::GSwarmAlgorithm_PersonalityTraits assigned;
     assigned = source;
 
-    REQUIRE(assigned.getPersonalBest());
+    REQUIRE(assigned.personalBest());
     // registerPersonalBest() loads into the stored individual in place, so a shared one would carry a
     // later registration on the copy back into the source.
-    CHECK(assigned.getPersonalBest().get() != source.getPersonalBest().get());
+    CHECK(assigned.personalBest().get() != source.personalBest().get());
 }
 
 TEST_CASE(

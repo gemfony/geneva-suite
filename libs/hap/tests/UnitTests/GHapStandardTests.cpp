@@ -103,20 +103,20 @@ TEST_CASE("GHap factory exposes supply-health counters", "[hap][standard]") {
     REQUIRE(got);
 
     // The production counter must reflect that packages were produced to satisfy those draws.
-    REQUIRE(factory->getNPackagesProduced() > 0);
+    REQUIRE(factory->nPackagesProduced() > 0);
 
     // The starvation counter is readable and monotonic; we do not assert > 0 (a healthy supply may
     // never time out), only that it is queryable without side effects.
-    const std::uint64_t t1 = factory->getNGetTimeouts();
-    const std::uint64_t t2 = factory->getNGetTimeouts();
+    const std::uint64_t t1 = factory->nGetTimeouts();
+    const std::uint64_t t2 = factory->nGetTimeouts();
     REQUIRE(t2 >= t1);
 }
 
-// setNProducerThreads() must record the new count even when the producer threads are already
+// setNRandomNumberThreads() must record the new count even when the producer threads are already
 // running. Guards against a getter that keeps the stale value, from which every subsequent grow
 // request re-computes its delta, silently spawning duplicate producers.
 TEST_CASE(
-    "GHap setNProducerThreads keeps its count in step with the running pool",
+    "GHap setNRandomNumberThreads keeps its count in step with the running pool",
     "[hap][standard]"
 ) {
     auto const factory = Gem::Hap::randomFactory();
@@ -130,21 +130,21 @@ TEST_CASE(
     }
     REQUIRE(got);
 
-    const std::uint16_t before = factory->getNProducerThreads();
+    const std::uint16_t before = factory->nRandomNumberThreads();
     REQUIRE(before > 0);
 
     // Grow the running pool: the stored count must follow the request.
     const auto target = static_cast<std::uint16_t>(before + 2);
-    factory->setNProducerThreads(target);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(target);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 
     // Repeating the same request is a no-op (the delta is computed from the CURRENT pool size).
-    factory->setNProducerThreads(target);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(target);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 
     // A decrease while threads run is refused (warning) and leaves the count unchanged.
-    factory->setNProducerThreads(1);
-    REQUIRE(factory->getNProducerThreads() == target);
+    factory->setNRandomNumberThreads(1);
+    REQUIRE(factory->nRandomNumberThreads() == target);
 }
 
 TEST_CASE(

@@ -232,7 +232,7 @@ public:
 	 *
 	 * @return The std::thread::id of the calling thread
 	 */
-    static std::thread::id getThreadId() {
+    static std::thread::id threadId() {
         return std::this_thread::get_id();
     }
 

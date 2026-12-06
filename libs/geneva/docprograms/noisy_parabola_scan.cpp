@@ -197,14 +197,14 @@ private:
 
             path_log_->append(path_, x, y, fitness);
             progress_log_
-                ->append(spread_, static_cast<double>(algorithm.getIteration()), logFitness(fitness));
+                ->append(spread_, static_cast<double>(algorithm.iteration()), logFitness(fitness));
             ++n_recorded_;
         }
 
         // The algorithm's own record of the best result so far -- (raw, transformed).
         progress_log_->append(
             best_,
-            static_cast<double>(algorithm.getIteration()),
+            static_cast<double>(algorithm.iteration()),
             logFitness(algorithm.bestGlobalFitness().raw)
         );
     }

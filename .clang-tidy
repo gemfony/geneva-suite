@@ -68,7 +68,7 @@
 # - -clang-analyzer-optin.performance.Padding: it reports padding in classes made once
 #   per process (GLauncherT); the order of members follows their meaning.
 # - modernize-use-string-view stays on: a function that returns only literals returns
-#   std::string_view. A virtual interface (the getName() of the consumer providers)
+#   std::string_view. A virtual interface (the name() of the consumer providers)
 #   keeps std::string with a NOLINT and its reason: an override that builds its name
 #   would return a dangling view.
 

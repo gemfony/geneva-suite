@@ -289,7 +289,7 @@ public:
 
     /***************************************************************************/
     /** @brief Allows to check whether only images for improved iterations should be emitted */
-    [[maybe_unused]] [[nodiscard]] bool getEmitBestOnly() const {
+    [[maybe_unused]] [[nodiscard]] bool emitBestOnly() const {
         return emit_best_only_;
     }
 
@@ -420,7 +420,7 @@ private:
             const int width = tgt.width;
             const int height = tgt.height;
             const std::uint32_t iteration =
-                algorithm.Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::getIteration();
+                algorithm.Interface::GOptimizerIT<OA::GOptimizationAlgorithmBase>::iteration();
             const std::string result_file_name = result_image_directory_ +
                                                  std::to_string(iteration) + "_" +
                                                  std::to_string(fitness) + "_bestIndividual.png";

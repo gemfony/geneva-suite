@@ -433,7 +433,7 @@ namespace Detail {
 /**
  * The check of g_ptr_conversion() without NDEBUG: whether a non-null @p convert_ptr points to a
  * target_type. The type names of the message are built only when the check fails (a check that
- * holds runs on every conversion, e.g. per getPersonalityTraits<>() of an individual).
+ * holds runs on every conversion, e.g. per personalityTraits<>() of an individual).
  *
  * @tparam base_type The source (base) pointee type
  * @tparam target_type The target (derived) pointee type

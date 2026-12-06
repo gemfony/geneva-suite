@@ -241,7 +241,7 @@ public:
      * @brief @return The worst-case evaluation value for the current direction
      * (lowest representable double in MAXIMIZE mode, highest in MINIMIZE mode)
      */
-    [[nodiscard]] double getWorstCase() const {
+    [[nodiscard]] double worstCase() const {
         return (MaxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::lowest()
                                                          : std::numeric_limits<double>::max();
     }
@@ -249,7 +249,7 @@ public:
      * @brief @return The best-case evaluation value for the current direction
      * (highest representable double in MAXIMIZE mode, lowest in MINIMIZE mode)
      */
-    [[nodiscard]] double getBestCase() const {
+    [[nodiscard]] double bestCase() const {
         return (MaxMode::MAXIMIZE == settings_.max_mode) ? std::numeric_limits<double>::max()
                                                          : std::numeric_limits<double>::lowest();
     }

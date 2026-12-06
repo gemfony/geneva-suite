@@ -78,7 +78,7 @@ ENDFUNCTION()
 #
 # None of these needs a RESOURCE_LOCK under `ctest -j`, including those that really put a server on
 # the loopback interface: GCourtierWebsocketTests and its siblings construct their consumer with
-# port 0 and ask the bound socket for the port it actually got (getPort()), so the kernel hands every
+# port 0 and ask the bound socket for the port it actually got (port()), so the kernel hands every
 # concurrent instance a distinct ephemeral port. Keep it that way -- a test that hard-codes a port
 # number is the thing that would need serializing.
 gem_courtier_test(GWireBlobRegistryTests  S  GWireBlobRegistryTests.cpp)

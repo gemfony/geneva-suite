@@ -73,7 +73,7 @@ public:
     /**
 	 * Returns the current counter value (net result of increment/decrement calls)
 	 */
-    [[nodiscard]] std::int32_t getCounterValue() const {
+    [[nodiscard]] std::int32_t counterValue() const {
         return counter_value_;
     }
 
@@ -81,7 +81,7 @@ public:
     /**
 	 * Retrieves the number of process() calls
 	 */
-    [[nodiscard]] std::uint32_t getProcessCalledValue() const {
+    [[nodiscard]] std::uint32_t processCalledValue() const {
         return process_called_;
     }
 
@@ -250,10 +250,10 @@ int main(int argc, char **argv) {
 
     // Check that each task has been called exactly n_iterations times
     for(std::size_t i = 0; i < n_jobs; i++) {
-        if(n_iterations != tasks.at(i)->getProcessCalledValue()) {
+        if(n_iterations != tasks.at(i)->processCalledValue()) {
             GEM_LOGGER << "In task " << i << ":" << '\n'
-                       << "Got wrong number of calls: " << tasks.at(i)->getProcessCalledValue()
-                       << "." << '\n'
+                       << "Got wrong number of calls: " << tasks.at(i)->processCalledValue() << "."
+                       << '\n'
                        << GEM_LOGGING;
         }
     }

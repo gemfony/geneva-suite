@@ -364,7 +364,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
     std::string listing;
     const std::vector<std::string> keys = oaFactoryStore()->keys();
     for(const auto &key : keys) {
-        listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->getName());
+        listing += std::format("{}:  {}\n", key, oaFactoryStore()->at(key)->name());
     }
     gpb.beginCLSection("Optimization options");
     gpb.registerCLParameter(
@@ -437,7 +437,7 @@ void GOptimizationDescription::configure(Gem::Courtier::ProcessRole role) {
     });
     static std::once_flag random_numbers;
     std::call_once(random_numbers, [this] {
-        Gem::Hap::randomFactory()->setNProducerThreads(n_random_number_threads_);
+        Gem::Hap::randomFactory()->setNRandomNumberThreads(n_random_number_threads_);
     });
 }
 

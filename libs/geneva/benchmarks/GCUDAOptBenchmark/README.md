@@ -284,7 +284,7 @@ each try to release the process consumer on destruction.
 1. Add the function implementation to `GBenchmarkFunctions.hpp` under a new
    `FUNC_*` integer constant and a corresponding `case` in `Benchmarks::eval()`.
 2. Ensure the `SolverFunction` enum in `GFunctionIndividual.hpp` has a matching
-   entry at the same integer position, so that `getDemoFunction()` returns the
+   entry at the same integer position, so that `demoFunction()` returns the
    correct `funcId` for the kernel.
 3. Use the new `SolverFunction` name as the `benchmark_function` value in the
    top-level config.

@@ -225,7 +225,7 @@ inline std::size_t runAdaptionKernels(
             scratch.metaRecords<GaussState<double>>(AUXKEY_GAUSS_INT);
         std::span<std::int32_t> const values = ind.internalInt32Values();
         const auto &groups = cfg.int32Groups();
-        const ChannelLayout<std::int32_t> &layout_i = ind.getLayout()->i;
+        const ChannelLayout<std::int32_t> &layout_i = ind.layout()->i;
         for(std::size_t gi = 0; gi < groups.size(); ++gi) {
             const GroupSpec<std::int32_t> &g = groups[gi];
             if(not g.has_gauss || not g.active) {
@@ -310,8 +310,8 @@ inline std::size_t adaptIndividual(
     Gem::Hap::GRandomBase &gr = *lease;
     //! [hap-lease-idiom]
 
-    const std::size_t max_unsuccessful = cfg.getMaxUnsuccessfulAdaptions();
-    const std::size_t max_retries = cfg.getMaxRetriesUntilValid();
+    const std::size_t max_unsuccessful = cfg.maxUnsuccessfulAdaptions();
+    const std::size_t max_retries = cfg.maxRetriesUntilValid();
 
     std::size_t n_adaption_attempts = 0;
     std::size_t n_adaptions = 0;

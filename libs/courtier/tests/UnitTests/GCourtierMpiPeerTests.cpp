@@ -821,12 +821,12 @@ TEST_CASE(
     shell.stopServer();
     run_limited.join();
     run_unlimited.join();
-    CHECK(limited->getNProcessed() > 0); // it evaluated items and returned them as failed
+    CHECK(limited->nProcessed() > 0); // it evaluated items and returned them as failed
     CHECK(
         limited->connectionEnd() == Gem::Courtier::Consumers::GPeerEnd::CLOSED_THERE
     ); // told the end
     CHECK_FALSE(limited->terminalErrorFlagged());
-    CHECK(unlimited->getNProcessed() > 0);
+    CHECK(unlimited->nProcessed() > 0);
 }
 
 /******************************************************************************/

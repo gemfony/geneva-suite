@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_random_number_threads);
+    randomFactory()->setNRandomNumberThreads(options.n_random_number_threads);
 
     // Ask for the role of this process: the provider of the consumer comes from Geneva's module
     // "mpi". A client serves work items until the master tells it to stop, then exits; a

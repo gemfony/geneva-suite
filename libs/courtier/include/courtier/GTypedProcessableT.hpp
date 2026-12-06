@@ -184,7 +184,7 @@ public:
      * @param id The id of the stored result to be returned
      * @return The stored result at position id
      */
-    [[nodiscard]] processing_result_type getStoredResult(std::size_t id = 0) const {
+    [[nodiscard]] processing_result_type storedResult(std::size_t id = 0) const {
         if(not this->is_processed()) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
@@ -199,11 +199,11 @@ public:
     /***************************************************************************/
     /**
      * @brief Read-only retrieval of the whole result store (no PROCESSED-flag precondition, unlike
-     * getStoredResult()), used to carry results across a return reconciliation.
+     * storedResult()), used to carry results across a return reconciliation.
      *
      * @return The result store
      */
-    [[nodiscard]] const std::vector<processing_result_type> &getStoredResults() const noexcept {
+    [[nodiscard]] const std::vector<processing_result_type> &storedResults() const noexcept {
         return stored_results_cnt_;
     }
 

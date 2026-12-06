@@ -338,7 +338,7 @@ public:
     // the individual stays pure data; nulled on the wire with the rest of the scratch.
 
     /** @brief @return The number of adaptions performed during the individual's last adaption */
-    [[nodiscard]] std::size_t getNAdaptions() const {
+    [[nodiscard]] std::size_t nAdaptions() const {
         return n_adaptions_;
     }
     /** @brief Records the number of adaptions performed during the last adaption. @param n The count */

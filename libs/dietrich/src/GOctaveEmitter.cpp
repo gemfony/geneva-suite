@@ -331,7 +331,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     validateScriptPads(gpd.plotters_cnt_, true, "OctaveEmitter::emitDocument()", "Octave");
     warnPadOverflow(
         "OctaveEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -339,7 +339,7 @@ std::string OctaveEmitter::emitDocument(const GPlotDesigner &gpd) const {
     // Preamble: the canvas title as a leading comment (sgtitle is version-fragile, so it is
     // not emitted as a call; a figure that leaves the title out therefore looks the same), then
     // the figure.
-    result << "% Canvas: " << octaveEscape(gpd.getCanvasLabel()) << '\n'
+    result << "% Canvas: " << octaveEscape(gpd.canvasLabel()) << '\n'
            << "figure();" << '\n'
            << '\n';
 

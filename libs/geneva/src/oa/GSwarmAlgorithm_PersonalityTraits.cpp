@@ -175,7 +175,7 @@ void GSwarmAlgorithm_PersonalityTraits::registerPersonalBest(const Genome::GGeno
  *
  * @return A shared pointer to the personally best individual
  */
-std::shared_ptr<Genome::GGenome> GSwarmAlgorithm_PersonalityTraits::getPersonalBest() const {
+std::shared_ptr<Genome::GGenome> GSwarmAlgorithm_PersonalityTraits::personalBest() const {
     checkThat(nullptr != personal_best_, "Tried to retrieve personal_best_ while pointer is empty");
 
     return personal_best_;
@@ -207,7 +207,7 @@ void GSwarmAlgorithm_PersonalityTraits::resetPersonalBest() {
  *
  * @return A tuple holding the raw and transformed fitness of the personally best individual
  */
-Fitness GSwarmAlgorithm_PersonalityTraits::getPersonalBestQuality() const {
+Fitness GSwarmAlgorithm_PersonalityTraits::personalBestQuality() const {
     return personal_best_quality_;
 }
 
@@ -235,7 +235,7 @@ void GSwarmAlgorithm_PersonalityTraits::setNeighborhood(const std::size_t &neigh
  *
  * @return The index of the neighborhood this individual is assigned to
  */
-std::size_t GSwarmAlgorithm_PersonalityTraits::getNeighborhood() const {
+std::size_t GSwarmAlgorithm_PersonalityTraits::neighborhood() const {
     return neighborhood_;
 }
 
@@ -247,7 +247,7 @@ std::size_t GSwarmAlgorithm_PersonalityTraits::getNeighborhood() const {
  */
 bool GSwarmAlgorithm_PersonalityTraits::modifyForTest() {
     GPositionPersonalityTraits::modifyForTest();
-    this->setNeighborhood(this->getNeighborhood() + 1);
+    this->setNeighborhood(this->neighborhood() + 1);
     return true;
 }
 

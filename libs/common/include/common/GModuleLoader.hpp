@@ -202,7 +202,7 @@ template <typename ptr_type>
  */
 template <typename provider_type>
 concept StoredProvider = requires(const provider_type &provider) {
-    { provider.getMnemonic() } -> std::convertible_to<std::string>;
+    { provider.mnemonic() } -> std::convertible_to<std::string>;
     { provider.storeWitness() } -> std::same_as<const void *>;
 };
 
@@ -259,7 +259,7 @@ storeContributionHandler(std::string kind, std::string noun, std::shared_ptr<sto
                           const GContributionContext &context
                       ) {
         const auto provider = takeContribution<ptr_type>(contribution, context, noun);
-        const std::string name = provider->getMnemonic();
+        const std::string name = provider->mnemonic();
         const std::string stated = contribution.name_or_mnemonic;
         checkThat(
             name == stated,

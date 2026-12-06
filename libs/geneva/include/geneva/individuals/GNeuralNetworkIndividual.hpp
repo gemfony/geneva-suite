@@ -241,11 +241,11 @@ public:
     /**
      * @brief Retrieves the number of input nodes of this network.
      */
-    std::size_t getNInputNodes() const;
+    std::size_t nInputNodes() const;
     /**
      * @brief Retrieves the number of output nodes of this network.
      */
-    std::size_t getNOutputNodes() const;
+    std::size_t nOutputNodes() const;
 
     /**
      * @brief The figure of the training data (two inputs, one output), as a dietrich plot
@@ -609,7 +609,7 @@ public:
     /**
      * @brief Retrieves the type of the transfer function.
      */
-    TransferFunction getTransferFunction() const;
+    TransferFunction transferFunction() const;
 
     /***************************************************************************/
     /**

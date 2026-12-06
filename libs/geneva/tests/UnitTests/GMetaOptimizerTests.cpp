@@ -161,7 +161,7 @@ public:
 
 protected:
     std::vector<double> evaluate() override {
-        if(this->getAssignedIteration() >= g_stop_from) {
+        if(this->assignedIteration() >= g_stop_from) {
             Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
             OA::throwSubRunInterrupted(class_name);
         }
@@ -190,7 +190,7 @@ public:
 protected:
     Fitness cycleLogic_() override {
         Gem::Common::checkThat(std::raise(SIGUSR1) == 0, "SIGUSR1 could not be raised");
-        double const worst = this->population().at(0)->getWorstCase();
+        double const worst = this->population().at(0)->worstCase();
         return {worst, worst};
     }
     void updateGlobalBestsPQ_(
@@ -353,7 +353,7 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     // comma selection would make that one the best parent)
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->getIteration() == 2);
+    CHECK(meta->iteration() == 2);
     REQUIRE(meta->size() == 4);
     for(auto const &ind : *meta) {
         CHECK(ind->is_processed());
@@ -544,7 +544,7 @@ TEST_CASE(
     // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
     // again, which ends beyond 2 s by the look-ahead's estimate, so the run ends after the first.
     // Without the look-ahead the second (0.8 s) and the third (1.6 s) would run.
-    CHECK(meta->getIteration() == 1);
+    CHECK(meta->iteration() == 1);
 }
 
 /******************************************************************************/
@@ -707,7 +707,7 @@ TEST_CASE(
     // The run ends cleanly on the stop request, with the population of the start and no checkpoint
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->getIteration() == 1);
+    CHECK(meta->iteration() == 1);
     CHECK(meta->size() == 4);
     CHECK(not Fs::exists(dir.path() / "checkpoints"));
     Gem::Common::Record::recorder().closeAll();

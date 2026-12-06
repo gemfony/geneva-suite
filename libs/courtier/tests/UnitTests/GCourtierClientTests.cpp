@@ -80,20 +80,20 @@ TEST_CASE(
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("could not be processed"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("could not be processed"));
     }
 
     SECTION("an item that already reports an error keeps it") {
         auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
         item->set_processing_status(ProcessingStatus::DO_PROCESS);
         CHECK_THROWS(item->process()); // the user's code fails: EXCEPTION_CAUGHT
-        REQUIRE(item->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        REQUIRE(item->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 
         GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     }
 
     SECTION("a WORK frame without an item is a protocol error") {
@@ -135,7 +135,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", nullptr));
         REQUIRE(frame.item() != nullptr);
         REQUIRE(frame.item()->is_processed());
-        CHECK(frame.item()->getStoredResult());
+        CHECK(frame.item()->storedResult());
     }
 
     SECTION("a processor that marks") {
@@ -143,7 +143,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &marking));
         REQUIRE(frame.item() != nullptr);
         REQUIRE(frame.item()->is_processed());
-        CHECK_FALSE(frame.item()->getStoredResult());
+        CHECK_FALSE(frame.item()->storedResult());
         CHECK(calls == 1);
     }
 
@@ -154,8 +154,8 @@ TEST_CASE(
         auto frame = due_frame();
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &throwing));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("injected"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("injected"));
     }
 
     SECTION("a processor that throws something that is not a std::exception") {
@@ -165,8 +165,8 @@ TEST_CASE(
         auto frame = due_frame();
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &throwing));
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
-        CHECK(frame.item()->getStoredErrorDescriptions().contains("not a std::exception"));
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->storedErrorDescriptions().contains("not a std::exception"));
     }
 
     SECTION("an item that is not due does not reach the processor") {
@@ -179,7 +179,7 @@ TEST_CASE(
         CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "w", &marking));
         CHECK(calls == 0);
         REQUIRE(frame.item() != nullptr);
-        CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
+        CHECK(frame.item()->processingStatus() == ProcessingStatus::ERROR_FLAGGED);
     }
 
     SECTION("a WORK frame without an item does not reach the processor") {
@@ -290,7 +290,7 @@ TEST_CASE(
     CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
     GEM_LOGGER.resetLogTargets();
 
-    CHECK(frame.item()->getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+    CHECK(frame.item()->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     CHECK(log->messagesWith({"injected g_processing_exception", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);
 }

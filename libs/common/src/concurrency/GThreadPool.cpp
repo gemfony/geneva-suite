@@ -263,7 +263,7 @@ void GThreadPool::wait() {
  *
  * @return The current number of worker threads in the pool
  */
-unsigned int GThreadPool::getNThreads() const {
+unsigned int GThreadPool::nThreads() const {
     return n_threads_;
 }
 

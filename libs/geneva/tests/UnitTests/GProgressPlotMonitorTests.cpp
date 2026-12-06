@@ -184,7 +184,7 @@ TEST_CASE(
     auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitorT<double>>();
     monitor->setProfileSpec("d(0, -10, 10, 100)");
     REQUIRE(monitor->nProfileVars() == 1);
-    REQUIRE(monitor->getStreamName() == "progress");
+    REQUIRE(monitor->streamName() == "progress");
     runUnder(monitor);
 
     const auto rows = linesOf(dir / "progress.csv");
@@ -209,13 +209,13 @@ TEST_CASE(
     monitor->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     monitor->setVariableNames({"x", "y"});
     monitor->setLandscapeResolution(7);
-    REQUIRE(monitor->getVariableNames() == std::vector<std::string>{"x", "y"});
+    REQUIRE(monitor->variableNames() == std::vector<std::string>{"x", "y"});
 
     // The settings belong to the monitor's configuration, so a copy carries them.
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy constructor is under test
     Gem::Geneva::GProgressPlotMonitorT<double> const copy(*monitor);
-    CHECK(copy.getVariableNames() == monitor->getVariableNames());
-    CHECK(copy.getLandscapeResolution() == 7);
+    CHECK(copy.variableNames() == monitor->variableNames());
+    CHECK(copy.landscapeResolution() == 7);
 
     runUnder(monitor);
 
@@ -359,7 +359,7 @@ TEST_CASE(
     // that of GNAdaptionsMonitor (both once defaulted to NAdaptions.C).
     RecordDirectory const dir("adaptor_property");
     auto const monitor = std::make_shared<Gem::Geneva::GAdaptorPropertyMonitorT<double>>();
-    CHECK(monitor->getStreamName() != Gem::Geneva::GNAdaptionsMonitor().getStreamName());
+    CHECK(monitor->streamName() != Gem::Geneva::GNAdaptionsMonitor().streamName());
     runUnder(monitor);
 
     const auto rows = linesOf(dir / "adaptor_properties.csv");
@@ -396,7 +396,7 @@ public:
 private:
     void
     observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
-        auto const cfg = algorithm.getAdaptionConfig();
+        auto const cfg = algorithm.adaptionConfig();
         if(when != Gem::Geneva::InfoMode::ITERATION || not cfg) {
             return;
         }
@@ -560,7 +560,7 @@ TEST_CASE(
     transformed->setFitnessOnly();
     transformed->setUseRawFitness(false);
     transformed->setStreamName("transformed");
-    CHECK(transformed->getFitnessOnly());
+    CHECK(transformed->fitnessOnly());
 
     auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 8;
@@ -635,8 +635,8 @@ TEST_CASE("GProcessingTimesMonitor refuses histograms without bins", "[monitor][
     Gem::Geneva::GProcessingTimesMonitor monitor;
     CHECK_THROWS_AS(monitor.setNBinsX(0), Gem::Common::GException);
     CHECK_THROWS_AS(monitor.setNBinsY(0), Gem::Common::GException);
-    CHECK(monitor.getNBinsX() > 0);
-    CHECK(monitor.getNBinsY() > 0);
+    CHECK(monitor.nBinsX() > 0);
+    CHECK(monitor.nBinsY() > 0);
     CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(0, 10), Gem::Common::GException);
     CHECK_THROWS_AS(Gem::Geneva::GProcessingTimesMonitor(10, 0), Gem::Common::GException);
     CHECK_NOTHROW(Gem::Geneva::GProcessingTimesMonitor(10, 10));

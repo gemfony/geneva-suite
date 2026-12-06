@@ -168,7 +168,7 @@ GParameterPropertyParser::GParameterPropertyParser(std::string rw)
  *
  * @return The unparsed raw parameter-property string
  */
-std::string GParameterPropertyParser::getRawParameterDescription() const {
+std::string GParameterPropertyParser::rawParameterDescription() const {
     return raw_;
 }
 
@@ -375,7 +375,7 @@ void GParameterPropertyParser::applyBoolFragment(
  *
  * @return The nItems of the (single) simple-scan entry, or 0 if no simple-scan entry was specified
  */
-std::size_t GParameterPropertyParser::getNSimpleScanItems() const {
+std::size_t GParameterPropertyParser::nSimpleScanItems() const {
     if(s_spec_vec_.empty()) {
         return static_cast<std::size_t>(0);
     }

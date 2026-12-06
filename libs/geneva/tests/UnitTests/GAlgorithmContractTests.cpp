@@ -132,7 +132,7 @@ TEST_CASE(
     REQUIRE(providers.size() >= 10);
 
     for(auto const &provider : providers) {
-        std::string const mnemonic = provider->getMnemonic();
+        std::string const mnemonic = provider->mnemonic();
         for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
             CAPTURE(mnemonic, mode == MaxMode::MAXIMIZE);
             double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;

@@ -265,7 +265,7 @@ private:
             peer->abort();
         }
         // The last lines are read by the speed-up benchmarks (testSpeedupTools.py)
-        GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->getNProcessed()
+        GEM_LOGGER << options_.name << ": the client has ended. Processed " << this->nProcessed()
                    << " items in total" << '\n'
                    << "prefetch depth was " << options_.prefetchDepth << '\n'
                    << "parallel evaluations were " << options_.parallelEvaluations << '\n'

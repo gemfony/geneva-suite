@@ -192,7 +192,7 @@ public:
     /**
      * @brief Retrieves the current temperature. This function is used for simulated annealing.
      */
-    double getT() const;
+    double temperature() const;
 
 protected:
     /***************************************************************************/

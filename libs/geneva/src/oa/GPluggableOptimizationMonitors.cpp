@@ -90,7 +90,7 @@ void GStandardMonitor::observe_(
     switch(when) {
     case Gem::Geneva::InfoMode::INIT: {
         GEM_LOGGER << "Starting an optimization run with algorithm \""
-                << algorithm.getAlgorithmName() << "\"" << '\n'
+                << algorithm.algorithmName() << "\"" << '\n'
                 << GEM_LOGGING;
     } break;
 
@@ -99,7 +99,7 @@ void GStandardMonitor::observe_(
         auto const [known_raw, known_transformed] = algorithm.bestGlobalFitness();
         GEM_LOGGER << std::format(
                           "{}: ({:g}, {:g}) // best past: ({:g}, {:g})",
-                          algorithm.getIteration(),
+                          algorithm.iteration(),
                           current_raw,
                           current_transformed,
                           known_raw,
@@ -111,7 +111,7 @@ void GStandardMonitor::observe_(
 
     case Gem::Geneva::InfoMode::END: {
         GEM_LOGGER << "End of optimization reached in algorithm \""
-                << algorithm.getAlgorithmName() << "\"" << '\n'
+                << algorithm.algorithmName() << "\"" << '\n'
                 << GEM_LOGGING;
     } break;
     }
@@ -141,7 +141,7 @@ void GFitnessMonitor::setStreamName(std::string stream_name) {
  *
  * @return The name of the stream
  */
-std::string GFitnessMonitor::getStreamName() const {
+std::string GFitnessMonitor::streamName() const {
     return stream_name_;
 }
 
@@ -163,7 +163,7 @@ void GFitnessMonitor::setNMonitorIndividuals(const std::size_t &n_monitor_inds) 
  *
  * @return The number of individuals in the population being monitored
  */
-std::size_t GFitnessMonitor::getNMonitorIndividuals() const {
+std::size_t GFitnessMonitor::nMonitorIndividuals() const {
     return n_monitor_inds_;
 }
 
@@ -338,7 +338,7 @@ void GAllSolutionsMonitor::setStreamName(std::string stream_name) {
  *
  * @return The name of the stream
  */
-std::string GAllSolutionsMonitor::getStreamName() const {
+std::string GAllSolutionsMonitor::streamName() const {
     return stream_name_;
 }
 
@@ -401,7 +401,7 @@ void GAllSolutionsMonitor::setShowValidity(bool show_validity) {
  *
  * @return true if the validity of each solution is recorded, false otherwise
  */
-bool GAllSolutionsMonitor::getShowValidity() const {
+bool GAllSolutionsMonitor::showValidity() const {
     return show_validity_;
 }
 
@@ -442,7 +442,7 @@ void GAllSolutionsMonitor::setFitnessOnly(bool fitness_only) {
  *
  * @return true if the parameter columns and "valid" are left out, false otherwise
  */
-bool GAllSolutionsMonitor::getFitnessOnly() const {
+bool GAllSolutionsMonitor::fitnessOnly() const {
     return fitness_only_;
 }
 
@@ -597,7 +597,7 @@ void GNAdaptionsMonitor::setStreamName(std::string stream_name) {
  *
  * @return The name of the stream
  */
-std::string GNAdaptionsMonitor::getStreamName() const {
+std::string GNAdaptionsMonitor::streamName() const {
     return stream_name_;
 }
 
@@ -617,7 +617,7 @@ void GNAdaptionsMonitor::setMonitorBestOnly(bool monitor_best_only) {
  *
  * @return true if only the best individual is monitored, false otherwise
  */
-bool GNAdaptionsMonitor::getMonitorBestOnly() const {
+bool GNAdaptionsMonitor::monitorBestOnly() const {
     return monitor_best_only_;
 }
 
@@ -638,7 +638,7 @@ void GNAdaptionsMonitor::setCanvasDimensions(std::uint32_t x, std::uint32_t y) {
  *
  * @return A tuple holding the canvas dimensions in x- and y-direction
  */
-std::tuple<std::uint32_t, std::uint32_t> GNAdaptionsMonitor::getCanvasDimensions() const {
+std::tuple<std::uint32_t, std::uint32_t> GNAdaptionsMonitor::canvasDimensions() const {
     return canvas_dimensions_;
 }
 
@@ -658,7 +658,7 @@ void GNAdaptionsMonitor::setAddPrintCommand(bool add_print_command) {
  *
  * @return true if a print command will be appended to the script, false otherwise
  */
-bool GNAdaptionsMonitor::getAddPrintCommand() const {
+bool GNAdaptionsMonitor::addPrintCommand() const {
     return add_print_command_;
 }
 
@@ -745,7 +745,7 @@ void GNAdaptionsMonitor::recordAdaptions_(
     auto const record = [&](std::size_t individual, Genome::GGenome const &ind) {
         Gem::Common::Record::GRow row = stream_.row(algorithm);
         row.emplace_back(static_cast<std::uint64_t>(individual));
-        row.emplace_back(static_cast<std::uint64_t>(ind.getNAdaptions()));
+        row.emplace_back(static_cast<std::uint64_t>(ind.nAdaptions()));
         row.emplace_back(best.rawFitness(0));
         stream_.append(std::move(row));
     };
@@ -795,7 +795,7 @@ void GProcessingTimesMonitor::setStreamName(std::string stream_name) {
  *
  * @return The name of the stream
  */
-std::string GProcessingTimesMonitor::getStreamName() const {
+std::string GProcessingTimesMonitor::streamName() const {
     return stream_name_;
 }
 
@@ -816,7 +816,7 @@ void GProcessingTimesMonitor::setCanvasDimensions(std::uint32_t x, std::uint32_t
  *
  * @return A tuple holding the canvas dimensions in x- and y-direction
  */
-std::tuple<std::uint32_t, std::uint32_t> GProcessingTimesMonitor::getCanvasDimensions() const {
+std::tuple<std::uint32_t, std::uint32_t> GProcessingTimesMonitor::canvasDimensions() const {
     return canvas_dimensions_;
 }
 
@@ -841,7 +841,7 @@ void GProcessingTimesMonitor::setNBinsX(std::size_t n_bins_x) {
  *
  * @return The number of histogram bins in x-direction
  */
-std::size_t GProcessingTimesMonitor::getNBinsX() const {
+std::size_t GProcessingTimesMonitor::nBinsX() const {
     return n_bins_x_;
 }
 
@@ -866,7 +866,7 @@ void GProcessingTimesMonitor::setNBinsY(std::size_t n_bins_y) {
  *
  * @return The number of histogram bins in y-direction
  */
-std::size_t GProcessingTimesMonitor::getNBinsY() const {
+std::size_t GProcessingTimesMonitor::nBinsY() const {
     return n_bins_y_;
 }
 
@@ -947,7 +947,7 @@ void GProcessingTimesMonitor::observe_(
     case Gem::Geneva::InfoMode::ITERATION:
         for(std::size_t pos = 0; pos < algorithm.size(); pos++) {
             auto const [pre, main, post] =
-                algorithm.individualAs<Genome::GGenome>(pos).getProcessingTimes();
+                algorithm.individualAs<Genome::GGenome>(pos).processingTimes();
             Gem::Common::Record::GRow row = stream_.row(algorithm);
             row.emplace_back(static_cast<std::uint64_t>(pos));
             row.emplace_back(pre);

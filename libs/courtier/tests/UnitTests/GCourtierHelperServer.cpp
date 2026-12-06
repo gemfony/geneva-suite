@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
             }
         );
     consumer->startServer();
-    std::cout << consumer->getPort() << '\n' << std::flush;
+    std::cout << consumer->port() << '\n' << std::flush;
 
     std::vector<std::unique_ptr<Gem::Courtier::GFaultyContainer>> items;
     items.push_back(std::make_unique<Gem::Courtier::GFaultyContainer>(stored));

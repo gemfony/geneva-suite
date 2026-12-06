@@ -109,7 +109,7 @@ public:
 	  *
 	  * @return The maximum number of items to process (0 == unlimited)
 	  */
-    [[nodiscard]] std::uint32_t getProcessMax() const {
+    [[nodiscard]] std::uint32_t processMax() const {
         return process_max_;
     }
 
@@ -119,7 +119,7 @@ public:
 	  *
 	  * @return The count of items processed since construction
 	  */
-    [[nodiscard]] std::uint32_t getNProcessed() const {
+    [[nodiscard]] std::uint32_t nProcessed() const {
         return processed_;
     }
 
@@ -139,7 +139,7 @@ public:
 	  *
 	  * @return The maximum allowed processing time (a duration in seconds; 0 means no limit)
 	  */
-    std::chrono::duration<double> getMaxTime() {
+    std::chrono::duration<double> maxTime() {
         return max_time_.limit();
     }
 

@@ -372,11 +372,11 @@ boost::json::object GGenome::toJSON() const {
     namespace Json = boost::json;
 
     bool const dirty_flag =
-        (Gem::Courtier::ProcessingStatus::DO_PROCESS == this->getProcessingStatus());
+        (Gem::Courtier::ProcessingStatus::DO_PROCESS == this->processingStatus());
     bool const has_errors = this->has_errors();
 
     Json::object body;
-    body["iteration"] = this->getAssignedIteration();
+    body["iteration"] = this->assignedIteration();
     body["is_dirty"] = dirty_flag;
     body["has_errors"] = has_errors;
     body["isValid"] = has_errors || dirty_flag ? false : this->isValid();
@@ -411,9 +411,9 @@ boost::json::object GGenome::toJSON() const {
     Json::array results;
     for(std::size_t i = 0; i < this->numberOfResults(); i++) {
         const double raw_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->rawFitness(i);
+            (dirty_flag || has_errors) ? this->worstCase() : this->rawFitness(i);
         const double transformed_fitness =
-            (dirty_flag || has_errors) ? this->getWorstCase() : this->transformedFitness(i);
+            (dirty_flag || has_errors) ? this->worstCase() : this->transformedFitness(i);
         Json::object result;
         result["result"] = transformed_fitness;
         result["rawResult"] = raw_fitness;
@@ -435,7 +435,7 @@ bool GGenome::modifyForTest() {
     // Guarantee an observable change to a compared member even for individuals with no randomisable
     // parameters (e.g. GDelayIndividual), so the clone-independence / serialize-round-trip tests remain
     // meaningful. This bumps assigned_iteration_ (a compared base member).
-    this->setAssignedIteration(this->getAssignedIteration() + 1);
+    this->setAssignedIteration(this->assignedIteration() + 1);
     return true;
 }
 
@@ -471,7 +471,7 @@ GGenome::GGenome(GGenome const &cp) {
  * @brief Installs the shared problem policy (the 1:N feasibility/ranking rules).
  * @param policy The shared policy to reference (must not be empty)
  */
-void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
+void GGenome::setSharedPolicy(std::shared_ptr<GProblemPolicy> policy) {
     if(not policy) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer() << "Tried to install an empty problem policy" << '\n'
@@ -534,7 +534,7 @@ individual_processing_result GGenome::processWith_(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->getStoredResults().at(0);
+    return this->storedResults().at(0);
 }
 
 /******************************************************************************/
@@ -563,7 +563,7 @@ individual_processing_result GGenome::completeProcessing(
     );
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
-    return this->getStoredResults().at(0);
+    return this->storedResults().at(0);
 }
 
 /******************************************************************************/
@@ -681,7 +681,7 @@ double GGenome::adoptRawResults_(
         }
     }
     catch(...) {
-        this->setAllFitnessTo(this->getWorstCase());
+        this->setAllFitnessTo(this->worstCase());
         throw;
     }
 
@@ -731,7 +731,7 @@ void GGenome::finalizeFeasibleEvaluation_(
 
     if(this->error_flagged_by_user()) {
         // The user indicated a problem without throwing: worst-case the whole quality surface.
-        this->setAllFitnessTo(this->getWorstCase());
+        this->setAllFitnessTo(this->worstCase());
         return;
     }
 
@@ -797,22 +797,22 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
  */
 void GGenome::applyInvalidityPolicy_() {
     if(EvaluationPolicy::WORST_CASE_FOR_INVALID == this->settings().eval_policy) {
-        this->setAllFitnessTo(this->getWorstCase());
+        this->setAllFitnessTo(this->worstCase());
     }
     else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
         double uniform_fitness_value = 0.;
         const double barrier = this->settings().barrier;
         if(MaxMode::MAXIMIZE == this->settings().max_mode) {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->getWorstCase()
+                                      ? this->worstCase()
                                       : -validity_level_ * barrier;
         }
         else {
             uniform_fitness_value = (std::numeric_limits<double>::max() == validity_level_)
-                                      ? this->getWorstCase()
+                                      ? this->worstCase()
                                       : validity_level_ * barrier;
         }
-        this->setAllFitnessTo(this->getWorstCase(), uniform_fitness_value);
+        this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
 

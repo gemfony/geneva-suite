@@ -408,7 +408,7 @@ not a linter rule.
 ### 4.6 Properties: read by their name, written with `set`
 
 A property is read by its name, without a `get`, and written by `set` and the same name:
-`nProducerThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
+`nRandomNumberThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
 `nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool property with a setter is read by the
 setter's word (`setDrawLines()` / `drawLines()`, `setCopyBestIndividualsOnly()` /
 `copyBestIndividualsOnly()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:

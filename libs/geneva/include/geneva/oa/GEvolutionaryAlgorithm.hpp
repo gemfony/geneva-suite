@@ -382,7 +382,7 @@ public:
      * Primarily an observability hook for monitors and tests.
      * @return The controllers' current global sigma (1.0 while no controller is active).
      */
-    double getGlobalSigma() const noexcept {
+    double globalSigma() const noexcept {
         return global_sigma_;
     }
 
@@ -402,7 +402,7 @@ public:
         inline_evaluation_ = inln;
     }
     /** @brief Whether inline (in-thread) evaluation is enabled. @return true if inline */
-    [[nodiscard]] bool getInlineEvaluation() const {
+    [[nodiscard]] bool inlineEvaluation() const {
         return inline_evaluation_;
     }
 

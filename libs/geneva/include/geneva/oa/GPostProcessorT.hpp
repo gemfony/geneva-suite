@@ -57,7 +57,7 @@ namespace Gem::Geneva {
  * a mnemonic "all" will lead to all restrictions being lifted. This functionality
  * is required as not all optimization algorithms will react gracefully to a silent
  * change of their individuals (think e.g. of gradient descents). An algorithm asks
- * with its own mnemonic (GOptimizationAlgorithmBase::getAlgorithmMnemonic()).
+ * with its own mnemonic (GOptimizationAlgorithmBase::algorithmMnemonic()).
  *
  * @tparam base_type The processable type (the individual) this post-processor operates on
  */
@@ -220,7 +220,7 @@ public:
     /**
      * @brief Allows to retrieve the configuration file for the optimization algorithm
      */
-    [[nodiscard]] std::string getOAConfigFile() const;
+    [[nodiscard]] std::string oaConfigFile() const;
 
 protected:
     /**************************************************************************/

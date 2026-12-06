@@ -270,13 +270,13 @@ public:
     static void applyConfig(GImageIndividual &ind, const Config &c);
 
     /** @brief Retrieves the number of triangles */
-    std::size_t getNTriangles() const;
+    std::size_t nTriangles() const;
     /** @brief Retrieves an array with the triangle data, using the circular triangle definition */
     std::vector<CircleTriangle> getTriangleData() const;
     /** @brief Checks whether background colors shall be changed */
-    bool getChangeBGColor() const;
+    bool changeBGColor() const;
     /** @brief Checks whether the alpha channel of triangles shall be mutated */
-    bool getMutateAlphaChannel() const;
+    bool mutateAlphaChannel() const;
 
     /*******************************************************************************************/
     /**

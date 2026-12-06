@@ -356,7 +356,7 @@ int main(int argc, char **argv) {
     }
 
     // Random numbers are our most valuable good. Set the number of threads
-    Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads);
+    Gem::Hap::randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     //***************************************************************************
     // Create a factory for GFunctionIndividual objects and perform

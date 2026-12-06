@@ -313,7 +313,7 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
     validateScriptPads(gpd.plotters_cnt_, true, "MatplotlibEmitter::emitDocument()", "matplotlib");
     warnPadOverflow(
         "MatplotlibEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -346,8 +346,8 @@ std::string MatplotlibEmitter::emitDocument(const GPlotDesigner &gpd) const {
            << '\n'
            << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
-    if(gpd.getShowCanvasLabel()) {
-        result << "fig.suptitle(\"" << backslashEscape(gpd.getCanvasLabel()) << "\")" << '\n';
+    if(gpd.showCanvasLabel()) {
+        result << "fig.suptitle(\"" << backslashEscape(gpd.canvasLabel()) << "\")" << '\n';
     }
     result << '\n';
 

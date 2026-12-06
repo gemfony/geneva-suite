@@ -484,7 +484,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 /**
  * The mean best fitness of n_runs_per_optimization runs of the program, one after the other, each
  * with the configuration files of this candidate and the budget of its meta-iteration
- * (getAssignedIteration()).
+ * (assignedIteration()).
  *
  * @return The mean best fitness
  * @throws GException if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
@@ -501,11 +501,11 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() {
     if(auto const *dir = t.if_contains("template_directory")) {
         spec.link_from = std::string(dir->as_string());
     }
-    spec.inputs = this->configFiles(this->getAssignedIteration());
+    spec.inputs = this->configFiles(this->assignedIteration());
     spec.result = std::filesystem::path("records") / "best_fitness.csv";
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
-    spec.limits.time_limit = this->subRunTimeLimit(this->getAssignedIteration());
+    spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
 
     std::vector<double> bests;
     for(std::size_t run = 0; run < n_runs_per_optimization_; ++run) {

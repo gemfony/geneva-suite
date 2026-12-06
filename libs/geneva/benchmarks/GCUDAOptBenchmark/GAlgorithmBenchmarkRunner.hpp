@@ -134,7 +134,7 @@ private:
             return;
         }
 
-        final_iteration = algorithm.getIteration();
+        final_iteration = algorithm.iteration();
         final_fitness = algorithm.bestGlobalFitness().raw;
 
         // stallHalt() and stallHaltSet() are private; replicate with public API:
@@ -143,14 +143,14 @@ private:
         // GPU benchmark program, which has no unit-test target and runs only with a GPU.)
         const bool stall_exceeded =
             (algorithm.settings().max_stall_iterations != 0u) &&
-            (algorithm.getStallCounter() >= algorithm.settings().max_stall_iterations);
+            (algorithm.stallCounter() >= algorithm.settings().max_stall_iterations);
 
         if(stall_exceeded) {
             termination_reason = TerminationReason::STALL_THRESHOLD;
         }
         else if(
             algorithm.settings().quality_threshold.has_value() &&
-            algorithm.getIteration() < algorithm.settings().max_iterations
+            algorithm.iteration() < algorithm.settings().max_iterations
         ) {
             // Ended early with quality threshold active → target was reached
             termination_reason = TerminationReason::QUALITY_THRESHOLD;

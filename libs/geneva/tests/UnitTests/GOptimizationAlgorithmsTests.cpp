@@ -878,7 +878,7 @@ TEST_CASE(
     populationOf(*pop).at(0)->settings().steepness = 2.5;
     for(auto const &ind : *pop) {
         REQUIRE(
-            ind->getPolicy() == populationOf(*pop).at(0)->getPolicy()
+            ind->sharedPolicy() == populationOf(*pop).at(0)->sharedPolicy()
         ); // shared before the checkpoint
     }
 
@@ -891,9 +891,9 @@ TEST_CASE(
     std::filesystem::remove(cp);
 
     REQUIRE(resumed->size() == pop->size());
-    auto const shared = populationOf(*resumed).at(0)->getPolicy();
+    auto const shared = populationOf(*resumed).at(0)->sharedPolicy();
     for(auto const &ind : *resumed) {
-        CHECK(ind->getPolicy() == shared); // one object again
+        CHECK(ind->sharedPolicy() == shared); // one object again
         CHECK(
             ind->settings().max_mode == Gem::Geneva::MaxMode::MAXIMIZE
         ); // the saved settings survived
@@ -996,7 +996,7 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("UnregisteredSphereOA")
     );
     CHECK(not Fs::exists(cp_dir)); // refused before the first checkpoint
-    CHECK(ea.getIteration() == 0);
+    CHECK(ea.iteration() == 0);
     Fs::remove_all(cp_dir);
 }
 
@@ -1045,9 +1045,9 @@ TEST_CASE("a final checkpoint holds the last iteration that ran", "[oa]") {
     from_numbered.loadCheckpoint(numbered);
     OA::GEvolutionaryAlgorithm from_final;
     from_final.loadCheckpoint(final_checkpoint);
-    CHECK(from_numbered.getIteration() == 2);
-    CHECK(from_final.getIteration() == 2);
-    CHECK(ea->getIteration() == 3); // the run itself still ends having counted on
+    CHECK(from_numbered.iteration() == 2);
+    CHECK(from_final.iteration() == 2);
+    CHECK(ea->iteration() == 3); // the run itself still ends having counted on
 
     Fs::remove_all(cp_dir);
 }
@@ -1118,8 +1118,8 @@ TEST_CASE(
                                       }});
         REQUIRE(code == 0);
     }
-    CHECK(job2->getStartIteration() == 3); // the iteration after the checkpoint's
-    CHECK(job2->getIteration() == 6);      // ran on to job 2's own limit
+    CHECK(job2->startIteration() == 3); // the iteration after the checkpoint's
+    CHECK(job2->iteration() == 6);      // ran on to job 2's own limit
     CHECK(job2->settings().max_iterations == 6);
     CHECK(job2->settings().checkpoint_interval == 0);
     CHECK(not Fs::exists(base / "checkpoints")); // job 2 wrote no checkpoint
@@ -1250,8 +1250,8 @@ TEST_CASE(
                          }});
         REQUIRE(code == 0);
     }
-    REQUIRE(job2->getStartIteration() == 3);
-    REQUIRE(job2->getIteration() == 6);
+    REQUIRE(job2->startIteration() == 3);
+    REQUIRE(job2->iteration() == 6);
     CHECK(resume_monitor_calls == 3); // iterations 3, 4 and 5, once each
 
     // The resumed run appended to job 1's file, which was not backed up
@@ -1471,7 +1471,7 @@ TEST_CASE(
     "[oa][goptimizer]"
 ) {
     // A checkpoint carries the number of chain iterations before its algorithm
-    // (GOptimizationAlgorithmBase::getChainOffset(); GOptimizer sets it before every algorithm
+    // (GOptimizationAlgorithmBase::chainOffset(); GOptimizer sets it before every algorithm
     // runs). The monitor stream of a run resumed from a checkpoint of the second algorithm of a
     // chain is cut back at the chain's iteration, not at that algorithm's own, which would drop
     // rows of the first algorithm, and the resumed rows count the chain on.
@@ -1609,7 +1609,7 @@ TEST_CASE(
     REQUIRE_NOTHROW(go.optimize());
     // The EA was handed more individuals than its population size, and ran to its end
     CHECK(sa->getBestGlobalIndividuals<Genome::GGenome>().size() > ea->configuredPopulationSize());
-    CHECK(ea->getIteration() == 2);
+    CHECK(ea->iteration() == 2);
 }
 
 /******************************************************************************/
@@ -1628,8 +1628,8 @@ TEST_CASE("an algorithm keeps a copy of the adaption configuration it is given",
     ea->setAdaptionConfig(given);
     given.groupDouble(0).gauss({.sigma = 0.25});
     REQUIRE_NOTHROW(ea->optimize());
-    REQUIRE(ea->getAdaptionConfig());
-    CHECK(ea->getAdaptionConfig()->doubleGroups()[0].start_sigma == 0.5);
+    REQUIRE(ea->adaptionConfig());
+    CHECK(ea->adaptionConfig()->doubleGroups()[0].start_sigma == 0.5);
 }
 
 TEST_CASE("individualAs() reads an individual of the population as its type", "[oa]") {
@@ -1679,8 +1679,8 @@ TEST_CASE(
     REQUIRE_NOTHROW(go.optimize());
 
     // The EA ran with CSA on a configuration of its own
-    REQUIRE(ea->getAdaptionConfig());
-    CHECK(ea->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
+    REQUIRE(ea->adaptionConfig());
+    CHECK(ea->adaptionConfig()->doubleGroups()[0].gauss.sigma_sigma == 0.);
 
     // The user's object is as it was authored
     CHECK(
@@ -1689,9 +1689,9 @@ TEST_CASE(
     );
 
     // The SA after the EA adapts with the authored sigma_sigma
-    REQUIRE(sa->getAdaptionConfig());
+    REQUIRE(sa->adaptionConfig());
     CHECK(
-        sa->getAdaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
+        sa->adaptionConfig()->doubleGroups()[0].gauss.sigma_sigma ==
         authored.doubleGroups()[0].gauss.sigma_sigma
     );
 }
@@ -1841,8 +1841,8 @@ TEST_CASE(
             REQUIRE(n_visited < copies.size());
             CHECK(fitnessOf(entry) == fitnessOf(*copies[n_visited]));
             CHECK(parameters_of(entry) == parameters_of(*copies[n_visited]));
-            CHECK(entry.getPersonality() != "PERSONALITY_NONE");
-            CHECK(copies[n_visited]->getPersonality() == "PERSONALITY_NONE");
+            CHECK(entry.personality() != "PERSONALITY_NONE");
+            CHECK(copies[n_visited]->personality() == "PERSONALITY_NONE");
             ++n_visited;
         });
         CHECK(n_visited == copies.size());
@@ -2072,9 +2072,9 @@ TEST_CASE("the iteration archive takes the number of best individuals to record"
     // One more iteration of an algorithm that continues the run
     auto const one_more_iteration = [&src](OA::GEvolutionaryAlgorithm &alg) {
         alg.settings().checkpoint_interval = 0;
-        alg.settings().max_iterations = alg.getIteration() + 2;
+        alg.settings().max_iterations = alg.iteration() + 2;
         alg.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
-        alg.optimize(alg.getIteration() + 1);
+        alg.optimize(alg.iteration() + 1);
         return alg.getBestIterationIndividuals<Genome::GGenome>().size();
     };
 
@@ -2148,13 +2148,13 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
     job2.loadCheckpoint(cp);
     Fs::remove_all(cp_dir);
     job2.settings().checkpoint_interval = 0;
-    job2.settings().max_iterations = job2.getIteration() + 2; // one iteration
+    job2.settings().max_iterations = job2.iteration() + 2; // one iteration
     job2.settings().max_stall_iterations = 0;
     job2.setAdaptionConfig(adaption_config);
-    job2.optimize(job2.getIteration() + 1);
+    job2.optimize(job2.iteration() + 1);
 
     CHECK(job2.bestGlobalFitness().raw == -1.); // the record went on
-    CHECK(job2.getStallCounter() == 8);         // and so did the stall count
+    CHECK(job2.stallCounter() == 8);            // and so did the stall count
 }
 
 /******************************************************************************/
@@ -2355,22 +2355,22 @@ TEST_CASE("an algorithm states its identity once and on itself", "[oa]") {
     // The mnemonic lives on the algorithm (oa_mnemonic); its factory, the store key and the
     // algorithm object all report that one string.
     OA::GNelderMead const nm;
-    CHECK(nm.getAlgorithmMnemonic() == "nm");
-    CHECK(nm.getAlgorithmName() == "Nelder-Mead Simplex");
-    CHECK(OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead>{}.getMnemonic() == "nm");
+    CHECK(nm.algorithmMnemonic() == "nm");
+    CHECK(nm.algorithmName() == "Nelder-Mead Simplex");
+    CHECK(OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead>{}.mnemonic() == "nm");
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> stored;
     REQUIRE(Gem::Geneva::oaFactoryStore()->get("nm", stored));
     REQUIRE(stored);
-    CHECK(stored->getMnemonic() == "nm");
+    CHECK(stored->mnemonic() == "nm");
 
     OA::GEvolutionaryAlgorithm const ea;
-    CHECK(ea.getAlgorithmMnemonic() == "ea");
+    CHECK(ea.algorithmMnemonic() == "ea");
 
     // The meta-EA states its own name, not "Evolutionary Algorithm", and inherits the EA's
     // mnemonic, which it does not restate.
     OA::GMetaEvolutionaryAlgorithm const meta;
-    CHECK(meta.getAlgorithmName() == "Meta Evolutionary Algorithm");
-    CHECK(meta.getAlgorithmMnemonic() == "ea");
+    CHECK(meta.algorithmName() == "Meta Evolutionary Algorithm");
+    CHECK(meta.algorithmMnemonic() == "ea");
 }
 
 /******************************************************************************/
@@ -2399,9 +2399,9 @@ TEST_CASE("a Nelder-Mead checkpoint keeps its individuals' position personalitie
     REQUIRE(resumed.size() == 3);
     for(std::size_t i = 0; i < 3; ++i) {
         auto const &personality =
-            populationOf(resumed).at(i)->getPersonalityTraits<OA::GPositionPersonalityTraits>();
+            populationOf(resumed).at(i)->personalityTraits<OA::GPositionPersonalityTraits>();
         CHECK(personality.name() == "GPositionPersonalityTraits");
-        CHECK(personality.getPopulationPosition() == i + 7);
+        CHECK(personality.populationPosition() == i + 7);
     }
 
     // Another algorithm refuses the file
@@ -2606,7 +2606,7 @@ TEST_CASE("An adapting algorithm without an adaption config derives the default"
     pop->push_back(SphereOA().clone());
     REQUIRE_NOTHROW(pop->optimize());
 
-    auto const cfg = pop->getAdaptionConfig();
+    auto const cfg = pop->adaptionConfig();
     REQUIRE(cfg);
     REQUIRE(cfg->doubleGroups().size() == 1);
     CHECK(cfg->doubleGroups()[0].has_gauss);
@@ -2763,7 +2763,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
-        const double t = pop->getT();
+        const double t = pop->temperature();
         CHECK(std::isfinite(t));
         CHECK(t > 0.0);                // floor: never reaches 0 (would NaN saProb)
         CHECK(t < pop->settings().t0); // the temperature cooled down
@@ -2786,7 +2786,7 @@ TEST_CASE("Simulated annealing cools geometrically and floors above zero", "[fla
         pop->setAdaptionConfig(src.testAdaptionConfig());
         pop->optimize();
 
-        const double t = pop->getT();
+        const double t = pop->temperature();
         CHECK(std::isfinite(t));
         CHECK(t > 0.0); // clamped to the smallest normalised double, not 0
     }
@@ -2883,12 +2883,12 @@ TEST_CASE("Swarm: a stored personal best carries no personality of its own", "[f
     SphereOA particle;
     particle.setPersonality(std::make_shared<OA::GSwarmAlgorithm_PersonalityTraits>());
     particle.process();
-    auto &traits = particle.getPersonalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
+    auto &traits = particle.personalityTraits<OA::GSwarmAlgorithm_PersonalityTraits>();
 
     for(std::size_t k = 0; k < 5; k++) {
         traits.registerPersonalBest(particle); // what each improvement does
-        REQUIRE(traits.getPersonalBest());
-        CHECK(traits.getPersonalBest()->getPersonality() == "PERSONALITY_NONE");
+        REQUIRE(traits.personalBest());
+        CHECK(traits.personalBest()->personality() == "PERSONALITY_NONE");
     }
 }
 
@@ -2908,7 +2908,7 @@ TEST_CASE("Swarm: the stored neighborhood bests carry no personality", "[flat][o
     for(std::size_t n = 0; n < 2; n++) {
         auto nb = pop->getBestNeighborhoodIndividual<SphereOA>(n);
         REQUIRE(nb);
-        CHECK(nb->getPersonality() == "PERSONALITY_NONE");
+        CHECK(nb->personality() == "PERSONALITY_NONE");
     }
 }
 
@@ -3659,16 +3659,16 @@ TEST_CASE(
 
     // The forms without a label are read as before
     Genome::GParameterPropertyParser const ppp("d(3, -1., 1., 10), b(2), b(4, 7), i(1, 0, 5)");
-    auto [d_it, d_end] = ppp.getIterators<double>();
+    auto [d_it, d_end] = ppp.iterators<double>();
     REQUIRE(std::distance(d_it, d_end) == 1);
     CHECK(d_it->index == 3);
     CHECK(d_it->nSteps == 10);
-    auto [b_it, b_end] = ppp.getIterators<bool>();
+    auto [b_it, b_end] = ppp.iterators<bool>();
     REQUIRE(std::distance(b_it, b_end) == 2);
     CHECK(b_it->index == 2);
     CHECK(std::next(b_it)->index == 4);
     CHECK(std::next(b_it)->nSteps == 7);
-    auto [i_it, i_end] = ppp.getIterators<std::int32_t>();
+    auto [i_it, i_end] = ppp.iterators<std::int32_t>();
     REQUIRE(std::distance(i_it, i_end) == 1);
     CHECK(i_it->index == 1);
     CHECK(i_it->nSteps == 100); // the default step count
@@ -3695,7 +3695,7 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
     pop->push_back(ScanPairProbe().clone());
     pop->optimize();
 
-    CHECK(pop->getNScansPerformed() == K); // exact count, not k-1
+    CHECK(pop->nScansPerformed() == K); // exact count, not k-1
 
     std::scoped_lock const lock(g_scan_probe_mutex);
     CHECK(g_scan_pair_samples.size() == K); // exactly k items evaluated, no stale extra
@@ -3787,7 +3787,7 @@ TEST_CASE(
     pop->settings().report_interval = 0;
     pop->push_back(ScanMixedProbe().clone());
     pop->optimize();
-    CHECK(pop->getNEvaluations() == 24200);
+    CHECK(pop->nEvaluations() == 24200);
 
     std::scoped_lock const lock(g_scan_probe_mutex);
     REQUIRE(g_scan_mixed_samples.size() == 24200);
@@ -3835,7 +3835,7 @@ TEST_CASE(
     pop->settings().report_interval = 0;
     pop->push_back(ScanWideProbe().clone());
     pop->optimize();
-    CHECK(pop->getNEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
 
     std::scoped_lock const lock(g_scan_probe_mutex);
     REQUIRE(g_scan_wide_samples.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
@@ -3952,7 +3952,7 @@ protected:
         }
         {
             std::scoped_lock const lock(g_scan_probe_mutex);
-            g_scan_grid_samples.emplace_back(this->getAssignedIteration(), std::move(point));
+            g_scan_grid_samples.emplace_back(this->assignedIteration(), std::move(point));
         }
         return {sum};
     }
@@ -4192,10 +4192,10 @@ TEST_CASE(
     for(std::size_t const pop_size : {1UZ, 7UZ, 10UZ, 150UZ, 151UZ}) {
         CAPTURE(pop_size);
         auto const pop = runGridScan(spec, pop_size);
-        CHECK(pop->getNEvaluations() == 150);
+        CHECK(pop->nEvaluations() == 150);
         checkSamePoints(recordedPoints(), expected);
         checkMixedBounds(recordedPoints());
-        checkIterations(150, pop_size, pop->getIteration());
+        checkIterations(150, pop_size, pop->iteration());
     }
 }
 
@@ -4218,10 +4218,10 @@ TEST_CASE(
     );
     REQUIRE(expected.size() == 96);
     auto const pop = runGridScan(spec, 25);
-    CHECK(pop->getNEvaluations() == 96);
+    CHECK(pop->nEvaluations() == 96);
     checkSamePoints(recordedPoints(), expected);
     checkMixedBounds(recordedPoints());
-    checkIterations(96, 25, pop->getIteration());
+    checkIterations(96, 25, pop->iteration());
 }
 
 /******************************************************************************/
@@ -4235,11 +4235,11 @@ TEST_CASE(
     auto const expected = gridPoints(mixedStart(), {intAxis(8, 0, 3, 6), intAxis(6, -1, 1, 3)});
     REQUIRE(expected.size() == 18);
     auto const pop = runGridScan("i(2, 0, 3, 6), i(0, -1, 1, 3)", 4);
-    CHECK(pop->getNEvaluations() == 18);
+    CHECK(pop->nEvaluations() == 18);
     auto const recorded = recordedPoints();
     checkSamePoints(recorded, expected);
     CHECK(std::set<std::vector<double>>(recorded.begin(), recorded.end()).size() == 12);
-    checkIterations(18, 4, pop->getIteration());
+    checkIterations(18, 4, pop->iteration());
 }
 
 /******************************************************************************/
@@ -4257,9 +4257,9 @@ TEST_CASE(
     );
     REQUIRE(expected.size() == 600);
     auto const pop = runGridScan("", 64, GridGenome::SMALL);
-    CHECK(pop->getNEvaluations() == 600);
+    CHECK(pop->nEvaluations() == 600);
     checkSamePoints(recordedPoints(), expected);
-    checkIterations(600, 64, pop->getIteration());
+    checkIterations(600, 64, pop->iteration());
 }
 
 /******************************************************************************/
@@ -4307,10 +4307,10 @@ TEST_CASE("Parameter scan grid resumed from a checkpoint visits the rest once", 
     resumed->settings().max_iterations = 100000;
     resumed->settings().checkpoint_interval = 0;
     resumed->settings().report_interval = 0;
-    resumed->optimize(resumed->getIteration() + 1);
+    resumed->optimize(resumed->iteration() + 1);
 
     checkSamePoints(recordedPoints(), expected);
-    checkIterations(150, 7, resumed->getIteration());
+    checkIterations(150, 7, resumed->iteration());
 }
 
 /******************************************************************************/
@@ -4453,7 +4453,7 @@ TEST_CASE(
     // lies more than four standard deviations inside its bounds, so the reflection hardly matters.
     // Guards against draws around another centre, with another width, or out of the bounds.
     auto const pop = runAroundStart(ScanGridProbe());
-    CHECK(pop->getNEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
+    CHECK(pop->nEvaluations() == Gem::Geneva::DEFAULTPARSCANPOINTS);
     auto const points = recordedPoints();
     REQUIRE(points.size() == Gem::Geneva::DEFAULTPARSCANPOINTS);
     checkMixedBounds(points);
@@ -4709,7 +4709,7 @@ TEST_CASE(
     CHECK(resumed->settings().scan_sigma == 0.01);
     resumed->settings().max_iterations = 100000;
     resumed->settings().checkpoint_interval = 0;
-    resumed->optimize(resumed->getIteration() + 1);
+    resumed->optimize(resumed->iteration() + 1);
 
     auto const points = recordedPoints();
     CHECK(points.size() == 7000);
@@ -5311,13 +5311,13 @@ TEST_CASE(
 
     // Copy path
     auto const copy = std::make_shared<OA::GMetaEvolutionaryAlgorithm>(*meta);
-    CHECK(copy->getNOrchestrationThreads() == 5);
+    CHECK(copy->nOrchestrationThreads() == 5);
     CHECK_NOTHROW(meta->compare(*copy, Expectation::EQUALITY, 0.));
 
     // Serialization round-trip
     auto const restored = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     restored->fromString(meta->toString(SerializationMode::JSON), SerializationMode::JSON);
-    CHECK(restored->getNOrchestrationThreads() == 5);
+    CHECK(restored->nOrchestrationThreads() == 5);
 
     // compare_ detects a difference in the knob
     auto const other = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
@@ -5356,10 +5356,10 @@ public:
     clone() const override {
         return std::make_shared<EmptyProductFactory>(*this);
     }
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "empty";
     }
-    [[nodiscard]] std::string getAlgorithmName() const override {
+    [[nodiscard]] std::string algorithmName() const override {
         return "Produces nothing";
     }
 
@@ -5724,7 +5724,7 @@ TEST_CASE("GOptimizer refuses an algorithm object that carries individuals", "[o
     ea->push_back(SphereOA().clone());
     CHECK_THROWS_WITH(go.addAlgorithm(ea), ContainsSubstring("push_back"));
     CHECK_THROWS_WITH(go.registerDefaultAlgorithm(ea), ContainsSubstring("push_back"));
-    CHECK(go.getNAlgorithms() == 0);
+    CHECK(go.nAlgorithms() == 0);
 }
 
 TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][goptimizer]") {
@@ -5759,7 +5759,7 @@ TEST_CASE("addAlgorithm() by mnemonic takes its settings file by name", "[oa][go
     auto const algs = go.getRegisteredAlgorithms();
     REQUIRE(algs.size() == 2);
     CHECK(algs[0]->settings().max_iterations == 7);
-    CHECK(algs[1]->getAlgorithmMnemonic() == "sa");
+    CHECK(algs[1]->algorithmMnemonic() == "sa");
 
     // The mnemonic's own factory still reads its own file
     std::shared_ptr<Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase>> p;
@@ -5843,7 +5843,7 @@ void writeShortEASettings(std::filesystem::path const &file, std::uint32_t max_i
 std::vector<std::string> chainOf(Gem::Geneva::GOptimizer &go) {
     std::vector<std::string> mnemonics;
     for(auto const &alg : go.getRegisteredAlgorithms()) {
-        mnemonics.push_back(alg->getAlgorithmMnemonic());
+        mnemonics.push_back(alg->algorithmMnemonic());
     }
     return mnemonics;
 }
@@ -5914,7 +5914,7 @@ TEST_CASE(
             throw;
         }
         GEM_LOGGER.resetLogTargets();
-        auto const cfg = go.getRegisteredAlgorithms().at(0)->getAdaptionConfig();
+        auto const cfg = go.getRegisteredAlgorithms().at(0)->adaptionConfig();
         REQUIRE(cfg);
         return std::make_pair(*cfg, log);
     };
@@ -6056,7 +6056,7 @@ TEST_CASE("The option -a replaces every algorithm set in code", "[oa][goptimizer
     go.addAlgorithm(shortEA());
     go.addAlgorithm("sa");
     go.addAlgorithm("cgd");
-    CHECK(go.getNAlgorithms() == 3);
+    CHECK(go.nAlgorithms() == 3);
     CHECK_THROWS(go.optimize()); // no individual
     CHECK(chainOf(go) == std::vector<std::string>{"ea", "sa", "cgd"});
     CHECK(
@@ -6351,20 +6351,20 @@ TEST_CASE("a limit on evaluations ends the run before an iteration that would ex
     // would reach 142 > 123, so the run ends after 6 iterations with 122 evaluations.
     auto const ea = evaluationLimitedEA(123);
     ea->optimize();
-    CHECK(ea->getIteration() == 6);
-    CHECK(ea->getNEvaluations() == 122);
+    CHECK(ea->iteration() == 6);
+    CHECK(ea->nEvaluations() == 122);
 
     // A limit that the last iteration meets exactly is kept, not cut short
     auto const exact = evaluationLimitedEA(142);
     exact->optimize();
-    CHECK(exact->getIteration() == 7);
-    CHECK(exact->getNEvaluations() == 142);
+    CHECK(exact->iteration() == 7);
+    CHECK(exact->nEvaluations() == 142);
 
     // Without a limit the evaluations are counted all the same
     auto const unlimited = evaluationLimitedEA(0, 3);
     unlimited->optimize();
-    CHECK(unlimited->getIteration() == 3);
-    CHECK(unlimited->getNEvaluations() == 62);
+    CHECK(unlimited->iteration() == 3);
+    CHECK(unlimited->nEvaluations() == 62);
 }
 
 /******************************************************************************/
@@ -6385,7 +6385,7 @@ TEST_CASE("a limit on evaluations that cannot be kept is refused at the start", 
     // The first iteration always runs: a limit below its 22 evaluations leaves no room for it
     auto const ea = evaluationLimitedEA(21);
     CHECK_THROWS_WITH(ea->optimize(), Catch::Matchers::ContainsSubstring("leaves no room"));
-    CHECK(ea->getNEvaluations() == 0);
+    CHECK(ea->nEvaluations() == 0);
 
     // An algorithm that does not state the evaluations of its iterations refuses the limit
     auto const unstated = std::make_shared<UnstatedCountEA>();
@@ -6533,17 +6533,17 @@ TEST_CASE("every algorithm keeps a limit on evaluations", "[oa]") {
     for(auto const &[name, make, exact] : limitedAlgorithms()) {
         INFO("algorithm " << name);
         auto const free_run = runLimited(make(), 3, 0);
-        REQUIRE(free_run->getIteration() == 3);
-        std::uint64_t const three = free_run->getNEvaluations();
+        REQUIRE(free_run->iteration() == 3);
+        std::uint64_t const three = free_run->nEvaluations();
         REQUIRE(three > 0);
 
         auto const limited = runLimited(make(), 1000, three);
-        CHECK(limited->getNEvaluations() <= three);
-        CHECK(limited->getIteration() <= 3);
-        CHECK(limited->getIteration() >= 1);
+        CHECK(limited->nEvaluations() <= three);
+        CHECK(limited->iteration() <= 3);
+        CHECK(limited->iteration() >= 1);
         if(exact) {
-            CHECK(limited->getIteration() == 3);
-            CHECK(limited->getNEvaluations() == three);
+            CHECK(limited->iteration() == 3);
+            CHECK(limited->nEvaluations() == three);
         }
     }
 }
@@ -6562,16 +6562,16 @@ TEST_CASE("a parameter scan over a grid keeps a limit on evaluations", "[oa]") {
         return ps;
     };
     auto const whole = scan(0);
-    CHECK(whole->getNEvaluations() == 225);
-    CHECK(whole->getIteration() == 3);
+    CHECK(whole->nEvaluations() == 225);
+    CHECK(whole->iteration() == 3);
 
     auto const just = scan(225); // the last, shorter batch fits
-    CHECK(just->getNEvaluations() == 225);
-    CHECK(just->getIteration() == 3);
+    CHECK(just->nEvaluations() == 225);
+    CHECK(just->iteration() == 3);
 
     auto const cut = scan(224); // it does not
-    CHECK(cut->getNEvaluations() == 200);
-    CHECK(cut->getIteration() == 2);
+    CHECK(cut->nEvaluations() == 200);
+    CHECK(cut->iteration() == 2);
 }
 
 /******************************************************************************/
@@ -6590,7 +6590,7 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     job1->settings().checkpoint_directory = cp_dir.string();
     job1->settings().checkpoint_base_name = "evaluations.cp";
     job1->optimize();
-    REQUIRE(job1->getNEvaluations() == 42);
+    REQUIRE(job1->nEvaluations() == 42);
     const auto final_checkpoint = [&cp_dir] {
         Fs::path cp;
         for(const auto &entry : Fs::directory_iterator(cp_dir)) {
@@ -6606,16 +6606,16 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     auto const job2 = evaluationLimitedEA(123);
     job2->clear();
     job2->loadCheckpoint(cp1);
-    CHECK(job2->getNEvaluations() == 42);
+    CHECK(job2->nEvaluations() == 42);
     job2->settings().max_evaluations = 123; // the job's own setting, not the checkpoint's 0
     CHECK(job2->settings().max_evaluations == 123);
     Fs::remove_all(cp_dir);
     job2->settings().checkpoint_interval = -1;
     job2->settings().checkpoint_directory = cp_dir.string();
     job2->settings().checkpoint_base_name = "evaluations.cp";
-    job2->optimize(job2->getIteration() + 1);
-    CHECK(job2->getNEvaluations() == 122);
-    CHECK(job2->getIteration() == 6);
+    job2->optimize(job2->iteration() + 1);
+    CHECK(job2->nEvaluations() == 122);
+    CHECK(job2->iteration() == 6);
 
     Fs::path const cp2 = final_checkpoint();
     REQUIRE(not cp2.empty());
@@ -6623,11 +6623,11 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
     job3->clear();
     job3->loadCheckpoint(cp2);
     Fs::remove_all(cp_dir);
-    CHECK(job3->getNEvaluations() == 122);
+    CHECK(job3->nEvaluations() == 122);
     job3->settings().checkpoint_interval = 0;
-    REQUIRE_NOTHROW(job3->optimize(job3->getIteration() + 1));
-    CHECK(job3->getNEvaluations() == 122);
-    CHECK(job3->getIteration() == 6);
+    REQUIRE_NOTHROW(job3->optimize(job3->iteration() + 1));
+    CHECK(job3->nEvaluations() == 122);
+    CHECK(job3->iteration() == 6);
 }
 
 /******************************************************************************/
@@ -6745,11 +6745,11 @@ std::uint64_t runRepeatProbe(
     repeat_probe_evaluations = 0;
     repeat_probe_repeats = 0;
     alg->optimize();
-    REQUIRE(alg->getIteration() == iterations);
+    REQUIRE(alg->iteration() == iterations);
 
     std::uint64_t const evaluations = repeat_probe_evaluations;
     CHECK(repeat_probe_repeats == 0);
-    CHECK(alg->getNEvaluations() == evaluations);
+    CHECK(alg->nEvaluations() == evaluations);
     for(auto const &ind : *alg) {
         REQUIRE(ind->is_processed());
         auto fresh = ind->clone();
@@ -6822,13 +6822,13 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     resumed->loadCheckpoint(cp);
     std::filesystem::remove(cp);
     resumed->settings().n_starting_points = STARTING_POINTS;
-    std::uint32_t const start = resumed->getIteration() + 1;
+    std::uint32_t const start = resumed->iteration() + 1;
     resumed->settings().max_iterations = start + 2; // two iterations
     resumed->settings().max_stall_iterations = 0;
     resumed->settings().report_interval = 0;
     repeat_probe_evaluations = 0;
     resumed->optimize(start);
-    CHECK(resumed->getIteration() == start + 2);
+    CHECK(resumed->iteration() == start + 2);
     CHECK(repeat_probe_evaluations == 0);
     for(auto const &ind : *resumed) {
         CHECK(ind->is_processed());
@@ -6893,7 +6893,7 @@ TEST_CASE("an EA that evaluates inline starts on an evaluated individual", "[oa]
     repeat_probe_repeats = 0;
     REQUIRE_NOTHROW(ea->optimize());
     CHECK(repeat_probe_repeats == 0);
-    CHECK(ea->getNEvaluations() == repeat_probe_evaluations);
+    CHECK(ea->nEvaluations() == repeat_probe_evaluations);
 }
 
 /******************************************************************************/
@@ -7020,13 +7020,13 @@ public:
 private:
     void
     observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
-        if(when != Gem::Geneva::InfoMode::END or algorithm.getAlgorithmMnemonic() != "ea") {
+        if(when != Gem::Geneva::InfoMode::END or algorithm.algorithmMnemonic() != "ea") {
             return;
         }
         chain_end.population = chainMembers(algorithm);
         chain_end.bests = chainMembers(algorithm.getBestGlobalIndividuals<Genome::GGenome>());
         chain_end.evaluations = repeat_probe_evaluations;
-        chain_end.iteration = algorithm.getIteration();
+        chain_end.iteration = algorithm.iteration();
     }
 };
 

@@ -132,9 +132,8 @@ const std::vector<double> &doublesOf(const RootSeries &s, std::size_t i) {
     if(i >= s.columns.size() or
        not std::holds_alternative<const std::vector<double> *>(s.columns[i])) {
         throw GException(
-            g_error_streamer() << "GRootEmitter: column " << i << " of "
-                               << s.plotter->getPlotterName() << " (kind \""
-                               << Gem::Common::enumName(s.spec.kind)
+            g_error_streamer() << "GRootEmitter: column " << i << " of " << s.plotter->plotterName()
+                               << " (kind \"" << Gem::Common::enumName(s.spec.kind)
                                << "\") is missing or holds no doubles" << '\n'
         );
     }
@@ -290,7 +289,7 @@ std::string drawOptionOf(const RootSeries &s) {
         }
         return s.secondary ? "same" : "";
     case PlotKind::HIST_2D:
-        // The spec reports a set2DOpt() choice as the drawing arguments: such a choice is laid over
+        // The spec reports a setDrawOption() choice as the drawing arguments: such a choice is laid over
         // the pad's primary with "same"; arguments of the plotter's own are taken as they are.
         if(own.empty() or GHistogram2D::drawingOptionNamed(own).has_value()) {
             return s.secondary ? own + ",same" : own;
@@ -1194,10 +1193,10 @@ std::vector<RootSeries> padOf(const GBasePlotter &primary) {
     for(const auto &s : pad) {
         if(s.columns.size() < columnsNeeded(s.spec.kind)) {
             throw GException(
-                g_error_streamer() << "GRootEmitter: " << s.plotter->getPlotterName() << " reports "
-                                   << s.columns.size() << " data columns; a plot of kind \""
-                                   << Gem::Common::enumName(s.spec.kind) << "\" needs "
-                                   << columnsNeeded(s.spec.kind) << '\n'
+                g_error_streamer()
+                << "GRootEmitter: " << s.plotter->plotterName() << " reports " << s.columns.size()
+                << " data columns; a plot of kind \"" << Gem::Common::enumName(s.spec.kind)
+                << "\" needs " << columnsNeeded(s.spec.kind) << '\n'
             );
         }
     }
@@ -1225,7 +1224,7 @@ std::string padSection(
         << of(pad[0], pad, indent);
     for(const auto &s : pad | std::views::drop(1)) {
         out << indent << "// " << section << " data for secondary plotter " << s.own_id << " of "
-            << pad[0].plotter->getPlotterName() << '\n'
+            << pad[0].plotter->plotterName() << '\n'
             << of(s, pad, indent) << '\n';
     }
     return out.str();
@@ -1398,7 +1397,7 @@ std::string GRootEmitter::emitDocument(const GPlotDesigner &gpd) const {
 
     warnPadOverflow(
         "GRootEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );

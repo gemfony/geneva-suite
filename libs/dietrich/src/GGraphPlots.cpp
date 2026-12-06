@@ -85,7 +85,7 @@ void GGraph2D::setDrawArrows(bool d_a) {
  *
  * @return Whether arrows are drawn between consecutive points
  */
-bool GGraph2D::getDrawArrows() const {
+bool GGraph2D::drawArrows() const {
     return draw_arrows_;
 }
 
@@ -105,7 +105,7 @@ void GGraph2D::setPlotMode(GraphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-GraphPlotMode GGraph2D::getPlotMode() const {
+GraphPlotMode GGraph2D::plotMode() const {
     return p_m_;
 }
 
@@ -115,7 +115,7 @@ GraphPlotMode GGraph2D::getPlotMode() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph2D::getPlotterName() const {
+std::string GGraph2D::plotterName() const {
     return "GGraph2D";
 }
 
@@ -130,7 +130,7 @@ GPlotSpec GGraph2D::plotSpec() const {
     spec.kind = PlotKind::GRAPH_2D;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "y"};
-    spec.plot_mode = getPlotMode();
+    spec.plot_mode = plotMode();
     if(draw_arrows_) {
         spec.arrows = true;
     }
@@ -161,7 +161,7 @@ void GGraph2ED::setPlotMode(GraphPlotMode p_m) {
  *
  * @return The current plot mode
  */
-GraphPlotMode GGraph2ED::getPlotMode() const {
+GraphPlotMode GGraph2ED::plotMode() const {
     return p_m_;
 }
 
@@ -171,7 +171,7 @@ GraphPlotMode GGraph2ED::getPlotMode() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph2ED::getPlotterName() const {
+std::string GGraph2ED::plotterName() const {
     return "GGraph2ED";
 }
 
@@ -186,7 +186,7 @@ GPlotSpec GGraph2ED::plotSpec() const {
     spec.kind = PlotKind::GRAPH_2D_ERR;
     spec.role = defaultRole(spec.kind);
     spec.columns = {"x", "ex", "y", "ey"};
-    spec.plot_mode = getPlotMode();
+    spec.plot_mode = plotMode();
     return spec;
 }
 
@@ -214,7 +214,7 @@ void GGraph3D::setDrawLines(bool d_l) {
  *
  * @return Whether lines are drawn between consecutive points
  */
-bool GGraph3D::getDrawLines() const {
+bool GGraph3D::drawLines() const {
     return draw_lines_;
 }
 
@@ -234,7 +234,7 @@ void GGraph3D::setSurfaceProjection(SurfaceProjection projection) {
  *
  * @return The surface projection
  */
-SurfaceProjection GGraph3D::getSurfaceProjection() const {
+SurfaceProjection GGraph3D::surfaceProjection() const {
     return projection_;
 }
 
@@ -254,7 +254,7 @@ void GGraph3D::setDrawSurface(bool draw_surface) {
  *
  * @return Whether the surface is drawn as well as its map
  */
-bool GGraph3D::getDrawSurface() const {
+bool GGraph3D::drawSurface() const {
     return draw_surface_;
 }
 
@@ -274,7 +274,7 @@ void GGraph3D::setFloorShadow(bool floor_shadow) {
  *
  * @return Whether the shadows are drawn
  */
-bool GGraph3D::getFloorShadow() const {
+bool GGraph3D::floorShadow() const {
     return floor_shadow_;
 }
 
@@ -296,7 +296,7 @@ void GGraph3D::setSurfaceResolution(std::size_t n_x, std::size_t n_y) {
  *
  * @return The nodes along x and along y (0: the backend's default)
  */
-std::tuple<std::size_t, std::size_t> GGraph3D::getSurfaceResolution() const {
+std::tuple<std::size_t, std::size_t> GGraph3D::surfaceResolution() const {
     return {surface_n_x_, surface_n_y_};
 }
 
@@ -306,7 +306,7 @@ std::tuple<std::size_t, std::size_t> GGraph3D::getSurfaceResolution() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph3D::getPlotterName() const {
+std::string GGraph3D::plotterName() const {
     return "GGraph3D";
 }
 
@@ -392,7 +392,7 @@ void GGraph4D::setMaxMarkerSize(const double &max_marker_size) {
  *
  * @return The currently configured minimum marker size
  */
-double GGraph4D::getMinMarkerSize() const {
+double GGraph4D::minMarkerSize() const {
     return min_marker_size_;
 }
 
@@ -402,7 +402,7 @@ double GGraph4D::getMinMarkerSize() const {
  *
  * @return The currently configured maximum marker size
  */
-double GGraph4D::getMaxMarkerSize() const {
+double GGraph4D::maxMarkerSize() const {
     return max_marker_size_;
 }
 
@@ -422,7 +422,7 @@ void GGraph4D::setSmallWLargeMarker(const bool &swlm) {
  *
  * @return true if small fourth-component (w) values are mapped to large markers, false otherwise
  */
-bool GGraph4D::getSmallWLargeMarker() const {
+bool GGraph4D::smallWLargeMarker() const {
     return small_w_large_marker_;
 }
 
@@ -443,7 +443,7 @@ void GGraph4D::setNBest(const std::size_t &n_best) {
  *
  * @return The number of (best) solutions to display; 0 means all data points are shown
  */
-std::size_t GGraph4D::getNBest() const {
+std::size_t GGraph4D::nBest() const {
     return n_best_;
 }
 
@@ -453,7 +453,7 @@ std::size_t GGraph4D::getNBest() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GGraph4D::getPlotterName() const {
+std::string GGraph4D::plotterName() const {
     return "GGraph4D";
 }
 
@@ -522,7 +522,7 @@ void GFunctionPlotter1D::setNSamplesX(std::size_t n_samples_x) {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GFunctionPlotter1D::getPlotterName() const {
+std::string GFunctionPlotter1D::plotterName() const {
     return "GFunctionPlotter1D";
 }
 
@@ -596,7 +596,7 @@ void GFunctionPlotter2D::setNSamplesY(std::size_t n_samples_y) {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GFunctionPlotter2D::getPlotterName() const {
+std::string GFunctionPlotter2D::plotterName() const {
     return "GFunctionPlotter2D";
 }
 

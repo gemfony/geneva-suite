@@ -67,14 +67,14 @@ using Gem::Weft::Testing::allocationControl;
 /******************************************************************************/
 // Construction / configuration.
 
-TEST_CASE("GThreadPool construction and getNThreads", "[common][thread-pool]") {
+TEST_CASE("GThreadPool construction and nThreads", "[common][thread-pool]") {
     GThreadPool const pool(4);
-    // Workers start eagerly in the constructor, so getNThreads() reports the live
+    // Workers start eagerly in the constructor, so nThreads() reports the live
     // count right away, not 0 until the first submission.
-    REQUIRE(pool.getNThreads() == 4);
+    REQUIRE(pool.nThreads() == 4);
 
     GThreadPool const zero(0); // 0: the hardware threads assigned to the process
-    REQUIRE(zero.getNThreads() == Gem::Common::getNHardwareThreads());
+    REQUIRE(zero.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE(
@@ -84,11 +84,11 @@ TEST_CASE(
     // Both constructors and setNThreads() start the hardware default for a request of 0, not
     // DEFAULTNHARDWARETHREADS (2).
     GThreadPool const budgeted("test:zero", 0, Gem::Common::Concurrency::ThreadElasticity::ELASTIC);
-    CHECK(budgeted.getNThreads() == Gem::Common::getNHardwareThreads());
+    CHECK(budgeted.nThreads() == Gem::Common::getNHardwareThreads());
 
     GThreadPool resized(3);
     resized.setNThreads(0);
-    CHECK(resized.getNThreads() == Gem::Common::getNHardwareThreads());
+    CHECK(resized.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE("GThreadPool is neither copyable nor movable", "[common][thread-pool]") {
@@ -256,7 +256,7 @@ TEST_CASE(
     "[common][thread-pool]"
 ) {
     GThreadPool pool(2);
-    REQUIRE(pool.getNThreads() == 2);
+    REQUIRE(pool.nThreads() == 2);
 
     auto const run_batch = [&pool](int n) {
         std::atomic<int> done{0};
@@ -270,18 +270,18 @@ TEST_CASE(
     REQUIRE(run_batch(1000) == 1000);
 
     pool.setNThreads(6); // grow
-    REQUIRE(pool.getNThreads() == 6);
+    REQUIRE(pool.nThreads() == 6);
     REQUIRE(run_batch(1000) == 1000);
 
     pool.setNThreads(1); // shrink (recreates the queue + workers)
-    REQUIRE(pool.getNThreads() == 1);
+    REQUIRE(pool.nThreads() == 1);
     REQUIRE(run_batch(1000) == 1000);
 
     pool.setNThreads(1); // no-op
-    REQUIRE(pool.getNThreads() == 1);
+    REQUIRE(pool.nThreads() == 1);
 
     pool.setNThreads(0); // 0: the hardware threads assigned to the process
-    REQUIRE(pool.getNThreads() == Gem::Common::getNHardwareThreads());
+    REQUIRE(pool.nThreads() == Gem::Common::getNHardwareThreads());
     REQUIRE(run_batch(1000) == 1000);
 }
 
@@ -408,12 +408,12 @@ TEST_CASE(
 
     {
         GThreadPool pool("test:resize", 2, ThreadElasticity::FIXED);
-        CHECK(pool.getNThreads() == 2);
+        CHECK(pool.nThreads() == 2);
         CHECK(threadBudget().reserved() == baseline + 2);
 
         // Grow: the ledger must follow upwards...
         pool.setNThreads(6);
-        CHECK(pool.getNThreads() == 6);
+        CHECK(pool.nThreads() == 6);
         CHECK(threadBudget().reserved() == baseline + 6);
 
         // ...and the pool must still work after the re-reservation.
@@ -422,7 +422,7 @@ TEST_CASE(
 
         // Shrink: and downwards (this path recreates the queue, so it is worth its own check).
         pool.setNThreads(3);
-        CHECK(pool.getNThreads() == 3);
+        CHECK(pool.nThreads() == 3);
         CHECK(threadBudget().reserved() == baseline + 3);
 
         // A no-op resize must not double-count.
@@ -452,7 +452,7 @@ TEST_CASE(
         CHECK(threadBudget().reserved() == baseline);
 
         pool.setNThreads(5);
-        CHECK(pool.getNThreads() == 5);
+        CHECK(pool.nThreads() == 5);
         CHECK(threadBudget().reserved() == baseline);
     }
 
@@ -539,7 +539,7 @@ TEST_CASE(
     }
     CHECK(f_wait.get());
     CHECK(f_resize.get());
-    CHECK(pool->getNThreads() == 2);
+    CHECK(pool->nThreads() == 2);
 }
 
 TEST_CASE(
@@ -678,22 +678,22 @@ TEST_CASE(
     }
     pool.wait();
     CHECK(done.load() == 3 * PER_SUBMITTER);
-    CHECK(pool.getNThreads() == 2);
+    CHECK(pool.nThreads() == 2);
 }
 
 /**
- * getNThreads() may be read while setNThreads() writes the thread count, without a data race by
+ * nThreads() may be read while setNThreads() writes the thread count, without a data race by
  * the rules of the language (ThreadSanitizer checks it). The atomics of the test are
  * relaxed, so that they order nothing a race detector could rely on.
  */
-TEST_CASE("GThreadPool getNThreads may be read while setNThreads runs", "[common][thread-pool]") {
+TEST_CASE("GThreadPool nThreads may be read while setNThreads runs", "[common][thread-pool]") {
     GThreadPool pool(2);
     std::atomic<bool> stop{false};
     std::atomic<bool> reading{false};
     std::atomic<unsigned int> seen_max{0};
     std::thread reader([&pool, &stop, &seen_max, &reading] {
         while(not stop.load(std::memory_order_relaxed)) {
-            const unsigned int n = pool.getNThreads();
+            const unsigned int n = pool.nThreads();
             if(n > seen_max.load(std::memory_order_relaxed)) {
                 seen_max.store(n, std::memory_order_relaxed);
             }
@@ -708,7 +708,7 @@ TEST_CASE("GThreadPool getNThreads may be read while setNThreads runs", "[common
     }
     stop.store(true, std::memory_order_relaxed);
     reader.join();
-    CHECK(pool.getNThreads() == 4);
+    CHECK(pool.nThreads() == 4);
     CHECK(seen_max.load() <= 4u);
 }
 

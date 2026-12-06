@@ -263,7 +263,7 @@ oa_type resumedSetupOf(
     GSetupProbe<oa_type> probe;
     probe.loadCheckpoint(cp);
     configure(probe);
-    return setupOf(probe, probe.getIteration() + 1);
+    return setupOf(probe, probe.iteration() + 1);
 }
 
 /**
@@ -364,9 +364,9 @@ oa_type oneMoreIteration(
     configure(alg);
     alg.settings().checkpoint_interval = 0;
     alg.settings().report_interval = 0;
-    alg.settings().max_iterations = alg.getIteration() + 2; // one iteration
+    alg.settings().max_iterations = alg.iteration() + 2; // one iteration
     GCountingScope const counting;
-    alg.optimize(alg.getIteration() + 1);
+    alg.optimize(alg.iteration() + 1);
     evaluations = GCountingScope::count();
     return alg;
 }
@@ -436,7 +436,7 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     Fs::remove_all(cp.parent_path());
     other_size.settings().swarm_size = 6;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -470,7 +470,7 @@ TEST_CASE(
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_chains = 4;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -513,7 +513,7 @@ TEST_CASE("A resumed ant colony optimization goes on with its archive", "[oa][re
     Fs::remove_all(cp.parent_path());
     other_size.settings().archive_size = 6;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -542,7 +542,7 @@ TEST_CASE(
 
     auto const resumed = resumedSetupOf<OA::GEvolutionaryAlgorithm>(cp, configure);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.getGlobalSigma() == run.getGlobalSigma());
+    CHECK(resumed.globalSigma() == run.globalSigma());
     CHECK(member(resumed, "p_sigma_") == member(run, "p_sigma_"));
     checkRoundTrips(resumed);
 
@@ -554,7 +554,7 @@ TEST_CASE(
     brand_new.push_back(lineFit().clone());
     auto const started = newSetupOf(run, configure);
     CHECK(numbers(started, "p_sigma_") == std::vector<double>{0.});
-    CHECK(started.getGlobalSigma() == newSetupOf(brand_new, configure).getGlobalSigma());
+    CHECK(started.globalSigma() == newSetupOf(brand_new, configure).globalSigma());
 }
 
 /******************************************************************************/
@@ -635,7 +635,7 @@ TEST_CASE(
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_starting_points = 2;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 }
@@ -663,7 +663,7 @@ TEST_CASE("A resumed Nelder-Mead goes on with its simplices", "[oa][resume]") {
     Fs::remove_all(cp.parent_path());
     other_size.settings().n_simplices = 3;
     CHECK_THROWS_WITH(
-        other_size.optimize(other_size.getIteration() + 1),
+        other_size.optimize(other_size.iteration() + 1),
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
@@ -679,14 +679,14 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
     OA::GParameterScan run;
     run.settings().parameter_options = "s(1000)";
     auto const cp = runToCheckpoint(run);
-    REQUIRE(run.getNScansPerformed() > 0);
+    REQUIRE(run.nScansPerformed() > 0);
 
     auto const resumed = resumedSetupOf<OA::GParameterScan>(cp);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.getNScansPerformed() == run.getNScansPerformed());
+    CHECK(resumed.nScansPerformed() == run.nScansPerformed());
 
     // A new run counts from zero
-    CHECK(newSetupOf(run).getNScansPerformed() == 0);
+    CHECK(newSetupOf(run).nScansPerformed() == 0);
 }
 
 /******************************************************************************/
@@ -711,8 +711,8 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     Fs::remove_all(cp.parent_path());
     resumed.settings().checkpoint_interval = 0;
     resumed.settings().report_interval = 0;
-    resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
-    resumed.optimize(resumed.getIteration() + 1);
+    resumed.settings().max_iterations = resumed.iteration() + 2; // one iteration
+    resumed.optimize(resumed.iteration() + 1);
     CHECK(resumed.fresh_starts == 0);
 
     // The next run of the same algorithm is a new one

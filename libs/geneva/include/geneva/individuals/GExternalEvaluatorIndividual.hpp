@@ -150,7 +150,7 @@ public:
     /**
      * @brief Retrieves the name of the external evaluation program
      */
-    std::string getProgramName() const;
+    std::string programName() const;
 
     /**
      * @brief Sets any custom options that need to be passed to the external evaluation program
@@ -159,7 +159,7 @@ public:
     /**
      * @brief Retrieves any custom options that need to be passed to the external evaluation program
      */
-    std::string getCustomOptions() const;
+    std::string customOptions() const;
 
     /**
      * @brief Sets the name (without ".json") of the parameter file in an evaluation's run directory
@@ -168,7 +168,7 @@ public:
     /**
      * @brief Retrieves the name (without ".json") of the parameter file in an evaluation's run directory
      */
-    std::string getExchangeBaseName() const;
+    std::string exchangeBaseName() const;
 
     /**
      * @brief Sets the number of results to be expected from the external evaluation program
@@ -177,7 +177,7 @@ public:
     /**
      * @brief Retrieves the number of results to be expected from the external evaluation program
      */
-    std::size_t getNExpectedResults() const;
+    std::size_t nExpectedResults() const;
 
     /**
      * @brief Allows to assign a run-id to this individual
@@ -186,7 +186,7 @@ public:
     /**
      * @brief Allows to retrieve the run-id assigned to this individual
      */
-    std::string getRunId() const;
+    std::string runId() const;
 
     /**
      * @brief Allows to specify whether the run directories of the exchanges should be removed
@@ -195,7 +195,7 @@ public:
     /**
      * @brief Allows to check whether the run directories of the exchanges are removed
      */
-    bool getRemoveExecTemporaries() const;
+    bool removeExecTemporaries() const;
 
     /**
      * @brief Sets the time after which an evaluation is ended as failed; 0: none
@@ -204,7 +204,7 @@ public:
     /**
      * @brief Retrieves the time after which an evaluation is ended as failed; 0: none
      */
-    std::chrono::seconds getEvaluationTimeLimit() const;
+    std::chrono::seconds evaluationTimeLimit() const;
 
     /***************************************************************************/
     /**

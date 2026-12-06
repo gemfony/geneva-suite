@@ -320,8 +320,8 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
         std::size_t n_sets = 1;
         std::size_t current = 0;
         for(const auto &par : all_par_cnt_) {
-            current += par->getCurrentItemPos() * n_sets;
-            n_sets *= par->getNPositions();
+            current += par->currentItemPos() * n_sets;
+            n_sets *= par->nPositions();
         }
         left = n_sets > current ? n_sets - current : 0;
     }
@@ -520,7 +520,7 @@ std::shared_ptr<parSet> GParameterScan::getParameterSet() {
             target_vec.push_back(
                 single_t{
                     scan_par->getCurrentItem(gr_), // value
-                    scan_par->getVarIndex()        // position
+                    scan_par->varIndex()           // position
                 }
             );
         }
@@ -799,7 +799,7 @@ void appendScanParameters(
  */
 template <typename T>
 std::vector<Genome::parPropSpec<T>> specsOf(Genome::GParameterPropertyParser const &ppp) {
-    auto const [begin, end] = ppp.getIterators<T>();
+    auto const [begin, end] = ppp.iterators<T>();
     return {begin, end};
 }
 
@@ -888,10 +888,10 @@ void GParameterScan::buildScanParameters_() {
     // A "simple scan" initializes whole individuals randomly; otherwise the specification names the
     // parameters to be scanned
     Genome::GParameterPropertyParser const ppp(settings_.parameter_options);
-    simple_scan_items_ = ppp.getNSimpleScanItems();
+    simple_scan_items_ = ppp.nSimpleScanItems();
     if(0 == simple_scan_items_) {
         auto const &start = *population().at(0);
-        const Genome::GGenomeLayout &layout = *start.getLayout();
+        const Genome::GGenomeLayout &layout = *start.layout();
         appendCheckedScanParameters(
             d_cnt_,
             specsOf<double>(ppp),
@@ -932,7 +932,7 @@ void GParameterScan::buildScanParameters_() {
  */
 void GParameterScan::buildScanParametersFromBounds_() {
     auto const &start = *population().at(0);
-    const Genome::GGenomeLayout &layout = *start.getLayout();
+    const Genome::GGenomeLayout &layout = *start.layout();
     auto d_specs = specsFromBounds(layout.d);
     auto f_specs = specsFromBounds(layout.f);
     auto i_specs = specsFromBounds(layout.i);
@@ -971,7 +971,7 @@ void GParameterScan::buildScanParametersFromBounds_() {
  *
  * @return The configured number of simple scans, or 0 if simple-scan mode is disabled
  */
-std::size_t GParameterScan::getNSimpleScans() const {
+std::size_t GParameterScan::nSimpleScans() const {
     return simple_scan_items_;
 }
 
@@ -981,7 +981,7 @@ std::size_t GParameterScan::getNSimpleScans() const {
  *
  * @return The count of simple scans completed in the current optimization run
  */
-std::size_t GParameterScan::getNScansPerformed() const {
+std::size_t GParameterScan::nScansPerformed() const {
     return scans_performed_;
 }
 

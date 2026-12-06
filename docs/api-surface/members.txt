@@ -68,15 +68,14 @@ Gem::Geneva::GAdaptorPropertyMonitorT: public GAdaptorPropertyMonitorT(const GAd
 Gem::Geneva::GAdaptorPropertyMonitorT: public GAdaptorPropertyMonitorT(std::string, std::string)
 Gem::Geneva::GAdaptorPropertyMonitorT: public GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::GAdaptorPropertyMonitorT: public bool getAddPrintCommand() const
-Gem::Geneva::GAdaptorPropertyMonitorT: public bool getMonitorBestOnly() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public bool addPrintCommand() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public bool monitorBestOnly() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public compare (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public fromFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GAdaptorPropertyMonitorT: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public name (from Gem::Common::GCommonInterfaceT)
@@ -86,13 +85,14 @@ Gem::Geneva::GAdaptorPropertyMonitorT: public readConfigFile (from Gem::Common::
 Gem::Geneva::GAdaptorPropertyMonitorT: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public static variable std::string_view class_name = "GAdaptorPropertyMonitorT"
-Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getAdaptorName() const
-Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getPropertyName() const
-Gem::Geneva::GAdaptorPropertyMonitorT: public std::string getStreamName() const
-Gem::Geneva::GAdaptorPropertyMonitorT: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public std::string adaptorName() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public std::string propertyName() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public std::string streamName() const
+Gem::Geneva::GAdaptorPropertyMonitorT: public std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const
 Gem::Geneva::GAdaptorPropertyMonitorT: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAdaptorPropertyMonitorT: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAdaptorPropertyMonitorT: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setAdaptorName(std::string)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setAddPrintCommand(bool)
 Gem::Geneva::GAdaptorPropertyMonitorT: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
@@ -122,9 +122,9 @@ Gem::Geneva::GAllSolutionsMonitor: public GAllSolutionsMonitor(const GAllSolutio
 Gem::Geneva::GAllSolutionsMonitor: public GAllSolutionsMonitor(std::vector<double>)
 Gem::Geneva::GAllSolutionsMonitor: public GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAllSolutionsMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::GAllSolutionsMonitor: public bool getFitnessOnly() const
-Gem::Geneva::GAllSolutionsMonitor: public bool getShowValidity() const
+Gem::Geneva::GAllSolutionsMonitor: public bool fitnessOnly() const
 Gem::Geneva::GAllSolutionsMonitor: public bool recordsInitial() const
+Gem::Geneva::GAllSolutionsMonitor: public bool showValidity() const
 Gem::Geneva::GAllSolutionsMonitor: public bool usesRawFitness() const
 Gem::Geneva::GAllSolutionsMonitor: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public compare (from Gem::Common::GCommonInterfaceT)
@@ -132,7 +132,6 @@ Gem::Geneva::GAllSolutionsMonitor: public fromFile (from Gem::Common::GCommonInt
 Gem::Geneva::GAllSolutionsMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GAllSolutionsMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAllSolutionsMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAllSolutionsMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -143,10 +142,11 @@ Gem::Geneva::GAllSolutionsMonitor: public report (from Gem::Common::GCommonInter
 Gem::Geneva::GAllSolutionsMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAllSolutionsMonitor: public static variable std::string_view class_name = "GAllSolutionsMonitor"
 Gem::Geneva::GAllSolutionsMonitor: public std::optional<std::vector<double>> const& fitnessThresholds() const
-Gem::Geneva::GAllSolutionsMonitor: public std::string getStreamName() const
+Gem::Geneva::GAllSolutionsMonitor: public std::string streamName() const
 Gem::Geneva::GAllSolutionsMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GAllSolutionsMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GAllSolutionsMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GAllSolutionsMonitor: public void setFitnessOnly(bool = true)
 Gem::Geneva::GAllSolutionsMonitor: public void setFitnessThresholds(std::optional<std::vector<double>>)
 Gem::Geneva::GAllSolutionsMonitor: public void setRecordInitial(bool = true)
@@ -185,7 +185,6 @@ Gem::Geneva::GCollectiveMonitor: public fromFile (from Gem::Common::GCommonInter
 Gem::Geneva::GCollectiveMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GCollectiveMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GCollectiveMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GCollectiveMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -198,6 +197,7 @@ Gem::Geneva::GCollectiveMonitor: public static variable std::string_view class_n
 Gem::Geneva::GCollectiveMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GCollectiveMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GCollectiveMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GCollectiveMonitor: public void registerMonitor(const std::shared_ptr<OA::GMonitorBase>&)
 Gem::Geneva::GCollectiveMonitor: public void resetMonitors()
 Gem::Geneva::GCollectiveMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
@@ -228,7 +228,6 @@ Gem::Geneva::GFitnessMonitor: public fromFile (from Gem::Common::GCommonInterfac
 Gem::Geneva::GFitnessMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GFitnessMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GFitnessMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GFitnessMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -238,11 +237,12 @@ Gem::Geneva::GFitnessMonitor: public readConfigFile (from Gem::Common::GConfigur
 Gem::Geneva::GFitnessMonitor: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GFitnessMonitor: public static variable std::string_view class_name = "GFitnessMonitor"
-Gem::Geneva::GFitnessMonitor: public std::size_t getNMonitorIndividuals() const
-Gem::Geneva::GFitnessMonitor: public std::string getStreamName() const
+Gem::Geneva::GFitnessMonitor: public std::size_t nMonitorIndividuals() const
+Gem::Geneva::GFitnessMonitor: public std::string streamName() const
 Gem::Geneva::GFitnessMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GFitnessMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GFitnessMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GFitnessMonitor: public void setNMonitorIndividuals(const std::size_t&)
 Gem::Geneva::GFitnessMonitor: public void setStreamName(std::string)
 Gem::Geneva::GFitnessMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
@@ -273,7 +273,6 @@ Gem::Geneva::GMetaOptimizationMonitor: public fromFile (from Gem::Common::GCommo
 Gem::Geneva::GMetaOptimizationMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GMetaOptimizationMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GMetaOptimizationMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GMetaOptimizationMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -283,11 +282,12 @@ Gem::Geneva::GMetaOptimizationMonitor: public readConfigFile (from Gem::Common::
 Gem::Geneva::GMetaOptimizationMonitor: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GMetaOptimizationMonitor: public static variable std::string_view class_name = "GMetaOptimizationMonitor"
-Gem::Geneva::GMetaOptimizationMonitor: public std::size_t getNBest() const
-Gem::Geneva::GMetaOptimizationMonitor: public std::string getStreamName() const
+Gem::Geneva::GMetaOptimizationMonitor: public std::size_t nBest() const
+Gem::Geneva::GMetaOptimizationMonitor: public std::string streamName() const
 Gem::Geneva::GMetaOptimizationMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GMetaOptimizationMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GMetaOptimizationMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GMetaOptimizationMonitor: public void setNBest(std::size_t)
 Gem::Geneva::GMetaOptimizationMonitor: public void setStreamName(std::string)
 Gem::Geneva::GMetaOptimizationMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
@@ -312,15 +312,14 @@ Gem::Geneva::GNAdaptionsMonitor: public GMonitorBase (from Gem::Geneva::Optimiza
 Gem::Geneva::GNAdaptionsMonitor: public GNAdaptionsMonitor() =default
 Gem::Geneva::GNAdaptionsMonitor: public GNAdaptionsMonitor(const GNAdaptionsMonitor&) =default
 Gem::Geneva::GNAdaptionsMonitor: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::GNAdaptionsMonitor: public bool getAddPrintCommand() const
-Gem::Geneva::GNAdaptionsMonitor: public bool getMonitorBestOnly() const
+Gem::Geneva::GNAdaptionsMonitor: public bool addPrintCommand() const
+Gem::Geneva::GNAdaptionsMonitor: public bool monitorBestOnly() const
 Gem::Geneva::GNAdaptionsMonitor: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public compare (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public fromFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GNAdaptionsMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GNAdaptionsMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GNAdaptionsMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -330,11 +329,12 @@ Gem::Geneva::GNAdaptionsMonitor: public readConfigFile (from Gem::Common::GConfi
 Gem::Geneva::GNAdaptionsMonitor: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GNAdaptionsMonitor: public static variable std::string_view class_name = "GNAdaptionsMonitor"
-Gem::Geneva::GNAdaptionsMonitor: public std::string getStreamName() const
-Gem::Geneva::GNAdaptionsMonitor: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GNAdaptionsMonitor: public std::string streamName() const
+Gem::Geneva::GNAdaptionsMonitor: public std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const
 Gem::Geneva::GNAdaptionsMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GNAdaptionsMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GNAdaptionsMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GNAdaptionsMonitor: public void setAddPrintCommand(bool)
 Gem::Geneva::GNAdaptionsMonitor: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
 Gem::Geneva::GNAdaptionsMonitor: public void setMonitorBestOnly(bool = true)
@@ -370,19 +370,19 @@ Gem::Geneva::GOptimizer: public GOptimizer()
 Gem::Geneva::GOptimizer: public GOptimizer(GOptimizer const&) =delete
 Gem::Geneva::GOptimizer: public GOptimizer(const GOptimizationDescription&)
 Gem::Geneva::GOptimizer: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::GOptimizer: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public bool copyBestIndividualsOnly() const
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
-Gem::Geneva::GOptimizer: public getAlgorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestIterationIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestIterationIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::GOptimizer: public getIteration (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::GOptimizer: public iteration (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public operator= (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public optimize (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::GOptimizer: public std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> getContentCreator() const
-Gem::Geneva::GOptimizer: public std::size_t getNAlgorithms() const
+Gem::Geneva::GOptimizer: public std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const
+Gem::Geneva::GOptimizer: public std::size_t nAlgorithms() const
 Gem::Geneva::GOptimizer: public std::size_t size() const noexcept
 Gem::Geneva::GOptimizer: public std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> getRegisteredAlgorithms()
 Gem::Geneva::GOptimizer: public virtual ~GOptimizer() =default
@@ -423,7 +423,6 @@ Gem::Geneva::GProcessingTimesMonitor: public fromFile (from Gem::Common::GCommon
 Gem::Geneva::GProcessingTimesMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GProcessingTimesMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProcessingTimesMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProcessingTimesMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -433,13 +432,14 @@ Gem::Geneva::GProcessingTimesMonitor: public readConfigFile (from Gem::Common::G
 Gem::Geneva::GProcessingTimesMonitor: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProcessingTimesMonitor: public static variable std::string_view class_name = "GProcessingTimesMonitor"
-Gem::Geneva::GProcessingTimesMonitor: public std::size_t getNBinsX() const
-Gem::Geneva::GProcessingTimesMonitor: public std::size_t getNBinsY() const
-Gem::Geneva::GProcessingTimesMonitor: public std::string getStreamName() const
-Gem::Geneva::GProcessingTimesMonitor: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
+Gem::Geneva::GProcessingTimesMonitor: public std::size_t nBinsX() const
+Gem::Geneva::GProcessingTimesMonitor: public std::size_t nBinsY() const
+Gem::Geneva::GProcessingTimesMonitor: public std::string streamName() const
+Gem::Geneva::GProcessingTimesMonitor: public std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const
 Gem::Geneva::GProcessingTimesMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProcessingTimesMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProcessingTimesMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProcessingTimesMonitor: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
 Gem::Geneva::GProcessingTimesMonitor: public void setNBinsX(std::size_t)
 Gem::Geneva::GProcessingTimesMonitor: public void setNBinsY(std::size_t)
@@ -468,10 +468,10 @@ Gem::Geneva::GProgressPlotMonitorT: public GProgressPlotMonitorT() =default
 Gem::Geneva::GProgressPlotMonitorT: public GProgressPlotMonitorT(bool, bool)
 Gem::Geneva::GProgressPlotMonitorT: public GProgressPlotMonitorT(const GProgressPlotMonitorT<fp_type>&)
 Gem::Geneva::GProgressPlotMonitorT: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::GProgressPlotMonitorT: public bool getAddPrintCommand() const
-Gem::Geneva::GProgressPlotMonitorT: public bool getMonitorBestOnly() const
-Gem::Geneva::GProgressPlotMonitorT: public bool getMonitorValidOnly() const
-Gem::Geneva::GProgressPlotMonitorT: public bool getObserveBoundaries() const
+Gem::Geneva::GProgressPlotMonitorT: public bool addPrintCommand() const
+Gem::Geneva::GProgressPlotMonitorT: public bool monitorBestOnly() const
+Gem::Geneva::GProgressPlotMonitorT: public bool monitorValidOnly() const
+Gem::Geneva::GProgressPlotMonitorT: public bool observeBoundaries() const
 Gem::Geneva::GProgressPlotMonitorT: public bool parameterProfileCreationRequested() const
 Gem::Geneva::GProgressPlotMonitorT: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public compare (from Gem::Common::GCommonInterfaceT)
@@ -479,7 +479,6 @@ Gem::Geneva::GProgressPlotMonitorT: public fromFile (from Gem::Common::GCommonIn
 Gem::Geneva::GProgressPlotMonitorT: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GProgressPlotMonitorT: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProgressPlotMonitorT: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProgressPlotMonitorT: public name (from Gem::Common::GCommonInterfaceT)
@@ -489,16 +488,17 @@ Gem::Geneva::GProgressPlotMonitorT: public readConfigFile (from Gem::Common::GCo
 Gem::Geneva::GProgressPlotMonitorT: public report (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public setUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProgressPlotMonitorT: public static variable std::string_view class_name = "GProgressPlotMonitorT<fp_type>"
-Gem::Geneva::GProgressPlotMonitorT: public std::size_t getLandscapeResolution() const
+Gem::Geneva::GProgressPlotMonitorT: public std::size_t landscapeResolution() const
 Gem::Geneva::GProgressPlotMonitorT: public std::size_t nProfileVars() const
-Gem::Geneva::GProgressPlotMonitorT: public std::string getCanvasLabel() const
+Gem::Geneva::GProgressPlotMonitorT: public std::string canvasLabel() const
 Gem::Geneva::GProgressPlotMonitorT: public std::string getLabel(const Genome::parPropSpec<fp_type>&) const
-Gem::Geneva::GProgressPlotMonitorT: public std::string getStreamName() const
-Gem::Geneva::GProgressPlotMonitorT: public std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const
-Gem::Geneva::GProgressPlotMonitorT: public std::vector<std::string> const& getVariableNames() const
+Gem::Geneva::GProgressPlotMonitorT: public std::string streamName() const
+Gem::Geneva::GProgressPlotMonitorT: public std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const
+Gem::Geneva::GProgressPlotMonitorT: public std::vector<std::string> const& variableNames() const
 Gem::Geneva::GProgressPlotMonitorT: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GProgressPlotMonitorT: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GProgressPlotMonitorT: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GProgressPlotMonitorT: public void setAddPrintCommand(bool)
 Gem::Geneva::GProgressPlotMonitorT: public void setCanvasDimensions(std::uint32_t, std::uint32_t)
 Gem::Geneva::GProgressPlotMonitorT: public void setCanvasLabel(const std::string&)
@@ -537,7 +537,6 @@ Gem::Geneva::GStandardMonitor: public fromFile (from Gem::Common::GCommonInterfa
 Gem::Geneva::GStandardMonitor: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::GStandardMonitor: public getUseRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GStandardMonitor: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: public modifyForTest (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GStandardMonitor: public name (from Gem::Common::GCommonInterfaceT)
@@ -550,6 +549,7 @@ Gem::Geneva::GStandardMonitor: public static variable std::string_view class_nam
 Gem::Geneva::GStandardMonitor: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::GStandardMonitor: public toString (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::GStandardMonitor: public useRawEvaluation (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GStandardMonitor: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::GStandardMonitor: public ~GMonitorBase (from Gem::Geneva::OptimizationAlgorithms::GMonitorBase)
 Gem::Geneva::GStandardMonitor: public ~GStandardMonitor() override=default
@@ -577,7 +577,7 @@ Gem::Geneva::Genome::GConstraint: protected ~GReflectiveInterfaceBaseT (from Gem
 Gem::Geneva::Genome::GConstraint: public GConstraint() =default
 Gem::Geneva::Genome::GConstraint: public GConstraint(const GConstraint&) =default
 Gem::Geneva::Genome::GConstraint: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::Genome::GConstraint: public bool getAllowNegative() const
+Gem::Geneva::Genome::GConstraint: public bool allowNegative() const
 Gem::Geneva::Genome::GConstraint: public bool isInvalid(const GGenome*, double&) const
 Gem::Geneva::Genome::GConstraint: public bool isValid(const GGenome*, double&) const
 Gem::Geneva::Genome::GConstraint: public bool modifyForTest()
@@ -611,7 +611,7 @@ Gem::Geneva::Genome::GConstraintCombiner: protected ~GReflectiveInterfaceBaseT (
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner& operator=(const GConstraintCombiner&)
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner() =default
 Gem::Geneva::Genome::GConstraintCombiner: public GConstraintCombiner(const GConstraintCombiner&)
-Gem::Geneva::Genome::GConstraintCombiner: public ValidityCheckCombinerPolicy getCombinerPolicy() const
+Gem::Geneva::Genome::GConstraintCombiner: public ValidityCheckCombinerPolicy combinerPolicy() const
 Gem::Geneva::Genome::GConstraintCombiner: public static variable std::string_view class_name = "GConstraintCombiner"
 Gem::Geneva::Genome::GConstraintCombiner: public void addConstraint(const GConstraint&)
 Gem::Geneva::Genome::GConstraintCombiner: public void setCombinerPolicy(ValidityCheckCombinerPolicy)
@@ -726,8 +726,8 @@ Gem::Geneva::Interface::GOptimizerIT: protected ~GOptimizerIT() =default
 Gem::Geneva::Interface::GOptimizerIT: public GOptimizerIT(GOptimizerIT<optimizer_type>&&) noexcept=delete
 Gem::Geneva::Interface::GOptimizerIT: public GOptimizerIT<optimizer_type>& operator=(GOptimizerIT<optimizer_type>&&) noexcept=delete
 Gem::Geneva::Interface::GOptimizerIT: public optimizer_type& optimize()
-Gem::Geneva::Interface::GOptimizerIT: public std::string getAlgorithmName() const
-Gem::Geneva::Interface::GOptimizerIT: public std::uint32_t getIteration() const
+Gem::Geneva::Interface::GOptimizerIT: public std::string algorithmName() const
+Gem::Geneva::Interface::GOptimizerIT: public std::uint32_t iteration() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::unique_ptr<individual_type> getBestGlobalIndividual() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::unique_ptr<individual_type> getBestIterationIndividual() const
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestGlobalIndividuals() const
@@ -786,8 +786,8 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<G
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<GroupSpec<std::int32_t>>& int32Groups() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public const std::vector<std::string>& labels() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::int32_t labelId(const std::string&) const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxRetriesUntilValid() const
-Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t getMaxUnsuccessfulAdaptions() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t maxRetriesUntilValid() const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::size_t maxUnsuccessfulAdaptions() const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public std::vector<GroupRef> groupsForLabel(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public virtual ~GAdaptionConfig() =default
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void applyScaledSelfAdaptionRate(double)
@@ -986,8 +986,8 @@ Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public GMonitorBase() =defaul
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public GMonitorBase(GMonitorBase const&) =default
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public GMonitorBase(GMonitorBase&&) =default
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public addConfigurationOptions (from Gem::Common::GConfigurableI)
-Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public bool getUseRawEvaluation() const
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public bool modifyForTest()
+Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public bool useRawEvaluation() const
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public compare (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: public fromFile (from Gem::Common::GCommonInterfaceT)
@@ -1107,6 +1107,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimiz
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizationAlgorithmBase(GOptimizationAlgorithmBase const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public GOptimizerIT (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public addConfigurationOptions (from Gem::Common::GConfigurableI)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool afterFirstIteration() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool empty() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool halted() const
@@ -1121,12 +1122,11 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromFile
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromString (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public gemfony_common_root_t (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getAlgorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getBestIterationIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public getIteration (from Gem::Geneva::Interface::GOptimizerIT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public iteration (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public load (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public name (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public operator= (from Gem::Geneva::Interface::GOptimizerIT)
@@ -1138,11 +1138,11 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public report (
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public static variable std::string_view class_name = "GOptimizationAlgorithmBase"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string getAlgorithmMnemonic() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getChainOffset() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStallCounter() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t getStartIteration() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint64_t getNEvaluations() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string algorithmMnemonic() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t chainOffset() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t stallCounter() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t startIteration() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint64_t nEvaluations() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator begin() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::vector<std::unique_ptr<Genome::GGenome>>::const_iterator end() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template<typename T> const T& individualAs(std::size_t) const
@@ -1151,7 +1151,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public template
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public toString (from Gem::Common::GCommonInterfaceT)
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void checkSettings() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void clear() noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void loadCheckpoint(std::filesystem::path const&)

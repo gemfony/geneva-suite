@@ -387,7 +387,7 @@ int main(int argc, char **argv) {
 
              // Pull the loaded problem's factory through the base interface (this program never names the concrete
              // individual type). A hard error if no problem was loaded.
-             auto const factory = go.getContentCreator();
+             auto const factory = go.contentCreator();
              if(not factory) {
                  std::cerr
                      << "No optimization problem is available. Load the Mona-Lisa problem with"

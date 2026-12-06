@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
     /****************************************************************************/
     //! [hap-factory-tuning#2]
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_random_number_threads);
+    randomFactory()->setNRandomNumberThreads(options.n_random_number_threads);
     //! [hap-factory-tuning#2]
 
     /****************************************************************************/

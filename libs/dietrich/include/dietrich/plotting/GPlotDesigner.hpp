@@ -176,7 +176,7 @@ public:
     /**
      * @brief Allows to retrieve the canvas dimensions
      */
-    std::tuple<std::uint32_t, std::uint32_t> getCanvasDimensions() const;
+    std::tuple<std::uint32_t, std::uint32_t> canvasDimensions() const;
 
     /**
      * @brief Allows to set the canvas label
@@ -185,7 +185,7 @@ public:
     /**
      * @brief Allows to retrieve the canvas label
      */
-    std::string getCanvasLabel() const;
+    std::string canvasLabel() const;
 
     /**
      * @brief Allows to add a "Print" command to the end of the script so that picture files are created
@@ -194,7 +194,7 @@ public:
     /**
      * @brief Allows to retrieve the current value of the add_print_command_ variable
      */
-    bool getAddPrintCommand() const;
+    bool addPrintCommand() const;
 
     /**
      * @brief Whether the canvas label is shown as the title of the whole figure. It is by
@@ -204,7 +204,7 @@ public:
     /**
      * @brief Whether the canvas label is shown
      */
-    bool getShowCanvasLabel() const;
+    bool showCanvasLabel() const;
 
     /** @brief Resets the plotters */
     void resetPlotters();
@@ -217,7 +217,7 @@ public:
     /**
      * @brief Allows to retrieve the number spaces used for indention
      */
-    std::size_t getNIndentionSpaces() const;
+    std::size_t nIndentionSpaces() const;
 
     /**
      * @brief Returns the current number of indention spaces as a string

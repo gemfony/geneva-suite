@@ -72,7 +72,7 @@ constexpr std::size_t DEFAULTARRAYSIZE = 10000;
  * (Gem::Common::DEFAULTBUFFERSIZE == 5000, which at DEFAULTARRAYSIZE doubles per package would pin
  * ~400 MB of RSS). 64 packages (~5 MB) are ample head-room: consumers drain at most a handful of
  * packages per proxy refill while the producer pool refills continuously; a persistent shortfall
- * shows up in getNGetTimeouts() rather than being hidden by a huge buffer.
+ * shows up in nGetTimeouts() rather than being hidden by a huge buffer.
  */
 constexpr std::size_t DEFAULTFACTORYBUFFERSIZE = 64;
 

@@ -156,7 +156,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     // with one message for all of them
     if(n_failed > 0 and Gem::Common::stopRequested()) {
         GEM_LOGGER << "A stop was requested: " << n_failed << " of " << (end - start)
-                   << " candidates of meta-iteration " << this->getIteration()
+                   << " candidates of meta-iteration " << this->iteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
         // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal no error handler may take
@@ -164,7 +164,7 @@ GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::siz
     }
     for(auto const &failure : failures) {
         if(not failure.empty()) {
-            GEM_LOGGER << "A candidate of meta-iteration " << this->getIteration()
+            GEM_LOGGER << "A candidate of meta-iteration " << this->iteration()
                        << " failed and is discarded:" << '\n'
                        << failure << GEM_WARNING;
         }
@@ -212,7 +212,7 @@ Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
                        << GEM_LOGGING;
             first_iteration_dropped_ = true;
             this->settings().checkpoint_interval = 0;
-            double const worst = population().at(0)->getWorstCase();
+            double const worst = population().at(0)->worstCase();
             best = Fitness{.raw = worst, .transformed = worst};
         }
     }
@@ -260,7 +260,7 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
  */
 bool GMetaEvolutionaryAlgorithm::customHalt_() const {
     std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
-    std::uint32_t const next = this->getIteration();
+    std::uint32_t const next = this->iteration();
     if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
         return false;
     }

@@ -1042,7 +1042,7 @@ TEST_CASE(
     const bool limited_done = eventually([&] { return world.clientsDone(); });
     // The client's close follows its last RESULT on the connection, and the server's end reads in
     // order: once the client's session has left the shell, every RESULT it sent has been counted.
-    const bool limited_closed = eventually([&] { return world.shell().getNActiveSessions() == 0; });
+    const bool limited_closed = eventually([&] { return world.shell().nActiveSessions() == 0; });
     const std::size_t n_results = world.counts().n_results.load();
     world.client(
         GPeerClientOptions{.name = "other client", .mode = BIN},

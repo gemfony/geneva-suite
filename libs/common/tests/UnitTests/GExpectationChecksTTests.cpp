@@ -58,13 +58,13 @@ using namespace Gem::Common;
 
 TEST_CASE("GToken: starts empty and reports zero counters", "[common][expectations][GToken]") {
     GToken const t("MyClass", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK(t.getCallerName() == "MyClass");
-    CHECK(t.getExpectation() == Expectation::EQUALITY);
-    CHECK(t.getLimit() == CE_DEF_SIMILARITY_DIFFERENCE);
-    CHECK(GToken("MyClass", Expectation::FP_SIMILARITY, 1e-2).getLimit() == 1e-2);
-    CHECK_FALSE(t.getExpectationStr().empty());
-    CHECK(t.getTestCounter() == 0);
-    CHECK(t.getSuccessCounter() == 0);
+    CHECK(t.callerName() == "MyClass");
+    CHECK(t.expectation() == Expectation::EQUALITY);
+    CHECK(t.limit() == CE_DEF_SIMILARITY_DIFFERENCE);
+    CHECK(GToken("MyClass", Expectation::FP_SIMILARITY, 1e-2).limit() == 1e-2);
+    CHECK_FALSE(t.expectationStr().empty());
+    CHECK(t.testCounter() == 0);
+    CHECK(t.successCounter() == 0);
     CHECK(t.expectationMet()); // zero/zero == met
     CHECK(static_cast<bool>(t));
 }
@@ -75,8 +75,8 @@ TEST_CASE(
 ) {
     GToken t("X", Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
     t.incrTestCounter();
-    CHECK(t.getTestCounter() == 1);
-    CHECK(t.getSuccessCounter() == 0);
+    CHECK(t.testCounter() == 1);
+    CHECK(t.successCounter() == 0);
     CHECK_FALSE(t.expectationMet());
 }
 
@@ -244,8 +244,8 @@ TEST_CASE(
     int const a = 7;
     int const b = 7;
     compare_t(getIdentity(a, b, "a", "b"), tok);
-    CHECK(tok.getTestCounter() == 1);
-    CHECK(tok.getSuccessCounter() == 1);
+    CHECK(tok.testCounter() == 1);
+    CHECK(tok.successCounter() == 1);
     CHECK(tok.expectationMet());
 }
 
@@ -259,8 +259,8 @@ TEST_CASE(
     int const a = 7;
     int const b = 8;
     CHECK_NOTHROW(compare_t(getIdentity(a, b, "a", "b"), tok));
-    CHECK(tok.getTestCounter() == 1);
-    CHECK(tok.getSuccessCounter() == 0);
+    CHECK(tok.testCounter() == 1);
+    CHECK(tok.successCounter() == 0);
     CHECK_FALSE(tok.expectationMet());
     CHECK_FALSE(tok.getErrorMessages().empty());
 }
@@ -1212,7 +1212,7 @@ TEST_CASE(
     CHECK_FALSE(inequality.expectationMet());
     CHECK(inequality.toString().contains("not met in X"));
     CHECK_FALSE(inequality.toString().contains("first differs"));
-    CHECK(inequality.getExpectationStr() == "INEQUALITY");
+    CHECK(inequality.expectationStr() == "INEQUALITY");
     inequality.incrTestCounter();
     inequality.incrSuccessCounter();
     CHECK(inequality.expectationMet());
@@ -1319,7 +1319,7 @@ TEST_CASE(
     y.root_d += 1e-3;
     GToken wide("X", Expectation::FP_SIMILARITY, 1e-2);
     compare_base_t<LimitRoot>(x, y, wide);
-    CHECK(wide.getTestCounter() == 1);
+    CHECK(wide.testCounter() == 1);
     CHECK(wide.expectationMet());
     GToken narrow_token("X", Expectation::FP_SIMILARITY, 1e-6);
     compare_base_t<LimitRoot>(x, y, narrow_token);
@@ -1334,8 +1334,8 @@ TEST_CASE(
         std::make_tuple(make_member("d", d_near), make_member("i", i)),
         members
     );
-    CHECK(members.getTestCounter() == 2);
-    CHECK(members.getSuccessCounter() == 2);
+    CHECK(members.testCounter() == 2);
+    CHECK(members.successCounter() == 2);
 }
 
 TEST_CASE("compare<time_point>: different time points differ", "[common][expectations][compare]") {

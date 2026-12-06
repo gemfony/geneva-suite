@@ -328,14 +328,14 @@ TEST_CASE(
             roles.push_back(std::make_shared<ScriptedClient>(i < N_PARKED ? 1 : 0, true));
             roles.back()->connect(connector, clients.executor());
         }
-        REQUIRE(eventually([&] { return shell.getNActiveSessions() == N_PARKED + N_IDLE; }));
+        REQUIRE(eventually([&] { return shell.nActiveSessions() == N_PARKED + N_IDLE; }));
 
         const auto stop_began = std::chrono::steady_clock::now();
         shell.stopServer();
         const auto stop_ms = msSince(stop_began);
         INFO("stopServer() took " << stop_ms << " ms");
         CHECK(stop_ms < 1500);
-        CHECK(shell.getNActiveSessions() == 0);
+        CHECK(shell.nActiveSessions() == 0);
         CHECK(listener->workEnded());
     }
     for(const auto &role : roles) {
@@ -369,14 +369,14 @@ TEST_CASE(
             Shell shell{listener, 2};
             shell.startServer();
             silent->connect(connector, clients.executor());
-            REQUIRE(eventually([&] { return silent->open() && shell.getNActiveSessions() == 1; }));
+            REQUIRE(eventually([&] { return silent->open() && shell.nActiveSessions() == 1; }));
             CHECK(shell.connectedClients() == std::optional<std::size_t>{0});
 
             speaking->connect(connector, clients.executor());
             // A session signs on after it has started its peer, so its client may have spoken
             // before the session counts: both counts are waited for
             REQUIRE(eventually([&] {
-                return shell.connectedClients() == 1U && shell.getNActiveSessions() == 2;
+                return shell.connectedClients() == 1U && shell.nActiveSessions() == 2;
             }));
 
             speaking->abort(); // its connection ends; the server's end hears its close
@@ -407,7 +407,7 @@ TEST_CASE(
             REQUIRE(eventually([&] { return shell.connectedClients() == 2U; }));
             // A session enters the registry after its peer has started, and the peer may read the
             // client's first message before that: the count of sessions can lag a moment behind
-            CHECK(eventually([&] { return shell.getNActiveSessions() == 2U; }));
+            CHECK(eventually([&] { return shell.nActiveSessions() == 2U; }));
             shell.stopServer();
         }
     }
@@ -442,7 +442,7 @@ TEST_CASE(
     lost->connect(connector, clients.executor());
     REQUIRE(eventually([&] { return lost->nWork() == 2; }));
     lost->abort();
-    REQUIRE(eventually([&] { return shell.getNActiveSessions() == 0; }));
+    REQUIRE(eventually([&] { return shell.nActiveSessions() == 0; }));
 
     // The second client evaluates everything there is, the two put back among it.
     const auto worker = std::make_shared<ScriptedClient>(1, true);
@@ -470,7 +470,7 @@ TEST_CASE(
     {
         Shell shell{listener, 1};
         shell.stopServer();
-        CHECK(shell.getNActiveSessions() == 0);
+        CHECK(shell.nActiveSessions() == 0);
     }
     CHECK_FALSE(listener->workEnded());
 }
@@ -793,10 +793,10 @@ TEST_CASE(
     b->connect(connector, clients.executor());
     const bool b_has_it = eventually([&] { return b->nWork() == 1; });
     a->abort();
-    const bool a_gone = eventually([&] { return shell.getNActiveSessions() == 1; });
+    const bool a_gone = eventually([&] { return shell.nActiveSessions() == 1; });
     const auto c = std::make_shared<ScriptedClient>(1, false);
     c->connect(connector, clients.executor());
-    const bool c_there = eventually([&] { return shell.getNActiveSessions() == 2; });
+    const bool c_there = eventually([&] { return shell.nActiveSessions() == 2; });
     std::this_thread::sleep_for(200ms); // C would have its item by now
     const std::size_t c_work = c->nWork();
     const std::uint64_t n_requeued = shell.requeuedCount();
@@ -842,7 +842,7 @@ TEST_CASE(
     stranger->connect(connector, clients.executor());
     const bool dropped = eventually([&] { return shell.foreignReturnCount() == 1; });
     stranger->abort();
-    const bool gone = eventually([&] { return shell.getNActiveSessions() == 0; });
+    const bool gone = eventually([&] { return shell.nActiveSessions() == 0; });
     const auto worker = std::make_shared<ScriptedClient>(1, true);
     worker->connect(connector, clients.executor());
 

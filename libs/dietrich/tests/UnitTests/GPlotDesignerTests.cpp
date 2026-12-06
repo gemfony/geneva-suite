@@ -779,9 +779,9 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         const auto rebuilt = makePlotter(spec);
         const auto *h = dynamic_cast<const GHistogram1D *>(rebuilt.get());
         REQUIRE(h != nullptr);
-        CHECK(h->getNBinsX() == 7);
-        CHECK(h->getMinX() == -2.0);
-        CHECK(h->getMaxX() == 3.0);
+        CHECK(h->nBinsX() == 7);
+        CHECK(h->minX() == -2.0);
+        CHECK(h->maxX() == 3.0);
     }
 
     SECTION("fixed-range 2-d histogram round-trips both axis ranges") {
@@ -793,12 +793,12 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         const auto rebuilt = makePlotter(spec);
         const auto *h = dynamic_cast<const GHistogram2D *>(rebuilt.get());
         REQUIRE(h != nullptr);
-        CHECK(h->getNBinsX() == 5);
-        CHECK(h->getNBinsY() == 9);
-        CHECK(h->getMinX() == -4.0);
-        CHECK(h->getMaxX() == 4.0);
-        CHECK(h->getMinY() == 0.0);
-        CHECK(h->getMaxY() == 10.0);
+        CHECK(h->nBinsX() == 5);
+        CHECK(h->nBinsY() == 9);
+        CHECK(h->minX() == -4.0);
+        CHECK(h->maxX() == 4.0);
+        CHECK(h->minY() == 0.0);
+        CHECK(h->maxY() == 10.0);
     }
 
     SECTION("a fixed-range integer histogram now round-trips through its spec") {
@@ -809,9 +809,9 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         const auto rebuilt = makePlotter(spec);
         const auto *h = dynamic_cast<const GHistogram1I *>(rebuilt.get());
         REQUIRE(h != nullptr);
-        CHECK(h->getNBinsX() == 5);
-        CHECK(h->getMinX() == 0.0);
-        CHECK(h->getMaxX() == 10.0);
+        CHECK(h->nBinsX() == 5);
+        CHECK(h->minX() == 0.0);
+        CHECK(h->maxX() == 10.0);
     }
 
     SECTION("a function without formula and a range-less integer histogram cannot be rebuilt") {
@@ -876,10 +876,10 @@ TEST_CASE("functions and 4-d graphs report their drawing in the GPlotSpec", "[pl
         const auto rebuilt = makePlotter(spec);
         const auto *g4 = dynamic_cast<const GGraph4D *>(rebuilt.get());
         REQUIRE(g4 != nullptr);
-        CHECK(g4->getMinMarkerSize() == 0.25);
-        CHECK(g4->getMaxMarkerSize() == 2.5);
-        CHECK_FALSE(g4->getSmallWLargeMarker());
-        CHECK(g4->getNBest() == 3);
+        CHECK(g4->minMarkerSize() == 0.25);
+        CHECK(g4->maxMarkerSize() == 2.5);
+        CHECK_FALSE(g4->smallWLargeMarker());
+        CHECK(g4->nBest() == 3);
     }
 }
 
@@ -1100,7 +1100,7 @@ TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
     const auto rebuilt = makePlotter(g.plotSpec());
     const auto *g2 = dynamic_cast<const GGraph2D *>(rebuilt.get());
     REQUIRE(g2 != nullptr);
-    CHECK(g2->getPlotMode() == GraphPlotMode::SCATTER);
+    CHECK(g2->plotMode() == GraphPlotMode::SCATTER);
 }
 
 /******************************************************************************/
@@ -1480,8 +1480,8 @@ TEST_CASE(
     auto const p = makePlotter(spec);
     auto *g3d = dynamic_cast<GGraph3D *>(p.get());
     REQUIRE(g3d != nullptr);
-    CHECK(g3d->getSurfaceProjection() == SurfaceProjection::CEILING);
-    CHECK(g3d->getDrawLines());
+    CHECK(g3d->surfaceProjection() == SurfaceProjection::CEILING);
+    CHECK(g3d->drawLines());
 
     GPlotSpec flat(PlotKind::GRAPH_2D);
     flat.projection = SurfaceProjection::FLOOR;
@@ -1538,7 +1538,7 @@ TEST_CASE(
 ) {
     // The default: no resolution of its own, so the backends keep theirs.
     auto const plain = smallSurface(SurfaceProjection::FLOOR);
-    CHECK(plain->getSurfaceResolution() == std::make_tuple(std::size_t(0), std::size_t(0)));
+    CHECK(plain->surfaceResolution() == std::make_tuple(std::size_t(0), std::size_t(0)));
     CHECK(not plain->plotSpec().n_bins_x.has_value());
     CHECK_FALSE(render(plain, PlotBackend::ROOT).contains("SetNpx("));
 
@@ -1558,9 +1558,9 @@ TEST_CASE(
     auto const rebuilt = makePlotter(spec);
     auto *g3d = dynamic_cast<GGraph3D *>(rebuilt.get());
     REQUIRE(g3d != nullptr);
-    CHECK(g3d->getSurfaceResolution() == std::make_tuple(std::size_t(150), std::size_t(120)));
+    CHECK(g3d->surfaceResolution() == std::make_tuple(std::size_t(150), std::size_t(120)));
     const GGraph3D &copy(*fine);
-    CHECK(copy.getSurfaceResolution() == fine->getSurfaceResolution());
+    CHECK(copy.surfaceResolution() == fine->surfaceResolution());
 }
 
 TEST_CASE(
@@ -1633,7 +1633,7 @@ TEST_CASE(
     // The map alone: the surface is not drawn, and with it goes the colour scale.
     auto const map = smallSurface(SurfaceProjection::FLOOR);
     map->setDrawSurface(false);
-    CHECK(not map->getDrawSurface());
+    CHECK(not map->drawSurface());
     CHECK(map->plotSpec().toJson().contains("\"surface\": false"));
 
     // Points above it, casting shadows on the floor.
@@ -1641,7 +1641,7 @@ TEST_CASE(
     (*points) & std::tuple<double, double, double>(0.5, 0.5, 3.0);
     (*points) & std::tuple<double, double, double>(-0.5, 0.0, 1.0);
     points->setFloorShadow(true);
-    CHECK(points->getFloorShadow());
+    CHECK(points->floorShadow());
     CHECK(points->plotSpec().toJson().contains("\"floor_shadow\": true"));
     map->registerSecondaryPlotter(points);
 
@@ -1672,8 +1672,8 @@ TEST_CASE(
     const auto plotter = makePlotter(spec);
     auto *built = dynamic_cast<GGraph3D *>(plotter.get());
     REQUIRE(built != nullptr);
-    CHECK(not built->getDrawSurface());
-    CHECK(built->getFloorShadow());
+    CHECK(not built->drawSurface());
+    CHECK(built->floorShadow());
     GPlotSpec flat(PlotKind::GRAPH_2D);
     flat.floor_shadow = true;
     CHECK_THROWS(makePlotter(flat));
@@ -2008,7 +2008,7 @@ TEST_CASE(
         CHECK(json.contains("\"line_width\": 2"));
         const auto rebuilt = makePlotter(spec);
         CHECK(rebuilt->padTitle() == "Up to 1 s");
-        CHECK(rebuilt->getLegendPosition() == LegendPosition::BOTTOM_RIGHT);
+        CHECK(rebuilt->legendPosition() == LegendPosition::BOTTOM_RIGHT);
         CHECK(rebuilt->lineWidth() == 2u);
         CHECK(first->clone<GGraph2D>()->padTitle() == "Up to 1 s");
 
@@ -2022,7 +2022,7 @@ TEST_CASE(
         log.append(id, 2., 3.);
         log.setShowCanvasLabel(false);
         auto gpd = log.toDesigner();
-        CHECK_FALSE(gpd.getShowCanvasLabel());
+        CHECK_FALSE(gpd.showCanvasLabel());
         gpd.setPlotBackend(PlotBackend::ROOT);
         CHECK(gpd.plot().contains("n->SetTitle(\"All\");"));
     }
@@ -2421,11 +2421,11 @@ TEST_CASE(
     SECTION("a 2-d histogram's own option and a graph's arrows reach the draw style") {
         GHistogram2D boxes(10, 10);
         CHECK(boxes.drawStyle().colour_map); // no option: ROOT draws COL
-        boxes.set2DOpt(DrawOption2D::BOX);
+        boxes.setDrawOption(DrawOption2D::BOX);
         CHECK(boxes.drawStyle().fill); // boxes in the histogram's colours
         CHECK_FALSE(isThreeDimensional(boxes.plotSpec()));
         GHistogram2D surface(10, 10);
-        surface.set2DOpt(DrawOption2D::SURF1);
+        surface.setDrawOption(DrawOption2D::SURF1);
         CHECK(surface.drawStyle().colour_map);
         CHECK(isThreeDimensional(surface.plotSpec()));
         auto const arrows = decadesGraph(false, false);
@@ -2597,7 +2597,7 @@ TEST_CASE(
         (*line) & std::tuple<double, double>(40., 0.5);
         points->registerSecondaryPlotter(line);
         points->setLegendPosition(LegendPosition::FREEST);
-        CHECK(points->getLegendPosition() == LegendPosition::FREEST);
+        CHECK(points->legendPosition() == LegendPosition::FREEST);
         CHECK(points->legendPlace() == LegendPosition::CENTER_RIGHT);
         CHECK(render(points, PlotBackend::ROOT).contains("new TLegend(0.56, 0.42, 0.88, 0.58);"));
         CHECK(render(points, PlotBackend::MATPLOTLIB).contains("], loc=\"center right\")"));
@@ -2670,24 +2670,24 @@ TEST_CASE("A pad can leave its legend a band of its own", "[plotting][overlay][l
 }
 
 /******************************************************************************/
-// A 2-d histogram rebuilt from its plot spec keeps its set2DOpt() choice as a choice: as an overlay
+// A 2-d histogram rebuilt from its plot spec keeps its setDrawOption() choice as a choice: as an overlay
 // it is still drawn into the pad of its primary.
 TEST_CASE(
     "A 2-d histogram rebuilt from its spec keeps its option and its place as an overlay",
     "[plotting][overlay]"
 ) {
     auto const primary = std::make_shared<GHistogram2D>(10, 10);
-    primary->set2DOpt(DrawOption2D::BOX);
+    primary->setDrawOption(DrawOption2D::BOX);
     (*primary) & std::tuple<double, double>(0., 0.);
     (*primary) & std::tuple<double, double>(1., 1.);
     auto const original = std::make_shared<GHistogram2D>(10, 10);
-    original->set2DOpt(DrawOption2D::BOX);
+    original->setDrawOption(DrawOption2D::BOX);
     auto rebuilt = makePlotter(original->plotSpec());
     auto *h2 = dynamic_cast<GHistogram2D *>(rebuilt.get());
     REQUIRE(h2 != nullptr);
     (*h2) & std::tuple<double, double>(0.5, 0.5);
     (*h2) & std::tuple<double, double>(0.2, 0.8);
-    CHECK(h2->get2DOpt() == DrawOption2D::BOX);
+    CHECK(h2->drawOption() == DrawOption2D::BOX);
     CHECK(h2->plotSpec().drawing_args == "BOX");
     primary->registerSecondaryPlotter(std::shared_ptr<GBasePlotter>(std::move(rebuilt)));
     const std::string root = render(primary, PlotBackend::ROOT);

@@ -321,11 +321,11 @@ protected:
             }
         }
         OA::GEvolutionaryAlgorithm::recombine();
-        for(std::size_t ci = this->getNParents(); ci < this->size(); ++ci) {
+        for(std::size_t ci = this->nParents(); ci < this->size(); ++ci) {
             child_sigmas.push_back(
                 OA::readAdaptionSigmas(
                     this->population().at(ci)->scratch(),
-                    *this->getAdaptionConfig(),
+                    *this->adaptionConfig(),
                     "GDoubleGaussAdaptor"
                 )
             );
@@ -417,7 +417,7 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
         p->push_back(src.clone());
         p->setAdaptionConfig(cfg);
         CHECK_NOTHROW(p->optimize());
-        CHECK(p->getIteration() == 3); // the run went through its three iterations
+        CHECK(p->iteration() == 3); // the run went through its three iterations
     }
 }
 
@@ -445,7 +445,7 @@ TEST_CASE("ea self-registers its mnemonic in the OA factory store", "[ea][oa]") 
     // (src/oa/GBuiltinAlgorithms.cpp) runs at library load and inserts the "ea" mnemonic into the global
     // store, so GOptimizer / the examples can select it by name.
     CHECK(Gem::Geneva::oaFactoryStore()->contains("ea"));
-    CHECK((OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>{}.getMnemonic() == "ea"));
+    CHECK((OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>{}.mnemonic() == "ea"));
 }
 
 /******************************************************************************/
@@ -946,7 +946,7 @@ TEST_CASE("ea's global Pareto archive is trimmed by hypervolume contribution", "
         ea.setPopulation(front);
         ea.updateGlobalBestsPQ_(archive);
         CHECK(pointsOf(archive) == std::set<Point>{{0., 7.}, {3.5, 3.5}, {7., 0.}});
-        CHECK(archive.getMaxSize() == 3);
+        CHECK(archive.maxSize() == 3);
 
         // A newcomer that lies closer to its neighbours than the members do goes again, and the
         // members offered once more are held once
@@ -1170,8 +1170,8 @@ TEST_CASE(
             fill(n_parents + n_children);
             ea.settings().population_size = n_parents + n_children;
             ea.settings().n_parents = n_parents;
-            CHECK(ea.getNParents() == n_parents);
-            CHECK(ea.getNChildren() == n_children);
+            CHECK(ea.nParents() == n_parents);
+            CHECK(ea.nChildren() == n_children);
         }
     }
 }
@@ -1329,7 +1329,7 @@ std::array<double, 5> usedRates(OA::GParChild &p, const OA::GAdaptionConfig &cfg
     p.push_back(RateGroups().clone());
     p.setAdaptionConfig(cfg);
     p.optimize();
-    auto const used = p.getAdaptionConfig();
+    auto const used = p.adaptionConfig();
     REQUIRE(used);
     std::array<double, 5> rates{};
     for(std::size_t i = 0; i < 4; ++i) {
@@ -1530,7 +1530,7 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     for(StepControl const sc : {StepControl::SELF_ADAPT, StepControl::SELF_ADAPT_SCALED}) {
         auto const ea = eaWith(sc);
         auto const rates = usedRates(*ea, cfg);
-        CHECK(ea->getAdaptionConfig()->doubleGroups()[3].bigauss.sigma_sigma1 == 0.3);
+        CHECK(ea->adaptionConfig()->doubleGroups()[3].bigauss.sigma_sigma1 == 0.3);
         CHECK(rates[0] == 0.5);
     }
 }

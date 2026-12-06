@@ -119,7 +119,7 @@ public:
     }
 
     /** @brief @return Whether negative values of check_() are valid */
-    [[nodiscard]] bool getAllowNegative() const {
+    [[nodiscard]] bool allowNegative() const {
         return allow_negative_;
     }
     /** @brief Sets whether negative values of check_() are valid @param allow_negative Whether they are */
@@ -134,7 +134,7 @@ public:
      * @return Whether the constraint was changed (always true)
      */
     bool modifyForTest() {
-        this->setAllowNegative(not this->getAllowNegative());
+        this->setAllowNegative(not this->allowNegative());
         return true;
     }
 
@@ -237,7 +237,7 @@ public:
         combiner_policy_ = combiner_policy;
     }
     /** @brief @return How the constraints are combined */
-    [[nodiscard]] ValidityCheckCombinerPolicy getCombinerPolicy() const {
+    [[nodiscard]] ValidityCheckCombinerPolicy combinerPolicy() const {
         return combiner_policy_;
     }
 

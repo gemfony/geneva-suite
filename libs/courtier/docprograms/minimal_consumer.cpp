@@ -69,7 +69,7 @@ protected:
     void dispatch_(std::span<item_ptr> items) override {
         using enum ProcessingStatus;
         for(auto &item : items) {
-            if(item && item->getProcessingStatus() == DO_PROCESS) {
+            if(item && item->processingStatus() == DO_PROCESS) {
                 // records PROCESSED, or EXCEPTION_CAUGHT if it throws
                 item->process();
             }

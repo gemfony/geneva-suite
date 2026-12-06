@@ -102,11 +102,11 @@ public:
     /**
      * @brief Allows to retrieve the current state of the success counter.
      */
-    [[nodiscard]] std::size_t getSuccessCounter() const;
+    [[nodiscard]] std::size_t successCounter() const;
     /**
      * @brief Allows to retrieve the current state of the test counter.
      */
-    [[nodiscard]] std::size_t getTestCounter() const;
+    [[nodiscard]] std::size_t testCounter() const;
 
     /**
      * @brief Allows to check whether the expectation was met.
@@ -120,20 +120,20 @@ public:
     /**
      * @brief Allows to retrieve the expectation token.
      */
-    [[nodiscard]] Gem::Common::Expectation getExpectation() const;
+    [[nodiscard]] Gem::Common::Expectation expectation() const;
     /**
      * @brief Allows to retrieve the maximum deviation of two floating point values that are
      * similar (FP_SIMILARITY).
      */
-    [[nodiscard]] double getLimit() const;
+    [[nodiscard]] double limit() const;
     /**
      * @brief Allows to retrieve the expectation token as a string.
      */
-    [[nodiscard]] std::string getExpectationStr() const;
+    [[nodiscard]] std::string expectationStr() const;
     /**
      * @brief Allows to retrieve the name of the caller.
      */
-    [[nodiscard]] std::string getCallerName() const;
+    [[nodiscard]] std::string callerName() const;
 
     /**
      * @brief Allows to register an error message e.g. obtained from a failed check.
@@ -882,7 +882,7 @@ template <typename T>
 void compare_t(identity<T> const &data, GToken &token) {
     try {
         token.incrTestCounter();
-        compare(data.x, data.y, data.x_name, data.y_name, token.getExpectation(), token.getLimit());
+        compare(data.x, data.y, data.x_name, data.y_name, token.expectation(), token.limit());
         token.incrSuccessCounter();
     }
     catch(const g_expectation_violation &g) {
@@ -917,8 +917,8 @@ void compare_base_t(base_type const &x, base_type const &y, GToken &token) {
         token.incrTestCounter();
         x.base_type::compare_( // Force usage of the base-type compare_ function
             y
-            , token.getExpectation()
-            , token.getLimit()
+            , token.expectation()
+            , token.limit()
         );
         token.incrSuccessCounter();
     }

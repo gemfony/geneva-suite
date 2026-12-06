@@ -160,7 +160,7 @@ public:
 
         const std::size_t n_items = items.size();
         const auto n_parts = std::min<std::size_t>(
-            {gather_pool_.getNThreads(), n_items, n_items * dim / MIN_SCALARS_PER_PART}
+            {gather_pool_.nThreads(), n_items, n_items * dim / MIN_SCALARS_PER_PART}
         );
         if(n_parts <= 1) {
             flattenItems_(items, 0, n_items, dim, params_out.data());

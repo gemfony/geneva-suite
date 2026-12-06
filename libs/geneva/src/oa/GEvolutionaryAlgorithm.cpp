@@ -329,7 +329,7 @@ void addParetoFront(
         return is_dominated(ind.get());
     });
 
-    std::size_t const max_size = best_individuals.getMaxSize();
+    std::size_t const max_size = best_individuals.maxSize();
     if(0 == max_size) {
         best_individuals.add(std::move(pareto_inds), DO_NOT_REPLACE);
         return;
@@ -386,7 +386,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case SortingMode::MU_COMMA_NU_SINGLE:
         best_individuals.addClone(
             population().begin(),
-            population().begin() + this->getNParents(),
+            population().begin() + this->nParents(),
             DO_NOT_REPLACE
         );
         break;
@@ -416,7 +416,7 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE:
     case SortingMode::MU_COMMA_NU_SINGLE: {
         best_individuals
-            .addClone(population().begin(), population().begin() + this->getNParents(), REPLACE);
+            .addClone(population().begin(), population().begin() + this->nParents(), REPLACE);
     } break;
 
     case SortingMode::MU_PLUS_NU_PARETO:
@@ -463,7 +463,7 @@ void GType::evaluatePopulation_() {
     // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
     // run ends. A child may be.
     for(std::size_t i = std::get<0>(range); i < std::get<1>(range); ++i) {
-        population().at(i)->setSubstitutable(i >= this->getNParents());
+        population().at(i)->setSubstitutable(i >= this->nParents());
     }
 
     const auto status = this->evaluatePopulationRange_(std::get<0>(range), std::get<1>(range));
@@ -478,11 +478,11 @@ void GType::evaluatePopulation_() {
 
 void GType::selectBest_() {
     checkThat(
-        this->size() - settings_.n_parents >= this->getDefaultNChildren(),
+        this->size() - settings_.n_parents >= this->defaultNChildren(),
         "Too few children: ",
-        this->size() - this->getNParents(),
+        this->size() - this->nParents(),
         " < ",
-        this->getDefaultNChildren()
+        this->defaultNChildren()
     );
 
     // Measure the offspring success rate (children vs. their OWN parent) NOW, while the population is
@@ -537,7 +537,7 @@ void GType::selectBest_() {
         this->configuredPopulationSize()
     );
 
-    population().resize(this->getNParents() + this->getDefaultNChildren());
+    population().resize(this->nParents() + this->defaultNChildren());
 
     // Drive the global-sigma controller (a no-op for the self-adaptive modes), now that the new parents
     // have been selected and sit at the front of the population.
@@ -601,7 +601,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
         checkThat(
             counts.bigauss == 0,
             "Algorithm \"",
-            getAlgorithmMnemonic(),
+            algorithmMnemonic(),
             "\": step_control ",
             mode,
             " steers one global step width of the Gauss groups, but the adaption configuration "
@@ -612,7 +612,7 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
         );
         if(counts.given_fp > 0) {
             GEM_LOGGER
-                << "Algorithm \"" << getAlgorithmMnemonic() << "\": step_control " << mode
+                << "Algorithm \"" << algorithmMnemonic() << "\": step_control " << mode
                 << " steers one global step width, so the sigma_sigma given on " << counts.given_fp
                 << " floating-point group(s) is not used. Leave it automatic (OA::automatic, "
                    "\"auto\" in a file), or choose step_control SELF_ADAPT or "
@@ -711,16 +711,16 @@ void GType::measureOffspringSuccess_() {
     // recombination), so we compare the child's fitness against exactly that parent's fitness. This is a
     // monotone, well-posed signal in every sorting mode (unlike "survivors vs. last generation's best",
     // whose reference degrades when sigma overshoots under comma selection and drives sigma to run away).
-    const std::size_t np = this->getNParents();
+    const std::size_t np = this->nParents();
     std::size_t n_children = 0;
     std::size_t n_success = 0;
     for(std::size_t ci = np; ci < this->size(); ++ci) {
         const auto &traits =
-            population().at(ci)->template getPersonalityTraits<GBaseParChildPersonalityTraits>();
+            population().at(ci)->template personalityTraits<GBaseParChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
             continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
         }
-        const std::size_t parent_id = traits.getParentId();
+        const std::size_t parent_id = traits.parentId();
         if(parent_id >= np) {
             continue; // defensive: a stale/out-of-range id cannot be scored against a current parent
         }
@@ -817,7 +817,7 @@ void GType::recombine() {
         return;
     }
 
-    const std::size_t np = this->getNParents();
+    const std::size_t np = this->nParents();
     if(np < 2) {
         return; // nothing to average with a single parent
     }
@@ -990,7 +990,7 @@ bool GType::modifyForTest() {
 
 std::ostream &operator<<(std::ostream &os, const GEvolutionaryAlgorithm &pop) {
     os << '\n' << '\n';
-    for(auto it = pop.begin(); it != pop.begin() + pop.getNParents(); ++it) {
+    for(auto it = pop.begin(); it != pop.begin() + pop.nParents(); ++it) {
         os << (*it)->rawFitness() << " " << (*it)->transformedFitness() << '\n';
     }
     os << "***************************************" << '\n';

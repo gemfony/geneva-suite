@@ -196,7 +196,7 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0));
     {
         // The evaluation outlasts the grace: only the announcement reaches the client in time.
-        Clients clients(consumer->getPort(), 1, 3000ms);
+        Clients clients(consumer->port(), 1, 3000ms);
         auto batch = submit(*consumer, items);
         REQUIRE(eventually([&] { return clients.nEvaluating() == 1; }));
         consumer->stopServer();
@@ -215,14 +215,14 @@ TEST_CASE(
     constexpr std::size_t N = 40;
     auto consumer = startedServer(serverConfig(1), 5s);
     {
-        Clients clients(consumer->getPort(), N, 10ms);
-        REQUIRE(eventually([&] { return consumer->getNActiveSessions() == N; }));
+        Clients clients(consumer->port(), N, 10ms);
+        REQUIRE(eventually([&] { return consumer->nActiveSessions() == N; }));
         std::this_thread::sleep_for(200ms); // every client has asked and waits
         consumer->stopServer();
         REQUIRE(eventually([&] { return clients.done(); }));
         CHECK(clients.nToldTheEnd() == N);
     }
-    CHECK(consumer->getNActiveSessions() == 0);
+    CHECK(consumer->nActiveSessions() == 0);
 }
 
 /******************************************************************************/
@@ -235,8 +235,8 @@ TEST_CASE(
     constexpr auto GRACE = 10s;
     auto consumer = startedServer(serverConfig(2), GRACE);
     {
-        Clients clients(consumer->getPort(), N, 10ms);
-        REQUIRE(eventually([&] { return consumer->getNActiveSessions() == N; }));
+        Clients clients(consumer->port(), N, 10ms);
+        REQUIRE(eventually([&] { return consumer->nActiveSessions() == N; }));
         const auto took = timed([&] { consumer->stopServer(); });
         CHECK(took < 3s);
         REQUIRE(eventually([&] { return clients.done(); }));
@@ -254,9 +254,9 @@ TEST_CASE(
 
     boost::asio::io_context ctx;
     boost::beast::websocket::stream<tcp::socket> silent(ctx);
-    silent.next_layer().connect({boost::asio::ip::address_v4::loopback(), consumer->getPort()});
+    silent.next_layer().connect({boost::asio::ip::address_v4::loopback(), consumer->port()});
     silent.handshake("localhost", "/"); // and from here on it reads nothing
-    REQUIRE(eventually([&] { return consumer->getNActiveSessions() == 1; }));
+    REQUIRE(eventually([&] { return consumer->nActiveSessions() == 1; }));
 
     const auto took = timed([&] { consumer->stopServer(); });
     CHECK(took >= GRACE);
@@ -314,8 +314,8 @@ public:
         return listener_->keepAlive();
     }
     /** @brief @return The port the websocket listener has bound */
-    [[nodiscard]] unsigned short getPort() const {
-        return listener_->getPort();
+    [[nodiscard]] unsigned short port() const {
+        return listener_->port();
     }
     /** @brief @return Whether a call of on_peer has been held */
     [[nodiscard]] bool entered() const {
@@ -360,7 +360,7 @@ TEST_CASE(
     Gem::Courtier::GPeerConsumerT<GFaultyContainer> shell{"Shell", std::move(held), 2, BIN};
     shell.startServer();
     {
-        Clients clients(listener.getPort(), 1, 10ms);
+        Clients clients(listener.port(), 1, 10ms);
         REQUIRE(eventually([&] { return listener.entered(); }));
         const auto took = timed([&] { shell.stopServer(); });
         CHECK(took < GRACE);

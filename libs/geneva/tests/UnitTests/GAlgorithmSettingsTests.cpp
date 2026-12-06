@@ -365,8 +365,8 @@ TEST_CASE(
     sa.settings().alpha = 0.5;
     sa.optimize();
     // At most one cooling step per iteration, from 5: not the default start temperature's range
-    CHECK(sa.getT() <= 5.);
-    CHECK(sa.getT() >= 5. * 0.5 * 0.5 * 0.5);
+    CHECK(sa.temperature() <= 5.);
+    CHECK(sa.temperature() >= 5. * 0.5 * 0.5 * 0.5);
 }
 
 TEST_CASE(

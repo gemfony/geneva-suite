@@ -220,7 +220,7 @@ public:
     /**
      * @brief Where the legend of this plotter's pad lies
      */
-    [[nodiscard]] LegendPosition getLegendPosition() const;
+    [[nodiscard]] LegendPosition legendPosition() const;
     /**
      * @brief Where the legend of this (primary) plotter's pad lies, as the backends place it: the
      * position that was set, with FREEST resolved from the pad's data (freestLegendCorner()); on a
@@ -312,7 +312,7 @@ public:
      * @brief Retrieves a unique name for this plotter
      * @return The plotter type's unique name (implemented in derived classes)
      */
-    [[nodiscard]] virtual std::string getPlotterName() const = 0;
+    [[nodiscard]] virtual std::string plotterName() const = 0;
 
     /**
      * @brief Reports this plotter's choice (kind, role, labels, columns, bins) as a

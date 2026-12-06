@@ -360,7 +360,7 @@ public:
     /**
      * @brief Allows retrieving the current demo function.
      */
-    SolverFunction getDemoFunction() const;
+    SolverFunction demoFunction() const;
 
     /**
      * @brief Allows to cross check the parameter size.

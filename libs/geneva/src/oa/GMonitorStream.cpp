@@ -44,7 +44,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * stream when their columns are the same (the algorithm keeps its resume state until after
  * INIT), after cutting them back to the checkpoint: the rows whose chain_iteration is past the
  * checkpoint's -- the one before the resumed run's first, counted through the chain with the chain
- * offset the checkpoint holds (GOptimizationAlgorithmBase::getChainOffset()) -- are dropped
+ * offset the checkpoint holds (GOptimizationAlgorithmBase::chainOffset()) -- are dropped
  * (GStreamOptions::resumeColumn).
  *
  * @param name The name of the stream
@@ -86,7 +86,7 @@ void GMonitorStream::declare(
  * @return Its name, its iteration and the iteration counted through the chain
  */
 Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &goa) {
-    return {goa.getAlgorithmName(), std::uint64_t{goa.getIteration()}, chainIteration(goa)};
+    return {goa.algorithmName(), std::uint64_t{goa.iteration()}, chainIteration(goa)};
 }
 
 /******************************************************************************/
@@ -97,7 +97,7 @@ Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &
  * @return Its iteration plus the iterations of the chain before it
  */
 std::uint64_t GMonitorStream::chainIteration(GOptimizationAlgorithmBase const &goa) {
-    return std::uint64_t{goa.getIteration()} + goa.getChainOffset();
+    return std::uint64_t{goa.iteration()} + goa.chainOffset();
 }
 
 /******************************************************************************/

@@ -152,18 +152,18 @@ TEST_CASE(
     GSimpleContainer b(43);
 
     // Every construction mints a distinct id.
-    CHECK(a.getSubmissionUuid() != b.getSubmissionUuid());
+    CHECK(a.submissionUuid() != b.submissionUuid());
 
     // COPY CONSTRUCTION == a new individual (offspring / refill) -> a FRESH id, not the source's.
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the copy construction is what is checked
     const GSimpleContainer copy(a);
-    CHECK(copy.getSubmissionUuid() != a.getSubmissionUuid());
+    CHECK(copy.submissionUuid() != a.submissionUuid());
 
     // COPY ASSIGNMENT (the load(other) path) -> the target KEEPS its own lineage.
-    const auto b_id_before = b.getSubmissionUuid();
+    const auto b_id_before = b.submissionUuid();
     b = a;
-    CHECK(b.getSubmissionUuid() == b_id_before);
-    CHECK(b.getSubmissionUuid() != a.getSubmissionUuid());
+    CHECK(b.submissionUuid() == b_id_before);
+    CHECK(b.submissionUuid() != a.submissionUuid());
 
     // SERIALIZED ROUND-TRIP (wire / checkpoint) -> the id is PRESERVED (a deserialized object is first
     // default-constructed with a fresh id, then the archived value overwrites it).
@@ -174,19 +174,19 @@ TEST_CASE(
         blob = oa.str();
     }
     GSimpleContainer restored(0);
-    REQUIRE(restored.getSubmissionUuid() != a.getSubmissionUuid()); // distinct before the load
+    REQUIRE(restored.submissionUuid() != a.submissionUuid()); // distinct before the load
     {
         Gem::Weft::GBinaryIArchive ia(blob);
         ia &Gem::Weft::make_nvp("item", restored);
     }
-    CHECK(restored.getSubmissionUuid() == a.getSubmissionUuid());
+    CHECK(restored.submissionUuid() == a.submissionUuid());
 
     // setSubmissionUuid() restores a chosen identity onto a fresh clone -- the mechanism by which a copy
     // stands in for the item it represents.
     GSimpleContainer retention(copy); // a fresh id
-    REQUIRE(retention.getSubmissionUuid() != a.getSubmissionUuid());
-    retention.setSubmissionUuid(a.getSubmissionUuid());
-    CHECK(retention.getSubmissionUuid() == a.getSubmissionUuid());
+    REQUIRE(retention.submissionUuid() != a.submissionUuid());
+    retention.setSubmissionUuid(a.submissionUuid());
+    CHECK(retention.submissionUuid() == a.submissionUuid());
 }
 
 /******************************************************************************/
@@ -260,14 +260,14 @@ TEST_CASE(
     a.vetoPostProcessing(true);
     (void)a.process();
     REQUIRE(a.is_processed());
-    REQUIRE(a.getStoredResult(0) == 1.5);
-    REQUIRE(a.getStoredResult(1) == -2.25);
+    REQUIRE(a.storedResult(0) == 1.5);
+    REQUIRE(a.storedResult(1) == -2.25);
 
     const auto check = [&a](const TwoResultItem &restored) {
         CHECK(restored.is_processed());
         CHECK(restored.numberOfResults() == 2);
-        CHECK(restored.getStoredResult(0) == a.getStoredResult(0));
-        CHECK(restored.getStoredResult(1) == a.getStoredResult(1));
+        CHECK(restored.storedResult(0) == a.storedResult(0));
+        CHECK(restored.storedResult(1) == a.storedResult(1));
         CHECK(restored.mayBePreProcessed());
         CHECK_FALSE(restored.mayBePostProcessed());
         REQUIRE(restored.postProcessor() != nullptr);

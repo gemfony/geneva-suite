@@ -466,7 +466,7 @@ public:
 
         bool const unprocessed = (not this->is_processed() || this->has_errors());
         double const transformed_primary_fitness =
-            unprocessed ? this->getWorstCase() : this->transformedFitness(0);
+            unprocessed ? this->worstCase() : this->transformedFitness(0);
 
         result << "================================================================================"
                   "============"
@@ -631,7 +631,7 @@ protected:
 
         // Book-keeping from the completed run.
         auto const best_individual = ea_ptr->getBestGlobalIndividual<Genome::GGenome>();
-        const std::uint32_t iterations_consumed = ea_ptr->getIteration();
+        const std::uint32_t iterations_consumed = ea_ptr->iteration();
         measurements.solver_calls.push_back(
             static_cast<double>(((iterations_consumed + 1) * n_children) + n_parents)
         );

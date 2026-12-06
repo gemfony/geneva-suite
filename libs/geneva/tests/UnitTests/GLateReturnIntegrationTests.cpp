@@ -152,8 +152,8 @@ TEST_CASE(
 ) {
     LRSphere const a;
     LRSphere const b;
-    CHECK(a.getSubmissionUuid() != SUBMISSION_UUID_TYPE{{0, 0}});
-    CHECK(a.getSubmissionUuid() != b.getSubmissionUuid());
+    CHECK(a.submissionUuid() != SUBMISSION_UUID_TYPE{{0, 0}});
+    CHECK(a.submissionUuid() != b.submissionUuid());
 }
 
 /******************************************************************************/
@@ -169,8 +169,8 @@ TEST_CASE("late-return gate: validity filter keeps only clean successes", "[late
     GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
-    CHECK(items[0]->getSubmissionUuid() == uuid(1, 1));
-    CHECK(items[1]->getSubmissionUuid() == uuid(4, 4));
+    CHECK(items[0]->submissionUuid() == uuid(1, 1));
+    CHECK(items[1]->submissionUuid() == uuid(4, 4));
     for(const auto &p : items) {
         CHECK(p->is_processed());
         CHECK(not p->has_errors());
@@ -196,7 +196,7 @@ TEST_CASE("late-return gate: a lineage already live is rejected", "[lateret][ded
     GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
-    CHECK(items[0]->getSubmissionUuid() == uuid(8, 8));
+    CHECK(items[0]->submissionUuid() == uuid(8, 8));
 }
 
 /******************************************************************************/
@@ -213,8 +213,8 @@ TEST_CASE(
     GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 2);
-    CHECK(items[0]->getSubmissionUuid() == uuid(5, 5));
-    CHECK(items[1]->getSubmissionUuid() == uuid(6, 6));
+    CHECK(items[0]->submissionUuid() == uuid(5, 5));
+    CHECK(items[1]->submissionUuid() == uuid(6, 6));
 }
 
 /******************************************************************************/
@@ -246,6 +246,6 @@ TEST_CASE(
     GOptimizationAlgorithmBaseTestAccess::retainIntegrableLateReturns(items, seen);
 
     REQUIRE(items.size() == 1);
-    CHECK(items[0]->getSubmissionUuid() == uuid(9, 9));
+    CHECK(items[0]->submissionUuid() == uuid(9, 9));
     CHECK(items[0]->is_processed());
 }

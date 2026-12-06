@@ -190,7 +190,7 @@ public:
 	  *
 	  * @return The short mnemonic identifying the algorithm (e.g. "ea")
 	  */
-    [[nodiscard]] std::string getMnemonic() const override = 0;
+    [[nodiscard]] std::string mnemonic() const override = 0;
 
     /***************************************************************************/
     /**
@@ -198,18 +198,18 @@ public:
 	  *
 	  * @return A human-readable, clear-text name of the algorithm
 	  */
-    [[nodiscard]] virtual std::string getAlgorithmName() const = 0;
+    [[nodiscard]] virtual std::string algorithmName() const = 0;
 
     /***************************************************************************/
     /**
-	  * The provider interface's spelling of getAlgorithmName(). Final, so the algorithm's clear-text name
-	  * has exactly one author-supplied source (getAlgorithmName()) no matter which of the two names a
+	  * The provider interface's spelling of algorithmName(). Final, so the algorithm's clear-text name
+	  * has exactly one author-supplied source (algorithmName()) no matter which of the two names a
 	  * caller uses.
 	  *
 	  * @return A human-readable, clear-text name of the algorithm
 	  */
-    [[nodiscard]] std::string getName() const final {
-        return this->getAlgorithmName();
+    [[nodiscard]] std::string name() const final {
+        return this->algorithmName();
     }
 
     /***************************************************************************/
@@ -265,7 +265,7 @@ public:
                 std::ranges::contains(names, name),
                 std::format(
                     R"(The algorithm "{}" takes no file named "{}"; it takes {})",
-                    this->getMnemonic(),
+                    this->mnemonic(),
                     name,
                     names | std::views::join_with(std::string(", ")) |
                         std::ranges::to<std::string>()

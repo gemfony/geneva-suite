@@ -740,7 +740,7 @@ public:
      * @param genome The genome whose (structure-only) layout is snapshotted into this config
      */
     explicit GAdaptionConfig(const GGenome &genome) {
-        initFrom(*genome.getLayout());
+        initFrom(*genome.layout());
     }
     /**
      * @brief Builds a config describing exactly the groups of the passed layout.
@@ -842,7 +842,7 @@ public:
      * @param genome The genome whose layout is cross-checked against this config's group structure
      */
     void checkConsistency(const GGenome &genome) const {
-        checkConsistency(*genome.getLayout());
+        checkConsistency(*genome.layout());
     }
 
     /**
@@ -929,7 +929,7 @@ public:
         max_unsuccessful_adaptions_ = max_unsuccessful_adaptions;
     }
     /** @brief @return The max consecutive unsuccessful adaptions per adaption */
-    [[nodiscard]] std::size_t getMaxUnsuccessfulAdaptions() const {
+    [[nodiscard]] std::size_t maxUnsuccessfulAdaptions() const {
         return max_unsuccessful_adaptions_;
     }
 
@@ -941,7 +941,7 @@ public:
         max_retries_until_valid_ = max_retries_until_valid;
     }
     /** @brief @return The max adaption retries until a valid solution is found */
-    [[nodiscard]] std::size_t getMaxRetriesUntilValid() const {
+    [[nodiscard]] std::size_t maxRetriesUntilValid() const {
         return max_retries_until_valid_;
     }
 

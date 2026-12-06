@@ -212,7 +212,7 @@ public:
 	  *
 	  * @return The human-readable name of this optimization algorithm
 	  */
-    [[nodiscard]] std::string getAlgorithmName() const {
+    [[nodiscard]] std::string algorithmName() const {
         return this->getAlgorithmName_();
     }
 
@@ -222,7 +222,7 @@ public:
 	  *
 	  * @return The current iteration counter
 	  */
-    [[nodiscard]] std::uint32_t getIteration() const {
+    [[nodiscard]] std::uint32_t iteration() const {
         return this->getIteration_();
     }
 

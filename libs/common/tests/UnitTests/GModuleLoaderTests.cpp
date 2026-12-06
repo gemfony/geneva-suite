@@ -380,7 +380,7 @@ struct GTestProvider {
     const void *seen = nullptr; ///< The store it claims to see
 
     /** @brief The name it gives itself @return It */
-    [[nodiscard]] std::string getMnemonic() const {
+    [[nodiscard]] std::string mnemonic() const {
         return name;
     }
     /** @brief The store it claims to see @return Its address */

@@ -385,7 +385,7 @@ TEST_CASE("a benchmark individual keeps its problem through an archive", "[paret
         GParetoBenchmarkIndividual const original(ParetoBenchmark::DTLZ2, 7, 5);
         GParetoBenchmarkIndividual restored;
         restored.fromString(original.toString(m), m);
-        CHECK(restored.getProblem() == ParetoBenchmark::DTLZ2);
+        CHECK(restored.problem() == ParetoBenchmark::DTLZ2);
         CHECK(restored.parameterValues<double>().size() == 7);
         CHECK(restored.numberOfResults() == 5);
     }

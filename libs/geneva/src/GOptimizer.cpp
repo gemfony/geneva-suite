@@ -135,7 +135,7 @@ void GOptimizer::refuseIndividualsIn_(OA::GOptimizationAlgorithmBase const &alg)
     Gem::Common::checkThat(
         alg.empty(),
         "The algorithm object \"",
-        alg.getAlgorithmMnemonic(),
+        alg.algorithmMnemonic(),
         "\" given to GOptimizer carries ",
         alg.size(),
         " individual(s). The problem is given to GOptimizer, not to an algorithm: add start "
@@ -247,7 +247,7 @@ void GOptimizer::clear() noexcept {
  *
  * @return The number of optimization algorithms currently registered with this object
  */
-std::size_t GOptimizer::getNAlgorithms() const {
+std::size_t GOptimizer::nAlgorithms() const {
     return algorithms_cnt_.size();
 }
 
@@ -441,7 +441,7 @@ void GOptimizer::refreshAllConfigs_() {
             (void)provider->provide();
         }
         catch(std::exception const &e) {
-            GEM_LOGGER << "could not refresh the \"" << provider->getMnemonic()
+            GEM_LOGGER << "could not refresh the \"" << provider->mnemonic()
                        << "\" algorithm config: " << e.what() << '\n'
                        << GEM_WARNING;
         }
@@ -507,7 +507,7 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         // added to the restored population (runAlgorithmChain()), beyond its size.
         seeds_.clear();
         // The first algorithm starts right after the iteration where the checkpoint file ended
-        return algorithms_cnt_[0]->getIteration() + 1;
+        return algorithms_cnt_[0]->iteration() + 1;
     }
 
     this->fillPopulationFromContentCreator();
@@ -572,7 +572,7 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "Checkpoint file " << cp_file_->string() << " does not" << '\n'
-            << "fit requirements of first algorithm " << algorithms_cnt_[0]->getAlgorithmMnemonic()
+            << "fit requirements of first algorithm " << algorithms_cnt_[0]->algorithmMnemonic()
             << '\n'
         );
     }
@@ -680,7 +680,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
         // loadCheckpoint() set and which only the algorithm's optimize() clears.
         if(alg_index == 0 and alg_ptr->resumedFromCheckpoint()) {
-            total_iterations_ = alg_ptr->getChainOffset();
+            total_iterations_ = alg_ptr->chainOffset();
         }
         else {
             alg_ptr->setChainOffset(total_iterations_);
@@ -697,7 +697,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // Count on through the chain: the next algorithm's chain offset, and getIteration_(). An
         // algorithm ends one past its last iteration, so this is the number of chain iterations
         // so far. It is not the next algorithm's start iteration, which is 0.
-        total_iterations_ += alg_ptr->getIteration();
+        total_iterations_ += alg_ptr->iteration();
 
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)
@@ -889,10 +889,10 @@ void GOptimizer::takeCommandLineChain_() {
     std::vector<std::string> replaced;
     replaced.reserve(algorithms_cnt_.size() + 1);
     for(auto const &alg : algorithms_cnt_) {
-        replaced.push_back(alg->getAlgorithmMnemonic());
+        replaced.push_back(alg->algorithmMnemonic());
     }
     if(default_algorithm_) {
-        replaced.push_back("the default algorithm " + default_algorithm_->getAlgorithmMnemonic());
+        replaced.push_back("the default algorithm " + default_algorithm_->algorithmMnemonic());
     }
     if(not replaced.empty()) {
         GEM_LOGGER << cl_algorithms_source_ << " names the chain of this run ("

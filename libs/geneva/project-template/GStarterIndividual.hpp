@@ -135,7 +135,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction getTargetFunction() const;
+    TargetFunction targetFunction() const;
 
     /**
      * @brief Changes this individual for the standard tests: the genome's change and the target function.

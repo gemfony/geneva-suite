@@ -98,7 +98,7 @@ GParetoBenchmarkIndividual::GParetoBenchmarkIndividual(
  *
  * @return The problem
  */
-ParetoBenchmark GParetoBenchmarkIndividual::getProblem() const noexcept {
+ParetoBenchmark GParetoBenchmarkIndividual::problem() const noexcept {
     return problem_;
 }
 

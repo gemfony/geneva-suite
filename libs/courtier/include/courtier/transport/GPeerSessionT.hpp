@@ -451,7 +451,7 @@ private:
             stopping_ = true; // neither an item nor a promise: the server is stopping
             return std::nullopt;
         }
-        const Gem::Courtier::CORRELATION_ID_TYPE id = result.item->getCorrelationId();
+        const Gem::Courtier::CORRELATION_ID_TYPE id = result.item->correlationId();
         command_container_.reset(GFrameKind::WORK);
         command_container_.setTag(Gem::Courtier::GWireProtocolT<processable_type>::workTag());
         command_container_.setOutcome(result.item->processingOutcome());

@@ -461,12 +461,12 @@ void checkCheckpoint(Fs::path const &cp) {
 
     resumed.settings().checkpoint_interval = 0;
     resumed.settings().report_interval = 0;
-    resumed.settings().max_iterations = resumed.getIteration() + 2; // one iteration
+    resumed.settings().max_iterations = resumed.iteration() + 2; // one iteration
     {
         const std::scoped_lock lock(evaluated_mutex);
         evaluated.clear();
     }
-    resumed.optimize(resumed.getIteration() + 1);
+    resumed.optimize(resumed.iteration() + 1);
     const std::scoped_lock lock(evaluated_mutex);
     CHECK(evaluated.size() <= POPULATION - PARENTS);
     for(auto const &values : evaluated) {

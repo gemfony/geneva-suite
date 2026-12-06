@@ -142,8 +142,8 @@ public:
             Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>(
             item.scratch().personalityRef()
         );
-        if(traits && traits->getNeighborhood() == neighborhood_ &&
-           item.getAssignedIteration() == iteration_) {
+        if(traits && traits->neighborhood() == neighborhood_ &&
+           item.assignedIteration() == iteration_) {
             n_failed_.fetch_add(1);
             return Fault::FLAG_ERROR;
         }
@@ -166,7 +166,7 @@ private:
 class SubstitutableCounter : public GFaultInjector {
 public:
     Fault evaluate(const GGenome &item, Gem::Hap::GRandomBase & /*gr*/) override {
-        const std::size_t it = std::min<std::size_t>(item.getAssignedIteration(), N_ITERATIONS - 1);
+        const std::size_t it = std::min<std::size_t>(item.assignedIteration(), N_ITERATIONS - 1);
         evaluated_.at(it).fetch_add(1);
         if(not item.isSubstitutable()) {
             not_substitutable_.at(it).fetch_add(1);
@@ -237,14 +237,14 @@ private:
         for(std::size_t i = 0; i < n_members_; ++i) {
             auto const &ind =
                 algorithm.begin()[static_cast<std::ptrdiff_t>((neighborhood_ * n_members_) + i)];
-            auto const &traits = ind->getPersonalityTraits<
+            auto const &traits = ind->personalityTraits<
                 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm_PersonalityTraits>();
             iterations.back().push_back(
                 Member{
                     .parameters = ind->parameterValues<double>(),
                     .fitness = ind->rawFitness(0),
-                    .personal_best = traits.getPersonalBestQuality().raw,
-                    .neighborhood = traits.getNeighborhood(),
+                    .personal_best = traits.personalBestQuality().raw,
+                    .neighborhood = traits.neighborhood(),
                 }
             );
         }
@@ -280,7 +280,7 @@ TEST_CASE("fault injector: a THROW fault surfaces as EXCEPTION_CAUGHT", "[faulti
     REQUIRE(ind.is_due_for_processing());
     CHECK_THROWS(ind.process()); // process() rethrows a processing exception on failure
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+    CHECK(ind.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 
     GFaultInjectorRegistry::clear();
 }
@@ -295,7 +295,7 @@ TEST_CASE("fault injector: a FLAG_ERROR fault surfaces as ERROR_FLAGGED", "[faul
     REQUIRE(ind.is_due_for_processing());
     CHECK_THROWS(ind.process());
     CHECK(ind.has_errors());
-    CHECK(ind.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
+    CHECK(ind.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
 
     GFaultInjectorRegistry::clear();
 }

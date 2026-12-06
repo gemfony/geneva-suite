@@ -111,7 +111,7 @@ class GNeedyConsumerProviderT final
 
 public:
     // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GNeedyConsumer";
     }
     [[nodiscard]] bool needsClient() const override {

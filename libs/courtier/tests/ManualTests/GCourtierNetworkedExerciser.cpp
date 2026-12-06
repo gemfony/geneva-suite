@@ -69,7 +69,7 @@ int runServer(unsigned short port, std::size_t n, std::size_t fault_every) {
         Courtier::GWebsocketConsumerConfig{.port = port, .serializationMode = BIN}
     );
     consumer->startServer();
-    port = consumer->getPort();
+    port = consumer->port();
     std::cout << "[server] courtier websocket consumer listening on port " << port
               << "; submitting " << n << " items (faultEvery=" << fault_every << ")\n"
               << std::flush;

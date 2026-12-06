@@ -209,7 +209,7 @@ inline Line measureReference(const Schedule &schedule, const IndividualFactory &
     // well below that number, the evaluations overlapped and this was no serial reference.
     // The first iteration evaluates the whole population, every later one the children only.
     const auto population = static_cast<double>(ea_alg_master->configuredPopulationSize());
-    const auto n_children = static_cast<double>(ea_alg_master->getDefaultNChildren());
+    const auto n_children = static_cast<double>(ea_alg_master->defaultNChildren());
     const double n_evaluations =
         population +
         (static_cast<double>(ea_alg_master->settings().max_iterations) - 1.) * n_children;

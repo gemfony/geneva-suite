@@ -324,7 +324,7 @@ public:
      * @brief Direct, shared access to the structural layout (problem metadata).
      * @return A shared handle to the immutable layout describing bounds, grouping and adaption config
      */
-    [[nodiscard]] std::shared_ptr<const GGenomeLayout> getLayout() const noexcept {
+    [[nodiscard]] std::shared_ptr<const GGenomeLayout> layout() const noexcept {
         return layout_;
     }
 
@@ -1028,9 +1028,9 @@ public:
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
     /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
-    void setPolicy(std::shared_ptr<GProblemPolicy> policy);
+    void setSharedPolicy(std::shared_ptr<GProblemPolicy> policy);
     /** @brief @return The shared problem policy referenced by this candidate */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> getPolicy() const {
+    [[nodiscard]] std::shared_ptr<GProblemPolicy> sharedPolicy() const {
         return policy_;
     }
 
@@ -1051,12 +1051,12 @@ public:
         policy_->settings().check();
     }
     /** @brief @return The worst-case evaluation value for the current direction */
-    [[nodiscard]] virtual double getWorstCase() const {
-        return policy_->getWorstCase();
+    [[nodiscard]] virtual double worstCase() const {
+        return policy_->worstCase();
     }
     /** @brief @return The best-case evaluation value for the current direction */
-    [[nodiscard]] virtual double getBestCase() const {
-        return policy_->getBestCase();
+    [[nodiscard]] virtual double bestCase() const {
+        return policy_->bestCase();
     }
 
     /**
@@ -1090,7 +1090,7 @@ public:
         assigned_iteration_ = parent_alg_iteration;
     }
     /** @brief @return The parent algorithm's current iteration */
-    [[nodiscard]] std::uint32_t getAssignedIteration() const {
+    [[nodiscard]] std::uint32_t assignedIteration() const {
         return assigned_iteration_;
     }
 
@@ -1098,8 +1098,8 @@ public:
      * @brief @return The number of adaptions performed during the last adaption (read from the OA
      * scratch, where the adaption machinery records it; 0 if no scratch is attached)
      */
-    [[nodiscard]] std::size_t getNAdaptions() const {
-        return scratch_ ? scratch_->getNAdaptions() : 0;
+    [[nodiscard]] std::size_t nAdaptions() const {
+        return scratch_ ? scratch_->nAdaptions() : 0;
     }
 
     /**
@@ -1159,9 +1159,9 @@ public:
      */
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
-    personality_type &getPersonalityTraits() {
+    personality_type &personalityTraits() {
         return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
-            &getPersonalityTraits()
+            &personalityTraits()
         );
     }
 
@@ -1174,9 +1174,9 @@ public:
      */
     template <typename personality_type>
         requires std::derived_from<personality_type, GPersonalityTraits>
-    [[nodiscard]] const personality_type &getPersonalityTraits() const {
+    [[nodiscard]] const personality_type &personalityTraits() const {
         return *Gem::Common::g_ptr_conversion<GPersonalityTraits, personality_type>(
-            &getPersonalityTraits()
+            &personalityTraits()
         );
     }
 
@@ -1186,7 +1186,7 @@ public:
      * @return A reference to this entity's GPersonalityTraits
      * @throw GException if no personality is set
      */
-    GPersonalityTraits &getPersonalityTraits() {
+    GPersonalityTraits &personalityTraits() {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
             "Empty personality pointer found"
@@ -1199,7 +1199,7 @@ public:
      * @return A const reference to this entity's GPersonalityTraits
      * @throw GException if no personality is set
      */
-    [[nodiscard]] const GPersonalityTraits &getPersonalityTraits() const {
+    [[nodiscard]] const GPersonalityTraits &personalityTraits() const {
         Gem::Common::checkThat(
             nullptr != scratch_->personalityRef(),
             "Empty personality pointer found"
@@ -1230,7 +1230,7 @@ public:
      * @brief A string identifier for the current personality.
      * @return The personality's name(), or "PERSONALITY_NONE" if no personality is set
      */
-    [[nodiscard]] std::string getPersonality() const {
+    [[nodiscard]] std::string personality() const {
         if(scratch_->personalityRef()) {
             return scratch_->personalityRef()->name();
         }
@@ -1605,11 +1605,11 @@ private:
 
     /** @brief @param id The criterion index. @return The stored raw fitness for that criterion */
     [[nodiscard]] double rawFitness_(std::size_t id) const final {
-        return this->getStoredResult(id).rawFitness();
+        return this->storedResult(id).rawFitness();
     }
     /** @brief @param id The criterion index. @return The stored transformed fitness for that criterion */
     [[nodiscard]] double transformedFitness_(std::size_t id) const final {
-        return this->getStoredResult(id).transformedFitness();
+        return this->storedResult(id).transformedFitness();
     }
     /** @brief @return A vector of all stored raw fitness results */
     [[nodiscard]] std::vector<double> rawFitnesses_() const final;

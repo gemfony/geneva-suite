@@ -80,7 +80,7 @@ TEST_CASE(
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setPopulationPosition(i));
-        CHECK(p_test.getPopulationPosition() == i);
+        CHECK(p_test.populationPosition() == i);
     }
 }
 
@@ -92,7 +92,7 @@ TEST_CASE(
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setParentId(i));
-        CHECK(p_test.getParentId() == i);
+        CHECK(p_test.parentId() == i);
         CHECK(p_test.parentIdSet() == true);
         CHECK_NOTHROW(p_test.unsetParentId());
         CHECK(p_test.parentIdSet() == false);
@@ -109,14 +109,14 @@ TEST_CASE(
         OA::GBaseParChildPersonalityTraits p_test;
         p_test.setParentId(id);
         REQUIRE(p_test.parentIdSet());
-        CHECK(p_test.getParentId() == id);
+        CHECK(p_test.parentId() == id);
 
         for(auto const mode :
             {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
             OA::GBaseParChildPersonalityTraits restored;
             restored.fromString(p_test.toString(mode), mode);
             REQUIRE(restored.parentIdSet());
-            CHECK(restored.getParentId() == id);
+            CHECK(restored.parentId() == id);
         }
     }
 
@@ -135,7 +135,7 @@ TEST_CASE("GBaseParChildPersonalityTraits: reading an unset parent id throws", "
     OA::GBaseParChildPersonalityTraits p_test;
 
     CHECK_NOTHROW(p_test.unsetParentId());
-    CHECK_THROWS_AS(p_test.getParentId(), Gem::Common::GException);
+    CHECK_THROWS_AS(p_test.parentId(), Gem::Common::GException);
 }
 
 /******************************************************************************/
@@ -166,7 +166,7 @@ TEST_CASE(
 
     for(std::size_t i = 0; i < 10; i++) {
         CHECK_NOTHROW(p_test.setNeighborhood(i));
-        CHECK(p_test.getNeighborhood() == i);
+        CHECK(p_test.neighborhood() == i);
     }
 }
 

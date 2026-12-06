@@ -625,7 +625,7 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     );
     std::vector<GConsumerProviderPtrT<processable_type>> providers =
         consumerCatalog<processable_type>()->values();
-    std::ranges::sort(providers, {}, [](const auto &p) { return p->getMnemonic(); });
+    std::ranges::sort(providers, {}, [](const auto &p) { return p->mnemonic(); });
     for(const auto &p : providers) {
         p->registerOptions(gpb_);
     }
@@ -969,7 +969,7 @@ template <ProcessableItem processable_type>
 std::string consumerListing(const std::optional<GConsumerModules> &location) {
     std::vector<std::string> names;
     for(const auto &p : consumerCatalog<processable_type>()->values()) {
-        names.push_back(p->getMnemonic());
+        names.push_back(p->mnemonic());
     }
     if(location) {
         for(auto &name : location->available()) {

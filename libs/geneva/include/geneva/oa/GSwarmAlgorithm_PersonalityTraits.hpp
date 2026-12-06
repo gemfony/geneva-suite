@@ -107,7 +107,7 @@ public:
     /**
      * @brief Retrieves the id of the neighborhood the individual is in at present
      */
-    [[nodiscard]] std::size_t getNeighborhood() const;
+    [[nodiscard]] std::size_t neighborhood() const;
 
     /** @brief Sets the no_position_update_ flag */
     void setNoPositionUpdate();
@@ -128,13 +128,13 @@ public:
     /**
      * @brief Allows to retrieve the personal best individual
      */
-    [[nodiscard]] std::shared_ptr<Genome::GGenome> getPersonalBest() const;
+    [[nodiscard]] std::shared_ptr<Genome::GGenome> personalBest() const;
     /** @brief Resets the personal best individual */
     void resetPersonalBest();
     /**
      * @brief Retrieve quality of personally best individual
      */
-    [[nodiscard]] Fitness getPersonalBestQuality() const;
+    [[nodiscard]] Fitness personalBestQuality() const;
 
     /**
      * @brief Changes these traits for the standard tests: the base's change and the neighborhood.

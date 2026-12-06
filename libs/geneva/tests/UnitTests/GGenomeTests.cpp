@@ -522,7 +522,7 @@ TEST_CASE(
         b.addDoubles(1000, Genome::Bounds{-10., 10.}).separateGroups();
         Sphere ind;
         ind.setGenome(b.build());
-        roundtrip(ind.getLayout());
+        roundtrip(ind.layout());
     }
     SECTION("double groups of 10 (the image case)") {
         GGenomeBuilder b;
@@ -531,7 +531,7 @@ TEST_CASE(
         }
         Sphere ind;
         ind.setGenome(b.build());
-        roundtrip(ind.getLayout());
+        roundtrip(ind.layout());
     }
     SECTION("the existing mixed layout") {
         GGenomeBuilder b;
@@ -541,7 +541,7 @@ TEST_CASE(
         b.addBools(2);
         Sphere ind;
         ind.setGenome(b.build());
-        roundtrip(ind.getLayout());
+        roundtrip(ind.layout());
     }
 }
 
@@ -556,15 +556,15 @@ TEST_CASE("GGenomeLayout::layoutId survives a serialization round-trip", "[flat]
     b.addBools(2);
     Sphere ind;
     ind.setGenome(b.build());
-    const LayoutId before = ind.getLayout()->layoutId();
+    const LayoutId before = ind.layout()->layoutId();
 
     Sphere restored;
     restored.fromString(
         ind.toString(Gem::Common::SerializationMode::BINARY),
         Gem::Common::SerializationMode::BINARY
     );
-    CHECK(restored.getLayout()->layoutId() == before);
-    CHECK(restored.getLayout()->sameStructure(*ind.getLayout()));
+    CHECK(restored.layout()->layoutId() == before);
+    CHECK(restored.layout()->sameStructure(*ind.layout()));
 }
 
 /******************************************************************************/
@@ -591,7 +591,7 @@ TEST_CASE(
     ind.setGenome(b.build());
     ind.randomInit(ActivityMode::ALL); // vary the stored values, so the map does work
 
-    auto const &layout = *ind.getLayout();
+    auto const &layout = *ind.layout();
     auto const matches = [](std::uint8_t active, ActivityMode am) {
         return am == ActivityMode::ALL || (am == ActivityMode::ADAPTED) == (active != 0);
     };
@@ -748,7 +748,7 @@ TEST_CASE(
     ind.internalDoubleValues()[1] = std::nextafter(0.5, 0.);
     ind.internalFloatValues()[1] = std::nextafter(0.5F, 0.F);
 
-    auto const &layout = *ind.getLayout();
+    auto const &layout = *ind.layout();
     auto const selected = [](std::uint8_t active, ActivityMode am) {
         return am == ActivityMode::ALL || (am == ActivityMode::ADAPTED) == (active != 0);
     };
@@ -902,7 +902,7 @@ TEST_CASE("GGenomeBuilder: interned group labels", "[flat]") {
     Sphere restored;
     restored.fromString(json, Gem::Common::SerializationMode::JSON);
 
-    std::shared_ptr<const GGenomeLayout> restored_layout = restored.getLayout();
+    std::shared_ptr<const GGenomeLayout> restored_layout = restored.layout();
     REQUIRE(restored_layout);
     CHECK(restored_layout->labels == layout->labels);
     CHECK(restored_layout->groupsForLabel("position").size() == 2);
@@ -928,7 +928,7 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
     b.addBools(2);                                             // one bool group
     Sphere ind;
     ind.setGenome(b.build());
-    auto l = ind.getLayout();
+    auto l = ind.layout();
     REQUIRE(l);
 
     Sphere restored;
@@ -936,7 +936,7 @@ TEST_CASE("GGenome: layout interning round-trips losslessly (compact + escape ro
         ind.toString(Gem::Common::SerializationMode::BINARY),
         Gem::Common::SerializationMode::BINARY
     );
-    auto rl = restored.getLayout();
+    auto rl = restored.layout();
     REQUIRE(rl);
     // The reconstructed per-value arrays must be identical to the original.
     CHECK(rl->d.lower == l->d.lower);
@@ -1269,7 +1269,7 @@ TEST_CASE(
     ind.process(res);
 
     CHECK(ind.is_processed());
-    CHECK(ind.getStoredResult(0).rawFitness() == injected); // external value taken verbatim
+    CHECK(ind.storedResult(0).rawFitness() == injected); // external value taken verbatim
 }
 
 // A derived individual round-trips its value identity through EVERY serialization mode the string
@@ -1323,8 +1323,8 @@ TEST_CASE(
     b.addBools(3).separateGroups();
     Sphere host;
     host.setGenome(b.build());
-    const GGenomeLayout original = *host.getLayout();
-    const auto original_id = host.getLayout()->layoutId();
+    const GGenomeLayout original = *host.layout();
+    const auto original_id = host.layout()->layoutId();
 
     // Binary codec.
     {
@@ -1378,7 +1378,7 @@ TEST_CASE(
         ));
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
-        CHECK(restored.getLayout()->layoutId() == ind.getLayout()->layoutId());
+        CHECK(restored.layout()->layoutId() == ind.layout()->layoutId());
     }
 
     // JSON codec (human-readable checkpoint form).
@@ -1399,7 +1399,7 @@ TEST_CASE(
         ));
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
-        CHECK(restored.getLayout()->layoutId() == ind.getLayout()->layoutId());
+        CHECK(restored.layout()->layoutId() == ind.layout()->layoutId());
     }
 }
 
@@ -1433,7 +1433,7 @@ TEST_CASE(
         ));
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
-        CHECK(restored.getLayout()->layoutId() == ind.getLayout()->layoutId());
+        CHECK(restored.layout()->layoutId() == ind.layout()->layoutId());
     }
 }
 
@@ -1456,7 +1456,7 @@ TEST_CASE(
         auto ind = std::make_unique<GemSphere>(5);
         ind->setParameterValues<double>(vals);
         ind->addConstraint(GConstraintCombiner());
-        REQUIRE(ind->getPolicy()->hasConstraint());
+        REQUIRE(ind->sharedPolicy()->hasConstraint());
         return ind;
     };
 
@@ -1469,7 +1469,7 @@ TEST_CASE(
         GBinaryIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & make_nvp("ind", restored)); // an unregistered tag would throw here
         CHECK(
-            restored.getPolicy()->hasConstraint()
+            restored.sharedPolicy()->hasConstraint()
         ); // the polymorphic constraint was reconstructed
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
@@ -1483,7 +1483,7 @@ TEST_CASE(
         GemSphere restored(5);
         GJsonIArchive ia(oa.str());
         REQUIRE_NOTHROW(ia & make_nvp("ind", restored));
-        CHECK(restored.getPolicy()->hasConstraint());
+        CHECK(restored.sharedPolicy()->hasConstraint());
         auto const v = restored.parameterValues<double>();
         CHECK(v == vals);
     }
@@ -1936,10 +1936,10 @@ TEST_CASE(
     }
 
     // Every produced individual binds to the SAME shared layout instance (built once).
-    std::shared_ptr<const GGenomeLayout> layout0 = inds[0]->getLayout();
+    std::shared_ptr<const GGenomeLayout> layout0 = inds[0]->layout();
     REQUIRE(layout0);
     for(const auto &ind : inds) {
-        CHECK(ind->getLayout().get() == layout0.get()); // pointer identity: one shared layout
+        CHECK(ind->layout().get() == layout0.get()); // pointer identity: one shared layout
     }
 
     // The layout reflects the config defaults (par_dim == 5 constrained doubles).
@@ -2003,7 +2003,7 @@ using Gem::Courtier::GWireSerializationContext;
 using Gem::Courtier::GWireSerializationScope;
 
 GWireBlobId widOf(const ManyGroups &ind) {
-    return ind.getLayout()->layoutId();
+    return ind.layout()->layoutId();
 }
 std::vector<double> valuesOf(ManyGroups &ind) {
     auto const v = ind.parameterValues<double>();
@@ -2061,10 +2061,10 @@ TEST_CASE(
         CHECK(worker_reg.size() == 1); // the worker cached the layout it received
         rc.fromString(s_second, mode::BINARY);
     }
-    REQUIRE(ra.getLayout());
-    REQUIRE(rc.getLayout());
-    CHECK(ra.getLayout()->sameStructure(*a.getLayout()));
-    CHECK(rc.getLayout()->sameStructure(*c.getLayout()));
+    REQUIRE(ra.layout());
+    REQUIRE(rc.layout());
+    CHECK(ra.layout()->sameStructure(*a.layout()));
+    CHECK(rc.layout()->sameStructure(*c.layout()));
     CHECK(valuesOf(ra) == a_vals);
     CHECK(valuesOf(rc) == c_vals); // id-only item reconstructed its own values + the shared layout
 }
@@ -2115,8 +2115,8 @@ TEST_CASE(
 
     ManyGroups r;
     r.fromString(s_full, mode::BINARY); // loads with no scope
-    REQUIRE(r.getLayout());
-    CHECK(r.getLayout()->sameStructure(*a.getLayout()));
+    REQUIRE(r.layout());
+    CHECK(r.layout()->sameStructure(*a.layout()));
     CHECK(valuesOf(r) == a_vals);
 
     // A self-contained (interned=false) stream also loads fine UNDER a worker scope (the tag, not the
@@ -2130,7 +2130,7 @@ TEST_CASE(
         GWireSerializationScope const scope(&worker_ctx);
         r2.fromString(s_full, mode::BINARY);
     }
-    CHECK(r2.getLayout()->sameStructure(*a.getLayout()));
+    CHECK(r2.layout()->sameStructure(*a.layout()));
     CHECK(valuesOf(r2) == a_vals);
     CHECK(worker_reg.empty()); // a full-form stream does not populate the cache by id
 }
@@ -2156,7 +2156,7 @@ TEST_CASE(
     returned->process();
     REQUIRE(returned->is_processed());
     const std::vector<double> returned_vals = valuesOf(*returned);
-    const double returned_fitness = returned->getStoredResult(0).rawFitness();
+    const double returned_fitness = returned->storedResult(0).rawFitness();
     REQUIRE(
         server_vals != returned_vals
     ); // the two genomes really differ (guards the checks below)
@@ -2164,7 +2164,7 @@ TEST_CASE(
     // absorbResultsFrom(): results absorbed, genome KEPT.
     server_item.absorbResultsFrom(*returned);
     CHECK(server_item.is_processed());
-    CHECK(server_item.getStoredResult(0).rawFitness() == returned_fitness);
+    CHECK(server_item.storedResult(0).rawFitness() == returned_fitness);
     CHECK(valuesOf(server_item) == server_vals); // genome untouched (`evaluation` semantics)
 
     // loadContentFrom(): full in-place deep copy; the object is not relocated (its address is fixed here,
@@ -2177,7 +2177,7 @@ TEST_CASE(
     CHECK(&failed == failed_addr);            // no relocation
     CHECK(valuesOf(failed) == returned_vals); // now a full copy of the source's genome
     CHECK(failed.is_processed());
-    CHECK(failed.getStoredResult(0).rawFitness() == returned_fitness);
+    CHECK(failed.storedResult(0).rawFitness() == returned_fitness);
 }
 
 /******************************************************************************/
@@ -2248,7 +2248,7 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     auto worker_copy = server_item.clone<ManyGroups>();
     worker_copy->randomInit(ActivityMode::ALL);
     worker_copy->process();
-    const double worker_fitness = worker_copy->getStoredResult(0).rawFitness();
+    const double worker_fitness = worker_copy->storedResult(0).rawFitness();
 
     Courtier::GCommandContainerT<GGenome> frame{Courtier::GFrameKind::WORK, std::move(worker_copy)};
     Courtier::makeReturnFrame(frame);
@@ -2276,8 +2276,8 @@ TEST_CASE("An evaluation return carries the computed results to the live slot", 
     );
 
     CHECK(server_item.is_processed());
-    CHECK(server_item.getStoredResult(0).rawFitness() == worker_fitness); // the results arrived ...
-    CHECK(valuesOf(server_item) == server_vals); // ... and nothing else moved
+    CHECK(server_item.storedResult(0).rawFitness() == worker_fitness); // the results arrived ...
+    CHECK(valuesOf(server_item) == server_vals);                       // ... and nothing else moved
 }
 
 /******************************************************************************/
@@ -2287,10 +2287,10 @@ void checkTypedHalf(const GGenome &restored, const GGenome &original) {
     CHECK(restored.is_processed());
     REQUIRE(restored.numberOfResults() == 2);
     for(std::size_t i = 0; i < 2; ++i) {
-        CHECK(restored.getStoredResult(i).rawFitness() == original.getStoredResult(i).rawFitness());
+        CHECK(restored.storedResult(i).rawFitness() == original.storedResult(i).rawFitness());
         CHECK(
-            restored.getStoredResult(i).transformedFitness() ==
-            original.getStoredResult(i).transformedFitness()
+            restored.storedResult(i).transformedFitness() ==
+            original.storedResult(i).transformedFitness()
         );
     }
     CHECK(restored.mayBePreProcessed() == original.mayBePreProcessed());
@@ -2311,7 +2311,7 @@ TEST_CASE(
     ind.vetoPostProcessing(true);
     ind.process();
     REQUIRE(ind.is_processed());
-    REQUIRE(ind.getStoredResult(1).rawFitness() != ind.getStoredResult(0).rawFitness());
+    REQUIRE(ind.storedResult(1).rawFitness() != ind.storedResult(0).rawFitness());
 
     for(auto const m : {mode::BINARY, mode::JSON}) {
         Gem::Tests::TwoCriteria restored;
@@ -2471,7 +2471,7 @@ TEST_CASE(
             std::this_thread::sleep_for(1ms);
             continue;
         }
-        if(p->getCorrelationId() == VICTIM) {
+        if(p->correlationId() == VICTIM) {
             // The slow worker keeps computing and never checks in -- neither on the first hand-out nor
             // on any re-dispatch -- so the slot is still unreturned when the batch retires.
             if(not slow_worker_copy) {
@@ -2488,7 +2488,7 @@ TEST_CASE(
 
     // The slow worker finally finishes and answers with an `evaluation` -- results only, no individual.
     slow_worker_copy->process();
-    const double late_fitness = slow_worker_copy->getStoredResult(0).rawFitness();
+    const double late_fitness = slow_worker_copy->storedResult(0).rawFitness();
     Courtier::GCommandContainerT<GGenome> frame{
         Courtier::GFrameKind::WORK,
         std::move(slow_worker_copy)
@@ -2504,9 +2504,7 @@ TEST_CASE(
     CHECK(reaped[0]->is_processed());
     auto *reaped_genome = dynamic_cast<GGenome *>(reaped[0].get());
     REQUIRE(reaped_genome != nullptr);
-    CHECK(
-        reaped_genome->getStoredResult(0).rawFitness() == late_fitness
-    ); // the worker's result ...
+    CHECK(reaped_genome->storedResult(0).rawFitness() == late_fitness); // the worker's result ...
     auto const reaped_vals = reaped_genome->parameterValues<double>();
     CHECK(reaped_vals == victim_vals); // ... on the retained genome
 }
@@ -2570,7 +2568,7 @@ TEST_CASE("Wire send-once: a worker never references a blob by id", "[flat][wire
         REQUIRE_NOTHROW(back1.fromString(first_return, mode::BINARY));
         ManyGroups back2;
         REQUIRE_NOTHROW(back2.fromString(second_return, mode::BINARY));
-        CHECK(back2.getLayout()->sameStructure(*original.getLayout()));
+        CHECK(back2.layout()->sameStructure(*original.layout()));
     }
 }
 
@@ -2647,7 +2645,7 @@ TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
-    config.port = consumer->getPort(); // the server chose a free port; its clients are told
+    config.port = consumer->port(); // the server chose a free port; its clients are told
 
     constexpr std::size_t N_CLIENTS = 3;
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
@@ -2696,7 +2694,7 @@ TEST_CASE("Wire send-once over a real websocket loopback interns one layout", "[
     // Send-once: a single layout served the whole population over all clients (had each item carried its
     // own layout copy this would still be 1, since the blob store keys by content id -- but more to the
     // point, the interning path was exercised and is consistent).
-    CHECK(consumer->getInternedBlobCount() == 1);
+    CHECK(consumer->internedBlobCount() == 1);
 
     consumer->stopServer();
     CHECK_FALSE(any_threw.load());
@@ -2739,7 +2737,7 @@ TEST_CASE(
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
-    config.port = consumer->getPort(); // the server chose a free port; its clients are told
+    config.port = consumer->port(); // the server chose a free port; its clients are told
 
     constexpr std::size_t N_CLIENTS = 3;
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
@@ -2828,7 +2826,7 @@ TEST_CASE(
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->setInternedBlobCapacity(2); // below the 4 distinct layouts -> eviction is forced
     consumer->startServer();
-    config.port = consumer->getPort(); // the server chose a free port; its clients are told
+    config.port = consumer->port(); // the server chose a free port; its clients are told
 
     constexpr std::size_t N_CLIENTS = 3;
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
@@ -2873,9 +2871,9 @@ TEST_CASE(
             ++with_genome;
         }
     }
-    CHECK(processed == N);                        // correct despite eviction + re-inline mid-run
-    CHECK(with_genome == N);                      // each item kept its own full genome
-    CHECK(consumer->getInternedBlobCount() <= 2); // the capacity bound was honoured
+    CHECK(processed == N);                     // correct despite eviction + re-inline mid-run
+    CHECK(with_genome == N);                   // each item kept its own full genome
+    CHECK(consumer->internedBlobCount() <= 2); // the capacity bound was honoured
 
     consumer->stopServer();
     CHECK_FALSE(any_threw.load());
@@ -2904,7 +2902,7 @@ TEST_CASE(
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
-    config.port = consumer->getPort(); // the server chose a free port; its clients are told
+    config.port = consumer->port(); // the server chose a free port; its clients are told
 
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
     std::vector<std::thread> client_threads;
@@ -3199,7 +3197,7 @@ TEST_CASE(
     );
     GMarshallerProviderPtr provider = std::move(*holder);
     REQUIRE(provider);
-    CHECK(provider->getMnemonic() == "cuda");
+    CHECK(provider->mnemonic() == "cuda");
     CHECK(provider->gpuConfigFile() == PROBE_GPU_CONFIG_FILE);
     CHECK(provider->provide()->scalarKind() == Gem::Courtier::GPU::GPUScalarKind::DOUBLE);
 
@@ -3240,10 +3238,8 @@ TEST_CASE("A built-in and a module register an algorithm through the same seam",
     REQUIRE(stored);
     auto stored_factory = std::dynamic_pointer_cast<oa_factory_t>(stored);
     REQUIRE(stored_factory); // would be null if a provider wrapper sat in between
-    CHECK(stored_factory->getMnemonic() == "ea");
-    CHECK(
-        stored_factory->getName() == stored_factory->getAlgorithmName()
-    ); // one name, two spellings
+    CHECK(stored_factory->mnemonic() == "ea");
+    CHECK(stored_factory->name() == stored_factory->algorithmName()); // one name, two spellings
 
     // (b) The module path (the author helper an OA module's manifest entry point calls) produces the very
     // same handle: one contribution, tagged as the OA kind, whose thunk hands back the factory across the
@@ -3291,11 +3287,11 @@ public:
         return nullptr;
     }
     /** @brief The name it gives itself @return "x190-provider" */
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "x190-provider";
     }
     /** @brief A name for listings @return "ProbeOAProvider" */
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "ProbeOAProvider";
     }
 };
@@ -3311,11 +3307,11 @@ public:
         return nullptr;
     }
     /** @brief The name it gives itself @return "x190-unshared" */
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "x190-unshared";
     }
     /** @brief A name for listings @return "UnsharedOAProvider" */
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "UnsharedOAProvider";
     }
     /** @brief Another store than the program's @return Its address */
@@ -3332,11 +3328,11 @@ public:
         return nullptr;
     }
     /** @brief The device target @return "x190-unshared" */
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "x190-unshared";
     }
     /** @brief A name for listings @return "UnsharedMarshallerProvider" */
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "UnsharedMarshallerProvider";
     }
     /** @brief The GPU consumer's configuration file @return An empty path */
@@ -3573,7 +3569,7 @@ TEST_CASE(
     auto const f2 = std::make_shared<GIndividualFactoryT<FactorySphere>>(base / "claimonce2.json");
 
     go.registerContentCreator(f1); // first claim succeeds
-    REQUIRE(go.getContentCreator());
+    REQUIRE(go.contentCreator());
     // A second registration (here a second compiled-in creator; the same guard fires for an
     // individual a module contributed) is refused: one individual type per process.
     CHECK_THROWS(go.registerContentCreator(f2));
@@ -3800,7 +3796,7 @@ TEST_CASE(
 
     for(std::uint32_t i = 1; i < 10; i++) {
         CHECK_NOTHROW(p_test.setAssignedIteration(i));
-        CHECK(p_test.getAssignedIteration() == i);
+        CHECK(p_test.assignedIteration() == i);
     }
 }
 
@@ -3902,7 +3898,7 @@ TEST_CASE("GGenome::modifyForTest changes the genome", "[flat]") {
     Sphere original(3);
     Sphere changed(original);
     CHECK(changed.modifyForTest());
-    CHECK(changed.getAssignedIteration() == original.getAssignedIteration() + 1);
+    CHECK(changed.assignedIteration() == original.assignedIteration() + 1);
     CHECK_THROWS_AS(
         changed.compare(
             original,

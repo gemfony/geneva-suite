@@ -213,7 +213,7 @@ public:
      * @brief Retrieves the configured orchestration-pool size (0: the assigned hardware threads).
      * @return The configured number of orchestration threads
      */
-    [[nodiscard]] unsigned int getNOrchestrationThreads() const {
+    [[nodiscard]] unsigned int nOrchestrationThreads() const {
         return n_orchestration_threads_;
     }
 

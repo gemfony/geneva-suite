@@ -251,7 +251,7 @@ public:
     /**
      * @brief The export format this emitter was constructed with
      */
-    [[nodiscard]] DataFormat getDataFormat() const;
+    [[nodiscard]] DataFormat dataFormat() const;
 
 private:
     DataFormat format_ = DataFormat::CSV; ///< The selected on-disk export format

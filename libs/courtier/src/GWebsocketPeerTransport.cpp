@@ -71,7 +71,7 @@ constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
  * @param name The owner's name, for the log and for the thread budget ("<name>:io")
  * @param listen_address The IP address to listen on, IPv4 or IPv6 ("0.0.0.0": every IPv4
  *        interface); checked by start()
- * @param port The port to listen on; 0 lets the system choose (see getPort())
+ * @param port The port to listen on; 0 lets the system choose (see port())
  * @param options How the peer of every connection is set up (name, frame type, control-frame
  *        logging, ping interval)
  * @param n_threads The number of I/O threads; 0 means one per hardware thread assigned to the
@@ -357,7 +357,7 @@ std::chrono::milliseconds GWebsocketListener::keepAlive() const {
 
 /******************************************************************************/
 /** @return The port asked for before start(), the bound one afterwards */
-unsigned short GWebsocketListener::getPort() const noexcept {
+unsigned short GWebsocketListener::port() const noexcept {
     return port_.load();
 }
 

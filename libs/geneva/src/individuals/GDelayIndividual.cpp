@@ -114,7 +114,7 @@ std::vector<double> GDelayIndividual::evaluate() {
  *
  * @return The current fixed sleep time, expressed as a duration in seconds
  */
-std::chrono::duration<double> GDelayIndividual::getFixedSleepTime() const {
+std::chrono::duration<double> GDelayIndividual::fixedSleepTime() const {
     return std::chrono::duration<double>(fixed_sleep_time_);
 }
 
@@ -153,7 +153,7 @@ void GDelayIndividual::setMayCrash(bool may_crash, double throw_probability) {
  *
  * @return true if the fitness function is configured to possibly throw, false otherwise
  */
-bool GDelayIndividual::getMayCrash() const {
+bool GDelayIndividual::mayCrash() const {
     return may_crash_;
 }
 
@@ -163,7 +163,7 @@ bool GDelayIndividual::getMayCrash() const {
  *
  * @return The configured throw probability, in the range [0, 1]
  */
-double GDelayIndividual::getCrashLikelihood() const {
+double GDelayIndividual::crashLikelihood() const {
     return throw_likelihood_;
 }
 
@@ -199,7 +199,7 @@ void GDelayIndividual::setRandomSleep(
  *
  * @return true if random sleeping is enabled, false if a fixed sleep time is used
  */
-bool GDelayIndividual::getMaySleepRandomly() const {
+bool GDelayIndividual::maySleepRandomly() const {
     return sleep_randomly_;
 }
 
@@ -209,7 +209,7 @@ bool GDelayIndividual::getMaySleepRandomly() const {
  *
  * @return A (lower, upper) tuple bounding the random sleep period, in seconds
  */
-std::tuple<double, double> GDelayIndividual::getSleepWindow() const {
+std::tuple<double, double> GDelayIndividual::sleepWindow() const {
     return rand_sleep_boundaries_;
 };
 

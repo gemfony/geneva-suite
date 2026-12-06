@@ -228,9 +228,7 @@ void GSwarmAlgorithm::updatePersonalBest(const std::unique_ptr<Genome::GGenome> 
     // freshly-evaluated position (there is no prior best to compare against yet). The steady-state,
     // guarded update -- only re-register when strictly better -- lives in updatePersonalBestIfBetter().
     // The traits keep a copy of their own, loaded into the stored best in place once there is one.
-    ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>().registerPersonalBest(
-        *ind_ptr
-    );
+    ind_ptr->personalityTraits<GSwarmAlgorithm_PersonalityTraits>().registerPersonalBest(*ind_ptr);
 }
 
 /******************************************************************************/
@@ -254,12 +252,12 @@ void GSwarmAlgorithm::updatePersonalBestIfBetter(const std::unique_ptr<Genome::G
     // init() warns once if the individuals expose multiple criteria; the others are not considered here.
     if(isStrictlyBetter(
            ind_ptr->transformedFitness(0),
-           ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-               .getPersonalBestQuality()
+           ind_ptr->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+               .personalBestQuality()
                .transformed,
            m
        )) {
-        ind_ptr->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>().registerPersonalBest(
+        ind_ptr->personalityTraits<GSwarmAlgorithm_PersonalityTraits>().registerPersonalBest(
             *ind_ptr
         );
     }
@@ -436,8 +434,7 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                 for(std::size_t i = 0; i < n_missing; i++) {
                     auto particle = neighborhood_bests_cnt_.at(n)->clone<Genome::GGenome>();
                     particle->setPersonality(this->getPersonalityTraits_());
-                    auto &traits =
-                        particle->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>();
+                    auto &traits = particle->personalityTraits<GSwarmAlgorithm_PersonalityTraits>();
                     traits.setNeighborhood(n);
                     traits.registerPersonalBest(*particle);
                     population().insert(population().begin() + first_ni_pos, std::move(particle));
@@ -462,12 +459,12 @@ void GSwarmAlgorithm::adjustNeighborhoods() {
                     // Randomly initialize the item and prevent position updates
                     (*(population().begin() + first_ni_pos))->randomInit(ActivityMode::ADAPTED);
                     (*(population().begin() + first_ni_pos))
-                        ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+                        ->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                         .setNoPositionUpdate();
 
                     // Set the neighborhood as required
                     (*(population().begin() + first_ni_pos))
-                        ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+                        ->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                         .setNeighborhood(n);
                 }
             }
@@ -570,13 +567,13 @@ void GSwarmAlgorithm::updatePositions() {
             // Update the neighborhood ids
             population()
                 .at(neighborhood_offset)
-                ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+                ->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                 .setNeighborhood(n);
 
             // Note: global/n bests and velocities haven't been determined yet in the first iteration and are not needed there
             if(afterFirstIteration() &&
                not(*current)
-                      ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+                      ->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
                       .checkNoPositionUpdateAndReset()) {
                 // Update the swarm positions:
                 updateIndividualPositions(
@@ -629,7 +626,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
 
     // Extract the personal best
     std::shared_ptr<Genome::GGenome> const personal_best =
-        ind->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>().getPersonalBest();
+        ind->personalityTraits<GSwarmAlgorithm_PersonalityTraits>().personalBest();
 
     // Further error checks
     checkThat(nullptr != personal_best, "Found empty individual \"personal_best\"");
@@ -720,8 +717,7 @@ void GSwarmAlgorithm::updateIndividualPositions(
     // Add or subtract the velocity parameters to the individual's parameters, depending on
     // the number of stalls and the value of the settings_.repulsion_threshold variable. This allows
     // the algorithm to escape local optima, if settings_.repulsion_threshold is > 0.
-    if(0 < settings_.repulsion_threshold &&
-       this->getStallCounter() >= settings_.repulsion_threshold) {
+    if(0 < settings_.repulsion_threshold && this->stallCounter() >= settings_.repulsion_threshold) {
         Gem::Common::subtractVec<double>(
             ind_vec,
             vel_vec
@@ -799,7 +795,7 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     // Update the iteration of older individuals (they will keep their old neighborhood id)
     // and attach them to the data vector
     for(auto &item_ptr : old_work_items) {
-        item_ptr->setAssignedIteration(this->getIteration());
+        item_ptr->setAssignedIteration(this->iteration());
         this->push_back(std::move(item_ptr));
     }
     old_work_items.clear();
@@ -807,17 +803,16 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Sort according to the individuals' neighborhoods
     std::ranges::sort(population(), std::ranges::less{}, [](const auto &item_ptr) {
-        return item_ptr->template getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-            .getNeighborhood();
+        return item_ptr->template personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+            .neighborhood();
     });
 
     // Now update the number of items in each neighborhood: First reset the number of members of each neighborhood
     std::ranges::fill(n_neighborhood_members_cnt_, 0UZ);
     // Then update the number of individuals in each neighborhood
     for(const auto &item_ptr : population()) {
-        n_neighborhood_members_cnt_[item_ptr
-                                        ->getPersonalityTraits<GSwarmAlgorithm_PersonalityTraits>()
-                                        .getNeighborhood()] += 1;
+        n_neighborhood_members_cnt_[item_ptr->personalityTraits<GSwarmAlgorithm_PersonalityTraits>()
+                                        .neighborhood()] += 1;
     }
 
     // The population is repaired per-iteration in GSwarmAlgorithm::adjustNeighborhoods().
@@ -843,7 +838,7 @@ Fitness GSwarmAlgorithm::findBests() {
             }
         ),
         "an individual of iteration ",
-        this->getIteration(),
+        this->iteration(),
         " is unprocessed or has errors"
     );
 
@@ -937,8 +932,8 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
 void GSwarmAlgorithm::updateGlobalBest(MaxMode mode) {
     std::size_t best_local_id = 0;
     Fitness best_local_fitness{
-        .raw = population().at(0)->getWorstCase(),
-        .transformed = population().at(0)->getWorstCase()
+        .raw = population().at(0)->worstCase(),
+        .transformed = population().at(0)->worstCase()
     };
 
     // Identify the best individuals among all neighborhood bests
@@ -1095,7 +1090,7 @@ void GSwarmAlgorithm::fillUpNeighborhood1() {
  * @param neighborhood The id of the neighborhood whose current member count should be retrieved
  * @return The current number of individuals in a given neighborhood
  */
-std::size_t GSwarmAlgorithm::getCurrentNNeighborhoodMembers(const std::size_t &neighborhood) const {
+std::size_t GSwarmAlgorithm::currentNNeighborhoodMembers(const std::size_t &neighborhood) const {
     return n_neighborhood_members_cnt_[neighborhood];
 }
 

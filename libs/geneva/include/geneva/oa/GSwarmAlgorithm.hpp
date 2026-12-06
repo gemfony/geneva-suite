@@ -281,7 +281,7 @@ public:
     /**
      * @brief Retrieves the current number of individuals in a given neighborhood.
      */
-    std::size_t getCurrentNNeighborhoodMembers(const std::size_t &neighborhood) const;
+    std::size_t currentNNeighborhoodMembers(const std::size_t &neighborhood) const;
 
     /**
      * @brief Allows to check whether neighborhoods are filled up with random individuals.

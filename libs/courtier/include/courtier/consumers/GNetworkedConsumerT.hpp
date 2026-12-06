@@ -369,7 +369,7 @@ protected:
             if(not p) {
                 return;
             }
-            in_flight.set(p->getCorrelationId(), checkout);
+            in_flight.set(p->correlationId(), checkout);
         }
         /**
          * @brief Drops an id the session is done with (nothing left for the lease to reclaim).
@@ -486,7 +486,7 @@ protected:
         BatchState &b = it->second;
         using Gem::Courtier::DispatchState;
         const std::size_t slot = decodeSlot(id);
-        const auto ds = (slot < b.items.size() && b.items[slot]) ? b.items[slot]->getDispatchState()
+        const auto ds = (slot < b.items.size() && b.items[slot]) ? b.items[slot]->dispatchState()
                                                                  : DispatchState::NONE;
         if(ds != DispatchState::IN_FLIGHT && ds != DispatchState::PENDING) {
             ++n_dropped_returns_; // out of range, not in the batch, or a duplicate of a done slot
@@ -614,7 +614,7 @@ protected:
         BatchState &b = it->second;
         const std::size_t slot = decodeSlot(id);
         if(slot >= b.items.size() || not b.items[slot] ||
-           b.items[slot]->getDispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
+           b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
            b.checkouts[slot] != checkout) {
             return;
         }
@@ -695,7 +695,7 @@ protected:
                 if(not item) {
                     continue;
                 }
-                if(item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+                if(item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                     item->setCorrelationId(encodeId(key, static_cast<std::size_t>(k)));
                     item->setDispatchState(Gem::Courtier::DispatchState::PENDING);
                     ++n_sel;
@@ -767,12 +767,12 @@ protected:
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
                     // Retain only THIS batch's still-unreturned slots (PENDING/IN_FLIGHT == MISSING):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
-                    const auto ds = b.items[k] ? b.items[k]->getDispatchState()
+                    const auto ds = b.items[k] ? b.items[k]->dispatchState()
                                                : Gem::Courtier::DispatchState::NONE;
                     if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
                                       ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
                         late_store_.retain(
-                            b.items[k]->getCorrelationId(),
+                            b.items[k]->correlationId(),
                             this->clone_item_(b.items[k])
                         );
                     }
@@ -982,7 +982,7 @@ private:
                 // dispatch_'s selection comment -- the span may carry null / already-resolved
                 // slots).
                 while(b.cursor < b.items.size() &&
-                      (not b.items[b.cursor] || b.items[b.cursor]->getDispatchState() !=
+                      (not b.items[b.cursor] || b.items[b.cursor]->dispatchState() !=
                                                     Gem::Courtier::DispatchState::PENDING)) {
                     ++b.cursor;
                 }
@@ -1091,7 +1091,7 @@ private:
         std::optional<std::uint64_t> checkout = std::nullopt
     ) {
         if(slot >= b.items.size() || not b.items[slot] ||
-           b.items[slot]->getDispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
+           b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
            (checkout && *checkout != b.checkouts[slot])) {
             return false;
         }
@@ -1126,7 +1126,7 @@ private:
         }
         for(std::size_t k = 0; k < b.items.size(); ++k) {
             if(not b.items[k] ||
-               b.items[k]->getDispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT) {
+               b.items[k]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT) {
                 continue;
             }
             const auto due = b.checked_out_at[k] + reclaim_lease_;

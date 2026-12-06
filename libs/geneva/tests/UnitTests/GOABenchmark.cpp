@@ -207,7 +207,7 @@ double timedRun(std::shared_ptr<oa_type> &pop, double budget_s, std::size_t &ite
     const auto t0 = std::chrono::steady_clock::now();
     pop->optimize();
     const auto t1 = std::chrono::steady_clock::now();
-    iterations_out = pop->getIteration();
+    iterations_out = pop->iteration();
     return std::chrono::duration<double>(t1 - t0).count();
 }
 

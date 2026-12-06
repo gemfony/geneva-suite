@@ -530,7 +530,7 @@ public:
      *
      * @return The currently configured sort order
      */
-    [[nodiscard]] SortOrder getSortOrder() const {
+    [[nodiscard]] SortOrder sortOrder() const {
         return sort_order_;
     }
 
@@ -682,7 +682,7 @@ public:
      *
      * @return The maximum number of items the queue may hold (0 means unlimited)
      */
-    [[nodiscard]] std::size_t getMaxSize() const {
+    [[nodiscard]] std::size_t maxSize() const {
         return max_size_;
     }
 

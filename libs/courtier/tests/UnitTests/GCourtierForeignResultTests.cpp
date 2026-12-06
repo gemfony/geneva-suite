@@ -219,7 +219,7 @@ TEST_CASE(
             Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
-    relay.setUpstream(second->getPort());
+    relay.setUpstream(second->port());
     relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 0);
     release->count_down();
 

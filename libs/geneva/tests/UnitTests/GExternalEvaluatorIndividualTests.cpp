@@ -262,7 +262,7 @@ TEST_CASE(
 
     Individuals::GExternalEvaluatorIndividualFactory factory(config);
     auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
-    CHECK(ind->getNExpectedResults() == 2);
+    CHECK(ind->nExpectedResults() == 2);
 
     REQUIRE_NOTHROW(ind->process());
     REQUIRE(ind->numberOfResults() == 2);

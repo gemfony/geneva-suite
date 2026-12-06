@@ -218,7 +218,7 @@ int main(int argc, char *const *argv) {
     // Before the first draw: a source that has started on the CPU stays there
     Gem::Hap::setUseGpuRandomNumbers(gpu);
     if(producers > 0) {
-        Gem::Hap::randomFactory()->setNProducerThreads(static_cast<std::uint16_t>(producers));
+        Gem::Hap::randomFactory()->setNRandomNumberThreads(static_cast<std::uint16_t>(producers));
     }
 
     const std::uint64_t default_total = quick ? 50'000'000ULL : 500'000'000ULL;

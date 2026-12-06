@@ -113,7 +113,7 @@ public:
     /**
      * @brief Allows to retrieve the value of the use_raw_evaluation_ variable.
      */
-    [[nodiscard]] bool getUseRawEvaluation() const;
+    [[nodiscard]] bool useRawEvaluation() const;
 
     /**
      * @brief Changes this monitor for the standard tests: whether it reports raw evaluations. A

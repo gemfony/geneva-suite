@@ -100,7 +100,7 @@ void GSepCmaEvolutionStrategySettings::check() const {
 
 /******************************************************************************/
 
-double GSepCmaEvolutionStrategy::getSigma() const {
+double GSepCmaEvolutionStrategy::sigma() const {
     return sigma_;
 }
 
@@ -457,7 +457,7 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
 
     // --- rank-1 path p_c, with the h_sigma stalling switch ----------------------
     // h_sigma guards the rank-1 update against an over-long step early on.
-    const std::uint32_t gen = this->getIteration() + 1;
+    const std::uint32_t gen = this->iteration() + 1;
     double const hsig_threshold =
         (1.4 + 2. / (static_cast<double>(n_) + 1.)) * chi_n_ *
         std::sqrt(1. - std::pow(1. - c_sigma_, 2. * static_cast<double>(gen)));

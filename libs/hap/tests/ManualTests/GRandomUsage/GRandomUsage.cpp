@@ -362,7 +362,7 @@ int main(int argc, char **argv) {
     std::vector<double> init_corr;
     std::vector<double> init_lf_corr;
 
-    randomFactory()->setNProducerThreads(n_producer_threads);
+    randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Set the random number generation mode as requested
     auto const gr_ptr = newRandomProxy(rnr_production_mode);

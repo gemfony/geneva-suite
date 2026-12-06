@@ -285,7 +285,7 @@ void requireCompleteEvaluation(Genome::GGenome const &ind, std::size_t pos) {
     if(not ind.is_processed()) {
         return;
     }
-    for(auto const &[criterion, result] : ind.getStoredResults() | std::views::enumerate) {
+    for(auto const &[criterion, result] : ind.storedResults() | std::views::enumerate) {
         if(not result.transformedFitnessSet()) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
@@ -313,8 +313,8 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
     std::filesystem::path output_file;
     output_file = this->settings().checkpoint_directory /
                   std::filesystem::path(
-                      "checkpoint-" + this->getAlgorithmMnemonic() + "-" +
-                      (this->halted() ? "final" : Gem::Common::to_string(getIteration())) + "-" +
+                      "checkpoint-" + this->algorithmMnemonic() + "-" +
+                      (this->halted() ? "final" : Gem::Common::to_string(iteration())) + "-" +
                       Gem::Common::to_string(bestGlobalFitness().transformed) + "-" +
                       this->settings().checkpoint_base_name
                   );
@@ -356,7 +356,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
 void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_file) {
     // The algorithm that wrote the file is its first field; the rest is read only if it is ours
     GCheckpointRead cp;
-    cp.read_algorithm_of = this->getAlgorithmMnemonic();
+    cp.read_algorithm_of = this->algorithmMnemonic();
     readCheckpointFile(cp_file, this->settings().checkpoint_format, cp);
     if(cp.mnemonic != cp.read_algorithm_of) {
         throw Gem::Common::GException(
@@ -388,9 +388,9 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
     // individual holds its own. Re-share the first individual's policy, so that a setter called on one
     // individual changes the rules for every candidate again, as it did before the checkpoint.
     if(not this->empty()) {
-        auto const shared_policy = population_.at(0)->getPolicy();
+        auto const shared_policy = population_.at(0)->sharedPolicy();
         for(auto &ind : population_) {
-            ind->setPolicy(shared_policy);
+            ind->setSharedPolicy(shared_policy);
         }
     }
 
@@ -464,7 +464,7 @@ void GOptimizationAlgorithmBase::requireIndividuals_() const {
     Gem::Common::checkThat(
         not this->empty(),
         "The algorithm \"",
-        this->getAlgorithmName(),
+        this->algorithmName(),
         "\" got no individual to start from. Add at least one before the call to optimize()."
     );
     auto const empty_handle =
@@ -472,7 +472,7 @@ void GOptimizationAlgorithmBase::requireIndividuals_() const {
     Gem::Common::checkThat(
         empty_handle == population_.end(),
         "The algorithm \"",
-        this->getAlgorithmName(),
+        this->algorithmName(),
         "\" got an empty handle in place of an individual at position ",
         std::distance(population_.begin(), empty_handle)
     );
@@ -492,7 +492,7 @@ void GOptimizationAlgorithmBase::resizePopulation_(std::size_t n_slots, SlotFill
     Gem::Common::checkThat(
         n_slots > 0,
         "The algorithm \"",
-        this->getAlgorithmName(),
+        this->algorithmName(),
         "\" was asked for a population of size 0."
     );
 
@@ -558,7 +558,7 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
  * point for all optimization algorithms.
  *
  * @param offset Specifies the iteration number to start with (non-zero when resuming from a
- *   checkpoint file; the later algorithms of a GOptimizer chain start at 0, see getChainOffset())
+ *   checkpoint file; the later algorithms of a GOptimizer chain start at 0, see chainOffset())
  * @return This object, after the optimization run has completed
  */
 // NOLINTNEXTLINE(readability-function-size) -- the single top-level optimization lifecycle driver (setup, the init/cycle/checkpoint/halt loop, teardown) shared by every optimization algorithm; splitting the sequenced setup->loop->teardown would scatter one coherent control-flow entry point
@@ -643,7 +643,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // from a checkpoint goes on with the best-so-far records and the stall counter it holds: they
     // belong to the state of the run, which started before this job.
     if(not resumed_from_checkpoint_) {
-        double const worst_case = population_.at(0)->getWorstCase();
+        double const worst_case = population_.at(0)->worstCase();
         best_known_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
         best_current_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
 
@@ -699,7 +699,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         if(maxEvaluationsHaltSet() && n_evaluations_ - evaluations_before > announced) {
             throw Gem::Common::GException(
                 Gem::Common::g_error_streamer()
-                << "The algorithm " << this->getAlgorithmMnemonic() << " announced " << announced
+                << "The algorithm " << this->algorithmMnemonic() << " announced " << announced
                 << " evaluations for iteration " << iteration_ << '\n'
                 << "but requested " << (n_evaluations_ - evaluations_before)
                 << ", so the limit max_evaluations cannot be kept." << '\n'
@@ -795,7 +795,7 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
     Gem::Common::checkThat(
         with_scratch == population_.end(),
         "The algorithm \"",
-        this->getAlgorithmName(),
+        this->algorithmName(),
         "\" was given an individual at position ",
         std::distance(population_.begin(), with_scratch),
         " that carries the scratch of an optimization algorithm. A run hands its individuals on "
@@ -831,7 +831,7 @@ void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
     // left in stdout's buffer would be torn by a message the logger writes after it
     switch(im) {
     case Gem::Geneva::InfoMode::INIT:
-        std::cout << "Starting an optimization run with algorithm \"" << this->getAlgorithmName()
+        std::cout << "Starting an optimization run with algorithm \"" << this->algorithmName()
                   << "\"" << '\n'
                   << std::flush;
         break;
@@ -843,7 +843,7 @@ void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
         auto const [known_raw, known_transformed] = this->bestGlobalFitness();
         std::cout << std::format(
                          "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
-                         this->getIteration(),
+                         this->iteration(),
                          current_raw,
                          current_transformed,
                          known_raw,
@@ -853,8 +853,8 @@ void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
     } break;
 
     case Gem::Geneva::InfoMode::END:
-        std::cout << "End of optimization reached in algorithm \"" << this->getAlgorithmName()
-                  << "\"" << '\n'
+        std::cout << "End of optimization reached in algorithm \"" << this->algorithmName() << "\""
+                  << '\n'
                   << std::flush;
         break;
     };
@@ -963,13 +963,13 @@ void GOptimizationAlgorithmBase::clear() noexcept {
  *
  * @return The number of evaluations of the run so far
  */
-std::uint64_t GOptimizationAlgorithmBase::getNEvaluations() const {
+std::uint64_t GOptimizationAlgorithmBase::nEvaluations() const {
     return n_evaluations_;
 }
 
 /******************************************************************************/
 /**
- * Adds evaluations to the count of the run (see getNEvaluations()).
+ * Adds evaluations to the count of the run (see nEvaluations()).
  *
  * @param n_evaluations The number of evaluations to add
  */
@@ -993,9 +993,9 @@ std::uint32_t GOptimizationAlgorithmBase::getIteration_() const {
  * is identical to the iteration the optimization starts with.
  *
  * @return The starting iteration offset (non-zero when resuming from a checkpoint; the later
- *   algorithms of a GOptimizer chain start at 0, see getChainOffset())
+ *   algorithms of a GOptimizer chain start at 0, see chainOffset())
  */
-std::uint32_t GOptimizationAlgorithmBase::getStartIteration() const {
+std::uint32_t GOptimizationAlgorithmBase::startIteration() const {
     return offset_;
 }
 
@@ -1020,7 +1020,7 @@ void GOptimizationAlgorithmBase::setChainOffset(std::uint32_t chain_offset) {
  *
  * @return The iterations of the chain before this algorithm
  */
-std::uint32_t GOptimizationAlgorithmBase::getChainOffset() const {
+std::uint32_t GOptimizationAlgorithmBase::chainOffset() const {
     return chain_offset_;
 }
 
@@ -1030,7 +1030,7 @@ std::uint32_t GOptimizationAlgorithmBase::getChainOffset() const {
  *
  * @return The current stall counter (number of consecutive improvement-free iterations)
  */
-std::uint32_t GOptimizationAlgorithmBase::getStallCounter() const {
+std::uint32_t GOptimizationAlgorithmBase::stallCounter() const {
     return stall_counter_;
 }
 
@@ -1178,7 +1178,7 @@ bool GOptimizationAlgorithmBase::afterFirstIteration() const {
 bool GOptimizationAlgorithmBase::checkpointFits(const std::filesystem::path &p) const {
     GCheckpointRead cp; // no read_algorithm_of: the head alone is read
     readCheckpointFile(p, this->settings().checkpoint_format, cp);
-    return cp.mnemonic == this->getAlgorithmMnemonic();
+    return cp.mnemonic == this->algorithmMnemonic();
 }
 
 /******************************************************************************/
@@ -1214,7 +1214,7 @@ void GOptimizationAlgorithmBase::discardUnusableItems_(
 ) {
     if(not status.is_complete) {
         std::erase_if(population_, [](const std::unique_ptr<Genome::GGenome> &p) -> bool {
-            return (p->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS);
+            return (p->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS);
         });
     }
 
@@ -1342,7 +1342,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
     // return whose lineage is still present (a re-dispatched individual whose fresh copy already
     // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
     auto seen = population_ |
-                std::views::transform([](const auto &p) { return p->getSubmissionUuid(); }) |
+                std::views::transform([](const auto &p) { return p->submissionUuid(); }) |
                 std::ranges::to<std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>>();
     retainIntegrableLateReturns(items, seen);
 
@@ -1350,12 +1350,12 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOld
     // lateReturnMaxAge() iterations. The default (max()) means "no window" -- the common case, skipped
     // entirely. GParChild (EA/SA) returns 1 here: a child evaluated in iteration N typically returns
     // during N+1, so a one-generation window admits exactly those and discards staler returns. iteration
-    // >= getAssignedIteration() always holds (no item from the future), so the subtraction cannot underflow.
+    // >= assignedIteration() always holds (no item from the future), so the subtraction cannot underflow.
     const std::uint32_t max_age = this->lateReturnMaxAge();
     if(max_age != std::numeric_limits<std::uint32_t>::max()) {
-        const std::uint32_t iteration = this->getIteration();
+        const std::uint32_t iteration = this->iteration();
         std::erase_if(items, [iteration, max_age](const auto &x) -> bool {
-            return (iteration - x->getAssignedIteration()) > max_age;
+            return (iteration - x->assignedIteration()) > max_age;
         });
     }
     return items;
@@ -1383,7 +1383,7 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
     // or that recurs within this batch. set::insert reports false on a duplicate, so the first occurrence
     // of each UUID is kept and every later one removed.
     std::erase_if(items, [&seen](const auto &x) -> bool {
-        return not seen.insert(x->getSubmissionUuid()).second;
+        return not seen.insert(x->submissionUuid()).second;
     });
 }
 
@@ -1399,7 +1399,7 @@ void GOptimizationAlgorithmBase::saveCheckpoint(std::filesystem::path const &out
     // Non-owning, as in GCommonInterfaceT::toStream(): the archive must not delete *this; saving
     // never mutates, so the const_cast is safe
     GCheckpointFile<std::shared_ptr<GOptimizationAlgorithmBase>> const cp{
-        .mnemonic = this->getAlgorithmMnemonic(),
+        .mnemonic = this->algorithmMnemonic(),
         .geneva_version = GEM_VERSION_STRING,
         .geneva_commit = std::string(Gem::Common::gemCommit()),
         .algorithm = std::shared_ptr<GOptimizationAlgorithmBase>(
@@ -1496,7 +1496,7 @@ GOptimizationAlgorithmBase::getBestIterationIndividuals_() const {
  * @brief Allows to set the personality type of the individuals
  */
 void GOptimizationAlgorithmBase::setIndividualPersonalities() {
-    const std::string oa_mnemonic = this->getAlgorithmMnemonic();
+    const std::string oa_mnemonic = this->algorithmMnemonic();
     for(auto const &ind : population_) {
         // The rich personality OBJECT is OA scratch -- it rides on the individual itself. Each individual
         // gets its own (getPersonalityTraits_() returns a fresh instance per call). On a checkpoint resume,
@@ -1607,7 +1607,7 @@ void GOptimizationAlgorithmBase::markIteration() {
  */
 void GOptimizationAlgorithmBase::markIndividualPositions() {
     for(auto const &[pos, individual] : population_ | std::views::enumerate) {
-        individual->getPersonalityTraits<GPositionPersonalityTraits>().setPopulationPosition(
+        individual->personalityTraits<GPositionPersonalityTraits>().setPopulationPosition(
             static_cast<std::size_t>(pos)
         );
     }
@@ -1783,7 +1783,7 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
     if(not next) {
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
-            << "The algorithm " << this->getAlgorithmMnemonic()
+            << "The algorithm " << this->algorithmMnemonic()
             << " cannot state the evaluations of its iterations," << '\n'
             << "so it does not support the limit max_evaluations ("
             << this->settings().max_evaluations << "). Set it to 0 for this algorithm." << '\n'
@@ -1795,7 +1795,7 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
         throw Gem::Common::GException(
             Gem::Common::g_error_streamer()
             << "The limit max_evaluations " << this->settings().max_evaluations
-            << " of the algorithm " << this->getAlgorithmMnemonic() << " leaves no room" << '\n'
+            << " of the algorithm " << this->algorithmMnemonic() << " leaves no room" << '\n'
             << "for the " << *next << " evaluations of its first iteration (" << n_evaluations_
             << " used so far)." << '\n'
         );

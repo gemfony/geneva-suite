@@ -240,7 +240,7 @@ TEST_CASE(
 #endif
 
 // The check of g_ptr_conversion() (without NDEBUG) runs on every conversion, e.g. per
-// getPersonalityTraits<>() of an individual. The two type names of its message are built only when
+// personalityTraits<>() of an individual. The two type names of its message are built only when
 // it fails: before, both were demangled into std::strings on every call. The allocations are
 // counted by replacing the global allocation functions in this executable.
 

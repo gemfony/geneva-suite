@@ -227,7 +227,7 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Random numbers are our most valuable good. Set the number of threads
-    randomFactory()->setNProducerThreads(options.n_random_number_threads);
+    randomFactory()->setNRandomNumberThreads(options.n_random_number_threads);
 
     /****************************************************************************/
     // If this is a client in networked mode, we can just start the listener and

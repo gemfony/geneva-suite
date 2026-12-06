@@ -88,10 +88,10 @@ public:
     std::shared_ptr<GGPUMarshallerHandle> provide() override {
         return std::make_shared<GIdleMarshaller<item_type>>();
     }
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return "cuda";
     }
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "idle marshaller";
     }
     [[nodiscard]] const std::string &gpuConfigFile() const override {

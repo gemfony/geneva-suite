@@ -177,7 +177,7 @@ void GExternalEvaluatorIndividual::setProgramName(const std::string &program_nam
  *
  * @return The path / name of the external evaluation program
  */
-std::string GExternalEvaluatorIndividual::getProgramName() const {
+std::string GExternalEvaluatorIndividual::programName() const {
     return program_name_;
 }
 
@@ -198,7 +198,7 @@ void GExternalEvaluatorIndividual::setCustomOptions(const std::string &custom_op
  *
  * @return The custom options string forwarded to the external program
  */
-std::string GExternalEvaluatorIndividual::getCustomOptions() const {
+std::string GExternalEvaluatorIndividual::customOptions() const {
     return custom_options_;
 }
 
@@ -225,7 +225,7 @@ void GExternalEvaluatorIndividual::setExchangeBaseName(const std::string &parame
  *
  * @return The name, without ".json"
  */
-std::string GExternalEvaluatorIndividual::getExchangeBaseName() const {
+std::string GExternalEvaluatorIndividual::exchangeBaseName() const {
     return parameter_file_base_name_;
 }
 
@@ -254,7 +254,7 @@ void GExternalEvaluatorIndividual::setNExpectedResults(const std::size_t &n_resu
  * @return The number of result values the external program is expected to return (the number of
  * stored results)
  */
-std::size_t GExternalEvaluatorIndividual::getNExpectedResults() const {
+std::size_t GExternalEvaluatorIndividual::nExpectedResults() const {
     return this->numberOfResults();
 }
 
@@ -275,7 +275,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
     // Transform this object into a JSON batch document
     Json::object batch_out;
     batch_out["dataType"] = "run_parameters";
-    batch_out["run_id"] = this->getRunId();
+    batch_out["run_id"] = this->runId();
     batch_out["n_individuals"] = static_cast<std::size_t>(1);
     batch_out["individuals"] = Json::array{this->toJSON()};
 
@@ -301,7 +301,7 @@ std::vector<double> GExternalEvaluatorIndividual::evaluate() {
                 Gem::Common::howItEnded(run.program, evaluation_time_limit_),
             run
         ));
-        return std::vector<double>(this->numberOfResults(), this->getWorstCase());
+        return std::vector<double>(this->numberOfResults(), this->worstCase());
     }
     if(not run.result) {
         throw Gem::Common::GException(
@@ -371,7 +371,7 @@ std::vector<double> GExternalEvaluatorIndividual::parseExternalResults_(
                           << "individuals[0].isValid is \"false\"" << '\n';
 
             for(double &r : results) {
-                r = this->getWorstCase();
+                r = this->worstCase();
             }
 
             // Make sure the individual can be recognized as invalid by Geneva
@@ -421,7 +421,7 @@ void GExternalEvaluatorIndividual::setRunId(const std::string &run_id) {
  *
  * @return The run identifier assigned to this individual
  */
-std::string GExternalEvaluatorIndividual::getRunId() const {
+std::string GExternalEvaluatorIndividual::runId() const {
     return run_id_;
 }
 
@@ -442,7 +442,7 @@ void GExternalEvaluatorIndividual::setRemoveExecTemporaries(bool remove_exec_tem
  *
  * @return true if the run directory of each exchange is removed after it, false otherwise
  */
-bool GExternalEvaluatorIndividual::getRemoveExecTemporaries() const {
+bool GExternalEvaluatorIndividual::removeExecTemporaries() const {
     return remove_exec_temporaries_;
 }
 
@@ -465,7 +465,7 @@ void GExternalEvaluatorIndividual::setEvaluationTimeLimit(
  *
  * @return The wall-clock time limit; 0: none
  */
-std::chrono::seconds GExternalEvaluatorIndividual::getEvaluationTimeLimit() const {
+std::chrono::seconds GExternalEvaluatorIndividual::evaluationTimeLimit() const {
     return evaluation_time_limit_;
 }
 
@@ -764,7 +764,7 @@ void GExternalEvaluatorIndividual::archive(
 
     Json::object batch_out;
     batch_out["dataType"] = "archive_data";
-    batch_out["run_id"] = arch.front()->getRunId();
+    batch_out["run_id"] = arch.front()->runId();
     batch_out["n_individuals"] = arch.size();
 
     Json::array individuals;
@@ -773,14 +773,14 @@ void GExternalEvaluatorIndividual::archive(
     }
     batch_out["individuals"] = std::move(individuals);
 
-    std::string const parameter_file = arch.front()->getExchangeBaseName() + ".json";
+    std::string const parameter_file = arch.front()->exchangeBaseName() + ".json";
     Gem::Common::GFileExchangeSpec spec;
-    spec.program = arch.front()->getProgramName();
-    spec.arguments = customOptionArguments(arch.front()->getCustomOptions());
+    spec.program = arch.front()->programName();
+    spec.arguments = customOptionArguments(arch.front()->customOptions());
     spec.arguments.emplace_back("--archive");
     spec.arguments.push_back(runFileArgument("--input=", parameter_file));
     spec.inputs.emplace_back(parameter_file, Gem::Common::prettyPrintJson(batch_out));
-    spec.keep = not arch.front()->getRemoveExecTemporaries();
+    spec.keep = not arch.front()->removeExecTemporaries();
 
     auto const run = Gem::Common::runWithFileExchange(spec, ".");
     if(not succeeded(run.program)) {

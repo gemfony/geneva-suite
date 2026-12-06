@@ -114,7 +114,7 @@ public:
     /** @brief Allows to set the demo function */
     void setTargetFunction(TargetFunction);
     /** @brief Allows to retrieve the current demo function */
-    TargetFunction getTargetFunction() const;
+    TargetFunction targetFunction() const;
 
     //---------------------------------------------------------------------------
     // GIndividualFactoryT<GFMinIndividual> hooks. The individual supplies the static hooks the generic

@@ -313,7 +313,7 @@ public:
     ~GParameterPropertyParser() = default;
 
     /** @brief Retrieves the raw parameter description */
-    [[nodiscard]] std::string getRawParameterDescription() const;
+    [[nodiscard]] std::string rawParameterDescription() const;
     /** @brief Allows to check whether parsing has already taken place */
     [[nodiscard]] bool isParsed() const;
 
@@ -333,7 +333,7 @@ private:
 
 public:
     /** @brief Retrieve the number of "simple scan" items */
-    [[nodiscard]] std::size_t getNSimpleScanItems() const;
+    [[nodiscard]] std::size_t nSimpleScanItems() const;
 
     /***************************************************************************/
     /**
@@ -358,7 +358,7 @@ public:
     [[nodiscard]] std::tuple<
         typename std::vector<parPropSpec<par_type>>::const_iterator,
         typename std::vector<parPropSpec<par_type>>::const_iterator>
-    getIterators() const {
+    iterators() const {
         // Make sure parsing has happened.
         if(not parsed_) {
             throw Gem::Common::GException(
@@ -383,7 +383,7 @@ public:
             else {
                 static_assert(
                     false,
-                    "GParameterPropertyParser::getIterators<par_type>: unsupported parameter type"
+                    "GParameterPropertyParser::iterators<par_type>: unsupported parameter type"
                 );
             }
         }();

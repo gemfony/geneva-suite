@@ -114,7 +114,7 @@ void GBaseParChildPersonalityTraits::setParentId(const std::size_t &parent_id) {
  *
  * @return The parent's id; throws a GException if the parent id is unset
  */
-std::size_t GBaseParChildPersonalityTraits::getParentId() const {
+std::size_t GBaseParChildPersonalityTraits::parentId() const {
     if(parent_id_) {
         return *parent_id_;
     }

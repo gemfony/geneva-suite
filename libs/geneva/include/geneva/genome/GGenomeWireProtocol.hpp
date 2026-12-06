@@ -149,7 +149,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         payload_type &payload
     ) {
         tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION);
-        payload.results = item.getStoredResults();
+        payload.results = item.storedResults();
         payload.validity_level = item.validityLevel();
         return false;
     }

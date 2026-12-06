@@ -259,7 +259,7 @@ TEST_CASE(
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
     std::vector<std::thread> client_threads;
     std::atomic<bool> any_threw{false};
@@ -322,8 +322,8 @@ TEST_CASE(
         resumed.setAdaptionConfig(config_of());
         resumed.settings().checkpoint_interval = 0;
         resumed.settings().report_interval = 0;
-        resumed.settings().max_iterations = resumed.getIteration() + 2;
-        resumed.optimize(resumed.getIteration() + 1);
+        resumed.settings().max_iterations = resumed.iteration() + 2;
+        resumed.optimize(resumed.iteration() + 1);
         resumed_ok = true;
     }
 
@@ -339,7 +339,7 @@ TEST_CASE(
 
     REQUIRE_FALSE(final_cp.empty());
     REQUIRE(resumed_ok);
-    CHECK(resumed.getIteration() > first.getIteration());
+    CHECK(resumed.iteration() > first.iteration());
     CHECK(resumed.getBestGlobalIndividual<GSelfRegisteredProblem>() != nullptr);
     CHECK_FALSE(any_threw.load());
 }

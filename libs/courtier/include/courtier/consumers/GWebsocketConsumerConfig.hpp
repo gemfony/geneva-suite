@@ -66,7 +66,7 @@ struct GWebsocketConsumerConfig {
     /// Client: the name or address of the server
     std::string ip = GCONSUMERDEFAULTSERVER;
     /**
-     * Server: the port to listen on (0: a free port, see getPort()). Client: the server's port.
+     * Server: the port to listen on (0: a free port, see port()). Client: the server's port.
      * The command line's default is GCONSUMERDEFAULTPORT instead: there server and client are
      * two processes and have to agree on a port without being told
      */

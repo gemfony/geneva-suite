@@ -71,11 +71,11 @@ public:
     /** @brief The device target the marshaller is registered under */
     static constexpr const char *DEVICE_TARGET = "cuda";
 
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return std::string(MNEMONIC);
     }
     // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "GGPUConsumerT";
     }
     /** @brief The GPU consumer has no command-line options @param gpb Unused */

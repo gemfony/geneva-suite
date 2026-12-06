@@ -739,7 +739,7 @@ inline ScriptKind classifyForScript(
     throw Gem::Common::GException(
         Gem::Common::g_error_streamer()
         << "In " << where << ": Error!" << '\n'
-        << "the " << backend_name << " backend does not support " << p.getPlotterName()
+        << "the " << backend_name << " backend does not support " << p.plotterName()
         << "; use the ROOT backend for it" << '\n'
     );
 }
@@ -776,8 +776,7 @@ inline void validateScriptPads(
                 throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "In " << where << ": Error!" << '\n'
-                    << "an overlay (" << sp->getPlotterName()
-                    << ") requests a surface projection -- "
+                    << "an overlay (" << sp->plotterName() << ") requests a surface projection -- "
                     << "only the primary plot of a pad can be drawn as a projected surface" << '\n'
                 );
             }
@@ -786,7 +785,7 @@ inline void validateScriptPads(
                     Gem::Common::g_error_streamer()
                     << "In " << where << ": Error!" << '\n'
                     << "a 2-d and a 3-d graph cannot share a single " << backend_name << " pad ("
-                    << p->getPlotterName() << " vs. " << sp->getPlotterName() << ")" << '\n'
+                    << p->plotterName() << " vs. " << sp->plotterName() << ")" << '\n'
                 );
             }
         }

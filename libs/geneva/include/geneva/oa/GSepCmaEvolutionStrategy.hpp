@@ -304,7 +304,7 @@ public:
     }
 
     /** @brief Retrieves the current global step size (sigma). @return the current sigma */
-    double getSigma() const;
+    double sigma() const;
 
     /**
      * @brief Changes this algorithm for the standard tests: the base's change, the initial sigma and the

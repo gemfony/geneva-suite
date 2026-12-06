@@ -127,7 +127,7 @@ void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pr
         if(victim(id) && mistreated_once.insert(id).second) {
             if(mode == Misbehave::REQUEUE_IT) {
                 consumer.requeue(
-                    p->getCorrelationId()
+                    p->correlationId()
                 ); // immediate put-back (as a websocket session-death would do)
             }
             // mode == ABANDON: simply drop it -- never check it in; the reclaim lease must recover it
@@ -908,7 +908,7 @@ TEST_CASE(
 
     auto first = checkoutBlocking(consumer);
     auto second = checkoutBlocking(consumer);
-    CHECK(first->getCorrelationId() != second->getCorrelationId());
+    CHECK(first->correlationId() != second->correlationId());
 
     // Return the HIGH slot first: with aliased ids it would have been written into the LOW slot.
     if(first->get_stored_number() != HIGH) {
@@ -940,7 +940,7 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
     });
 
     auto p = checkoutBlocking(consumer);
-    consumer.requeue(p->getCorrelationId()); // the slot is PENDING again, as after a lease reclaim
+    consumer.requeue(p->correlationId()); // the slot is PENDING again, as after a lease reclaim
     CHECK(consumer.requeuedCount() == 1);
 
     p->process();
@@ -976,7 +976,7 @@ TEST_CASE(
 
     auto p = checkoutBlocking(consumer); // the batch is registered once this returns
     CHECK(p->get_stored_number() == 0);
-    CHECK(batch[1]->getDispatchState() == Courtier::DispatchState::NONE);
+    CHECK(batch[1]->dispatchState() == Courtier::DispatchState::NONE);
 
     p->process();
     consumer.checkin(std::move(p));
@@ -1106,13 +1106,13 @@ TEST_CASE(
 
     CHECK(completed);
     CHECK(n_thrown == 0);
-    CHECK(batch[BAD]->getProcessingStatus() == Courtier::ProcessingStatus::ERROR_FLAGGED);
+    CHECK(batch[BAD]->processingStatus() == Courtier::ProcessingStatus::ERROR_FLAGGED);
     CHECK(
-        batch[BAD]->getStoredErrorDescriptions().contains(
+        batch[BAD]->storedErrorDescriptions().contains(
             standard ? "clone refused by the test" : "not a std::exception"
         )
     );
-    CHECK(batch[BAD]->getDispatchState() == Courtier::DispatchState::DONE);
+    CHECK(batch[BAD]->dispatchState() == Courtier::DispatchState::DONE);
     for(std::size_t k = 0; k < N; ++k) {
         if(k != BAD) {
             CHECK(batch[k]->is_processed());
@@ -1152,7 +1152,7 @@ TEST_CASE(
     p->process();
 
     const auto processing_time = [](const item_ptr &item) {
-        return std::get<1>(item->getProcessingTimes());
+        return std::get<1>(item->processingTimes());
     };
 
     SECTION("a foreign result that carries its item") {

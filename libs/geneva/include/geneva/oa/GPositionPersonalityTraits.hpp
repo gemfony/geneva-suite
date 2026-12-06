@@ -89,7 +89,7 @@ public:
      * @brief Retrieves the position of the individual in the population.
      * @return The individual's stored position in the population
      */
-    [[nodiscard]] std::size_t getPopulationPosition() const {
+    [[nodiscard]] std::size_t populationPosition() const {
         return pop_pos_;
     }
 

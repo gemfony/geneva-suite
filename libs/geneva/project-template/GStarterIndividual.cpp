@@ -58,7 +58,7 @@ void GStarterIndividual::setTargetFunction(TargetFunction target_function) {
  *
  * @return The id of the currently selected demo function
  */
-TargetFunction GStarterIndividual::getTargetFunction() const {
+TargetFunction GStarterIndividual::targetFunction() const {
     return target_function_;
 }
 

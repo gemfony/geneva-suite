@@ -298,7 +298,7 @@ void GBasePlotter::setLegendPosition(LegendPosition position) {
 /**
  * @return Where the legend of this plotter's pad lies
  */
-LegendPosition GBasePlotter::getLegendPosition() const {
+LegendPosition GBasePlotter::legendPosition() const {
     return legend_position_;
 }
 
@@ -466,7 +466,7 @@ std::vector<GPlotColumn> GBasePlotter::dataColumns() const {
  */
 void GBasePlotter::appendRow([[maybe_unused]] std::span<const double> row) {
     throw GException(
-        g_error_streamer() << getPlotterName() << " does not support generic row append." << '\n'
+        g_error_streamer() << plotterName() << " does not support generic row append." << '\n'
     );
 }
 
@@ -581,12 +581,12 @@ std::unique_ptr<GBasePlotter> makePlotter(const GPlotSpec &spec) {
     p->setXAxisLogarithmic(spec.x_log);
     p->setYAxisLogarithmic(spec.y_log);
     p->setDrawingArguments(spec.drawing_args);
-    // A 2-d histogram's spec reports its set2DOpt() choice as its drawing arguments; it is the
+    // A 2-d histogram's spec reports its setDrawOption() choice as its drawing arguments; it is the
     // choice again, not arguments of its own, so that an overlay keeps adding ",same".
     if(auto *h2 = dynamic_cast<GHistogram2D *>(p.get())) {
         if(const auto option = GHistogram2D::drawingOptionNamed(spec.drawing_args)) {
             h2->setDrawingArguments("");
-            h2->set2DOpt(*option);
+            h2->setDrawOption(*option);
         }
     }
     p->setPadTitle(spec.pad_title);
@@ -696,8 +696,7 @@ void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> 
     if(not this->isCompatible(sp)) {
         throw GException(
             g_error_streamer() << "Received incompatible secondary plotter" << '\n'
-                               << sp->getPlotterName() << " in plotter " << this->getPlotterName()
-                               << '\n'
+                               << sp->plotterName() << " in plotter " << this->plotterName() << '\n'
         );
     }
 
@@ -715,7 +714,7 @@ void GBasePlotter::registerSecondaryPlotter(const std::shared_ptr<GBasePlotter> 
  * @return true if the other plotter is compatible (same plotter name by default), false otherwise
  */
 bool GBasePlotter::isCompatible(std::shared_ptr<GBasePlotter> const &other) const {
-    return (this->getPlotterName() == other->getPlotterName());
+    return (this->plotterName() == other->plotterName());
 }
 
 /******************************************************************************/
@@ -1063,7 +1062,7 @@ void GPlotDesigner::setCanvasDimensions(const std::tuple<std::uint32_t, std::uin
  *
  * @return A tuple holding the canvas width and height (in pixels)
  */
-std::tuple<std::uint32_t, std::uint32_t> GPlotDesigner::getCanvasDimensions() const {
+std::tuple<std::uint32_t, std::uint32_t> GPlotDesigner::canvasDimensions() const {
     return std::tuple<std::uint32_t, std::uint32_t>{c_x_dim_, c_y_dim_};
 }
 
@@ -1083,7 +1082,7 @@ void GPlotDesigner::setCanvasLabel(const std::string &canvas_label) {
  *
  * @return The label currently assigned to the output canvas
  */
-std::string GPlotDesigner::getCanvasLabel() const {
+std::string GPlotDesigner::canvasLabel() const {
     return canvas_label_;
 }
 
@@ -1103,7 +1102,7 @@ void GPlotDesigner::setAddPrintCommand(bool add_print_command) {
  *
  * @return true if a print command is appended to the emitted script, false otherwise
  */
-bool GPlotDesigner::getAddPrintCommand() const {
+bool GPlotDesigner::addPrintCommand() const {
     return add_print_command_;
 }
 
@@ -1121,7 +1120,7 @@ void GPlotDesigner::setShowCanvasLabel(bool show_canvas_label) {
 /**
  * @return Whether the figure shows the canvas label as its title
  */
-bool GPlotDesigner::getShowCanvasLabel() const {
+bool GPlotDesigner::showCanvasLabel() const {
     return show_canvas_label_;
 }
 
@@ -1141,7 +1140,7 @@ void GPlotDesigner::setNIndentionSpaces(const std::size_t &n_indention_spaces) {
  *
  * @return The number of space characters used for one level of indentation
  */
-std::size_t GPlotDesigner::getNIndentionSpaces() const {
+std::size_t GPlotDesigner::nIndentionSpaces() const {
     return n_indention_spaces_;
 }
 

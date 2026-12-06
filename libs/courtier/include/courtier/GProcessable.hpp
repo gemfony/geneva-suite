@@ -253,28 +253,28 @@ public:
     // Processing status
 
     /** @brief @return The current processing status of this work item */
-    [[nodiscard]] ProcessingStatus getProcessingStatus() const noexcept {
+    [[nodiscard]] ProcessingStatus processingStatus() const noexcept {
         return processing_status_;
     }
 
     /** @brief @return A string representation of the current processing status (debugging) */
-    [[nodiscard]] std::string getProcessingStatusAsStr() const noexcept {
+    [[nodiscard]] std::string processingStatusAsStr() const noexcept {
         return Gem::Common::enumName(processing_status_);
     }
 
     /** @brief @return true if the item carries the PROCESSED flag */
     [[nodiscard]] bool is_processed() const noexcept {
-        return (ProcessingStatus::PROCESSED == this->getProcessingStatus());
+        return (ProcessingStatus::PROCESSED == this->processingStatus());
     }
 
     /** @brief @return true if the item is currently UNPROCESSED */
     [[nodiscard]] bool is_unprocessed() const noexcept {
-        return (ProcessingStatus::UNPROCESSED == this->getProcessingStatus());
+        return (ProcessingStatus::UNPROCESSED == this->processingStatus());
     }
 
     /** @brief @return true if the item is due for processing (DO_PROCESS) */
     [[nodiscard]] bool is_due_for_processing() const noexcept {
-        return (ProcessingStatus::DO_PROCESS == this->getProcessingStatus());
+        return (ProcessingStatus::DO_PROCESS == this->processingStatus());
     }
 
     /** @brief @return true if processing produced an error (caught exception or user-flagged) */
@@ -398,7 +398,7 @@ public:
         correlation_id_ = id;
     }
     /** @brief @return The transport correlation id stored on this work item (see setCorrelationId()) */
-    [[nodiscard]] CORRELATION_ID_TYPE getCorrelationId() const noexcept {
+    [[nodiscard]] CORRELATION_ID_TYPE correlationId() const noexcept {
         return correlation_id_;
     }
 
@@ -410,7 +410,7 @@ public:
      * after it has been resubmitted under a new correlation id.
      * @return This work item's 128-bit lineage id
      */
-    [[nodiscard]] SUBMISSION_UUID_TYPE getSubmissionUuid() const noexcept {
+    [[nodiscard]] SUBMISSION_UUID_TYPE submissionUuid() const noexcept {
         return submission_uuid_.value;
     }
     /**
@@ -436,7 +436,7 @@ public:
         dispatch_state_ = s;
     }
     /** @brief @return The current per-batch dispatch/scheduling state (see setDispatchState()) */
-    [[nodiscard]] DispatchState getDispatchState() const noexcept {
+    [[nodiscard]] DispatchState dispatchState() const noexcept {
         return dispatch_state_;
     }
 
@@ -476,7 +476,7 @@ public:
     // Timing
 
     /** @brief @return A tuple of (pre-processing, processing, post-processing) times in seconds */
-    [[nodiscard]] std::tuple<double, double, double> getProcessingTimes() const {
+    [[nodiscard]] std::tuple<double, double, double> processingTimes() const {
         return std::make_tuple(pre_processing_time_, processing_time_, post_processing_time_);
     }
 
@@ -495,7 +495,7 @@ public:
     }
 
     /** @brief @return The accumulated error descriptions stored during processing */
-    [[nodiscard]] std::string getStoredErrorDescriptions() const {
+    [[nodiscard]] std::string storedErrorDescriptions() const {
         return stored_error_descriptions_;
     }
 

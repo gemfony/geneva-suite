@@ -175,8 +175,7 @@ private:
      */
     void evaluateBatch_(std::span<item_ptr> items) {
         const auto is_due = [](const item_ptr &item) {
-            return item &&
-                   item->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
+            return item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS;
         };
 
         due_slots_.clear();

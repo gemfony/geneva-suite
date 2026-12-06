@@ -147,7 +147,7 @@ TEST_CASE("GProcessingContainerT::process(): clean run ends PROCESSED", "[proc][
     CHECK_NOTHROW(c.process());
     CHECK(c.is_processed());
     CHECK_FALSE(c.has_errors());
-    CHECK(c.getStoredResult() == 42.);
+    CHECK(c.storedResult() == 42.);
 }
 
 /******************************************************************************/
@@ -163,11 +163,11 @@ TEST_CASE(
 
     // ... and must NOT have been clobbered into PROCESSED by the terminal status assignment
     CHECK(c.has_errors());
-    CHECK(c.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
+    CHECK(c.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
     CHECK_FALSE(c.is_processed());
 
     // An error-flagged item exposes no results
-    CHECK_THROWS(c.getStoredResult());
+    CHECK_THROWS(c.storedResult());
 }
 
 /******************************************************************************/
@@ -180,7 +180,7 @@ TEST_CASE(
 
     CHECK_THROWS_AS(c.process(), g_processing_exception);
     CHECK(c.has_errors());
-    CHECK(c.getProcessingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
+    CHECK(c.processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
 }
 
 /******************************************************************************/
@@ -201,7 +201,7 @@ TEST_CASE(
     bad.registerPostProcessor(std::make_shared<RecordingPostProcessor>(&hit_on_error));
     CHECK_THROWS_AS(bad.process(), g_processing_exception);
     CHECK_FALSE(hit_on_error);
-    CHECK(bad.getProcessingStatus() == ProcessingStatus::ERROR_FLAGGED);
+    CHECK(bad.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
 }
 
 /******************************************************************************/
@@ -278,7 +278,7 @@ TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]")
     CHECK_FALSE(static_cast<bool>(unknown >> read));
     CHECK(read == ProcessingStatus::PROCESSED);
     const StatusProbeContainer c(StatusProbeContainer::Mode::SUCCEED);
-    CHECK(c.getProcessingStatusAsStr() == "DO_PROCESS");
+    CHECK(c.processingStatusAsStr() == "DO_PROCESS");
 }
 
 /******************************************************************************/

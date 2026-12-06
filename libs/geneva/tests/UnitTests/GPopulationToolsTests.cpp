@@ -227,9 +227,7 @@ struct GParChildTestAccess {
         counts.fill(std::vector<std::size_t>(alg.settings().n_parents, 0));
         for(auto it = alg.begin() + alg.settings().n_parents; it != alg.end(); ++it) {
             alg.duplicateForChild(*it, threshold);
-            ++counts[0].at(
-                (*it)->getPersonalityTraits<GBaseParChildPersonalityTraits>().getParentId()
-            );
+            ++counts[0].at((*it)->personalityTraits<GBaseParChildPersonalityTraits>().parentId());
         }
         for(std::size_t const p :
             alg.selectParentsForChildren(alg.size() - alg.settings().n_parents, threshold)) {
@@ -963,11 +961,11 @@ private:
         }
         ++n_reports;
         for(std::size_t i = 0; i < algorithm.size(); ++i) {
-            personalities.insert(populationOf(algorithm).at(i)->getPersonality());
+            personalities.insert(populationOf(algorithm).at(i)->personality());
             if(populationOf(algorithm)
                    .at(i)
-                   ->getPersonalityTraits<OA::GPositionPersonalityTraits>()
-                   .getPopulationPosition() != i) {
+                   ->personalityTraits<OA::GPositionPersonalityTraits>()
+                   .populationPosition() != i) {
                 ++n_misplaced;
             }
         }
@@ -987,7 +985,7 @@ TEST_CASE(
     // Guards against a position stamped before a selection reordered the population, and against
     // algorithms whose personality carried no position at all
     auto const check = [](const auto &alg) {
-        INFO(alg->getAlgorithmMnemonic());
+        INFO(alg->algorithmMnemonic());
         auto const monitor = std::make_shared<PositionMonitor>();
         alg->settings().report_interval = 1;
         alg->push_back(std::make_unique<HandOverSphere>());
@@ -1014,7 +1012,7 @@ TEST_CASE(
     // parent/child traits for the EA, the position alone for sep-CMA-ES), and that none survives
     // the run
     auto const check = [](const auto &alg, std::string const &expected) {
-        INFO(alg->getAlgorithmMnemonic());
+        INFO(alg->algorithmMnemonic());
         auto const monitor = std::make_shared<PositionMonitor>();
         alg->settings().report_interval = 1;
         alg->push_back(std::make_unique<HandOverSphere>());
@@ -1023,7 +1021,7 @@ TEST_CASE(
         CHECK(monitor->personalities == std::set<std::string>{expected});
         REQUIRE(alg->size() > 1);
         for(auto const &ind : *alg) {
-            CHECK(ind->getPersonality() == "PERSONALITY_NONE");
+            CHECK(ind->personality() == "PERSONALITY_NONE");
         }
     };
     check(shortRun<OA::GEvolutionaryAlgorithm>(3), "GBaseParChildPersonalityTraits");
@@ -1175,10 +1173,10 @@ TEST_CASE(
 ) {
     auto const refuses = []<typename algorithm_type> {
         auto const alg = shortRun<algorithm_type>(1);
-        CAPTURE(alg->getAlgorithmName());
+        CAPTURE(alg->algorithmName());
         CHECK_THROWS_WITH(
             alg->optimize(),
-            ContainsSubstring("\"" + alg->getAlgorithmName() + "\" got no individual to start from")
+            ContainsSubstring("\"" + alg->algorithmName() + "\" got no individual to start from")
         );
     };
     refuses.template operator()<OA::GEvolutionaryAlgorithm>();
@@ -1340,7 +1338,7 @@ TEST_CASE(
         ea->push_back(std::make_unique<HandOverSphere>());
         configure(ea->settings());
         ea->optimize();
-        return ea->getIteration();
+        return ea->iteration();
     };
     CHECK(iterations([](auto &) {}) == 20);
     // Every fitness of the sphere (at most 75) is better than this threshold

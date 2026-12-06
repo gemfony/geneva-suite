@@ -123,7 +123,7 @@ public:
     /**
      * @brief Retrieval of the current value of the fixed_sleep_time_ variable
      */
-    std::chrono::duration<double> getFixedSleepTime() const;
+    std::chrono::duration<double> fixedSleepTime() const;
 
     /**
      * @brief Indicate that the fitness function may crash at the end of the sleep time
@@ -132,11 +132,11 @@ public:
     /**
      * @brief Check whether the fitness function may crash at the end of the sleep time
      */
-    bool getMayCrash() const;
+    bool mayCrash() const;
     /**
      * @brief Check the likelihood for a crash at the end of the sleep time
      */
-    double getCrashLikelihood() const;
+    double crashLikelihood() const;
 
     /**
      * @brief Indicates that the fitness function should sleep for a random time
@@ -145,11 +145,11 @@ public:
     /**
      * @brief Checks whether the fitness function has a random sleep schedule
      */
-    bool getMaySleepRandomly() const;
+    bool maySleepRandomly() const;
     /**
      * @brief Retrieves the time window for random sleeps
      */
-    std::tuple<double, double> getSleepWindow() const;
+    std::tuple<double, double> sleepWindow() const;
 
     /***************************************************************************/
     /**

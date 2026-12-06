@@ -87,11 +87,11 @@ public:
 
     /** @brief The smallest value, once processed @return It */
     [[nodiscard]] double fMin() const {
-        return getStoredResult(0);
+        return storedResult(0);
     }
     /** @brief The point with the smallest value, once processed @return It */
     [[nodiscard]] double xMin() const {
-        return getStoredResult(1);
+        return storedResult(1);
     }
 
 private:

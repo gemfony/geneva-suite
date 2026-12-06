@@ -504,7 +504,7 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
     validateScriptPads(gpd.plotters_cnt_, false, "GnuplotEmitter::emitDocument()", "gnuplot");
     warnPadOverflow(
         "GnuplotEmitter::emitDocument()",
-        gpd.getCanvasLabel(),
+        gpd.canvasLabel(),
         gpd.plotters_cnt_.size(),
         max_plots
     );
@@ -520,8 +520,8 @@ std::string GnuplotEmitter::emitDocument(const GPlotDesigner &gpd) const {
         max_plots,
         rows,
         cols,
-        gpd.getCanvasLabel(),
-        gpd.getShowCanvasLabel(),
+        gpd.canvasLabel(),
+        gpd.showCanvasLabel(),
         gpd.indent()
     );
 

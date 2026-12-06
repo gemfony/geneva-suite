@@ -132,7 +132,7 @@ public:
         std::size_t n_criteria
     );
     /** @brief The problem this individual evaluates */
-    [[nodiscard]] ParetoBenchmark getProblem() const noexcept;
+    [[nodiscard]] ParetoBenchmark problem() const noexcept;
 
     /** @brief The default number of criteria of a problem */
     [[nodiscard]] static std::size_t numberOfCriteria(ParetoBenchmark problem);

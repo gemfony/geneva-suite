@@ -123,7 +123,7 @@ void GSimulatedAnnealing::initRunState_() {
   *
   * @return The current temperature (t_)
   */
-double GSimulatedAnnealing::getT() const {
+double GSimulatedAnnealing::temperature() const {
     return t_;
 }
 
@@ -201,7 +201,7 @@ void GSimulatedAnnealing::selectBest_() {
     // At this point we have a sorted list of individuals and can take care of
     // too many members, so the next iteration finds a "standard" population. This
     // function will remove the last items.
-    population().resize(this->getNParents() + this->getDefaultNChildren());
+    population().resize(this->nParents() + this->defaultNChildren());
 
     // Let children know they are children
     this->markChildren();

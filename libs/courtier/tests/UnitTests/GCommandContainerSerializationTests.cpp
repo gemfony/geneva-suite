@@ -95,7 +95,7 @@ TEST_CASE(
 
         const auto original = makeWorkFrame();
         REQUIRE(original.item() != nullptr);
-        const auto original_uuid = original.item()->getSubmissionUuid();
+        const auto original_uuid = original.item()->submissionUuid();
 
         const std::string archive = container_to_string(original, mode);
 
@@ -105,7 +105,7 @@ TEST_CASE(
         CHECK(restored.kind() == GFrameKind::WORK);
         CHECK(restored.tag() == 7);
         REQUIRE(restored.item() != nullptr);
-        CHECK(restored.item()->getSubmissionUuid() == original_uuid);
+        CHECK(restored.item()->submissionUuid() == original_uuid);
     }
 }
 
@@ -370,5 +370,5 @@ TEST_CASE("A binary message is built without copying its payload", "[courtier][s
     REQUIRE_NOTHROW(container_from_string(message, got, BIN));
     CHECK(got.kind() == GFrameKind::WORK);
     REQUIRE(got.item() != nullptr);
-    CHECK(got.item()->getSubmissionUuid() == sent.item()->getSubmissionUuid());
+    CHECK(got.item()->submissionUuid() == sent.item()->submissionUuid());
 }

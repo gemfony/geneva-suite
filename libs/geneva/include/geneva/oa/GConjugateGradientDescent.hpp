@@ -374,7 +374,7 @@ public:
     /**
      * @brief Retrieves the most recent convergence error estimate (valid only if one was requested).
      */
-    GHesseErrorResult getLastErrorEstimate() const;
+    GHesseErrorResult lastErrorEstimate() const;
 
 protected:
     /***************************************************************************/

@@ -84,7 +84,7 @@ void GEvolutionaryAlgorithmPostOptimizer::setOAConfigFile(const std::string &oa_
  *
  * @return The path to the JSON configuration file for the inner evolutionary algorithm
  */
-std::string GEvolutionaryAlgorithmPostOptimizer::getOAConfigFile() const {
+std::string GEvolutionaryAlgorithmPostOptimizer::oaConfigFile() const {
     return oa_config_file_;
 }
 

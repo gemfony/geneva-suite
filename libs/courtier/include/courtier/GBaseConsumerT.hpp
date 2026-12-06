@@ -221,8 +221,7 @@ public:
                 throw Gem::Common::GException(
                     Gem::Common::g_error_streamer()
                     << "processBatch(): the work item in slot " << pos << " is neither due for "
-                    << "processing nor processed (" << item->getProcessingStatusAsStr() << ")."
-                    << '\n'
+                    << "processing nor processed (" << item->processingStatusAsStr() << ")." << '\n'
                     << "Mark an item due (mark_as_due_for_processing()) before submitting it."
                     << '\n'
                 );
@@ -258,7 +257,7 @@ public:
                 std::ranges::any_of(std::views::zip(state, items), [](auto &&slot_and_item) {
                     auto &&[s, item] = slot_and_item;
                     return s == Slot::PENDING && item &&
-                           item->getProcessingStatus() == ProcessingStatus::DO_PROCESS;
+                           item->processingStatus() == ProcessingStatus::DO_PROCESS;
                 });
             if(not any_pending) {
                 break; // every slot is resolved or unresolved
@@ -278,7 +277,7 @@ public:
                 if(item_state != Slot::PENDING) {
                     continue;
                 }
-                const auto st = item->getProcessingStatus();
+                const auto st = item->processingStatus();
                 if(st == ProcessingStatus::PROCESSED) {
                     item_state = Slot::RESOLVED;
                     any_success = true;
@@ -289,7 +288,7 @@ public:
                 ) {
                     // FAILED: retry only to ride out *transient* crashes; a deterministic crash
                     // will keep failing, so the budget terminates in "unresolved".
-                    const std::string message = item->getStoredErrorDescriptions();
+                    const std::string message = item->storedErrorDescriptions();
                     if(const auto f = std::ranges::find(
                            failures,
                            message,

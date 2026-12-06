@@ -186,7 +186,7 @@ TEST_CASE(
 static std::pair<std::size_t, std::size_t> trianglesOf(GImageIndividualFactory &f) {
     auto const ind = f.get_as<GImageIndividual>();
     REQUIRE(ind);
-    return {ind->getNTriangles(), ind->getTriangleData().size()};
+    return {ind->nTriangles(), ind->getTriangleData().size()};
 }
 
 TEST_CASE(

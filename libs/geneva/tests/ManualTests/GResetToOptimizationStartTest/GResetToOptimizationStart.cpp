@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
                                    std::make_shared<Individuals::GFunctionIndividualFactory>();
 
                                // Check that algorithms were indeed registered and fix, if this was not the case.
-                               if(go.getNAlgorithms() == 0) {
+                               if(go.nAlgorithms() == 0) {
                                    GEM_LOGGER << "In GResetToOptimizationStart:" << '\n'
                                               << "No algorithms were registered." << '\n'
                                               << "We will add an Evolutionary Algorithm" << '\n'

@@ -164,7 +164,7 @@ public:
     /**
      * @brief Retrieves the currently registered number of algorithms.
      */
-    [[nodiscard]] std::size_t getNAlgorithms() const;
+    [[nodiscard]] std::size_t nAlgorithms() const;
 
     /**
      * @brief Allows to register a content creator (a factory producing the individuals to be
@@ -180,8 +180,7 @@ public:
      *  empty pointer if none. A generic optimizer program uses it to learn whether a problem was loaded at
      *  all.
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>>
-    getContentCreator() const {
+    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> contentCreator() const {
         return content_creator_ptr_;
     }
 

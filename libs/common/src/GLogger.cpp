@@ -227,7 +227,7 @@ GManipulator::GManipulator(std::string accomp_info, LogType lt, int return_code)
  *
  * @return The logging type stored in this manipulator
  */
-LogType GManipulator::getLogType() const {
+LogType GManipulator::logType() const {
     return log_type_;
 }
 
@@ -237,7 +237,7 @@ LogType GManipulator::getLogType() const {
  *
  * @return The stored process return code
  */
-int GManipulator::getReturnCode() const {
+int GManipulator::returnCode() const {
     return return_code_;
 }
 
@@ -247,7 +247,7 @@ int GManipulator::getReturnCode() const {
  *
  * @return The accompanying information string (empty if none was stored)
  */
-std::string GManipulator::getAccompInfo() const {
+std::string GManipulator::accompInfo() const {
     return accomp_info_;
 }
 
@@ -431,13 +431,13 @@ void recordError(std::string_view where, std::string_view what) {
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch-driven dispatcher over LogType (error report/termination/warning/logging/file/stdout/stderr/exit); each case is a short, self-contained action and splitting would only scatter the dispatch table
 void GLogStreamer::operator<<(GManipulator const &gm) {
-    switch(gm.getLogType()) {
+    switch(gm.logType()) {
     //------------------------------------------------------------------------
     case Gem::Common::LogType::ERROR_REPORT: {
         const std::string error = assembleBanner(
             "ERROR",
             Gem::Common::currentTimeAsString(),
-            gm.getAccompInfo(),
+            gm.accompInfo(),
             oss_.str(),
             ERROR_ADVICE
         );
@@ -445,7 +445,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         // An error at the place where it is finally handled: to the log targets, and recorded in
         // the central exception file (as recordError() does). It does not throw.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(error, this->getExtension(), LogType::ERROR_REPORT);
+            GEM_LOGGER_PTR->logWithSource(error, this->extension(), LogType::ERROR_REPORT);
         }
         else {
             GEM_LOGGER_PTR->log(error, LogType::ERROR_REPORT);
@@ -458,7 +458,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         const std::string error = assembleBanner(
             "ERROR",
             Gem::Common::currentTimeAsString(),
-            gm.getAccompInfo(),
+            gm.accompInfo(),
             oss_.str(),
             ERROR_ADVICE
         );
@@ -477,14 +477,14 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         const std::string warning = assembleBanner(
             "WARNING",
             Gem::Common::currentTimeAsString(),
-            gm.getAccompInfo(),
+            gm.accompInfo(),
             oss_.str(),
             WARNING_ADVICE
         );
 
         // Do all necessary logging.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(warning, this->getExtension(), LogType::WARNING);
+            GEM_LOGGER_PTR->logWithSource(warning, this->extension(), LogType::WARNING);
         }
         else {
             GEM_LOGGER_PTR->log(warning, LogType::WARNING);
@@ -495,7 +495,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
     case Gem::Common::LogType::LOGGING: {
         // Do all necessary logging.
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(oss_.str(), this->getExtension(), LogType::LOGGING);
+            GEM_LOGGER_PTR->logWithSource(oss_.str(), this->extension(), LogType::LOGGING);
         }
         else {
             GEM_LOGGER_PTR->log(oss_.str(), LogType::LOGGING);
@@ -512,7 +512,7 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
             '\n',
             R"(GEM_LOGGER.toFile("filename.txt") << "some log text" << GEM_FILE)"
         );
-        appendToFile(this->getOneTimeLogFile(), oss_.str());
+        appendToFile(this->oneTimeLogFile(), oss_.str());
     } break;
 
     //------------------------------------------------------------------------
@@ -534,13 +534,13 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
         msg << oss_.str() << '\n';
 
         if(this->hasExtension()) {
-            GEM_LOGGER_PTR->logWithSource(msg.str(), this->getExtension(), LogType::EXIT);
+            GEM_LOGGER_PTR->logWithSource(msg.str(), this->extension(), LogType::EXIT);
         }
         else {
             GEM_LOGGER_PTR->log(msg.str(), LogType::EXIT);
         }
 
-        GEM_LOGGER_PTR->exitApplication(msg.str(), gm.getReturnCode());
+        GEM_LOGGER_PTR->exitApplication(msg.str(), gm.returnCode());
     } break;
 
         //------------------------------------------------------------------------
@@ -581,7 +581,7 @@ bool GLogStreamer::hasExtension() const {
  *
  * @return The registered source-extension string (empty if none)
  */
-std::string GLogStreamer::getExtension() const {
+std::string GLogStreamer::extension() const {
     return extension_;
 }
 
@@ -601,7 +601,7 @@ bool GLogStreamer::hasOneTimeLogFile() const {
  *
  * @return The registered one-time log file path (empty if none)
  */
-std::filesystem::path GLogStreamer::getOneTimeLogFile() const {
+std::filesystem::path GLogStreamer::oneTimeLogFile() const {
     return log_file_;
 }
 

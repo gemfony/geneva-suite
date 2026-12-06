@@ -50,10 +50,10 @@ public:
     std::shared_ptr<int> provide() override {
         return std::make_shared<int>(value_);
     }
-    [[nodiscard]] std::string getMnemonic() const override {
+    [[nodiscard]] std::string mnemonic() const override {
         return mnemonic_;
     }
-    [[nodiscard]] std::string getName() const override {
+    [[nodiscard]] std::string name() const override {
         return "IntProvider(" + mnemonic_ + ")";
     }
 
@@ -83,7 +83,7 @@ TEST_CASE(
     std::shared_ptr<GProviderT<int>> p;
     REQUIRE(store->get("a", p));
     REQUIRE(p);
-    CHECK(p->getMnemonic() == "a");
+    CHECK(p->mnemonic() == "a");
     CHECK(*p->provide() == 1);
 }
 

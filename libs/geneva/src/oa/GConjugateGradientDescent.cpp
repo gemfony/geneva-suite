@@ -116,7 +116,7 @@ void GConjugateGradientDescentSettings::check() const {
  *
  * @return The error estimate produced by the last finalize() pass (its validity flags indicate whether it is usable)
  */
-GHesseErrorResult GConjugateGradientDescent::getLastErrorEstimate() const {
+GHesseErrorResult GConjugateGradientDescent::lastErrorEstimate() const {
     return last_error_estimate_;
 }
 
@@ -247,7 +247,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent.
     const bool periodic_restart =
-        (n_fp_parms_first_ > 0) && (this->getIteration() % n_fp_parms_first_ == 0);
+        (n_fp_parms_first_ > 0) && (this->iteration() % n_fp_parms_first_ == 0);
 
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
         auto const parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);

@@ -116,7 +116,7 @@ protected:
         // evaluated (null/already-resolved slots are no-ops); an item that throws records its own failure
         // status (EXCEPTION_CAUGHT), which blocking_for_each swallows so it never escapes the worker.
         pool_.blocking_for_each(items, [](item_ptr &it) {
-            if(it && it->getProcessingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
+            if(it && it->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 try {
                     it->process();
                 }

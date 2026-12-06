@@ -40,7 +40,7 @@ analogue of example loadable-individual (a loadable problem) and has two artifac
 2. **Add one translation unit** (`GRandomSearchModule.cpp`) with the serialization registrations and the
    manifest entry point. There is no factory to write: for almost every algorithm the factory *is* the
    `GOptimizationAlgorithmFactoryT` scaffold instantiated for it, written straight into the manifest call —
-   the scaffold generates the config path, `getMnemonic()`, `getAlgorithmName()`, `getObject_()` and the
+   the scaffold generates the config path, `mnemonic()`, `algorithmName()`, `getObject_()` and the
    constructors, and a factory **is** the provider Geneva's algorithm store holds, so nothing wraps it:
 
    ```cpp

@@ -340,7 +340,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
         auto first_items = makeItems(60, 5);
         const auto first = runBatch(consumer, first_items);
         const bool left = eventually(
-            [&] { return consumer.getNActiveSessions() == workers - 1; },
+            [&] { return consumer.nActiveSessions() == workers - 1; },
             std::chrono::seconds(20)
         );
         auto second_items = makeItems(60, 5);
@@ -351,7 +351,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
             "requeued={}",
             first,
             second,
-            consumer.getNActiveSessions(),
+            consumer.nActiveSessions(),
             workers,
             consumer.requeuedCount()
         );
@@ -386,12 +386,9 @@ int runClient(
         client->setProcessMax(5);
         client->run();
         return verdict(
-            client->getNProcessed() == 5 &&
+            client->nProcessed() == 5 &&
                 client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
-            std::format(
-                "rank 1 processed {} items with an item limit of 5",
-                client->getNProcessed()
-            )
+            std::format("rank 1 processed {} items with an item limit of 5", client->nProcessed())
         );
     }
     if(scenario == "client-time-limit" && rank == 1) {
@@ -402,12 +399,12 @@ int runClient(
         // the end of the run (CLOSED_THERE): an event, not a duration
         return verdict(
             client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE &&
-                client->getNProcessed() > 0,
+                client->nProcessed() > 0,
             std::format(
                 "rank 1 ended by its time limit (its own close: {}), having processed {} "
                 "items",
                 client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_HERE,
-                client->getNProcessed()
+                client->nProcessed()
             )
         );
     }
@@ -520,7 +517,7 @@ int judgeBatch(
     }
     if(scenario == "item-processor") {
         const auto own = std::ranges::count_if(items, [](const auto &it) {
-            return not it || not it->is_processed() || it->getStoredResult();
+            return not it || not it->is_processed() || it->storedResult();
         });
         if(own != 0) {
             return verdict(

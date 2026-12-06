@@ -144,8 +144,8 @@ Fitness GNelderMead::cycleLogic_() {
     // actOnStalls_, which must not dirty individuals) because the moved vertices are evaluated
     // in this iteration's submission.
     if(settings_.restart_threshold != 0 && afterFirstIteration() &&
-       getStallCounter() >= settings_.restart_threshold &&
-       (getStallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
+       stallCounter() >= settings_.restart_threshold &&
+       (stallCounter() % settings_.restart_threshold == 0) && this->restartSimplices()) {
         trials_pending_.clear();
     }
 
@@ -412,7 +412,7 @@ GNelderMead::rankVertices(std::size_t s, std::span<const double> vfit) const {
  * @param v The index of the vertex within the simplex
  */
 void GNelderMead::markVertexBorn(std::size_t s, std::size_t v) {
-    vertex_births_.at((s * (n_fp_parms_first_ + 1)) + v) = this->getIteration();
+    vertex_births_.at((s * (n_fp_parms_first_ + 1)) + v) = this->iteration();
 }
 
 /******************************************************************************/

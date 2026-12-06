@@ -232,11 +232,11 @@ public:
     [[nodiscard]] const GParChildSettings &settings() const override = 0;
 
     /** @brief Retrieve the number of parents as set by the user */
-    std::size_t getNParents() const;
+    std::size_t nParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
-    std::size_t getNChildren() const;
+    std::size_t nChildren() const;
     /** @brief Retrieves the expected number of children (population size less parents) */
-    std::size_t getDefaultNChildren() const;
+    std::size_t defaultNChildren() const;
 
     /***************************************************************************/
     /**
@@ -250,13 +250,13 @@ public:
      */
     template <typename parent_type>
         requires std::derived_from<parent_type, Genome::GGenome>
-    std::shared_ptr<parent_type> getParentIndividual(std::size_t parent_id) {
+    std::shared_ptr<parent_type> parentIndividual(std::size_t parent_id) {
         Gem::Common::checkThat(
-            parent_id < this->getNParents(),
+            parent_id < this->nParents(),
             "no parent ",
             parent_id,
             " among ",
-            this->getNParents()
+            this->nParents()
         );
 
         // Does error checks on the conversion internally
@@ -293,7 +293,7 @@ public:
      * @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
      * @return A shared_ptr to the adaption configuration currently in effect
      */
-    std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const override {
+    std::shared_ptr<const GAdaptionConfig> adaptionConfig() const override {
         return adaption_config_;
     }
 
@@ -318,7 +318,7 @@ protected:
             return {0, this->size()};
         }
         auto const parents_end =
-            population().begin() + static_cast<std::ptrdiff_t>(this->getNParents());
+            population().begin() + static_cast<std::ptrdiff_t>(this->nParents());
         auto const first_due = std::find_if(population().begin(), parents_end, [](auto const &p) {
             return p->is_due_for_processing();
         });
@@ -369,7 +369,7 @@ protected:
     virtual void recombine();
 
     /** @brief Retrieves the adaption range in a given iteration and sorting scheme. */
-    std::tuple<std::size_t, std::size_t> getAdaptionRange() const;
+    std::tuple<std::size_t, std::size_t> adaptionRange() const;
 
     /** @brief This helper function marks parents as parents and children as children. */
     void markParents();

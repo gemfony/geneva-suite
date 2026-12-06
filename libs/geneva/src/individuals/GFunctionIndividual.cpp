@@ -259,7 +259,7 @@ void GFunctionIndividual::setDemoFunction(SolverFunction d_f) {
  *
  * @return The SolverFunction currently selected for evaluation
  */
-SolverFunction GFunctionIndividual::getDemoFunction() const {
+SolverFunction GFunctionIndividual::demoFunction() const {
     return demo_function_;
 }
 
@@ -279,7 +279,7 @@ std::size_t GFunctionIndividual::getParameterSize() const {
 /**
  * @brief The evaluation hook: evaluates the selected benchmark function on the individual's parameters.
  *
- * Reads the demo function the factory set on the individual (via getDemoFunction()) and the external
+ * Reads the demo function the factory set on the individual (via demoFunction()) and the external
  * parameter values (via parameterValues()) -- only through public accessors -- and returns the raw fitness.
  * Delegates the maths to Gem::Geneva::Benchmarks::eval() (shared CPU/CUDA implementations, all 15
  * SolverFunction IDs 0-14). The (function, dimension) validity is a configuration invariant checked once in
@@ -291,7 +291,7 @@ std::vector<double> GFunctionIndividual::evaluate() {
     auto const par_vec = this->parameterValues<double>();
 
     return {Benchmarks::eval(
-        static_cast<int>(this->getDemoFunction()),
+        static_cast<int>(this->demoFunction()),
         par_vec.data(),
         static_cast<int>(par_vec.size())
     )};

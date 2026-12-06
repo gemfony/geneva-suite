@@ -73,16 +73,16 @@ using Gem::Common::Testing::scratchPath;
 
 TEST_CASE("GManipulator: stores log type with no accompanying info", "[common][logger]") {
     GManipulator const m(LogType::STDOUT);
-    CHECK(m.getLogType() == LogType::STDOUT);
+    CHECK(m.logType() == LogType::STDOUT);
     CHECK_FALSE(m.hasAccompInfo());
-    CHECK(m.getAccompInfo().empty());
+    CHECK(m.accompInfo().empty());
 }
 
 TEST_CASE("GManipulator: stores accompanying info when provided", "[common][logger]") {
     GManipulator const m("call-site-info", LogType::ERROR_REPORT);
-    CHECK(m.getLogType() == LogType::ERROR_REPORT);
+    CHECK(m.logType() == LogType::ERROR_REPORT);
     CHECK(m.hasAccompInfo());
-    CHECK(m.getAccompInfo() == "call-site-info");
+    CHECK(m.accompInfo() == "call-site-info");
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +95,7 @@ TEST_CASE(
     GLogStreamer const s;
     CHECK(s.content().empty());
     CHECK_FALSE(s.hasExtension());
-    CHECK(s.getExtension().empty());
+    CHECK(s.extension().empty());
     CHECK_FALSE(s.hasOneTimeLogFile());
 }
 
@@ -104,7 +104,7 @@ TEST_CASE("GLogStreamer: extension ctor populates the extension field", "[common
     // string literal would otherwise be a viable conversion to both).
     GLogStreamer const s{std::string{"module-a"}};
     CHECK(s.hasExtension());
-    CHECK(s.getExtension() == "module-a");
+    CHECK(s.extension() == "module-a");
     CHECK_FALSE(s.hasOneTimeLogFile());
 }
 
@@ -117,7 +117,7 @@ TEST_CASE(
     std::filesystem::path p{"/tmp/foo.log"};
     GLogStreamer const s{p};
     CHECK(s.hasOneTimeLogFile());
-    CHECK(s.getOneTimeLogFile() == p);
+    CHECK(s.oneTimeLogFile() == p);
     CHECK_FALSE(s.hasExtension());
 }
 
@@ -251,19 +251,19 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const gex = GEM_ERROR;
-    CHECK(gex.getLogType() == LogType::ERROR_REPORT);
+    CHECK(gex.logType() == LogType::ERROR_REPORT);
     GManipulator const gterm = GEM_TERMINATION;
-    CHECK(gterm.getLogType() == LogType::TERMINATION);
+    CHECK(gterm.logType() == LogType::TERMINATION);
     GManipulator const gwarn = GEM_WARNING;
-    CHECK(gwarn.getLogType() == LogType::WARNING);
+    CHECK(gwarn.logType() == LogType::WARNING);
     GManipulator const glog = GEM_LOGGING;
-    CHECK(glog.getLogType() == LogType::LOGGING);
+    CHECK(glog.logType() == LogType::LOGGING);
     GManipulator const gfile = GEM_FILE;
-    CHECK(gfile.getLogType() == LogType::FILE);
+    CHECK(gfile.logType() == LogType::FILE);
     GManipulator const gso = GEM_STDOUT;
-    CHECK(gso.getLogType() == LogType::STDOUT);
+    CHECK(gso.logType() == LogType::STDOUT);
     GManipulator const gse = GEM_STDERR;
-    CHECK(gse.getLogType() == LogType::STDERR);
+    CHECK(gse.logType() == LogType::STDERR);
 
     // Macros that include a location string should populate accomp info.
     CHECK(gex.hasAccompInfo());
@@ -873,13 +873,13 @@ TEST_CASE(
     "[common][logger][macros]"
 ) {
     GManipulator const m = GEM_LOGEXIT(7);
-    CHECK(m.getLogType() == LogType::EXIT);
-    CHECK(m.getReturnCode() == 7);
+    CHECK(m.logType() == LogType::EXIT);
+    CHECK(m.returnCode() == 7);
     CHECK(m.hasAccompInfo());
-    CHECK(m.getAccompInfo().contains("GLoggerTests.cpp"));
+    CHECK(m.accompInfo().contains("GLoggerTests.cpp"));
 
     // Without a return code it is 0
-    CHECK(GManipulator(LogType::LOGGING).getReturnCode() == 0);
+    CHECK(GManipulator(LogType::LOGGING).returnCode() == 0);
 }
 
 TEST_CASE(

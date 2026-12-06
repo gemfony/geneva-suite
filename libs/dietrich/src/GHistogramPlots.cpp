@@ -111,7 +111,7 @@ GHistogram1D::GHistogram1D(const std::size_t &n_bins_x, const std::tuple<double,
  *
  * @return The number of bins in x-direction
  */
-std::size_t GHistogram1D::getNBinsX() const {
+std::size_t GHistogram1D::nBinsX() const {
     return n_bins_x_;
 }
 
@@ -121,7 +121,7 @@ std::size_t GHistogram1D::getNBinsX() const {
  *
  * @return The lower boundary of the histogram in x-direction
  */
-double GHistogram1D::getMinX() const {
+double GHistogram1D::minX() const {
     return min_x_;
 }
 
@@ -131,7 +131,7 @@ double GHistogram1D::getMinX() const {
  *
  * @return The upper boundary of the histogram in x-direction
  */
-double GHistogram1D::getMaxX() const {
+double GHistogram1D::maxX() const {
     return max_x_;
 }
 
@@ -141,7 +141,7 @@ double GHistogram1D::getMaxX() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GHistogram1D::getPlotterName() const {
+std::string GHistogram1D::plotterName() const {
     return "GHistogram1D";
 }
 
@@ -204,7 +204,7 @@ GHistogram1I::GHistogram1I(const std::size_t &n_bins_x, const std::tuple<double,
  *
  * @return The number of bins in x-direction
  */
-std::size_t GHistogram1I::getNBinsX() const {
+std::size_t GHistogram1I::nBinsX() const {
     return n_bins_x_;
 }
 
@@ -214,7 +214,7 @@ std::size_t GHistogram1I::getNBinsX() const {
  *
  * @return The lower boundary of the histogram in x-direction
  */
-double GHistogram1I::getMinX() const {
+double GHistogram1I::minX() const {
     return min_x_;
 }
 
@@ -224,7 +224,7 @@ double GHistogram1I::getMinX() const {
  *
  * @return The upper boundary of the histogram in x-direction
  */
-double GHistogram1I::getMaxX() const {
+double GHistogram1I::maxX() const {
     return max_x_;
 }
 
@@ -234,7 +234,7 @@ double GHistogram1I::getMaxX() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GHistogram1I::getPlotterName() const {
+std::string GHistogram1I::plotterName() const {
     return "GHistogram1I";
 }
 
@@ -333,7 +333,7 @@ GHistogram2D::GHistogram2D(const std::size_t &n_bins_x, const std::size_t &n_bin
 /******************************************************************************/
 /**
  * The 2-d drawing option whose ROOT draw option is @p name: the inverse of its name (gem_enum_names()), for a
- * plot spec that reports a set2DOpt() choice as its drawing arguments.
+ * plot spec that reports a setDrawOption() choice as its drawing arguments.
  *
  * @param name A ROOT draw option
  * @return The option, or nothing if no option draws as @p name (the empty option included)
@@ -351,7 +351,7 @@ std::optional<DrawOption2D> GHistogram2D::drawingOptionNamed(const std::string &
  *
  * @param dropt The 2D drawing option (e.g. surface, contour, lego, ...) to be used when drawing the histogram
  */
-void GHistogram2D::set2DOpt(DrawOption2D dropt) {
+void GHistogram2D::setDrawOption(DrawOption2D dropt) {
     dropt_ = dropt;
 }
 
@@ -361,7 +361,7 @@ void GHistogram2D::set2DOpt(DrawOption2D dropt) {
  *
  * @return The currently configured 2D drawing option
  */
-DrawOption2D GHistogram2D::get2DOpt() const {
+DrawOption2D GHistogram2D::drawOption() const {
     return dropt_;
 }
 
@@ -371,7 +371,7 @@ DrawOption2D GHistogram2D::get2DOpt() const {
  *
  * @return The number of bins in x-direction
  */
-std::size_t GHistogram2D::getNBinsX() const {
+std::size_t GHistogram2D::nBinsX() const {
     return n_bins_x_;
 }
 
@@ -381,7 +381,7 @@ std::size_t GHistogram2D::getNBinsX() const {
  *
  * @return The number of bins in y-direction
  */
-std::size_t GHistogram2D::getNBinsY() const {
+std::size_t GHistogram2D::nBinsY() const {
     return n_bins_y_;
 }
 
@@ -391,7 +391,7 @@ std::size_t GHistogram2D::getNBinsY() const {
  *
  * @return The lower boundary in x-direction
  */
-double GHistogram2D::getMinX() const {
+double GHistogram2D::minX() const {
     return min_x_;
 }
 
@@ -401,7 +401,7 @@ double GHistogram2D::getMinX() const {
  *
  * @return The upper boundary in x-direction
  */
-double GHistogram2D::getMaxX() const {
+double GHistogram2D::maxX() const {
     return max_x_;
 }
 
@@ -411,7 +411,7 @@ double GHistogram2D::getMaxX() const {
  *
  * @return The lower boundary of the plot in y-direction
  */
-double GHistogram2D::getMinY() const {
+double GHistogram2D::minY() const {
     return min_y_;
 }
 
@@ -421,7 +421,7 @@ double GHistogram2D::getMinY() const {
  *
  * @return The upper boundary of the plot in y-direction
  */
-double GHistogram2D::getMaxY() const {
+double GHistogram2D::maxY() const {
     return max_y_;
 }
 
@@ -431,7 +431,7 @@ double GHistogram2D::getMaxY() const {
  *
  * @return A unique name identifying this plotter type
  */
-std::string GHistogram2D::getPlotterName() const {
+std::string GHistogram2D::plotterName() const {
     return "GHistogram2D";
 }
 
@@ -456,7 +456,7 @@ GPlotSpec GHistogram2D::plotSpec() const {
     if(min_y_ != max_y_) {
         spec.range_y = std::make_tuple(min_y_, max_y_);
     }
-    // How ROOT draws the histogram (its own drawing arguments, or the set2DOpt() choice), so that
+    // How ROOT draws the histogram (its own drawing arguments, or the setDrawOption() choice), so that
     // the draw style, the legend sample and whether the pad is a 3-d box follow it.
     spec.drawing_args =
         drawing_arguments_.empty() ? Gem::Common::enumName(dropt_) : drawing_arguments_;

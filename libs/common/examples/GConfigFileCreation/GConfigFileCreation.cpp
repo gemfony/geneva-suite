@@ -63,10 +63,10 @@ public:
         d_ = d;
     }
 
-    [[nodiscard]] int getInt() const {
+    [[nodiscard]] int intValue() const {
         return i_;
     }
-    [[nodiscard]] double getDouble() const {
+    [[nodiscard]] double doubleValue() const {
         return d_;
     }
 

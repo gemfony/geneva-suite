@@ -95,7 +95,7 @@ public:
     /**
 	 * @brief Retrieves the value of the draw_arrows_ variable
 	 */
-    [[nodiscard]] bool getDrawArrows() const;
+    [[nodiscard]] bool drawArrows() const;
 
     /**
 	 * @brief Determines whether a scatter plot or a curve is created
@@ -104,12 +104,12 @@ public:
     /**
 	 * @brief Allows to retrieve the current plotting mode
 	 */
-    [[nodiscard]] GraphPlotMode getPlotMode() const;
+    [[nodiscard]] GraphPlotMode plotMode() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -182,12 +182,12 @@ public:
     /**
 	 * @brief Allows to retrieve the current plotting mode
 	 */
-    [[nodiscard]] GraphPlotMode getPlotMode() const;
+    [[nodiscard]] GraphPlotMode plotMode() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -268,7 +268,7 @@ public:
     /**
 	 * @brief Retrieves the value of the draw_lines_ variable
 	 */
-    [[nodiscard]] bool getDrawLines() const;
+    [[nodiscard]] bool drawLines() const;
 
     /**
 	 * @brief Draws the data as a colour-mapped surface and shows its colour map on the floor or the
@@ -284,7 +284,7 @@ public:
     /**
 	 * @brief Retrieves where the colour map of the surface is shown
 	 */
-    [[nodiscard]] SurfaceProjection getSurfaceProjection() const;
+    [[nodiscard]] SurfaceProjection surfaceProjection() const;
 
     /**
 	 * @brief For a projected surface: whether the surface itself is drawn (the default), or only its
@@ -294,7 +294,7 @@ public:
     /**
 	 * @brief Retrieves whether a projected surface is drawn, or only its colour map
 	 */
-    [[nodiscard]] bool getDrawSurface() const;
+    [[nodiscard]] bool drawSurface() const;
 
     /**
 	 * @brief Draws every point a second time, small and grey, on the floor of the plot box -- its
@@ -304,7 +304,7 @@ public:
     /**
 	 * @brief Retrieves whether the points' shadows are drawn on the floor
 	 */
-    [[nodiscard]] bool getFloorShadow() const;
+    [[nodiscard]] bool floorShadow() const;
 
     /**
 	 * @brief Sets the number of nodes per axis of the regular grid onto which a backend interpolates
@@ -318,12 +318,12 @@ public:
     /**
 	 * @brief Retrieves the nodes per axis of the interpolated surface (0: the backend's default)
 	 */
-    [[nodiscard]] std::tuple<std::size_t, std::size_t> getSurfaceResolution() const;
+    [[nodiscard]] std::tuple<std::size_t, std::size_t> surfaceResolution() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -414,11 +414,11 @@ public:
     /**
 	 * @brief Allows to retrieve the minimum marker size
 	 */
-    [[nodiscard]] double getMinMarkerSize() const;
+    [[nodiscard]] double minMarkerSize() const;
     /**
 	 * @brief Allows to retrieve the maximum marker size
 	 */
-    [[nodiscard]] double getMaxMarkerSize() const;
+    [[nodiscard]] double maxMarkerSize() const;
 
     /**
 	 * @brief Allows to specify whether small w yield large markers
@@ -427,7 +427,7 @@ public:
     /**
 	 * @brief Allows to check whether small w yield large markers
 	 */
-    [[nodiscard]] bool getSmallWLargeMarker() const;
+    [[nodiscard]] bool smallWLargeMarker() const;
 
     /**
 	 * @brief Allows to set the number of solutions the class should show
@@ -436,12 +436,12 @@ public:
     /**
 	 * @brief Allows to retrieve the number of solutions the class should show
 	 */
-    [[nodiscard]] std::size_t getNBest() const;
+    [[nodiscard]] std::size_t nBest() const;
 
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -518,7 +518,7 @@ public:
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value
@@ -603,7 +603,7 @@ public:
     /**
 	 * @brief Retrieves a unique name for this plotter
 	 */
-    [[nodiscard]] std::string getPlotterName() const override;
+    [[nodiscard]] std::string plotterName() const override;
 
     /**
 	 * @brief Reports this plotter's choice (kind, columns, bins) as a GPlotSpec value

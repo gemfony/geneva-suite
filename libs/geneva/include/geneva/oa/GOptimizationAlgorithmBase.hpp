@@ -488,7 +488,7 @@ private:
         Gem::Common::serialize_members(ar, this->localMembers_());
         if constexpr(not archive_type::is_saving) {
             // The transient iteration archive is not in the archive: it takes the loaded capacity
-            best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.getMaxSize());
+            best_iteration_individuals_pq_.setMaxSize(best_global_individuals_pq_.maxSize());
         }
     }
 
@@ -566,7 +566,7 @@ public:
      *  is registered, and what a post-processor's allow-list names.
      * @return The mnemonic of this algorithm
      */
-    [[nodiscard]] std::string getAlgorithmMnemonic() const {
+    [[nodiscard]] std::string algorithmMnemonic() const {
         return this->getAlgorithmMnemonic_();
     }
 
@@ -596,7 +596,7 @@ public:
      *
      * @return The OA-owned adaption configuration in effect for this run, or null if there is none
      */
-    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> getAdaptionConfig() const {
+    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const {
         return {};
     }
 
@@ -688,22 +688,22 @@ public:
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
      */
-    [[nodiscard]] std::uint64_t getNEvaluations() const;
+    [[nodiscard]] std::uint64_t nEvaluations() const;
 
     /**
      * @brief Returns the current offset used to calculate the current iteration.
      */
-    [[nodiscard]] std::uint32_t getStartIteration() const;
+    [[nodiscard]] std::uint32_t startIteration() const;
 
     /** @brief Sets the number of iterations of a GOptimizer chain that ran before this algorithm */
     void setChainOffset(std::uint32_t chain_offset);
     /** @brief The number of iterations of a GOptimizer chain that ran before this algorithm */
-    [[nodiscard]] std::uint32_t getChainOffset() const;
+    [[nodiscard]] std::uint32_t chainOffset() const;
 
     /**
      * @brief Retrieves the current number of failed optimization attempts.
      */
-    [[nodiscard]] std::uint32_t getStallCounter() const;
+    [[nodiscard]] std::uint32_t stallCounter() const;
 
     /**
      * @brief Retrieve the best value found in the entire optimization run so far.
@@ -1295,7 +1295,7 @@ private:
     std::uint32_t iteration_ = 0; ///< The current iteration
     std::uint32_t offset_ =
         DEFAULTOFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
-    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (getChainOffset())
+    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
     /**

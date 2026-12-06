@@ -89,7 +89,7 @@ void GMetaOptimizationMonitor::setStreamName(std::string stream_name) {
  *
  * @return The name of the stream
  */
-std::string GMetaOptimizationMonitor::getStreamName() const {
+std::string GMetaOptimizationMonitor::streamName() const {
     return stream_name_;
 }
 
@@ -110,7 +110,7 @@ void GMetaOptimizationMonitor::setNBest(std::size_t n_best) {
  *
  * @return Their number
  */
-std::size_t GMetaOptimizationMonitor::getNBest() const {
+std::size_t GMetaOptimizationMonitor::nBest() const {
     return n_best_;
 }
 

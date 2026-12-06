@@ -472,11 +472,11 @@ public:
     /**
      * @brief Retrieves the stored logging type
      */
-    [[nodiscard]] LogType getLogType() const;
+    [[nodiscard]] LogType logType() const;
     /**
      * @brief Retrieves stored accompanying information (if any)
      */
-    [[nodiscard]] std::string getAccompInfo() const;
+    [[nodiscard]] std::string accompInfo() const;
     /**
      * @brief Checks whether any accompanying information is available
      */
@@ -484,7 +484,7 @@ public:
     /**
      * @brief Retrieves the stored process return code (meaningful for LogType::EXIT)
      */
-    [[nodiscard]] int getReturnCode() const;
+    [[nodiscard]] int returnCode() const;
 
 private:
     std::string accomp_info_; ///< Holds accompanying information
@@ -571,7 +571,7 @@ public:
     /**
      * @brief The content of the extension_ string
      */
-    std::string getExtension() const;
+    std::string extension() const;
     /**
      * @brief Checks whether a log file name has been registered
      */
@@ -579,7 +579,7 @@ public:
     /**
      * @brief The name of the manually specified file
      */
-    std::filesystem::path getOneTimeLogFile() const;
+    std::filesystem::path oneTimeLogFile() const;
 
     /****************************************************************************/
     /**

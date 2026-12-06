@@ -90,7 +90,7 @@ using GOAProviderPtr = std::shared_ptr<Gem::Common::GProviderT<OA::GOptimization
 //! [geneva.oa.registration#1]
 [[nodiscard]] inline bool
 registerOptimizationAlgorithm(const GOAProviderPtr &provider) {
-    return oaFactoryStore()->setOnce(provider->getMnemonic(), provider);
+    return oaFactoryStore()->setOnce(provider->mnemonic(), provider);
 }
 //! [geneva.oa.registration#1]
 // clang-format on

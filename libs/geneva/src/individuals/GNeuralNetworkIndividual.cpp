@@ -320,7 +320,7 @@ networkData::getTrainingSet(const std::size_t &pos) const {
  *
  * @return The number of input nodes (the first stored layer size)
  */
-std::size_t networkData::getNInputNodes() const {
+std::size_t networkData::nInputNodes() const {
     return this->front();
 }
 
@@ -330,7 +330,7 @@ std::size_t networkData::getNInputNodes() const {
  *
  * @return The number of output nodes (the last stored layer size)
  */
-std::size_t networkData::getNOutputNodes() const {
+std::size_t networkData::nOutputNodes() const {
     return this->back();
 }
 
@@ -346,11 +346,11 @@ std::size_t networkData::getNOutputNodes() const {
  */
 Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
     Gem::Common::checkThat(
-        getNInputNodes() == 2 and getNOutputNodes() == 1,
+        nInputNodes() == 2 and nOutputNodes() == 1,
         "The figure of the training data needs two input nodes and one output node; got ",
-        getNInputNodes(),
+        nInputNodes(),
         " and ",
-        getNOutputNodes()
+        nOutputNodes()
     );
 
     std::array<std::vector<std::tuple<double, double>>, 2> points; // output < 0.5, output >= 0.5
@@ -398,9 +398,9 @@ Gem::Dietrich::GPlotDesigner networkData::trainingDataPlot() const {
  * @param output_file The name of the file the ROOT macro is written to
  */
 void networkData::toROOT(const std::string &output_file) const {
-    if(getNInputNodes() != 2 || getNOutputNodes() != 1) {
-        GEM_LOGGER << "Got inappropriate number of input and/or output nodes: " << getNInputNodes()
-                   << "/" << getNOutputNodes() << '\n'
+    if(nInputNodes() != 2 || nOutputNodes() != 1) {
+        GEM_LOGGER << "Got inappropriate number of input and/or output nodes: " << nInputNodes()
+                   << "/" << nOutputNodes() << '\n'
                    << "We need 2/1. The function will return without further action." << '\n'
                    << GEM_WARNING;
         return;
@@ -543,7 +543,7 @@ void GNeuralNetworkIndividual::setTransferFunction(TransferFunction t_f) {
  *
  * @return The currently configured transfer function (SIGMOID or RBF)
  */
-TransferFunction GNeuralNetworkIndividual::getTransferFunction() const {
+TransferFunction GNeuralNetworkIndividual::transferFunction() const {
     return t_f_;
 }
 
@@ -562,9 +562,9 @@ TransferFunction GNeuralNetworkIndividual::getTransferFunction() const {
  */
 Gem::Dietrich::GPlotDesigner GNeuralNetworkIndividual::outputPlot() const {
     Gem::Common::checkThat(
-        n_d_->getNInputNodes() == 2,
+        n_d_->nInputNodes() == 2,
         "The figure of the network's output needs two input nodes; the network has ",
-        n_d_->getNInputNodes()
+        n_d_->nInputNodes()
     );
 
     std::tuple<double, double> x_range{0., 1.};
@@ -621,9 +621,9 @@ void GNeuralNetworkIndividual::writeVisualizationFile(
 ) const {
     Gem::Common::checkThat(not vis_file.empty(), "Received empty file name.");
 
-    if(n_d_->getNInputNodes() != 2) {
+    if(n_d_->nInputNodes() != 2) {
         GEM_LOGGER << "The figure of the network's output needs two input nodes; the network has "
-                   << n_d_->getNInputNodes() << ". No file was written." << '\n'
+                   << n_d_->nInputNodes() << ". No file was written." << '\n'
                    << GEM_WARNING;
         return;
     }

@@ -90,9 +90,9 @@ public:
     virtual ~GConsumerProviderT() = default;
 
     /** @brief The mnemonic the consumer is chosen by (--consumer) @return The mnemonic */
-    [[nodiscard]] virtual std::string getMnemonic() const = 0;
+    [[nodiscard]] virtual std::string mnemonic() const = 0;
     /** @brief A human-readable name, for listings @return The name */
-    [[nodiscard]] virtual std::string getName() const = 0;
+    [[nodiscard]] virtual std::string name() const = 0;
     /**
      * @brief Registers the family's command-line options, bound to values the provider keeps
      * @param gpb The launcher's parser
@@ -213,7 +213,7 @@ public:
     static constexpr std::string_view MNEMONIC = config_type::MNEMONIC;
 
     /** @brief The mnemonic @return config_type::MNEMONIC */
-    [[nodiscard]] std::string getMnemonic() const final {
+    [[nodiscard]] std::string mnemonic() const final {
         return std::string(MNEMONIC);
     }
 
@@ -235,8 +235,7 @@ public:
         if(not chosen.has_value()) {
             return bound_;
         }
-        auto config =
-            configOf<config_type>(ConsumerSpec{.mnemonic = getMnemonic(), .config = chosen});
+        auto config = configOf<config_type>(ConsumerSpec{.mnemonic = mnemonic(), .config = chosen});
         Gem::Common::mergeGivenSettings(gpb, bound_, config);
         return config;
     }

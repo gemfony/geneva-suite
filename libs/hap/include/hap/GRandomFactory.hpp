@@ -168,7 +168,7 @@ public:
 	  *
 	  * @return The index of the next random number to be handed out
 	  */
-    [[nodiscard]] std::size_t getCurrentPosition() const {
+    [[nodiscard]] std::size_t currentPosition() const {
         return current_pos_;
     }
 
@@ -348,7 +348,7 @@ public:
      * counted; if none can, the call throws and the count stays as it was.
      */
     //! [hap-factory-tuning#1]
-    void setNProducerThreads(const std::uint16_t &n_producer_threads);
+    void setNRandomNumberThreads(const std::uint16_t &n_producer_threads);
     //! [hap-factory-tuning#1]
 
     /**
@@ -359,19 +359,19 @@ public:
      *
      * @return The number of threads simultaneously producing random number packages
      */
-    [[nodiscard]] std::uint16_t getNProducerThreads() const noexcept {
+    [[nodiscard]] std::uint16_t nRandomNumberThreads() const noexcept {
         return n_producer_threads_.load();
     }
 
     /**
      * @brief Allows to retrieve the size of the random number array held by each container.
      */
-    static std::size_t getCurrentArraySize();
+    static std::size_t currentArraySize();
 
     /**
      * @brief Allows to retrieve the size of the bounded buffer of containers.
      */
-    static std::size_t getBufferSize();
+    static std::size_t bufferSize();
 
     /**
      * @brief Delivers a new random number container with the current standard size to clients.
@@ -385,12 +385,12 @@ public:
      * start: a program must not end -- return from main() or call std::exit() -- while another of
      * its threads is still in a call to hap. Every call, the first after its wait included, then
      * waits at most DEFAULTFACTORYGETWAIT milliseconds for a filled container and returns a null
-     * pointer if none came (counted in getNGetTimeouts()); callers retry. If none came and no
+     * pointer if none came (counted in nGetTimeouts()); callers retry. If none came and no
      * producer thread is left -- each has ended with an error -- the call throws GException with
      * the reason and the last producer's error, so that no caller waits for ever.
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the
-     * producer count (getNProducerThreads()) and the reservation in the thread budget become k, a
+     * producer count (nRandomNumberThreads()) and the reservation in the thread budget become k, a
      * warning names both numbers, and the start counts as done. If not one can be created, the call
      * throws, and the factory stays as if never started: a later call tries again.
      */
@@ -415,12 +415,12 @@ public:
      * buffer over the factory's lifetime.
      *
      * A supply-throughput signal: it climbs continuously while producers keep the buffer fed. Read
-     * together with getNGetTimeouts() to reason about whether production keeps up with demand.
+     * together with nGetTimeouts() to reason about whether production keeps up with demand.
      *
      * @return The lifetime count of packages delivered to the fresh buffer
      */
     //! [hap-factory-tuning#3]
-    [[nodiscard]] std::uint64_t getNPackagesProduced() const noexcept {
+    [[nodiscard]] std::uint64_t nPackagesProduced() const noexcept {
         return n_packages_produced_.load(std::memory_order_relaxed);
     }
     //! [hap-factory-tuning#3]
@@ -436,7 +436,7 @@ public:
      * @return The lifetime count of empty (timed-out) getNewRandomContainer() results
      */
     //! [hap-factory-tuning#4]
-    [[nodiscard]] std::uint64_t getNGetTimeouts() const noexcept {
+    [[nodiscard]] std::uint64_t nGetTimeouts() const noexcept {
         return n_get_timeouts_.load(std::memory_order_relaxed);
     }
     //! [hap-factory-tuning#4]
@@ -517,7 +517,7 @@ private:
 
     /**
      * Orders the start of producer threads: the first getNewRandomContainer() and
-     * setNProducerThreads(). Not held by the first draw while it waits for the start. Also guards
+     * setNRandomNumberThreads(). Not held by the first draw while it waits for the start. Also guards
      * last_producer_error_ (a producer reports its start as finished before it takes the lock).
      */
     mutable std::mutex thread_creation_mutex_;

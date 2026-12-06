@@ -157,7 +157,7 @@ public:
      */
     GHeldStart(GStartHold &hold, GpuSourceStartStage stage)
       : hold_(hold) {
-        randomFactory()->setNProducerThreads(1);
+        randomFactory()->setNRandomNumberThreads(1);
         first_draw_ = std::thread([] { std::ignore = randomFactory()->getNewRandomContainer(); });
         auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
         while(nGpuRandomSourceStartsForTests(stage) == 0) {
@@ -253,8 +253,8 @@ void requireGpuChoice() {
 TEST_CASE("A process that does not choose the GPU draws on the CPU", "[cpu-by-default]") {
     CHECK_FALSE(usesGpuRandomNumbers());
 
-    randomFactory()->setNProducerThreads(2);
-    for(std::size_t i = 0; i < 4 * GRandomFactory::getBufferSize(); i++) {
+    randomFactory()->setNRandomNumberThreads(2);
+    for(std::size_t i = 0; i < 4 * GRandomFactory::bufferSize(); i++) {
         if(auto p = randomFactory()->getNewRandomContainer()) {
             randomFactory()->returnUsedPackage(std::move(p));
         }
@@ -269,7 +269,7 @@ TEST_CASE("GPU switched off before the first draw: no source uses the GPU", "[gp
     setUseGpuRandomNumbers(false);
     REQUIRE_FALSE(usesGpuRandomNumbers());
 
-    for(std::size_t i = 0; i < 4 * GRandomFactory::getBufferSize(); i++) {
+    for(std::size_t i = 0; i < 4 * GRandomFactory::bufferSize(); i++) {
         if(auto p = randomFactory()->getNewRandomContainer()) {
             randomFactory()->returnUsedPackage(std::move(p));
         }
@@ -291,7 +291,7 @@ TEST_CASE("A failing GPU source moves to the CPU and keeps delivering", "[gpu-fa
     setUseGpuRandomNumbers(true);
     // One producer, so that the source seen on the GPU is the only one: with more, a producer thread
     // that starts only after the simulated failure has ended may legitimately take the GPU.
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     requireGpuSource();
 
     simulateGpuRandomFailureForTests(true);
@@ -387,7 +387,7 @@ TEST_CASE(
     "[start-awaited-first-draw]"
 ) {
     setUseGpuRandomNumbers(true);
-    randomFactory()->setNProducerThreads(2);
+    randomFactory()->setNRandomNumberThreads(2);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION, 1); // the second source waits
     GReleaseAfterCheck release(hold, 1);
 
@@ -404,14 +404,14 @@ TEST_CASE(
     "[start-awaited-more-producers]"
 ) {
     setUseGpuRandomNumbers(true);
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     takeOneContainer();
     requireGpuChoice();
     REQUIRE(nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED) == 1);
 
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     GReleaseAfterCheck release(hold, 1);
-    randomFactory()->setNProducerThreads(2);
+    randomFactory()->setNRandomNumberThreads(2);
     const std::size_t n_finished =
         nGpuRandomSourceStartsForTests(GpuSourceStartStage::START_FINISHED);
     release.checked();
@@ -423,7 +423,7 @@ TEST_CASE("The program ends cleanly right after its first draw", "[exit-after-fi
     // ctest gives this case 10 seconds. A producer still inside the creation of the process's first
     // CUDA resources when the program ends makes the exit hang or abort. The single source is held just
     // before that creation and let go once the first draw has returned -- with or without a number.
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     GReleaseAfterCheck const release(hold, 0);
     std::ignore = randomFactory()->getNewRandomContainer();
@@ -467,7 +467,7 @@ TEST_CASE(
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION);
     std::atomic<bool> returned{false};
     std::atomic<bool> got_container{false};
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     std::thread first_draw([&returned, &got_container] {
         got_container.store(static_cast<bool>(randomFactory()->getNewRandomContainer()));
         returned.store(true);
@@ -495,7 +495,7 @@ TEST_CASE(
     "[start-wait-others-served]"
 ) {
     setUseGpuRandomNumbers(true);
-    randomFactory()->setNProducerThreads(2);
+    randomFactory()->setNRandomNumberThreads(2);
     GStartHold hold(GpuSourceStartStage::CONTEXT_CREATION, 1); // the second source waits
     std::atomic<bool> first_returned{false};
     std::thread first_draw([&first_returned] {
@@ -539,7 +539,7 @@ TEST_CASE(
     "[gpu-start-throws]"
 ) {
     setUseGpuRandomNumbers(true);
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
     // The only producer ends while it starts; the first draw returns when it has, with nothing, or
     // throws because no producer is left ([no-producer-left]). Either is right here: the count is what
@@ -561,7 +561,7 @@ TEST_CASE("A draw throws when no producer thread is left", "[no-producer-left]")
     // When every producer has ended with an error, the draw throws, naming the reason and the last
     // producer's error, instead of a proxy waiting for ever for a container, silently.
     // The test's time limit (CMake) turns a hang into a failure.
-    randomFactory()->setNProducerThreads(1);
+    randomFactory()->setNRandomNumberThreads(1);
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, true);
     std::string what;
     try {
@@ -600,27 +600,27 @@ TEST_CASE(
     "[producer-creation-fails]"
 ) {
     const unsigned int reserved_before = reservedThreads();
-    randomFactory()->setNProducerThreads(4);
+    randomFactory()->setNRandomNumberThreads(4);
 
     // The third creation fails: two producers run, they are counted and reserved, the start is done
     failProducerThreadCreationsForTests(true, 2);
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
     failProducerThreadCreationsForTests(false);
-    CHECK(randomFactory()->getNProducerThreads() == 2);
+    CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
     CHECK(reservedThreads() - reserved_before == 2);
 
     // A second draw starts nothing
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
-    CHECK(randomFactory()->getNProducerThreads() == 2);
+    CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
     CHECK(reservedThreads() - reserved_before == 2);
 
     // Adding two producers of which only one can be created: three run, three are reserved
     failProducerThreadCreationsForTests(true, 1);
-    CHECK_NOTHROW(randomFactory()->setNProducerThreads(4));
+    CHECK_NOTHROW(randomFactory()->setNRandomNumberThreads(4));
     failProducerThreadCreationsForTests(false);
-    CHECK(randomFactory()->getNProducerThreads() == 3);
+    CHECK(randomFactory()->nRandomNumberThreads() == 3);
     CHECK(nFinishedStarts() == 3);
     CHECK(reservedThreads() - reserved_before == 3);
     requireRandomWords();
@@ -631,7 +631,7 @@ TEST_CASE(
     "[producer-creation-fails-all]"
 ) {
     const unsigned int reserved_before = reservedThreads();
-    randomFactory()->setNProducerThreads(2);
+    randomFactory()->setNRandomNumberThreads(2);
 
     failProducerThreadCreationsForTests(true, 0);
     CHECK_THROWS(std::ignore = randomFactory()->getNewRandomContainer());
@@ -641,7 +641,7 @@ TEST_CASE(
     // The factory is as if never started: the next draw starts both producers
     failProducerThreadCreationsForTests(false);
     CHECK_NOTHROW(std::ignore = randomFactory()->getNewRandomContainer());
-    CHECK(randomFactory()->getNProducerThreads() == 2);
+    CHECK(randomFactory()->nRandomNumberThreads() == 2);
     CHECK(nFinishedStarts() == 2);
     CHECK(reservedThreads() - reserved_before == 2);
     requireRandomWords();

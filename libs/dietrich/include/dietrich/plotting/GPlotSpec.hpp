@@ -391,7 +391,7 @@ struct GDrawStyle {
  * The one decision of how a series is drawn, for every plotter type, from its kind, its plot mode
  * (scatter or curve), its arrows, its projection, its line width and style, and its drawing
  * arguments where it has its own -- ROOT's draw options, which the plotters report in their spec
- * also where they choose them themselves (a 2-d histogram's set2DOpt()): "L"/"C" draw a line,
+ * also where they choose them themselves (a 2-d histogram's setDrawOption()): "L"/"C" draw a line,
  * "P"/"*" markers, "B"/"F" a fill, "E" error bars, "SURF", "COL", "CONT", "LEGO", "TRI" a colour
  * map, "BOX" boxes, "SCAT" points, "LINE" a 3-d line.
  *

@@ -104,7 +104,7 @@ TEST_CASE(
     "[courtier][lifecycle][net]"
 ) {
     auto consumer = startedServer();
-    const unsigned short port = consumer->getPort();
+    const unsigned short port = consumer->port();
     const std::weak_ptr<WebsocketConsumer> watch = consumer;
 
     // No stopServer(): the destructor has to do it. A pending accept that owned the consumer would
@@ -130,7 +130,7 @@ TEST_CASE(
         }
     );
     local.startServer();
-    CHECK_FALSE(connectIsRefused(local.getPort()));
+    CHECK_FALSE(connectIsRefused(local.port()));
     local.stopServer();
 
     WebsocketConsumer named(
@@ -156,7 +156,7 @@ TEST_CASE(
     "[courtier][lifecycle][net]"
 ) {
     auto consumer = startedServer();
-    const unsigned short port = consumer->getPort();
+    const unsigned short port = consumer->port();
     const std::weak_ptr<WebsocketConsumer> watch = consumer;
 
     consumer->stopServer();
@@ -182,7 +182,7 @@ TEST_CASE(
     std::atomic<bool> any_threw{false};
     std::vector<std::jthread> client_threads;
     for(std::size_t c = 0; c < N_CLIENTS; ++c) {
-        clients.push_back(matchingClient(consumer->getPort()));
+        clients.push_back(matchingClient(consumer->port()));
         client_threads.emplace_back([client = clients.back(), &returned, &any_threw] {
             try {
                 client->run();
@@ -241,7 +241,7 @@ TEST_CASE(
     std::atomic<bool> any_threw{false};
     std::vector<std::jthread> client_threads;
     for(std::size_t c = 0; c < N_CLIENTS; ++c) {
-        clients.push_back(matchingClient(consumer->getPort()));
+        clients.push_back(matchingClient(consumer->port()));
         clients.back()->setItemProcessor([&calls](GFaultyContainer &item) {
             calls.fetch_add(1);
             if(item.get_stored_number() >= FAILING_FROM) {
@@ -273,7 +273,7 @@ TEST_CASE(
     };
     const auto all_marked = [](const std::vector<item_ptr> &items) {
         return std::ranges::all_of(items, [](const item_ptr &item) {
-            return item && item->is_processed() && not item->getStoredResult();
+            return item && item->is_processed() && not item->storedResult();
         });
     };
 

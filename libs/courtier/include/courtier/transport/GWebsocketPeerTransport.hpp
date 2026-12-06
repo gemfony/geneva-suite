@@ -133,7 +133,7 @@ public:
      * @brief The port: the one asked for before start() (0: the system chooses), the bound one
      * afterwards. Any thread.
      */
-    [[nodiscard]] unsigned short getPort() const noexcept;
+    [[nodiscard]] unsigned short port() const noexcept;
 
 private:
     void accept_();
@@ -143,7 +143,7 @@ private:
 
     std::string name_;                     ///< The owner's name, for the log and the thread budget
     std::string listen_address_;           ///< The IP address to listen on, as given
-    std::atomic<unsigned short> port_;     ///< The port (see getPort())
+    std::atomic<unsigned short> port_;     ///< The port (see port())
     GWebsocketPeer::GOptions options_;     ///< How every connection's peer is set up
     std::size_t n_threads_;                ///< The number of I/O threads
     std::chrono::milliseconds stop_grace_; ///< What stopGrace() answers

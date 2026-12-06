@@ -83,7 +83,7 @@ namespace Gem::Courtier {
  *
  * The peers. A session enters the registry (keyed by the client's id in the blob registry) when its
  * peer has been started, and leaves it in its destructor, through its serverSignOn() hook;
- * getNActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
+ * nActiveSessions() is the registry's size. The registry holds the peers weakly: it never keeps a
  * connection alive. The order is what keeps rule 2 of GPeerI.hpp: stopServer() closes only peers it
  * finds in the registry, so it never closes a peer before that peer's start(). A session that
  * enters the registry after stopServer() has looked at it sees the stop itself: the stop is
@@ -179,7 +179,7 @@ public:
      * @brief Number of sessions that are alive: the peers in the registry.
      * @return The current count of sessions.
      */
-    [[nodiscard]] std::size_t getNActiveSessions() const {
+    [[nodiscard]] std::size_t nActiveSessions() const {
         return peers_.size();
     }
 
@@ -195,7 +195,7 @@ public:
      * the loss -- at its keep-alive limit if it has one (GListenerI::keepAlive()), otherwise
      * not before the end of the run. Such a client that connects again is counted twice until then:
      * a client carries no identity of its own across connections, so its new session cannot
-     * know that it replaces another. getNActiveSessions() counts all sessions, the silent ones
+     * know that it replaces another. nActiveSessions() counts all sessions, the silent ones
      * too -- a session a moment after its client has spoken: it enters the registry after its
      * peer's start, and the peer may read the first message before that.
      * @return The count
@@ -210,7 +210,7 @@ public:
      * across all clients.
      * @return The count of interned blobs.
      */
-    [[nodiscard]] std::size_t getInternedBlobCount() const {
+    [[nodiscard]] std::size_t internedBlobCount() const {
         return wire_registry_.size();
     }
 

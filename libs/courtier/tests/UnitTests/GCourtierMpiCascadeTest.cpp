@@ -1614,7 +1614,7 @@ WebsocketRun runOverWebsocket(
     const auto consumer =
         std::make_shared<Courtier::GWebsocketConsumerT<Courtier::GFaultyContainer>>(config);
     consumer->startServer();
-    config.port = consumer->getPort();
+    config.port = consumer->port();
     auto client =
         std::make_shared<Courtier::Consumers::GWebsocketClientT<Courtier::GFaultyContainer>>(
             config
@@ -1806,7 +1806,7 @@ void submitOverMpi(std::size_t n_items, Report &report) {
     const auto processed =
         std::ranges::count_if(items, [](const auto &item) { return item && item->is_processed(); });
     const auto right = std::ranges::count_if(items, [](const auto &item) {
-        return item && item->is_processed() && not item->getStoredResult();
+        return item && item->is_processed() && not item->storedResult();
     });
     report.check(
         std::cmp_equal(processed, n_items),

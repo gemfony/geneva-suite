@@ -133,7 +133,7 @@ TEST_CASE(
         pop->settings().report_interval = 100000;
         pop->push_back(FlatSphere<5>().clone());
         pop->optimize();
-        CHECK(pop->getIteration() <= ITER);
+        CHECK(pop->iteration() <= ITER);
         auto best = pop->getBestGlobalIndividual<FlatSphere<5>>();
         REQUIRE(best);
         return bestSphere(*best);

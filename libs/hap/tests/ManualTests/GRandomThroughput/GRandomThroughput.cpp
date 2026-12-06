@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
     //----------------------------------------------------------------
 
     // Configure the random number factory
-    Gem::Hap::randomFactory()->setNProducerThreads(n_producer_threads);
+    Gem::Hap::randomFactory()->setNRandomNumberThreads(n_producer_threads);
 
     // Run the measurement loop for the requested source (the proxy is the only
     // thing that differs between sources; see run_measurement()).
