@@ -46,6 +46,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include <sstream>
@@ -78,6 +79,7 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
 #include "geneva/genome/GIndividualModule.hpp" // individualManifest
+#include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
@@ -3005,6 +3007,51 @@ bool knownConsumer(const std::string &mnemonic) {
 
 } // anonymous namespace
 
+TEST_CASE(
+    "The handler of the individual kind allows one individual in a program",
+    "[genome][module][reject]"
+) {
+    Gem::Geneva::LoadedModule taken;
+    const auto handlers = Gem::Geneva::genevaContributionHandlers(taken);
+    const auto individual = std::ranges::find(
+        handlers,
+        std::string(Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND),
+        &Gem::Common::GContributionHandler::kind
+    );
+    REQUIRE(individual != handlers.end());
+    const GemContribution contribution{.kind = Gem::Geneva::INDIVIDUAL_CONTRIBUTION_KIND};
+
+    // The first individual is no refusal; the same module twice, or another module after one that
+    // contributed an individual, is
+    const Gem::Common::GContributionContext first{
+        .path = "libFirst.so",
+        .description = "'libFirst.so'",
+        .index = 0
+    };
+    CHECK_NOTHROW(individual->check(contribution, first));
+    CHECK_THROWS_WITH(
+        individual->check(contribution, first),
+        Catch::Matchers::ContainsSubstring(
+            "The module 'libFirst.so' contributes a second individual;"
+        ) && Catch::Matchers::ContainsSubstring("a program has one optimization problem.")
+    );
+    taken.individual = std::make_shared<
+        Gem::Geneva::Genome::GIndividualFactoryT<Gem::Geneva::Individuals::GFunctionIndividual>>(
+        Gem::Common::Testing::scratchPath("second-individual-factory.json")
+    );
+    const Gem::Common::GContributionContext other{
+        .path = "libOther.so",
+        .description = "'libOther.so'",
+        .index = 0
+    };
+    CHECK_THROWS_WITH(
+        individual->check(contribution, other),
+        Catch::Matchers::ContainsSubstring(
+            "The module 'libOther.so' contributes a second individual;"
+        )
+    );
+}
+
 TEST_CASE("Module loader refuses a broken module and says why", "[genome][module][reject]") {
     SECTION("a shared library that is not a Geneva module") {
         // Geneva's own library: perfectly loadable, but it exports no manifest entry point.
@@ -3840,6 +3887,25 @@ TEST_CASE(
     }
 }
 
+// A problem object is copied and moved on construction; it is not assigned (a genome is loaded from
+// another with load(), and an individual is cloned)
+static_assert(std::is_copy_constructible_v<GSphere>);
+static_assert(std::is_move_constructible_v<GSphere>);
+static_assert(not std::is_copy_assignable_v<GSphere>);
+static_assert(not std::is_move_assignable_v<GSphere>);
+
+TEST_CASE("GGenomeT: a problem object is copied and moved on construction", "[flat]") {
+    GSphere original(3);
+    original.randomInit(ActivityMode::ALL);
+    const auto values = original.parameterValues<double>();
+    REQUIRE(values.size() == 3);
+
+    GSphere copied(original);
+    CHECK(copied.parameterValues<double>() == values);
+    GSphere moved(std::move(copied));
+    CHECK(moved.parameterValues<double>() == values);
+}
+
 TEST_CASE(
     "GGenome: check() and checkSettings() and the start of a run refuse unfit settings",
     "[flat][settings]"
@@ -3857,10 +3923,10 @@ TEST_CASE(
         ind.settings() = before;
         CHECK_NOTHROW(ind.checkSettings());
     };
-    refused([](auto &s) { s.steepness = 0.; }, "steepness");
-    refused([](auto &s) { s.steepness = -1.; }, "steepness");
-    refused([](auto &s) { s.barrier = 0.; }, "barrier");
-    refused([](auto &s) { s.barrier = -5.; }, "barrier");
+    refused([](auto &s) { s.steepness = 0.; }, "steepness is 0; it must be > 0");
+    refused([](auto &s) { s.steepness = -1.; }, "steepness is -1; it must be > 0");
+    refused([](auto &s) { s.barrier = 0.; }, "barrier is 0; it must be > 0");
+    refused([](auto &s) { s.barrier = -5.; }, "barrier is -5; it must be > 0");
 
     // A change through one individual reaches its clones, which share the settings
     const auto clone = ind.clone();

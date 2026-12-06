@@ -37,6 +37,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <filesystem>
@@ -306,6 +307,51 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
         CHECK(msg.contains("Could not load the module"));
     }
 
+    // A module with one defect of its manifest, opened and loaded as a user's --module would
+    const auto refusal_of = [](const char *path) {
+        Recorder recorder;
+        const std::array<GContributionHandler, 1> handlers{{
+            {.kind = TEST_KIND_FIRST,
+             .noun = "first",
+             .check = recordingCheck(recorder),
+             .take = recordingTake(recorder)},
+        }};
+        const std::string msg = rejectionMessage(path, handlers);
+        CHECK(recorder.events.empty()); // nothing of the module was called
+        return msg;
+    };
+
+    SECTION("a module with a toolchain fingerprint of another layout") {
+        const std::string msg = refusal_of(GEM_TEST_MODULE_COMPAT_LAYOUT);
+        CHECK(msg.contains("carries an incompatible GemCompat layout"));
+        CHECK(msg.contains("(struct_version=2, expected 1)"));
+        CHECK(msg.contains(GEM_TEST_MODULE_COMPAT_LAYOUT));
+        CHECK(msg.contains("Rebuild it against the Geneva libraries this program uses."));
+    }
+
+    SECTION("a module built with another toolchain") {
+        const std::string msg = refusal_of(GEM_TEST_MODULE_OTHER_COMPILER);
+        CHECK(msg.contains("is not ABI-compatible with this program."));
+        CHECK(msg.contains("compiler major"));
+        CHECK(msg.contains("  module:       "));
+        CHECK(msg.contains("  this program: "));
+        CHECK(msg.contains("Rebuild the module with the same toolchain"));
+    }
+
+    SECTION("a module that returns no manifest") {
+        const std::string msg = refusal_of(GEM_TEST_MODULE_NO_MANIFEST);
+        CHECK(msg.contains("returned a null manifest."));
+        CHECK(msg.contains(GEM_TEST_MODULE_NO_MANIFEST));
+    }
+
+    SECTION("a contribution without a kind") {
+        const std::string msg = refusal_of(GEM_TEST_MODULE_NO_KIND);
+        CHECK(msg.contains("Contribution 0 of the module "));
+        CHECK(msg.contains("GBrokenManifestModule"));
+        CHECK(msg.contains("(name 'broken') names no kind."));
+        CHECK(msg.contains("This program accepts: "));
+    }
+
     SECTION("the test module") {
         const GemModuleManifest *manifest =
             Gem::Common::openModule(GEM_TEST_MODULE_TWO_CONTRIBUTIONS);
@@ -483,8 +529,44 @@ TEST_CASE("The handler of a store kind makes both checks", "[common][moduleloade
     SECTION("a contribution without a name") {
         GemContribution contribution = storeContribution<1>("stated");
         contribution.name_or_mnemonic = nullptr;
-        CHECK_THROWS(handler.check(contribution, context));
+        CHECK_THROWS_WITH(
+            handler.check(contribution, context),
+            Catch::Matchers::ContainsSubstring(
+                "The module 'probe' contributes a test provider without a name."
+            )
+        );
+        contribution.name_or_mnemonic = "";
+        CHECK_THROWS_WITH(
+            handler.check(contribution, context),
+            Catch::Matchers::ContainsSubstring("contributes a test provider without a name.")
+        );
     }
+}
+
+TEST_CASE(
+    "A factory that hands over nothing is refused and names the module and the contribution",
+    "[common][moduleloader]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    const GContributionContext context{.path = {}, .description = "'probe'", .index = 3};
+    const GemContribution null_factory{
+        .kind = TEST_KIND_FIRST,
+        .name_or_mnemonic = "none",
+        .make_factory = [] -> void * { return nullptr; }
+    };
+    CHECK_THROWS_WITH(
+        Gem::Common::takeContribution<GTestPayloadPtr>(null_factory, context, "test payload"),
+        ContainsSubstring("The module 'probe' produced a null test payload (contribution 3).")
+    );
+    const GemContribution empty_pointer{
+        .kind = TEST_KIND_FIRST,
+        .name_or_mnemonic = "empty",
+        .make_factory = [] -> void * { return new GTestPayloadPtr(); }
+    };
+    CHECK_THROWS_WITH(
+        Gem::Common::takeContribution<GTestPayloadPtr>(empty_pointer, context, "test payload"),
+        ContainsSubstring("The module 'probe' returned an empty test payload (contribution 3).")
+    );
 }
 
 /******************************************************************************/

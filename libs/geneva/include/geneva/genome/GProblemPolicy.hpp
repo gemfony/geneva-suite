@@ -128,8 +128,8 @@ struct GGenomeSettings {
 
     /** @brief Refuses settings that do not fit: the steepness and the barrier must be > 0 */
     void check() const {
-        Gem::Common::checkThat(steepness > 0., "Invalid value of steepness parameter: ", steepness);
-        Gem::Common::checkThat(barrier > 0., "Invalid value of barrier parameter: ", barrier);
+        Gem::Common::checkThat(steepness > 0., "steepness is ", steepness, "; it must be > 0");
+        Gem::Common::checkThat(barrier > 0., "barrier is ", barrier, "; it must be > 0");
     }
 
     /** @brief Compares two settings @return Whether they are equal */

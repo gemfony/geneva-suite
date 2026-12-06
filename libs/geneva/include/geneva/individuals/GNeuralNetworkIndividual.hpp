@@ -519,7 +519,7 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "In GNeuralNetworkIndividual::" << where << "(): Error!" << '\n'
-                << "Layer " << layer_counter << "has invalid size " << layer_size << '\n'
+                << "Layer " << layer_counter << " has invalid size " << layer_size << '\n'
             );
         }
         n_d->push_back(layer_size);

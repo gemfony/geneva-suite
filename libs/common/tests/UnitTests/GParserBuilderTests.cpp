@@ -2093,6 +2093,52 @@ TEST_CASE(
     CHECK(std::filesystem::is_regular_file(top / "plain.json"));
 }
 
+TEST_CASE(
+    "GParserBuilder: a configuration path that cannot be used is refused with its reason",
+    "[common][parser-builder][usermistake]"
+) {
+    Gem::Common::Testing::GScratchDirectory const scratch("gem_parserbuilder_bad_paths");
+    auto const &top = scratch.path();
+    std::ofstream(top / "plain-file") << "x";
+    std::filesystem::create_directories(top / "a-directory.json");
+    std::ofstream(top / "settings.txt") << "{}\n";
+
+    SECTION("GEM_CONFIG_BASENAME names a directory that cannot be created") {
+        GScopedEnvironmentVariable const env(
+            "GEM_CONFIG_BASENAME",
+            (top / "plain-file" / "below").string()
+        );
+        GParserBuilder gpb;
+        CHECK_THROWS_WITH(
+            gpb.parseConfigFile("answer.json"),
+            ContainsSubstring("Base-directory ") &&
+                ContainsSubstring("plain-file/below does not exist and could not be created")
+        );
+    }
+    SECTION("GEM_CONFIG_BASENAME names a file") {
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", (top / "plain-file").string());
+        GParserBuilder gpb;
+        CHECK_THROWS_WITH(
+            gpb.parseConfigFile("answer.json"),
+            ContainsSubstring("plain-file is not a directory")
+        );
+    }
+    SECTION("the configuration path is a directory") {
+        GParserBuilder gpb;
+        CHECK_THROWS_WITH(
+            gpb.parseConfigFile(top / "a-directory.json"),
+            ContainsSubstring("a-directory.json exists but is no regular file.")
+        );
+    }
+    SECTION("the configuration file has no .json extension") {
+        GParserBuilder gpb;
+        CHECK_THROWS_WITH(
+            gpb.parseConfigFile(top / "settings.txt"),
+            ContainsSubstring("settings.txt does not have the required extension \".json\"")
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The command line: which options were given explicitly, and the early parse
 

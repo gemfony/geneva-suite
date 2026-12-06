@@ -193,6 +193,13 @@ smart_ptr_type ptrRoundtrip(const smart_ptr_type &in) {
 } // namespace
 
 // ---------------------------------------------------------------------------
+// constructs<T>() is evaluated at compile time only: the access shim reaches a public default
+// constructor and a private one it is a friend of, and no other.
+static_assert(Gem::Common::GReflectiveInterfaceAccess::constructs<GPolyA>());
+static_assert(Gem::Common::GReflectiveInterfaceAccess::constructs<GPolyC>());
+static_assert(not Gem::Common::GReflectiveInterfaceAccess::constructs<std::tuple<int &>>());
+
+// ---------------------------------------------------------------------------
 
 TEST_CASE(
     "GArchive polymorphic: a shared_ptr reconstructs the dynamic type",

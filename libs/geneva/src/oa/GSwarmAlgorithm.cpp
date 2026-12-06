@@ -79,17 +79,23 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_SWARM_VELOCITY = 8;
  */
 void GSwarmAlgorithmSettings::check() const {
     GOptimizationAlgorithmSettings::check();
-    checkThat(n_neighborhoods >= 1, "The number of neighborhoods is 0 (it must be at least 1)");
+    checkThat(
+        n_neighborhoods >= 1,
+        "neighborhoods.count is ",
+        n_neighborhoods,
+        "; it must be at least 1"
+    );
     checkThat(
         n_neighborhood_members >= 2,
-        "The number of members in each neighborhood is ",
+        "neighborhoods.members is ",
         n_neighborhood_members,
-        " (it must be at least 2)"
+        "; it must be at least 2"
     );
     checkThat(
         velocity_range_percentage > 0. && velocity_range_percentage <= 1.,
-        "Invalid velocity_range_percentage: ",
-        velocity_range_percentage
+        "velocity_range_percentage is ",
+        velocity_range_percentage,
+        "; it must lie in ]0, 1]"
     );
 }
 

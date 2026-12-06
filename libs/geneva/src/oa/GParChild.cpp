@@ -73,9 +73,9 @@ void GParChildSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     checkThat(
         amalgamation_probability >= 0. && amalgamation_probability <= 1.,
-        "Received invalid likelihood ",
+        "amalgamation_probability is ",
         amalgamation_probability,
-        " for amalgamation. Must be in the range [0:1]."
+        "; it must lie in [0, 1]"
     );
 }
 

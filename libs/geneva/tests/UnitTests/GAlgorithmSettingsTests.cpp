@@ -43,12 +43,14 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "GAdaptionFiles.hpp"
 #include "common/GCommandLineParser.hpp"
+#include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -61,6 +63,7 @@
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
+#include "geneva/oa/GParChild.hpp"
 #include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSimulatedAnnealing.hpp"
@@ -181,16 +184,25 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
             CHECK_THROWS_WITH(nm.checkSettings(), ContainsSubstring(what));
             nm.settings() = OA::GNelderMeadSettings{}; // the next case starts from the defaults
         };
-        refused([](auto &s) { s.min_iterations = s.max_iterations; }, "minimum number");
+        refused(
+            [](auto &s) { s.min_iterations = s.max_iterations; },
+            "max_iterations is 1000; it must be 0 (no limit) or above min_iterations (1000)"
+        );
         refused(
             [](auto &s) {
                 s.max_duration = GHmsDuration{std::chrono::seconds(10)};
                 s.min_duration = GHmsDuration{std::chrono::seconds(20)};
             },
-            "minimum duration"
+            "max_duration is 00:00:10; it must be 0 (no limit) or at least min_duration (00:00:20)"
         );
-        refused([](auto &s) { s.checkpoint_base_name = ""; }, "checkpoint/base_name");
-        refused([](auto &s) { s.checkpoint_directory = ""; }, "checkpoint/directory");
+        refused(
+            [](auto &s) { s.checkpoint_base_name = ""; },
+            "checkpoint.base_name is \"\"; it must not be empty"
+        );
+        refused(
+            [](auto &s) { s.checkpoint_directory = ""; },
+            "checkpoint.directory is \"\"; it must not be empty"
+        );
         // A maximum of 0 means no limit, so it is not below the minimum
         auto s = nm.settings();
         s.max_iterations = 0;
@@ -224,24 +236,32 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         refused_size(
             OA::GAntColonyOptimization{},
             [](auto &s) { s.archive_size = 1; },
-            "archive size"
+            "archive_size is 1; it must be at least 2"
         );
-        refused_size(OA::GStandardPSO2011{}, [](auto &s) { s.swarm_size = 1; }, "swarm size");
+        refused_size(
+            OA::GStandardPSO2011{},
+            [](auto &s) { s.swarm_size = 1; },
+            "swarm_size is 1; it must be at least 2"
+        );
         refused_size(
             OA::GGeneralizedSimulatedAnnealing{},
             [](auto &s) { s.n_chains = 0; },
-            "chains"
+            "n_chains is 0; it must be at least 1"
         );
-        refused_size(OA::GNelderMead{}, [](auto &s) { s.n_simplices = 0; }, "simplices");
+        refused_size(
+            OA::GNelderMead{},
+            [](auto &s) { s.n_simplices = 0; },
+            "n_simplices is 0; it must be at least 1"
+        );
         refused_size(
             OA::GSwarmAlgorithm{},
             [](auto &s) { s.n_neighborhood_members = 1; },
-            "members"
+            "neighborhoods.members is 1; it must be at least 2"
         );
         refused_size(
             OA::GConjugateGradientDescent{},
             [](auto &s) { s.n_starting_points = 0; },
-            "starting points"
+            "n_starting_points is 0; it must be at least 1"
         );
         // The EA's population against its parents: the message names the keys and the rule
         // (it was "Requested size of population is too small :1 5", and only at the start of a run)
@@ -277,7 +297,10 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
     SECTION("a derived struct checks its base's part first") {
         OA::GEvolutionaryAlgorithmSettings ea;
         ea.amalgamation_probability = 1.5; // GParChild's part
-        CHECK_THROWS_WITH(ea.check(), ContainsSubstring("amalgamation"));
+        CHECK_THROWS_WITH(
+            ea.check(),
+            ContainsSubstring("amalgamation_probability is 1.5; it must lie in [0, 1]")
+        );
         ea = OA::GEvolutionaryAlgorithmSettings{};
         ea.checkpoint_base_name = ""; // the base's part
         CHECK_THROWS(ea.check());
@@ -294,8 +317,139 @@ TEST_CASE("check() refuses settings that do not fit and does not correct them", 
         ea.setAdaptionConfig(Gem::Tests::lineFitAdaption(src));
         ea.settings().report_interval = 0;
         ea.settings().amalgamation_probability = -0.5;
-        CHECK_THROWS_WITH(ea.optimize(), ContainsSubstring("amalgamation"));
+        CHECK_THROWS_WITH(ea.optimize(), ContainsSubstring("amalgamation_probability is -0.5"));
         CHECK(ea.settings().amalgamation_probability == -0.5); // refused, not corrected
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("The settings of the algorithm bases serialize on their own", "[oa][settings]") {
+    for(const auto mode :
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
+        OA::GOptimizationAlgorithmSettings base;
+        base.max_iterations = 77;
+        base.min_iterations = 3;
+        base.checkpoint_base_name = "base-only";
+        OA::GOptimizationAlgorithmSettings restored_base;
+        Gem::Common::archiveFromString(
+            "settings",
+            restored_base,
+            Gem::Common::archiveToString("settings", base, mode),
+            mode
+        );
+        CHECK(restored_base == base);
+
+        OA::GParChildSettings par_child;
+        par_child.amalgamation_probability = 0.25;
+        par_child.max_iterations = 55;
+        OA::GParChildSettings restored_par_child;
+        Gem::Common::archiveFromString(
+            "settings",
+            restored_par_child,
+            Gem::Common::archiveToString("settings", par_child, mode),
+            mode
+        );
+        CHECK(restored_par_child == par_child);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "check() names the key and the value and the rule of every range it refuses",
+    "[oa][settings][usermistake]"
+) {
+    // Each settings struct is checked on its own: a message is the key as the configuration file
+    // spells it, the value the file gave and what the value must be
+    const auto refused =
+        []<typename settings_type>(settings_type settings, auto change, const std::string &what) {
+            change(settings);
+            CHECK_THROWS_WITH(settings.check(), ContainsSubstring(what));
+        };
+
+    SECTION("ant colony optimization") {
+        using S = OA::GAntColonyOptimizationSettings;
+        refused(S{}, [](S &s) { s.archive_size = 1; }, "archive_size is 1; it must be at least 2");
+        refused(S{}, [](S &s) { s.n_ants = 0; }, "n_ants is 0; it must be at least 1");
+        refused(S{}, [](S &s) { s.q = 0.; }, "q is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.xi = -1.; }, "xi is -1; it must be > 0");
+    }
+    SECTION("conjugate gradient descent") {
+        using S = OA::GConjugateGradientDescentSettings;
+        refused(
+            S{},
+            [](S &s) { s.finite_step = 0.; },
+            "finite_step is 0; it must lie in ]0, 1000]"
+        );
+        refused(
+            S{},
+            [](S &s) { s.finite_step = 1001.; },
+            "finite_step is 1001; it must lie in ]0, 1000]"
+        );
+        refused(S{}, [](S &s) { s.step_size = -1.; }, "step_size is -1; it must lie in ]0, 1000]");
+        refused(S{}, [](S &s) { s.lbfgs_memory = 0; }, "lbfgs_memory is 0; it must be at least 1");
+        refused(
+            S{},
+            [](S &s) { s.error_definition = 0.; },
+            "error_definition is 0; it must be > 0"
+        );
+    }
+    SECTION("generalized simulated annealing") {
+        using S = OA::GGeneralizedSimulatedAnnealingSettings;
+        refused(S{}, [](S &s) { s.qv = 3.; }, "qv is 3; it must lie in ]1, 3[");
+        refused(S{}, [](S &s) { s.qa = 1.; }, "qa is 1; it must not be 1");
+        refused(S{}, [](S &s) { s.t0 = -1.; }, "t0 is -1; it must be >= 0");
+        refused(
+            S{},
+            [](S &s) { s.cooling_timescale = 0.5; },
+            "cooling_timescale is 0.5; it must be >= 1"
+        );
+    }
+    SECTION("Nelder-Mead") {
+        using S = OA::GNelderMeadSettings;
+        refused(S{}, [](S &s) { s.alpha = 0.; }, "alpha is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.gamma = 1.; }, "gamma is 1; it must be > 1");
+        refused(S{}, [](S &s) { s.rho = 1.; }, "rho is 1; it must lie in ]0, 1[");
+        refused(S{}, [](S &s) { s.sigma = 0.; }, "sigma is 0; it must lie in ]0, 1[");
+        refused(S{}, [](S &s) { s.initial_edge = 0.; }, "initial_edge is 0; it must be > 0");
+    }
+    SECTION("separable CMA evolution strategy") {
+        using S = OA::GSepCmaEvolutionStrategySettings;
+        refused(S{}, [](S &s) { s.initial_sigma = 0.; }, "initial_sigma is 0; it must be > 0");
+    }
+    SECTION("simulated annealing") {
+        using S = OA::GSimulatedAnnealingSettings;
+        refused(S{}, [](S &s) { s.t0 = 0.; }, "t0 is 0; it must be > 0");
+        refused(S{}, [](S &s) { s.alpha = 1.; }, "alpha is 1; it must lie in ]0, 1[");
+    }
+    SECTION("particle swarm 2011") {
+        using S = OA::GStandardPSO2011Settings;
+        refused(S{}, [](S &s) { s.n_informants = 0; }, "n_informants is 0; it must be at least 1");
+    }
+    SECTION("swarm") {
+        using S = OA::GSwarmAlgorithmSettings;
+        refused(S{}, [](S &s) { s.n_neighborhoods = 0; }, "neighborhoods.count is 0; it must be");
+        refused(
+            S{},
+            [](S &s) { s.velocity_range_percentage = 0.; },
+            "velocity_range_percentage is 0; it must lie in ]0, 1]"
+        );
+    }
+    SECTION("the checkpoint directory of the base names a file") {
+        const auto file = scratchPath("checkpoint-directory-is-a-file");
+        std::ofstream(file) << "x";
+        OA::GNelderMeadSettings s;
+        s.checkpoint_directory = file;
+        OA::GNelderMead nm;
+        nm.settings() = s;
+        CHECK_THROWS_WITH(
+            nm.checkSettings(),
+            ContainsSubstring(
+                "checkpoint.directory is \"" + file.string() +
+                "\"; it must be a directory, but the path exists and is none"
+            )
+        );
     }
 }
 

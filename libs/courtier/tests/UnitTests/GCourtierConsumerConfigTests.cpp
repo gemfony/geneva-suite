@@ -51,6 +51,7 @@
 #endif
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
 #include <concepts>
@@ -385,22 +386,26 @@ TEST_CASE(
     "the configuration of the MPI cascade refuses what a cascade cannot use",
     "[courtier][config][cascade]"
 ) {
+    using Catch::Matchers::ContainsSubstring;
     using Gem::Courtier::GMPICascadeConfig;
     using std::chrono::microseconds;
     CHECK_NOTHROW(GMPICascadeConfig{}.check());
-    CHECK_THROWS_AS(GMPICascadeConfig{.group_size = 0}.check(), Gem::Common::GException);
-    CHECK_THROWS_AS(
+    CHECK_THROWS_WITH(
+        GMPICascadeConfig{.group_size = 0}.check(),
+        ContainsSubstring("The group size of the MPI cascade (sub_client_group_size) is 0")
+    );
+    CHECK_THROWS_WITH(
         GMPICascadeConfig{.pause_min = microseconds(0)}.check(),
-        Gem::Common::GException
+        ContainsSubstring("pause_min is 0 us")
     );
     // An unknown layout, the value that check() refuses
-    CHECK_THROWS_AS(
+    CHECK_THROWS_WITH(
         (GMPICascadeConfig{.layout = (static_cast<Gem::Courtier::GMPICascadeLayout>(7))}.check()),
-        Gem::Common::GException
+        ContainsSubstring("The layout of the MPI cascade has the unknown value 7")
     );
-    CHECK_THROWS_AS(
+    CHECK_THROWS_WITH(
         (GMPICascadeConfig{.pause_min = microseconds(20), .pause_max = microseconds(10)}.check()),
-        Gem::Common::GException
+        ContainsSubstring("pause_min is 20 us and pause_max is 10 us")
     );
     CHECK_NOTHROW((GMPICascadeConfig{
         .group_size = 1,

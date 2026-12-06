@@ -78,8 +78,8 @@ using Gem::Common::checkThat;
  */
 void GSimulatedAnnealingSettings::check() const {
     GParChildSettings::check();
-    checkThat(t0 > 0., "Got non-positive start temperature: ", t0);
-    checkThat(alpha > 0. && alpha < 1., "alpha must be in (0,1) for SA cooling; got: ", alpha);
+    checkThat(t0 > 0., "t0 is ", t0, "; it must be > 0");
+    checkThat(alpha > 0. && alpha < 1., "alpha is ", alpha, "; it must lie in ]0, 1[");
 }
 
 /******************************************************************************/

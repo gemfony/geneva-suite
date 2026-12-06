@@ -3626,6 +3626,31 @@ TEST_CASE(
     // An empty field is refused, not skipped: read without it, "d(0,,-1.,1.)" would be a valid spec
     CHECK_THROWS_AS(Genome::GParameterPropertyParser("d(0,,-1.,1.)"), Gem::Common::GException);
 
+    // The message of a specification that is malformed names the fragment: a type letter that is
+    // none, a parenthesis that is missing, an empty field or empty parentheses, and a second
+    // simple scan
+    for(const char *spec : {"x(0, 1)", "d(0, -1., 1.", "d 0, -1., 1.)", "d(0,,-1.,1.)", "s()"}) {
+        CAPTURE(spec);
+        CHECK_THROWS_WITH(
+            Genome::GParameterPropertyParser(spec),
+            Catch::Matchers::ContainsSubstring("Could not parse parameter-property fragment: ")
+        );
+    }
+    CHECK_THROWS_WITH(
+        Genome::GParameterPropertyParser("s(3), s(4)"),
+        Catch::Matchers::ContainsSubstring(
+            "Found 2 simple scan entries where a maximum of 1 is allowed"
+        )
+    );
+    // A scan mode that is none of the modes (only a value set in code can be one)
+    OA::GParameterScan other_mode;
+    other_mode.settings().scan_mode = static_cast<OA::ScanMode>(99);
+    CHECK_THROWS_WITH(
+        other_mode.checkSettings(),
+        Catch::Matchers::ContainsSubstring("The parameter scan's scan_mode is ") &&
+            Catch::Matchers::ContainsSubstring("; it is one of ")
+    );
+
     // A number is read as a whole and refused with the parser's message otherwise: "1.x" is not 1,
     // "2.5" is not 2, and text or a number out of range is a GException, not
     // std::invalid_argument / std::out_of_range.
@@ -6137,6 +6162,43 @@ TEST_CASE(
         );
     }
 
+    SECTION("the description reads back the keys of its file") {
+        CHECK(GParsedDescription({}).geneva.nRandomNumberThreads() == 0);
+        const std::filesystem::path config = dir / "GOptimizer.json";
+        std::ofstream(config) << R"({ "n_random_number_threads": { "value": 3 } })" << '\n';
+        CHECK(GParsedDescription({}, config).geneva.nRandomNumberThreads() == 3);
+    }
+
+    // The launcher reads the early options, loads the modules they name, and only then adds the
+    // others: --individual is such an early option
+    const auto individual_of = [](const std::string &named) {
+        Gem::Geneva::GOptimizationDescription geneva;
+        Gem::Common::GParserBuilder gpb;
+        geneva.addEarlyOptions(gpb);
+        Gem::Common::Testing::GCommandLine command_line({"--individual", named});
+        gpb.parseKnownOptions(command_line.argc(), command_line.argv());
+        (void)geneva.modulesToLoad();
+        geneva.addOptions(gpb);
+    };
+
+    SECTION("--individual names a module that carries no individual") {
+        CHECK_THROWS_WITH(
+            individual_of("./no-individual.so"),
+            ContainsSubstring("'./no-individual.so' was given as the optimization problem") &&
+                ContainsSubstring("but the module carries no individual.") &&
+                ContainsSubstring("is loaded with --module.")
+        );
+    }
+
+    SECTION("--individual names no shipped individual") {
+        CHECK_THROWS_WITH(
+            individual_of("NoSuchIndividual"),
+            ContainsSubstring("'NoSuchIndividual' was given as the optimization problem") &&
+                ContainsSubstring("Geneva ships no individual module of that name") &&
+                ContainsSubstring("A module of your own is named by its path")
+        );
+    }
+
     SECTION("an old key of the file is refused") {
         const std::filesystem::path config = dir / "GOptimizer.json";
         for(std::string const old_key : {"algorithms", "individual_module_path"}) {
@@ -6220,6 +6282,35 @@ TEST_CASE("The option -a refuses a malformed entry and names it", "[oa][goptimiz
             ) and
                 ContainsSubstring("The available algorithms are: ")
         );
+    }
+
+    SECTION("files for an algorithm whose provider takes none are refused") {
+        // An algorithm of a module may come with a provider that is no factory of files
+        class GFilelessProvider final
+          : public Gem::Common::GProviderT<OA::GOptimizationAlgorithmBase> {
+        public:
+            std::shared_ptr<OA::GOptimizationAlgorithmBase> provide() override {
+                return nullptr;
+            }
+            [[nodiscard]] std::string mnemonic() const override {
+                return "fileless";
+            }
+            [[nodiscard]] std::string name() const override {
+                return "GFilelessProvider";
+            }
+        };
+        REQUIRE(
+            Gem::Geneva::oaFactoryStore()
+                ->setOnce("fileless", std::make_shared<GFilelessProvider>())
+        );
+        CHECK_THROWS_WITH(
+            parseAlgorithmList("fileless(settings=" + file.string() + ")"),
+            ContainsSubstring("the entry \"fileless(settings=") &&
+                ContainsSubstring("is refused: ") &&
+                ContainsSubstring("The provider of the algorithm takes no files")
+        );
+        CHECK_NOTHROW(parseAlgorithmList("fileless"));
+        CHECK(Gem::Geneva::oaFactoryStore()->remove("fileless"));
     }
 
     SECTION("a file that does not exist is named") {
@@ -7098,8 +7189,20 @@ TEST_CASE(
     REQUIRE(run_job(false, final_checkpoint.string(), [](Gem::Geneva::GOptimizer &go) {
                 CHECK_THROWS_WITH(
                     go.optimize(),
-                    Catch::Matchers::ContainsSubstring("does not") &&
-                        Catch::Matchers::ContainsSubstring("fit requirements of first algorithm nm")
+                    Catch::Matchers::ContainsSubstring(
+                        "was not written by the first algorithm of the chain (nm)"
+                    )
+                );
+            }) == 0);
+
+    // A checkpoint file that is not there is named as the checkpoint, not as a data file
+    const std::string missing = (base / "no-such-checkpoint.cp").string();
+    REQUIRE(run_job(false, missing, [&](Gem::Geneva::GOptimizer &go) {
+                CHECK_THROWS_WITH(
+                    go.optimize(),
+                    Catch::Matchers::ContainsSubstring("Cannot load the checkpoint file") &&
+                        Catch::Matchers::ContainsSubstring("no-such-checkpoint.cp") &&
+                        Catch::Matchers::ContainsSubstring("It does not exist")
                 );
             }) == 0);
 
@@ -7185,4 +7288,20 @@ TEST_CASE(
     CHECK(with_description(go, description) == 4);
     CHECK_FALSE(none);
     CHECK(Gem::Geneva::OptimizationSteps{}.config_file == Gem::Geneva::GOPTIMIZER_CONFIG_FILE);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GOptimizer reports its monitors and what it carries over", "[oa][goptimizer]") {
+    Gem::Geneva::GOptimizer go;
+    CHECK_FALSE(go.hasMonitors());
+    go.registerMonitor(std::make_shared<Gem::Geneva::GFitnessMonitor>());
+    CHECK(go.hasMonitors());
+    go.resetMonitors();
+    CHECK_FALSE(go.hasMonitors());
+
+    go.setCopyBestIndividualsOnly(true);
+    CHECK(go.copyBestIndividualsOnly());
+    go.setCopyBestIndividualsOnly(false);
+    CHECK_FALSE(go.copyBestIndividualsOnly());
 }
