@@ -28,9 +28,9 @@
  ********************************************************************************/
 
 /**
- * Tier-2 loopback tests for the courtier websocket consumer: a real
- * websocket server (the courtier GWebsocketConsumerT) driven by the span+policy executor and
- * served by one or more unmodified existing courtier websocket clients over loopback.
+ * Tests of the websocket consumer over loopback sockets: a GWebsocketConsumerT server and
+ * GWebsocketClientT clients in threads of this process. A red means a batch that a real server and
+ * its clients cannot complete, an item evaluated twice, or a bound that a batch did not keep.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -52,6 +52,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GEnumerate.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/GWireCodec.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -72,11 +73,42 @@ using item_ptr = std::unique_ptr<GFaultyContainer>;
 // default). This carries a GEM-encoded work item end-to-end through the websocket consumer/session path.
 constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 
+/// How long a batch may take over loopback sockets before the case gives it up
+constexpr auto BATCH_BOUND = std::chrono::seconds(60);
+
+/**
+ * @brief Submits @p items to @p consumer on a thread of its own and waits for them, at most
+ * BATCH_BOUND: a batch that does not come back (an item lost on the wire) is released by the
+ * server's stop, so that the case fails instead of hanging
+ * @return Whether the batch came back in time
+ */
+bool submitBounded(
+    Courtier::GWebsocketConsumerT<GFaultyContainer> &consumer,
+    std::vector<item_ptr> &items,
+    const Courtier::GSubmissionPolicy &policy
+) {
+    auto batch = std::async(std::launch::async, [&consumer, &items, &policy] {
+        consumer.processBatch(std::span<item_ptr>(items.data(), items.size()), policy);
+    });
+    const bool done = batch.wait_for(BATCH_BOUND) == std::future_status::ready;
+    if(not done) {
+        consumer.stopServer();
+    }
+    batch.get();
+    return done;
+}
+
+/**
+ * @brief Runs @p items through a websocket server and @p n_clients clients over loopback sockets.
+ * Given @p evaluations (one counter per item number), every client counts there each evaluation it
+ * runs, by the item's stored number, and then evaluates the item as it would without.
+ */
 void runOverSockets(
     std::vector<item_ptr> &items,
     const Courtier::GSubmissionPolicy &policy,
     std::size_t n_clients = 1,
-    std::size_t prefetch_depth = 1
+    std::size_t prefetch_depth = 1,
+    std::vector<std::atomic<int>> *evaluations = nullptr
 ) {
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
@@ -94,6 +126,12 @@ void runOverSockets(
     for(std::size_t c = 0; c < n_clients; ++c) {
         const auto client =
             std::make_shared<Consumers::GWebsocketClientT<GFaultyContainer>>(config);
+        if(evaluations != nullptr) {
+            client->setItemProcessor([evaluations](GFaultyContainer &item) {
+                evaluations->at(item.get_stored_number()).fetch_add(1);
+                static_cast<void>(item.process());
+            });
+        }
         clients.push_back(client);
         client_threads.emplace_back([client, &any_threw] {
             try {
@@ -105,7 +143,7 @@ void runOverSockets(
         });
     }
 
-    consumer->processBatch(std::span<item_ptr>(items.data(), items.size()), policy);
+    CHECK(submitBounded(*consumer, items, policy));
 
     for(const auto &client : clients) {
         client->flagCloseRequested();
@@ -155,17 +193,25 @@ TEST_CASE(
     "[courtier][websocket][net]"
 ) {
     // Each client holds several items in flight at once (overlapping fetch/compute/return); every slot
-    // must still come back exactly once. Fewer clients than the prefetch depth, so the depth genuinely
+    // must still come back, and every item is evaluated exactly once: a re-send under prefetch would
+    // also leave every slot processed. Fewer clients than the prefetch depth, so the depth genuinely
     // multiplexes work onto each connection.
-    auto items = makeBatch(200);
+    constexpr std::size_t N = 200;
+    auto items = makeBatch(N);
+    std::vector<std::atomic<int>> evaluations(N);
     runOverSockets(
         items,
         Courtier::GSubmissionPolicy::full_success_or_fatal(),
         /*n_clients=*/2,
-        /*prefetch_depth=*/8
+        /*prefetch_depth=*/8,
+        &evaluations
     );
-    CHECK(items.size() == 200);
-    CHECK(countProcessed(items) == 200);
+    CHECK(items.size() == N);
+    CHECK(countProcessed(items) == N);
+    for(const auto &[i, n] : Gem::Common::enumerate(evaluations)) {
+        INFO("item " << i);
+        CHECK(n.load() == 1);
+    }
 }
 
 TEST_CASE(
@@ -225,10 +271,7 @@ std::size_t mostAtOnce(Courtier::GWebsocketConsumerConfig config) {
     });
     std::jthread runner([client] { client->run(); });
     auto items = makeBatch(ITEMS);
-    consumer->processBatch(
-        std::span<item_ptr>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
-    );
+    CHECK(submitBounded(*consumer, items, Courtier::GSubmissionPolicy::full_success_or_fatal()));
     client->flagCloseRequested();
     runner.join();
     consumer->stopServer();

@@ -42,38 +42,64 @@
 // Boost headers go here
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/executor_work_guard.hpp>
-#include <boost/asio/io_context.hpp>
 #include <boost/asio/post.hpp>
 
 // Geneva headers go here
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/concurrency/GThreadGroup.hpp"
+#include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
 /******************************************************************************/
 /**
  * @file
- * What the tests of the roles over the in-process transport (GInProcessPeer.hpp) share: an io
- * context with threads of its own, a hold on the one thread of an executor and a watch on whether
- * the threads of an executor have ended.
+ * What the tests of the roles and transports share: an io context with threads of its own, a hold
+ * on the one thread of an executor and a watch on whether the threads of an executor have ended.
  */
 
 namespace Gem::Courtier::Tests {
 
 /******************************************************************************/
-/** @brief An io context with a few threads; stops and joins them when it goes */
+/**
+ * @brief An io context with threads of its own (a GThreadGroup), stopped and joined when it goes,
+ * or let run out of work first. An exception that leaves a thread's run() is counted (escaped()),
+ * not let end the process.
+ */
 class GIoThreads {
 public:
-    /** @brief @param n_threads How many threads run the context */
-    explicit GIoThreads(std::size_t n_threads = 4) {
+    /** @brief What the destructor does with handlers still pending */
+    enum class AtEnd {
+        STOP, ///< Stops the context at once: join()
+        DRAIN ///< Lets the threads run out of work first: drain()
+    };
+
+    /**
+     * @brief @param n_threads How many threads run the context
+     * @param at_end What the destructor does with handlers still pending
+     */
+    explicit GIoThreads(std::size_t n_threads = 4, AtEnd at_end = AtEnd::STOP)
+      : at_end_(at_end)
+      , idle_(std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(n_threads)) {
         for(std::size_t i = 0; i < n_threads; ++i) {
-            threads_.emplace_back([this] { ctx_.run(); });
+            threads_.create_thread([this, idle = idle_] {
+                try {
+                    ctx_.run();
+                }
+                catch(...) {
+                    escaped_.fetch_add(1);
+                }
+                idle->count_down();
+            });
         }
     }
-    /** @brief Stops the context and joins its threads */
+    /** @brief join() or drain(), as the constructor was told */
     ~GIoThreads() {
-        guard_.reset();
-        ctx_.stop();
-        threads_.clear(); // joins
+        if(at_end_ == AtEnd::DRAIN) {
+            this->drain();
+        }
+        else {
+            this->join();
+        }
     }
     GIoThreads(const GIoThreads &) = delete;
     GIoThreads(GIoThreads &&) = delete;
@@ -85,11 +111,42 @@ public:
         return ctx_.get_executor();
     }
 
+    /** @brief Stops the context and joins its threads: no handler runs afterwards. Repeatable */
+    void join() {
+        guard_.reset();
+        ctx_.stop();
+        threads_.join_all();
+    }
+
+    /**
+     * @brief Lets the threads run out of work (at most @p patience), then join(); the context
+     * stays @param patience How long the pending work may take at most
+     */
+    void drain(std::chrono::milliseconds patience = std::chrono::seconds(5)) {
+        guard_.reset();
+        std::ignore = idle_->wait_for(patience);
+        this->join();
+    }
+
+    /** @brief Destroys the pending handlers; after join() */
+    void shutdown() {
+        ctx_.shutdown();
+    }
+
+    /** @brief @return How many exceptions have left a thread's run() */
+    [[nodiscard]] int escaped() const {
+        return escaped_.load();
+    }
+
 private:
-    boost::asio::io_context ctx_; ///< The context the threads run
-    boost::asio::executor_work_guard<boost::asio::io_context::executor_type> guard_ =
+    AtEnd at_end_;                             ///< What the destructor does
+    std::atomic<int> escaped_{0};              ///< Exceptions that have left run()
+    Gem::Courtier::Consumers::GIoContext ctx_; ///< The context the threads run
+    boost::asio::executor_work_guard<Gem::Courtier::Consumers::GIoContext::executor_type> guard_ =
         boost::asio::make_work_guard(ctx_); ///< Keeps the threads in run() until the end
-    std::vector<std::jthread> threads_;     ///< The threads
+    /// Counted down by each thread when it leaves run()
+    std::shared_ptr<Gem::Common::Concurrency::GCompletionLatch> idle_;
+    Gem::Common::Concurrency::GThreadGroup threads_; ///< The threads
 };
 
 /******************************************************************************/

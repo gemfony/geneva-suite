@@ -181,7 +181,13 @@ int main(int argc, char *const *argv) {
             while(clock_type::now() < look_until) {
                 if(const auto probed = calls.probe()) {
                     require(probed->tag == 53, "an unexpected message after the give-up", 1);
-                    static_cast<void>(calls.receive(*probed));
+                    // giveUp() keeps the buffer alive while MPI may still read it: what arrives
+                    // is what was sent
+                    require(
+                        calls.receive(*probed) == std::string(std::size_t{4} << 20U, 'y'),
+                        "a given-up send arrived changed",
+                        1
+                    );
                     break;
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));

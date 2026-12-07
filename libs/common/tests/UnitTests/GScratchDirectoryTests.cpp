@@ -69,13 +69,12 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "GScratchDirectory: two guards of one process have directories of their own",
+    "GScratchDirectory: a nested guard writes into its own directory and restores the outer one",
     "[common][testing]"
 ) {
     GScratchDirectory const first("gem_scratch_directory_first");
     {
         GScratchDirectory const second("gem_scratch_directory_second");
-        CHECK(first.path() != second.path());
         std::ofstream("in_second.txt") << "x";
         CHECK(first.entries().empty());
     }

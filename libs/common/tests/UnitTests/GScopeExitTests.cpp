@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GScopeExitT, which runs a callable when a scope is left: normally, by an
+ * exception, not after release(), once after a move, and without throwing from a destructor.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>

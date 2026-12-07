@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the content ids and their hasher. The ids name genomes in checkpoints and on
+ * the wire, so the values of fixed inputs are pinned: a red means the hash changed, and checkpoints
+ * or peers of another build no longer match.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
@@ -41,8 +48,6 @@ using Gem::Common::Concurrency::GContentHasher128;
 using Gem::Common::Concurrency::GContentId128;
 
 /******************************************************************************/
-// The values were computed with the hasher of geneva's genome layout before it moved into common;
-// the ids of checkpoints and of the wire depend on them staying the same.
 TEST_CASE("GContentHasher128: the id of a fixed byte sequence is pinned", "[common][contentid]") {
     const GContentId128 empty = GContentHasher128{}.id();
     CHECK(empty.hi == 0xcbf29ce484222325ULL); // the FNV-1a offset basis

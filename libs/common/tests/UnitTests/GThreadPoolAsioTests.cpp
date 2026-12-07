@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadPoolAsio, which runs Boost.Asio code (courtier's networking) on
+ * common's thread pool: posting and dispatch, move-only handlers, executors, the worker count,
+ * strands that run one handler at a time in order, and the destruction with handlers queued. A
+ * strand that lets two handlers overlap corrupts the state of a network session; a red means that
+ * or lost handlers.
+ */
+
 // Standard headers go here
 #include <atomic>
 #include <chrono>
@@ -227,7 +236,9 @@ TEST_CASE(
         boost::asio::post(*pool, [&ran] { ran.fetch_add(1); });
     }
     std::jthread destroyer([&pool] { pool.reset(); });
-    // Give the destructor time to close the queue; if it has not yet, the handlers run all the same
+    // Gives the destructor time to close the queue. The pool shows no state to wait on, so this
+    // makes the path likely, not certain: under load the destructor may come after the release, the
+    // case then checks a plain drain, and it never turns red for that reason.
     std::this_thread::sleep_for(50ms);
     CHECK(ran.load() == 0);
     release.set_value();

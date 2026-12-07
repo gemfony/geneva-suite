@@ -1076,6 +1076,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 ## 7. Renames and small API removals
 
+- **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
+  `docs/api-surface/` record -- public classes and members, configuration keys and their values,
+  command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
+  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
   and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
   see that -1 and 1 were no bounds. One template, `add<T>`, adds every type: `add<T>(n, spec)` adds

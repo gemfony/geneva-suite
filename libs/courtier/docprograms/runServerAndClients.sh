@@ -121,12 +121,18 @@ for ((i = 0; i < clients; i++)); do
 done
 signal_failed=0
 if [ -n "${CLIENT_SIGNAL:-}" ]; then
+    # The signal must come during the run: once the client is connected, while the server runs
+    connected=0
     for ((t = 0; t < 300; t++)); do
-        grep -q '^Waiting for clients: [0-9]* of [0-9]* clients connected' server.log && break
+        if grep -q '^Waiting for clients: [0-9]* of [0-9]* clients connected' server.log; then
+            connected=1; break
+        fi
         sleep 0.02
     done
+    if ((connected == 0)); then
+        signal_failed=1; echo "no client connected within 6 s: SIG$CLIENT_SIGNAL was not sent"
     # The client itself, not the timeout that runs it
-    if kill -"$CLIENT_SIGNAL" "$(pgrep -P "${client_pids[0]}")" && kill -0 "$server"; then
+    elif kill -"$CLIENT_SIGNAL" "$(pgrep -P "${client_pids[0]}")" && kill -0 "$server"; then
         echo "SIG$CLIENT_SIGNAL sent to a client during the run"
     else
         signal_failed=1; echo "SIG$CLIENT_SIGNAL could not be sent to a client during the run"

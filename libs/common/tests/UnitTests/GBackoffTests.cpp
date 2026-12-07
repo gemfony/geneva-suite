@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GBackoff, the pause between the repeated tries of a wait (the MPI polls, a
+ * client that connects again, the wait for an MQTT broker). The cases pin that the pause doubles
+ * from the shortest to the longest, that reset() starts short again, that the longest pause of the
+ * type does not overflow, and that an invalid pair is refused. A red means a waiter spins without
+ * pause or sleeps longer than it was told.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>

@@ -137,14 +137,16 @@ TEST_CASE(
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.push_back(std::make_unique<GFaultyContainer>(0));
     std::atomic<bool> returned{false};
+    std::atomic<bool> run_threw{false}; // run() must return at the end of a halt, not throw
     std::atomic<bool> batch_done{false};
     {
         Gem::Common::Concurrency::GThreadGroup threads;
-        threads.create_thread([client, &returned] {
+        threads.create_thread([client, &returned, &run_threw] {
             try {
                 client->run();
             }
-            catch(...) { // NOLINT(bugprone-empty-catch): the checks below say what is wrong
+            catch(...) {
+                run_threw = true;
             }
             returned = true;
         });
@@ -170,5 +172,6 @@ TEST_CASE(
         consumer->stopServer(); // ends a batch that would wait for ever
         threads.join_all();
     }
+    CHECK_FALSE(run_threw.load());
     CHECK(items.front()->is_processed());
 }

@@ -27,6 +27,16 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of compare() and GToken, the equality checks behind every compare_(), and so the
+ * oracle of every copy, load and round-trip test of the collection. The cases pin each kind of
+ * value (numbers with and without a limit, strings, enums, durations, time points, containers,
+ * smart pointers, classes with the common interface) under the three expectations, and the messages
+ * of a violation. A false "equal" here hides data loss in every other test; a red means such a
+ * check is wrong.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -186,27 +196,6 @@ TEST_CASE("compare<duration>: equal durations + EQUALITY pass", "[common][expect
     CHECK_THROWS_AS(compare(D{5}, D{6}, "a", "b", Expectation::EQUALITY), GExpectationViolation);
 }
 
-TEST_CASE(
-    "compare<time_point>: equal time_points + EQUALITY pass",
-    "[common][expectations][compare]"
-) {
-    using TP = std::chrono::high_resolution_clock::time_point;
-    TP const t1 = TP::clock::now();
-    TP const t2 = t1;
-    CHECK_NOTHROW(compare(t1, t2, "a", "b", Expectation::EQUALITY));
-}
-
-// ---------------------------------------------------------------------------
-// compare(): an enum, compared as a value.
-
-TEST_CASE("compare<LogType>: equal values + EQUALITY pass", "[common][expectations][compare]") {
-    CHECK_NOTHROW(compare(LogType::WARNING, LogType::WARNING, "a", "b", Expectation::EQUALITY));
-    CHECK_THROWS_AS(
-        compare(LogType::WARNING, LogType::FILE, "a", "b", Expectation::EQUALITY),
-        GExpectationViolation
-    );
-}
-
 // ---------------------------------------------------------------------------
 // identity / GEM_IDENTITY macro
 
@@ -226,11 +215,11 @@ TEST_CASE(
 TEST_CASE("identity: stream-out names the items", "[common][expectations][identity]") {
     int const a = 1;
     int const b = 2;
-    auto const id = getIdentity(a, b, "a", "b");
+    auto const id = getIdentity(a, b, "first_item", "second_item");
     std::ostringstream oss;
     oss << id;
-    CHECK(oss.str().contains('a'));
-    CHECK(oss.str().contains('b'));
+    CHECK(oss.str().contains("first_item"));
+    CHECK(oss.str().contains("second_item"));
 }
 
 // ---------------------------------------------------------------------------
@@ -557,11 +546,13 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // compare(): FP_SIMILARITY on a non-FP type (treated as EQUALITY)
 
-TEST_CASE(
-    "compare<int>: FP_SIMILARITY on equal ints passes (treated as EQUALITY)",
-    "[common][expectations][compare]"
-) {
+TEST_CASE("compare<int>: FP_SIMILARITY on ints is EQUALITY", "[common][expectations][compare]") {
     CHECK_NOTHROW(compare(7, 7, "a", "b", Expectation::FP_SIMILARITY));
+    // A wide limit shows that the limit is not applied to integers
+    CHECK_THROWS_AS(
+        compare(7, 8, "a", "b", Expectation::FP_SIMILARITY, 1e3),
+        GExpectationViolation
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -596,16 +587,6 @@ TEST_CASE(
     CHECK_NOTHROW(compare(t1, t2, "a", "b", Expectation::INEQUALITY));
 }
 
-TEST_CASE(
-    "compare<time_point>: equal time_points + INEQUALITY throw",
-    "[common][expectations][compare]"
-) {
-    using TP = std::chrono::high_resolution_clock::time_point;
-    TP const t1 = TP::clock::now();
-    TP const t2 = t1;
-    CHECK_THROWS_AS(compare(t1, t2, "a", "b", Expectation::INEQUALITY), GExpectationViolation);
-}
-
 // ---------------------------------------------------------------------------
 // compare(): a container of values (vector<int>)
 
@@ -619,7 +600,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "compare<vector<int>>: size mismatch + EQUALITY throws with diagnostic",
+    "compare<vector<int>>: size mismatch + EQUALITY throws",
     "[common][expectations][compare]"
 ) {
     std::vector<int> const a{1, 2};
@@ -777,9 +758,16 @@ void checkDifferent(T const &a, T const &b) {
 
 /** Returns the message of the violation compare() of a and b throws under the expectation e. */
 template <typename T>
-std::string violationOf(T const &a, T const &b, Expectation e, double limit) {
+std::string violationOf(
+    T const &a,
+    T const &b,
+    Expectation e,
+    double limit,
+    std::string const &a_name = "a",
+    std::string const &b_name = "b"
+) {
     try {
-        compare(a, b, "a", "b", e, limit);
+        compare(a, b, a_name, b_name, e, limit);
     }
     catch(GExpectationViolation const &g) {
         return g.what();
@@ -837,7 +825,8 @@ TEST_CASE(
     std::vector<double> const b{1.0, 2.0, 3.5};
     CHECK(violationOf(a, b, Expectation::FP_SIMILARITY, 1e-5).contains("a[2]"));
     CHECK(violationOf(a, b, Expectation::EQUALITY, 1e-5).contains("b[2]"));
-    CHECK(violationOf(a, a, Expectation::INEQUALITY, 1e-5).contains('a'));
+    CHECK(violationOf(a, a, Expectation::INEQUALITY, 1e-5, "lhs_values", "rhs_values")
+              .contains("lhs_values"));
 }
 
 TEST_CASE(

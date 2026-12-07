@@ -217,7 +217,8 @@ TEST_CASE(
     {
         GClients clients(consumer->port(), N, 10ms);
         REQUIRE(eventually([&] { return consumer->nActiveSessions() == N; }));
-        std::this_thread::sleep_for(200ms); // every client has asked and waits
+        // every client has asked and waits
+        REQUIRE(eventually([&] { return consumer->parkedCount() == N; }));
         consumer->stopServer();
         REQUIRE(eventually([&] { return clients.done(); }));
         CHECK(clients.nToldTheEnd() == N);
@@ -345,7 +346,7 @@ TEST_CASE(
     auto held = std::make_unique<GHeldOnPeerListener>(
         std::make_unique<Gem::Courtier::Consumers::GWebsocketListener>(
             "held listener",
-            "0.0.0.0",
+            "127.0.0.1",
             0,
             Gem::Courtier::Consumers::GWebsocketPeer::GOptions{
                 .name = "held listener",

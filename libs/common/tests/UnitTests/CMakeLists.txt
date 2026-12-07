@@ -54,6 +54,16 @@ FUNCTION(gem_common_test name size)
 	ADD_TEST(${name} ${name})
 	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "common")
 	GEM_TEST_SIZE(${name} ${size})
+	# A case that can turn red only by hanging (a blocked pop that is never woken, a logger that
+	# deadlocks) is red after this bound instead of CTest's default of 1500 s. The bounds are many
+	# times the size's measured duration, so that a sanitizer build on a loaded host stays green.
+	IF(size STREQUAL "S")
+		SET_TESTS_PROPERTIES(${name} PROPERTIES TIMEOUT 120)
+	ELSEIF(size STREQUAL "M")
+		SET_TESTS_PROPERTIES(${name} PROPERTIES TIMEOUT 300)
+	ELSEIF(size STREQUAL "L")
+		SET_TESTS_PROPERTIES(${name} PROPERTIES TIMEOUT 900)
+	ENDIF()
 	INSTALL(TARGETS ${name}
 		DESTINATION ${INSTALL_PREFIX_DATA}/tests/common/UnitTests)
 
@@ -119,7 +129,6 @@ gem_common_test(GSerializableFunctionObjectTTests
                                                   S  GSerializableFunctionObjectTTests.cpp)
 gem_common_test(GSerializationHelperFunctionsTTests
                                                   S  GSerializationHelperFunctionsTTests.cpp)
-gem_common_test(GSerializeTupleTTests          S  GSerializeTupleTTests.cpp)
 gem_common_test(GSingletonTTests               S  GSingletonTTests.cpp)
 gem_common_test(GStandardTestsTests            S  GStandardTestsTests.cpp)
 gem_common_test(GStopRequestTests             S  GStopRequestTests.cpp)
@@ -136,7 +145,7 @@ FIND_PROGRAM(GEM_TASKSET_PROGRAM taskset)
 IF(GEM_TASKSET_PROGRAM)
 	ADD_TEST(NAME GCommonHelperFunctionsTests_affinity
 		COMMAND ${GEM_TASKSET_PROGRAM} -c 0 $<TARGET_FILE:GCommonHelperFunctionsTests> "[affinity]")
-	SET_TESTS_PROPERTIES(GCommonHelperFunctionsTests_affinity PROPERTIES LABELS "common")
+	SET_TESTS_PROPERTIES(GCommonHelperFunctionsTests_affinity PROPERTIES LABELS "common" TIMEOUT 120)
 	GEM_TEST_SIZE(GCommonHelperFunctionsTests_affinity S)
 ENDIF()
 

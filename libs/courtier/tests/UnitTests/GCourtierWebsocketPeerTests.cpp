@@ -783,15 +783,17 @@ TEST_CASE(
         if(round % 2 == 0) {
             server->close(GPeerClose::RUN_ENDED);
         }
+        const std::weak_ptr<GWebsocketPeer> server_weak = server;
+        const std::weak_ptr<GWebsocketPeer> client_weak = client;
         server.reset();
         client.reset();
 
+        // Both ends gone: no handler that could report once more is left
         const auto give_up_at = std::chrono::steady_clock::now() + 10s;
-        while((server_closed->load() == 0 || client_closed->load() == 0) &&
+        while((not server_weak.expired() || not client_weak.expired()) &&
               std::chrono::steady_clock::now() < give_up_at) {
             std::this_thread::sleep_for(1ms);
         }
-        std::this_thread::sleep_for(1ms); // a second report would come now
         if(server_closed->load() != 1 || client_closed->load() != 1) {
             ++n_wrong;
         }

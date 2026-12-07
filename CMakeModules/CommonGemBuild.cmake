@@ -389,4 +389,13 @@ SEPARATE_ARGUMENTS(_GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
 INCLUDE(GenevaIndividualModule)
 
 ################################################################################
+# Compile options of the test directories (each libs/<library>/tests/CMakeLists.txt applies them).
+# Tests count or fail allocations by replacing the global operator new and delete
+# (weft/testing/GAllocationHook.hpp). GCC from version 15 assumes by default that these operators
+# have no side effects and may then leave out an allocation with its release (-O2 and above): the
+# hook counts nothing, and a test that compares two counts compares 0 with 0. The test directories
+# therefore tell GCC that the operators are replaced.
+SET(GEM_TEST_COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-fno-assume-sane-operators-new-delete>")
+
+################################################################################
 # Done

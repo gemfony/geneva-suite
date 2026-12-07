@@ -193,6 +193,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT push_wait / pop_wait timeouts", "[GMPMCQueueT]",
 
 /******************************************************************************/
 // Blocking pop wakes when an item is pushed
+//
+// Here and in the close() cases below, a sleep of 30 ms gives the other thread time to block. It
+// makes the blocking path likely, not certain: the queues have no count of waiters to wait on. On a
+// loaded host a case can run without blocking and then checks only the plain push and pop; it never
+// turns red for that reason.
 
 TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MPMC_BACKENDS) {
     typename TestType::template queue<int, 4> q;

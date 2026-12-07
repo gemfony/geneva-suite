@@ -30,7 +30,7 @@
 /**
  * @file
  * @brief What the test module GTwoContributionsModule and GModuleLoaderTests agree on: two kind
- * numbers that no library of the collection defines, and the type behind the void * of each
+ * names that no library of the collection defines, and the type behind the void * of each
  * contribution.
  *
  * Stated once, here, for both sides.

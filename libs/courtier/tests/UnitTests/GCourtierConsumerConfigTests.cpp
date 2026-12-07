@@ -53,6 +53,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
@@ -71,6 +72,7 @@
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GConsumerSpec.hpp"
 #include "courtier/GCourtierEnums.hpp"
@@ -103,7 +105,8 @@ namespace {
 /******************************************************************************/
 /**
  * A work item that records the thread it was processed on, in a set shared by all items, and
- * then registers a result.
+ * then registers a result. With a rendezvous it waits until as many items as the rendezvous counts
+ * are processed at the same time, which only as many worker threads can do.
  */
 class GThreadProbe : public Gem::Courtier::GProcessingContainerT<GThreadProbe, double> {
     ///////////////////////////////////////////////////////////////////////
@@ -124,6 +127,9 @@ public:
     struct Seen {
         std::mutex mutex;              ///< Guards ids
         std::set<std::thread::id> ids; ///< The threads that processed an item
+        /// Where the items meet, if they must run at the same time (not owned)
+        Gem::Common::Concurrency::GCompletionLatch *rendezvous = nullptr;
+        std::atomic<int> missed{0}; ///< Items that waited in vain for the others at the rendezvous
     };
 
     /**
@@ -144,7 +150,15 @@ private:
             const std::scoped_lock lock(seen_->mutex);
             seen_->ids.insert(std::this_thread::get_id());
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if(seen_->rendezvous != nullptr) {
+            seen_->rendezvous->count_down();
+            if(not seen_->rendezvous->wait_for(std::chrono::seconds(2))) {
+                ++seen_->missed;
+            }
+        }
+        else {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
         this->registerResult(0, 1.);
     }
 
@@ -186,6 +200,8 @@ std::size_t runBatch(
 } // anonymous namespace
 
 /******************************************************************************/
+// The defaults are a contract with the users' configuration files and scripts: a red means a
+// default changed, which every run that relies on it would feel without a word
 TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     const GStdThreadConsumerConfig threads{};
     CHECK(threads.n_threads == 0);
@@ -222,6 +238,8 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
 }
 
 /******************************************************************************/
+// A red means the thread-pool consumer ignores n_threads: a user's machine is under- or
+// over-subscribed
 TEST_CASE(
     "the thread-pool consumer runs as many worker threads as its configuration says",
     "[courtier][config]"
@@ -235,6 +253,21 @@ TEST_CASE(
         CHECK(seen.ids.size() == 1);
         // A local consumer has no clients: GBaseConsumerT's answer
         CHECK(consumer->connectedClients() == std::optional<std::size_t>{0});
+    }
+
+    SECTION("four threads") {
+        // Four items that each wait for the other three: they complete together only on four
+        // worker threads at once. A consumer that ran fewer would make them wait in vain.
+        constexpr std::size_t N = 4;
+        Gem::Common::Concurrency::GCompletionLatch rendezvous(N);
+        GThreadProbe::Seen seen;
+        seen.rendezvous = &rendezvous;
+        const auto consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<GThreadProbe>>(
+            GStdThreadConsumerConfig{.n_threads = N}
+        );
+        CHECK(runBatch(*consumer, seen, N) == N);
+        CHECK(seen.missed.load() == 0);
+        CHECK(seen.ids.size() == N);
     }
 
     SECTION("built without arguments") {

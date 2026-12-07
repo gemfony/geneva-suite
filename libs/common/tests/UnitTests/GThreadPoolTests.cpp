@@ -71,23 +71,16 @@ TEST_CASE("GThreadPool construction and nThreads", "[common][thread-pool]") {
     // Workers start eagerly in the constructor, so nThreads() reports the live
     // count right away, not 0 until the first submission.
     REQUIRE(pool.nThreads() == 4);
-
-    GThreadPool const zero(0); // 0: the hardware threads assigned to the process
-    REQUIRE(zero.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE(
     "GThreadPool asked for 0 threads starts the assigned hardware threads",
     "[common][thread-pool]"
 ) {
-    // The constructor and setNThreads() start the hardware default for a request of 0, not
-    // DEFAULT_N_HARDWARE_THREADS (2).
+    // The constructor starts the hardware default for a request of 0, not
+    // DEFAULT_N_HARDWARE_THREADS (2); setNThreads(0) is checked with the resizes below.
     GThreadPool const zero(0);
     CHECK(zero.nThreads() == Gem::Common::getNHardwareThreads());
-
-    GThreadPool resized(3);
-    resized.setNThreads(0);
-    CHECK(resized.nThreads() == Gem::Common::getNHardwareThreads());
 }
 
 TEST_CASE("GThreadPool is neither copyable nor movable", "[common][thread-pool]") {
@@ -285,8 +278,8 @@ TEST_CASE(
 }
 
 TEST_CASE("GThreadPool survives repeated resize-under-load cycles", "[common][thread-pool]") {
-    // Condensed analogue of the manual stress test: submit a batch, resize, wait,
-    // and confirm every task ran in every cycle.
+    // Submit a batch, resize, wait, and confirm every task ran in every cycle (the load test
+    // ManualTests/GThreadPoolTest does the same at a larger scale, by hand).
     GThreadPool pool(2);
     constexpr int CYCLES = 12;
     constexpr int JOBS = 500;
