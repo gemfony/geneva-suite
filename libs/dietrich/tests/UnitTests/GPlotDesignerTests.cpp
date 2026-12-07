@@ -3277,3 +3277,33 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     CHECK(csv2.contains(" range_x=-2,2"));
     CHECK_FALSE(csv2.contains("range_y="));
 }
+
+/******************************************************************************/
+// A graph with errors stores (x, error_x, y, error_y); its y projection must histogram the y values
+// under the y label, not the x errors that the storage's second column holds.
+TEST_CASE("the y projection of a graph with errors histograms its y values", "[plotting]") {
+    // The samples a projection holds
+    auto const samples = [](const auto &projection) {
+        return *std::get<const std::vector<double> *>(projection->dataColumns().at(0));
+    };
+    GGraph2ED g;
+    g.setPlotLabel("fit");
+    g.setXAxisLabel("t");
+    g.setYAxisLabel("v");
+    g &std::tuple<double, double, double, double>(1.0, 0.1, 10.0, 0.5);
+    g &std::tuple<double, double, double, double>(2.0, 0.2, 20.0, 0.5);
+    g &std::tuple<double, double, double, double>(3.0, 0.3, 30.0, 0.5);
+
+    auto const py = g.projectY(4, {0., 40.});
+    CHECK(samples(py) == std::vector<double>{10.0, 20.0, 30.0});
+    CHECK(py->xAxisLabel() == "v");
+    CHECK(py->plotLabel() == "fit / y-projection");
+    // Auto-ranged from the y values, not from the x errors
+    auto const auto_py = g.projectY(4, {});
+    CHECK(samples(auto_py) == std::vector<double>{10.0, 20.0, 30.0});
+    CHECK(auto_py->plotSpec().range_x == std::make_tuple(10.0, 30.0));
+
+    auto const px = g.projectX(4, {});
+    CHECK(samples(px) == std::vector<double>{1.0, 2.0, 3.0});
+    CHECK(px->xAxisLabel() == "t");
+}
