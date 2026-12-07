@@ -28,14 +28,18 @@
  ********************************************************************************/
 
 /********************************************************************************
- * Tests of the GPlotDesigner ROOT-macro code generator. They assert on the generated
- * macro text directly -- no ROOT installation required. The complementary
- * "does ROOT actually accept the macro" check is wired into ctest as
- * GPlotDesignerRootValidity (only when root + xvfb-run are available).
+ * Tests of dietrich's plot description (GPlotSpec, GDataLog, makePlotter, the plotters and
+ * the designer) and of every emitter: the ROOT, gnuplot, matplotlib and Octave scripts and
+ * the data export. They assert on the emitted text directly, on purpose -- a code generator
+ * is correct when it writes the text its tool accepts -- and need none of the tools. A red
+ * case names a plot feature whose text changed or got lost. Whether the real tools accept
+ * the text is checked by the validity tests of the GPlotDesignerTest program
+ * (GPlotDesignerRootValidity and its siblings, registered only when the tool is found).
  ********************************************************************************/
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <cmath>
@@ -183,8 +187,7 @@ TEST_CASE("auto-ranged histogram with no data throws instead of UB", "[plotting]
 }
 
 /******************************************************************************/
-// The generic project<I>() implementation (which replaced nine copy-pasted
-// per-arity/per-axis specializations) must produce correctly labelled, fully
+// The generic project<I>() implementation must produce correctly labelled, fully
 // filled projections for every axis, on both the explicit-range and the
 // auto-range (boundaries derived via getMinMax) path.
 TEST_CASE("project<I> yields labelled 1-d projections for every axis", "[plotting]") {
@@ -334,8 +337,9 @@ TEST_CASE("matplotlib backend emits a headless plot script for a GGraph2D", "[pl
     CHECK(s.contains("add_subplot("));
     CHECK(s.contains(".plot("));
     CHECK(!s.contains("savefig"));
-    // The data values are present in the emitted list literals.
-    CHECK(s.contains('1'));
+    // The data values are present in the emitted list literals, x and y each in its own.
+    CHECK(s.contains("[1, 3]"));
+    CHECK(s.contains("[2, 4]"));
     // Labels are python-escaped (a\"b), never a bare a"b that closes the literal early.
     CHECK(s.contains("a\\\"b"));
     CHECK(s.contains("the x axis"));
@@ -389,7 +393,7 @@ TEST_CASE("matplotlib backend emits hist calls for histograms", "[plotting]") {
 }
 
 /******************************************************************************/
-// The matplotlib backend still rejects function plotters (deferred to a later pass).
+// Function plotters are a ROOT-only capability: the matplotlib backend refuses them.
 TEST_CASE("matplotlib backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
@@ -480,7 +484,7 @@ TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
 }
 
 /******************************************************************************/
-// The Octave backend rejects function plotters (deferred to a later pass, like matplotlib).
+// Function plotters are a ROOT-only capability: the Octave backend refuses them.
 TEST_CASE("octave backend throws for function plotters", "[plotting]") {
     const std::tuple<double, double> rx(-1., 1.);
     auto const f = std::make_shared<GFunctionPlotter1D>("sin(x)", rx);
@@ -513,8 +517,8 @@ TEST_CASE("data backend (CSV) emits the raw series data for a GGraph2D", "[plott
         "# series 0: \"my series\" kind=GGraph2D plotkind=GRAPH_2D role=xy "
         "columns=x,y pad=0 secondary=0"
     ));
-    // The column-name header row.
-    CHECK(s.contains("x,y"));
+    // The column-name header row, on a line of its own.
+    CHECK(s.contains("\nx,y\n"));
     // The data rows, full precision, dot decimal separator.
     CHECK(s.contains("1,2"));
     CHECK(s.contains("3,4"));
@@ -801,7 +805,7 @@ TEST_CASE("makePlotter reconstructs a plotter from its GPlotSpec", "[plotting]")
         CHECK(h->maxY() == 10.0);
     }
 
-    SECTION("a fixed-range integer histogram now round-trips through its spec") {
+    SECTION("a fixed-range integer histogram round-trips through its spec") {
         GHistogram1I const orig(5, 0.0, 10.0);
         const GPlotSpec spec = orig.plotSpec();
         REQUIRE(spec.range_x.has_value());
@@ -1108,7 +1112,10 @@ TEST_CASE("GPlotSpec round-trips the graph plot mode", "[plotting]") {
 // declare specs + push data == build plotters + add data, so that a user of either way gets the
 // same bytes of emitted output.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one coherent byte-identity invariant (plotter-object output == GDataLog output) exercised via SECTIONs across every plot kind; each section is a self-contained plotter-object-vs-GDataLog comparison, already about as separated as Catch2 sections allow
-TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", "[plotting]") {
+TEST_CASE(
+    "GDataLog emits the same bytes as the same plot built from plotter objects",
+    "[plotting]"
+) {
     SECTION("a 2-d graph with a scatter overlay (plot mode + overlay + labels + data)") {
         // --- Plotter objects: build them, set modes/labels, add data, register. ---
         auto const prim = std::make_shared<GGraph2D>();
@@ -1130,11 +1137,11 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         over->add(2., 3.);
         prim->registerSecondaryPlotter(over);
 
-        GPlotDesigner gpd_legacy("Progress", 1, 1);
-        gpd_legacy.registerPlotter(prim);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Progress", 1, 1);
+        gpd_objects.registerPlotter(prim);
+        const std::string from_objects = gpd_objects.plot();
 
-        // --- Modern: declare specs (from the same plotters' plotSpec()) + push the data. ---
+        // --- Declare specs (from the same plotters' plotSpec()) + push the data. ---
         GDataLog log("Progress", 1, 1);
         const auto pid = log.declareSeries(prim->plotSpec());
         log.append(pid, 0., 5.);
@@ -1146,7 +1153,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         log.append(oid, 2., 3.);
 
         CHECK(log.nSeries() == 2);
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a 1-d (auto-ranged) histogram (bins round-trip through the spec)") {
@@ -1170,16 +1177,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const double v : data) {
             (*h) & v;
         }
-        GPlotDesigner gpd_legacy("Dist", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const double v : data) {
             log.append(id, std::span<const double>(&v, 1));
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a FIXED-range 1-d histogram (range round-trips through the spec)") {
@@ -1198,16 +1205,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const double v : data) {
             (*h) & v;
         }
-        GPlotDesigner gpd_legacy("Dist", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const double v : data) {
             log.append(id, std::span<const double>(&v, 1));
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("a FIXED-range 2-d histogram (both axis ranges round-trip)") {
@@ -1228,16 +1235,16 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         for(const auto &[x, y] : data) {
             h->add(x, y);
         }
-        GPlotDesigner gpd_legacy("Dist2D", 1, 1);
-        gpd_legacy.registerPlotter(h);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Dist2D", 1, 1);
+        gpd_objects.registerPlotter(h);
+        const std::string from_objects = gpd_objects.plot();
 
         GDataLog log("Dist2D", 1, 1);
         const auto id = log.declareSeries(h->plotSpec());
         for(const auto &[x, y] : data) {
             log.append(id, x, y);
         }
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 
     SECTION("sortX + setAddPrintCommand + canvas dimensions round-trip") {
@@ -1253,11 +1260,11 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         g->add(0., 5.);
         g->add(1., 3.); // deliberately out of x order
         g->sortX();
-        GPlotDesigner gpd_legacy("Progress information", 1, 1);
-        gpd_legacy.setCanvasDimensions(1024, 768);
-        gpd_legacy.setAddPrintCommand(true);
-        gpd_legacy.registerPlotter(g);
-        const std::string legacy = gpd_legacy.plot();
+        GPlotDesigner gpd_objects("Progress information", 1, 1);
+        gpd_objects.setCanvasDimensions(1024, 768);
+        gpd_objects.setAddPrintCommand(true);
+        gpd_objects.registerPlotter(g);
+        const std::string from_objects = gpd_objects.plot();
 
         // Build a fresh unsorted graph so its spec carries no accidental sort.
         auto const gs = std::make_shared<GGraph2D>();
@@ -1275,7 +1282,7 @@ TEST_CASE("GDataLog reproduces the legacy plotter-object output byte-for-byte", 
         log.append(id, 1., 3.); // same out-of-order data
         log.sortByFirstColumn(id);
 
-        CHECK(log.toDesigner().plot() == legacy);
+        CHECK(log.toDesigner().plot() == from_objects);
     }
 }
 
@@ -1426,9 +1433,13 @@ TEST_CASE("GHistogram1I is fillable through the generic appendRow path", "[plott
     const std::array<double, 1> big_row{3.0e10};
     CHECK_THROWS_AS(hist.appendRow(std::span<const double>(big_row)), Gem::Common::GException);
 
-    // Both accepted rows are visible through the generic column view
+    // Both accepted rows are visible through the generic column view: 4.7 was truncated to 4
     const auto cols = hist.dataColumns();
     REQUIRE(cols.size() == 1);
+    const auto *values = std::get<const std::vector<std::int32_t> *>(cols[0]);
+    REQUIRE(values->size() == 2);
+    CHECK((*values)[0] == 3);
+    CHECK((*values)[1] == 4);
 }
 
 /******************************************************************************/
@@ -1900,7 +1911,7 @@ TEST_CASE(
 /******************************************************************************/
 // A pad's title apart from the label of its first series, a legend in a chosen corner, the width
 // of a line and a figure without the canvas title: each reaches every backend, and a plot that
-// does not use them is emitted as before.
+// does not use them is emitted with the defaults.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
 TEST_CASE(
     "A pad title and a placed legend and a line width and an untitled figure reach every backend",
@@ -1964,7 +1975,7 @@ TEST_CASE(
         CHECK(m.contains("legend('location', 'southeast');"));
     }
 
-    SECTION("without the settings every backend emits what it did before") {
+    SECTION("without the settings every backend emits its defaults") {
         const std::string root = script(PlotBackend::ROOT, false);
         CHECK(root.contains("new TLegend(0.3, 0.21);"));
         CHECK(root.contains("TPaveLabel"));
@@ -2816,7 +2827,7 @@ TEST_CASE("A 2-d scatter plot draws visible markers in ROOT", "[plotting]") {
 
 /******************************************************************************/
 // The line of a 2-d graph and of a 1-d function takes the plotter's line style in every backend,
-// and so does its legend sample; a plotter that sets none draws a solid line as before.
+// and so does its legend sample; a plotter that sets none draws a solid line.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
 TEST_CASE("A line style reaches every backend and the legend", "[plotting][linestyle]") {
     const auto pad = [](bool set) {
@@ -2932,7 +2943,7 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         CHECK(log.toDesigner().plot().contains("->SetLineStyle(3);"));
     }
 
-    SECTION("without a style every line is solid, as before") {
+    SECTION("without a style every line is solid") {
         const auto first = pad(false);
         CHECK_FALSE(first->plotSpec().line_style.has_value());
         CHECK_FALSE(first->plotSpec().toJson().contains("line_style"));
@@ -2951,4 +2962,235 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         CHECK(curve->drawStyle().line);
         CHECK(curve->drawStyle().line_style == LineStyle::STRAIGHT);
     }
+}
+
+/******************************************************************************/
+// A 4-d graph reaches the script backends as points whose colour is the fourth value.
+TEST_CASE(
+    "gnuplot and matplotlib colour the points of a GGraph4D by the fourth value",
+    "[plotting]"
+) {
+    auto const g = std::make_shared<GGraph4D>();
+    (*g) & std::tuple<double, double, double, double>(1., 2., 3., 4.);
+    (*g) & std::tuple<double, double, double, double>(5., 6., 7., 8.);
+    g->setPlotLabel("a cloud");
+
+    SECTION("gnuplot reads four columns and maps the fourth to a palette") {
+        const std::string s = render(g, PlotBackend::GNUPLOT);
+        CHECK(s.contains("set palette"));
+        CHECK(s.contains("using 1:2:3:4 with points palette"));
+        CHECK(s.contains("1 2 3 4"));
+        CHECK(s.contains("5 6 7 8"));
+    }
+
+    SECTION("matplotlib scatters the points in 3-d, coloured by the fourth value") {
+        const std::string s = render(g, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(".scatter([1, 5], [2, 6], [3, 7], c=[4, 8]"));
+        CHECK(s.contains(".colorbar(_sc"));
+    }
+}
+
+/******************************************************************************/
+// Every backend that places a legend names the corner the plotter asked for in its own words.
+TEST_CASE("the script backends name every legend corner in their own words", "[plotting][legend]") {
+    struct Corner {
+        LegendPosition position;
+        const char *gnuplot;
+        const char *matplotlib;
+        const char *octave;
+    };
+    const std::array<Corner, 5> corners{
+        {{LegendPosition::TOP_LEFT, "set key top left", "loc=\"upper left\"", "'northwest'"},
+         {LegendPosition::TOP_RIGHT, "set key top right", "loc=\"upper right\"", "'northeast'"},
+         {LegendPosition::BOTTOM_LEFT, "set key bottom left", "loc=\"lower left\"", "'southwest'"},
+         {LegendPosition::BOTTOM_RIGHT,
+          "set key bottom right",
+          "loc=\"lower right\"",
+          "'southeast'"},
+         {LegendPosition::CENTER_RIGHT, "set key right center", "loc=\"center right\"", "'east'"}}
+    };
+
+    for(const auto &corner : corners) {
+        CAPTURE(static_cast<int>(corner.position));
+        auto const first = std::make_shared<GGraph2D>();
+        (*first) & std::tuple<double, double>(1., 2.);
+        (*first) & std::tuple<double, double>(2., 3.);
+        first->setPlotLabel("first");
+        auto const second = std::make_shared<GGraph2D>();
+        (*second) & std::tuple<double, double>(1., 3.);
+        (*second) & std::tuple<double, double>(2., 4.);
+        second->setPlotLabel("second");
+        first->registerSecondaryPlotter(second);
+        first->setLegendPosition(corner.position);
+
+        CHECK(render(first, PlotBackend::GNUPLOT).contains(corner.gnuplot));
+        CHECK(render(first, PlotBackend::MATPLOTLIB).contains(corner.matplotlib));
+        CHECK(render(first, PlotBackend::OCTAVE).contains(corner.octave));
+    }
+}
+
+/******************************************************************************/
+// The ROOT emitter refuses what it cannot draw, naming the cause, instead of writing a macro that
+// ROOT then rejects.
+TEST_CASE(
+    "the ROOT emitter refuses a surface of too few points and an empty function range",
+    "[plotting]"
+) {
+    SECTION("a projected surface of two points") {
+        auto const g = std::make_shared<GGraph3D>();
+        (*g) & std::tuple<double, double, double>(0., 0., 1.);
+        (*g) & std::tuple<double, double, double>(1., 1., 2.);
+        g->setSurfaceProjection(SurfaceProjection::FLOOR);
+        CHECK_THROWS_WITH(
+            render(g, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("at least three points")
+        );
+    }
+
+    SECTION("a function whose lower boundary is not below its upper boundary") {
+        auto const f =
+            std::make_shared<GFunctionPlotter1D>("x", std::tuple<double, double>(1., 1.));
+        CHECK_THROWS_WITH(
+            render(f, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("lower boundary")
+        );
+    }
+
+    SECTION("a function without a formula") {
+        auto const f = std::make_shared<GFunctionPlotter1D>("", std::tuple<double, double>(0., 1.));
+        CHECK_THROWS_WITH(
+            render(f, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("no formula")
+        );
+    }
+}
+
+/******************************************************************************/
+// A designer and a plotter refuse an empty or incompatible part when it is handed over, not when
+// the plot is written.
+TEST_CASE(
+    "a designer and a plotter refuse empty or incompatible parts at registration",
+    "[plotting]"
+) {
+    GPlotDesigner gpd("refusals", 1, 1);
+    CHECK_THROWS_WITH(
+        gpd.registerPlotter(nullptr),
+        Catch::Matchers::ContainsSubstring("empty plotter")
+    );
+    CHECK_THROWS_WITH(gpd.setEmitter(nullptr), Catch::Matchers::ContainsSubstring("empty emitter"));
+
+    auto const graph = std::make_shared<GGraph2D>();
+    CHECK_THROWS_WITH(
+        graph->registerSecondaryPlotter(nullptr),
+        Catch::Matchers::ContainsSubstring("empty secondary")
+    );
+    CHECK_THROWS_WITH(
+        graph->registerSecondaryPlotter(std::make_shared<GHistogram1D>(5, 0., 1.)),
+        Catch::Matchers::ContainsSubstring("incompatible secondary")
+    );
+}
+
+/******************************************************************************/
+// A pad grid has room for a fixed number of plots; the script backends leave out the rest.
+TEST_CASE("plotters beyond the pad grid are left out of a gnuplot script", "[plotting]") {
+    auto const first = std::make_shared<GGraph2D>();
+    (*first) & std::tuple<double, double>(11., 12.);
+    auto const second = std::make_shared<GGraph2D>();
+    (*second) & std::tuple<double, double>(21., 22.);
+
+    GPlotDesigner gpd("one pad only", 1, 1);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
+    gpd.registerPlotter(first);
+    gpd.registerPlotter(second);
+
+    const std::string s = gpd.plot();
+    CHECK(s.contains("11 12"));
+    CHECK_FALSE(s.contains("21 22"));
+}
+
+/******************************************************************************/
+// A data log refuses a series that does not exist and takes a row in every shape it offers.
+TEST_CASE("a data log refuses unknown series and takes rows in every shape", "[plotting]") {
+    GDataLog log("a log", 1, 2);
+    GPlotSpec spec(PlotKind::GRAPH_3D);
+    spec.columns = {"x", "y", "z"};
+    const auto id = log.declareSeries(spec);
+
+    CHECK_THROWS_WITH(
+        log.overlaySeries(7, spec),
+        Catch::Matchers::ContainsSubstring("not a valid primary")
+    );
+    const auto overlay = log.overlaySeries(id, spec);
+    CHECK_THROWS_WITH(
+        log.overlaySeries(overlay, spec),
+        Catch::Matchers::ContainsSubstring("not a valid primary")
+    );
+    CHECK_THROWS_WITH(log.append(7, 1., 2.), Catch::Matchers::ContainsSubstring("out of range"));
+    CHECK_THROWS_WITH(log.sortByFirstColumn(7), Catch::Matchers::ContainsSubstring("out of range"));
+
+    log.append(id, 1., 2., 3.);
+    log.append(id, std::tuple<double, double, double>(4., 5., 6.));
+    log.append(id, 7., 8., 9., 10.); // a fourth value is carried, whatever the spec reads
+    log.append(id, std::tuple<double, double, double, double>(11., 12., 13., 14.));
+
+    CHECK(log.nSeries() == 2);
+    REQUIRE(log.rows(id).size() == 4);
+    CHECK(log.rows(id)[1] == std::vector<double>{4., 5., 6.});
+    CHECK(log.rows(id)[2] == std::vector<double>{7., 8., 9., 10.});
+    CHECK(log.rows(id)[3] == std::vector<double>{11., 12., 13., 14.});
+    CHECK(log.spec(id).columns == std::vector<std::string>{"x", "y", "z"});
+}
+
+/******************************************************************************/
+// The canvas, print command and indentation of a designer read back as they were set, and
+// resetting the plotters drops those registered.
+TEST_CASE("a designer reports the canvas and the indentation it was given", "[plotting]") {
+    GPlotDesigner gpd("canvas", 1, 1);
+    gpd.setCanvasLabel("another label");
+    CHECK(gpd.canvasLabel() == "another label");
+    gpd.setCanvasDimensions(std::tuple<std::uint32_t, std::uint32_t>(640, 480));
+    CHECK(gpd.canvasDimensions() == std::tuple<std::uint32_t, std::uint32_t>(640, 480));
+
+    gpd.setAddPrintCommand(false);
+    CHECK_FALSE(gpd.addPrintCommand());
+    gpd.setAddPrintCommand(true);
+    CHECK(gpd.addPrintCommand());
+
+    gpd.setNIndentionSpaces(6);
+    CHECK(gpd.nIndentionSpaces() == 6);
+    CHECK(gpd.indent() == "      ");
+
+    // Resetting the plotters drops what was registered: nothing of it is drawn afterwards.
+    auto const graph = std::make_shared<GGraph2D>();
+    (*graph) & std::tuple<double, double>(71., 72.);
+    gpd.setPlotBackend(PlotBackend::GNUPLOT);
+    gpd.registerPlotter(graph);
+    CHECK(gpd.plot().contains("71 72"));
+    gpd.resetPlotters();
+    CHECK_FALSE(gpd.plot().contains("71 72"));
+}
+
+/******************************************************************************/
+// A plotter that collects no rows refuses a generic row; marker sizes must be non-negative and
+// ordered; a marker comment of a plotter reaches its ROOT macro.
+TEST_CASE("plotters refuse settings and rows they cannot take", "[plotting]") {
+    GFunctionPlotter1D f("x", std::tuple<double, double>(0., 1.));
+    const std::array<double, 1> row{1.};
+    CHECK_THROWS_WITH(
+        f.appendRow(std::span<const double>(row)),
+        Catch::Matchers::ContainsSubstring("generic row append")
+    );
+
+    GGraph4D cloud;
+    CHECK_THROWS(cloud.setMinMarkerSize(-1.));
+    cloud.setMinMarkerSize(2.);
+    CHECK_THROWS(cloud.setMaxMarkerSize(1.));
+    CHECK_NOTHROW(cloud.setMaxMarkerSize(3.));
+
+    // The marker of a plotter's data structures is a comment in its ROOT macro.
+    auto const graph = std::make_shared<GGraph2D>();
+    (*graph) & std::tuple<double, double>(1., 2.);
+    graph->setDataStructureMarker("a marker of the data");
+    CHECK(graph->dsMarker() == "a marker of the data");
+    CHECK(render(graph, PlotBackend::ROOT).contains("// a marker of the data"));
 }

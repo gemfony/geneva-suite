@@ -51,6 +51,24 @@ namespace {
 
 /******************************************************************************/
 /**
+ * Fills the graph whose values the data validity driver reads back: five points whose values
+ * every format stores exactly, followed by two whose values need all 17 significant digits
+ * (1/3 and 0.1 + 0.2), so that a writer that goes through float or prints fewer digits is seen.
+ *
+ * @param g The graph to fill
+ */
+void fillDataGraph(GGraph2D &g) {
+    for(std::size_t i = 0; i < 5; i++) {
+        const auto x = static_cast<double>(i);
+        const double y = static_cast<double>(i) * 0.5;
+        g &std::tuple<double, double>(x, y);
+    }
+    g &std::tuple<double, double>(5., 1. / 3.);
+    g &std::tuple<double, double>(6., 0.1 + 0.2);
+}
+
+/******************************************************************************/
+/**
  * A graph whose values span several decades on both axes, drawn with logarithmic axes: what the
  * real tool behind each backend has to accept when a plotter asks for a logarithmic scale. Two
  * further graphs are laid over it; they lie below the first one, so the pad must make room for
@@ -180,7 +198,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     schwefel_plotter_2d_ptr->setPlotLabel("The Schwefel function");
     schwefel_plotter_2d_ptr->setXAxisLabel("x");
     schwefel_plotter_2d_ptr->setYAxisLabel("y");
-    schwefel_plotter_2d_ptr->setYAxisLabel("Schwefel function");
+    schwefel_plotter_2d_ptr->setZAxisLabel("Schwefel function");
     schwefel_plotter_2d_ptr->setDrawingArguments("surf1");
 
     auto const noisy_parabola_plotter_2d_ptr =
@@ -188,7 +206,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     noisy_parabola_plotter_2d_ptr->setPlotLabel("The noisy parabola");
     noisy_parabola_plotter_2d_ptr->setXAxisLabel("x");
     noisy_parabola_plotter_2d_ptr->setYAxisLabel("y");
-    noisy_parabola_plotter_2d_ptr->setYAxisLabel("Noisy parabola");
+    noisy_parabola_plotter_2d_ptr->setZAxisLabel("Noisy parabola");
     noisy_parabola_plotter_2d_ptr->setDrawingArguments("surf1");
 
     GPlotDesigner gpd("Sine and cosine and 2D-functions", 3, 5);
@@ -321,7 +339,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
 
     // -------------------------------------------------------------------------
     // The same graphs emitted through the matplotlib backend (which supports the
-    // graph plotters and -- from stage 2 -- histograms). A fresh set of plotters is
+    // graph plotters and the histograms). A fresh set of plotters is
     // used because a plotter is registered into exactly one designer; the data is
     // identical to the gnuplot demo above.
     auto const mpl_sin_ptr = std::make_shared<GGraph2D>();
@@ -474,18 +492,14 @@ int main(int /*argc*/, char *const * /*argv*/) {
     // plotters is used because a plotter is registered into exactly one designer; the
     // values are deterministic so the validity harness can round-trip them exactly.
     //
-    // The first series (a GGraph2D "data graph") holds simple, exactly-representable
-    // values; the harness asserts that series_0's shape and a couple of values
-    // round-trip bit-exactly through numpy.load().
+    // The first series (a GGraph2D "data graph") holds exactly representable values and two that
+    // need 17 significant digits; the harness asserts that series_0's shape and its values
+    // round-trip bit-exactly through numpy.load() and the CSV.
     auto const data_g2d_ptr = std::make_shared<GGraph2D>();
     data_g2d_ptr->setPlotLabel("data graph");
     data_g2d_ptr->setXAxisLabel("x");
     data_g2d_ptr->setYAxisLabel("y");
-    for(std::size_t i = 0; i < 5; i++) {
-        const auto x = static_cast<double>(i);         // 0,1,2,3,4 -- exact in float64
-        const double y = static_cast<double>(i) * 0.5; // 0,0.5,1,1.5,2 -- exact in float64
-        (*data_g2d_ptr) & std::tuple<double, double>(x, y);
-    }
+    fillDataGraph(*data_g2d_ptr);
 
     auto const data_hist1d_ptr = std::make_shared<GHistogram1D>(10, 0.0, 10.0);
     data_hist1d_ptr->setPlotLabel("data histogram");
@@ -509,11 +523,7 @@ int main(int /*argc*/, char *const * /*argv*/) {
     npz_g2d_ptr->setPlotLabel("data graph");
     npz_g2d_ptr->setXAxisLabel("x");
     npz_g2d_ptr->setYAxisLabel("y");
-    for(std::size_t i = 0; i < 5; i++) {
-        const auto x = static_cast<double>(i);
-        const double y = static_cast<double>(i) * 0.5;
-        (*npz_g2d_ptr) & std::tuple<double, double>(x, y);
-    }
+    fillDataGraph(*npz_g2d_ptr);
 
     auto const npz_hist1d_ptr = std::make_shared<GHistogram1D>(10, 0.0, 10.0);
     npz_hist1d_ptr->setPlotLabel("data histogram");

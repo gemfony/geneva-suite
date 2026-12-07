@@ -9,8 +9,9 @@
 # understands -- GRAPH_2D + a secondary overlay, GRAPH_2D_ERR, GRAPH_3D, GRAPH_4D,
 # HIST_1D, HIST_2D, on a 2x3 canvas) AND the human-inspectable .csv (result_data.csv),
 # proving both input paths. Success is asserted via a zero exit code, a produced
-# (non-trivial) PNG AND the absence of a Python traceback / error -- a "PNG produced"
-# check alone does not see an empty plot.
+# (non-trivial) PNG AND the absence of a Python traceback / error; the figure's pads are
+# then checked for logarithmic scales, the legend and the line style the manifest asks for,
+# which is what catches a renderer that ignores the manifest.
 #
 # Inputs (passed via -D): GEN_EXE, RENDER_PY, PYTHON_EXE, WORKDIR.
 #

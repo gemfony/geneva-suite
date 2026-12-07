@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+// Tests of the plot sink of the record streams: it draws a declared plot from the columns of a
+// stream and writes it when the stream ends, takes its backend per sink, fits the bins of a
+// histogram to the data, refuses text columns and series that are only partly the stream's, reads
+// a resumed stream's CSV back so that the plot draws the whole run, and draws a plot that another
+// library declared. A red case names a way a stream's plot is lost, cut or drawn from the wrong
+// rows.
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -266,8 +273,8 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         CHECK(not macro.contains(dropped));
     }
 
-    // Without a CSV sink on the stream the plot holds the resumed rows only, as it did: the CSV
-    // left in the directory is no file of this stream
+    // Without a CSV sink on the stream the plot holds the resumed rows only: the CSV left in the
+    // directory is no file of this stream
     {
         auto s = declare(true, false);
         s.append(3., 9993.25);
