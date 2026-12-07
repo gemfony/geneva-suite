@@ -738,8 +738,8 @@ TEST_CASE(
             shell.stopServer();
             return msSince(stop_began);
         });
-        const bool stopping = eventually([&] { return listener->nStops() == 1; });
-        std::this_thread::sleep_for(100ms); // the stop waits for the call of on_peer now
+        // the stop waits for the call of on_peer now
+        const bool stopping = eventually([&] { return listener->stopWaits(); });
         release->count_down();
         stop_ms = stop.get();
         REQUIRE(held);

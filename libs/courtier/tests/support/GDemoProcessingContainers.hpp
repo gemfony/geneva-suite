@@ -93,6 +93,8 @@ public:
 
     /** @brief Prints out this object's stored pay-load number */
     void print() const;
+    /** @brief @return The pay-load number, so that a test can check it survived a round trip */
+    [[nodiscard]] std::size_t get_stored_number() const;
 
 private:
     /** @brief The default constructor -- only needed for de-serialization purposes */
@@ -255,6 +257,8 @@ public:
      * @param n How many loads are to fail
      */
     static void armLoadFaults(std::size_t n) noexcept;
+    /** @brief @return How many armed load faults have not fired yet */
+    [[nodiscard]] static std::size_t armedLoadFaults() noexcept;
     /**
      * @brief Arms save faults in this process: the next @p n saves of an item with
      * FaultMode::THROW_SAVING (or of a processed item with THROW_SAVING_RESULT) throw.

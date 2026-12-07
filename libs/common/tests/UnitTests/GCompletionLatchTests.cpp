@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GCompletionLatch, the latch a waiter uses for the completions of one batch
+ * (GThreadPool::blocking_for_each). The cases pin the count, wait() and wait_for(), re-arming, a
+ * count_down beyond the armed count, and that each waiter is released by its own batch only. A red
+ * means a batch is reported complete too early or never.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -115,7 +123,7 @@ TEST_CASE("GCompletionLatch: arm() re-uses the latch for a fresh round", "[commo
 
 // ---------------------------------------------------------------------------
 // The real use: N worker threads count down, one waiter blocks until all done.
-// This is exactly the GStdThreadConsumerT per-batch pattern. The latch is held
+// This is the per-batch pattern of GThreadPool::blocking_for_each(). The latch is held
 // via shared_ptr by every worker AND the waiter, mirroring the consumer, so it
 // outlives the last count_down() (see the lifetime note on the primitive).
 

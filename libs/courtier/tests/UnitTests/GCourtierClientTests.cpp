@@ -47,6 +47,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -260,12 +261,12 @@ TEST_CASE(
     const GScratchDirectory directory("gem_courtier_error_report_worker");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
     auto item = std::make_unique<GFaultyContainer>(0, FaultMode::THROW_PROCESSING);
     item->set_processing_status(ProcessingStatus::DO_PROCESS);
     GCommandContainerT<GFaultyContainer> frame{GFrameKind::WORK, std::move(item)};
     CHECK_NOTHROW(Gem::Courtier::processWorkFrame(frame, "test worker"));
-    GEM_LOGGER.resetLogTargets();
 
     CHECK(frame.item()->processingStatus() == ProcessingStatus::EXCEPTION_CAUGHT);
     CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);
@@ -284,6 +285,7 @@ TEST_CASE(
     const GScratchDirectory directory("gem_courtier_error_report_consumer");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
     std::vector<std::unique_ptr<GFaultyContainer>> batch;
     batch.reserve(4);
@@ -301,7 +303,6 @@ TEST_CASE(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
         GSubmissionPolicy::clone_on_partial_return()
     );
-    GEM_LOGGER.resetLogTargets();
 
     CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);
     CHECK(recordedFailures() == 1);

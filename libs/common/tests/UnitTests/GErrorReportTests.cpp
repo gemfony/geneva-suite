@@ -37,7 +37,6 @@
 
 #include <sys/resource.h>
 #include <sys/wait.h>
-#include <unistd.h>
 
 #include <csignal>
 #include <cstdio>
@@ -68,6 +67,8 @@
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
+
+#include "GChildProcess.hpp"
 
 using namespace Gem::Common;
 using Gem::Common::Testing::GScratchDirectory;
@@ -128,6 +129,8 @@ TEST_CASE(
     GScratchDirectory const directory("gem_error_report_caught");
     GCapturedReport const log;
 
+    std::ostringstream const err;
+    std::streambuf *const old_err = std::cerr.rdbuf(err.rdbuf());
     bool handled = false;
     try {
         throw GException(GErrorStreamer() << "a caught and handled error" << '\n');
@@ -135,8 +138,10 @@ TEST_CASE(
     catch(GException const &e) {
         handled = std::string(e.what()).contains("a caught and handled error");
     }
+    std::cerr.rdbuf(old_err);
 
     CHECK(handled);
+    CHECK(err.str().empty());
     CHECK_FALSE(std::filesystem::exists(EXCEPTION_LOG));
     CHECK(log.messages().empty());
 }
@@ -164,9 +169,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_fatal");
 
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         // The child: its stderr to a file, the fatal report as its terminate handler, and an
         // error that is caught, wrapped and rethrown before nobody handles it. An exception that
         // leaves the function of a thread ends the program (std::terminate()).
@@ -182,11 +185,8 @@ TEST_CASE(
                 throw GException(GErrorStreamer() << "the outer context" << '\n' << e.what());
             }
         }).join();
-        std::_Exit(99); // not reached
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return 99; // not reached
+    });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == EXIT_FAILURE);
 
@@ -277,9 +277,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_termination");
 
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         // The deliberate abort: no core file, and not the test framework's handler of SIGABRT
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
@@ -290,11 +288,8 @@ TEST_CASE(
             std::_Exit(98);
         }
         GEM_LOGGER << "the reason to terminate" << '\n' << GEM_TERMINATION;
-        std::_Exit(99); // not reached
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return 99; // not reached
+    });
     REQUIRE(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGABRT);
 
@@ -309,9 +304,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_terminate_application");
 
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         const rlimit no_core{0, 0};
         ::setrlimit(RLIMIT_CORE, &no_core);
         if(std::signal(SIGABRT, SIG_DFL) == SIG_ERR) {
@@ -322,11 +315,8 @@ TEST_CASE(
         }
         GLogger logger;
         logger.terminateApplication("the last words\n");
-        std::_Exit(99); // not reached
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return 99; // not reached
+    });
     REQUIRE(WIFSIGNALED(status));
     CHECK(WTERMSIG(status) == SIGABRT);
     // The error comes first, once. What the terminate handler prints after it is the standard
@@ -376,9 +366,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_logexit");
 
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -387,11 +375,8 @@ TEST_CASE(
             std::_Exit(97);
         }
         GEM_LOGGER << "the reason to leave" << GEM_LOGEXIT(3);
-        std::_Exit(99); // not reached
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return 99; // not reached
+    });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 3);
 
@@ -408,9 +393,7 @@ TEST_CASE(
 ) {
     GScratchDirectory const directory("gem_error_report_exit_application");
 
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         if(std::freopen("stderr.txt", "w", stderr) == nullptr) {
             std::_Exit(98);
         }
@@ -419,11 +402,8 @@ TEST_CASE(
         }
         GLogger logger;
         logger.exitApplication("goodbye\n", 5);
-        std::_Exit(99); // not reached
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return 99; // not reached
+    });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 5);
     CHECK(contentOf("stderr.txt") == "goodbye\n");
@@ -434,20 +414,15 @@ TEST_CASE(
     "installFatalReport() installs once: a terminate handler set afterwards stays",
     "[common][error-report][fatal]"
 ) {
-    const pid_t child = ::fork();
-    REQUIRE(child >= 0);
-    if(child == 0) {
+    int const status = Gem::Common::Tests::inChild([] {
         installFatalReport();
         const std::terminate_handler fatal_report = std::get_terminate();
         const std::terminate_handler own = [] { std::_Exit(7); };
         std::set_terminate(own);
         installFatalReport();
         const bool kept = std::get_terminate() == own && fatal_report != own;
-        std::_Exit(kept ? 0 : 1);
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(child, &status, 0) == child);
+        return kept ? Gem::Common::Tests::CHILD_PASSED : Gem::Common::Tests::CHILD_FAILED;
+    });
     REQUIRE(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);
 }

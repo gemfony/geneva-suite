@@ -629,11 +629,11 @@ public:
     GCommentLevel() = delete;
 
     GCommentLevel(GCommentLevel const &) = default;
-    GCommentLevel(GCommentLevel &&) = delete; // enforce explicit settinf of comment level
+    GCommentLevel(GCommentLevel &&) = delete; // enforce explicit setting of comment level
 
     GCommentLevel &operator=(GCommentLevel const &) = default;
     GCommentLevel &
-    operator=(GCommentLevel &&) = delete; // enforce explicit settinf of comment level
+    operator=(GCommentLevel &&) = delete; // enforce explicit setting of comment level
 
     /*************************************************************************/
 

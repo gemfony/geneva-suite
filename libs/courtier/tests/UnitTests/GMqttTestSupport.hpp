@@ -42,7 +42,6 @@
 #include <future>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -57,12 +56,10 @@
 
 // Boost headers go here
 #include <boost/asio/any_io_executor.hpp>
-#include <boost/asio/executor_work_guard.hpp>
 #include <boost/asio/strand.hpp>
 
 // Geneva headers go here
-#include "common/concurrency/GCompletionLatch.hpp"
-#include "courtier/transport/GIoContext.hpp"
+#include "GInProcessTestSupport.hpp"
 #include "courtier/transport/GMqttPeerTransport.hpp"
 
 /******************************************************************************/
@@ -116,59 +113,6 @@ mqttTestOptions(std::chrono::seconds keep_alive = std::chrono::seconds(15)) {
 
 /******************************************************************************/
 /**
- * An io context with threads that can be joined before the context goes (the order a shell keeps:
- * join the threads, end the listener's work, then destroy the context). join() lets the threads run
- * out of work first, at most five seconds: an MQTT client's operations must complete, not be
- * destroyed with the context (see GMqttListener::endWork()).
- */
-class GJoinableIo {
-public:
-    /** @brief @param n_threads How many threads run the context */
-    explicit GJoinableIo(std::size_t n_threads = 4)
-      : idle_(std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(n_threads)) {
-        for(std::size_t i = 0; i < n_threads; ++i) {
-            threads_.emplace_back([this, idle = idle_] {
-                ctx_.run();
-                idle->count_down();
-            });
-        }
-    }
-    /** @brief Joins the threads if join() has not */
-    ~GJoinableIo() {
-        this->join();
-    }
-    GJoinableIo(const GJoinableIo &) = delete;
-    GJoinableIo(GJoinableIo &&) = delete;
-    GJoinableIo &operator=(const GJoinableIo &) = delete;
-    GJoinableIo &operator=(GJoinableIo &&) = delete;
-
-    /** @brief @return The executor of the context */
-    boost::asio::any_io_executor executor() {
-        return ctx_.get_executor();
-    }
-    /**
-     * @brief Lets the threads run out of work (at most five seconds), then stops the context and
-     * joins them; the context stays
-     */
-    void join() {
-        guard_.reset();
-        std::ignore = idle_->wait_for(std::chrono::seconds(5));
-        ctx_.stop();
-        threads_.clear(); // joins
-    }
-
-private:
-    Gem::Courtier::Consumers::GIoContext ctx_; ///< The context the threads run
-    std::optional<
-        boost::asio::executor_work_guard<Gem::Courtier::Consumers::GIoContext::executor_type>>
-        guard_{ctx_.get_executor()}; ///< Keeps the threads in run() until join()
-    /// Counted down by every thread that has left run()
-    std::shared_ptr<Gem::Common::Concurrency::GCompletionLatch> idle_;
-    std::vector<std::jthread> threads_; ///< The threads
-};
-
-/******************************************************************************/
-/**
  * A started listener whose ends are collected, with the threads its ends' handlers run on. When it
  * goes it keeps the order of a shell (GPeerI.hpp, rule 7): the listener stops, the handlers'
  * threads are joined, the listener's work ends, the handlers' context goes, the listener last.
@@ -197,7 +141,7 @@ public:
             const std::scoped_lock lock(mutex_);
             peers_.clear(); // an end nobody started holds the handlers' context until it goes
         }
-        handlers_.join();
+        handlers_.drain();
         listener_->endWork();
     }
     GMqttServer(const GMqttServer &) = delete;
@@ -222,7 +166,11 @@ public:
 
 private:
     std::unique_ptr<Gem::Courtier::Consumers::GMqttListener> listener_; ///< Goes last
-    GJoinableIo handlers_;        ///< Where the ends' handlers run
+    /**
+     * Where the ends' handlers run; an MQTT client's operations must complete, not be destroyed
+     * with the context (GMqttListener::endWork()), so the threads run out of work first
+     */
+    GIoThreads handlers_{4, GIoThreads::AtEnd::DRAIN};
     mutable std::mutex mutex_;    ///< Guards peers_
     std::vector<peer_ptr> peers_; ///< The ends handed out, in order
 };

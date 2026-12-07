@@ -28,13 +28,13 @@
  ********************************************************************************/
 
 /**
- * Tier-1 unit tests for the courtier submission path: the local (multi-threaded) consumer
- * driving GBaseConsumerT::processBatch() against the various submission policies, using the
- * GFaultyContainer test double to exhibit success / clean error flag / throwing evaluations.
+ * Tests of processBatch() and its submission policies on the thread-pool consumer, with the
+ * GFaultyContainer test double to exhibit success, a clean error flag and throwing evaluations: a
+ * red means a batch comes back with a slot that is unevaluated, or filled from the wrong item.
  *
- * Fatal policy paths (full_success_or_fatal hitting an unfixable failure, the zero-usable floor)
- * are intentionally NOT exercised here: they exit the process via GEM_LOGEXIT (std::exit), which
- * cannot be caught in-process by Catch2. They are covered by the standalone manual exercisers.
+ * The fatal policy paths (full_success_or_fatal hitting an unfixable failure, the zero-usable
+ * floor) end the process, which Catch2 cannot observe in-process. GCourtierFatalExerciser runs them
+ * as programs of their own (the entries GCourtierFatal_*, which check the exit code and the message).
  */
 
 #include <catch2/catch_template_test_macros.hpp>

@@ -30,7 +30,7 @@
 # Documentation programs (D2 in the manual repository's DOCUMENTATION-INVARIANTS.md):
 # small, self-contained programs written to be QUOTED BY THE MANUAL where the real
 # library code is too heavyweight to excerpt. Each links only this library's own
-# dependency closure and is registered as an S-size test, so a documentation program
+# dependency closure and is registered as a test of its measured size, so a documentation program
 # that stops compiling, or stops doing what the manual says, turns a gate red rather
 # than rotting quietly. The manual's snippet markers point in here (see
 # source/snippets.map in the manual repository). These are deliberately NOT in

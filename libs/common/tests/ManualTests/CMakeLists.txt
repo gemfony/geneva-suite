@@ -27,7 +27,9 @@
 #
 ################################################################################
 
-ADD_SUBDIRECTORY ( GHelperFunctionsTest )
+# Programs to run by hand: a usage demo of the logger and a load test of the thread pool. They are
+# built, but not registered as tests: what they exercise is asserted by the unit tests (GLoggerTests,
+# GThreadPoolTests), and a second, slower copy of those checks in the gate would add nothing.
 ADD_SUBDIRECTORY ( GLoggerTest )
 ADD_SUBDIRECTORY ( GThreadPoolTest )
 

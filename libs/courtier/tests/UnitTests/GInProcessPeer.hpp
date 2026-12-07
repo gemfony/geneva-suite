@@ -609,9 +609,11 @@ public:
             accepting_ = false;
             n_stops_.fetch_add(1);
         }
+        stop_waits_.store(true);
         if(not on_peer_calls_.waitUntilEmpty(options_.stop_bound)) {
             n_stop_bounds_hit_.fetch_add(1);
         }
+        stop_waits_.store(false);
         if(options_.stop_throws) {
             throw std::runtime_error("the test made the listener's stop() fail");
         }
@@ -732,6 +734,10 @@ public:
     [[nodiscard]] std::size_t nAnnounced() const {
         return n_announced_.load();
     }
+    /** @brief @return Whether stop() waits for the calls of on_peer under way now */
+    [[nodiscard]] bool stopWaits() const {
+        return stop_waits_.load();
+    }
     /** @brief @return How often stop() gave up waiting for the calls of on_peer */
     [[nodiscard]] std::size_t nStopBoundsHit() const {
         return n_stop_bounds_hit_.load();
@@ -760,6 +766,7 @@ private:
     /// How often start() has returned (sequentially consistent, as the counters beside it)
     std::atomic<std::size_t> n_starts_{0};
     std::atomic<std::size_t> n_stop_bounds_hit_{0}; ///< How often stop() gave up waiting
+    std::atomic<bool> stop_waits_{false};           ///< stop() waits for the calls of on_peer
     std::atomic<std::size_t> n_announced_{0}; ///< How often announceEndWithoutStart() was called
     /// The calls of on_peer posted and not returned, by connection id (stop() waits for them)
     Gem::Common::Concurrency::GThreadSafeKeyedStoreT<Gem::Courtier::GWirePeerId, bool>
@@ -881,10 +888,19 @@ public:
         const std::scoped_lock lock(mutex_);
         return listener_.lock();
     }
+    /** @brief Counts a connect that found no listener */
+    void countRefused() {
+        refused_.fetch_add(1);
+    }
+    /** @brief @return How many connects found no listener */
+    [[nodiscard]] std::size_t nRefused() const {
+        return refused_.load();
+    }
 
 private:
     mutable std::mutex mutex_;                   ///< Guards listener_
     std::weak_ptr<GInProcessListener> listener_; ///< Where connects go
+    std::atomic<std::size_t> refused_{0};        ///< Connects that found no listener
 };
 
 /******************************************************************************/
@@ -939,6 +955,9 @@ public:
                     return;
                 }
                 const auto server = route->listener();
+                if(not server) {
+                    route->countRefused();
+                }
                 const auto peer = server ? server->connect_(executor) : nullptr;
                 if(peer && watch) {
                     watch->made(std::static_pointer_cast<GInProcessPeer>(peer));

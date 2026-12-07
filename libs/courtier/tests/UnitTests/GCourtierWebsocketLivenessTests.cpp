@@ -59,6 +59,7 @@
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
@@ -297,6 +298,7 @@ TEST_CASE(
     // The server must be able to serve a real client now.
     const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
 
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.reserve(8);
@@ -317,7 +319,6 @@ TEST_CASE(
     boost::system::error_code ec;
     std::ignore = silent.ws.next_layer().close(ec);
     batch.wait();
-    client->flagCloseRequested();
 }
 
 TEST_CASE(
@@ -344,6 +345,7 @@ TEST_CASE(
     // What the client logs goes here for the duration of this test.
     const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
     const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
         Gem::Courtier::GWebsocketConsumerConfig{
@@ -374,7 +376,6 @@ TEST_CASE(
                            "ms ago"})
             .empty()
     );
-    GEM_LOGGER.resetLogTargets();
 
     client->flagCloseRequested(); // ends a client that is still waiting, so the test can finish
     release->count_down();
@@ -402,6 +403,7 @@ TEST_CASE(
     const auto consumer = startedServer<GFaultyContainer>(/*n_threads=*/2);
     const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
 
     // Five seconds of evaluation against an idle limit of two: the client's io thread answers the
     // server's pings while the item is computed elsewhere, so the connection never looks idle.
@@ -415,7 +417,6 @@ TEST_CASE(
     CHECK(items.front()->is_processed());
     CHECK(consumer->nActiveSessions() == 1); // still the session the item went out on
     CHECK(consumer->requeuedCount() == 0);   // and the item was never taken back
-    client->flagCloseRequested();
 }
 
 TEST_CASE(
@@ -428,6 +429,7 @@ TEST_CASE(
     auto consumer = startedServer<GRandomNumberContainer>(/*n_threads=*/2);
     const auto client = matchingClient<GRandomNumberContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
 
     std::vector<std::unique_ptr<GRandomNumberContainer>> items;
     items.push_back(std::make_unique<GRandomNumberContainer>(N_DOUBLES));
@@ -448,7 +450,6 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    client->flagCloseRequested();
 }
 
 namespace {
@@ -526,6 +527,10 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
     }
     batch.get();
+    // The item failed: the tolerant policy refilled its slot from the clone template (99). Taken
+    // for a successful return, the slot would keep its own item.
+    REQUIRE(items.front());
+    CHECK(items.front()->get_stored_number() == 99);
     CHECK(consumer->requeuedCount() == 0);   // failed, not handed out again
     CHECK(consumer->nActiveSessions() == 1); // and the connection goes on
 }
@@ -567,13 +572,13 @@ TEST_CASE(
     // Another client can now evaluate the item.
     const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
     CHECK(done);
     if(not done) {
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    client->flagCloseRequested();
 }
 
 /******************************************************************************/
@@ -688,6 +693,7 @@ TEST_CASE(
     // Behind it, a client that works.
     const auto client = matchingClient<GFaultyContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
     REQUIRE(eventually([&] { return consumer->parkedCount() == 2; }));
 
     // One item: one wake-up, for the caller that has waited longest -- the dead one.
@@ -708,7 +714,6 @@ TEST_CASE(
     }
     CHECK(items.front()->is_processed());
     CHECK(consumer->requeuedCount() == 1); // taken back from the dead client, once
-    client->flagCloseRequested();
 }
 
 /******************************************************************************/
@@ -726,6 +731,7 @@ TEST_CASE(
     auto consumer = startedServer<GSimpleContainer>(/*n_threads=*/2);
     const auto client = matchingClient<GSimpleContainer>(consumer->port());
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
 
     check_ins_to_fail.store(1); // the first result that comes back
     std::vector<std::unique_ptr<GSimpleContainer>> items;
@@ -749,7 +755,6 @@ TEST_CASE(
     CHECK(items.front()->is_processed());    // both slots are filled, the failed one from the
     CHECK(items.back()->is_processed());     // one that succeeded
     CHECK(consumer->nActiveSessions() == 1); // and the client is still there
-    client->flagCloseRequested();
 }
 
 /******************************************************************************/
@@ -778,6 +783,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     evaluations.store(0);
     const auto log = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
+    const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
     auto consumer = startedServer<GSlowCodecItem>(c.server_threads);
     std::vector<std::shared_ptr<GWebsocketClientT<GSlowCodecItem>>> clients;
@@ -788,6 +794,12 @@ void runSlowCodecCase(const SlowCodecCase &c) {
         clients.push_back(matchingClient<GSlowCodecItem>(consumer->port()));
         client_threads.emplace_back([client = clients.back()] { client->run(); });
     }
+    // Asks every client to close when the case ends, also when a REQUIRE below fails
+    const Gem::Common::GScopeExitT close_at_end([&clients] {
+        for(const auto &client : clients) {
+            client->flagCloseRequested();
+        }
+    });
     REQUIRE(eventually([&] { return consumer->nActiveSessions() == c.clients; }));
 
     std::vector<std::unique_ptr<GSlowCodecItem>> items;
@@ -825,10 +837,6 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     }
 
     slow_run.store(CodecRun::NONE);
-    GEM_LOGGER.resetLogTargets();
-    for(const auto &client : clients) {
-        client->flagCloseRequested();
-    }
 }
 
 } /* anonymous namespace */
@@ -894,6 +902,7 @@ TEST_CASE(
         item.markAsProcessedWith({true});
     });
     const std::jthread client_thread([client] { client->run(); });
+    const GClosesAtEndT close_at_end(client); // also when a REQUIRE below fails
 
     std::vector<std::unique_ptr<GRandomNumberContainer>> items;
     items.push_back(std::make_unique<GRandomNumberContainer>(100'000)); // a RETURN of about 800 kB
@@ -917,7 +926,6 @@ TEST_CASE(
     CHECK(client->losses() == 1);
     CHECK(client->resultsResent() == 1);
     CHECK(relay.nConnections() == 2);
-    client->flagCloseRequested();
 }
 
 TEST_CASE(

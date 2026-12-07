@@ -29,11 +29,9 @@
 
 /**
  * @file
- * @brief Tests of common's module loader (common/GModuleLoader.hpp), without Geneva.
- *
- * A real module is loaded: GTwoContributionsModule (modules/), built with the recipe of a genuine
- * one. Its two contributions are both good; which one is "bad" is decided by the handlers a case
- * passes.
+ * @brief Tests of common's module loader (common/GModuleLoader.hpp), without Geneva.  A real module
+ * is loaded: GTwoContributionsModule (modules/), built with the recipe of a genuine one. Its two
+ * contributions are both good; which one is "bad" is decided by the handlers a case passes.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -361,9 +359,9 @@ TEST_CASE("Module loader: the gates work without Geneva", "[common][moduleloader
 }
 
 /******************************************************************************/
-// The manifest of one contribution (singleContributionManifest()): what each kind's author helper
-// wrote by hand before -- the stamp, the name as module name and contribution name, the version,
-// one contribution with kind, factory and subject.
+// singleContributionManifest() writes the manifest of one contribution: the stamp, the name as
+// module name and contribution name, the version, and one contribution with kind, factory and
+// subject. A red means a library's author helper hands the loader a malformed manifest.
 namespace {
 
 /**

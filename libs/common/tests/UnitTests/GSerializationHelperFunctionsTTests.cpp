@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the serialization helpers (sharedPtrToString(), sharedPtrFromString() and the
+ * named value forms) in both archive formats: round trips, empty pointers, files, and the refusal
+ * of garbage and of an unknown mode. A red means a checkpoint or a work item does not restore what
+ * was saved.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>

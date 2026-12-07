@@ -65,10 +65,12 @@
 
 // Catch2 header files go here
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/record/GRecorder.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -479,8 +481,8 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
     };
 
     SECTION("the submitter waits until the consumer reports the clients, then produces") {
-        // The program's output keeps its format: the waited time once set the precision of
-        // std::cout to 1, which cut every double the program printed later to one digit
+        // The program's output keeps its format: the wait leaves the precision and the flags of
+        // std::cout as they were (a precision of 1 would cut every double printed later)
         const std::streamsize precision = std::cout.precision();
         const std::ios_base::fmtflags flags = std::cout.flags();
         // 0, 0, 0, 1, 1, 1, 2: the seventh answer is the first with two clients
@@ -832,12 +834,10 @@ TEST_CASE(
     std::filesystem::remove(file);
 }
 
-// --websocket_listen_address sets the address the server listens on; --websocket_ip, the server's address
-// for its clients, is another option and stays as it was.
 // The websocket consumer's options are its configuration's description (common/GSettings.hpp):
-// the names, the defaults the help text shows and which of them --help leaves out are those the
-// provider registered one by one before; a command-line option is a contract with the user's
-// scripts (CODING-STYLE 4.4). A duration is given as its count in seconds.
+// their names, the defaults the help text shows and which of them --help leaves out are pinned,
+// because a command-line option is a contract with the user's scripts (CODING-STYLE 4.4). A
+// duration is given as its count in seconds.
 TEST_CASE(
     "The websocket consumer's options keep their names and defaults and listing",
     "[launcher][options]"
@@ -881,6 +881,8 @@ TEST_CASE(
     CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--ping_interval", "-1"}));
 }
 
+// --websocket_listen_address sets the address the server listens on; --websocket_ip, the server's
+// address for its clients, is another option and keeps its default.
 TEST_CASE("The option --websocket_listen_address sets listenAddress", "[launcher][options]") {
     GWebsocketProvider provider;
     const auto websocket =
@@ -1079,10 +1081,10 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-unshared",
+            "probe-unshared",
             [] {
                 static const int OTHER_CATALOGUE = 0;
-                return std::make_shared<GProbeConsumerProvider>("x190-unshared", &OTHER_CATALOGUE);
+                return std::make_shared<GProbeConsumerProvider>("probe-unshared", &OTHER_CATALOGUE);
             },
             subject
         );
@@ -1090,38 +1092,38 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         const std::string msg =
             refusalOf([&] { handler.take(manifest->contributions[0], context); });
         CHECK(msg.contains("exported symbols"));
-        CHECK_FALSE(catalog->contains("x190-unshared"));
+        CHECK_FALSE(catalog->contains("probe-unshared"));
     }
 
     SECTION("a name the catalogue holds is refused before the module is called") {
         REQUIRE(
-            catalog->setOnce("x190-taken", std::make_shared<GProbeConsumerProvider>("x190-taken"))
+            catalog->setOnce("probe-taken", std::make_shared<GProbeConsumerProvider>("probe-taken"))
         );
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-taken",
-            [] { return std::make_shared<GProbeConsumerProvider>("x190-taken"); },
+            "probe-taken",
+            [] { return std::make_shared<GProbeConsumerProvider>("probe-taken"); },
             subject
         );
         const std::string msg =
             refusalOf([&] { handler.check(manifest->contributions[0], context); });
-        CHECK(msg.contains("'x190-taken'"));
+        CHECK(msg.contains("'probe-taken'"));
         CHECK(msg.contains("already registered"));
-        CHECK(catalog->remove("x190-taken"));
+        CHECK(catalog->remove("probe-taken"));
     }
 
     SECTION("a good contribution joins the catalogue") {
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-good",
-            [] { return std::make_shared<GProbeConsumerProvider>("x190-good"); },
+            "probe-good",
+            [] { return std::make_shared<GProbeConsumerProvider>("probe-good"); },
             subject
         );
         REQUIRE_NOTHROW(handler.check(manifest->contributions[0], context));
         REQUIRE_NOTHROW(handler.take(manifest->contributions[0], context));
-        CHECK(catalog->remove("x190-good"));
+        CHECK(catalog->remove("probe-good"));
     }
 }
 
@@ -1308,8 +1310,16 @@ TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consume
         std::filesystem::path(GEM_LAUNCHER_TEST_MODULE_DIR) / "libgem_launcher_test_threads.so",
         scratch.path() / "libgem_launcher_test_misnamed.so"
     );
-    // The copy contributes "threads": a catalogue that holds the name already would refuse it
-    (void)Gem::Courtier::consumerCatalog<GSimpleContainer>()->remove("threads");
+    // The copy contributes "threads": a catalogue that holds the name already would refuse it. The
+    // default consumer is put back at the end, also when a check fails, for the cases that follow.
+    const auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+    Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer> threads;
+    REQUIRE(catalog->get("threads", threads));
+    REQUIRE(catalog->remove("threads"));
+    const Gem::Common::GScopeExitT put_back([catalog, threads] {
+        (void)catalog->remove("threads"); // what the misnamed module may have contributed
+        (void)catalog->setOnce("threads", threads);
+    });
     const GConsumerModules modules{.directory = scratch.path(), .prefix = "libgem_launcher_test_"};
     const auto refusal = [&](const std::string &consumer) {
         return refusalOf([&] {
@@ -1326,4 +1336,93 @@ TEST_CASE("Launcher: a module that cannot be loaded or does not hold its consume
     CHECK(misnamed.contains(
         "libgem_launcher_test_misnamed.so does not provide the consumer \"misnamed\"."
     ));
+}
+
+/******************************************************************************/
+// A consumer family whose provider breaks the launcher's rules on request: it states a role that
+// contradicts the client switch, or it is to have clients and builds none
+
+namespace {
+
+/** @brief The configuration of the family "unruly" */
+struct GUnrulyConfig {
+    /// The mnemonic of the family
+    static constexpr std::string_view MNEMONIC = "unruly";
+    /// The configuration file of the family, relative to the working directory
+    static constexpr std::string_view CONFIG_FILE = "./config/GUnrulyConsumer.json";
+    /// A number, set with --unruly_n
+    unsigned int n = 1;
+
+    /** @brief The options @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(setting("unruly_n", &GUnrulyConfig::n, "[unruly] n").hidden());
+    }
+};
+
+/** @brief How the provider "unruly" breaks the rules */
+enum class Unruly {
+    CONTRARY_ROLE, ///< It states the role the client switch does not ask for
+    NO_CLIENT      ///< It is to have clients, and builds none
+};
+
+/** @brief A provider that breaks one rule of the launcher, as it is told */
+class GUnrulyProvider final
+  : public Gem::Courtier::GConfiguredConsumerProviderT<GSimpleContainer, GUnrulyConfig> {
+public:
+    /** @brief @param how Which rule it breaks */
+    explicit GUnrulyProvider(Unruly how)
+      : how_(how) { /* nothing */
+    }
+    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual
+    [[nodiscard]] std::string name() const override {
+        return "GUnrulyConsumer";
+    }
+    [[nodiscard]] bool needsClient() const override {
+        return true;
+    }
+    [[nodiscard]] Gem::Courtier::ProcessRole
+    role(const Gem::Courtier::ConsumerSpec &, bool client_requested) const override {
+        const bool client = how_ == Unruly::CONTRARY_ROLE ? not client_requested : client_requested;
+        return client ? Gem::Courtier::ProcessRole::CLIENT : Gem::Courtier::ProcessRole::SUBMITTER;
+    }
+    consumer_ptr setup(const Gem::Courtier::ConsumerSpec &) override {
+        return nullptr;
+    }
+    [[nodiscard]] client_ptr buildClient(const Gem::Courtier::ConsumerSpec &) const override {
+        return nullptr;
+    }
+
+private:
+    Unruly how_; ///< Which rule it breaks
+};
+
+} // namespace
+
+TEST_CASE("Launcher: a provider that breaks its rules is refused", "[launcher]") {
+    const auto how = GENERATE(Unruly::CONTRARY_ROLE, Unruly::NO_CLIENT);
+    const auto catalog = Gem::Courtier::consumerCatalog<GSimpleContainer>();
+    REQUIRE(catalog->setOnce("unruly", std::make_shared<GUnrulyProvider>(how)));
+    const Gem::Common::GScopeExitT unregister([catalog] { (void)catalog->remove("unruly"); });
+
+    GCommandLine cl({"--consumer", "unruly", "--client"});
+    launcher_type launcher(cl.argc(), cl.argv());
+    launcher.setConsumerModules(testModules());
+    int produced = 0;
+    const std::string refusal = refusalOf([&] {
+        (void)launcher.run({.produce = [&] {
+            ++produced;
+            return 0;
+        }});
+    });
+    if(how == Unruly::CONTRARY_ROLE) {
+        CHECK(refusal.contains(
+            "The consumer \"unruly\" states the role SUBMITTER for this process, "
+            "which contradicts the client switch"
+        ));
+    }
+    else {
+        CHECK(refusal.contains("The consumer \"unruly\" does not provide a client."));
+    }
+    CHECK(produced == 0);
 }

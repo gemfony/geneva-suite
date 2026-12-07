@@ -97,7 +97,6 @@ using Gem::Courtier::Tests::makeRole;
 using Gem::Courtier::Consumers::GMqttConnector;
 using Gem::Courtier::Consumers::GMqttOptions;
 using Gem::Courtier::Consumers::GMqttPeer;
-using Gem::Courtier::Tests::GJoinableIo;
 using Gem::Courtier::Tests::GMqttServer;
 using Gem::Courtier::Tests::mqttConnect;
 using Gem::Courtier::Tests::mqttTestOptions;
@@ -274,7 +273,7 @@ public:
                 return not end || end->ended();
             });
         });
-        client_io_.join();
+        client_io_.drain();
     }
     GMqttTransport(const GMqttTransport &) = delete;
     GMqttTransport(GMqttTransport &&) = delete;
@@ -309,13 +308,13 @@ public:
     }
 
 private:
-    GMqttOptions options_;              ///< The broker, and a topic prefix of this transport's
-    GMqttServer server_;                ///< The listener, and the threads of its ends' handlers
-    GJoinableIo client_io_{2};          ///< Where the client's ends run
-    GMqttConnector connector_;          ///< Makes the client's ends
-    std::size_t n_pairs_ = 0;           ///< Connections made
-    std::shared_ptr<GMqttPeer> second_; ///< The server's end of the last pair
-    std::vector<std::weak_ptr<GMqttPeer>> ends_; ///< Every end made, closed at the end
+    GMqttOptions options_; ///< The broker, and a topic prefix of this transport's
+    GMqttServer server_;   ///< The listener, and the threads of its ends' handlers
+    GIoThreads client_io_{2, GIoThreads::AtEnd::DRAIN}; ///< Where the client's ends run
+    GMqttConnector connector_;                          ///< Makes the client's ends
+    std::size_t n_pairs_ = 0;                           ///< Connections made
+    std::shared_ptr<GMqttPeer> second_;                 ///< The server's end of the last pair
+    std::vector<std::weak_ptr<GMqttPeer>> ends_;        ///< Every end made, closed at the end
 };
 #define GEM_PEER_RULE_TRANSPORTS GInProcessTransport, GMpiTransport, GMqttTransport
 #else
@@ -342,6 +341,17 @@ bool flushed(const boost::asio::any_io_executor &executor) {
     const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
     boost::asio::post(executor, [done] { done->count_down(); });
     return done->wait_for(PATIENCE);
+}
+
+/**
+ * @brief The value @p future brings, waited for at most PATIENCE: a handler that never runs (a
+ * stuck strand) fails the case instead of letting it hang
+ * @param future Set by a handler @return Its value
+ */
+template <typename value_type>
+value_type within(std::future<value_type> future) {
+    REQUIRE(future.wait_for(PATIENCE) == std::future_status::ready);
+    return future.get();
 }
 
 } /* anonymous namespace */
@@ -590,12 +600,12 @@ TEMPLATE_TEST_CASE(
             return role_a->events().size() == 1 && role_b->events().size() == 1;
         }));
 
-        std::promise<int> closed_in_abort;
-        boost::asio::post(a->executor(), [&, peer = a] {
+        const auto closed_in_abort = std::make_shared<std::promise<int>>();
+        boost::asio::post(a->executor(), [closed_in_abort, role_a, peer = a] {
             peer->abort();
-            closed_in_abort.set_value(role_a->nClosed());
+            closed_in_abort->set_value(role_a->nClosed());
         });
-        CHECK(closed_in_abort.get_future().get() == 1);
+        CHECK(within(closed_in_abort->get_future()) == 1);
         CHECK(role_a->events().back() == "closed:CLOSED_HERE:NORMAL");
         REQUIRE(eventually([&] { return role_b->nClosed() == 1; }));
         CHECK(role_b->events().back() == "closed:CLOSED_THERE:NORMAL");
@@ -772,7 +782,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
         return future;
     };
 
-    auto client_end = connect().get();
+    auto client_end = within(connect());
     REQUIRE(client_end != nullptr);
     REQUIRE(eventually([&] {
         const std::scoped_lock lock(mutex);
@@ -791,7 +801,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
     client_role->start(client_end);
     CHECK(eventually([&] { return server_role->nMessages() == 1; }));
 
-    CHECK(connect().get() != nullptr);
+    CHECK(within(connect()) != nullptr);
     REQUIRE(eventually([&] {
         const std::scoped_lock lock(mutex);
         return server_ends.size() == 2 && server_ends.back().second == 2;
@@ -807,13 +817,13 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
         connector.cancel();
         issued->count_down();
     });
-    issued->wait();
+    REQUIRE(issued->wait_for(PATIENCE));
     REQUIRE(flushed(strand)); // done would have been posted to the strand before this
     CHECK_FALSE(called.load());
 
     // After stop() there are no new connections.
     listener->stop();
-    CHECK(connect().get() == nullptr);
+    CHECK(within(connect()) == nullptr);
 
     client_role->close(GPeerClose::NORMAL);
     CHECK(eventually([&] { return client_role->nClosed() == 1 && server_role->nClosed() == 1; }));
@@ -1007,7 +1017,7 @@ TEST_CASE("Peer rules (in-process): a route can be switched and cleared", "[cour
                 outcome->set_value(std::move(peer));
             });
         });
-        return future.get();
+        return within(std::move(future));
     };
 
     std::vector<std::shared_ptr<GPeerI>> client_ends;

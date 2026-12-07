@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GException and GExpectationViolation: the message, its place of the throw,
+ * and describeException() for an exception that is no std::exception. A red means an error reaches
+ * the user without its reason.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <exception>

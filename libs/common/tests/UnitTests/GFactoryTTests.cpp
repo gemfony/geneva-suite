@@ -27,7 +27,17 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GFactoryT, the base of the factories that build and configure the algorithms
+ * and individuals of a run from their JSON files. The cases pin the order of the steps of get(),
+ * the refusals of a configuration path, the copies and loads of a factory, and that its parse cache
+ * is renewed when its file changes. A red means products configured from the wrong file or with
+ * defaults.
+ */
+
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <atomic>
 #include <filesystem>
@@ -203,10 +213,28 @@ static_assert(std::is_same_v<
               std::unique_ptr<Product>>);
 
 TEST_CASE("GFactoryT::get() throws when the config path cannot be opened", "[common][factory]") {
-    // Point at a directory that cannot exist + lacks the .json extension. The
-    // wrapper's parse step throws either way.
-    GTestFactory f(unreachableConfig("gem_does_not_exist.cfg"));
-    CHECK_THROWS_AS(f.get(), GException);
+    // The name has the right extension, so only the unreachable directory can refuse it
+    auto const config = unreachableConfig("gem_does_not_exist.json");
+    GTestFactory f(config);
+    try {
+        static_cast<void>(f.get());
+        FAIL("an unreachable configuration file was accepted");
+    }
+    catch(GException const &e) {
+        CHECK(std::string(e.what()).contains(config.parent_path().string()));
+    }
+}
+
+TEST_CASE(
+    "GFactoryT::get() throws when a missing config file has no .json extension",
+    "[common][factory]"
+) {
+    auto const config =
+        Gem::Common::Testing::processScratchPath("gem_factory_tests") / "gem_does_not_exist.cfg";
+    std::filesystem::remove(config);
+    GTestFactory f(config);
+    CHECK_THROWS_WITH(f.get(), Catch::Matchers::ContainsSubstring("\".json\""));
+    CHECK_FALSE(std::filesystem::exists(config));
 }
 
 // ---------------------------------------------------------------------------
@@ -318,10 +346,7 @@ TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
 // ---------------------------------------------------------------------------
 // Copy / move semantics — init_mutex_ requires user-defined ops.
 
-TEST_CASE(
-    "GFactoryT: copy construction preserves config path / counters semantics",
-    "[common][factory]"
-) {
+TEST_CASE("GFactoryT: copy construction keeps the config path", "[common][factory]") {
     auto p = makeConfig("copy_ctor");
     GTestFactory const src(p);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- intentional copy: this test checks copy construction

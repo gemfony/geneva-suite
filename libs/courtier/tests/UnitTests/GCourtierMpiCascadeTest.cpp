@@ -984,8 +984,8 @@ int releaseDuringRoundScenario(GReport &report) {
         Gem::Common::Concurrency::GThreadGroup threads;
         threads.create_thread([&cascade, &in_round, &right, entered] {
             right = cascade.round([&](MPI_Comm group) {
+                in_round = true; // before the main thread may go on to release()
                 entered->count_down();
-                in_round = true;
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 const bool sum_right = squareRound(group, cascade, 5.);
                 in_round = false;

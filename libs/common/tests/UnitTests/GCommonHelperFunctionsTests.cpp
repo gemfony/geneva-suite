@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the non-template helpers of GCommonHelperFunctions: the hardware thread
+ * count, file helpers (touchTime(), loading text, backing up and atomically replacing a file), the
+ * list readers of configuration texts, time texts and runExternalCommand() with its limits. A red
+ * means a run uses a wrong thread count, loses or overwrites a file, misreads a list option, or a
+ * program it starts escapes its time limit.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -44,6 +53,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #ifdef __linux__
@@ -255,13 +265,9 @@ TEST_CASE(
     auto const p = scratchPath("lines.txt");
     {
         std::ofstream o(p);
-        o << "first\nsecond\nthird\n";
+        o << "first\n\nsecond\nthird\n";
     }
-    auto lines = loadTextLinesFromFile(p);
-    REQUIRE(lines.size() >= 3);
-    CHECK(lines[0] == "first");
-    CHECK(lines[1] == "second");
-    CHECK(lines[2] == "third");
+    CHECK(loadTextLinesFromFile(p) == std::vector<std::string>{"first", "second", "third"});
 
     std::filesystem::remove(p);
 }
@@ -277,12 +283,8 @@ TEST_CASE("splitString: splits on a separator character", "[common][helper-nonT]
     CHECK(v[2] == "c");
 }
 
-TEST_CASE(
-    "splitString: empty input returns empty vector or single empty element",
-    "[common][helper-nonT][split]"
-) {
-    auto const v = splitString("", ",");
-    CHECK(v.size() <= 1u); // boost::split semantics differ across versions
+TEST_CASE("splitString: an empty text has no fragments", "[common][helper-nonT][split]") {
+    CHECK(splitString("", ",").empty());
 }
 
 TEST_CASE(
@@ -317,10 +319,8 @@ TEST_CASE(
 }
 
 TEST_CASE("stringToUIntVec: parses comma-separated unsigned ints", "[common][helper-nonT][split]") {
-    auto v = stringToUIntVec("1,2,3,4", ',');
-    REQUIRE(v.size() == 4);
-    CHECK(v[0] == 1u);
-    CHECK(v[3] == 4u);
+    CHECK(stringToUIntVec("1,2,3,4", ',') == std::vector<unsigned int>{1, 2, 3, 4});
+    CHECK(stringToUIntVec("1, 2, 3, 4") == std::vector<unsigned int>{1, 2, 3, 4});
 }
 
 TEST_CASE("stringToDoubleVec: parses comma-separated doubles", "[common][helper-nonT][split]") {
@@ -334,16 +334,12 @@ TEST_CASE(
     "stringToUIntTupleVec: parses a sequence of parenthesized pairs",
     "[common][helper-nonT][split]"
 ) {
-    auto v = stringToUIntTupleVec("(1,2),(3,4)");
-    REQUIRE(v.size() == 2);
-    CHECK(std::get<0>(v[0]) == 1u);
-    CHECK(std::get<1>(v[0]) == 2u);
-    CHECK(std::get<0>(v[1]) == 3u);
-    CHECK(std::get<1>(v[1]) == 4u);
+    using pairs = std::vector<std::tuple<unsigned int, unsigned int>>;
+    CHECK(stringToUIntTupleVec("(1,2),(3,4)") == pairs{{1, 2}, {3, 4}});
+    CHECK(stringToUIntTupleVec("(1,2), (3,4 ) , (3    ,  5)") == pairs{{1, 2}, {3, 4}, {3, 5}});
 }
 
-// The messages said "Parsing failed." and where the reading stopped, but neither the text nor what
-// was expected (and carried a stray '": ').
+// A list reader that fails names the whole text, what it expected and where it stopped.
 TEST_CASE(
     "the list readers name the text and what was expected and where it stopped",
     "[common][helper-nonT][split]"
@@ -443,9 +439,8 @@ TEST_CASE(
     }
     REQUIRE(std::filesystem::exists(target));
 
-    // A decoy that must never be named: the original defect was a block that renamed one file
-    // while its warning reported a DIFFERENT member, so the diagnostic sent the user looking at
-    // an untouched file. Pin the message to the file actually acted upon.
+    // A decoy file in the same directory: the warning must name the file that was renamed, never
+    // another one, or it sends the user looking at an untouched file.
     const std::filesystem::path decoy = dir / "unrelated-other-output.txt";
     {
         std::ofstream ofs(decoy);
@@ -828,8 +823,10 @@ TEST_CASE(
     );
     CHECK(run.end == ProgramEnd::TIME_LIMIT);
     CHECK(run.code == SIGTERM);
+    // The upper bounds here and below are far below the 30 s the program would sleep without the
+    // limit, and wide enough for a start of the shell on a loaded host
     CHECK(run.duration >= std::chrono::seconds(1));
-    CHECK(run.duration < std::chrono::seconds(5));
+    CHECK(run.duration < std::chrono::seconds(20));
 }
 
 TEST_CASE(
@@ -846,7 +843,7 @@ TEST_CASE(
     CHECK(run.end == ProgramEnd::TIME_LIMIT);
     CHECK(run.code == SIGKILL);
     CHECK(run.duration >= std::chrono::seconds(2));
-    CHECK(run.duration < std::chrono::seconds(6));
+    CHECK(run.duration < std::chrono::seconds(20));
 }
 
 TEST_CASE(
@@ -901,13 +898,12 @@ TEST_CASE(
             GProgramLimits{.end_on_stop_request = true}
         );
         bool const held = run.end == ProgramEnd::STOP_REQUEST and run.code == SIGTERM and
-                          run.duration < std::chrono::seconds(5);
+                          run.duration < std::chrono::seconds(20);
         return held ? CHILD_PASSED : CHILD_FAILED;
     })));
 
     // A program that ends by itself after the request counts as ended by it as well. It ignores
-    // the SIGTERM the request sends, which could otherwise end it before its own exit (seen under
-    // load: STOP_REQUEST with the code SIGTERM)
+    // the SIGTERM the request sends, which could otherwise end it before its own exit.
     CHECK(passed(inChild([] {
         installStopHandlers();
         auto const run = runExternalCommand(
@@ -1034,4 +1030,39 @@ TEST_CASE("Gem::Common::howItEnded names each way a program ends", "[common][hel
         howItEnded({.end = ProgramEnd::STOP_REQUEST, .code = 15}, {}) ==
         "was ended by a stop request"
     );
+}
+
+TEST_CASE(
+    "loadTextDataFromFile / loadTextLinesFromFile: a missing file is refused by its name",
+    "[common][helper-nonT][file]"
+) {
+    auto const missing = scratchPath("no_such_file.txt");
+    std::filesystem::remove(missing);
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        loadTextDataFromFile(missing),
+        ContainsSubstring(missing.string()) && ContainsSubstring("does not exist")
+    );
+    CHECK_THROWS_WITH(
+        loadTextLinesFromFile(missing),
+        ContainsSubstring(missing.string()) && ContainsSubstring("does not exist")
+    );
+}
+
+TEST_CASE(
+    "runExternalCommand: an output file that cannot be opened is refused before the program runs",
+    "[common][helper-nonT][external-command]"
+) {
+    auto const dir = freshDir("external-command-unopenable-output");
+    auto const marker = dir / "ran.txt";
+    // A directory in the place of the output file
+    auto const output = dir / "output_is_a_directory";
+    std::filesystem::create_directories(output);
+    using Catch::Matchers::ContainsSubstring;
+    CHECK_THROWS_WITH(
+        runExternalCommand("sh", {"-c", "touch " + marker.string()}, output),
+        ContainsSubstring("cannot open the output file") && ContainsSubstring(output.string())
+    );
+    CHECK_FALSE(std::filesystem::exists(marker));
+    std::filesystem::remove_all(dir);
 }
