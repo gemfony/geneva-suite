@@ -28,7 +28,8 @@ o The option "-a <algorithm-mnemonic>". It lets you choose from the registered o
 o The option "-c <consumer-mnemonic>" selects where the evaluations run. The default,
   "threads", uses all cores of the local machine ("--n_threads 1" makes it serial).
   "websocket" distributes the work over the network (websocket), "mpi" over an MPI job, and
-  "gpu" (in a build with the GPU consumer) on a CUDA device.
+  "batch" evaluates whole batches through a backend: "cuda" on a CUDA device (in a build with
+  CUDA) or "program", an external program (config/GBatchConsumer.json chooses the backend).
 o In order to try out networked execution on the local host, start the server with
   "-c websocket" and the clients (try as many as you like) with "-c websocket --client".
   Server name and port are set with --websocket_ip and --websocket_port (or in
