@@ -195,6 +195,27 @@ void gem_archive_serialize(archive_type &ar, FreeFunction &f) {
 }
 
 /**
+ * A class whose default constructor is private and reached through Weft::GAccess, which a pointer
+ * to it uses to build the object it reads
+ */
+class GPrivateConstructor {
+public:
+    explicit GPrivateConstructor(std::int32_t v)
+      : v_(v) {
+    }
+    bool operator==(const GPrivateConstructor &) const = default;
+
+private:
+    friend struct Gem::Weft::GAccess;
+    GPrivateConstructor() = default;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &makeNvp("v", v_);
+    }
+    std::int32_t v_ = 0;
+};
+
+/**
  * A base class, written inline (baseObject) by one derived class and nested (namedBase) by
  * another
  */
@@ -422,6 +443,7 @@ TEMPLATE_TEST_CASE(
 ) {
     checkSame<TestType>(std::chrono::nanoseconds(std::numeric_limits<std::int64_t>::min()));
     checkSame<TestType>(std::chrono::duration<float, std::milli>(2.5f));
+    checkSame<TestType>(std::chrono::duration<double>(123.5));
     checkSame<TestType>(std::complex<float>(-1.5f, 0.25f));
     checkSame<TestType>(std::complex<double>(1e300, -1e-300));
     checkSame<TestType>(std::complex<long double>(1.0L / 3.0L, -2.0L));
@@ -504,6 +526,7 @@ TEMPLATE_TEST_CASE(
     checkSame<TestType>(PublicMember{-5, "public"});
     checkSame<TestType>(GPrivateMember{2.5});
     checkSame<TestType>(FreeFunction{{1, -2, 3}});
+    checkSame<TestType>(std::vector<FreeFunction>{{{1}}, {}, {{-2, 3}}});
     InlineBase inline_base;
     inline_base.base_value = 7;
     inline_base.extra = "inline";
@@ -541,6 +564,8 @@ TEMPLATE_TEST_CASE(
     check_pointer(std::make_shared<PublicMember>(PublicMember{2, "s"}));
     check_pointer(std::unique_ptr<Shape>{});
     check_pointer(std::shared_ptr<Shape>{});
+    check_pointer(std::make_unique<GPrivateConstructor>(-5));
+    check_pointer(std::make_shared<GPrivateConstructor>(77));
     check_pointer(std::make_unique<FinalWithVirtual>(-3));
     check_pointer(std::make_shared<FinalWithVirtual>(4));
 

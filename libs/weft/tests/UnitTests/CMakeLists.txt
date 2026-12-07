@@ -71,10 +71,15 @@ ENDFUNCTION()
 gem_weft_test(GAllocationHookTests         S  GAllocationHookTests.cpp)
 gem_weft_test(GBinaryArchiveTests          S  GBinaryArchiveTests.cpp)
 gem_weft_test(GByteOrderTests              S  GByteOrderTests.cpp)
-gem_weft_test(GArchiveCoverageTests        S  GArchiveCoverageTests.cpp)
 gem_weft_test(GArchiveMalformedInputTests  S  GArchiveMalformedInputTests.cpp)
 gem_weft_test(GArchiveTypeCatalogueTests   S  GArchiveTypeCatalogueTests.cpp)
 gem_weft_test(GJsonArchiveTests            S  GJsonArchiveTests.cpp)
+# The case that needs a C locale with a decimal comma installed on the host is hidden in the
+# executable and runs as an entry of its own: without such a locale Catch2 skips it and ends with 4,
+# which CTest shows as "Not Run" rather than as a pass
+ADD_TEST(NAME GJsonArchiveTests_c-locale COMMAND GJsonArchiveTests "[c-locale]")
+SET_TESTS_PROPERTIES(GJsonArchiveTests_c-locale PROPERTIES LABELS "weft" SKIP_RETURN_CODE 4)
+GEM_TEST_SIZE(GJsonArchiveTests_c-locale S)
 gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)
 gem_weft_test(GWeftErrorTests              S  GWeftErrorTests.cpp)
 

@@ -38,18 +38,22 @@
 // input, so a reader would count up to it.
 //
 // With GEM_FUZZ_WRITE_SEEDS=<directory> in the environment the program writes the archives of a
-// default record (the seeds in corpus/) into that directory and ends.
+// default record (the seeds in corpus/) into that directory and ends. Otherwise it first checks that
+// the seeds in corpus/ are exactly those archives and ends with a message if not: a seed of an older
+// record would be refused at its first bytes, and the run would explore from nothing unnoticed.
 
 #include <bitset>
 #include <chrono>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
 #include <forward_list>
 #include <fstream>
+#include <iterator>
 #include <list>
 #include <map>
 #include <memory>
@@ -159,6 +163,30 @@ void check(std::string_view input) {
     }
 }
 
+/**
+ * Ends the program unless the seed @p file of corpus/ is the archive of a default record written
+ * with @p O, so that a change of the record or of a format turns the test red until the seeds are
+ * written again
+ */
+template <typename O>
+void checkSeed(const char *file) {
+    const std::filesystem::path path = std::filesystem::path(GEM_WEFT_SEED_DIRECTORY) / file;
+    std::ifstream in(path, std::ios::binary);
+    const std::string seed{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const Record record;
+    O expected;
+    expected &makeNvp("record", record);
+    if(not in.is_open() or seed != expected.str()) {
+        std::fprintf(
+            stderr,
+            "The seed %s is not the archive of the current Record: write the seeds again with "
+            "GEM_FUZZ_WRITE_SEEDS=<directory>\n",
+            path.c_str()
+        );
+        std::abort();
+    }
+}
+
 } // namespace
 
 GEM_REGISTER_ARCHIVABLE(Tree)
@@ -178,6 +206,8 @@ extern "C" int LLVMFuzzerInitialize(int * /*argc*/, char *** /*argv*/) {
         std::ofstream(std::filesystem::path(seeds) / "record.json") << json.str();
         std::exit(0); // NOLINT(concurrency-mt-unsafe): no other thread runs yet
     }
+    checkSeed<GBinaryOArchive>("record.bin");
+    checkSeed<GJsonOArchive>("record.json");
     return 0;
 }
 

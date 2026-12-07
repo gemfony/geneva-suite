@@ -31,33 +31,28 @@
 
 #include <array>
 #include <charconv>
-#include <clocale>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <filesystem>
 #include <limits>
 #include <map>
-#include <new>
 #include <numbers>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 #include "weft/GJsonArchive.hpp"
 #include "weft/testing/GAllocationHook.hpp"
+#include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
-using Gem::Weft::baseObject;
 using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GDecimalCommaLocale;
 using Gem::Weft::Tests::roundTrip;
 
 namespace {
@@ -76,45 +71,6 @@ struct Point {
     bool operator==(const Point &) const = default;
 };
 
-class GSecret {
-public:
-    GSecret() = default;
-    GSecret(int a, std::string b)
-      : a_(a)
-      , b_(std::move(b)) {
-    }
-    bool operator==(const GSecret &) const = default;
-
-private:
-    friend struct Gem::Weft::GAccess;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::makeNvp("a", a_);
-        ar &Gem::Weft::makeNvp("b", b_);
-    }
-    int a_ = 0;
-    std::string b_;
-};
-
-struct Base {
-    int b = 0;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &Gem::Weft::makeNvp("b", b);
-    }
-    bool operator==(const Base &) const = default;
-};
-
-struct Derived : Base {
-    int d = 0;
-    template <typename archive_type>
-    void serialize(archive_type &ar, unsigned) {
-        ar &baseObject<Base>(*this);
-        ar &Gem::Weft::makeNvp("d", d);
-    }
-    bool operator==(const Derived &) const = default;
-};
-
 /** @brief A tree node: each level nests an object and an array in the JSON text */
 struct Node {
     std::vector<Node> children;
@@ -126,46 +82,7 @@ struct Node {
     bool operator==(const Node &) const = default;
 };
 
-enum class Color : std::uint8_t {
-    RED = 0,
-    GREEN = 2,
-    BLUE = 250
-};
-
 } // namespace
-
-// ---------------------------------------------------------------------------
-// Scalars.
-
-TEST_CASE(
-    "GJsonArchive: integers and bool and enum round-trip through text",
-    "[common][archive][json]"
-) {
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::int32_t>(-2000000000) == -2000000000);
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, std::uint64_t>(
-            std::numeric_limits<std::uint64_t>::max()
-        ) == std::numeric_limits<std::uint64_t>::max()
-    );
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, std::int64_t>(
-            std::numeric_limits<std::int64_t>::min()
-        ) == std::numeric_limits<std::int64_t>::min()
-    );
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(true) == true);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, bool>(false) == false);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, Color>(Color::BLUE) == Color::BLUE);
-}
-
-TEST_CASE("GJsonArchive: float and double round-trip through text", "[common][archive][json]") {
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, float>(3.14159f) == 3.14159f);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(2.718281828459045) == 2.718281828459045);
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, double>(std::numeric_limits<double>::min()) ==
-        std::numeric_limits<double>::min()
-    );
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, double>(-1.0 / 3.0) == -1.0 / 3.0);
-}
 
 // Floating-point values are stored as their exact shortest decimal (std::to_chars),
 // not as a boost::json number. boost::json's number serializer is not round-trip-exact
@@ -197,43 +114,6 @@ TEST_CASE(
         roundTrip<GJsonOArchive, GJsonIArchive, float>(std::numeric_limits<float>::denorm_min()) ==
         std::numeric_limits<float>::denorm_min()
     );
-}
-
-// Storing floats as strings also lets the JSON codec carry the non-finite values a
-// JSON number cannot represent at all.
-TEST_CASE("GJsonArchive: infinities and NaN survive", "[common][archive][json]") {
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, double>(std::numeric_limits<double>::infinity()) ==
-        std::numeric_limits<double>::infinity()
-    );
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, double>(-std::numeric_limits<double>::infinity()) ==
-        -std::numeric_limits<double>::infinity()
-    );
-    CHECK(
-        std::isnan(
-            roundTrip<GJsonOArchive, GJsonIArchive, double>(
-                std::numeric_limits<double>::quiet_NaN()
-            )
-        )
-    );
-    CHECK(
-        std::isnan(
-            roundTrip<GJsonOArchive, GJsonIArchive, float>(std::numeric_limits<float>::quiet_NaN())
-        )
-    );
-}
-
-TEST_CASE(
-    "GJsonArchive: long double round-trips bit-exactly via hex-float string",
-    "[common][archive][json]"
-) {
-    const long double a = std::numbers::pi_v<long double>;
-    const long double b = std::numeric_limits<long double>::min();
-    const long double c = -1.0L / 3.0L;
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(a) == a);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(b) == b);
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, long double>(c) == c);
 }
 
 TEST_CASE(
@@ -310,47 +190,11 @@ TEST_CASE(
     CHECK((longDoubleFromHex("-c.8p-3", v) && v == -1.5625L));
 }
 
-// A program may set a decimal-comma numeric locale (LC_NUMERIC) for its own output. The codec's
-// text must not follow it: an archive written under such a locale is read under "C" and vice versa.
-// Guards against a codec whose locale-dependent conversions write "1,5" and refuse it under "C".
+// A program may set a decimal-comma locale for its own output. The codec's text must not follow
+// it: an archive written under such a locale is read under the classic one and vice versa. Guards
+// against a codec whose locale-dependent conversions write "1,5" and refuse it under "C".
 namespace {
 
-/**
- * @brief Sets LC_NUMERIC for its lifetime and restores the previous setting.
- *
- * The global C locale is what the codec must ignore, so only std::setlocale can set it up;
- * it and std::localeconv are not thread-safe, and the test that uses this class starts no thread.
- */
-class GNumericLocale {
-public:
-    explicit GNumericLocale(const char *name)
-      // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
-      : previous_(std::setlocale(LC_NUMERIC, nullptr))
-      // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
-      , active_(std::setlocale(LC_NUMERIC, name) != nullptr) {
-    }
-    ~GNumericLocale() {
-        // A destructor cannot report a failed restore; restoring the setting read before is all it can do.
-        // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
-        std::ignore = std::setlocale(LC_NUMERIC, previous_.c_str());
-    }
-    GNumericLocale(const GNumericLocale &) = delete;
-    GNumericLocale &operator=(const GNumericLocale &) = delete;
-    GNumericLocale(GNumericLocale &&) = delete;
-    GNumericLocale &operator=(GNumericLocale &&) = delete;
-
-    /** @return Whether the requested locale is installed and in force with a decimal comma. */
-    [[nodiscard]] bool hasDecimalComma() const {
-        // NOLINTNEXTLINE(concurrency-mt-unsafe): the global locale is the subject; no other thread runs
-        return active_ && std::string(std::localeconv()->decimal_point) == ",";
-    }
-
-private:
-    std::string previous_;
-    bool active_;
-};
-
-constexpr const char *COMMA_LOCALE = "de_DE.UTF-8";
 using fp_values = std::tuple<float, double, long double, std::vector<double>>;
 
 std::string writeFp(const fp_values &v) {
@@ -366,66 +210,45 @@ fp_values readFp(const std::string &text) {
     return out;
 }
 
-} // namespace
-
-TEST_CASE(
-    "GJsonArchive: floating-point text does not follow LC_NUMERIC",
-    "[common][archive][json]"
-) {
-    const fp_values values{1.5F, -2.25, 1.0L / 3.0L, {0.1, 1e-300, -12345.678}};
-
+/**
+ * @brief Writes and reads @p values under the decimal comma and under the classic locale
+ * @param values The values @param need_c_locale Whether to skip unless LC_NUMERIC has the comma
+ */
+void checkLocaleFree(const fp_values &values, bool need_c_locale) {
+    const std::string under_c = writeFp(values);
     std::string under_comma;
     {
-        const GNumericLocale comma(COMMA_LOCALE);
-        if(not comma.hasDecimalComma()) {
-            SKIP("the decimal-comma locale " << COMMA_LOCALE << " is not installed");
+        const GDecimalCommaLocale comma;
+        if(need_c_locale and not comma.cLocaleHasDecimalComma()) {
+            SKIP("no locale with a decimal comma is installed for LC_NUMERIC");
         }
         under_comma = writeFp(values);
+        CHECK(readFp(under_c) == values);
     }
-    {
-        const GNumericLocale c("C");
-        CHECK(readFp(under_comma) == values);
-    }
-
-    std::string under_c;
-    {
-        const GNumericLocale c("C");
-        under_c = writeFp(values);
-    }
-    const GNumericLocale comma(COMMA_LOCALE);
-    CHECK(readFp(under_c) == values);
+    CHECK(readFp(under_comma) == values);
     CHECK(under_c == under_comma);
 }
 
-TEST_CASE("GJsonArchive: string and path round-trip", "[common][archive][json]") {
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::string>("").empty());
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, std::string>("hello \"world\"\n") ==
-        "hello \"world\"\n"
-    ); // escaping survives
-    std::filesystem::path p{"/opt/geneva/config/GEvolutionaryAlgorithm.json"};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::filesystem::path>(p) == p);
+const fp_values LOCALE_VALUES{1.5F, -2.25, 1.0L / 3.0L, {0.1, 1e-300, -12345.678}};
+
+} // namespace
+
+TEST_CASE(
+    "GJsonArchive: floating-point text does not follow a decimal-comma locale",
+    "[common][archive][json]"
+) {
+    // The C++ global locale has the decimal comma on every host, LC_NUMERIC where a locale with one
+    // is installed (the hidden case below demands it)
+    checkLocaleFree(LOCALE_VALUES, false);
 }
 
-// ---------------------------------------------------------------------------
-// Containers and composites.
-
-TEST_CASE("GJsonArchive: containers round-trip", "[common][archive][json]") {
-    CHECK(
-        roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({1, 2, 3}) ==
-        std::vector<int>{1, 2, 3}
-    );
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<int>>({}).empty());
-    std::vector<std::vector<double>> nested{{1.5, 2.5}, {}, {3.5}};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(nested) == nested);
-    std::set<int> s{5, 3, 9, 1};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(s) == s);
-    std::map<std::string, int> m{{"one", 1}, {"two", 2}};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(m) == m);
-    std::pair<int, std::string> pr{7, "seven"};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(pr) == pr);
-    std::tuple<int, double, std::string> t{1, 2.5, "x"};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(t) == t);
+// Hidden: it needs a locale the host may lack, so it runs as a ctest entry of its own, which shows
+// as not run (Catch2 ends with 4 when every case it ran was skipped) where none is installed
+TEST_CASE(
+    "GJsonArchive: floating-point text does not follow LC_NUMERIC",
+    "[.][c-locale][common][archive][json]"
+) {
+    checkLocaleFree(LOCALE_VALUES, true);
 }
 
 TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive][json]") {
@@ -436,28 +259,6 @@ TEST_CASE("GJsonArchive: a deeply nested archive round-trips", "[common][archive
         leaf = &leaf->children.emplace_back();
     }
     CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(root) == root);
-}
-
-// ---------------------------------------------------------------------------
-// Serializable classes.
-
-TEST_CASE(
-    "GJsonArchive: classes (public / private-via-access / baseObject) round-trip",
-    "[common][archive][json]"
-) {
-    Point p{42, 3.5, "origin"};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(p) == p);
-
-    GSecret sec{99, "classified"};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(sec) == sec);
-
-    Derived d;
-    d.b = 11;
-    d.d = 22;
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(d) == d);
-
-    std::vector<Point> pts{{1, 1.0, "a"}, {2, 2.0, "b"}};
-    CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(pts) == pts);
 }
 
 // ---------------------------------------------------------------------------
