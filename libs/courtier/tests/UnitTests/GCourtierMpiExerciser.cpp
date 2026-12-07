@@ -325,6 +325,8 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
             [&] { return consumer.connectedClients().value_or(0) == workers; },
             std::chrono::seconds(10)
         );
+        // Every client is now in its evaluation of 3 s, most likely: the master cannot see an item
+        // a client holds, so the pause only makes the stop during an evaluation likely
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
     else if(scenario == "stop-late-rank") {
@@ -368,6 +370,31 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
         ok,
         std::format("{}: stopServer() took {:.3f} s (bound {:.1f} s)", scenario, stop, stop_bound)
     );
+}
+
+/** @brief How a client of the remaining scenarios ended, after run(); its exit code */
+int clientVerdict(const std::string &scenario, const client_type &client, int rank) {
+    if(scenario == "undecodable") {
+        // The armed fault fired: an item really failed to load on this rank
+        return verdict(
+            GFaultyContainer::armedLoadFaults() == 0,
+            std::format("rank {} failed to load the item its fault was armed for", rank)
+        );
+    }
+    if(scenario == "submitter-stops") {
+        return verdict(
+            client.connectionEnd() == Courtier::Consumers::GPeerEnd::SILENT,
+            std::format("rank {} found its submitter silent", rank)
+        );
+    }
+    if(scenario.starts_with("stop-") || scenario == "soak" || scenario == "never-started") {
+        // Every client of these is told the end of the run
+        return verdict(
+            client.connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_THERE,
+            std::format("rank {} was told the end of the run", rank)
+        );
+    }
+    return 0;
 }
 
 /** What a client does, by scenario; its exit code */
@@ -440,20 +467,7 @@ int runClient(
         client->setItemProcessor([](GFaultyContainer &item) { item.markAsProcessedWith({false}); });
     }
     client->run();
-    if(scenario == "submitter-stops") {
-        return verdict(
-            client->connectionEnd() == Courtier::Consumers::GPeerEnd::SILENT,
-            std::format("rank {} found its submitter silent", rank)
-        );
-    }
-    if(scenario.starts_with("stop-") || scenario == "soak" || scenario == "never-started") {
-        // Every client of these is told the end of the run
-        return verdict(
-            client->connectionEnd() == Courtier::Consumers::GPeerEnd::CLOSED_THERE,
-            std::format("rank {} was told the end of the run", rank)
-        );
-    }
-    return 0;
+    return clientVerdict(scenario, *client, rank);
 }
 
 /** @brief The scenarios main() runs besides low-thread-level and refusal */
@@ -686,6 +700,12 @@ int main(int argc, char **argv) {
     // the end of main.
     const auto environment = std::make_shared<GMPIEnvironment>(&argc, &argv);
     const auto workers = static_cast<std::size_t>(environment->size() - 1);
+    if(scenario == "client-time-limit") {
+        // Rank 1's time limit runs from the start of its client: every rank is up before it
+        // starts, so that the limit does not run out before the other client has come and the
+        // master starts the batch
+        MPI_Barrier(environment->communicator());
+    }
 
     if(environment->role() == Courtier::ProcessRole::CLIENT) {
         return runClient(environment, scenario, late_ms, leave_after);

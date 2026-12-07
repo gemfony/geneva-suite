@@ -28,42 +28,135 @@
  ********************************************************************************/
 
 /**
- * Tests of the separable CMA evolution strategy and its personality traits through their public
- * interface: setting and reading the strategy parameters, and the checks of invalid ones.
+ * Tests of the separable CMA evolution strategy through its public interface: how its settings lambda
+ * and mu shape the population of a run. The refusal of an invalid initial sigma is checked with its
+ * message in GAlgorithmSettingsTests.cpp; the convergence cases are in GOptimizationAlgorithmsTests.cpp.
  */
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
 
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
+#include "GSphereTestIndividual.hpp"
+
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Gem::Geneva::Tests::GFlatSphereT;
+
+namespace {
+/// The iterations of a run of evaluationsOfFourIterations()
+constexpr std::uint32_t ITERATIONS = 4;
+
+/**
+ * @brief The evaluations of a run of four iterations on a 5-dimensional sphere
+ * @param lambda The setting lambda @param mu The setting mu @return The number of evaluations
+ */
+std::uint64_t evaluationsOfFourIterations(std::size_t lambda, std::size_t mu) {
+    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().lambda = lambda;
+    cma->settings().mu = mu;
+    cma->settings().max_iterations = ITERATIONS;
+    cma->settings().max_stall_iterations = 0;
+    cma->settings().report_interval = 0;
+    cma->push_back(GFlatSphereT<5>().clone());
+    cma->optimize();
+    REQUIRE(cma->iteration() == ITERATIONS);
+    return cma->nEvaluations();
+}
+} // namespace
 
 /******************************************************************************/
 
-TEST_CASE("GSepCmaEvolutionStrategy: strategy parameters can be set and read", "[geneva][sepcma]") {
-    OA::GSepCmaEvolutionStrategy p_test;
-
-    auto s = p_test.settings();
-    s.lambda = 20;
-    s.mu = 7;
-    s.use_diagonal_cma = false;
-    s.pareto_mode = true;
-    s.initial_sigma = 0.5;
-    p_test.settings() = s;
-    CHECK_NOTHROW(p_test.checkSettings());
-    CHECK(p_test.settings().lambda == 20);
-    CHECK(p_test.settings().mu == 7);
-    CHECK(p_test.settings().use_diagonal_cma == false);
-    CHECK(p_test.settings().pareto_mode == true);
-    CHECK(std::abs(p_test.settings().initial_sigma - 0.5) < 1.e-9);
-}
-
-TEST_CASE("GSepCmaEvolutionStrategy: an invalid initial sigma is refused", "[geneva][sepcma]") {
-    OA::GSepCmaEvolutionStrategy p_test;
-    p_test.settings().initial_sigma = -1.;
-    CHECK_THROWS(p_test.checkSettings());
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: lambda sets the offspring of an iteration and is derived when 0",
+    "[geneva][sepcma]"
+) {
+    // Every iteration samples lambda offspring anew. lambda 0 derives the textbook default
+    // 4 + floor(3 ln n), 8 for n = 5; a lambda below 4 is raised to 4. mu 0 takes lambda / 2, and a
+    // mu above lambda is lowered to lambda -- a run with either must work. A red means that the
+    // population size of a run is not the one the settings describe.
+    CHECK(evaluationsOfFourIterations(6, 3) == std::uint64_t{ITERATIONS} * 6);
+    CHECK(evaluationsOfFourIterations(0, 0) == std::uint64_t{ITERATIONS} * 8);
+    CHECK(evaluationsOfFourIterations(2, 1) == std::uint64_t{ITERATIONS} * 4);
+    CHECK(evaluationsOfFourIterations(10, 30) == std::uint64_t{ITERATIONS} * 10);
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a reset makes the next run start from its own start",
+    "[geneva][sepcma]"
+) {
+    // resetToOptimizationStart() forgets the distribution of the run before (mean, step size,
+    // covariance, paths), so a second run on the same object behaves like a first one: it samples
+    // lambda offspring per iteration and starts at the sigma of its settings. A red means that a
+    // second run goes on with the shrunken step size of the first and makes (almost) no progress, or
+    // that it carries a distribution of another dimension.
+    auto const cma = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().lambda = 6;
+    cma->settings().max_iterations = 30;
+    cma->settings().max_stall_iterations = 0;
+    cma->settings().report_interval = 0;
+    cma->push_back(GFlatSphereT<5>().clone());
+    cma->optimize();
+    double const first_best = cma->bestGlobalFitness().raw;
+    CHECK(first_best < 45.);
+
+    cma->resetToOptimizationStart();
+    CHECK(cma->empty());
+    CHECK(cma->iteration() == 0);
+    cma->push_back(GFlatSphereT<3>().clone()); // another dimension: the state is built anew
+    REQUIRE_NOTHROW(cma->optimize());
+    CHECK(cma->nEvaluations() == std::uint64_t{30} * 6);
+    CHECK(cma->bestGlobalFitness().raw < 3. * 9.); // the 3-dimensional start is f = 27
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GSepCmaEvolutionStrategy: a run resumed from its checkpoint goes on with its distribution",
+    "[geneva][sepcma]"
+) {
+    // The checkpoint carries the mean, the step size, the covariance and the paths; a run resumed
+    // from it continues the search instead of starting again at the initial sigma, so it ends at least as
+    // well as the run that wrote it. A red means that the resumed run fails on the loaded state or
+    // loses its best.
+    namespace Fs = std::filesystem;
+    Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-sepcma-resume-test");
+    Fs::remove_all(cp_dir);
+
+    auto const first = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    first->settings().max_iterations = 20;
+    first->settings().max_stall_iterations = 0;
+    first->settings().report_interval = 0;
+    first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first->settings().checkpoint_directory = cp_dir.string();
+    first->settings().checkpoint_base_name = "sepcma.cp";
+    first->push_back(GFlatSphereT<5>().clone());
+    first->optimize();
+    double const first_best = first->bestGlobalFitness().raw;
+
+    Fs::path final_checkpoint;
+    for(auto const &entry : Fs::directory_iterator(cp_dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            final_checkpoint = entry.path();
+        }
+    }
+    REQUIRE(not final_checkpoint.empty());
+
+    auto const resumed = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+    resumed->loadCheckpoint(final_checkpoint);
+    Fs::remove_all(cp_dir);
+    resumed->settings().max_iterations = 40;
+    resumed->settings().checkpoint_interval = 0;
+    REQUIRE_NOTHROW(resumed->optimize(resumed->iteration() + 1));
+    CHECK(resumed->iteration() == 40);
+    CHECK(resumed->bestGlobalFitness().raw <= first_best);
+}

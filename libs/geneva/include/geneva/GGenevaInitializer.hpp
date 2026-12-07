@@ -92,7 +92,8 @@ namespace Gem::Geneva {
  *
  * A new process-wide object states at its definition why it is process-wide and where it falls in
  * this order. The test GLifetimeOrderTest runs this start and end once, in a process of its own,
- * and checks that the factory was destroyed and every reserved thread joined.
+ * and checks that the random-number factory was destroyed (its destructor finalizes it and joins its
+ * producers).
  */
 class GGenevaInitializer { // NOLINT(cppcoreguidelines-special-member-functions)
 public:

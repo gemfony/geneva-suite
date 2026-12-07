@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GSerializableFunctionObjectT, the base of a function object that travels with
+ * serialized work items: the call through process_(), clone, compare, name and load through the
+ * base.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
@@ -151,7 +158,24 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // name() — inherits the base name override.
 
-TEST_CASE("GSerializableFunctionObjectT::name: non-empty", "[common][serializable-fobj]") {
+TEST_CASE(
+    "GSerializableFunctionObjectT::name: the class name of the base",
+    "[common][serializable-fobj]"
+) {
     GDoubler const d;
-    CHECK_FALSE(d.name().empty());
+    CHECK(d.name() == "GSerializableFunctionObjectT<processable_type>");
+}
+
+// ---------------------------------------------------------------------------
+// load() through the base: from another object, never from the object itself.
+
+TEST_CASE(
+    "GSerializableFunctionObjectT::load: through the base and never from the object itself",
+    "[common][serializable-fobj]"
+) {
+    std::shared_ptr<GSerializableFunctionObjectT<Item>> const source =
+        std::make_shared<GDoubler>(1);
+    GDoubler target(2);
+    CHECK_NOTHROW(target.load(source));
+    CHECK_THROWS_AS(target.load(target), Gem::Common::GException);
 }

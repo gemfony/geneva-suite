@@ -8,6 +8,9 @@
 # only when the CUDA RNG backend is built (GEM_USE_CUDA_RNG_ENABLED) -- the defect cannot occur otherwise --
 # and chooses GPU random numbers (--gpu_random_numbers), which are off by default.
 #
+# A run that does not end with 0, or that reports no iteration, fails the guard as well: a program that
+# crashes at its start, or refuses --gpu_random_numbers, prints no cuRAND text either.
+#
 # Driven via `cmake -P` with -DBIN, -DMODULE, -DWORKDIR and optionally -DRUNS.
 
 if(NOT DEFINED RUNS)
@@ -19,9 +22,15 @@ foreach(_i RANGE 1 ${RUNS})
     execute_process(
         COMMAND "${BIN}" --individual "${MODULE}" --gpu_random_numbers
         WORKING_DIRECTORY "${WORKDIR}"
-        OUTPUT_QUIET
+        OUTPUT_VARIABLE _out
         ERROR_VARIABLE _err
         RESULT_VARIABLE _rc)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "Run ${_i} of ${RUNS} ended with ${_rc}:\n${_out}\n${_err}")
+    endif()
+    if(NOT _out MATCHES "(^|\n)[0-9]+: \\([^\n]*// best past: ")
+        message(FATAL_ERROR "Run ${_i} of ${RUNS} reported no iteration:\n${_out}\n${_err}")
+    endif()
     if(_err MATCHES "cuRAND call failed")
         math(EXPR _bad_runs "${_bad_runs}+1")
     endif()

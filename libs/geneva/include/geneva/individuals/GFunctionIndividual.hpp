@@ -518,7 +518,8 @@ public:
     // GIndividualFactoryT<GFunctionIndividual> hooks. GFunctionIndividual is a
     // config-driven flat individual: it supplies the static hooks the generic factory needs --
     // Config::keys() (the configurable values), buildGenome (the genome structure for the five
-    // parameter-type modes) and applyConfig (the demo function, a per-object non-genome setting).
+    // parameter-type modes) and applyConfig (the demo function, a per-object non-genome setting, and
+    // the random start).
     // How the parameters change is the adapting algorithm's: the adaption file
     // GFunctionIndividual.json of Geneva's adaption directory carries the numbers tuned for it.
 
@@ -580,7 +581,8 @@ public:
      */
     static Genome::GGenomeData buildGenome(const Config &c);
     /**
-     * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual.
+     * @brief Per-object post-config hook: applies the (non-genome) demo function to a produced individual
+     * and draws its start values at random within their init range.
      */
     static void applyConfig(GFunctionIndividual &ind, const Config &c);
     /**

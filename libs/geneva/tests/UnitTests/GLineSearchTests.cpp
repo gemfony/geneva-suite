@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * GLineSearch, the Armijo backtracking line search of the gradient algorithms (conjugate gradient
+ * descent and L-BFGS): along a descent direction it accepts the first step that decreases the
+ * function sufficiently. The cases check the backtracked step on a sphere and along a Rosenbrock
+ * ray, the acceptance of a full initial step that already decreases enough, and the refusal of a
+ * direction that does not descend. A red means that the gradient
+ * algorithms take steps that do not decrease their function, or none at all.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -39,7 +48,7 @@ using namespace Gem::Geneva::OptimizationAlgorithms;
 
 namespace {
 
-/** @brief A sphere objective f(x) = sum x_i^2 and a batch evaluator over it. */
+/** @brief A sphere objective f(x) = sum x_i^2. */
 double sphere(std::vector<double> const &x) {
     double s = 0.;
     for(double const v : x) {
@@ -55,6 +64,7 @@ double rosenbrock(std::vector<double> const &x) {
     return a * a + 100. * b * b;
 }
 
+/** @brief A batch evaluator over @p f: the values of a list of points. */
 template <typename F>
 GLineSearch::eval_fn_t batchOf(F f) {
     return [f](std::vector<std::vector<double>> const &points) {

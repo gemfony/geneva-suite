@@ -37,6 +37,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <future>
@@ -98,13 +99,20 @@ std::shared_ptr<GMqttConsumerT<GFaultyContainer>> startedServer(const GMqttConsu
 
 /**
  * @brief A client of @p config that runs on a thread of its own and is asked to close when this
- * goes (one that is not asked connects again, and its thread is never joined)
+ * goes (one that is not asked connects again, and its thread is never joined). Given a counter,
+ * it counts there every evaluation it starts, so that a case can wait until it holds an item.
  */
 class GRunningClient {
 public:
-    explicit GRunningClient(const GMqttConsumerConfig &config)
-      : client_(std::make_shared<GMqttClientT<GFaultyContainer>>(config))
-      , thread_([client = client_] { client->run(); }) { /* nothing */
+    explicit GRunningClient(const GMqttConsumerConfig &config, std::atomic<int> *started = nullptr)
+      : client_(std::make_shared<GMqttClientT<GFaultyContainer>>(config)) {
+        if(started != nullptr) {
+            client_->setItemProcessor([started](GFaultyContainer &item) {
+                started->fetch_add(1);
+                static_cast<void>(item.process());
+            });
+        }
+        thread_ = std::jthread([client = client_] { client->run(); });
     }
     ~GRunningClient() {
         client_->flagCloseRequested();
@@ -202,8 +210,8 @@ TEST_CASE(
 ) {
     const GMqttConsumerConfig config = testConfig();
     const GRunningClient early(config);
-    std::this_thread::sleep_for(5s);
-    CHECK(early.client().losses() >= 1); // it has joined, heard nobody, and joined again
+    // it has joined, heard nobody, and joined again
+    REQUIRE(eventually([&] { return early.client().losses() >= 1; }, PATIENCE));
 
     const auto consumer = startedServer(config);
     auto items = itemsOf(8);
@@ -232,10 +240,12 @@ TEST_CASE(
 
     std::vector<item_ptr> items = itemsOf(4, FaultMode::SLEEP, 1000);
     {
-        const GRunningClient dying(through_relay);
+        std::atomic<int> started{0};
+        const GRunningClient dying(through_relay, &started);
         REQUIRE(eventually([&] { return consumer->connectedClients() == 1U; }, PATIENCE));
         GBoundedBatch batch(*consumer, items);
-        std::this_thread::sleep_for(300ms); // it holds an item and evaluates it
+        // it holds an item and evaluates it
+        REQUIRE(eventually([&] { return started.load() >= 1; }, PATIENCE));
         relay.setAccepting(false);
         relay.cutAll();
 
@@ -289,16 +299,23 @@ TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][m
     GMqttConsumerConfig config = testConfig();
     config.port = broker.port();
     const auto consumer = startedServer(config);
-    const GRunningClient first(config);
-    const GRunningClient second(config);
+    std::atomic<int> first_started{0};
+    std::atomic<int> second_started{0};
+    const GRunningClient first(config, &first_started);
+    const GRunningClient second(config, &second_started);
     REQUIRE(eventually([&] { return consumer->connectedClients() == 2U; }, PATIENCE));
 
     auto items = itemsOf(8, FaultMode::SLEEP, 500);
     GBoundedBatch batch(*consumer, items);
-    std::this_thread::sleep_for(300ms); // both clients hold an item
+    // both clients hold an item
+    REQUIRE(eventually(
+        [&] { return first_started.load() >= 1 && second_started.load() >= 1; },
+        PATIENCE
+    ));
     broker.stop();
-    std::this_thread::sleep_for(1s);
+    std::this_thread::sleep_for(1s); // the broker stays away for longer than a keep-alive
     broker.startAgain();
     REQUIRE(batch.done());
     CHECK(allProcessed(items));
+    CHECK(consumer->requeuedCount() >= 1); // what the lost sessions held went back
 }

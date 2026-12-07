@@ -31,14 +31,19 @@
  *
  ********************************************************************************/
 
-// Standard header files go here
-#include <cmath>
-#include <fstream>
-#include <iostream>
-#include <sstream>
-#include <string>
+/*
+ * Draws the two-dimensional random walk that the adaption of a genome of two doubles makes, for
+ * each of the four genome structures of GTestIndividual2, into result.C (a ROOT macro): N_POINTS
+ * adaptions without selection. As a registered test it also checks the walk: a bounded value
+ * that leaves [-10, 10], or a walk that never leaves its start, ends the program with 1.
+ */
 
-// Boost header files go here
+// Standard header files go here
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <tuple>
 
 // Geneva header files go here
 #include "GTestIndividual2.hpp"
@@ -52,100 +57,53 @@ using namespace Gem::Geneva::Individuals;
 
 const std::size_t N_POINTS = 1000;
 
-// NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: sets up one GPlotDesigner canvas and its per-parameter-object graphs, then runs the shared random-walk/adaption loop for each; splitting would scatter one linear demo script
 int main() {
-    std::string const caption = "Random walks by adaption of different FP-based parameter objects";
-    GPlotDesigner gpd(caption, 2, 3);
+    std::string const caption = "Random walks by adaption of the four genome structures";
+    GPlotDesigner gpd(caption, 2, 2);
 
-    auto const gdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdo_adapt_ptr->setPlotLabel("GDoubleObject");
-    gdo_adapt_ptr->setXAxisLabel("x");
-    gdo_adapt_ptr->setYAxisLabel("y");
-    // gdo_adapt_ptr->setDrawArrows();
+    for(auto const &[structure, name] : gem_enum_names(ParameterType{})) {
+        auto const walk = std::make_shared<GGraph2D>();
+        walk->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
+        walk->setPlotLabel(std::string(name));
+        walk->setXAxisLabel("x");
+        walk->setYAxisLabel("y");
 
-    auto const gcdo_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdo_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdo_adapt_ptr->setPlotLabel("GConstrainedDoubleObject");
-    gcdo_adapt_ptr->setXAxisLabel("x");
-    gcdo_adapt_ptr->setYAxisLabel("y");
-    // gcdo_adapt_ptr->setDrawArrows();
+        auto const gti_ptr = std::make_shared<GTestIndividual2>(2, structure);
+        bool const bounded = structure == ParameterType::BOUNDED_SHARED ||
+                             structure == ParameterType::BOUNDED_PER_PARAMETER;
 
-    auto const gcdoc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdoc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdoc_adapt_ptr->setPlotLabel("GConstrainedDoubleObjectCollection");
-    gcdoc_adapt_ptr->setXAxisLabel("x");
-    gcdoc_adapt_ptr->setYAxisLabel("y");
-    // gcdoc_adapt_ptr->setDrawArrows();
-
-    auto const gdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gdc_adapt_ptr->setPlotLabel("GDoubleCollection");
-    gdc_adapt_ptr->setXAxisLabel("x");
-    gdc_adapt_ptr->setYAxisLabel("y");
-    // gdc_adapt_ptr->setDrawArrows();
-
-    auto const gcdc_adapt_ptr = std::make_shared<GGraph2D>();
-    gcdc_adapt_ptr->setPlotMode(Gem::Dietrich::GraphPlotMode::CURVE);
-    gcdc_adapt_ptr->setPlotLabel("GConstrainedDoubleCollection");
-    gcdc_adapt_ptr->setXAxisLabel("x");
-    gcdc_adapt_ptr->setYAxisLabel("y");
-    // gcdc_adapt_ptr->setDrawArrows();
-
-    for(std::size_t o = 0; o < N_PERF_OBJECT_TYPES; o++) {
-        // Create a GTestIndividual2 object of size 2
-        auto const gti_ptr = std::make_shared<GTestIndividual2>(2, PERFOBJECTTYPE(o));
-
-        // One adaptor held across the walk, so the self-adapting sigma persists between steps (the
-        // adaption state + logic are OA-owned; a standalone individual drives them via a
-        // self-owned scratch + the config the individual authors -- its genome carries only structure).
+        // One adaptor held across the walk, so the self-adapting sigma persists between steps: the
+        // adaption state is the algorithm's, and a standalone individual is adapted through it
         Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor adaptor(
             *gti_ptr,
             gti_ptr->testAdaptionConfig()
         );
 
+        auto const start = gti_ptr->parameterValues<double>();
+        bool moved = false;
         for(std::size_t i = 0; i < N_POINTS; i++) {
             auto const par = gti_ptr->parameterValues<double>();
-
-            switch(o) {
-            case 0:
-                (*gdo_adapt_ptr) & std::tuple<double, double>(par[0], par[1]);
-                break;
-
-            case 1:
-                (*gcdo_adapt_ptr) & std::tuple<double, double>(par[0], par[1]);
-                break;
-
-            case 2:
-                (*gcdoc_adapt_ptr) & std::tuple<double, double>(par[0], par[1]);
-                break;
-
-            case 3:
-                (*gdc_adapt_ptr) & std::tuple<double, double>(par[0], par[1]);
-                break;
-
-            case 4:
-                (*gcdc_adapt_ptr) & std::tuple<double, double>(par[0], par[1]);
-                break;
-
-            default:
-                throw GException(
-                    GErrorStreamer()
-                    << "Error in main(): Incorrect object type requested: " << o << '\n'
-                );
-                break;
+            (*walk) & std::tuple<double, double>(par[0], par[1]);
+            moved = moved || par != start;
+            for(double const x : par) {
+                if(bounded && (x < -10. || x > 10.)) {
+                    std::cout << "FAIL: " << name << ": the value " << x << " left [-10, 10]"
+                              << '\n';
+                    return 1;
+                }
             }
 
             adaptor.adapt(*gti_ptr);
         }
-    }
+        if(not moved) {
+            std::cout << "FAIL: " << name << ": the walk never left its start" << '\n';
+            return 1;
+        }
 
-    gpd.registerPlotter(gdo_adapt_ptr);
-    gpd.registerPlotter(gcdo_adapt_ptr);
-    gpd.registerPlotter(gcdoc_adapt_ptr);
-    gpd.registerPlotter(gdc_adapt_ptr);
-    gpd.registerPlotter(gcdc_adapt_ptr);
+        gpd.registerPlotter(walk);
+    }
 
     // Emit the result file
     gpd.writeToFile("result.C");
+    return 0;
 }

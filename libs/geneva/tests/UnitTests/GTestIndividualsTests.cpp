@@ -64,7 +64,12 @@ TEST_CASE(
     std::size_t const n_items = p->countParameters<double>();
     REQUIRE(n_items > 0);
 
+    // The data are the parameters, in genome order, as floats
+    auto const values = p->parameterValues<double>();
     std::shared_ptr<float[]> const result_old = p->getPlainData();
+    for(std::size_t m = 0; m < n_items; m++) {
+        CHECK(result_old[m] == static_cast<float>(values[m]));
+    }
     for(std::size_t i = 0; i < NTESTS; i++) {
         std::shared_ptr<float[]> const result_new = p->getPlainData();
         for(std::size_t m = 0; m < n_items; m++) {

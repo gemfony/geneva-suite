@@ -32,9 +32,11 @@
  ********************************************************************************/
 
 // Standard header files go here
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 // Boost header files go here
@@ -351,20 +353,28 @@ int main(int argc, char **argv) {
     // any necessary initial work.
     Individuals::GFunctionIndividualFactory gfi;
 
-    // Create the first set of parent individuals. Initialization of parameters is done randomly.
+    // Create the first set of parent individuals, each at random values of [minVar, maxVar[. The
+    // best fitness among them is the start the run must improve on.
     std::vector<std::shared_ptr<Genome::GGenome>> parent_individuals;
+    double start_best = std::numeric_limits<double>::infinity();
     for(std::size_t p = 0; p < n_parents; p++) {
         std::shared_ptr<Genome::GGenome> const function_individual_ptr = gfi.get();
 
         // Give the individual a genome of `parDim` unbounded doubles in [minVar, maxVar[, sharing one
         // Gauss adaptor. This replaces the factory-produced genome with the benchmark's
-        // command-line geometry.
+        // command-line geometry. A genome so built starts in the middle of its range, at the
+        // optimum of a parabola, hence the random start.
         Genome::GGenomeBuilder b;
         b.add<double>(
             par_dim,
             Genome::Unbounded{.init_range = {min_var, max_var}}
         ); // structure only; the adaptor lives on the OA config
-        dynamic_cast<Genome::GGenome &>(*function_individual_ptr).setGenome(b.build());
+        function_individual_ptr->setGenome(b.build());
+        function_individual_ptr->randomInit(ActivityMode::ALL);
+
+        auto const evaluated = function_individual_ptr->clone();
+        evaluated->process();
+        start_best = std::min(start_best, evaluated->rawFitness(0));
 
         parent_individuals.push_back(function_individual_ptr);
     }
@@ -430,6 +440,14 @@ int main(int argc, char **argv) {
     // Do the actual optimization
     pop_ptr->optimize();
 
-    // Terminate
+    // A run whose items were not evaluated, or whose adaption did not move them, measures nothing:
+    // the overhead is only meaningful for a run that searched. The best result must lie below the
+    // best of the random start.
+    double const best = pop_ptr->bestGlobalFitness().raw;
+    std::cout << "The best result " << best << " (the best start: " << start_best << ")" << '\n';
+    if(not(best < start_best)) {
+        std::cout << "Error: the run did not improve on its start" << '\n';
+        return 1;
+    }
     return 0;
 }

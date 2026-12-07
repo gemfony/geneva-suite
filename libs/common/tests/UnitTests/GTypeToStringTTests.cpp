@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the readable type names (GTypeToStringT, typeName(), templateClassName())
+ * that messages use.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>

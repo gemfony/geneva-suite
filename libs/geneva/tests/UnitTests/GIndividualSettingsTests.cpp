@@ -38,7 +38,9 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
+#include <vector>
 
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
@@ -163,6 +165,31 @@ TEST_CASE(
     );
     const auto doc = Gem::Common::parseJsonFile(third);
     CHECK(doc.at("par_dim").at("default").to_number<std::size_t>() == def_dim);
+}
+
+// The products of the factory start at random values within the init range of their file, not in its
+// middle: the middle of the range is the optimum of most benchmark functions, so a run seeded there
+// would report success without a search. Of 20 products of 4 parameters, not one may have all its
+// values at the middle, and their values differ from each other.
+TEST_CASE("GFunctionIndividual's factory draws every product at random", "[geneva][settings]") {
+    const auto file = scratchPath("random-start.json");
+    std::ofstream(file) << R"({ "par_dim": { "value": 4 }, "min_var": { "value": -2.0 }, )"
+                        << R"("max_var": { "value": 6.0 } })";
+    Individuals::GFunctionIndividualFactory factory(file);
+
+    std::set<std::vector<double>> products;
+    for(int i = 0; i < 20; ++i) {
+        auto const values =
+            factory.get_as<Individuals::GFunctionIndividual>()->parameterValues<double>();
+        REQUIRE(values.size() == 4);
+        CHECK(values != std::vector<double>(4, 2.)); // 2 is the middle of [-2, 6)
+        for(double const x : values) {
+            CHECK(x >= -2.);
+            CHECK(x < 6.);
+        }
+        products.insert(values);
+    }
+    CHECK(products.size() == 20);
 }
 
 TEST_CASE(

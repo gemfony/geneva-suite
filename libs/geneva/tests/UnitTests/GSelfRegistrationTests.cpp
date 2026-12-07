@@ -41,9 +41,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
-#include <random>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <tuple>
 #include <typeindex>
@@ -53,6 +53,8 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -78,7 +80,7 @@ namespace Gem::Tests::SelfRegistration {
 /** @brief A problem written as the quick start writes it: no registration line */
 class GSelfRegisteredProblem final : public GGenomeT<GSelfRegisteredProblem> {
 public:
-    using genome_only = void;
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GSelfRegisteredProblem";
 
     /** @brief Two doubles in [-5, 5), both starting at 4 */
@@ -157,8 +159,11 @@ TEST_CASE("A GGenomeT class with a class_name registers itself under it", "[self
 
 /******************************************************************************/
 TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint]") {
-    Fs::path const cp_dir = Fs::temp_directory_path() /
-                            ("geneva-selfreg-test-" + std::to_string(std::random_device{}()));
+    Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-selfreg-test");
+    const Gem::Common::GScopeExitT remove_cp_dir([&cp_dir] {
+        std::error_code ignored;
+        Fs::remove_all(cp_dir, ignored);
+    });
     OA::GEvolutionaryAlgorithm alg;
     for(std::size_t i = 0; i < 4; ++i) {
         alg.push_back(std::make_unique<GSelfRegisteredProblem>());
@@ -197,8 +202,6 @@ TEST_CASE("A self-registered class survives a checkpoint", "[selfreg][checkpoint
         CHECK(dynamic_cast<GSelfRegisteredProblem const *>(ind.get()) != nullptr);
     }
     CHECK(sortedParameters(restored) == sortedParameters(alg));
-
-    Fs::remove_all(cp_dir);
 }
 
 /******************************************************************************/
@@ -263,6 +266,25 @@ TEST_CASE(
     std::vector<std::shared_ptr<Consumers::GWebsocketClientT<GGenome>>> clients;
     std::vector<std::thread> client_threads;
     std::atomic<bool> any_threw{false};
+    // Whichever way the case ends -- also by an exception of optimize() or loadCheckpoint() -- the
+    // clients are told to close and joined, the server stopped, the registry emptied and the
+    // checkpoints removed; a joinable thread left behind would end the whole shard in std::terminate
+    Fs::path const cp_dir = Gem::Common::Testing::processScratchPath("geneva-selfreg-net");
+    auto const end_network = [&] {
+        for(auto const &client : clients) {
+            client->flagCloseRequested();
+        }
+        for(auto &t : client_threads) {
+            if(t.joinable()) {
+                t.join();
+            }
+        }
+        consumer->stopServer();
+        Courtier::GConsumerRegistryT<GGenome>::instance().clear();
+        std::error_code ignored;
+        Fs::remove_all(cp_dir, ignored);
+    };
+    Gem::Common::GScopeExitT end_network_on_exception([&end_network] { end_network(); });
     for(std::size_t c = 0; c < 2; ++c) {
         auto const client = std::make_shared<Consumers::GWebsocketClientT<GGenome>>(config);
         clients.push_back(client);
@@ -277,8 +299,6 @@ TEST_CASE(
     }
     Courtier::GConsumerRegistryT<GGenome>::instance().setConsumer(consumer);
 
-    Fs::path const cp_dir = Fs::temp_directory_path() /
-                            ("geneva-selfreg-net-" + std::to_string(std::random_device{}()));
     auto const config_of = [] {
         auto cfg = OA::makeAdaptionConfig(GSelfRegisteredProblem{});
         cfg.groupDouble(0).gauss(
@@ -327,15 +347,8 @@ TEST_CASE(
         resumed_ok = true;
     }
 
-    for(auto const &client : clients) {
-        client->flagCloseRequested();
-    }
-    for(auto &t : client_threads) {
-        t.join();
-    }
-    consumer->stopServer();
-    Courtier::GConsumerRegistryT<GGenome>::instance().clear();
-    Fs::remove_all(cp_dir);
+    end_network_on_exception.release();
+    end_network();
 
     REQUIRE_FALSE(final_cp.empty());
     REQUIRE(resumed_ok);

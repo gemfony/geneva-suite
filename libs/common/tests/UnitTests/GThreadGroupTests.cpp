@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GThreadGroup, the group of threads that is joined as a whole: creation,
+ * adding a thread, join_all(), creation from several threads, and that no thread starts when the
+ * group cannot make room for it.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -62,18 +69,6 @@ TEST_CASE("GThreadGroup: empty group reports size 0 and joins cleanly", "[common
 // ---------------------------------------------------------------------------
 // create_thread / create_threads / join_all
 
-TEST_CASE("GThreadGroup::create_thread runs the supplied callable", "[common][thread-group]") {
-    GThreadGroup g;
-    std::atomic<int> counter{0};
-
-    auto t = g.create_thread([&counter] { ++counter; });
-    REQUIRE(t);
-    CHECK(g.size() == 1);
-
-    g.join_all();
-    CHECK(counter.load() == 1);
-}
-
 TEST_CASE(
     "GThreadGroup::create_threads spawns N threads with the same callable",
     "[common][thread-group]"
@@ -90,14 +85,18 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// create_thread returns a joinable handle whose side effect is observable.
+// create_thread runs the callable and returns a joinable handle.
 
-TEST_CASE("GThreadGroup::create_thread returns a joinable handle", "[common][thread-group]") {
+TEST_CASE(
+    "GThreadGroup::create_thread runs the callable and returns a joinable handle",
+    "[common][thread-group]"
+) {
     GThreadGroup g;
     std::atomic<int> counter{0};
 
     auto t = g.create_thread([&counter] { ++counter; });
     REQUIRE(t);
+    CHECK(g.size() == 1);
     // The handle is a live jthread; until we join it is joinable.
     CHECK(t->joinable());
 
@@ -109,19 +108,10 @@ TEST_CASE("GThreadGroup::create_thread returns a joinable handle", "[common][thr
 // ---------------------------------------------------------------------------
 // add_thread: takes an externally constructed std::jthread
 
-TEST_CASE("GThreadGroup::add_thread accepts a pre-built thread", "[common][thread-group]") {
-    GThreadGroup g;
-    std::atomic<int> counter{0};
-    auto const t = std::make_shared<std::jthread>([&counter] { ++counter; });
-
-    g.add_thread(t);
-    CHECK(g.size() == 1);
-
-    g.join_all();
-    CHECK(counter.load() == 1);
-}
-
-TEST_CASE("GThreadGroup::add_thread(nullptr) is ignored", "[common][thread-group]") {
+TEST_CASE(
+    "GThreadGroup::add_thread ignores nullptr and takes a pre-built thread",
+    "[common][thread-group]"
+) {
     GThreadGroup g;
 
     g.add_thread(nullptr);

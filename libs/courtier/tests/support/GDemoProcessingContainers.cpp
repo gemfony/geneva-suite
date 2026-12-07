@@ -79,6 +79,14 @@ void GSimpleContainer::print() const {
 
 /********************************************************************************************/
 /**
+ * @brief Retrieves the pay-load number.
+ */
+std::size_t GSimpleContainer::get_stored_number() const {
+    return stored_number_;
+}
+
+/********************************************************************************************/
+/**
  * The standard constructor -- Initialization with an amount of random numbers
  *
  * The numbers come from a standard engine, one per construction, seeded from std::random_device:
@@ -199,6 +207,15 @@ bool consumeFault(std::atomic<std::size_t> &left) noexcept {
  */
 void GFaultyContainer::armLoadFaults(std::size_t n) noexcept {
     g_load_faults_left.store(n);
+}
+
+/**
+ * @brief How many armed load faults have not fired yet.
+ *
+ * @return The load faults still armed
+ */
+std::size_t GFaultyContainer::armedLoadFaults() noexcept {
+    return g_load_faults_left.load();
 }
 
 /**

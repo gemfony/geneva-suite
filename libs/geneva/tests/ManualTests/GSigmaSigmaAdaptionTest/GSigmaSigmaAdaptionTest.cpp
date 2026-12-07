@@ -31,248 +31,142 @@
  *
  ********************************************************************************/
 
-// Standard header files go here
-#include <cmath>
-#include <fstream>
-#include <iostream>
-#include <sstream>
-#include <string>
+/*
+ * The self-adaption of sigma by the Gauss adaption kernel (adaptGaussGroup()): each adaption multiplies
+ * sigma by exp(N(0, sigma_sigma)). For sigma_sigma of 0.2, 0.4, 0.6 and 0.8 the program draws N_POINTS
+ * such multipliers through the kernel and plots their distribution (multiplierDistributions.C), and
+ * the development of a sigma, held to [0, 1], that is adapted N_POINTS times without selection
+ * (sigmaDevelopment.C); root -l <file> shows them. As a registered test it checks the distribution:
+ * the logarithms of the multipliers must have the mean 0 and the standard deviation sigma_sigma,
+ * within bands of about seven standard errors, else the program ends with 1.
+ */
 
-// Boost header files go here
+// Standard header files go here
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <format>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <span>
+#include <vector>
 
 // Geneva header files go here
-#include "common/GCommonHelperFunctions.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "dietrich/GPlotDesigner.hpp"
+#include "geneva/genome/GAdaptionKernels.hpp"
 #include "hap/GRandomT.hpp"
 
-using namespace Gem::Common;
 using namespace Gem::Dietrich;
-using namespace Gem::Hap;
+using namespace Gem::Geneva;
+using namespace Gem::Geneva::Genome;
 
 const std::size_t N_POINTS = 10000;
 const std::size_t NBINS = 100;
+const double SIGMA_START = 0.025; // The start value of the development
 
-const double SIGMA_START = 0.025; // The start value
-
-/******************************************************************************/
 /**
- * First distribution:
- * std::exp(normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0., std::abs(sigmaSigma)))*(uniform_bool(*gr_ptr)?1.:-1.));
+ * @brief Adapts @p st once through the kernel, with an adaption of sigma at every call
+ * @param cfg The configuration of the group @param st The state @param gr The random numbers
  */
-double dist1(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigma_sigma) {
-    std::bernoulli_distribution uniform_bool;
-    std::normal_distribution<double> normal_distribution;
-    return std::exp(
-        normal_distribution(
-            *gr_ptr,
-            std::normal_distribution<double>::param_type(0., std::abs(sigma_sigma))
-        ) *
-        (uniform_bool(*gr_ptr) ? 1. : -1.)
-    );
+void adaptOnce(GaussConfig<double> const &cfg, GaussState<double> &st, Gem::Hap::GRandomBase &gr) {
+    std::array<double, 1> value{0.};
+    (void)adaptGaussGroup<double>(cfg, st, std::span<double>(value), gr);
 }
 
 /**
- * Second distribution:
- * std::exp(normal_distribution(*gr_ptr, std::normal_distribution<double>::param_type(0.,std::abs(sigmaSigma))));
+ * @brief Draws N_POINTS multipliers of sigma through the kernel, from a sigma that no bound reaches,
+ * into a histogram, and checks the mean and the spread of their logarithms
+ * @param sigma_sigma The rate of the sigma adaption @param gr The random numbers
+ * @param dist The histogram @return Whether the logarithms have the mean 0 and the spread sigma_sigma
  */
-double dist2(const std::shared_ptr<Gem::Hap::GRandomBase> &gr_ptr, const double &sigma_sigma) {
-    std::normal_distribution<double> normal_distribution;
-    return std::exp(normal_distribution(
-        *gr_ptr,
-        std::normal_distribution<double>::param_type(0., std::abs(sigma_sigma))
-    ));
-}
+bool multipliersHold(double sigma_sigma, Gem::Hap::GRandomBase &gr, GHistogram1D &dist) {
+    GaussConfig<double> cfg;
+    cfg.mode = AdaptionMode::ALWAYS;
+    cfg.adaption_threshold = 1; // sigma is adapted at every call
+    cfg.sigma_sigma = sigma_sigma;
+    cfg.min_sigma = std::numeric_limits<double>::min();
+    cfg.max_sigma = std::numeric_limits<double>::max();
 
-/******************************************************************************/
-/**
- * This program plots a number of random distributions used to adapt sigma
- * in gauss mutation. It also shows the development of a fixed value over
- * time, as it is repeatedly mutated without selection pressure.
- */
-// NOLINTNEXTLINE(readability-function-size) -- main() of a manual plotting demo: drives the same sigma-adaption random-walk loop over eight (distribution, sigmaSigma) parameter combinations and plots the results; splitting would scatter one linear demo script
-int main() {
-    double sigma_1_02 = SIGMA_START;
-    double sigma_1_04 = SIGMA_START;
-    double sigma_1_06 = SIGMA_START;
-    double sigma_1_08 = SIGMA_START;
-    double sigma_2_02 = SIGMA_START;
-    double sigma_2_04 = SIGMA_START;
-    double sigma_2_06 = SIGMA_START;
-    double sigma_2_08 = SIGMA_START;
-
-    double fact_1_02 = NAN;
-    double fact_1_04 = NAN;
-    double fact_1_06 = NAN;
-    double fact_1_08 = NAN;
-    double fact_2_02 = NAN;
-    double fact_2_04 = NAN;
-    double fact_2_06 = NAN;
-    double fact_2_08 = NAN;
-
-    std::shared_ptr<Gem::Hap::GRandomBase> const gr_ptr =
-        std::make_shared<GRandomT<RandomSource::QUEUE>>();
-
-    std::string const caption_dist =
-        "Different random distributions for the adaption of sigma, varying sigmaSigma";
-    GPlotDesigner gpd_dist(caption_dist, 2, 4);
-    gpd_dist.setCanvasDimensions(1600, 1200);
-
-    std::string const caption_devel =
-        "Development of a single sigma upon repeated calls, varying sigmaSigma";
-    GPlotDesigner gpd_devel(caption_devel, 2, 4);
-    gpd_devel.setCanvasDimensions(1600, 1200);
-
-    auto const dist1_02_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist1_04_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist1_06_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist1_08_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-
-    auto const dist2_02_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist2_04_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist2_06_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-    auto const dist2_08_ptr = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
-
-    dist1_02_ptr->setXAxisLabel("Distribution 1 (random sign)");
-    dist1_02_ptr->setYAxisLabel("Number of Entries");
-    dist1_02_ptr->setPlotLabel("sigmaSigma = 0.2");
-    dist1_04_ptr->setXAxisLabel("Distribution 1 (random sign)");
-    dist1_04_ptr->setYAxisLabel("Number of Entries");
-    dist1_04_ptr->setPlotLabel("sigmaSigma = 0.4");
-    dist1_06_ptr->setXAxisLabel("Distribution 1 (random sign)");
-    dist1_06_ptr->setYAxisLabel("Number of Entries");
-    dist1_06_ptr->setPlotLabel("sigmaSigma = 0.6");
-    dist1_08_ptr->setXAxisLabel("Distribution 1 (random sign)");
-    dist1_08_ptr->setYAxisLabel("Number of Entries");
-    dist1_08_ptr->setPlotLabel("sigmaSigma = 0.8");
-
-    dist2_02_ptr->setXAxisLabel("Distribution 2 (no sign)");
-    dist2_02_ptr->setYAxisLabel("Number of Entries");
-    dist2_02_ptr->setPlotLabel("sigmaSigma = 0.2");
-    dist2_04_ptr->setXAxisLabel("Distribution 2 (no sign)");
-    dist2_04_ptr->setYAxisLabel("Number of Entries");
-    dist2_04_ptr->setPlotLabel("sigmaSigma = 0.4");
-    dist2_06_ptr->setXAxisLabel("Distribution 2 (no sign)");
-    dist2_06_ptr->setYAxisLabel("Number of Entries");
-    dist2_06_ptr->setPlotLabel("sigmaSigma = 0.6");
-    dist2_08_ptr->setXAxisLabel("Distribution 2 (no sign)");
-    dist2_08_ptr->setYAxisLabel("Number of Entries");
-    dist2_08_ptr->setPlotLabel("sigmaSigma = 0.8");
-
-    auto const devel1_02_ptr = std::make_shared<GGraph2D>();
-    auto const devel1_04_ptr = std::make_shared<GGraph2D>();
-    auto const devel1_06_ptr = std::make_shared<GGraph2D>();
-    auto const devel1_08_ptr = std::make_shared<GGraph2D>();
-
-    auto const devel2_02_ptr = std::make_shared<GGraph2D>();
-    auto const devel2_04_ptr = std::make_shared<GGraph2D>();
-    auto const devel2_06_ptr = std::make_shared<GGraph2D>();
-    auto const devel2_08_ptr = std::make_shared<GGraph2D>();
-
-    devel1_02_ptr->setXAxisLabel("Call");
-    devel1_02_ptr->setYAxisLabel("Sigma with Distribution 1 (random sign)");
-    devel1_02_ptr->setPlotLabel("sigmaSigma = 0.2");
-    devel1_04_ptr->setXAxisLabel("Call");
-    devel1_04_ptr->setYAxisLabel("Sigma with Distribution 1 (random sign)");
-    devel1_04_ptr->setPlotLabel("sigmaSigma = 0.4");
-    devel1_06_ptr->setXAxisLabel("Call");
-    devel1_06_ptr->setYAxisLabel("Sigma with Distribution 1 (random sign)");
-    devel1_06_ptr->setPlotLabel("sigmaSigma = 0.6");
-    devel1_08_ptr->setXAxisLabel("Call");
-    devel1_08_ptr->setYAxisLabel("Sigma with Distribution 1 (random sign)");
-    devel1_08_ptr->setPlotLabel("sigmaSigma = 0.8");
-
-    devel2_02_ptr->setXAxisLabel("Call");
-    devel2_02_ptr->setYAxisLabel("Sigma with Distribution 2 (no sign)");
-    devel2_02_ptr->setPlotLabel("sigmaSigma = 0.2");
-    devel2_04_ptr->setXAxisLabel("Call");
-    devel2_04_ptr->setYAxisLabel("Sigma with Distribution 2 (no sign)");
-    devel2_04_ptr->setPlotLabel("sigmaSigma = 0.4");
-    devel2_06_ptr->setXAxisLabel("Call");
-    devel2_06_ptr->setYAxisLabel("Sigma with Distribution 2 (no sign)");
-    devel2_06_ptr->setPlotLabel("sigmaSigma = 0.6");
-    devel2_08_ptr->setXAxisLabel("Call");
-    devel2_08_ptr->setYAxisLabel("Sigma with Distribution 2 (no sign)");
-    devel2_08_ptr->setPlotLabel("sigmaSigma = 0.8");
-
-    // Fill data into plotters
+    double sum = 0.;
+    double sum2 = 0.;
     for(std::size_t p = 0; p < N_POINTS; p++) {
-        // Obtain the data points
-        fact_1_02 = dist1(gr_ptr, 0.2);
-        fact_1_04 = dist1(gr_ptr, 0.4);
-        fact_1_06 = dist1(gr_ptr, 0.6);
-        fact_1_08 = dist1(gr_ptr, 0.8);
+        GaussState<double> st;
+        st.sigma = 1.;
+        adaptOnce(cfg, st, gr);
+        dist.add(st.sigma);
+        double const log_mult = std::log(st.sigma);
+        sum += log_mult;
+        sum2 += log_mult * log_mult;
+    }
+    auto const n = static_cast<double>(N_POINTS);
+    double const mean = sum / n;
+    double const sd = std::sqrt((sum2 - n * mean * mean) / (n - 1.));
+    // Standard errors: sigma_sigma / sqrt(n) of the mean, sigma_sigma / sqrt(2 n) of the standard
+    // deviation; seven of them make a false red practically impossible
+    if(std::abs(mean) > 7. * sigma_sigma / std::sqrt(n) ||
+       std::abs(sd - sigma_sigma) > 7. * sigma_sigma / std::sqrt(2. * n)) {
+        std::cout << std::format(
+            "FAIL: sigma_sigma {}: the logarithms of the multipliers have the mean {} and the "
+            "standard deviation {}\n",
+            sigma_sigma,
+            mean,
+            sd
+        );
+        return false;
+    }
+    return true;
+}
 
-        fact_2_02 = dist2(gr_ptr, 0.2);
-        fact_2_04 = dist2(gr_ptr, 0.4);
-        fact_2_06 = dist2(gr_ptr, 0.6);
-        fact_2_08 = dist2(gr_ptr, 0.8);
+/**
+ * @brief Adapts one sigma, held to [0, 1], N_POINTS times and draws its development
+ * @param sigma_sigma The rate of the sigma adaption @param gr The random numbers
+ * @param devel The graph
+ */
+void drawDevelopment(double sigma_sigma, Gem::Hap::GRandomBase &gr, GGraph2D &devel) {
+    GaussConfig<double> cfg;
+    cfg.mode = AdaptionMode::ALWAYS;
+    cfg.adaption_threshold = 1;
+    cfg.sigma_sigma = sigma_sigma;
+    cfg.min_sigma = 0.;
+    cfg.max_sigma = 1.;
+    GaussState<double> st;
+    st.sigma = SIGMA_START;
+    for(std::size_t p = 0; p < N_POINTS; p++) {
+        adaptOnce(cfg, st, gr);
+        devel.add(static_cast<double>(p), st.sigma);
+    }
+}
 
-        // Fill the points into histograms
-        dist1_02_ptr->add(fact_1_02);
-        dist1_04_ptr->add(fact_1_04);
-        dist1_06_ptr->add(fact_1_06);
-        dist1_08_ptr->add(fact_1_08);
+int main() {
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
 
-        dist2_02_ptr->add(fact_2_02);
-        dist2_04_ptr->add(fact_2_04);
-        dist2_06_ptr->add(fact_2_06);
-        dist2_08_ptr->add(fact_2_08);
+    GPlotDesigner gpd_dist("Multipliers of sigma in the Gauss adaption, varying sigma_sigma", 2, 2);
+    gpd_dist.setCanvasDimensions(1200, 1200);
+    GPlotDesigner gpd_devel("Development of a sigma adapted without selection pressure", 2, 2);
+    gpd_devel.setCanvasDimensions(1200, 1200);
 
-        // Update our fake sigmas
-        sigma_1_02 *= fact_1_02;
-        sigma_1_04 *= fact_1_04;
-        sigma_1_06 *= fact_1_06;
-        sigma_1_08 *= fact_1_08;
+    int result = 0;
+    for(double const sigma_sigma : {0.2, 0.4, 0.6, 0.8}) {
+        auto const dist = std::make_shared<GHistogram1D>(NBINS, 0., 3.);
+        dist->setXAxisLabel("Multiplier of sigma");
+        dist->setYAxisLabel("Number of entries");
+        dist->setPlotLabel(std::format("sigma_sigma = {}", sigma_sigma));
+        if(not multipliersHold(sigma_sigma, gr, *dist)) {
+            result = 1;
+        }
 
-        sigma_2_02 *= fact_2_02;
-        sigma_2_04 *= fact_2_04;
-        sigma_2_06 *= fact_2_06;
-        sigma_2_08 *= fact_2_08;
+        auto const devel = std::make_shared<GGraph2D>();
+        devel->setXAxisLabel("Call");
+        devel->setYAxisLabel("Sigma");
+        devel->setPlotLabel(std::format("sigma_sigma = {}", sigma_sigma));
+        drawDevelopment(sigma_sigma, gr, *devel);
 
-        enforceRangeConstraint(sigma_1_02, 0., 1., "GSigmaAdaptionTest / 1");
-        enforceRangeConstraint(sigma_1_04, 0., 1., "GSigmaAdaptionTest / 2");
-        enforceRangeConstraint(sigma_1_06, 0., 1., "GSigmaAdaptionTest / 3");
-        enforceRangeConstraint(sigma_1_08, 0., 1., "GSigmaAdaptionTest / 4");
-
-        enforceRangeConstraint(sigma_2_02, 0., 1., "GSigmaAdaptionTest / 5");
-        enforceRangeConstraint(sigma_2_04, 0., 1., "GSigmaAdaptionTest / 6");
-        enforceRangeConstraint(sigma_2_06, 0., 1., "GSigmaAdaptionTest / 7");
-        enforceRangeConstraint(sigma_2_08, 0., 1., "GSigmaAdaptionTest / 8");
-
-        // Record the development of a sigma over time, when no
-        // selection pressure exists
-        devel1_02_ptr->add(static_cast<double>(p), sigma_1_02);
-        devel1_04_ptr->add(static_cast<double>(p), sigma_1_04);
-        devel1_06_ptr->add(static_cast<double>(p), sigma_1_06);
-        devel1_08_ptr->add(static_cast<double>(p), sigma_1_08);
-
-        devel2_02_ptr->add(static_cast<double>(p), sigma_2_02);
-        devel2_04_ptr->add(static_cast<double>(p), sigma_2_04);
-        devel2_06_ptr->add(static_cast<double>(p), sigma_2_06);
-        devel2_08_ptr->add(static_cast<double>(p), sigma_2_08);
+        gpd_dist.registerPlotter(dist);
+        gpd_devel.registerPlotter(devel);
     }
 
-    // Add the plots to the plot-designers
-    gpd_dist.registerPlotter(dist1_02_ptr);
-    gpd_dist.registerPlotter(dist2_02_ptr);
-    gpd_dist.registerPlotter(dist1_04_ptr);
-    gpd_dist.registerPlotter(dist2_04_ptr);
-    gpd_dist.registerPlotter(dist1_06_ptr);
-    gpd_dist.registerPlotter(dist2_06_ptr);
-    gpd_dist.registerPlotter(dist1_08_ptr);
-    gpd_dist.registerPlotter(dist2_08_ptr);
-
-    gpd_devel.registerPlotter(devel1_02_ptr);
-    gpd_devel.registerPlotter(devel2_02_ptr);
-    gpd_devel.registerPlotter(devel1_04_ptr);
-    gpd_devel.registerPlotter(devel2_04_ptr);
-    gpd_devel.registerPlotter(devel1_06_ptr);
-    gpd_devel.registerPlotter(devel2_06_ptr);
-    gpd_devel.registerPlotter(devel1_08_ptr);
-    gpd_devel.registerPlotter(devel2_08_ptr);
-
-    // Write the results out to files
     gpd_dist.writeToFile("multiplierDistributions.C");
     gpd_devel.writeToFile("sigmaDevelopment.C");
+    return result;
 }

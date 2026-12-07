@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GSPMCStagingRingT, the ring of pools that a background producer fills with
+ * words (hap's random numbers) while readers claim chunks without a lock. The cases pin the fill,
+ * the claims, and that concurrent readers only ever see filled words. A red means a reader gets
+ * words that were never filled.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -54,7 +62,10 @@ constexpr std::uint64_t K_SENTINEL = 0xA5A5A5A5DEADBEEFULL;
  * @brief A fill that paints every word of a pool with the same sentinel. With this fill EVERY word
  * any reader ever claims must equal the sentinel: an older (stale) generation was painted the same,
  * and a torn old-or-new word mixes two sentinels -- still the sentinel. So any non-sentinel word is a
- * genuine bug (garbage / wrong offset / uninitialised), giving a zero-flake validity oracle.
+ * genuine bug (garbage, an offset outside the pools, uninitialised memory), giving a zero-flake
+ * validity oracle. A wrong offset inside the pools reads the sentinel too; the offsets are checked by
+ * the case of consecutive claims. A chunk handed out twice is accepted by design (see the class), so
+ * the concurrent case does not and cannot check that chunks are unique.
  */
 void sentinelFill(std::uint64_t *dst, std::size_t n) {
     for(std::size_t i = 0; i < n; ++i) {

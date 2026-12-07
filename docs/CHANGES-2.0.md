@@ -1076,6 +1076,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 ## 7. Renames and small API removals
 
+- **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
+  `docs/api-surface/` record -- public classes and members, configuration keys and their values,
+  command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
+  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
 - **The genome builder's add calls say what their numbers are.** `addDouble(2, -5., 5.)` compiled
   and was one parameter with the value 2; a reader of `addDoublePlainGroup(8, -1., 1.)` could not
   see that -1 and 1 were no bounds. One template, `add<T>`, adds every type: `add<T>(n, spec)` adds
@@ -2018,7 +2022,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
 
   A parameter without a start value (`.init()`) starts in the middle of its init range, not at its
-  lower end (behaviour change: an individual given as a seed no longer sits in a corner).
+  lower end (behaviour change: an individual given as a seed no longer sits in a corner). Every
+  individual `GFunctionIndividualFactory` produces starts at random values within its init range,
+  not at the middle, which is the optimum of most benchmark functions.
   - The handles are made only by what hands them out: the constructors of `Genome::GParameterHandleT`
     (the add calls of `GGenomeBuilder`), `OA::GGroupConfigHandleT` and `OA::GGroupSelectionHandle`
     (`groupDouble()` etc. and `forLabel()` of `GAdaptionConfig`) are private, so the freeze does not

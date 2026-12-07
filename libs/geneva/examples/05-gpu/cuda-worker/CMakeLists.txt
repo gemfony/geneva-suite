@@ -136,7 +136,7 @@ GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
 	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer threads
 		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)" )
 SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
-GEM_TEST_SIZE(GCUDAWorker_CPU L)
+GEM_TEST_SIZE(GCUDAWorker_CPU M)
 
 # The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
 # meta program (GMetaOptimizer --tune_program, example meta-optimizer), meta-optimization/config. Its
@@ -190,13 +190,13 @@ IF ( GEM_BUILD_TESTS )
 		GMetaOptimizerProgramIndividual-obj )
 	ADD_TEST ( NAME GImageIndividualTests COMMAND GImageIndividualTests "~[gpu]"
 		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( GImageIndividualTests PROPERTIES LABELS "geneva;example" )
+	SET_TESTS_PROPERTIES ( GImageIndividualTests PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
 	GEM_TEST_SIZE ( GImageIndividualTests M )
 	# The kernel against the CPU score: registered only where this host has a CUDA device
 	IF ( GEM_CUDA_DEVICE_FOUND )
 		ADD_TEST ( NAME GImageIndividualGpuTests COMMAND GImageIndividualTests "[gpu]"
 			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" )
+		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
 		GEM_TEST_SIZE ( GImageIndividualGpuTests S )
 	ENDIF ()
 ENDIF ()
@@ -220,7 +220,7 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 	SET_TESTS_PROPERTIES ( GCUDAWorker_NetworkedClient PROPERTIES
 		LABELS "geneva;example" PROCESSORS 4
 		FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]" )
-	GEM_TEST_SIZE(GCUDAWorker_NetworkedClient L)
+	GEM_TEST_SIZE(GCUDAWorker_NetworkedClient M)
 ENDIF ()
 
 INSTALL ( TARGETS ${EXECUTABLENAME} GImageIndividual

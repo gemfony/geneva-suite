@@ -79,7 +79,7 @@ IF(GEM_USE_CUDA_RNG_ENABLED)
 			-DRUNS=20
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoCudaShutdownNoise.cmake
 	)
-	SET_TESTS_PROPERTIES(GCudaRngShutdownNoise PROPERTIES LABELS "geneva;example")
+	SET_TESTS_PROPERTIES(GCudaRngShutdownNoise PROPERTIES LABELS "geneva;example" TIMEOUT 600)
 	GEM_TEST_SIZE(GCudaRngShutdownNoise M)
 ENDIF()
 

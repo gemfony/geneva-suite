@@ -27,7 +27,7 @@
  *
  ********************************************************************************/
 
-// Step-3b integration test: a GArchive (de)serializes a smart pointer to a
+// Integration test: a GArchive (de)serializes a smart pointer to a
 // hierarchy root and reconstructs the exact DYNAMIC type on load, through the
 // registry-thunk dispatch. Exercises both codecs, both smart-pointer flavours,
 // the null pointer, containers of polymorphic pointers, and the parent slice of
@@ -118,7 +118,8 @@ protected:
 // A derived type whose default constructor is PRIVATE (only de-serialization needs it), befriending
 // GReflectiveInterfaceAccess exactly as a real mixin-managed geneva class does. This exercises the
 // private-ctor factory path in registerArchivable: the registry factory cannot std::make_unique it,
-// so it must reconstruct through GReflectiveInterfaceAccess::construct (regression for that seam).
+// so it must reconstruct through GReflectiveInterfaceAccess::construct. Guards against a private
+// default constructor making the type unloadable.
 class GPolyC : public GReflectiveInterfaceT<GPolyC, GPolyBase> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -343,17 +344,12 @@ TEST_CASE(
     // At least one hierarchy (GPolyBase) has archivable types, so a checker is registered.
     CHECK(Gem::Weft::archiveRegisteredHierarchyCount() >= 1);
 
-    // The identity-only type is reported ...
-    const bool flags_identity_only = std::ranges::any_of(gaps, [](const std::string &g) {
-        return g.contains("GPolyIdentityOnly");
-    });
-    CHECK(flags_identity_only);
-
-    // ... and the fully-archivable types are NOT.
-    for(const char *ok : {"\"PolyA\"", "\"PolyB\"", "\"PolyC\""}) {
-        const bool flagged =
-            std::ranges::any_of(gaps, [&](const std::string &g) { return g.contains(ok); });
-        CHECK_FALSE(flagged);
+    // The identity-only type is reported, and it is the only gap: the archivable types are not (a
+    // gap names the wire tag, which is the type name, "GPolyA").
+    REQUIRE(gaps.size() == 1);
+    CHECK(gaps.front().contains("\"GPolyIdentityOnly\""));
+    for(const char *ok : {"\"GPolyBase\"", "\"GPolyA\"", "\"GPolyB\"", "\"GPolyC\""}) {
+        CHECK_FALSE(gaps.front().contains(ok));
     }
 
     // The hard assertion form throws while the gap stands.

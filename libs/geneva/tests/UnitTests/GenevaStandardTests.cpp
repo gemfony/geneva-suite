@@ -92,13 +92,13 @@ using Gem::Common::Testing::GEqualityPrinter;
 
 namespace Gem::Common::Testing {
 
-/** @brief Individuals::GTestIndividual2 -- public constructor (size, PERFOBJECTTYPE). */
+/** @brief Individuals::GTestIndividual2 -- public constructor (size, genome structure). */
 template <>
 inline std::shared_ptr<Individuals::GTestIndividual2>
 makeTestObject<Individuals::GTestIndividual2>() {
     return std::make_shared<Individuals::GTestIndividual2>(
         static_cast<std::size_t>(100),
-        Individuals::PERFOBJECTTYPE::PERFGDOUBLEOBJECT
+        Individuals::ParameterType::UNBOUNDED_PER_PARAMETER
     );
 }
 
@@ -562,12 +562,13 @@ TEST_CASE(
 }
 
 // GGenome serializes, loads and compares the members of a single localMembers() declaration.
-// GGenome is the central serialised base for all individuals. This test sets several of its
-// localMembers()-listed members to non-default values (the adaption limits and the stall /
-// best-known-fitness book-keeping) and checks they survive both an in-memory load() (clone path)
-// AND a wire round-trip; if any member were dropped from serialize()/load_()/compare_(), one of
-// those would fail. The shared optimization direction (carried by the policy) is checked alongside.
-// Exercised on the concrete GTestIndividual1 (a GGenome subclass).
+// GGenome is the central serialised base for all individuals. This test gives members of that list
+// values other than those of the object it loads into -- the assigned iteration, the parameter
+// values and, through evaluation, the stored result and the processing status -- and checks them by
+// getter after an in-memory load() (clone path) and after a wire round-trip in both modes; a member
+// dropped from serialize()/load_()/compare_() keeps the value of the target, which the getters see
+// even where compare() uses the same list. The shared optimization direction (carried by the
+// policy) is checked alongside. Exercised on the concrete GTestIndividual1 (a GGenome subclass).
 TEST_CASE(
     "GGenome (via GTestIndividual1) round-trips its serialised members",
     "[geneva][serialization]"
@@ -578,7 +579,20 @@ TEST_CASE(
         Individuals::GTestIndividual1 ind;
         ind.setAssignedIteration(7);
         ind.settings().max_mode = MaxMode::MAXIMIZE;
+        ind.setParameterValues<double>(std::vector<double>(ind.countParameters<double>(), 0.5));
+        ind.process();
         return ind;
+    };
+    // GTestIndividual1 is a parabola over 100 values; at 0.5 each it evaluates to 25
+    auto const check_restored = [](const Individuals::GTestIndividual1 &restored) {
+        CHECK(restored.assignedIteration() == 7);
+        CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
+        CHECK(
+            restored.parameterValues<double>() ==
+            std::vector<double>(restored.countParameters<double>(), 0.5)
+        );
+        CHECK(restored.is_processed());
+        CHECK(restored.rawFitness(0) == 25.);
     };
 
     // --- in-memory load() (clone path) ---
@@ -587,9 +601,7 @@ TEST_CASE(
         Individuals::GTestIndividual1 restored; // defaults
 
         REQUIRE_NOTHROW(restored.load(original));
-
-        CHECK(restored.assignedIteration() == 7);
-        CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
+        check_restored(restored);
 
         GEqualityPrinter const gep(
             "GGenome-load-roundtrip",
@@ -605,9 +617,7 @@ TEST_CASE(
         Individuals::GTestIndividual1 restored; // defaults
 
         REQUIRE_NOTHROW(restored.fromString(original.toString(mode), mode));
-
-        CHECK(restored.assignedIteration() == 7);
-        CHECK(restored.settings().max_mode == MaxMode::MAXIMIZE);
+        check_restored(restored);
 
         GEqualityPrinter const gep("GGenome-roundtrip", pow(10, -7), Gem::Common::CE_WITH_MESSAGES);
         CHECK(gep.isSimilar(restored, original));

@@ -36,8 +36,9 @@ demonstrate and check the libraries, but do not show the full range of their use
 - The processes of a distributed run communicate over a trusted network, a cluster or a connection
   protected by a VPN or an ssh tunnel. The libraries do not authenticate their peers or encrypt their
   traffic.
-- Linux is the main platform, with recent versions of GCC and Clang, CMake and a small set of Boost
-  components. Other platforms are not excluded, but they are not tested.
+- Linux is the supported and tested platform, with recent versions of GCC and Clang, CMake and a small
+  set of Boost components. For macOS a port is prepared but has not been built or tested there
+  (INSTALL says what that means).
 - Random numbers are not reproducible from one run to the next, and results are judged statistically. A
   program that needs reproducible random numbers uses the engines of the C++ standard library.
 - A long run ends cleanly when a batch system sends its warning (SIGHUP or SIGUSR1), and it can be

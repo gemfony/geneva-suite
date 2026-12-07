@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GMutableCellT, the cell of a handle that is replaced and read concurrently.
+ * The cases pin get, set, getOrSet and clear, a single factory call under a race, and that a read
+ * stays whole while another thread replaces the value.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
@@ -168,6 +175,8 @@ TEST_CASE("GMutableCellT: concurrent getOrSet calls the factory once", "[common]
     }
 }
 
+// Every vector is built whole before set(), so a missing lock shows here mostly as a crash, not as a
+// torn read: the check below is a backstop, and the detector is the ThreadSanitizer build.
 TEST_CASE("GMutableCellT: concurrent set get and clear keep every read whole", "[common][cell]") {
     GMutableCellT<std::shared_ptr<std::vector<int>>> cell;
     constexpr std::size_t N_ROUNDS = 2000;

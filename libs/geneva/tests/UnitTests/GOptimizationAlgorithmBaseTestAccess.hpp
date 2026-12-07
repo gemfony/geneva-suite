@@ -106,6 +106,11 @@ struct GOptimizationAlgorithmBaseTestAccess {
     ) {
         GOptimizationAlgorithmBase::retainIntegrableLateReturns(items, seen);
     }
+    /** @return The late returns of the registered consumer that @p alg would integrate now */
+    static std::vector<std::unique_ptr<Genome::GGenome>>
+    oldWorkItems(const GOptimizationAlgorithmBase &alg) {
+        return alg.getOldWorkItems();
+    }
     /** Adds the clean individuals of the population of @p alg to @p archive */
     static void addCleanStoredBests(
         GOptimizationAlgorithmBase &alg,

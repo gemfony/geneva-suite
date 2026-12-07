@@ -65,8 +65,7 @@ namespace {
 /** @brief A tiny flat sphere: 3 constrained doubles in [-5, 5), started at 3.0. The inner problem. */
 class GInnerSphere : public Genome::GGenomeT<GInnerSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "InnerSphere";
 
     GInnerSphere() {
@@ -105,8 +104,7 @@ protected:
  */
 class GMetaSphere : public Genome::GGenomeT<GMetaSphere> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "MetaSphere";
 
     GMetaSphere() {

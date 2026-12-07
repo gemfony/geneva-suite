@@ -188,7 +188,18 @@ TEMPLATE_TEST_CASE(
     CHECK(function(4) == 8);
 
     typename TestType::template type<int(const Holder &)> member = &Holder::get;
+    // GCC 15 (with -fno-assume-sane-operators-new-delete, which the test directories set) warns
+    // -Warray-bounds in std::invoke_r here: a call through a member function pointer is compiled
+    // with a branch for a virtual member, which reads a vtable pointer from the object. Holder has
+    // none, but get() is not virtual, so that branch never runs; the warning is benign.
+#if defined(__GNUC__) && not defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
     CHECK(member(Holder{}) == 3);
+#if defined(__GNUC__) && not defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 }
 
 TEMPLATE_TEST_CASE(

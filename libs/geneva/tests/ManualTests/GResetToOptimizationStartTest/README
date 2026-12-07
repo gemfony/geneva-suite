@@ -1,2 +1,5 @@
-This test allows to check the functionality of the resetToOptimizationDefaults() function available
-in optimization algorithms.
+This test checks resetToOptimizationStart() of the optimization algorithms:
+each algorithm given with -a (by default every registered algorithm) runs
+three times on a new individual and is reset after each run, after which it
+must hold no individual and must have forgotten its iteration, its
+evaluations, its stalls and its best fitness.

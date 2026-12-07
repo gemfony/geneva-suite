@@ -27,6 +27,14 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of the described-struct settings (GSettings): one description per struct drives
+ * its configuration file, its command line and its serialization. The cases pin each kind of value,
+ * the written file, the command line, the refusals of values outside their rules, optional values,
+ * and run-time lists of settings. A red means a setting is read wrong or silently ignored.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -300,7 +308,7 @@ TEST_CASE("A described struct is read from the command line", "[common][settings
         CHECK(read.ping == 3s);
         CHECK(read.port == 4711);
     }
-    SECTION("an unsigned number is refused when negative (it was read as the largest value)") {
+    SECTION("an unsigned number is refused when negative and does not wrap to the largest value") {
         CHECK_THROWS_AS(parsedSample({"--count", "-1"}), GCommandLineError);
         CHECK_THROWS_WITH(parsedSample({"--port", "-1"}), ContainsSubstring("port"));
         CHECK_THROWS_AS(parsedSample({"--port", "70000"}), GCommandLineError);
@@ -407,7 +415,7 @@ TEST_CASE("A std::optional member is written only when its option is given", "[c
     const auto none = parse({});
     CHECK_FALSE(none.max_iterations.has_value());
     CHECK_FALSE(none.max_seconds.has_value());
-    // -1 is a value like any other of a signed type, not "not given"
+    // 0 is a value like any other, not "not given"; a negative duration is refused
     const auto given = parse({"--max_iterations", "0", "--max_seconds", "30"});
     CHECK(given.max_iterations == 0U);
     CHECK(given.max_seconds == 30s);
@@ -933,6 +941,19 @@ TEST_CASE("A run-time description with a value that may be not set", "[common][s
     GParserBuilder file;
     registerFileSettings(file, bound, list);
     CHECK(file.numberOfFileOptions() == 1);
+    const auto path = scratchPath("run_time_optional.json");
+    std::filesystem::remove(path);
+    file.writeConfigFile(path);
+    CHECK(parseJsonFile(path).at("max_iterations").at("value") == boost::json::value(4));
+
+    // Not set: the entry is null
+    WithOptional unset;
+    GParserBuilder unset_file;
+    registerFileSettings(unset_file, unset, list);
+    std::filesystem::remove(path);
+    unset_file.writeConfigFile(path);
+    CHECK(parseJsonFile(path).at("max_iterations").at("value").is_null());
+    std::filesystem::remove(path);
 }
 
 /******************************************************************************/

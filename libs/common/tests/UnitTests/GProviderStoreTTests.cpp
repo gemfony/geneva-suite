@@ -27,6 +27,13 @@
  *
  ********************************************************************************/
 
+/**
+ * @file
+ * @brief The tests of GProviderStoreT, the process-wide store of named providers (the factories of
+ * algorithms and individuals, looked up by their mnemonic): registration by name, retrieval, and
+ * that the store is one per process.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>

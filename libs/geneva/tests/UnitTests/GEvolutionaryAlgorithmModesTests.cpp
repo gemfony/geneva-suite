@@ -28,12 +28,13 @@
  ********************************************************************************/
 
 /**
- * Validation + head-to-head convergence checks for the adaptive EA modes vs the unscaled
- * self-adaptive mode of GEvolutionaryAlgorithm ("ea"). The headline test runs both on a
- * HIGH-DIMENSIONAL sphere (the CPU proxy for the GPU image benchmark) for the same budget and
- * asserts the adaptive variant reaches a markedly lower fitness -- precisely the
- * fine-convergence-near-the-optimum behaviour the stock EA lacks at large n because its sigma
- * self-adaption rate is fixed (not scaled by n).
+ * The modes of the evolutionary algorithm ("ea"): its step controls (SELF_ADAPT, SELF_ADAPT_SCALED,
+ * ONE_FIFTH, CSA) and sorting modes, with the head-to-head comparisons against the unscaled
+ * self-adaption on high-dimensional spheres ([highdim], [highdim10k]: release-only runs); the
+ * recombination of sigma per group; the parent and child roles and population sizes; the Pareto
+ * modes (dominance, crowding distance, the global Pareto archive and its trim); the progress lines
+ * of a run; the sorting mode in configuration files; and the given and automatic sigma_sigma rates.
+ * Stochastic results are judged by measured bars over the best of a few runs (Invariant 18).
  */
 
 #include <catch2/catch_approx.hpp>
@@ -105,8 +106,7 @@ namespace {
 template <std::size_t N>
 class GHighDimSphereT : public Genome::GGenomeT<GHighDimSphereT<N>> {
 public:
-    using genome_only =
-        void; // b2: genome-only flat leaf -- opt into GGenomeT's empty localMembers_()
+    using genome_only = void; // genome-only flat leaf: GGenomeT's empty localMembers_()
     static constexpr std::string_view class_name =
         Gem::Common::templateClassName<"HighDimSphereModes", N>();
 
@@ -424,9 +424,11 @@ TEST_CASE("ea and sa evaluate a child that no adaption changed", "[ea][oa]") {
 /******************************************************************************/
 
 TEST_CASE("ea optimizes a flat individual (basic)", "[ea][oa]") {
-    // Converges from the f = 5*4 = 20 start. Single runs are stochastic with a long tail (Invariant
-    // 18; measured over 100 runs: median 7e-4, 90th percentile 0.05, largest 2.5, and one run in a
-    // full suite reached 5.2), so the case is judged by the best of three runs.
+    // The default step control drives a 5-dimensional sphere; a red means that the EA no longer
+    // converges on the simplest problem. Converges from the f = 5*4 = 20 start. Single runs are
+    // stochastic with a long tail (Invariant 18; measured over 100 runs: median 7e-4, 90th
+    // percentile 0.05, largest 2.5, and one run in a full suite reached 5.2), so the case is judged
+    // by the best of three runs.
     constexpr int REPS = 3;
     double f = std::numeric_limits<double>::max();
     for(int r = 0; r < REPS; ++r) {
@@ -457,10 +459,10 @@ TEST_CASE("ea self-registers its mnemonic in the OA factory store", "[ea][oa]") 
 
 /******************************************************************************/
 
-TEST_CASE("ea SELF_ADAPT mode reproduces the classic algorithm and SCALED beats it", "[ea][oa]") {
-    // With StepControl=SELF_ADAPT, the EA IS the classic algorithm (no dimension scaling); with the same
-    // budget + config the dimension-scaled mode must do at least as well -- demonstrating the scaling
-    // is the lever. f start = 20*4 = 80. Single runs are stochastic (Invariant 18): each mode is
+TEST_CASE("ea SELF_ADAPT makes progress and SELF_ADAPT_SCALED is at least as good", "[ea][oa]") {
+    // With StepControl=SELF_ADAPT, the EA self-adapts without dimension scaling; with the same
+    // budget and config the dimension-scaled mode must do at least as well -- the scaling is the
+    // lever. f start = 20*4 = 80. Single runs are stochastic (Invariant 18): each mode is
     // judged by its best of a few runs. (Measured over 20 runs per mode: SELF_ADAPT 0.03-47,
     // SELF_ADAPT_SCALED 2e-5-8e-4.)
     constexpr int REPS = 3;
@@ -483,34 +485,59 @@ TEST_CASE("ea SELF_ADAPT mode reproduces the classic algorithm and SCALED beats 
 
 /******************************************************************************/
 
-TEST_CASE("ea Pareto modes still work on a single-objective problem", "[ea][oa][pareto]") {
-    // Pareto comes from the EA base; verify both Pareto sorting modes compile + run (they degenerate to
-    // single-eval on a single-criterion individual, which must still converge, not crash).
-    for(auto const mode :
-        {Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_PLUS_NU_PARETO,
-         Gem::Geneva::OptimizationAlgorithms::SortingMode::MU_COMMA_NU_PARETO}) {
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
-        p->settings().population_size = 18;
-        p->settings().n_parents = 6;
-        p->settings().max_iterations = 120;
-        p->settings().report_interval = 100000;
-        p->settings().sorting_mode = mode;
-        GHighDimSphereT<5> const src;
-        p->push_back(src.clone());
-        p->setAdaptionConfig(src.testAdaptionConfig());
-        CHECK_NOTHROW(p->optimize());
-        auto best = p->getBestGlobalIndividual<GHighDimSphereT<5>>();
-        REQUIRE(best);
+TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][oa][pareto]") {
+    // On one criterion the Pareto sorting degenerates to sorting by that criterion, so both Pareto
+    // modes must still select the better individuals and converge from the f = 5 * 4 = 20 start. A
+    // red means that the Pareto selection keeps parents at random or keeps the worst. Measured over
+    // 30 single runs: plus mode median 2e-9, largest 2.0; comma mode median 3.5, largest 8.0. The
+    // bars are 0.1 (plus) and 10 (comma), each judged by the best of three runs with early out.
+    using OA::SortingMode;
+    for(auto const &[mode, bar] :
+        {std::pair{SortingMode::MU_PLUS_NU_PARETO, 0.1},
+         std::pair{SortingMode::MU_COMMA_NU_PARETO, 10.}}) {
+        auto const run = [mode] {
+            auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+            p->settings().population_size = 18;
+            p->settings().n_parents = 6;
+            p->settings().max_iterations = 120;
+            p->settings().report_interval = 100000;
+            p->settings().sorting_mode = mode;
+            GHighDimSphereT<5> const src;
+            p->push_back(src.clone());
+            p->setAdaptionConfig(src.testAdaptionConfig());
+            p->optimize();
+            auto best = p->getBestGlobalIndividual<GHighDimSphereT<5>>();
+            REQUIRE(best);
+            double f = 0.;
+            for(double const x : best->parameterValues<double>()) {
+                f += x * x;
+            }
+            return f;
+        };
+        double f = run();
+        for(int rerun = 1; rerun < 3 && f >= bar; ++rerun) {
+            f = (std::min)(f, run());
+        }
+        CAPTURE(mode, f);
+        CHECK(f < bar);
     }
 }
 
 /******************************************************************************/
 
 TEST_CASE("ea ONE_FIFTH and CSA controllers converge", "[ea][oa]") {
-    const double f_one_fifth = runAdaptiveEA<20>(40, 10, 200, StepControl::ONE_FIFTH);
-    CHECK(f_one_fifth < 20.0);
-    const double f_csa = runAdaptiveEA<20>(40, 10, 200, StepControl::CSA);
-    CHECK(f_csa < 20.0);
+    // The two global-sigma controllers converge on a 20-dimensional sphere from the f = 20 * 4 = 80
+    // start. A red means that a controller lets its sigma run away or collapse. Measured over 30
+    // single runs: ONE_FIFTH largest 0.008, CSA largest 0.017; the bar is 1, judged by the best of
+    // three runs with early out.
+    for(StepControl const sc : {StepControl::ONE_FIFTH, StepControl::CSA}) {
+        double f = runAdaptiveEA<20>(40, 10, 200, sc);
+        for(int rerun = 1; rerun < 3 && f >= 1.0; ++rerun) {
+            f = (std::min)(f, runAdaptiveEA<20>(40, 10, 200, sc));
+        }
+        CAPTURE(static_cast<int>(sc), f);
+        CHECK(f < 1.0);
+    }
 }
 
 /******************************************************************************/
@@ -621,25 +648,18 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
     // sigma_sigma=0.8 instantly random-walks the shared sigma) while a dimension-aware controller keeps
     // descending. Tagged separately so it can be skipped when time is tight.
     //
-    // Two parts, each made robust without weakening the claim:
-    //
-    //  (1) The stock EA is DETERMINISTICALLY frozen at the start: its fixed sigma_sigma=0.8 instantly
-    //      random-walks the one shared sigma, so no child ever beats the f=40000 start. This is the
-    //      headline high-dimensional failure of the fixed-rate self-adaption, and it is reliable.
-    //
-    //  (2) The dimension-scaled EA descends where the stock EA cannot. At this dimension/budget a single
-    //      run's progress is real but seed-marginal (the per-step variance Sum(delta^2) is comparable to
-    //      the achievable improvement, so an individual run occasionally registers no net gain). Rather
-    //      than a thin, flaky single-run "f_scaled < f_ea", we take the best over a few seeds --
-    //      a legitimate capability test for a stochastic optimiser -- which is essentially never frozen.
-    //      The single-global-sigma controllers (CSA / ONE_FIFTH) are NOT the lever here: at this tiny
-    //      budget their ~zero success rate collapses the one shared sigma and they freeze too; the
-    //      per-parameter dimension scaling (SELF_ADAPT_SCALED) is what makes progress at high n.
+    // The claim is the comparison only: the dimension-scaled EA ends below the stock EA. That the
+    // stock EA makes no progress at all is not asserted -- an improvement of the fixed-rate mode
+    // would break nothing. At this dimension and budget a single run's progress is real but
+    // marginal (the per-step variance is comparable to the achievable improvement, so a single run
+    // occasionally registers no net gain), so the best of three scaled runs counts. The
+    // single-global-sigma controllers (CSA / ONE_FIFTH) are not the lever here: at this small
+    // budget their success rate is near zero, the one shared sigma collapses and they freeze too;
+    // the per-parameter dimension scaling (SELF_ADAPT_SCALED) is what makes progress at high n.
     constexpr std::size_t N = 10000;
     constexpr double START =
         4.0 * static_cast<double>(N); // each of N parameters starts at 2.0 -> 4N = 40000
     const double f_ea = runStockEA<N>(20, 4, 300);
-    CHECK(f_ea >= 0.999 * START); // (1) stock EA frozen at the start
 
     double best_scaled = START;
     for(int seed_run = 0; seed_run < 3; ++seed_run) {
@@ -650,7 +670,7 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
         "n=10000 start=" << START << " : stock ea f=" << f_ea
                          << "  best-of-3 ea(SCALED) f=" << best_scaled
     );
-    CHECK(best_scaled < f_ea); // (2) the dimension-scaled EA descends below the frozen stock EA
+    CHECK(best_scaled < f_ea); // the dimension-scaled EA descends below the stock EA
 }
 
 /******************************************************************************/
@@ -1155,6 +1175,8 @@ TEST_CASE(
     "GEvolutionaryAlgorithm: the population sizes split into parents and children",
     "[geneva][ea]"
 ) {
+    // The population size and the number of parents of the settings decide how many individuals
+    // a run has and how many of them are parents; a red means that a run has another split.
     OA::GEvolutionaryAlgorithm ea;
 
     // Replaces the population by n randomly initialised test individuals
@@ -1227,6 +1249,8 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
 /******************************************************************************/
 
 TEST_CASE("ea writes its sorting method by name and reads a name or a number", "[ea][oa][config]") {
+    // A configuration file shows the sorting method by its name and accepts the name or its
+    // number; a red means that a file written by Geneva cannot be read back or a number is misread.
     using Gem::Geneva::OptimizationAlgorithms::SortingMode;
     const auto dir = Gem::Common::Testing::processScratchPath("geneva_ea_config_tests");
     std::filesystem::create_directories(dir);
@@ -1378,9 +1402,9 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
     CHECK(cfg.doubleGroups()[1].gauss.sigma_sigma == 0.5);
 }
 
-// An automatic rate is the number each algorithm used before rates could be left automatic: the
-// EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2 (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and
-// in simulated annealing, 0.2 on an int32 group always, 0 where a global step control owns sigma.
+// An automatic rate is: the EA's dimension-scaled rate under SELF_ADAPT_SCALED, 0.2
+// (DEFAULT_SIGMA_SIGMA) under SELF_ADAPT and in simulated annealing, 0.2 on an int32 group always,
+// 0 where a global step control owns sigma.
 TEST_CASE("an automatic sigma_sigma is the number each algorithm chooses", "[ea][sa][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(

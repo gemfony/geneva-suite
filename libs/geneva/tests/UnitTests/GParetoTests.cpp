@@ -34,6 +34,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -339,21 +340,21 @@ TEST_CASE("DTLZ2 evaluates its formula for any number of criteria", "[pareto]") 
 
 /******************************************************************************/
 
-TEST_CASE("a benchmark problem refuses a number of criteria it does not have", "[pareto]") {
-    CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 10, 3),
-        Gem::Common::GException
-    );
-    CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 10, 1),
-        Gem::Common::GException
-    );
-    // DTLZ2 takes at least as many parameters as criteria
-    CHECK_THROWS_AS(
-        GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 4, 5),
-        Gem::Common::GException
-    );
+TEST_CASE(
+    "a benchmark problem takes the criteria and parameters its definition allows",
+    "[pareto]"
+) {
+    // DTLZ2 takes any number of criteria from two on, with at least as many parameters as criteria;
+    // ZDT1 takes at least two parameters. The refusals of other criteria counts and of too few
+    // parameters for DTLZ2 are checked with their messages in GIndividualSettingsTests.cpp.
+    using Catch::Matchers::ContainsSubstring;
     CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 5, 5).numberOfResults() == 5);
+    CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 3).numberOfResults() == 3);
+    CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 2).numberOfResults() == 2);
+    CHECK_THROWS_WITH(
+        GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 1),
+        ContainsSubstring("the problem ZDT1 takes at least 2 parameters, not 1")
+    );
 }
 
 /******************************************************************************/
@@ -367,14 +368,6 @@ TEST_CASE("checkIndividual — GParetoBenchmarkIndividual", "[pareto][individual
             return std::make_shared<GParetoBenchmarkIndividual>(problem, 10, n_criteria);
         }});
     }
-}
-
-/******************************************************************************/
-
-TEST_CASE("a benchmark problem refuses too few parameters", "[pareto]") {
-    CHECK_THROWS_AS(GParetoBenchmarkIndividual(ParetoBenchmark::ZDT1, 1), Gem::Common::GException);
-    CHECK_THROWS_AS(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 2), Gem::Common::GException);
-    CHECK(GParetoBenchmarkIndividual(ParetoBenchmark::DTLZ2, 3).numberOfResults() == 3);
 }
 
 /******************************************************************************/

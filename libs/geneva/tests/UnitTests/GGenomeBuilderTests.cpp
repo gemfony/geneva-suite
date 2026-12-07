@@ -58,7 +58,7 @@ namespace Gem::Tests {
  */
 class GBuilderFormsIndividual : public GGenomeT<GBuilderFormsIndividual> {
 public:
-    using genome_only = void; // the genome is all the state there is
+    static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "GBuilderFormsIndividual";
 
     GBuilderFormsIndividual() = default;
@@ -475,8 +475,8 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     }
 
     SECTION("a floating-point range that is not finite, or whose width is not") {
-        // The widest bounds of a user who means "any value": upper - lower overflows, and the
-        // parameters became NaN. The message names the way to say "no bounds".
+        // The widest bounds of a user who means "any value": upper - lower overflows, which would make
+        // the parameters NaN. The message names the way to say "no bounds".
         constexpr double MAX = std::numeric_limits<double>::max();
         constexpr double INF = std::numeric_limits<double>::infinity();
         constexpr float FLOAT_NAN = std::numeric_limits<float>::quiet_NaN();
@@ -516,7 +516,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms is refused when it runs", "
     }
 
     SECTION("a bounded int32 start value outside the bounds, when the genome is set") {
-        // Refused as a double is; it was folded silently into the range (20 in [0, 9] read 0)
+        // Refused as a double is; guards against 20 being folded silently into [0, 9] (and read as 0)
         b.add<std::int32_t>(2, Genome::Bounds{0, 9}).init(std::vector<std::int32_t>{3, 20});
         CHECK_THROWS_WITH(
             GBuilderFormsIndividual(b.build()),
@@ -571,7 +571,7 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddInt32s<float, Genome::Bounds<std::int32_t>>);
     STATIC_REQUIRE_FALSE(CallsAddBools<double>);
 
-    // A bool or a character is no count: add<double>(true, ...) added one parameter, 'a' 97
+    // A bool or a character is no count: add<double>(true, ...) would add one parameter, 'a' 97
     STATIC_REQUIRE(CallsAddDoubles<std::size_t, Genome::Bounds<double>>);
     STATIC_REQUIRE(CallsAddDoubles<long, Genome::Bounds<double>>);
     STATIC_REQUIRE_FALSE(CallsAddDoubles<bool, Genome::Bounds<double>>);
@@ -587,8 +587,8 @@ TEST_CASE("GGenomeBuilder: misuse of the named forms does not compile", "[flat][
     STATIC_REQUIRE_FALSE(CallsAddInt32s<int, int, int>);
     STATIC_REQUIRE_FALSE(TakesNumbersWithoutName<GGenomeBuilder>);
 
-    // The same for a single parameter: a count, a start value and two bounds were told apart by their
-    // position only -- add<double>(2, -5., 5.) was one parameter with the value 2
+    // The same for a single parameter: a count, a start value and two bounds told apart by their
+    // position only would make add<double>(2, -5., 5.) one parameter with the value 2
     STATIC_REQUIRE(CallsAddDouble<Genome::Bounds<double>>);
     STATIC_REQUIRE(CallsAddInt32<Genome::Unbounded<std::int32_t>>);
     STATIC_REQUIRE(CallsAddBool<>);

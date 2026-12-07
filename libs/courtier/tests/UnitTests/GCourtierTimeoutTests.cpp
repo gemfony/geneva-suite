@@ -28,7 +28,7 @@
  ********************************************************************************/
 
 /**
- * Tier-1 tests for the courtier time limits -- the user's reclaim lease and give-up window, the
+ * Tests of the courtier time limits -- the user's reclaim lease and give-up window, the
  * explicit put-back -- and the clone-from-template refill. The networked timeout
  * logic lives in GNetworkedConsumerT independently of any actual socket, so it is exercised here
  * deterministically by a test subclass acting as a simulated transport: a driver thread plays the
@@ -58,6 +58,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GSimNetTestSupport.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GSettings.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -75,18 +76,10 @@ using namespace std::chrono_literals;
 namespace {
 
 using item_ptr = std::unique_ptr<GFaultyContainer>;
-
-/**
- * @brief A GNetworkedConsumerT with no real transport: it exposes the checkout/checkin/requeue
- * endpoints so a test driver thread can play "clients" against the dispatch_ machinery.
- */
-class GSimNetConsumer : public Courtier::GNetworkedConsumerT<GFaultyContainer> {
-public:
-    using item_type = GFaultyContainer;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkout;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::checkin;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requeue;
-};
+using Gem::Courtier::Tests::checkoutWithin;
+using Gem::Courtier::Tests::driveUntil;
+using Gem::Courtier::Tests::GSimNetConsumer;
+using Gem::Courtier::Tests::GStopAtEndT;
 
 /** @brief How the driver mistreats a chosen item the first time it sees it. */
 enum class Misbehave {
@@ -98,7 +91,7 @@ enum class Misbehave {
  * Runs @p batch through a GSimNetConsumer with a driver thread that processes items, but the FIRST
  * time it sees an item selected by @p victim it abandons or requeues it (per @p mode) -- simulating
  * a client death (reclaimed by the lease) or a session-death put-back. Returns once every slot is
- * resolved.
+ * resolved, or (a lost item) fails the case after a bound.
  */
 template <typename victim_pred_type>
 void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pred_type victim) {
@@ -117,45 +110,29 @@ void runWithMisbehaviour(std::vector<item_ptr> &batch, Misbehave mode, victim_pr
     });
 
     std::set<std::size_t> mistreated_once;
-    while(not finished.load()) {
-        auto p = consumer.checkout();
-        if(not p) {
-            std::this_thread::sleep_for(1ms);
-            continue;
-        }
+    const bool returned = driveUntil(consumer, finished, [&](item_ptr p) {
         const std::size_t id = p->get_stored_number();
         if(victim(id) && mistreated_once.insert(id).second) {
             if(mode == Misbehave::REQUEUE_IT) {
-                consumer.requeue(
-                    p->correlationId()
-                ); // immediate put-back (as a websocket session-death would do)
+                // an immediate put-back, as the death of a websocket session makes it
+                consumer.requeue(p->correlationId());
             }
             // mode == ABANDON: simply drop it -- never check it in; the reclaim lease must recover it
-            continue;
+            return;
         }
         p->process();
         consumer.checkin(std::move(p));
-    }
+    });
     worker.join();
+    CHECK(returned);
 }
-
-/**
- * @brief A GSimNetConsumer that also exposes the late-return buffer knobs/observers,
- * so a test can enable the buffer and inspect what it holds / has dropped.
- */
-class GLateNetConsumer : public GSimNetConsumer {
-public:
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::setLateReturnBuffer;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnBufferSize;
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::lateReturnDroppedCount;
-};
 
 /**
  * @brief Runs a fresh n-item batch fully to completion on @p consumer (every slot processed and
  * checked in), which advances the consumer's dispatch-round epoch by one. Used to age late-buffer
  * entries past their TTL.
  */
-void runFullBatch(GLateNetConsumer &consumer, std::size_t n) {
+void runFullBatch(GSimNetConsumer &consumer, std::size_t n) {
     auto batch = makeBatch(n);
     std::atomic<bool> finished{false};
     std::jthread worker([&] {
@@ -165,16 +142,12 @@ void runFullBatch(GLateNetConsumer &consumer, std::size_t n) {
         );
         finished.store(true);
     });
-    while(not finished.load()) {
-        auto p = consumer.checkout();
-        if(not p) {
-            std::this_thread::sleep_for(1ms);
-            continue;
-        }
+    const bool returned = driveUntil(consumer, finished, [&](item_ptr p) {
         p->process();
         consumer.checkin(std::move(p));
-    }
+    });
     worker.join();
+    CHECK(returned);
 }
 
 /**
@@ -182,7 +155,7 @@ void runFullBatch(GLateNetConsumer &consumer, std::size_t n) {
  * With no batch active, any correlation id is "inactive", so this exercises the late-return path.
  */
 void deliverLate(
-    GLateNetConsumer &consumer,
+    GSimNetConsumer &consumer,
     std::size_t stored,
     Courtier::CORRELATION_ID_TYPE corr
 ) {
@@ -242,12 +215,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
         );
         finished.store(true);
     });
-    while(not finished.load()) {
-        auto p = consumer.checkout();
-        if(not p) {
-            std::this_thread::sleep_for(1ms);
-            continue;
-        }
+    const bool returned = driveUntil(consumer, finished, [&](batch_item_ptr p) {
         const auto victim = std::ranges::find(victims, p->get_stored_number());
         if(victim != victims.end()) {
             // Never check it in -> stays unreturned -> retired MISSING -> retained
@@ -255,12 +223,13 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
             if(not held) {
                 held = std::move(p);
             }
-            continue;
+            return;
         }
         p->process();
         consumer.checkin(std::move(p));
-    }
+    });
     worker.join();
+    CHECK(returned);
     return slow;
 }
 
@@ -368,16 +337,8 @@ struct GWireProtocolT<GLateFaultItem> {
 
 namespace {
 
-/** @brief A networked consumer of GLateFaultItem with no real transport (as GSimNetConsumer). */
-class GLateFaultConsumer : public Courtier::GNetworkedConsumerT<GLateFaultItem> {
-public:
-    using item_type = GLateFaultItem;
-    using Courtier::GNetworkedConsumerT<GLateFaultItem>::checkout;
-    using Courtier::GNetworkedConsumerT<GLateFaultItem>::checkin;
-    using Courtier::GNetworkedConsumerT<GLateFaultItem>::setLateReturnBuffer;
-    using Courtier::GNetworkedConsumerT<GLateFaultItem>::lateReturnBufferSize;
-    using Courtier::GNetworkedConsumerT<GLateFaultItem>::lateReturnDroppedCount;
-};
+/** @brief A networked consumer of GLateFaultItem with no real transport */
+using GLateFaultConsumer = Gem::Courtier::Tests::GSimNetConsumerT<GLateFaultItem>;
 
 /**
  * @brief Makes @p n GLateFaultItem work items with the ids 0 .. n-1.
@@ -464,13 +425,13 @@ TEST_CASE(
 // not silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
 // drop (disabled buffer, capacity overflow, TTL expiry) is counted observably. Only the return of a
 // slot that had not returned when its batch ended is parked, so these tests let a batch retire with
-// slots abandoned by a slow worker (run_abandoning_forever) and check in that worker's copies late.
+// slots abandoned by a slow worker (runAbandoningForever) and check in that worker's copies late.
 
 TEST_CASE(
     "courtier(late): a late return for a finished batch is buffered and not silently dropped",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
     auto batch = makeBatch(3);
@@ -487,7 +448,7 @@ TEST_CASE(
     "courtier(late): getLateReturns() drains the buffer and transfers the items",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8);
 
     auto batch = makeBatch(4);
@@ -512,7 +473,7 @@ TEST_CASE(
     "courtier(late): buffering disabled (default) counts the drop but holds nothing",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer; // default cap == 0 -> buffering disabled
+    GSimNetConsumer consumer; // default cap == 0 -> buffering disabled
 
     deliverLate(consumer, 1, 0);
     deliverLate(consumer, 2, 1);
@@ -525,7 +486,7 @@ TEST_CASE(
     "courtier(late): the buffer is capacity-bounded and evicts and counts the oldest",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(
         /*cap*/ 2,
         /*ttl_rounds*/ 1000
@@ -558,7 +519,7 @@ TEST_CASE(
     "courtier(late): a buffered entry is evicted once it ages past its TTL in rounds",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 100, /*ttl_rounds*/ 2); // TTL of 2 dispatch rounds
 
     auto batch = makeBatch(3);
@@ -588,7 +549,7 @@ TEST_CASE(
     "courtier(late): a payload-only late return is applied to a retained original",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(
         /*cap*/ 8,
         /*ttl_rounds*/ 100
@@ -617,7 +578,7 @@ TEST_CASE(
     "courtier(late): a payload-only late return with no retained original is dropped",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 100);
 
     // No batch ever ran, so nothing is retained: a payload-only late return has nothing to be applied
@@ -637,7 +598,7 @@ TEST_CASE(
     "courtier(late): a retained original ages out of the retention store past its TTL",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(
         /*cap*/ 8,
         /*ttl_rounds*/ 2
@@ -669,7 +630,7 @@ TEST_CASE(
     "courtier(late): a late duplicate of a result that was completed in time is not parked",
     "[courtier][latereturn]"
 ) {
-    GLateNetConsumer consumer;
+    GSimNetConsumer consumer;
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 100); // buffering on
 
     SECTION("a second copy of a completed slot's result is dropped and counted") {
@@ -684,12 +645,7 @@ TEST_CASE(
             );
             finished.store(true);
         });
-        while(not finished.load()) {
-            auto p = consumer.checkout();
-            if(not p) {
-                std::this_thread::sleep_for(1ms);
-                continue;
-            }
+        const bool returned = driveUntil(consumer, finished, [&](item_ptr p) {
             p->process();
             if(not kept_item) {
                 // A deep copy of the first returned item and its outcome, to send the result twice
@@ -697,8 +653,9 @@ TEST_CASE(
                 kept_outcome = p->processingOutcome();
             }
             consumer.checkin(std::move(p));
-        }
+        });
         worker.join();
+        REQUIRE(returned);
         REQUIRE(kept_item);
         REQUIRE(countProcessed(batch) == 2);
         REQUIRE(consumer.retainedOriginalCount() == 0); // both slots returned in time
@@ -813,7 +770,7 @@ TEST_CASE(
         std::filesystem::remove(path);
     }
 
-    SECTION("the file has the keys and the defaults it had before the description") {
+    SECTION("the file holds exactly the documented keys with their defaults") {
         // The keys a user writes are a format contract (CODING-STYLE 4.4): the keys every
         // networked consumer's file holds (docs/config-reference/config/GWebsocketConsumer.json)
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
@@ -872,40 +829,16 @@ TEST_CASE(
 /******************************************************************************/
 // Routing and bookkeeping of returns inside an ACTIVE batch: the range of the slot index, a return
 // for a slot that was put back in the meantime, the dispatch state of slots outside a batch, and
-// the counters that make these paths observable.
-
-namespace {
-
-/**
- * @brief A GSimNetConsumer that also exposes dispatch_(), so a test can register a batch that
- * carries slots which do not take part in it (processBatch() refuses a slot that is neither due nor
- * processed).
- */
-class GRawDispatchConsumer : public GSimNetConsumer {
-public:
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::dispatch_;
-};
-
-/** @brief Blocks until @p consumer hands out an item (a batch must be, or become, active). */
-template <typename consumer_type>
-item_ptr checkoutBlocking(consumer_type &consumer) {
-    while(true) {
-        if(auto p = consumer.checkout()) {
-            return p;
-        }
-        std::this_thread::sleep_for(1ms);
-    }
-}
-
-} /* anonymous namespace */
+// the counters that make these paths observable. Each submitter is declared before a GStopAtEndT,
+// which releases its batch when a check fails half-way, so that the case ends instead of hanging.
 
 TEST_CASE(
     "courtier(routing): two slots more than 2^16 apart do not share a correlation id",
     "[courtier][routing]"
 ) {
-    // With a 16-bit slot index, slot 70000 aliased slot 70000 - 65536 = 4464: one result landed in
-    // the other's item and the second slot never completed. Only these two slots are populated, so
-    // the span is large but the batch is two items.
+    // Slots 65536 apart must get distinct correlation ids: if they shared one, the result of the
+    // high slot would be written into the low slot and the high slot would never complete. Only
+    // these two slots are populated, so the span is large but the batch is two items.
     constexpr std::size_t LOW = 4464;
     constexpr std::size_t HIGH = LOW + 65536;
     std::vector<item_ptr> batch(HIGH + 1);
@@ -919,12 +852,15 @@ TEST_CASE(
             Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
+    const GStopAtEndT stop_at_end(consumer);
 
-    auto first = checkoutBlocking(consumer);
-    auto second = checkoutBlocking(consumer);
+    auto first = checkoutWithin(consumer);
+    auto second = checkoutWithin(consumer);
+    REQUIRE(first);
+    REQUIRE(second);
     CHECK(first->correlationId() != second->correlationId());
 
-    // Return the HIGH slot first: with aliased ids it would have been written into the LOW slot.
+    // The HIGH slot returns first: with a shared id it would be written into the LOW slot.
     if(first->get_stored_number() != HIGH) {
         std::swap(first, second);
     }
@@ -952,8 +888,10 @@ TEST_CASE("courtier(routing): a return for a put-back slot is accepted", "[court
             Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
+    const GStopAtEndT stop_at_end(consumer);
 
-    auto p = checkoutBlocking(consumer);
+    auto p = checkoutWithin(consumer);
+    REQUIRE(p);
     consumer.requeue(p->correlationId()); // the slot is PENDING again, as after a lease reclaim
     CHECK(consumer.requeuedCount() == 1);
 
@@ -983,12 +921,14 @@ TEST_CASE(
     batch[1]->mark_as_ignorable();
     batch[1]->setDispatchState(Courtier::DispatchState::IN_FLIGHT);
 
-    GRawDispatchConsumer consumer;
+    GSimNetConsumer consumer;
     std::jthread worker([&] {
         consumer.dispatch_(std::span<item_ptr>(batch.data(), batch.size()));
     });
+    const GStopAtEndT stop_at_end(consumer);
 
-    auto p = checkoutBlocking(consumer); // the batch is registered once this returns
+    auto p = checkoutWithin(consumer); // the batch is registered once this returns
+    REQUIRE(p);
     CHECK(p->get_stored_number() == 0);
     CHECK(batch[1]->dispatchState() == Courtier::DispatchState::NONE);
 
@@ -1010,9 +950,12 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
             Courtier::GSubmissionPolicy::full_success_or_fatal()
         );
     });
+    const GStopAtEndT stop_at_end(consumer);
 
-    auto a = checkoutBlocking(consumer);
-    auto b = checkoutBlocking(consumer);
+    auto a = checkoutWithin(consumer);
+    auto b = checkoutWithin(consumer);
+    REQUIRE(a);
+    REQUIRE(b);
     a->process();
     auto duplicate = std::make_unique<GFaultyContainer>(*a); // same correlation id as a
     consumer.checkin(std::move(a));
@@ -1031,40 +974,6 @@ TEST_CASE("courtier(routing): duplicates and empty checkouts are counted", "[cou
 // set only once the clone is made: a throwing clone must not leave checkout() with the slot in
 // flight and nobody holding it, so that without a time limit the batch would never end.
 
-namespace {
-
-/**
- * @brief A GRawDispatchConsumer that can also be stopped, so a test whose batch does not finish can
- * still end instead of hanging.
- */
-class GStoppableRawDispatchConsumer : public GRawDispatchConsumer {
-public:
-    using Courtier::GNetworkedConsumerT<GFaultyContainer>::requestStop;
-};
-
-/**
- * @brief Stops @p consumer at the end of a scope, so that a batch that still waits when a test
- * fails half-way is released and its submitter can be joined.
- */
-class GStopAtEnd {
-public:
-    explicit GStopAtEnd(GStoppableRawDispatchConsumer &consumer)
-      : consumer_(consumer) {
-    }
-    ~GStopAtEnd() {
-        consumer_.requestStop();
-    }
-    GStopAtEnd(const GStopAtEnd &) = delete;
-    GStopAtEnd &operator=(const GStopAtEnd &) = delete;
-    GStopAtEnd(GStopAtEnd &&) = delete;
-    GStopAtEnd &operator=(GStopAtEnd &&) = delete;
-
-private:
-    GStoppableRawDispatchConsumer &consumer_;
-};
-
-} /* anonymous namespace */
-
 TEST_CASE(
     "courtier(checkout): an item whose clone throws is flagged as failed and the batch completes",
     "[courtier][routing]"
@@ -1078,7 +987,7 @@ TEST_CASE(
         p->set_processing_status(Courtier::ProcessingStatus::DO_PROCESS);
     }
 
-    GStoppableRawDispatchConsumer consumer; // no give-up window can hide a stuck slot (the default)
+    GSimNetConsumer consumer; // no give-up window can hide a stuck slot (the default)
     consumer.setCloneFunction([standard](const item_ptr &src) -> item_ptr {
         if(src->get_stored_number() == BAD) {
             if(standard) {
@@ -1149,7 +1058,7 @@ TEST_CASE(
     const Courtier::SUBMISSION_UUID_TYPE foreign_uuid{Courtier::Detail::lineageSalt() ^ 1U, 42};
 
     auto batch = makeBatch(1);
-    GStoppableRawDispatchConsumer consumer; // no give-up window ends the batch behind our back
+    GSimNetConsumer consumer; // no give-up window ends the batch behind our back
     consumer.setLateReturnBuffer(/*cap*/ 8, /*ttl_rounds*/ 8); // a misrouted return could be parked
 
     auto submitter = std::async(std::launch::async, [&] {
@@ -1160,9 +1069,10 @@ TEST_CASE(
     });
     // Declared after the submitter, so it is destroyed first: a test that fails half-way releases
     // the waiting batch, and the future can be joined.
-    const GStopAtEnd stop_at_end{consumer};
+    const GStopAtEndT stop_at_end{consumer};
 
-    auto p = checkoutBlocking(consumer);
+    auto p = checkoutWithin(consumer);
+    REQUIRE(p);
     p->process();
 
     const auto processing_time = [](const item_ptr &item) {
