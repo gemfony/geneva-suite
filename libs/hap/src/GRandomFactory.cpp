@@ -250,9 +250,15 @@ seed_type GRandomFactory::getSeed() {
  * Note that this function may delete its argument (via reset) if it cannot be
  * added to the return buffer.
  *
- * @param p An rvalue unique_ptr to a partially used work package; ownership is taken (moved into the return buffer or reset)
+ * @param p An rvalue unique_ptr to a partially used work package; ownership is taken (moved into the return buffer or reset);
+ *        an empty pointer is refused with GException, here in the caller's thread, so that it never
+ *        reaches a producer
  */
 void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
+    Gem::Common::checkThat(
+        p != nullptr,
+        "GRandomFactory::returnUsedPackage(): the package handed back is empty"
+    );
     // We try to add the item to the p_ret_bfr_ queue.
     if(not p_ret_bfr_.try_push(std::move(p))) {
         p.reset();
@@ -576,10 +582,8 @@ void GRandomFactory::producer(seed_type seed, std::shared_ptr<GProducerStart> st
             // First we try to retrieve a "recycled" item from the p_ret_bfr_ buffer. If this
             // fails (likely because the buffer is empty), we create a new item instead
             if(auto recycled = p_ret_bfr_.try_pop()) {
+                // returnUsedPackage() admits no empty pointer
                 p = std::move(*recycled);
-                // If we reach this line, we have successfully retrieved a recycled container.
-                // First do some error-checking
-                Gem::Common::checkThat(nullptr != p, "Got empty recycling pointer");
 
                 // Replace "used" random numbers with new ones
                 fill(p, /*fresh=*/false);

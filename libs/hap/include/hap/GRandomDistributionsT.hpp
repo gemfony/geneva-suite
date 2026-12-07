@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
@@ -55,21 +56,33 @@ namespace Gem::Hap {
  * long double on EVERY call (to decide how many generator invocations to consume); for a
  * 2^64-range generator (xoshiro256++) that long-double log dominated the float adaption path
  * -- ~19% of host time, measured. Here the high bits are simply scaled: 53 for double, 24 for
- * float. Assumes a 64-bit generator (Hap's G_CPU_BASE_GENERATOR).
+ * float. That needs a generator of 64 random bits (Hap's G_CPU_BASE_GENERATOR); any other
+ * generator (std::mt19937 with its 32 bits) is served by std::generate_canonical, whose result is
+ * kept below 1 (a standard library may round it up to 1).
  *
  * @tparam fp_type The floating point type to produce (float or double)
- * @tparam urbg_type The uniform-random-bit-generator type (must yield 64-bit values via operator())
- * @param g The generator to draw a 64-bit value from
+ * @tparam urbg_type The uniform-random-bit-generator type
+ * @param g The generator to draw from
  * @return A uniformly distributed value in the half-open interval [0,1)
  */
-template <std::floating_point fp_type, class urbg_type>
+template <std::floating_point fp_type, std::uniform_random_bit_generator urbg_type>
 inline fp_type fastUniform01(urbg_type &g) {
-    const auto x = static_cast<std::uint64_t>(g());
-    if constexpr(std::is_same_v<fp_type, double>) {
-        return static_cast<double>(x >> 11) * 0x1.0p-53; // 53-bit mantissa
+    if constexpr(
+        urbg_type::min() == 0 && urbg_type::max() == std::numeric_limits<std::uint64_t>::max()
+    ) {
+        const auto x = static_cast<std::uint64_t>(g());
+        if constexpr(std::is_same_v<fp_type, double>) {
+            return static_cast<double>(x >> 11) * 0x1.0p-53; // 53-bit mantissa
+        }
+        else {
+            return static_cast<float>(x >> 40) * 0x1.0p-24f; // 24-bit mantissa
+        }
     }
     else {
-        return static_cast<float>(x >> 40) * 0x1.0p-24f; // 24-bit mantissa
+        return std::min(
+            std::generate_canonical<fp_type, std::numeric_limits<fp_type>::digits>(g),
+            std::nextafter(fp_type(1), fp_type(0))
+        );
     }
 }
 

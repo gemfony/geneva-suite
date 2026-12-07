@@ -49,12 +49,15 @@
 #include <tuple>
 #include <vector>
 
+#include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 #include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
+using Gem::Weft::GBinaryIArchive;
+using Gem::Weft::GBinaryOArchive;
 using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
@@ -302,6 +305,82 @@ TEST_CASE(
     REQUIRE(entry.is_object());
     CHECK(entry.as_object().contains("key"));
     CHECK(entry.as_object().contains("value"));
+}
+
+// ---------------------------------------------------------------------------
+// Two values under one key of a JSON object are refused when saving: the second would replace the
+// first, and the load would read the second value into both members. The binary format has no
+// keys and round-trips the same classes.
+
+namespace {
+
+/** @brief Writes its two members without a name */
+struct UnnamedPair {
+    std::int32_t first = 0;
+    std::int32_t second = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar & first;
+        ar & second;
+    }
+    bool operator==(const UnnamedPair &) const = default;
+};
+
+struct NamedBase {
+    std::int32_t value = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::makeNvp("value", value);
+    }
+};
+
+/** @brief Writes its base inline, and a member of its own under the name of the base's member */
+struct InlineDerived : NamedBase {
+    std::int32_t own = 0;
+
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned) {
+        ar &Gem::Weft::baseObject<NamedBase>(*this);
+        ar &Gem::Weft::makeNvp("value", own);
+    }
+    bool operator==(const InlineDerived &other) const {
+        return value == other.value and own == other.own;
+    }
+};
+
+/** @brief The message of the GWeftException that saving @p object as JSON throws; fails otherwise */
+template <typename object_type>
+std::string repeatedKeyMessage(const object_type &object) {
+    try {
+        GJsonOArchive oa;
+        oa & object;
+    }
+    catch(const Gem::Weft::GWeftException &e) {
+        return e.what();
+    }
+    FAIL("two values under one key were saved as JSON");
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("GJsonArchive: two unnamed members of one object are refused", "[weft][archive][json]") {
+    const UnnamedPair pair{1, 2};
+    CHECK(repeatedKeyMessage(pair).contains("two values under the key"));
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pair) == pair);
+}
+
+TEST_CASE(
+    "GJsonArchive: an inline base member with the name of a derived member is refused",
+    "[weft][archive][json]"
+) {
+    InlineDerived derived;
+    derived.value = 1;
+    derived.own = 2;
+    CHECK(repeatedKeyMessage(derived).contains("two values under the key \"value\""));
+    CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(derived) == derived);
 }
 
 // ---------------------------------------------------------------------------
