@@ -51,13 +51,14 @@ required and unique among the problem classes of a program (a class template bui
 with `Gem::Common::templateClassName<"MyProblem", N>()`). Your genome is a
 flat set of value channels (double / float / int32 / bool); read it with `parameterValues<T, N>()` (a
 fixed number of values), `parameterValues<T>()`, `parameterValues<T>("label")` (the parameters of a
-label, section 2), `fpParameterValues()`, or — for a structured genome — a `GGenomeArchitecture`
-decoder (see the example neural-network). The writers carry the same names with `set` in front
+label, section 2), `fpParameterValues()`, or — for a structured genome —
+`parameterValues<T>(Genome::ContainerPath{"hidden"})` (the parameters of a container, section 2; the
+example neural-network reads each layer of its network so). The writers carry the same names with `set` in front
 (`setParameterValues<T>()`), and `bounds<T>()` returns the bounds of each parameter, an empty
 `std::optional` for one without bounds.
 
 `evaluate()` reads the sizes of the genome from the genome -- the number of values a reader returns,
-`countParameters<T>()`, the architecture view -- and assumes no constant of its own: the structure
+`countParameters<T>()`, the values of a container -- and assumes no constant of its own: the structure
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
 every call and throws a `GException` that names N and the number of values the genome has.
 

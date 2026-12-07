@@ -45,6 +45,7 @@
 #include <optional>
 #include <span>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -65,7 +66,6 @@
 #include "common/GSingletonT.hpp"
 #include "dietrich/plotting/GPlotDesigner.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/genome/GGenomeArchitecture.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
@@ -372,85 +372,6 @@ inline constexpr TransferFunction GNN_DEF_TRANSFER = TransferFunction::SIGMOID;
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
-/**
- * The semantic architecture (DM §4) of a feed-forward neural network: a layout-agnostic decoder that
- * maps the individual's flat floating-point genome (the concatenated layer weight vectors) to the
- * network's per-layer weight offsets. The weight layout is:
- *  - input layer (layer 0): 2 * nodes[0] weights (per input node: one multiplier + one bias);
- *  - layer L > 0: nodes[L] * (nodes[L-1] + 1) weights (per node: one weight per previous node + bias).
- * The architecture computes only the structure (offsets / sizes); the forward pass + transfer function
- * live in GNeuralNetworkIndividual::evaluate(), which reads the weights through this view.
- */
-class GNeuralNetworkArchitecture : public Genome::GGenomeArchitecture {
-public:
-    /**
-     * @brief Initialization from the per-layer node counts (input ... output).
-     * @param layer_sizes The number of nodes in each layer, from input layer to output layer
-     */
-    explicit GNeuralNetworkArchitecture(std::vector<std::size_t> layer_sizes)
-      : layer_sizes_(std::move(layer_sizes)) {
-        offsets_.resize(layer_sizes_.size());
-        std::size_t off = 0;
-        for(std::size_t l = 0; l < layer_sizes_.size(); ++l) {
-            offsets_[l] = off;
-            off += weightCount(l);
-        }
-        total_weights_ = off;
-    }
-
-    /**
-     * @brief Emits a name for this architecture.
-     * @return The name of this architecture class
-     */
-    [[nodiscard]] std::string name() const override {
-        return "GNeuralNetworkArchitecture";
-    }
-    /**
-     * @brief The number of floating-point genome entries this architecture expects.
-     * @return The total number of weights across all layers
-     */
-    [[nodiscard]] std::size_t expectedFPSize() const override {
-        return total_weights_;
-    }
-
-    /**
-     * @brief The number of layers (input + hidden + output).
-     * @return The number of layers
-     */
-    [[nodiscard]] std::size_t nLayers() const {
-        return layer_sizes_.size();
-    }
-    /**
-     * @brief The number of nodes in layer l.
-     * @param l The layer index (0 = input layer)
-     * @return The number of nodes in layer l
-     */
-    [[nodiscard]] std::size_t layerSize(std::size_t l) const {
-        return layer_sizes_.at(l);
-    }
-    /**
-     * @brief The offset of layer l's weights into the flat genome.
-     * @param l The layer index (0 = input layer)
-     * @return The offset of layer l's first weight within the flat weight genome
-     */
-    [[nodiscard]] std::size_t layerOffset(std::size_t l) const {
-        return offsets_.at(l);
-    }
-    /**
-     * @brief The number of weights owned by layer l.
-     * @param l The layer index (0 = input layer)
-     * @return The number of weights belonging to layer l
-     */
-    [[nodiscard]] std::size_t weightCount(std::size_t l) const {
-        return (l == 0) ? (2 * layer_sizes_[0]) : (layer_sizes_[l] * (layer_sizes_[l - 1] + 1));
-    }
-
-private:
-    std::vector<std::size_t> layer_sizes_; ///< nodes per layer
-    std::vector<std::size_t> offsets_;     ///< per-layer weight offset into the flat genome
-    std::size_t total_weights_ = 0;        ///< total number of weights
-};
-
 namespace Detail {
 /******************************************************************************/
 /**
@@ -543,6 +464,22 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
     return n_d;
 }
 
+/**
+ * @brief The genome of a feed-forward network of a given geometry: one container per layer, "layer0"
+ * (the input layer) to "layer<n-1>" (the output layer), in the order of the layers, each holding one
+ * unbounded double per weight of its layer, started at a random value of its init range [min_var,
+ * max_var). The input layer has two weights per node (a multiplier and a bias), every further layer,
+ * per node, one weight per node of the previous layer and a bias.
+ *
+ * @param layer_sizes The number of nodes in each layer, from the input layer to the output layer
+ * @param min_var The lower boundary of the init range of the weights
+ * @param max_var The upper boundary of the init range of the weights
+ * @return The genome
+ * @throws GException if the network has fewer than two layers, or a layer has no node
+ */
+[[nodiscard]] Genome::GGenomeData
+networkGenome(std::span<const std::size_t> layer_sizes, double min_var, double max_var);
+
 /******************************************************************************/
 } /* namespace Detail */
 
@@ -550,8 +487,13 @@ inline std::shared_ptr<GNetworkData> createNetworkData(
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * With this individual you can use Genevas optimization algorithms instead of the
+ * With this individual you can use Geneva's optimization algorithms instead of the
  * standard back-propagation algorithm to train feed-forward neural networks.
+ *
+ * The genome keeps the network's structure in its layout: the weights of each layer lie in a container
+ * of their own, "layer0" (the input layer) to "layer<n-1>" (the output layer), in the order of the
+ * layers (Detail::networkGenome()). evaluate() reads each layer by its container, and an adaption file
+ * can address a layer by it (its key "containers").
  */
 class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividual> {
     /////////////////////////////////////////////////////////////////////////////
@@ -564,8 +506,7 @@ class GNeuralNetworkIndividual : public Genome::GGenomeT<GNeuralNetworkIndividua
      * @brief The single declaration of this class'es serialised local data members. n_d_ (the training
      * data) is intentionally NOT listed: every constructor -- including the one used before an
      * archive is loaded into the object -- sets it from the global nnTrainingDataStore() singleton,
-     * so it never needs to travel in the archive; a single generated serialize() suffices. nn_arch_
-     * is a transient cache rebuilt from n_d_ on demand.
+     * so it never needs to travel in the archive; a single generated serialize() suffices.
      */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
@@ -1009,12 +950,6 @@ public:
         return true;
     }
 
-    /**
-     * @brief Builds the (shared, immutable) semantic architecture for a given network geometry.
-     */
-    static std::shared_ptr<const GNeuralNetworkArchitecture>
-    makeArchitecture(const GNetworkData &n_d);
-
 private:
     /***************************************************************************/
     /**
@@ -1023,23 +958,23 @@ private:
     double transfer(const double &value) const;
 
     /**
-     * @brief The forward pass: the values of the output nodes for one input pattern
+     * @brief The weights of the network, one vector per layer, read from the layers' containers
      */
-    [[nodiscard]] std::vector<double>
-    networkOutput(const std::vector<double> &w, std::span<const double> input) const;
+    [[nodiscard]] std::vector<std::vector<double>> layerWeights() const;
 
     /**
-     * @brief The semantic architecture (lazily built from n_d_; not serialised -- recoverable).
+     * @brief The forward pass: the values of the output nodes for one input pattern
      */
-    const GNeuralNetworkArchitecture &architecture() const;
+    [[nodiscard]] std::vector<double> networkOutput(
+        const std::vector<std::vector<double>> &layers,
+        std::span<const double> input
+    ) const;
 
     /***************************************************************************/
     // Local variables
     TransferFunction t_f_; ///< The transfer function to be used for the training
     /// transient: the training data, shared from the process-wide store (nnTrainingDataStore())
     std::shared_ptr<GNetworkData> n_d_;
-    /// transient: the cached semantic architecture, rebuilt from n_d_ on demand
-    mutable std::shared_ptr<const GNeuralNetworkArchitecture> nn_arch_;
 };
 
 /******************************************************************************/

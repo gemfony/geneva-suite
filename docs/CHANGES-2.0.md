@@ -134,6 +134,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   it under `containers`, and a configuration in code with `GAdaptionConfig::forContainer()`. The tree
   is part of the layout's content id, equality and archives, so the wire sends a layout again exactly
   when its tree changes. Checkpoints written before this change do not load.
+- **The architecture view is gone; a genome's structure lies in its containers.** `Genome::GGenomeArchitecture`
+  and `Genome::GGridArchitecture` (header `geneva/genome/GGenomeArchitecture.hpp`),
+  `Individuals::GNeuralNetworkArchitecture` and `GNeuralNetworkIndividual::makeArchitecture()` are removed.
+  `GNeuralNetworkIndividual` keeps the weights of each layer in a container, `layer0` (the input layer) to
+  the output layer. *Migration:* put each part of a structured genome into a container and read it with
+  `parameterValues<T>(Genome::ContainerPath{...})` instead of offsets into `fpParameterValues()`.
 - **A problem class registers itself for checkpoints and the network.** `GGenomeT<derived_type>`
   registers the class under its `class_name`, which every class derived from it now declares (a
   compile-time check names the line); the `GEM_REGISTER_ARCHIVABLE` line of a problem class goes. A class
