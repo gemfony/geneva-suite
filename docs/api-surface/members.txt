@@ -802,7 +802,7 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxRetriesU
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: public void setMaxUnsuccessfulAdaptions(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionConfig resolve(const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(std::filesystem::path)
-Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&, const std::vector<std::string>& = {}) const
+Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&, const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view class_name = "GAntColonyOptimization"

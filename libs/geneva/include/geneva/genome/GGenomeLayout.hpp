@@ -39,6 +39,7 @@
 #include <limits>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1039,6 +1040,7 @@ private:
             containers[0].name.empty() and containers[0].parent == 0,
             "The root container of the genome layout has a name or a parent"
         );
+        std::set<std::pair<std::uint32_t, std::string_view>> siblings; // (parent, name), seen once
         for(std::size_t k = 1; k < containers.size(); ++k) {
             const ContainerStructure &c = containers[k];
             checkThat(
@@ -1063,16 +1065,14 @@ private:
                 k,
                 " of the genome layout contains '/'"
             );
-            for(std::size_t j = 1; j < k; ++j) {
-                checkThat(
-                    containers[j].parent != c.parent or containers[j].name != c.name,
-                    "The name \"",
-                    c.name,
-                    "\" appears twice among the children of container ",
-                    c.parent,
-                    " of the genome layout"
-                );
-            }
+            checkThat(
+                siblings.emplace(c.parent, c.name).second,
+                "The name \"",
+                c.name,
+                "\" appears twice among the children of container ",
+                c.parent,
+                " of the genome layout"
+            );
         }
         const auto check_groups = [this](const auto &ch, const char *type) {
             for(const auto &g : ch.groups) {

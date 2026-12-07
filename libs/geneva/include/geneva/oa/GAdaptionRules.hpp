@@ -126,15 +126,15 @@ public:
      * other groups of its genome.
      * @param type The group's value type: "double", "float", "int32" or "bool"
      * @param label The group's label; empty for a group without one
-     * @param containers The paths of the group's containers, the outermost first and its own last;
-     * empty for a group in the root
+     * @param container The path of the group's container ("encoder/layer1"; empty for a group in
+     * the root). The entries of the containers on the way to it apply, the outermost first.
      * @return The settings of the group's adaptor
      * @throws GException naming the file: an adaptor or a key that does not fit the value type
      */
     [[nodiscard]] GAdaptorSettings settingsFor(
         const std::string &type,
         const std::string &label,
-        const std::vector<std::string> &containers = {}
+        const std::string &container
     ) const;
 
     /** @brief The file the rules were read from @return Its path */

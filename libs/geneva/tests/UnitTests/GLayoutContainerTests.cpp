@@ -1,5 +1,5 @@
 /**
- * @file noisy_parabola_scan.cpp
+ * @file GLayoutContainerTests.cpp
  */
 
 /********************************************************************************
@@ -485,15 +485,11 @@ TEST_CASE(
     CHECK(rules.resolve(ind) == in_code);
 
     // An inner container overrides an outer one; the label overrides both
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "", "net/out")).sigma == 0.1);
     CHECK(
-        std::get<OA::GaussSettings>(rules.settingsFor("double", "", {"net", "net/out"})).sigma ==
-        0.1
+        std::get<OA::GaussSettings>(rules.settingsFor("double", "", "net/out")).min_sigma == 0.01
     );
-    CHECK(
-        std::get<OA::GaussSettings>(rules.settingsFor("double", "", {"net", "net/out"}))
-            .min_sigma == 0.01
-    );
-    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "bias", {"net"})).sigma == 0.05);
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "bias", "net")).sigma == 0.05);
 
     // The same through the configuration in code
     OA::GAdaptionConfig by_container(ind);
@@ -513,7 +509,7 @@ TEST_CASE(
       "defaults": { "double": { "sigma": { "value": 0.3 } } },
       "containers": { "net/out": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } } }
     })"));
-    const auto settings = rules.settingsFor("double", "", {"net", "net/out"});
+    const auto settings = rules.settingsFor("double", "", "net/out");
     REQUIRE(std::holds_alternative<OA::BiGaussSettings>(settings));
     CHECK(std::get<OA::BiGaussSettings>(settings).delta == 0.2);
     CHECK(std::get<OA::BiGaussSettings>(settings).sigma1 == OA::BiGaussSettings{}.sigma1);
@@ -718,4 +714,75 @@ TEST_CASE(
             Catch::Matchers::ContainsSubstring("does not come before it")
         );
     }
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: forContainer() reaches every value type in the container",
+    "[flat][containers]"
+) {
+    const GTwoLayers ind = nestedNet(true);
+    OA::GAdaptionConfig by_container(ind);
+    by_container.groupDouble(0).gauss({});
+    by_container.forContainer("net").gauss({.sigma = 0.2}).flip({.adaption_probability = 0.3});
+    OA::GAdaptionConfig by_group(ind);
+    by_group.groupDouble(0).gauss({});
+    by_group.groupDouble(1).gauss({.sigma = 0.2});
+    by_group.groupDouble(2).gauss({.sigma = 0.2});
+    by_group.groupBool(0).flip({.adaption_probability = 0.3});
+    CHECK(by_container == by_group);
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: separateGroups() is refused after an add of the same type in another container",
+    "[flat][containers]"
+) {
+    GGenomeBuilder b;
+    auto first = b.addContainer("first").add<double>(2, Genome::Bounds{0., 1.});
+    b.addContainer("second").add<double>(Genome::Bounds{0., 1.});
+    CHECK_THROWS(first.separateGroups());
+    b.addContainer("third").add<bool>();
+    auto last = b.addContainer("fourth").add<double>(2, Genome::Bounds{0., 1.});
+    b.addContainer("fifth").add<bool>(); // another type: the window stays open
+    CHECK_NOTHROW(last.separateGroups());
+}
+
+/******************************************************************************/
+TEST_CASE("Containers: a path is refused when the genome has no containers", "[flat][containers]") {
+    using Catch::Matchers::ContainsSubstring;
+    GTwoLayers flat;
+    GGenomeBuilder b;
+    b.add<double>(2, Genome::Bounds{0., 1.});
+    flat.setGenome(b.build());
+    CHECK_THROWS_WITH(
+        flat.parameterValues<double>(ContainerPath{"hidden"}),
+        ContainsSubstring("(its containers: none)")
+    );
+    OA::GAdaptionConfig cfg(flat);
+    CHECK_THROWS(cfg.forContainer("hidden"));
+    const OA::GAdaptionRules rules(containerAdaptionFile(
+        "flat.json",
+        R"({ "containers": { "hidden": { "sigma": { "value": 0.1 } } } })"
+    ));
+    CHECK_THROWS_WITH(rules.resolve(flat), ContainsSubstring("(its containers: none)"));
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "Containers: a label that switches the adaptor back drops the container's entry",
+    "[flat][containers][adaptionfile]"
+) {
+    const OA::GAdaptionRules rules(containerAdaptionFile("switch-back.json", R"({
+      "defaults": { "double": { "sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 } } },
+      "containers": { "net/out": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } } },
+      "labels": { "bias": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.05 } } }
+    })"));
+    const auto settings = rules.settingsFor("double", "bias", "net/out");
+    REQUIRE(std::holds_alternative<OA::GaussSettings>(settings));
+    CHECK(std::get<OA::GaussSettings>(settings).sigma == 0.05);
+    // the defaults' min_sigma was dropped with the container's entry, as every entry before a switch
+    CHECK(std::get<OA::GaussSettings>(settings).min_sigma == OA::GaussSettings{}.min_sigma);
+    // a group in the root with the label keeps the defaults, as its adaptor does not change
+    CHECK(std::get<OA::GaussSettings>(rules.settingsFor("double", "bias", "")).min_sigma == 0.01);
 }

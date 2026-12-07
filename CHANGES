@@ -38,10 +38,10 @@ stay with the item they belong to; docs/CHANGES-2.0.md, section 5, has more.
 The GStarter starting point is now the self-contained project template in
 libs/geneva/project-template/, built against an installed Geneva; the examples start with 01-getting-started/quickstart. The
 installed geneva-optimize (bin/) runs a problem module, or an external program, without a compiler.
+A genome with structure puts its parameters into named containers (docs/CHANGES-2.0.md, section 2).
 
 Preconditions (INSTALL has the full details and the build instructions):
-- A 64-bit x86-64 or AArch64 CPU. SIMD (AVX2 / NEON) and a CUDA GPU are used when present, never
-  required.
+- A 64-bit x86-64 or AArch64 CPU; SIMD (AVX2 / NEON) and a CUDA GPU are used when present.
 - A C++23 compiler -- GCC >= 15 or Clang >= 22 -- rejected at configure time otherwise; consumers
   of the Geneva:: CMake targets are compiled as C++23 too. Boost >= 1.90 (Ubuntu 26.10's
   packages suffice), CMake >= 4.0, and Catch2 v3 when building the test code.

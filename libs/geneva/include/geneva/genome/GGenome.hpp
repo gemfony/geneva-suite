@@ -1401,20 +1401,14 @@ public:
             CHANNEL_NAME<par_type>,
             ">() reads all its parameters"
         );
-        if(not layout_->containerId(container.path)) {
+        const auto id = layout_->containerId(container.path);
+        if(not id) {
             throwUnknownContainer(container.path);
         }
-        std::vector<std::uint8_t> selected;
-        for(GroupRef const &ref : layout_->groupsInContainer(container.path)) {
-            if(ref.channel == static_cast<ChannelTag>(CHANNEL_INDEX<par_type>)) {
-                selected.resize(ref.index + 1, 0);
-                selected[ref.index] = 1;
-            }
-        }
+        const std::vector<std::uint8_t> inside =
+            Detail::containerSubtreeIn(layout_->containers, *id);
         return groupValues<par_type>(
-            [&](std::size_t gi, auto const &) {
-                return gi < selected.size() and selected[gi] != 0;
-            },
+            [&](std::size_t, auto const &g) { return inside[g.container_id] != 0; },
             am
         );
     }

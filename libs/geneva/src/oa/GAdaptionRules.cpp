@@ -393,7 +393,7 @@ GAdaptionRules::GAdaptionRules(std::filesystem::path file)
 GAdaptorSettings GAdaptionRules::settingsFor(
     const std::string &type,
     const std::string &label,
-    const std::vector<std::string> &containers
+    const std::string &container
 ) const {
     std::vector<std::pair<const boost::json::object *, std::string>> entries;
     std::string adaptor = adaptorsOf(type).front();
@@ -408,7 +408,17 @@ GAdaptorSettings GAdaptionRules::settingsFor(
     if(const auto typed = defaults_.find(type); typed != defaults_.end()) {
         apply(typed->second, "defaults/" + type);
     }
-    for(const std::string &path : containers) {
+    // The containers on the way from the root to the group's own, each by its path
+    std::string path;
+    for(const auto name :
+        std::views::split(std::string_view(container), Genome::CONTAINER_PATH_SEPARATOR)) {
+        if(container.empty()) {
+            break;
+        }
+        if(not path.empty()) {
+            path += Genome::CONTAINER_PATH_SEPARATOR;
+        }
+        path.append(name.begin(), name.end());
         if(const auto contained = containers_.find(path); contained != containers_.end()) {
             apply(contained->second, std::format("containers/{} (for its {} groups)", path, type));
         }
@@ -477,31 +487,23 @@ GAdaptionConfig GAdaptionRules::resolve(const Genome::GGenome &genome) const {
     }
     refuseUnknownNames(file_, containers_, paths, "container");
 
-    // The paths of a container and of those that hold it, the outermost first
-    const auto chain_of = [&layout](std::uint32_t container) {
-        std::vector<std::string> chain;
-        for(std::uint32_t c = container; c != 0; c = layout.containers.at(c).parent) {
-            chain.push_back(layout.containerPath(c));
-        }
-        std::ranges::reverse(chain);
-        return chain;
-    };
     std::map<std::tuple<std::string, std::uint32_t, std::int32_t>, GAdaptorSettings> known;
-    const auto settings_of = [&](const std::string &type,
-                                 const auto &layout_groups,
-                                 const auto &groups) {
-        return [&, type](std::size_t i) {
-            const std::int32_t label_id = groups[i].label_id;
-            const std::uint32_t container = layout_groups.at(i).container_id;
-            const auto id = std::make_tuple(type, container, label_id);
-            if(const auto it = known.find(id); it != known.end()) {
-                return it->second;
-            }
-            const std::string label =
-                label_id < 0 ? std::string() : cfg.labels().at(static_cast<std::size_t>(label_id));
-            return known.emplace(id, settingsFor(type, label, chain_of(container))).first->second;
+    const auto settings_of =
+        [&](const std::string &type, const auto &layout_groups, const auto &groups) {
+            return [&, type](std::size_t i) {
+                const std::int32_t label_id = groups[i].label_id;
+                const std::uint32_t container = layout_groups.at(i).container_id;
+                const auto id = std::make_tuple(type, container, label_id);
+                if(const auto it = known.find(id); it != known.end()) {
+                    return it->second;
+                }
+                const std::string label = label_id < 0
+                                            ? std::string()
+                                            : cfg.labels().at(static_cast<std::size_t>(label_id));
+                return known.emplace(id, settingsFor(type, label, layout.containerPath(container)))
+                    .first->second;
+            };
         };
-    };
     author(
         cfg.doubleGroups(),
         [&](std::size_t i) { return cfg.groupDouble(i); },

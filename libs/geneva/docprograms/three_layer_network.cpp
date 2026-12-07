@@ -1,5 +1,5 @@
 /**
- * @file noisy_parabola_scan.cpp
+ * @file three_layer_network.cpp
  */
 
 /********************************************************************************
@@ -123,6 +123,15 @@ protected:
 /******************************************************************************/
 int main() {
     GGenevaInitializer const gi;
+
+    // The containers hold what the builder put into them: weights and biases of each layer
+    GThreeLayerNetwork const probe;
+    if(probe.parameterValues<double>(Genome::ContainerPath{"hidden"}).size() !=
+           N_HIDDEN * (N_IN + 1) or
+       probe.parameterValues<double>(Genome::ContainerPath{"output"}).size() != N_HIDDEN + 1) {
+        std::cout << "three_layer_network: a layer does not hold the parameters it was given\n";
+        return 1;
+    }
 
     constexpr std::size_t N_PARENTS = 2;
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();

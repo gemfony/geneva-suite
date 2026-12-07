@@ -41,6 +41,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <set>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -758,6 +759,8 @@ private:
     std::vector<bool> bv_bool_;
     /** Per channel (double, float, int32, bool) and value: 1 if init() gave its start value */
     std::array<std::vector<std::uint8_t>, 4> given_;
+    /** The (parent, name) of every container added, so that a second child of one name is refused */
+    std::set<std::pair<std::uint32_t, std::string>> container_names_;
 };
 
 /******************************************************************************/
@@ -833,10 +836,7 @@ GGenomeBuilder::addContainerIn_(std::uint32_t parent, const std::string &name) {
         "\" contains '/', which separates the names of a container's path"
     );
     Gem::Common::checkThat(
-        std::ranges::none_of(
-            containers,
-            [&](const ContainerStructure &c) { return c.parent == parent and c.name == name; }
-        ),
+        container_names_.emplace(parent, name).second,
         "GGenomeBuilder::addContainer(): ",
         parent == 0 ? std::string("the root")
                     : "the container \"" + layout_.containerPath(parent) + "\"",
