@@ -336,6 +336,30 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
     CHECK(dst.init_calls == 0);
 }
 
+TEST_CASE(
+    "GFactoryT: a deserialized factory runs init_() again in the loading process",
+    "[common][factory]"
+) {
+    // init_() does its work for the process it runs in, so whether it has run does not travel with
+    // the archive: a factory loaded elsewhere must run it there. Guards against a loaded factory
+    // that skips its initialization because the saved one had done it.
+    auto const p = makeConfig("deserialized_init");
+    GTestFactory source(p);
+    static_cast<void>(source.get());
+    REQUIRE(source.init_calls == 1);
+
+    Gem::Weft::GBinaryOArchive oa;
+    oa &static_cast<GFactoryT<Product> const &>(source);
+    std::string const bytes = oa.str();
+
+    GTestFactory loaded(makeConfig("deserialized_init_target"));
+    Gem::Weft::GBinaryIArchive ia(bytes);
+    ia &static_cast<GFactoryT<Product> &>(loaded);
+    REQUIRE(loaded.configFile() == p);
+    static_cast<void>(loaded.get());
+    CHECK(loaded.init_calls == 1);
+}
+
 TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
     // load() checks the pointer it is handed before it dereferences it.
     GTestFactory f(makeConfig("load_empty"));

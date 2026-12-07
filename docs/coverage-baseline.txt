@@ -1,0 +1,15 @@
+# The line, function and branch coverage of each library, measured with the target "coverage"
+# (a clang Debug build with WITHCOVERAGE="1", without CUDA; the tests without XL) on 2026-12-07 at
+# commit 9ca7e1185. The target fails when a library's line coverage falls by more than half a
+# percentage point below the value here (CMakeModules/CheckCoverage.cmake says why that margin).
+# When coverage rises, the lines below are replaced by those of the new <build>/coverage/summary.txt.
+# A template that no binary instantiates is not counted; tables used only at compile time, code that
+# runs only on a GPU and code on the way out of a process (an abort, late static destructors) count
+# as missed.
+Library   Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover
+common       4391               235    94.65%        1211                37    96.94%        9013               466    94.83%        1865               180    90.35%
+courtier     3847               472    87.73%         811                47    94.20%        8135               870    89.31%        1909               358    81.25%
+dietrich     2019               206    89.80%         448                41    90.85%        4647               480    89.67%        1560               225    85.58%
+geneva       7376               799    89.17%        1866               109    94.16%       18209              1745    90.42%        4079               695    82.96%
+hap           422                33    92.18%         167                10    94.01%         846                63    92.55%         130                14    89.23%
+weft          508                 5    99.02%         195                 0   100.00%        1164                16    98.63%         197                 6    96.95%

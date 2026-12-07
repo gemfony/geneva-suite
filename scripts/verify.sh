@@ -28,11 +28,13 @@
 # collection for a list of contributors and copyright information.
 #
 ################################################################################
-# verify.sh [--repeat <n> <sanitizer-build-dir> [--tests <ctest-regex>]] [<build-dir> ...]
+# verify.sh [--repeat <n> <sanitizer-build-dir> [--tests <ctest-regex>]] [--coverage <coverage-build-dir>]
+#           [<build-dir> ...]
 #
 # The check before a merge: gate.sh for each build directory (one per supported compiler), the XL
 # test TidyClean once in the first of them that has it (red when none has), and with --repeat the selected tests (default: all but XL) <n> times in a sanitizer build, after gate.sh
-# has built it and run them once. Tests that need the MQTT broker start a broker of their own
+# has built it and run them once. Before a release, --coverage builds a coverage build and runs its
+# target "coverage", which is red when a library's line coverage fell (docs/coverage-baseline.txt). Tests that need the MQTT broker start a broker of their own
 # through their CTest fixture, in each run. Ends with "verify: GREEN" (exit 0) or "verify: RED"
 # (exit 1); 2 when the call is wrong. scripts/README says more.
 ################################################################################
@@ -40,20 +42,21 @@
 set -u
 
 usage() {
-	echo "Usage: verify.sh [--repeat <n> <sanitizer-build-dir> [--tests <ctest-regex>]] [<build-dir> ...]"
+	echo "Usage: verify.sh [--repeat <n> <sanitizer-build-dir> [--tests <ctest-regex>]] [--coverage <coverage-build-dir>] [<build-dir> ...]"
 	exit 2
 }
 GATE=$(dirname "$0")/gate.sh
-N=0; SAN_DIR=""; TESTS=""
+N=0; SAN_DIR=""; TESTS=""; COV_DIR=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--repeat) [ $# -ge 3 ] && [ "$2" -gt 0 ] 2>/dev/null || usage; N=$2; SAN_DIR=$3; shift 3 ;;
 		--tests) [ $# -ge 2 ] || usage; TESTS=$2; shift 2 ;;
+		--coverage) [ $# -ge 2 ] || usage; COV_DIR=$2; shift 2 ;;
 		-*) usage ;;
 		*) break ;;
 	esac
 done
-[ $# -ge 1 ] || [ -n "$SAN_DIR" ] || usage
+[ $# -ge 1 ] || [ -n "$SAN_DIR" ] || [ -n "$COV_DIR" ] || usage
 if [ -n "$SAN_DIR" ]; then
 	SAN=$(sed -n 's/^GEM_SANITIZER:[A-Z]*=//p' "$SAN_DIR/CMakeCache.txt" 2>/dev/null)
 	case "$SAN" in ""|none) echo "verify: $SAN_DIR is not a sanitizer build (SANITIZER in its .gcfg)"; exit 2 ;; esac
@@ -108,6 +111,28 @@ if [ -n "$SAN_DIR" ]; then
 		done
 		[ "$FAILED" = 0 ] || RED=1
 		echo "repeat: $([ "$FAILED" = 0 ] && echo ok || echo RED) -- $N runs, $FAILED failed"
+	fi
+fi
+
+# The coverage of the release: the target "coverage" runs the tests without XL in the instrumented
+# build and compares the line coverage of each library with docs/coverage-baseline.txt
+if [ -n "$COV_DIR" ]; then
+	echo "== coverage in $COV_DIR"
+	COV_CACHE=$COV_DIR/CMakeCache.txt
+	COV_CMAKE=$(sed -n 's/^CMAKE_COMMAND:[A-Z]*=//p' "$COV_CACHE" 2>/dev/null)
+	COV_JOBS=${GEM_JOBS:-$(nproc 2>/dev/null || echo 1)}
+	COV_LOG=$COV_DIR/gate/coverage.log
+	# A true CMake boolean in the cache: build.sh writes 1, a cmake call ON
+	if ! sed -n 's/^GEM_BUILD_WITH_COVERAGE:[A-Z]*=//p' "$COV_CACHE" 2>/dev/null | grep -qiE '^(1|on|yes|true|y)$'; then
+		echo "coverage: RED -- $COV_DIR is not a coverage build (WITHCOVERAGE in its .gcfg)"
+		RED=1
+	elif mkdir -p "$COV_DIR/gate" && "$COV_CMAKE" --build "$COV_DIR" -j "$COV_JOBS" > "$COV_LOG" 2>&1 &&
+		CTEST_PARALLEL_LEVEL=$COV_JOBS "$COV_CMAKE" --build "$COV_DIR" --target coverage >> "$COV_LOG" 2>&1; then
+		echo "coverage: ok -- no library's line coverage fell ($COV_LOG)"
+	else
+		echo "coverage: RED -- a build error, a failed test or a fall of the line coverage ($COV_LOG)"
+		grep -E -- '-- RED|Risen|Some tests failed|error:' "$COV_LOG" | head -n 20
+		RED=1
 	fi
 fi
 

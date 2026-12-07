@@ -3910,6 +3910,29 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "A parameter-scan specification with a boundary that is no finite number is refused",
+    "[flat][oa][ps]"
+) {
+    // A boundary that the number reader takes but that is no finite number (a scan over it would
+    // evaluate NaN or draw from an infinite range) is refused with a message that names the fragment
+    for(const char *spec :
+        {"d(0, nan, 1.)",
+         "d(0, -1., inf, 5)",
+         "f(0, -inf, 1.)",
+         "f(0, 0., NaN)",
+         "d(0,infinity,1)"}) {
+        CAPTURE(spec);
+        CHECK_THROWS_WITH(
+            Genome::GParameterPropertyParser(spec),
+            Catch::Matchers::ContainsSubstring("are not both finite numbers") &&
+                Catch::Matchers::ContainsSubstring(std::string(spec).substr(2, 4))
+        );
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat][oa][ps]") {
     // The counter is incremented before the population-full break, and the population is trimmed to
     // its size (no un-initialized clone kept). A simple scan "s(k)" must evaluate exactly k random

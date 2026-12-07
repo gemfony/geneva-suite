@@ -112,8 +112,8 @@ std::string describeCompat(const GemCompat &c) {
     std::ostringstream os;
     os << compilerFamilyName(c.compiler_family) << ' ' << c.compiler_major << '.'
        << c.compiler_minor << " / " << stdlibFamilyName(c.stdlib_family) << ' ' << c.stdlib_version
-       << " / C++" << c.cxx_standard << " / cxx11abi=" << c.glibcxx_cxx11_abi << " / Boost "
-       << (c.boost_version / 100000) << '.' << (c.boost_version / 100 % 1000) << '.'
+       << " / __cplusplus " << c.cxx_standard << " / cxx11abi=" << c.glibcxx_cxx11_abi
+       << " / Boost " << (c.boost_version / 100000) << '.' << (c.boost_version / 100 % 1000) << '.'
        << (c.boost_version % 100) << " / Geneva " << c.gem_version << " / abi_flags=0x" << std::hex
        << c.abi_flags;
     return os.str();
