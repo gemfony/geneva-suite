@@ -1,0 +1,176 @@
+{
+    "header": {
+        "comment": []
+    },
+    "flag": {
+        "comment": [
+            "A flag"
+        ],
+        "default": false,
+        "value": false
+    },
+    "tiny": {
+        "comment": [
+            "A small signed number"
+        ],
+        "default": -3,
+        "value": -3
+    },
+    "octet": {
+        "comment": [
+            "A small unsigned number"
+        ],
+        "default": 200,
+        "value": 200
+    },
+    "count": {
+        "comment": [
+            "A count"
+        ],
+        "default": 7,
+        "value": 7
+    },
+    "offset": {
+        "comment": [
+            "A signed number"
+        ],
+        "default": -11,
+        "value": -11
+    },
+    "factor": {
+        "comment": [
+            "A double"
+        ],
+        "default": 5E-1,
+        "value": 5E-1
+    },
+    "ratio": {
+        "comment": [
+            "A float"
+        ],
+        "default": 2.5E-1,
+        "value": 2.5E-1
+    },
+    "name": {
+        "comment": [
+            "A text"
+        ],
+        "default": "name",
+        "value": "name"
+    },
+    "file": {
+        "comment": [
+            "A path"
+        ],
+        "default": "dir/file.txt",
+        "value": "dir/file.txt"
+    },
+    "mode": {
+        "comment": [
+            "An enumeration"
+        ],
+        "names": [
+            "BINARY",
+            "JSON"
+        ],
+        "default": "BINARY",
+        "value": "BINARY"
+    },
+    "lease_ms": {
+        "comment": [
+            "A duration in milliseconds"
+        ],
+        "default": 250,
+        "value": 250
+    },
+    "ping": {
+        "comment": [
+            "A duration in seconds"
+        ],
+        "default": 15,
+        "value": 15
+    },
+    "duration": {
+        "comment": [
+            "A duration hh:mm:ss"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
+    "threads": {
+        "comment": [
+            "A number or auto"
+        ],
+        "default": "auto",
+        "value": "auto"
+    },
+    "limit": {
+        "comment": [
+            "A number that may be not set"
+        ],
+        "default": null,
+        "value": null
+    },
+    "label": {
+        "comment": [
+            "A text that may be not set"
+        ],
+        "default": null,
+        "value": null
+    },
+    "start": {
+        "comment": [
+            "A list of doubles"
+        ],
+        "default": [
+            1E0,
+            2E0
+        ],
+        "value": [
+            1E0,
+            2E0
+        ]
+    },
+    "names": {
+        "comment": [
+            "A list of texts"
+        ],
+        "default": [
+            "a"
+        ],
+        "value": [
+            "a"
+        ]
+    },
+    "corner": {
+        "comment": [
+            "Three numbers"
+        ],
+        "default": [
+            1,
+            2,
+            3
+        ],
+        "value": [
+            1,
+            2,
+            3
+        ]
+    },
+    "range": {
+        "low": {
+            "comment": [
+                "The lower end"
+            ],
+            "default": -1E0,
+            "value": -1E0
+        },
+        "high": {
+            "comment": [
+                "The upper end"
+            ],
+            "default": 1E0,
+            "value": 1E0
+        }
+    }
+}

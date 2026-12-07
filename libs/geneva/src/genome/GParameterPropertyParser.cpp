@@ -34,11 +34,13 @@
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ranges>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -145,6 +147,15 @@ makeNumericSpec(const std::vector<std::string> &tok, const std::string &raw) {
     spec.index = readToken<std::size_t>(tok[0], raw);
     spec.lower_boundary = readToken<par_type>(tok[1], raw);
     spec.upper_boundary = readToken<par_type>(tok[2], raw);
+    if constexpr(std::is_floating_point_v<par_type>) {
+        // The number reader takes "nan" and "inf" as numbers; no scan runs over such a range
+        if(not std::isfinite(spec.lower_boundary) or not std::isfinite(spec.upper_boundary)) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer()
+                << "The boundaries in (" << raw << ") are not both finite numbers." << '\n'
+            );
+        }
+    }
     spec.n_steps = readNSteps(tok, 3, raw);
     return spec;
 }

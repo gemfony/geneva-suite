@@ -125,8 +125,9 @@ BUILDMQTTCONSUMER="1"
 WITHCOVERAGE="0"
 
 # Whether to build the fuzz tests (needs COMPILER="clang", whose libFuzzer they
-# use): a libFuzzer program for the readers of weft's archives and one for the
-# messages of courtier's networked transports, each built with AddressSanitizer
+# use): a libFuzzer program for each of the readers of weft's archives, of the
+# messages of courtier's networked transports, of configuration files and of
+# parameter-scan specifications, each built with AddressSanitizer
 # and UndefinedBehaviorSanitizer, and a short run of each registered as a test
 # with the label "fuzz". Not with SANITIZER="thread". Off for normal builds.
 WITHFUZZTESTS="0"
