@@ -540,6 +540,18 @@ int main(int /*argc*/, char *const * /*argv*/) {
         gpd_npz.writeToFile("result_data.npz");
     }
 
+    // A CSV export whose names hold a quote, a backslash and text that looks like the comment
+    // line's own key=value pairs -> result_data_names.csv; the render validity test reads them back.
+    {
+        auto const named_ptr = std::make_shared<GGraph2D>();
+        named_ptr->setPlotLabel(R"(fit "A" pad=3 of \5)");
+        fillDataGraph(*named_ptr);
+        GPlotDesigner gpd_names(R"(a "canvas" c_x_div=7)", 1, 1);
+        gpd_names.setDataFormat(Gem::Dietrich::DataFormat::CSV);
+        gpd_names.registerPlotter(named_ptr);
+        gpd_names.writeToFile("result_data_names.csv");
+    }
+
     // A COMPREHENSIVE data export (result_data_full.npz) covering every kind the external
     // renderer (scripts/gem_plot_render.py) understands -- GRAPH_2D (+ a secondary
     // overlay sharing the pad), GRAPH_2D_ERR, GRAPH_3D, GRAPH_4D, HIST_1D and HIST_2D --

@@ -3307,3 +3307,19 @@ TEST_CASE("the y projection of a graph with errors histograms its y values", "[p
     CHECK(samples(px) == std::vector<double>{1.0, 2.0, 3.0});
     CHECK(px->xAxisLabel() == "t");
 }
+
+/******************************************************************************/
+// The CSV comment lines quote the canvas title and a series' name as JSON strings, so that a reader
+// gets back a name holding a quote, a backslash or text that looks like the line's key=value pairs.
+TEST_CASE("the CSV export quotes names so that a reader gets them back", "[plotting]") {
+    auto const g = std::make_shared<GGraph2D>();
+    g->setPlotLabel(R"(fit "A" pad=3 of \5)");
+    (*g) & std::tuple<double, double>(1.0, 2.0);
+    GPlotDesigner gpd(R"(a "canvas" c_x_div=7)", 1, 1);
+    gpd.setPlotBackend(PlotBackend::DATA);
+    gpd.registerPlotter(g);
+    const std::string s = gpd.plot();
+
+    CHECK(s.contains(R"(# canvas: "a \"canvas\" c_x_div=7" c_x_div=1 c_y_div=1)"));
+    CHECK(s.contains(R"(# series 0: "fit \"A\" pad=3 of \\5" kind=GGraph2D)"));
+}

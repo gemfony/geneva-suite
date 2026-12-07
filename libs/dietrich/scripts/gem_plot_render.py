@@ -39,7 +39,8 @@ It reads either format the DATA backend emits:
   * a numpy ``.npz`` archive: ``series_0.npy`` ... ``series_N.npy`` (each a float64
     array of shape ``(rows, ncols)``) plus a ``manifest.json`` member, OR
   * a ``.csv`` text file: a leading ``# canvas:`` comment, then one ``# series N:``
-    section per series (header comment, column-name row, data rows).
+    section per series (header comment, column-name row, data rows). A comment line
+    holds its title or name first, as a JSON string, then its ``key=value`` pairs.
 
 The manifest describes the canvas (title + pad grid) and, per series, its plot kind,
 labels, columns, histogram bin counts and fixed ranges, and the pad it draws into
@@ -96,6 +97,14 @@ def _load_csv(path):
     series = []
     current = None  # the series dict being filled
 
+    def _quoted(header):
+        # the quoted name of a `# ...` header line (a JSON string) and the rest of the line after it
+        start = header.find('"')
+        if start < 0:
+            return "", header
+        name, end = json.JSONDecoder().raw_decode(header, start)
+        return name, header[end:]
+
     def _kv(header, key, cast=str, default=None):
         # extract `key=value` from a `# ...` header line (value is a single token).
         marker = " " + key + "="
@@ -121,27 +130,28 @@ def _load_csv(path):
             if not stripped:
                 continue
             if stripped.startswith("# canvas:"):
-                # title is quoted; grid via c_x_div / c_y_div tokens.
-                if '"' in stripped:
-                    canvas["label"] = stripped.split('"', 2)[1]
-                canvas["c_x_div"] = _kv(stripped, "c_x_div", int, 1)
-                canvas["c_y_div"] = _kv(stripped, "c_y_div", int, 1)
+                # title is quoted; grid via c_x_div / c_y_div tokens after it.
+                canvas["label"], rest = _quoted(stripped)
+                canvas["c_x_div"] = _kv(rest, "c_x_div", int, 1)
+                canvas["c_y_div"] = _kv(rest, "c_y_div", int, 1)
                 continue
             if stripped.startswith("# series"):
+                # the quoted name first; every key=value pair is read from the rest of the line
+                name, rest = _quoted(stripped)
                 current = {
                     # `plotkind` is the canonical PlotKind string (GRAPH_2D, HIST_1D, ...);
                     # `kind` in the CSV header is the C++ class name (GGraph2D) -- not used.
-                    "kind": _kv(stripped, "plotkind", str, "GRAPH_2D"),
-                    "role": _kv(stripped, "role", str, ""),
-                    "name": stripped.split('"', 2)[1] if '"' in stripped else "",
-                    "pad": _kv(stripped, "pad", int, 0),
-                    "secondary": bool(_kv(stripped, "secondary", int, 0)),
-                    "draw_style": _kv(stripped, "draw_style", str, "markers"),
-                    "line_width": _kv(stripped, "line_width", int, 0),
-                    "line_style": _kv(stripped, "line_style", str, "STRAIGHT"),
-                    "legend_sample": _kv(stripped, "legend_sample", str, None),
-                    "range_x": _kv(stripped, "range_x", _pair, None),
-                    "range_y": _kv(stripped, "range_y", _pair, None),
+                    "kind": _kv(rest, "plotkind", str, "GRAPH_2D"),
+                    "role": _kv(rest, "role", str, ""),
+                    "name": name,
+                    "pad": _kv(rest, "pad", int, 0),
+                    "secondary": bool(_kv(rest, "secondary", int, 0)),
+                    "draw_style": _kv(rest, "draw_style", str, "markers"),
+                    "line_width": _kv(rest, "line_width", int, 0),
+                    "line_style": _kv(rest, "line_style", str, "STRAIGHT"),
+                    "legend_sample": _kv(rest, "legend_sample", str, None),
+                    "range_x": _kv(rest, "range_x", _pair, None),
+                    "range_y": _kv(rest, "range_y", _pair, None),
                     "columns": None,   # filled from the next (column-name) row
                     "data": None,
                 }

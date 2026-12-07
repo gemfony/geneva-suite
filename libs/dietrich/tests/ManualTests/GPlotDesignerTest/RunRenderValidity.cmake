@@ -26,7 +26,7 @@ execute_process(
 if(NOT gen_rc EQUAL 0)
 	message(FATAL_ERROR "GPlotDesignerTest generator failed (rc=${gen_rc})")
 endif()
-foreach(_f result_data_full.npz result_data.csv)
+foreach(_f result_data_full.npz result_data.csv result_data_names.csv)
 	if(NOT EXISTS "${WORKDIR}/${_f}")
 		message(FATAL_ERROR "generator did not produce ${_f} in ${WORKDIR}")
 	endif()
@@ -133,7 +133,12 @@ file(WRITE "${WORKDIR}/gpd_render_validate.py"
 "assert corners == (-4.0, 4.0, -4.0, 4.0), 'h2d corners: ' + repr(corners)\n"
 "csv = {ax.get_title(): ax for ax in r.build_figure(*r.load('result_data.csv')).axes}\n"
 "assert edges(csv['data histogram']) == (0.0, 10.0), 'csv edges: ' + repr(edges(csv['data histogram']))\n"
-"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the line style and the histogram ranges follow the manifest.')\n"
+"# A name with a quote, a backslash and text like the comment line's key=value pairs comes back whole.\n"
+"canvas, named = r.load('result_data_names.csv')\n"
+"assert canvas['label'] == 'a \"canvas\" c_x_div=7' and canvas['c_x_div'] == 1, 'canvas: ' + repr(canvas)\n"
+"assert named[0]['name'] == 'fit \"A\" pad=3 of \\\\5', 'name: ' + repr(named[0]['name'])\n"
+"assert named[0]['pad'] == 0 and named[0]['kind'] == 'GRAPH_2D', 'series: ' + repr(named[0])\n"
+"print('GPlotDesignerRenderValidity: logarithmic axes, the legend, the line style, the histogram ranges and quoted names follow the export.')\n"
 )
 execute_process(
 	COMMAND "${CMAKE_COMMAND}" -E env

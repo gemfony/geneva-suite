@@ -162,21 +162,12 @@ std::size_t seriesRows(const DataSeries &s) {
 // CSV mode.
 
 /**
- * @brief Escape a label for a CSV header comment / a quoted CSV field: drop CRs/newlines
- * (a comment line and a data row must stay single-line) and double any embedded `"`.
+ * @brief A label as a JSON string literal for a CSV comment line: quoted, with `"`, `\` and control
+ * characters escaped, so that the line stays single and a reader gets the label back whole, whatever
+ * it holds (a quote, or text that looks like the line's `key=value` pairs).
  */
-std::string csvComment(const std::string &in) {
-    std::string out;
-    out.reserve(in.size());
-    for(char const c : in) {
-        if(c == '\n' || c == '\r') {
-            out += ' ';
-        }
-        else {
-            out += c;
-        }
-    }
-    return out;
+std::string csvQuoted(const std::string &in) {
+    return boost::json::serialize(boost::json::string_view(in));
 }
 
 /**
@@ -191,7 +182,7 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
     GClassicStream out;
 
     // A leading canvas comment so an external reader can reproduce the pad grid.
-    out << "# canvas: \"" << csvComment(canvas.label) << "\" c_x_div=" << canvas.c_x_div
+    out << "# canvas: " << csvQuoted(canvas.label) << " c_x_div=" << canvas.c_x_div
         << " c_y_div=" << canvas.c_y_div << '\n';
 
     for(std::size_t si = 0; si < series.size(); ++si) {
@@ -204,7 +195,7 @@ std::string emitCsv(const std::vector<DataSeries> &series, const CanvasInfo &can
         std::string const col_list =
             s.column_names | std::views::join_with(',') | std::ranges::to<std::string>();
 
-        out << "# series " << si << ": \"" << csvComment(s.name) << "\" kind=" << s.kind
+        out << "# series " << si << ": " << csvQuoted(s.name) << " kind=" << s.kind
             << " plotkind=" << Gem::Common::enumName(s.spec.kind) << " role=" << s.spec.role
             << " columns=" << col_list << " pad=" << s.pad
             << " secondary=" << (s.secondary ? 1 : 0);
