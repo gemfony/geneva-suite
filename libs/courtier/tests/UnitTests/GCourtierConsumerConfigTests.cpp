@@ -200,6 +200,8 @@ std::size_t runBatch(
 } // anonymous namespace
 
 /******************************************************************************/
+// The defaults are a contract with the users' configuration files and scripts: a red means a
+// default changed, which every run that relies on it would feel without a word
 TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     const GStdThreadConsumerConfig threads{};
     CHECK(threads.n_threads == 0);
@@ -236,6 +238,8 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
 }
 
 /******************************************************************************/
+// A red means the thread-pool consumer ignores n_threads: a user's machine is under- or
+// over-subscribed
 TEST_CASE(
     "the thread-pool consumer runs as many worker threads as its configuration says",
     "[courtier][config]"

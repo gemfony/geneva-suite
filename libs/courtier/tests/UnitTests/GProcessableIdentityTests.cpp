@@ -27,6 +27,12 @@
  *
  ********************************************************************************/
 
+/**
+ * Tests of what a work item carries besides its payload (GProcessable, GTypedProcessableT): its
+ * identity, its marks and its serialized state. A red means an item that loses or mixes up its
+ * lineage, its marks, its results, its vetoes or its post-processor on its way through a codec.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <sstream>

@@ -28,7 +28,7 @@
  ********************************************************************************/
 
 /**
- * Tier-1 tests for the courtier time limits -- the user's reclaim lease and give-up window, the
+ * Tests of the courtier time limits -- the user's reclaim lease and give-up window, the
  * explicit put-back -- and the clone-from-template refill. The networked timeout
  * logic lives in GNetworkedConsumerT independently of any actual socket, so it is exercised here
  * deterministically by a test subclass acting as a simulated transport: a driver thread plays the
@@ -425,7 +425,7 @@ TEST_CASE(
 // not silently dropped -- with the buffer enabled it is parked (bounded + TTL'd), and every
 // drop (disabled buffer, capacity overflow, TTL expiry) is counted observably. Only the return of a
 // slot that had not returned when its batch ended is parked, so these tests let a batch retire with
-// slots abandoned by a slow worker (run_abandoning_forever) and check in that worker's copies late.
+// slots abandoned by a slow worker (runAbandoningForever) and check in that worker's copies late.
 
 TEST_CASE(
     "courtier(late): a late return for a finished batch is buffered and not silently dropped",
@@ -770,7 +770,7 @@ TEST_CASE(
         std::filesystem::remove(path);
     }
 
-    SECTION("the file has the keys and the defaults it had before the description") {
+    SECTION("the file holds exactly the documented keys with their defaults") {
         // The keys a user writes are a format contract (CODING-STYLE 4.4): the keys every
         // networked consumer's file holds (docs/config-reference/config/GWebsocketConsumer.json)
         const auto path = Gem::Common::Testing::processScratchPath("gem_nettimeout_keys.json");
@@ -836,9 +836,9 @@ TEST_CASE(
     "courtier(routing): two slots more than 2^16 apart do not share a correlation id",
     "[courtier][routing]"
 ) {
-    // With a 16-bit slot index, slot 70000 aliased slot 70000 - 65536 = 4464: one result landed in
-    // the other's item and the second slot never completed. Only these two slots are populated, so
-    // the span is large but the batch is two items.
+    // Slots 65536 apart must get distinct correlation ids: if they shared one, the result of the
+    // high slot would be written into the low slot and the high slot would never complete. Only
+    // these two slots are populated, so the span is large but the batch is two items.
     constexpr std::size_t LOW = 4464;
     constexpr std::size_t HIGH = LOW + 65536;
     std::vector<item_ptr> batch(HIGH + 1);
@@ -860,7 +860,7 @@ TEST_CASE(
     REQUIRE(second);
     CHECK(first->correlationId() != second->correlationId());
 
-    // Return the HIGH slot first: with aliased ids it would have been written into the LOW slot.
+    // The HIGH slot returns first: with a shared id it would be written into the LOW slot.
     if(first->get_stored_number() != HIGH) {
         std::swap(first, second);
     }

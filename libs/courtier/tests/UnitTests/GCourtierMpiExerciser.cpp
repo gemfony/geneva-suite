@@ -325,6 +325,8 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
             [&] { return consumer.connectedClients().value_or(0) == workers; },
             std::chrono::seconds(10)
         );
+        // Every client is now in its evaluation of 3 s, most likely: the master cannot see an item
+        // a client holds, so the pause only makes the stop during an evaluation likely
         std::this_thread::sleep_for(std::chrono::milliseconds(1000));
     }
     else if(scenario == "stop-late-rank") {

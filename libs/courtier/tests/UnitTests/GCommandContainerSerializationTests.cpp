@@ -331,9 +331,10 @@ TEST_CASE("The binary layout of a HELLO is fixed", "[courtier][serialization]") 
 /******************************************************************************/
 // --- a message is built in one buffer ---------------------------------------------------------
 // containerToString() runs once per message a client or a server sends. The payload (the work
-// item, as large as the individual) is written behind the head into the buffer of the message;
-// before, it was copied out of its archive and then into the message. The allocations at least as
-// large as the payload are counted by replacing the global allocation functions in this executable.
+// item, as large as the individual) is written behind the head into the buffer of the message: the
+// message is assembled with exactly one allocation of at least the payload's size. A red means the
+// payload is copied once more on every send. The allocations at least as large as the payload are
+// counted by replacing the global allocation functions in this executable.
 
 TEST_CASE("A binary message is built without copying its payload", "[courtier][serialization]") {
     using large_container_type = GCommandContainerT<GRandomNumberContainer>;

@@ -28,9 +28,9 @@
  ********************************************************************************/
 
 /**
- * Tier-2 loopback tests for the courtier websocket consumer: a real
- * websocket server (the courtier GWebsocketConsumerT) driven by the span+policy executor and
- * served by one or more unmodified existing courtier websocket clients over loopback.
+ * Tests of the websocket consumer over loopback sockets: a GWebsocketConsumerT server and
+ * GWebsocketClientT clients in threads of this process. A red means a batch that a real server and
+ * its clients cannot complete, an item evaluated twice, or a bound that a batch did not keep.
  */
 
 #include <catch2/catch_test_macros.hpp>

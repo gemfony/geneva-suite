@@ -63,10 +63,10 @@ namespace {
 
 // 20 KB: a payload above it needs the dynamically-sized receive path; a fixed-size receive buffer
 // of this size would refuse it.
-constexpr std::size_t OLD_MPI_CAP_BYTES = 1024UZ * 20UZ;
+constexpr std::size_t FIXED_RECEIVE_BYTES = 1024UZ * 20UZ;
 
 // Each item holds this many doubles. At ~8 bytes per double in a binary archive this is ~40 KB --
-// comfortably above OLD_MPI_CAP_BYTES even before the command-container / archive overhead.
+// comfortably above FIXED_RECEIVE_BYTES even before the command-container / archive overhead.
 constexpr std::size_t DOUBLES_PER_ITEM = 5000;
 
 // A small number of items keeps the test quick while still spreading work across the worker ranks.
@@ -104,12 +104,13 @@ int main(int argc, char **argv) {
     // Confirm the payload really is larger than 20 KB, so a pass genuinely exercises the
     // large-message path (rather than silently using tiny items).
     const std::size_t item_bytes = serializedSizeOfOneItem();
-    if(item_bytes <= OLD_MPI_CAP_BYTES) {
+    if(item_bytes <= FIXED_RECEIVE_BYTES) {
         std::println(
-            "FAIL: per-item payload is only {} bytes, not above the old cap of {}; "
+            "FAIL: per-item payload is only {} bytes, not above the {} bytes a fixed receive "
+            "buffer would hold; "
             "the test would not exercise the large-message path",
             item_bytes,
-            OLD_MPI_CAP_BYTES
+            FIXED_RECEIVE_BYTES
         );
         consumer->startServer();
         consumer->stopServer();
@@ -140,11 +141,12 @@ int main(int argc, char **argv) {
 
     if(processed == N_ITEMS) {
         std::println(
-            "OK: {}/{} large items ({} bytes each, > old cap {}) processed over MPI ({} ranks)",
+            "OK: {}/{} large items ({} bytes each, above the {} bytes a fixed receive buffer would "
+            "hold) processed over MPI ({} ranks)",
             processed,
             N_ITEMS,
             item_bytes,
-            OLD_MPI_CAP_BYTES,
+            FIXED_RECEIVE_BYTES,
             environment->size()
         );
         return 0;

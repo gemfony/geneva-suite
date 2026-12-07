@@ -27,6 +27,15 @@
  *
  ********************************************************************************/
 
+/**
+ * Tests of the wire's blob registry and its serialization scope. A blob (a large part of a work
+ * item that many items share) is sent to a peer in full once and referenced by its id afterwards;
+ * the registry holds the blobs, remembers which peer has acknowledged which, and is bounded. The
+ * scope installs, for the length of one serialization, the context the codec reads. A red means a
+ * peer is sent a reference to a blob it never got, a cache that grows without bound, or a context
+ * that leaks into another serialization or another thread.
+ */
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>

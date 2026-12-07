@@ -28,10 +28,11 @@
  ********************************************************************************/
 
 /**
- * Tests of the GPU consumer that need no device: the consumer is built around a stand-in backend
+ * Tests of the GPU consumer. Most need no device: the consumer is built around a stand-in backend
  * that computes on the host. They cover what the consumer itself is responsible for: batches of
  * several concurrent submitters reach the device one at a time and from one thread, and only the
- * slots that are due are evaluated.
+ * slots that are due are evaluated. The cases tagged [cuda] run the CUDA backend on a device and
+ * are registered (GCourtierCudaBackendTests) only where the host has one.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -964,7 +965,7 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
 
 // The CUDA backend on a device: each item gets its own device memory of the size asked for, which
 // one thread of the item writes and another reads after the block synchronized; a kernel that does
-// not declare the two arguments of that memory runs as before. Registered only where this host has
+// not declare the two arguments of that memory runs unchanged. Registered only where this host has
 // a CUDA device.
 TEST_CASE(
     "courtier(gpu): the CUDA backend gives each item the device memory asked for",

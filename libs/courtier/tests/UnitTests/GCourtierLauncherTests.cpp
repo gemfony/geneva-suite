@@ -481,8 +481,8 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
     };
 
     SECTION("the submitter waits until the consumer reports the clients, then produces") {
-        // The program's output keeps its format: the waited time once set the precision of
-        // std::cout to 1, which cut every double the program printed later to one digit
+        // The program's output keeps its format: the wait leaves the precision and the flags of
+        // std::cout as they were (a precision of 1 would cut every double printed later)
         const std::streamsize precision = std::cout.precision();
         const std::ios_base::fmtflags flags = std::cout.flags();
         // 0, 0, 0, 1, 1, 1, 2: the seventh answer is the first with two clients
@@ -834,12 +834,10 @@ TEST_CASE(
     std::filesystem::remove(file);
 }
 
-// --websocket_listen_address sets the address the server listens on; --websocket_ip, the server's address
-// for its clients, is another option and stays as it was.
 // The websocket consumer's options are its configuration's description (common/GSettings.hpp):
-// the names, the defaults the help text shows and which of them --help leaves out are those the
-// provider registered one by one before; a command-line option is a contract with the user's
-// scripts (CODING-STYLE 4.4). A duration is given as its count in seconds.
+// their names, the defaults the help text shows and which of them --help leaves out are pinned,
+// because a command-line option is a contract with the user's scripts (CODING-STYLE 4.4). A
+// duration is given as its count in seconds.
 TEST_CASE(
     "The websocket consumer's options keep their names and defaults and listing",
     "[launcher][options]"
@@ -883,6 +881,8 @@ TEST_CASE(
     CHECK_THROWS(parsedConfig<GWebsocketConfig>(provider, {"--ping_interval", "-1"}));
 }
 
+// --websocket_listen_address sets the address the server listens on; --websocket_ip, the server's
+// address for its clients, is another option and keeps its default.
 TEST_CASE("The option --websocket_listen_address sets listenAddress", "[launcher][options]") {
     GWebsocketProvider provider;
     const auto websocket =
@@ -1081,10 +1081,10 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-unshared",
+            "probe-unshared",
             [] {
                 static const int OTHER_CATALOGUE = 0;
-                return std::make_shared<GProbeConsumerProvider>("x190-unshared", &OTHER_CATALOGUE);
+                return std::make_shared<GProbeConsumerProvider>("probe-unshared", &OTHER_CATALOGUE);
             },
             subject
         );
@@ -1092,38 +1092,38 @@ TEST_CASE("The consumer handler makes the checks of a store kind", "[launcher][r
         const std::string msg =
             refusalOf([&] { handler.take(manifest->contributions[0], context); });
         CHECK(msg.contains("exported symbols"));
-        CHECK_FALSE(catalog->contains("x190-unshared"));
+        CHECK_FALSE(catalog->contains("probe-unshared"));
     }
 
     SECTION("a name the catalogue holds is refused before the module is called") {
         REQUIRE(
-            catalog->setOnce("x190-taken", std::make_shared<GProbeConsumerProvider>("x190-taken"))
+            catalog->setOnce("probe-taken", std::make_shared<GProbeConsumerProvider>("probe-taken"))
         );
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-taken",
-            [] { return std::make_shared<GProbeConsumerProvider>("x190-taken"); },
+            "probe-taken",
+            [] { return std::make_shared<GProbeConsumerProvider>("probe-taken"); },
             subject
         );
         const std::string msg =
             refusalOf([&] { handler.check(manifest->contributions[0], context); });
-        CHECK(msg.contains("'x190-taken'"));
+        CHECK(msg.contains("'probe-taken'"));
         CHECK(msg.contains("already registered"));
-        CHECK(catalog->remove("x190-taken"));
+        CHECK(catalog->remove("probe-taken"));
     }
 
     SECTION("a good contribution joins the catalogue") {
         const GemModuleManifest *manifest = Gem::Common::singleContributionManifest<
             Gem::Courtier::GConsumerProviderPtrT<GSimpleContainer>>(
             Gem::Courtier::CONSUMER_CONTRIBUTION_KIND,
-            "x190-good",
-            [] { return std::make_shared<GProbeConsumerProvider>("x190-good"); },
+            "probe-good",
+            [] { return std::make_shared<GProbeConsumerProvider>("probe-good"); },
             subject
         );
         REQUIRE_NOTHROW(handler.check(manifest->contributions[0], context));
         REQUIRE_NOTHROW(handler.take(manifest->contributions[0], context));
-        CHECK(catalog->remove("x190-good"));
+        CHECK(catalog->remove("probe-good"));
     }
 }
 

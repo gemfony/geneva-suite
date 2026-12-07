@@ -28,7 +28,13 @@
  ********************************************************************************/
 
 // The MPI poll (GMPIPollCore) on the in-memory stand-in for MPI of GMPIFakeCalls.hpp: in one
-// process, under ThreadSanitizer, without mpirun.
+// process, under ThreadSanitizer, without mpirun. The poll is the one place that calls MPI for the
+// transport: one chain probes and receives per rank, sends are started and completed there, and
+// signs of life are judged there. The guarantees pinned here: a message is received once and in
+// order, by one chain only; a send is kept until it is over and given up at the end; a waiting
+// poll is woken by a send; the receivers are told once when the poll ends. A red means messages
+// lost, stolen or reordered between chains, a send buffer freed too early, or a rank that waits
+// for ever.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -226,6 +232,8 @@ TEST_CASE("The defaults of the poll's timing are the constants and an unusable t
 }
 
 /******************************************************************************/
+// A receiver for a rank that does not exist, or one added after the start, would never be served
+// or would race with the chain that serves its rank
 TEST_CASE("Receivers are added before the start and one per rank of the communicator") {
     const auto world = std::make_shared<GMPIFakeWorld>(3);
     GIoThreads threads(1);
@@ -295,7 +303,9 @@ TEST_CASE("A send during the longest pause is followed by a look within a bound"
     core->start();
 
     REQUIRE(eventually([&] { return world->counts(1).probes >= 1; }, 5s));
-    std::this_thread::sleep_for(100ms); // the chain sleeps now
+    // The chain sleeps now; the fake cannot show it, so the pause only makes it likely (a send that
+    // comes before the pause is looked at at once, and the case passes without the kick)
+    std::this_thread::sleep_for(100ms);
     const auto probes_before = world->counts(1).probes;
     REQUIRE(probes_before == 1);
 
@@ -506,6 +516,8 @@ TEST_CASE("The fake MPI notices a second receiver") {
 }
 
 /******************************************************************************/
+// Two probe-and-receive chains on one rank would steal or reorder each other's messages: MPI's
+// matched receive does not protect against that
 TEST_CASE("Only one chain receives also on an executor with several threads and with many sends") {
     constexpr int N_PER_RANK = 600;
     const auto world = std::make_shared<GMPIFakeWorld>(4);
@@ -549,6 +561,8 @@ TEST_CASE("Only one chain receives also on an executor with several threads and 
 
 /******************************************************************************/
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one linear scenario; the count comes from the assertion macros
+// A send that is not given up keeps MPI_Finalize waiting; a receiver let go twice, or never, is a
+// use after free or a leak of its owner
 TEST_CASE("shutdown() gives up what has not completed and lets go of every receiver once") {
     auto world = std::make_shared<GMPIFakeWorld>(3);
     world->swallow(2);
@@ -642,6 +656,7 @@ TEST_CASE("Messages sent back to back are kept and not copied until their sends 
 }
 
 /******************************************************************************/
+// A message nobody takes would stay at the head of the rank's queue and block what comes behind it
 TEST_CASE("A message from a rank without a receiver is received and dropped") {
     auto world = std::make_shared<GMPIFakeWorld>(3);
     GIoThreads threads(1);
@@ -750,6 +765,7 @@ TEST_CASE("A send from another thread during shutdown() is taken over or dropped
 }
 
 /******************************************************************************/
+// Sends left over by a poll that goes without shutdown() would keep MPI_Finalize waiting
 TEST_CASE("A poll whose owner did not call shutdown() gives up its sends when it goes") {
     auto world = std::make_shared<GMPIFakeWorld>(2);
     world->swallow(1);
